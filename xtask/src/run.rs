@@ -29,6 +29,13 @@ pub(crate) enum Error {
         /// Underlying I/O error.
         source: io::Error,
     },
+    /// An in-process CI check failed.
+    InProcess {
+        /// Display name of the step.
+        step: String,
+        /// Human-readable failure details.
+        message: String,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -39,6 +46,7 @@ impl std::fmt::Display for Error {
             }
             Self::Failed { step, status } => write!(f, "step `{step}` failed with {status}"),
             Self::Io { step, source } => write!(f, "step `{step}` could not start: {source}"),
+            Self::InProcess { step, message } => write!(f, "step `{step}` failed: {message}"),
         }
     }
 }
@@ -47,7 +55,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
-            Self::MissingTool { .. } | Self::Failed { .. } => None,
+            Self::MissingTool { .. } | Self::Failed { .. } | Self::InProcess { .. } => None,
         }
     }
 }

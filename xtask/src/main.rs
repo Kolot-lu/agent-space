@@ -7,6 +7,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod args;
+mod gen_ts;
 mod run;
 mod steps;
 
@@ -15,7 +16,7 @@ use run::{Error, format_duration, run_command};
 use std::env;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use steps::{CiOptions, ci_steps};
+use steps::{CiOptions, StepAction, ci_steps};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -39,6 +40,13 @@ fn execute(command: XtaskCommand) -> Result<(), Error> {
     match command {
         XtaskCommand::Ci { jobs } => run_ci(jobs),
         XtaskCommand::Fmt => run_fmt(),
+        XtaskCommand::GenTs { check } => {
+            if check {
+                gen_ts::check()
+            } else {
+                gen_ts::generate()
+            }
+        }
     }
 }
 
@@ -48,14 +56,21 @@ fn run_ci(jobs: u32) -> Result<(), Error> {
     let gate_started = Instant::now();
     for step in ci_steps() {
         println!("==> {}", step.name);
-        let commands = (step.build)(options);
-        if commands.is_empty() {
-            totals.push((step.name, Duration::ZERO));
-            continue;
-        }
         let step_started = Instant::now();
-        for command in commands {
-            run_command(step.name, command)?;
+        match step.action {
+            StepAction::Commands(build) => {
+                let commands = build(options);
+                if commands.is_empty() {
+                    totals.push((step.name, Duration::ZERO));
+                    continue;
+                }
+                for command in commands {
+                    run_command(step.name, command)?;
+                }
+            }
+            StepAction::InProcess(run) => {
+                run()?;
+            }
         }
         let duration = step_started.elapsed();
         totals.push((step.name, duration));

@@ -13,6 +13,11 @@ pub(crate) enum XtaskCommand {
     },
     /// Convenience `cargo fmt --all`.
     Fmt,
+    /// Generate or check TypeScript bindings from `as-protocol`.
+    GenTs {
+        /// When true, compare against checked-in files instead of writing them.
+        check: bool,
+    },
 }
 
 /// Parse CLI arguments after the binary name.
@@ -29,6 +34,7 @@ pub(crate) fn parse_args(args: &[String]) -> Result<XtaskCommand, String> {
                 Err("fmt takes no arguments".to_owned())
             }
         }
+        "gen-ts" => parse_gen_ts_args(&args[1..]),
         "help" | "-h" | "--help" => Err(usage().to_owned()),
         other => Err(format!("unknown subcommand `{other}`\n{}", usage())),
     }
@@ -57,6 +63,17 @@ fn parse_ci_args(args: &[String]) -> Result<XtaskCommand, String> {
     Ok(XtaskCommand::Ci { jobs })
 }
 
+fn parse_gen_ts_args(args: &[String]) -> Result<XtaskCommand, String> {
+    let mut check = false;
+    for arg in args {
+        match arg.as_str() {
+            "--check" => check = true,
+            other => return Err(format!("unknown gen-ts argument `{other}`")),
+        }
+    }
+    Ok(XtaskCommand::GenTs { check })
+}
+
 /// Resolve the default `--jobs` value from the environment or [`DEFAULT_JOBS`].
 pub(crate) fn default_jobs() -> u32 {
     jobs_from_env_value(std::env::var("CARGO_BUILD_JOBS").ok().as_deref())
@@ -71,7 +88,7 @@ fn jobs_from_env_value(value: Option<&str>) -> u32 {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo xtask <ci [--jobs N] | fmt>"
+    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check]>"
 }
 
 #[cfg(test)]
@@ -103,6 +120,18 @@ mod tests {
         assert_eq!(
             parse_args(&["fmt".to_owned()]).expect("fmt"),
             XtaskCommand::Fmt
+        );
+    }
+
+    #[test]
+    fn parse_gen_ts() {
+        assert_eq!(
+            parse_args(&["gen-ts".to_owned()]).expect("gen-ts"),
+            XtaskCommand::GenTs { check: false }
+        );
+        assert_eq!(
+            parse_args(&["gen-ts".to_owned(), "--check".to_owned()]).expect("gen-ts --check"),
+            XtaskCommand::GenTs { check: true }
         );
     }
 
