@@ -4,3 +4,33 @@
 //! events. Depends on no other workspace crate and performs no I/O or async work. Status changes
 //! go through domain transitions only; adapters and use cases consume these types, they do not
 //! redefine them.
+
+mod agent;
+mod error;
+mod event;
+mod ids;
+mod message;
+mod model;
+mod names;
+mod permission;
+mod project;
+mod task;
+mod usage;
+
+pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, PermissionMode};
+pub use error::DomainError;
+pub use event::{
+    AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
+};
+pub use ids::{AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, TaskId};
+pub use message::{Message, MessageKind, Recipient, Sender};
+pub use model::ModelChoice;
+pub use names::{
+    AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RoleName, SessionId, TaskTitle,
+};
+pub use permission::{
+    Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
+};
+pub use project::Project;
+pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};
+pub use usage::TokenUsage;
