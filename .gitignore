@@ -3,3 +3,10 @@
 *.swp
 .idea/
 .vscode/
+node_modules/
+.nsh/
+*.log
+.env
+.env.*
+!.env.example
+/dist
