@@ -1,0 +1,155 @@
+/**
+ * Typed design tokens mirrored from workspace `design/tokens.json`.
+ * Colors live in `theme.json` (nsh theme); this module owns status mapping,
+ * labels, spacing and sizes for primitives.
+ */
+
+/** UI status kinds used by Badge / status pills (design `status` keys). */
+export type StatusKind =
+  | "running"
+  | "idle"
+  | "waiting"
+  | "paused"
+  | "failed"
+  | "done"
+  | "queued"
+  | "todo"
+  | "review";
+
+export type StatusToken = {
+  readonly kind: StatusKind;
+  readonly label: string;
+  /** Glyph standing in for the design icon until an icon set lands. */
+  readonly glyph: string;
+  /** Theme color token for the status foreground. */
+  readonly colorToken: string;
+  /** Theme color token for the status tint background. */
+  readonly bgToken: string;
+  readonly className: string;
+};
+
+const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
+  running: {
+    kind: "running",
+    label: "Running",
+    glyph: "∿",
+    colorToken: "s-run",
+    bgToken: "s-run-bg",
+    className: "text-s-run bg-s-run-bg",
+  },
+  idle: {
+    kind: "idle",
+    label: "Idle",
+    glyph: "☾",
+    colorToken: "s-idle",
+    bgToken: "s-idle-bg",
+    className: "text-s-idle bg-s-idle-bg",
+  },
+  waiting: {
+    kind: "waiting",
+    label: "Waiting",
+    glyph: "⧗",
+    colorToken: "s-wait",
+    bgToken: "s-wait-bg",
+    className: "text-s-wait bg-s-wait-bg",
+  },
+  paused: {
+    kind: "paused",
+    label: "Paused",
+    glyph: "Ⅱ",
+    colorToken: "s-pause",
+    bgToken: "s-pause-bg",
+    className: "text-s-pause bg-s-pause-bg",
+  },
+  failed: {
+    kind: "failed",
+    label: "Failed",
+    glyph: "✕",
+    colorToken: "s-fail",
+    bgToken: "s-fail-bg",
+    className: "text-s-fail bg-s-fail-bg",
+  },
+  done: {
+    kind: "done",
+    label: "Done",
+    glyph: "✓",
+    colorToken: "s-done",
+    bgToken: "s-done-bg",
+    className: "text-s-done bg-s-done-bg",
+  },
+  queued: {
+    kind: "queued",
+    label: "Queued",
+    glyph: "≡",
+    colorToken: "s-queue",
+    bgToken: "s-queue-bg",
+    className: "text-s-queue bg-s-queue-bg",
+  },
+  todo: {
+    kind: "todo",
+    label: "Todo",
+    glyph: "○",
+    colorToken: "s-idle",
+    bgToken: "s-idle-bg",
+    className: "text-s-idle bg-s-idle-bg",
+  },
+  review: {
+    kind: "review",
+    label: "Review",
+    glyph: "◎",
+    colorToken: "s-wait",
+    bgToken: "s-wait-bg",
+    className: "text-s-wait bg-s-wait-bg",
+  },
+};
+
+/** All status kinds in display order. */
+export const STATUS_KINDS: readonly StatusKind[] = [
+  "running",
+  "idle",
+  "waiting",
+  "paused",
+  "failed",
+  "done",
+  "queued",
+  "todo",
+  "review",
+];
+
+/** Resolve status presentation tokens. */
+export function statusToken(kind: StatusKind): StatusToken {
+  return STATUS_TOKENS[kind];
+}
+
+/** Spacing scale from design tokens (points). */
+export const spacing = {
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  8: 32,
+} as const;
+
+/** Control and shell sizes from design tokens (points). */
+export const sizes = {
+  control: 28,
+  controlSmall: 24,
+  statusPill: 20,
+  chip: 20,
+  topBar: 52,
+  sidebar: 232,
+  border: 0.5,
+} as const;
+
+/** Type scale: [size, lineHeight, weight]. */
+export const typeScale = {
+  title: { size: 20, lineHeight: 26, weight: "600" as const },
+  headline: { size: 15, lineHeight: 20, weight: "600" as const },
+  bodyStrong: { size: 13, lineHeight: 18, weight: "600" as const },
+  body: { size: 13, lineHeight: 18, weight: "400" as const },
+  small: { size: 12, lineHeight: 16, weight: "400" as const },
+  caption: { size: 11, lineHeight: 14, weight: "600" as const },
+  mono: { size: 12, lineHeight: 17, weight: "400" as const },
+} as const;

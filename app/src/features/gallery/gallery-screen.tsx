@@ -1,0 +1,170 @@
+import { Scroll, Text, View, signal, type JSX } from "nsh";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  ListItem,
+  LogView,
+  Panel,
+  STATUS_KINDS,
+  Tabs,
+  TextInput,
+  type LogLine,
+} from "../../ui";
+
+const SAMPLE_LOG: readonly LogLine[] = [
+  { id: "1", text: "$ cargo test -p orders", dim: true },
+  { id: "2", text: "running 12 tests" },
+  { id: "3", text: "test orders::create ... ok" },
+  { id: "4", text: "test result: ok. 12 passed; 0 failed" },
+];
+
+function Section(props: { title: string; children?: JSX.Element }) {
+  return (
+    <View class="gap-2">
+      <Text class="text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+        {props.title}
+      </Text>
+      {props.children}
+    </View>
+  );
+}
+
+/**
+ * Primitive gallery for visual review (T-41). No daemon calls.
+ */
+export function GalleryScreen() {
+  const tab = signal("spec");
+  const draft = signal("shop-api");
+  const selected = signal("backend");
+  return (
+    <View testID="gallery-root" class="flex-1 bg-background">
+      <View class="px-4 pt-4 pb-2 border-b border-border gap-1">
+        <Text testID="gallery-title" class="text-[20px] leading-[26px] font-semibold text-foreground">
+          UI gallery
+        </Text>
+        <Text class="text-[13px] text-muted-foreground">
+          Shared primitives from design tokens
+        </Text>
+      </View>
+      <Scroll class="flex-1" contentClass="p-4 gap-6">
+        <Section title="Button">
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <Button label="Default" testID="gallery-btn-default" onPress={() => undefined} />
+            <Button label="Primary" variant="primary" onPress={() => undefined} />
+            <Button label="Danger" variant="danger" onPress={() => undefined} />
+            <Button label="Danger outline" variant="dangerOutline" onPress={() => undefined} />
+            <Button label="Ghost" variant="ghost" onPress={() => undefined} />
+            <Button label="Small" size="sm" variant="primary" onPress={() => undefined} />
+            <Button label="Disabled" variant="primary" disabled onPress={() => undefined} />
+          </View>
+        </Section>
+
+        <Section title="IconButton">
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <IconButton accessibilityLabel="Add" glyph="+" onPress={() => undefined} />
+            <IconButton
+              accessibilityLabel="Close"
+              glyph="×"
+              variant="ghost"
+              onPress={() => undefined}
+            />
+            <IconButton
+              accessibilityLabel="Kill"
+              glyph="⊘"
+              variant="dangerOutline"
+              size="sm"
+              onPress={() => undefined}
+            />
+            <IconButton accessibilityLabel="Disabled add" glyph="+" disabled />
+          </View>
+        </Section>
+
+        <Section title="Badge (status)">
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <Each of={[...STATUS_KINDS]}>
+              {(kind) => <Badge status={kind()} testID={`gallery-badge-${kind()}`} />}
+            </Each>
+          </View>
+        </Section>
+
+        <Section title="Panel">
+          <Panel class="p-3 gap-1" testID="gallery-panel">
+            <Text class="text-[13px] font-semibold text-foreground">Panel</Text>
+            <Text class="text-[12px] text-muted-foreground">
+              Hairline border, radius-panel, card surface
+            </Text>
+          </Panel>
+        </Section>
+
+        <Section title="ListItem">
+          <Panel>
+            <ListItem
+              title="backend"
+              subtitle="T-12 Orders API · cargo test"
+              selected={selected() === "backend"}
+              onPress={() => selected.set("backend")}
+              trailing={<Badge status="running" />}
+            />
+            <ListItem
+              title="frontend"
+              subtitle="Waiting for permission"
+              selected={selected() === "frontend"}
+              onPress={() => selected.set("frontend")}
+              trailing={<Badge status="waiting" />}
+            />
+            <ListItem title="tests" subtitle="Paused" disabled trailing={<Badge status="paused" />} />
+          </Panel>
+        </Section>
+
+        <Section title="Tabs">
+          <Tabs
+            testID="gallery-tabs"
+            accessibilityLabel="Detail sections"
+            value={tab()}
+            onChange={(value) => tab.set(value)}
+            items={[
+              { value: "spec", label: "Spec" },
+              { value: "context", label: "Context" },
+              { value: "report", label: "Report" },
+              { value: "review", label: "Review", disabled: true },
+            ]}
+          />
+          <Text class="text-[13px] text-muted-foreground">Selected: {tab()}</Text>
+        </Section>
+
+        <Section title="LogView">
+          <LogView testID="gallery-log" class="h-[120px]" lines={SAMPLE_LOG} />
+        </Section>
+
+        <Section title="TextInput">
+          <TextInput
+            testID="gallery-input"
+            value={draft()}
+            onChange={(value) => draft.set(value)}
+            placeholder="Project name"
+            class="max-w-[320px]"
+          />
+          <TextInput
+            placeholder="Disabled"
+            disabled
+            defaultValue="cannot edit"
+            class="max-w-[320px]"
+          />
+        </Section>
+
+        <Section title="EmptyState">
+          <Panel class="h-[160px]">
+            <EmptyState
+              testID="gallery-empty"
+              title="No projects yet"
+              description="Create a project from a git folder to get started."
+              action={<Button label="New project" variant="primary" onPress={() => undefined} />}
+            />
+          </Panel>
+        </Section>
+      </Scroll>
+    </View>
+  );
+}
