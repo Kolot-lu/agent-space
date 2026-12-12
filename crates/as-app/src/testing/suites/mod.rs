@@ -1,0 +1,10 @@
+//! Generic behavioural suites shared by fakes and real adapters.
+
+mod helpers;
+
+pub mod agent_repo;
+pub mod event_log;
+pub mod message_repo;
+pub mod permission_repo;
+pub mod project_repo;
+pub mod task_repo;

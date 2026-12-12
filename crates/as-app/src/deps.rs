@@ -1,0 +1,35 @@
+//! Composition-root dependency bundle for use cases.
+
+use crate::EventBus;
+use crate::ports::{
+    AgentConnector, AgentRepo, Clock, EventLog, IdGen, MessageRepo, PermissionRepo, ProjectRepo,
+    TaskRepo, Workspace,
+};
+use std::sync::Arc;
+
+/// Shared handles to every application port used by services.
+#[derive(Clone)]
+pub struct Deps {
+    /// Project persistence.
+    pub projects: Arc<dyn ProjectRepo>,
+    /// Agent persistence.
+    pub agents: Arc<dyn AgentRepo>,
+    /// Task persistence.
+    pub tasks: Arc<dyn TaskRepo>,
+    /// Mailbox persistence.
+    pub messages: Arc<dyn MessageRepo>,
+    /// Permission-request persistence.
+    pub permissions: Arc<dyn PermissionRepo>,
+    /// Per-agent event timeline.
+    pub event_log: Arc<dyn EventLog>,
+    /// Provider connector for starting sessions.
+    pub connector: Arc<dyn AgentConnector>,
+    /// Git worktree manager.
+    pub workspace: Arc<dyn Workspace>,
+    /// In-process application event bus.
+    pub bus: Arc<dyn EventBus>,
+    /// Clock for deterministic time.
+    pub clock: Arc<dyn Clock>,
+    /// UUID generator.
+    pub ids: Arc<dyn IdGen>,
+}
