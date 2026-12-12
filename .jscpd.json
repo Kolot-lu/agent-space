@@ -1,0 +1,13 @@
+{
+  "threshold": 1,
+  "minTokens": 40,
+  "format": ["rust", "typescript", "tsx"],
+  "path": ["crates", "xtask", "app/src"],
+  "ignore": [
+    "**/target/**",
+    "**/generated/**",
+    "**/tests/fixtures/**",
+    "**/*.snap"
+  ],
+  "reporters": ["console"]
+}
