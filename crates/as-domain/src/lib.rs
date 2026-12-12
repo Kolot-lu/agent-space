@@ -14,6 +14,7 @@ mod model;
 mod names;
 mod permission;
 mod project;
+mod repo;
 mod task;
 mod usage;
 
@@ -22,15 +23,17 @@ pub use error::DomainError;
 pub use event::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
 };
-pub use ids::{AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, TaskId};
+pub use ids::{AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;
 pub use names::{
-    AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RoleName, SessionId, TaskTitle,
+    AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RepoName, RoleName, SessionId,
+    TaskTitle,
 };
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use project::Project;
+pub use repo::Repo;
 pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};
 pub use usage::TokenUsage;

@@ -22,13 +22,13 @@ macro_rules! wire_id {
             /// Borrowed wire id string.
             #[must_use]
             pub fn as_str(&self) -> &str {
-                &self.0
+                self.0.as_str()
             }
         }
 
         impl Display for $name {
             fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-                f.write_str(&self.0)
+                Display::fmt(&self.0, f)
             }
         }
     };
