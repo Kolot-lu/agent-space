@@ -92,9 +92,8 @@ fn process_alive(pid: u32) -> bool {
     std::process::Command::new("tasklist")
         .args(["/FI", &format!("PID eq {pid}"), "/NH"])
         .output()
-        .map(|output| {
+        .is_ok_and(|output| {
             let text = String::from_utf8_lossy(&output.stdout);
             text.contains(&pid.to_string())
         })
-        .unwrap_or(false)
 }
