@@ -1,0 +1,52 @@
+{
+  "name": "Agent Space",
+  "id": "lu.kolot.agent-space",
+  "version": "0.1.0",
+  "build": 1,
+  "nsh": ">=0.9",
+  "theme": "src/ui/theme.json",
+  "window": {
+    "title": "Agent Space",
+    "defaultSize": {
+      "width": 1100,
+      "height": 720
+    },
+    "minSize": {
+      "width": 800,
+      "height": 500
+    }
+  },
+  "dependencies": {
+    "folder-picker": {
+      "path": "ext/folder-picker"
+    }
+  },
+  "capabilities": {
+    "network": {
+      "hosts": [
+        "127.0.0.1",
+        "localhost"
+      ]
+    },
+    "process": {
+      "execute": [
+        "agent-space"
+      ]
+    },
+    "fs": {
+      "read": [
+        "${homeDir}/Library/Application Support/agent-space",
+        "${homeDir}/.local/share/agent-space",
+        "${dataDir}"
+      ],
+      "write": [
+        "${homeDir}/Library/Application Support/agent-space",
+        "${homeDir}/.local/share/agent-space",
+        "${dataDir}"
+      ]
+    },
+    "homeDir": true,
+    "windows": true,
+    "clipboard": true
+  }
+}

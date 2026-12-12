@@ -1,0 +1,62 @@
+import { List, Text, View } from "nsh";
+
+export type LogLine = {
+  readonly id: string;
+  readonly text: string;
+  readonly dim?: boolean;
+};
+
+export type LogViewProps = {
+  readonly lines: readonly LogLine[];
+  readonly testID?: string;
+  readonly class?: string;
+  /** Estimated row height for virtualization (mono 12/18 ≈ 18–20). */
+  readonly estimatedItemSize?: number;
+  /** Follow the end while new lines append (streaming logs). */
+  readonly followEnd?: boolean;
+};
+
+/**
+ * Virtualized terminal-style log (`List` recycling). Dark surface in both themes.
+ */
+export function LogView(props: LogViewProps) {
+  const estimated = props.estimatedItemSize ?? 18;
+  return (
+    <View
+      testID={props.testID}
+      class={[
+        "bg-term-bg rounded-(--radius) overflow-hidden min-h-[80px]",
+        props.class ?? "",
+      ].join(" ")}
+    >
+      <List
+        each={props.lines}
+        keyExtractor={(line) => line.id}
+        estimatedItemSize={estimated}
+        maintainVisibleContentPosition={
+          props.followEnd === false
+            ? undefined
+            : { autoscrollToBottomThreshold: 48 }
+        }
+        contentClass="px-3 py-2.5"
+        class="flex-1"
+        empty={
+          <View class="px-3 py-2.5">
+            <Text class="font-mono text-[12px] leading-[18px] text-term-dim">(empty)</Text>
+          </View>
+        }
+      >
+        {(line) => (
+          <Text
+            class={[
+              "font-mono text-[12px] leading-[18px]",
+              line().dim ? "text-term-dim" : "text-term-fg",
+            ].join(" ")}
+          >
+            {line().text}
+          </Text>
+        )}
+      </List>
+    </View>
+  );
+}

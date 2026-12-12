@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "folder-picker",
+      "version": "0.1.0",
+      "path": "ext/folder-picker",
+      "module": "folder-picker"
+    }
+  ]
+}
