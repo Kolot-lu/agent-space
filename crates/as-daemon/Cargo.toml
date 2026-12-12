@@ -8,9 +8,54 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[lib]
+name = "as_daemon"
+path = "src/lib.rs"
+
 [[bin]]
 name = "agent-space"
 path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+as-app = { path = "../as-app", version = "0.0.0" }
+as-domain = { path = "../as-domain", version = "0.0.0" }
+as-providers = { path = "../as-providers", version = "0.0.0" }
+as-runtime = { path = "../as-runtime", version = "0.0.0" }
+as-server = { path = "../as-server", version = "0.0.0" }
+as-store = { path = "../as-store", version = "0.0.0" }
+axum = { workspace = true }
+clap = { workspace = true }
+directories = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true, features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+uuid = { workspace = true }
+
+[dev-dependencies]
+as-protocol = { path = "../as-protocol", version = "0.0.0" }
+as-runtime = { path = "../as-runtime", version = "0.0.0", features = ["testing"] }
+as-server = { path = "../as-server", version = "0.0.0", features = ["testing"] }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+
+[[test]]
+name = "serve_fake"
+path = "tests/serve_fake.rs"
 
 [lints]
 workspace = true
