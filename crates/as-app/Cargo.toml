@@ -13,17 +13,38 @@ as-domain = { path = "../as-domain", version = "0.0.0" }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
 uuid = { workspace = true }
 
 [features]
 testing = []
 
 [dev-dependencies]
+as-domain = { path = "../as-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+tempfile = { workspace = true }
+time = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros"] }
+uuid = { workspace = true }
 
 [[test]]
 name = "fakes"
 path = "tests/fakes.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "services"
+path = "tests/services.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "mailbox"
+path = "tests/mailbox.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "agent_service"
+path = "tests/agent_service.rs"
 required-features = ["testing"]
 
 [lints]

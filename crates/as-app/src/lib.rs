@@ -8,14 +8,16 @@ mod deps;
 mod error;
 mod events;
 pub mod ports;
+pub mod services;
 #[cfg(feature = "testing")]
 pub mod testing;
 
 pub use deps::Deps;
 pub use error::{AppError, AppResult};
-pub use events::{AppEvent, EventBus, EventStream};
+pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AgentConnector, AgentRepo, AgentSession, Clock, EventLog, EventSink, IdGen, LaunchSpec,
-    McpEndpoint, MessageRepo, PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput,
-    ProviderHealth, TaskRepo, Workspace,
+    McpEndpoint, MessageDeliverer, MessageRepo, NoopDeliverer, PermissionPrompt, PermissionRepo,
+    ProjectRepo, PromptInput, ProviderHealth, TaskRepo, Workspace,
 };
+pub use services::{AgentService, DeliveryPolicy, MailboxService, ProjectService, TaskService};
