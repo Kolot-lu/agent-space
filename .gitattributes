@@ -3,3 +3,5 @@
 
 *.png binary
 *.ico binary
+
+app/src/generated/** linguist-generated=true

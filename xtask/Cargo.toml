@@ -12,5 +12,8 @@ publish = false
 name = "xtask"
 path = "src/main.rs"
 
+[dependencies]
+as-protocol = { path = "../crates/as-protocol", version = "0.0.0" }
+
 [lints]
 workspace = true

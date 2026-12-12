@@ -1,6 +1,7 @@
-//! Quality-gate steps as data: a name plus a command builder.
+//! Quality-gate steps as data: a name plus a command or in-process action.
 
-use crate::run;
+use crate::gen_ts;
+use crate::run::{self, Error};
 use std::process::Command;
 
 /// Options shared by every CI step that accepts a job count.
@@ -10,44 +11,56 @@ pub(crate) struct CiOptions {
     pub(crate) jobs: u32,
 }
 
-/// One CI step: a printable name and the commands it runs.
+/// How a CI step is executed.
+pub(crate) enum StepAction {
+    /// External processes built from `CiOptions`.
+    Commands(fn(CiOptions) -> Vec<Command>),
+    /// In-process check that returns [`Error`] on failure.
+    InProcess(fn() -> Result<(), Error>),
+}
+
+/// One CI step: a printable name and the action it runs.
 pub(crate) struct Step {
     /// One-line header printed before the step runs.
     pub(crate) name: &'static str,
-    /// Builds the process list for this step (may be empty when skipped).
-    pub(crate) build: fn(CiOptions) -> Vec<Command>,
+    /// Commands or in-process work for this step.
+    pub(crate) action: StepAction,
 }
 
-/// Ordered CI gate. Append a future `gen-ts` entry here when that lands.
+/// Ordered CI gate.
 pub(crate) fn ci_steps() -> Vec<Step> {
     vec![
         Step {
             name: "fmt",
-            build: step_fmt,
+            action: StepAction::Commands(step_fmt),
         },
         Step {
             name: "clippy",
-            build: step_clippy,
+            action: StepAction::Commands(step_clippy),
         },
         Step {
             name: "test",
-            build: step_test,
+            action: StepAction::Commands(step_test),
         },
         Step {
             name: "doc",
-            build: step_doc,
+            action: StepAction::Commands(step_doc),
+        },
+        Step {
+            name: "gen-ts",
+            action: StepAction::InProcess(gen_ts::check),
         },
         Step {
             name: "machete",
-            build: step_machete,
+            action: StepAction::Commands(step_machete),
         },
         Step {
             name: "deny",
-            build: step_deny,
+            action: StepAction::Commands(step_deny),
         },
         Step {
             name: "jscpd",
-            build: step_jscpd,
+            action: StepAction::Commands(step_jscpd),
         },
     ]
 }
