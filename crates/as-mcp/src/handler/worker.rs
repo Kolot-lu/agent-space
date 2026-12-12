@@ -1,15 +1,12 @@
 //! Worker-only MCP tools.
 
-use crate::format::{app_err, format_task, text_ok};
+use crate::format::{app_err, format_task, map_app_result, text_lines_or_empty, text_ok};
 use crate::handler::McpHandler;
-use crate::resolve::{caller_from_ctx, require_worker};
+use crate::handler::tool_prelude::*;
+use crate::resolve::require_worker_caller;
 use crate::tools::args::{AskCoordinatorArgs, CompleteTaskArgs, NoteArgs};
 use as_app::AppError;
 use as_domain::{AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender};
-use rmcp::{
-    ErrorData as McpError, RoleServer, handler::server::wrapper::Parameters, model::CallToolResult,
-    service::RequestContext, tool, tool_router,
-};
 
 #[tool_router(router = worker_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -19,19 +16,17 @@ impl McpHandler {
         &self,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_worker(&caller)?;
+        let caller = require_worker_caller(&ctx, &self.tokens)?;
         match self.app.tasks().list(caller.project_id).await {
             Ok(tasks) => {
                 let mine: Vec<_> = tasks
                     .into_iter()
                     .filter(|task| task.assignee() == Some(caller.agent_id))
                     .collect();
-                if mine.is_empty() {
-                    return Ok(text_ok("(no assigned task)"));
-                }
-                let lines: Vec<String> = mine.iter().map(format_task).collect();
-                Ok(text_ok(lines.join("\n")))
+                Ok(text_lines_or_empty(
+                    "(no assigned task)",
+                    mine.iter().map(format_task),
+                ))
             }
             Err(err) => Ok(app_err(&err)),
         }
@@ -44,36 +39,29 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<NoteArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_worker(&caller)?;
-        let coordinator = match find_coordinator(&self.app, caller.project_id).await {
-            Ok(Some(id)) => id,
-            Ok(None) => {
-                return Ok(text_ok(
-                    "progress noted locally (no coordinator agent to notify)",
-                ));
-            }
-            Err(err) => return Ok(app_err(&err)),
-        };
-        match self
-            .app
-            .mailbox()
-            .send(
-                caller.project_id,
-                Sender::Agent {
-                    id: caller.agent_id,
-                },
-                Recipient::Agent { id: coordinator },
-                MessageKind::Note,
-                "progress".into(),
-                args.note,
-                None,
-            )
-            .await
+        let (caller, coordinator) = match worker_with_coordinator(
+            self,
+            &ctx,
+            "progress noted locally (no coordinator agent to notify)",
+        )
+        .await?
         {
-            Ok(_) => Ok(text_ok("progress note sent to coordinator")),
-            Err(err) => Ok(app_err(&err)),
-        }
+            Ok(pair) => pair,
+            Err(early) => return Ok(early),
+        };
+        Ok(map_app_result(
+            send_to_coordinator(
+                &self.app,
+                caller.project_id,
+                caller.agent_id,
+                coordinator,
+                MessageKind::Note,
+                "progress",
+                args.note,
+            )
+            .await,
+            |_| text_ok("progress note sent to coordinator"),
+        ))
     }
 
     /// Completes the worker's assigned task (→ Review) and reports to the coordinator.
@@ -83,8 +71,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CompleteTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_worker(&caller)?;
+        let caller = require_worker_caller(&ctx, &self.tokens)?;
         let task_id = match self.app.tasks().list(caller.project_id).await {
             Ok(tasks) => tasks
                 .into_iter()
@@ -104,35 +91,20 @@ impl McpHandler {
             Ok(task) => task,
             Err(err) => return Ok(app_err(&err)),
         };
-        let mut body = args.summary;
-        if !args.files_changed.is_empty() {
-            body.push_str("\nfiles: ");
-            body.push_str(&args.files_changed.join(", "));
-        }
-        if !args.learnings.is_empty() {
-            body.push_str("\nlearnings: ");
-            body.push_str(&args.learnings.join("; "));
-        }
-        if let Some(blockers) = args.blockers {
-            body.push_str("\nblockers: ");
-            body.push_str(&blockers);
-        }
-        if let Ok(Some(coordinator)) = find_coordinator(&self.app, caller.project_id).await {
-            let _ = self
-                .app
-                .mailbox()
-                .send(
-                    caller.project_id,
-                    Sender::Agent {
-                        id: caller.agent_id,
-                    },
-                    Recipient::Agent { id: coordinator },
-                    MessageKind::Handoff,
-                    "task-report".into(),
-                    body,
-                    None,
-                )
-                .await;
+        let body = complete_report_body(args);
+        if let CoordLookup::Found(coordinator) =
+            lookup_coordinator(&self.app, caller.project_id).await
+        {
+            let _ = send_to_coordinator(
+                &self.app,
+                caller.project_id,
+                caller.agent_id,
+                coordinator,
+                MessageKind::Handoff,
+                "task-report",
+                body,
+            )
+            .await;
         }
         Ok(text_ok(format!("completed {}", format_task(&task))))
     }
@@ -144,49 +116,109 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AskCoordinatorArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_worker(&caller)?;
-        let coordinator = match find_coordinator(&self.app, caller.project_id).await {
-            Ok(Some(id)) => id,
-            Ok(None) => return Ok(text_ok("no coordinator agent in project")),
-            Err(err) => return Ok(app_err(&err)),
-        };
+        let (caller, coordinator) =
+            match worker_with_coordinator(self, &ctx, "no coordinator agent in project").await? {
+                Ok(pair) => pair,
+                Err(early) => return Ok(early),
+            };
         let mut body = args.question;
         if let Some(context) = args.context {
             body.push_str("\n\ncontext:\n");
             body.push_str(&context);
         }
-        match self
-            .app
-            .mailbox()
-            .send(
+        Ok(map_app_result(
+            send_to_coordinator(
+                &self.app,
                 caller.project_id,
-                Sender::Agent {
-                    id: caller.agent_id,
-                },
-                Recipient::Agent { id: coordinator },
+                caller.agent_id,
+                coordinator,
                 MessageKind::Question,
-                "question".into(),
+                "question",
                 body,
-                None,
             )
-            .await
-        {
-            Ok(stored) => {
+            .await,
+            |stored| {
                 let id = stored
                     .first()
                     .map_or_else(|| "(unknown)".into(), |message| message.id().to_string());
                 if args.blocking {
-                    Ok(text_ok(format!(
+                    text_ok(format!(
                         "question sent id={id} (blocking wait not implemented; poll inbox)"
-                    )))
+                    ))
                 } else {
-                    Ok(text_ok(format!("question sent id={id}")))
+                    text_ok(format!("question sent id={id}"))
                 }
-            }
-            Err(err) => Ok(app_err(&err)),
-        }
+            },
+        ))
     }
+}
+
+enum CoordLookup {
+    Found(AgentId),
+    Missing,
+    Failed(CallToolResult),
+}
+
+async fn worker_with_coordinator(
+    handler: &McpHandler,
+    ctx: &RequestContext<RoleServer>,
+    missing: &str,
+) -> Result<Result<(crate::auth::McpCaller, AgentId), CallToolResult>, McpError> {
+    let caller = require_worker_caller(ctx, &handler.tokens)?;
+    Ok(
+        match lookup_coordinator(&handler.app, caller.project_id).await {
+            CoordLookup::Found(id) => Ok((caller, id)),
+            CoordLookup::Missing => Err(text_ok(missing)),
+            CoordLookup::Failed(err) => Err(err),
+        },
+    )
+}
+
+async fn lookup_coordinator(app: &crate::app::McpApp, project: ProjectId) -> CoordLookup {
+    match find_coordinator(app, project).await {
+        Ok(Some(id)) => CoordLookup::Found(id),
+        Ok(None) => CoordLookup::Missing,
+        Err(err) => CoordLookup::Failed(app_err(&err)),
+    }
+}
+
+async fn send_to_coordinator(
+    app: &crate::app::McpApp,
+    project: ProjectId,
+    from: AgentId,
+    coordinator: AgentId,
+    kind: MessageKind,
+    subject: &str,
+    body: String,
+) -> Result<Vec<as_domain::Message>, AppError> {
+    app.mailbox()
+        .send(
+            project,
+            Sender::Agent { id: from },
+            Recipient::Agent { id: coordinator },
+            kind,
+            subject.into(),
+            body,
+            None,
+        )
+        .await
+}
+
+fn complete_report_body(args: CompleteTaskArgs) -> String {
+    let mut body = args.summary;
+    if !args.files_changed.is_empty() {
+        body.push_str("\nfiles: ");
+        body.push_str(&args.files_changed.join(", "));
+    }
+    if !args.learnings.is_empty() {
+        body.push_str("\nlearnings: ");
+        body.push_str(&args.learnings.join("; "));
+    }
+    if let Some(blockers) = args.blockers {
+        body.push_str("\nblockers: ");
+        body.push_str(&blockers);
+    }
+    body
 }
 
 async fn find_coordinator(

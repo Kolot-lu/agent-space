@@ -3,7 +3,7 @@
 use crate::codec::{from_json, nanos_to_time, time_to_nanos, to_json};
 use crate::db::Db;
 use crate::error::StoreError;
-use crate::repos::{blocking, collect_rows};
+use crate::repos::{blocking, collect_rows, execute_unit};
 use as_app::{AppError, AppResult, ProjectRepo};
 use as_domain::{Project, ProjectId, ProjectName, Repo};
 use rusqlite::{OptionalExtension, params};
@@ -56,7 +56,8 @@ impl ProjectRepo for SqliteProjectRepo {
         let created = time_to_nanos(project.created_at())?;
         let repos_json = to_json(&project.repos()).map_err(AppError::from)?;
         blocking(&self.db, move |conn| {
-            conn.execute(
+            execute_unit(
+                conn,
                 "INSERT INTO projects (id, name, created_at_nanos, repos_json)
                  VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(id) DO UPDATE SET
@@ -65,9 +66,6 @@ impl ProjectRepo for SqliteProjectRepo {
                    repos_json = excluded.repos_json",
                 params![id, name, created, repos_json],
             )
-            .map(|_| ())
-            .map_err(StoreError::from)
-            .map_err(AppError::from)
         })
         .await
     }

@@ -112,3 +112,15 @@ pub(crate) fn delete_by_id(
     }
     Ok(())
 }
+
+/// Runs `Connection::execute` and maps the row count away, converting sqlite errors.
+pub(crate) fn execute_unit(
+    conn: &Connection,
+    sql: &str,
+    params: impl rusqlite::Params,
+) -> AppResult<()> {
+    conn.execute(sql, params)
+        .map(|_| ())
+        .map_err(StoreError::from)
+        .map_err(AppError::from)
+}

@@ -120,13 +120,18 @@ async fn hello_create_list_and_event_push() {
     );
 }
 
+async fn connect_welcomed(token: &str) -> as_server::testing::WsStream {
+    let bus = Arc::new(BroadcastEventBus::new(64));
+    let url = serve(token, bus).await;
+    let mut ws = connect(&url).await;
+    send_client(&mut ws, &hello(token, PROTOCOL_VERSION)).await;
+    expect_welcome(&mut ws).await;
+    ws
+}
+
 #[tokio::test]
 async fn unwired_command_returns_provider_unavailable() {
-    let bus = Arc::new(BroadcastEventBus::new(64));
-    let url = serve("secret", bus).await;
-    let mut ws = connect(&url).await;
-    send_client(&mut ws, &hello("secret", PROTOCOL_VERSION)).await;
-    expect_welcome(&mut ws).await;
+    let mut ws = connect_welcomed("secret").await;
     send_request(&mut ws, RequestId(9), Command::Doctor).await;
     match recv_server(&mut ws).await {
         ServerMessage::Response {
@@ -142,12 +147,7 @@ async fn unwired_command_returns_provider_unavailable() {
 
 #[tokio::test]
 async fn hello_create_project_spawn_agent_reaches_idle() {
-    let bus = Arc::new(BroadcastEventBus::new(64));
-    let url = serve("secret", bus).await;
-    let mut ws = connect(&url).await;
-    send_client(&mut ws, &hello("secret", PROTOCOL_VERSION)).await;
-    expect_welcome(&mut ws).await;
-
+    let mut ws = connect_welcomed("secret").await;
     let git = make_git_dir();
     let path = git.path().to_string_lossy().into_owned();
     let agent = create_spawn_and_list_idle(&mut ws, path, sample_new_agent()).await;

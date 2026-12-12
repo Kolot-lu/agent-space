@@ -1,21 +1,21 @@
 //! Coordinator-only MCP tools.
 
-use crate::format::{app_err, bad_args, format_agent, format_permission, format_task, text_ok};
+use crate::format::{
+    app_err, bad_args, format_agent, format_permission, format_task, map_app_list, map_app_result,
+    text_ok,
+};
 use crate::handler::McpHandler;
+use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    caller_from_ctx, parse_agent_id, parse_agent_kind, parse_agent_name, parse_model,
-    parse_permission_mode, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
-    require_coordinator,
+    parse_agent_id, parse_agent_kind, parse_agent_name, parse_model, parse_permission_mode,
+    parse_role_name, parse_task_command, parse_task_id, parse_task_title, require_coord_caller,
 };
 use crate::tools::args::{
     AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, SendInputArgs,
     SpawnAgentArgs, UpdateTaskArgs,
 };
-use as_domain::{AgentKind, Answerer, ModelChoice, TaskSpec};
-use rmcp::{
-    ErrorData as McpError, RoleServer, handler::server::wrapper::Parameters, model::CallToolResult,
-    service::RequestContext, tool, tool_router,
-};
+use as_app::AppError;
+use as_domain::{Agent, AgentKind, Answerer, ModelChoice, Task, TaskSpec};
 use std::str::FromStr;
 
 #[tool_router(router = coordinator_router, vis = "pub(crate)")]
@@ -29,8 +29,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SpawnAgentArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
         let name = parse_agent_name(&args.name)?;
         let role = parse_role_name(&args.role)?;
         let permission_mode = parse_permission_mode(args.permissions.as_deref())?;
@@ -59,13 +58,12 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SendInputArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let _caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = parse_agent_id(&args.agent)?;
-        match self.app.agents().send_input(id, args.text).await {
-            Ok(()) => Ok(text_ok(format!("input sent to {id}"))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        Ok(map_app_result(
+            self.app.agents().send_input(id, args.text).await,
+            |()| text_ok(format!("input sent to {id}")),
+        ))
     }
 
     /// Pauses an agent.
@@ -75,13 +73,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
-        let id = parse_agent_id(&args.agent)?;
-        match self.app.agents().pause(id).await {
-            Ok(agent) => Ok(text_ok(format!("paused {}", format_agent(&agent)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        run_agent_control(self, &ctx, &args, AgentControl::Pause).await
     }
 
     /// Resumes a paused agent.
@@ -89,15 +81,10 @@ impl McpHandler {
     async fn resume_agent(
         &self,
         ctx: RequestContext<RoleServer>,
-        Parameters(args): Parameters<AgentRefArgs>,
+        Parameters(AgentRefArgs { agent }): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
-        let id = parse_agent_id(&args.agent)?;
-        match self.app.agents().resume(id).await {
-            Ok(agent) => Ok(text_ok(format!("resumed {}", format_agent(&agent)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        let args = AgentRefArgs { agent };
+        run_agent_control(self, &ctx, &args, AgentControl::Resume).await
     }
 
     /// Stops an agent.
@@ -107,13 +94,8 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
-        let id = parse_agent_id(&args.agent)?;
-        match self.app.agents().stop(id).await {
-            Ok(agent) => Ok(text_ok(format!("stopped {}", format_agent(&agent)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        let control = AgentControl::Stop;
+        run_agent_control(self, &ctx, &args, control).await
     }
 
     /// Creates a task in the project.
@@ -123,23 +105,20 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CreateTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
         let title = parse_task_title(&args.title)?;
         let role = parse_role_name(&args.role)?;
         let spec = TaskSpec {
             description: args.description.unwrap_or_default(),
             ..TaskSpec::default()
         };
-        match self
-            .app
-            .tasks()
-            .create(caller.project_id, title, spec, role)
-            .await
-        {
-            Ok(task) => Ok(text_ok(format!("created {}", format_task(&task)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        Ok(map_formatted_task(
+            "created",
+            self.app
+                .tasks()
+                .create(caller.project_id, title, spec, role)
+                .await,
+        ))
     }
 
     /// Applies a workflow command to a task.
@@ -149,14 +128,13 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<UpdateTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let _caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = parse_task_id(&args.task)?;
         let command = parse_task_command(&args.command)?;
-        match self.app.tasks().apply(id, command).await {
-            Ok(task) => Ok(text_ok(format!("updated {}", format_task(&task)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        Ok(map_formatted_task(
+            "updated",
+            self.app.tasks().apply(id, command).await,
+        ))
     }
 
     /// Assigns or clears a task assignee.
@@ -166,8 +144,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AssignTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let _caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = parse_task_id(&args.task)?;
         let assignee = match args
             .agent
@@ -178,10 +155,10 @@ impl McpHandler {
             Some(raw) => Some(parse_agent_id(raw)?),
             None => None,
         };
-        match self.app.tasks().assign(id, assignee).await {
-            Ok(task) => Ok(text_ok(format!("assigned {}", format_task(&task)))),
-            Err(err) => Ok(app_err(&err)),
-        }
+        Ok(map_formatted_task(
+            "assigned",
+            self.app.tasks().assign(id, assignee).await,
+        ))
     }
 
     /// Lists pending permission requests for agents in the project.
@@ -190,23 +167,17 @@ impl McpHandler {
         &self,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
         let agents = match self.app.agents().list(caller.project_id).await {
             Ok(agents) => agents,
             Err(err) => return Ok(app_err(&err)),
         };
         let ids: Vec<_> = agents.iter().map(as_domain::Agent::id).collect();
-        match self.app.deps().permissions.list_pending(&ids).await {
-            Ok(requests) => {
-                if requests.is_empty() {
-                    return Ok(text_ok("(no pending permissions)"));
-                }
-                let lines: Vec<String> = requests.iter().map(format_permission).collect();
-                Ok(text_ok(lines.join("\n")))
-            }
-            Err(err) => Ok(app_err(&err)),
-        }
+        Ok(map_app_list(
+            self.app.deps().permissions.list_pending(&ids).await,
+            "(no pending permissions)",
+            format_permission,
+        ))
     }
 
     /// Answers a pending permission request.
@@ -216,21 +187,63 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AnswerPermissionArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        require_coordinator(&caller)?;
+        let _caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = as_domain::PermissionRequestId::from_str(args.id.trim()).map_err(|_| {
             McpError::invalid_params(format!("invalid permission id: {}", args.id), None)
         })?;
-        match self
-            .app
-            .agents()
-            .answer_permission(id, args.choice, Answerer::Coordinator)
-            .await
-        {
-            Ok(request) => Ok(text_ok(format!("answered {}", format_permission(&request)))),
-            Err(err) => Ok(app_err(&err)),
+        Ok(map_app_result(
+            self.app
+                .agents()
+                .answer_permission(id, args.choice, Answerer::Coordinator)
+                .await,
+            |request| text_ok(format!("answered {}", format_permission(&request))),
+        ))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum AgentControl {
+    Pause,
+    Resume,
+    Stop,
+}
+
+impl AgentControl {
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Pause => "paused",
+            Self::Resume => "resumed",
+            Self::Stop => "stopped",
         }
     }
+}
+
+async fn run_agent_control(
+    handler: &McpHandler,
+    ctx: &RequestContext<RoleServer>,
+    args: &AgentRefArgs,
+    control: AgentControl,
+) -> Result<CallToolResult, McpError> {
+    let _caller = require_coord_caller(ctx, &handler.tokens)?;
+    let id = parse_agent_id(&args.agent)?;
+    let result = match control {
+        AgentControl::Pause => handler.app.agents().pause(id).await,
+        AgentControl::Resume => handler.app.agents().resume(id).await,
+        AgentControl::Stop => handler.app.agents().stop(id).await,
+    };
+    Ok(map_formatted_agent(control.verb(), result))
+}
+
+fn map_formatted_agent(verb: &str, result: Result<Agent, AppError>) -> CallToolResult {
+    map_app_result(result, |agent| {
+        text_ok(format!("{verb} {}", format_agent(&agent)))
+    })
+}
+
+fn map_formatted_task(verb: &str, result: Result<Task, AppError>) -> CallToolResult {
+    map_app_result(result, |task| {
+        text_ok(format!("{verb} {}", format_task(&task)))
+    })
 }
 
 fn resolve_spawn_model(

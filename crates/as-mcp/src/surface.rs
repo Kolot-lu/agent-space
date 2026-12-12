@@ -54,44 +54,39 @@ impl McpSurface {
 
     /// Router at `/mcp` with both toolsets; coordinator-only tools reject worker tokens.
     pub fn into_router(self) -> Router {
-        let auth_tokens = Arc::clone(&self.tokens);
         let factory_tokens = Arc::clone(&self.tokens);
         let app = self.app;
-        let service: StreamableHttpService<McpHandler, LocalSessionManager> =
-            StreamableHttpService::new(
-                move || {
-                    Ok(McpHandler::combined(
-                        Arc::clone(&factory_tokens),
-                        app.clone(),
-                    ))
-                },
-                LocalSessionManager::default().into(),
-                self.config,
-            );
-        Router::new()
-            .nest_service("/mcp", service)
-            .layer(middleware::from_fn_with_state(auth_tokens, auth_middleware))
+        mount_mcp(&self.tokens, self.config, move || {
+            Ok(McpHandler::combined(
+                Arc::clone(&factory_tokens),
+                app.clone(),
+            ))
+        })
     }
 
     /// Router at `/mcp` exposing only the given toolset (cleaner `tools/list`).
     pub fn into_router_for(self, kind: ToolsetKind) -> Router {
-        let auth_tokens = Arc::clone(&self.tokens);
         let factory_tokens = Arc::clone(&self.tokens);
         let app = self.app;
-        let service: StreamableHttpService<McpHandler, LocalSessionManager> =
-            StreamableHttpService::new(
-                move || {
-                    Ok(McpHandler::for_kind(
-                        kind,
-                        Arc::clone(&factory_tokens),
-                        app.clone(),
-                    ))
-                },
-                LocalSessionManager::default().into(),
-                self.config,
-            );
-        Router::new()
-            .nest_service("/mcp", service)
-            .layer(middleware::from_fn_with_state(auth_tokens, auth_middleware))
+        mount_mcp(&self.tokens, self.config, move || {
+            Ok(McpHandler::for_kind(
+                kind,
+                Arc::clone(&factory_tokens),
+                app.clone(),
+            ))
+        })
     }
+}
+
+fn mount_mcp(
+    tokens: &Arc<TokenRegistry>,
+    config: StreamableHttpServerConfig,
+    factory: impl Fn() -> Result<McpHandler, std::io::Error> + Send + Sync + 'static,
+) -> Router {
+    let auth_tokens = Arc::clone(tokens);
+    let service: StreamableHttpService<McpHandler, LocalSessionManager> =
+        StreamableHttpService::new(factory, LocalSessionManager::default().into(), config);
+    Router::new()
+        .nest_service("/mcp", service)
+        .layer(middleware::from_fn_with_state(auth_tokens, auth_middleware))
 }

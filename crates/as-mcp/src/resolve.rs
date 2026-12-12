@@ -47,6 +47,26 @@ pub(crate) fn require_worker(caller: &McpCaller) -> Result<(), McpError> {
     }
 }
 
+/// Resolves the bearer caller and requires the coordinator toolset.
+pub(crate) fn require_coord_caller(
+    ctx: &RequestContext<RoleServer>,
+    tokens: &TokenRegistry,
+) -> Result<McpCaller, McpError> {
+    let caller = caller_from_ctx(ctx, tokens)?;
+    require_coordinator(&caller)?;
+    Ok(caller)
+}
+
+/// Resolves the bearer caller and requires the worker toolset.
+pub(crate) fn require_worker_caller(
+    ctx: &RequestContext<RoleServer>,
+    tokens: &TokenRegistry,
+) -> Result<McpCaller, McpError> {
+    let caller = caller_from_ctx(ctx, tokens)?;
+    require_worker(&caller)?;
+    Ok(caller)
+}
+
 /// Parse agent id UUID string.
 pub(crate) fn parse_agent_id(raw: &str) -> Result<AgentId, McpError> {
     AgentId::from_str(raw.trim()).map_err(|_| bad_args(format!("invalid agent id: {raw}")))

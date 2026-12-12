@@ -138,6 +138,18 @@ fn json_config() -> StreamableHttpServerConfig {
         .with_sse_keep_alive(None)
 }
 
+fn router_for(fx: &Fixture, kind: ToolsetKind) -> axum::Router {
+    McpSurface::new(Arc::clone(&fx.tokens), fx.app.clone())
+        .with_config(json_config())
+        .into_router_for(kind)
+}
+
+async fn post_ok(router: axum::Router, token: &str, body: &str) -> Value {
+    let (status, value) = post_json(router, Some(token), body).await;
+    assert_eq!(status, StatusCode::OK, "{value}");
+    value
+}
+
 async fn post_json(router: axum::Router, token: Option<&str>, body: &str) -> (StatusCode, Value) {
     let mut builder = Request::builder()
         .method("POST")
@@ -164,9 +176,7 @@ async fn post_json(router: axum::Router, token: Option<&str>, body: &str) -> (St
 #[tokio::test]
 async fn missing_token_is_401() {
     let fx = fixture().await;
-    let router = McpSurface::new(fx.tokens, fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Coordinator);
+    let router = router_for(&fx, ToolsetKind::Coordinator);
     let (status, _) = post_json(router, None, INIT_BODY).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
@@ -174,9 +184,7 @@ async fn missing_token_is_401() {
 #[tokio::test]
 async fn unknown_token_is_401() {
     let fx = fixture().await;
-    let router = McpSurface::new(fx.tokens, fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Coordinator);
+    let router = router_for(&fx, ToolsetKind::Coordinator);
     let (status, _) = post_json(router, Some("tok-eve"), INIT_BODY).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
@@ -185,16 +193,12 @@ async fn unknown_token_is_401() {
 async fn coordinator_lists_tools_and_whoami() {
     let fx = fixture().await;
     let coord_id = fx.coord_id;
-    let router = McpSurface::new(Arc::clone(&fx.tokens), fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Coordinator);
+    let router = router_for(&fx, ToolsetKind::Coordinator);
 
-    let (status, init) = post_json(router.clone(), Some("tok-coord"), INIT_BODY).await;
-    assert_eq!(status, StatusCode::OK, "{init}");
+    let _init = post_ok(router.clone(), "tok-coord", INIT_BODY).await;
 
     let list_body = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
-    let (status, listed) = post_json(router.clone(), Some("tok-coord"), list_body).await;
-    assert_eq!(status, StatusCode::OK, "{listed}");
+    let listed = post_ok(router.clone(), "tok-coord", list_body).await;
     let names = tool_names(&listed);
     assert!(
         names.iter().any(|n| n == "spawn_agent"),
@@ -204,8 +208,7 @@ async fn coordinator_lists_tools_and_whoami() {
     assert!(names.iter().any(|n| n == "whoami"));
 
     let whoami_body = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}"#;
-    let (status, whoami) = post_json(router, Some("tok-coord"), whoami_body).await;
-    assert_eq!(status, StatusCode::OK, "{whoami}");
+    let whoami = post_ok(router, "tok-coord", whoami_body).await;
     let text = tool_text(&whoami);
     assert!(text.contains(&coord_id.to_string()), "whoami text={text}");
     assert!(text.contains("toolset=coordinator"), "whoami text={text}");
@@ -214,12 +217,9 @@ async fn coordinator_lists_tools_and_whoami() {
 #[tokio::test]
 async fn worker_tools_list_omits_spawn_agent() {
     let fx = fixture().await;
-    let router = McpSurface::new(fx.tokens, fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Worker);
+    let router = router_for(&fx, ToolsetKind::Worker);
     let list_body = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
-    let (status, listed) = post_json(router, Some("tok-worker"), list_body).await;
-    assert_eq!(status, StatusCode::OK, "{listed}");
+    let listed = post_ok(router, "tok-worker", list_body).await;
     let names = tool_names(&listed);
     assert!(
         !names.iter().any(|n| n == "spawn_agent"),
@@ -232,12 +232,9 @@ async fn worker_tools_list_omits_spawn_agent() {
 async fn list_agents_calls_through_fakes() {
     let fx = fixture().await;
     let worker_id = fx.worker_id;
-    let router = McpSurface::new(fx.tokens, fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Coordinator);
+    let router = router_for(&fx, ToolsetKind::Coordinator);
     let call = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_agents","arguments":{}}}"#;
-    let (status, result) = post_json(router, Some("tok-coord"), call).await;
-    assert_eq!(status, StatusCode::OK, "{result}");
+    let result = post_ok(router, "tok-coord", call).await;
     let text = tool_text(&result);
     assert!(
         text.contains(&worker_id.to_string()) || text.contains("worker"),
@@ -274,12 +271,9 @@ async fn spawn_agent_without_model_uses_settings_resolver() {
     let project_id = fx.project_id;
     let settings = Arc::clone(&fx.settings);
     let agents = Arc::clone(&fx.agents);
-    let router = McpSurface::new(Arc::clone(&fx.tokens), fx.app)
-        .with_config(json_config())
-        .into_router_for(ToolsetKind::Coordinator);
+    let router = router_for(&fx, ToolsetKind::Coordinator);
     let call = r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"spawn_agent","arguments":{"name":"resolved","role":"core"}}}"#;
-    let (status, result) = post_json(router, Some("tok-coord"), call).await;
-    assert_eq!(status, StatusCode::OK, "{result}");
+    let result = post_ok(router, "tok-coord", call).await;
     let text = tool_text(&result);
     assert!(text.contains("spawned resolved"), "spawn text={text}");
     assert!(

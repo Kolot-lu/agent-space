@@ -2,11 +2,11 @@
 
 use crate::codec::to_json;
 use crate::db::Db;
-use crate::error::StoreError;
 use crate::repos::{
-    blocking, decode_optional_payload, delete_by_id, get_payload_by_id, query_payloads,
+    blocking, decode_optional_payload, delete_by_id, execute_unit, get_payload_by_id,
+    query_payloads,
 };
-use as_app::{AppError, AppResult, TaskRepo};
+use as_app::{AppResult, TaskRepo};
 use as_domain::{ProjectId, Task, TaskId};
 use rusqlite::params;
 
@@ -47,7 +47,8 @@ impl TaskRepo for SqliteTaskRepo {
         let task = task.clone();
         blocking(&self.db, move |conn| {
             let payload = to_json(&task)?;
-            conn.execute(
+            execute_unit(
+                conn,
                 "INSERT INTO tasks (id, project_id, payload) VALUES (?1, ?2, ?3)
                  ON CONFLICT(id) DO UPDATE SET
                    project_id = excluded.project_id,
@@ -58,9 +59,6 @@ impl TaskRepo for SqliteTaskRepo {
                     payload
                 ],
             )
-            .map(|_| ())
-            .map_err(StoreError::from)
-            .map_err(AppError::from)
         })
         .await
     }

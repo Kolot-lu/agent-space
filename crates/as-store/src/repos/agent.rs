@@ -4,7 +4,8 @@ use crate::codec::to_json;
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{
-    blocking, decode_optional_payload, delete_by_id, get_payload_by_id, query_payloads,
+    blocking, decode_optional_payload, delete_by_id, execute_unit, get_payload_by_id,
+    query_payloads,
 };
 use as_app::{AgentRepo, AppError, AppResult};
 use as_domain::{Agent, AgentId, AgentName, ProjectId};
@@ -82,7 +83,8 @@ impl AgentRepo for SqliteAgentRepo {
                 });
             }
             let payload = to_json(&agent)?;
-            conn.execute(
+            execute_unit(
+                conn,
                 "INSERT INTO agents (id, project_id, name, payload) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(id) DO UPDATE SET
                    project_id = excluded.project_id,
@@ -95,9 +97,6 @@ impl AgentRepo for SqliteAgentRepo {
                     payload
                 ],
             )
-            .map(|_| ())
-            .map_err(StoreError::from)
-            .map_err(AppError::from)
         })
         .await
     }

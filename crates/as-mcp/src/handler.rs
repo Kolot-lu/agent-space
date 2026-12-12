@@ -15,6 +15,14 @@ mod common;
 mod coordinator;
 mod worker;
 
+/// Shared rmcp imports for `#[tool]` handler modules (avoids duplicated use-blocks).
+pub(crate) mod tool_prelude {
+    pub(crate) use rmcp::{
+        ErrorData as McpError, RoleServer, handler::server::wrapper::Parameters,
+        model::CallToolResult, service::RequestContext, tool, tool_router,
+    };
+}
+
 /// One MCP session handler bound to a toolset.
 #[derive(Clone)]
 pub(crate) struct McpHandler {
