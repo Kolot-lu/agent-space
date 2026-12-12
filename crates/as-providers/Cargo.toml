@@ -8,5 +8,42 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "fake-acp-agent"
+path = "src/bin/fake_acp_agent/main.rs"
+
+[dependencies]
+as-app = { path = "../as-app", version = "0.0.0" }
+as-domain = { path = "../as-domain", version = "0.0.0" }
+agent-client-protocol = { workspace = true, features = ["stdio"] }
+async-trait = { workspace = true }
+futures = { version = "0.3.32", default-features = false, features = ["std", "async-await"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "process",
+    "rt",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+uuid = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true, features = ["json"] }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "process",
+    "rt",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+
 [lints]
 workspace = true

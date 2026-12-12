@@ -1,0 +1,121 @@
+//! JSON script schema and loader for `fake-acp-agent`.
+//!
+//! # Script schema
+//!
+//! ```json
+//! {
+//!   "session_id": "sess-1",
+//!   "turns": [
+//!     {
+//!       "on_prompt_contains": "hello",
+//!       "updates": [
+//!         {"type": "assistant_text", "text": "hi"},
+//!         {"type": "turn_finished", "stop_reason": "end_turn"}
+//!       ]
+//!     }
+//!   ]
+//! }
+//! ```
+//!
+//! Optional per-update `delay_ms` sleeps before emitting that update (for cancel tests).
+//! A turn may include `permission` + `after_permission` instead of (or with empty) `updates`.
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+/// Root JSON script loaded by the fake agent.
+///
+/// `session_id` is returned from `session/new`. Each turn matches the first unused entry whose
+/// `on_prompt_contains` is a substring of the prompt text.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Script {
+    pub(crate) session_id: String,
+    pub(crate) turns: Vec<TurnScript>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct TurnScript {
+    pub(crate) on_prompt_contains: String,
+    #[serde(default)]
+    pub(crate) updates: Vec<UpdateScript>,
+    #[serde(default)]
+    pub(crate) permission: Option<PermissionScript>,
+    #[serde(default)]
+    pub(crate) after_permission: Vec<UpdateScript>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct PermissionScript {
+    pub(crate) tool_title: String,
+    pub(crate) description: String,
+    pub(crate) options: Vec<OptionScript>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct OptionScript {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) kind: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum UpdateScript {
+    AssistantText {
+        text: String,
+        #[serde(default)]
+        delay_ms: u64,
+    },
+    Thought {
+        text: String,
+        #[serde(default)]
+        delay_ms: u64,
+    },
+    TurnFinished {
+        stop_reason: String,
+        #[serde(default)]
+        delay_ms: u64,
+    },
+}
+
+pub(crate) fn resolve_script_path() -> Result<PathBuf, String> {
+    let mut args = std::env::args().skip(1);
+    if let Some(arg) = args.next() {
+        if arg == "--help" || arg == "-h" {
+            return Err(
+                "fake-acp-agent: scripted ACP agent\n\nUsage:\n  fake-acp-agent <script.json>\n  FAKE_ACP_SCRIPT=<script.json> fake-acp-agent\n"
+                    .to_owned(),
+            );
+        }
+        return Ok(PathBuf::from(arg));
+    }
+    std::env::var_os("FAKE_ACP_SCRIPT")
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            "missing script path: pass argv or set FAKE_ACP_SCRIPT (see --help)".to_owned()
+        })
+}
+
+pub(crate) fn load_script(path: &Path) -> Result<Script, String> {
+    let raw = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
+    serde_json::from_str(&raw).map_err(|err| err.to_string())
+}
+
+pub(crate) fn match_turn<'a>(
+    turns: &'a [TurnScript],
+    used: &mut [bool],
+    prompt: &str,
+) -> Option<&'a TurnScript> {
+    for (index, turn) in turns.iter().enumerate() {
+        if used.get(index).copied().unwrap_or(true) {
+            continue;
+        }
+        if prompt.contains(&turn.on_prompt_contains) {
+            if let Some(slot) = used.get_mut(index) {
+                *slot = true;
+            }
+            return Some(turn);
+        }
+    }
+    None
+}
