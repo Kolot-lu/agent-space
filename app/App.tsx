@@ -8,15 +8,19 @@ import {
   type ConnStatus,
   type DaemonClient,
 } from "./src/api";
-import type { DoctorReport } from "./src/generated";
+import type { DoctorReport, Project, ProjectId } from "./src/generated";
 import { DoctorScreen } from "./src/features/doctor";
 import { GalleryScreen } from "./src/features/gallery/gallery-screen";
-import { Panel } from "./src/ui";
+import {
+  ProjectsScreen,
+  type CreateProjectInput,
+} from "./src/features/projects";
+import { Button, Panel } from "./src/ui";
 
-type AppScreen = "doctor" | "gallery";
+type AppScreen = "doctor" | "projects" | "gallery";
 
 /**
- * Shell: daemon client + Doctor first-run; gallery remains a temporary Continue target.
+ * Shell: daemon client + Doctor first-run → Projects; gallery stays a dev escape hatch.
  */
 function App() {
   const status = signal<ConnStatus>("idle");
@@ -25,6 +29,10 @@ function App() {
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
   const doctorLoading = signal(false);
+  const projects = signal<Project[] | null>(null);
+  const projectsError = signal<string | null>(null);
+  const projectsLoading = signal(false);
+  const currentProjectId = signal<ProjectId | null>(null);
   const clientRef = signal<DaemonClient | null>(null);
 
   async function loadDoctor(client: DaemonClient): Promise<void> {
@@ -52,6 +60,31 @@ function App() {
     }
   }
 
+  async function loadProjects(client: DaemonClient): Promise<void> {
+    projectsLoading.set(true);
+    projectsError.set(null);
+    try {
+      const outcome = await client.request({ type: "list_projects" });
+      if (outcome.status === "failure") {
+        projects.set(null);
+        projectsError.set(outcome.error.message);
+        return;
+      }
+      if (outcome.output.type !== "projects") {
+        projects.set(null);
+        projectsError.set(`unexpected projects outcome: ${outcome.output.type}`);
+        return;
+      }
+      projects.set(outcome.output.projects);
+      projectsError.set(null);
+    } catch (error) {
+      projects.set(null);
+      projectsError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      projectsLoading.set(false);
+    }
+  }
+
   void (async () => {
     try {
       const dataDir = defaultDaemonDataDir();
@@ -64,11 +97,13 @@ function App() {
           status.set(next);
           if (next === "closed" || next === "error") {
             doctorError.set(doctorError() ?? "daemon connection lost");
+            projectsError.set(projectsError() ?? "daemon connection lost");
           }
         },
         onError: (error) => {
           detail.set(`${error.kind}: ${error.message}`);
           doctorError.set(error.message);
+          projectsError.set(error.message);
         },
         onWelcome: (info) => {
           detail.set(`daemon ${info.daemonVersion}`);
@@ -82,17 +117,56 @@ function App() {
       const message = error instanceof Error ? error.message : String(error);
       detail.set(message);
       doctorError.set(message);
+      projectsError.set(message);
       doctorLoading.set(false);
+      projectsLoading.set(false);
     }
   })();
 
-  function recheck(): void {
+  function recheckDoctor(): void {
     const client = clientRef();
     if (client == null || client.status !== "open") {
       doctorError.set(doctorError() ?? "daemon unreachable");
       return;
     }
     void loadDoctor(client);
+  }
+
+  function refreshProjects(): void {
+    const client = clientRef();
+    if (client == null || client.status !== "open") {
+      projectsError.set(projectsError() ?? "daemon unreachable");
+      return;
+    }
+    void loadProjects(client);
+  }
+
+  function goToProjects(): void {
+    screen.set("projects");
+    refreshProjects();
+  }
+
+  async function createProject(input: CreateProjectInput): Promise<void> {
+    const client = clientRef();
+    if (client == null || client.status !== "open") {
+      throw new Error("daemon unreachable");
+    }
+    const outcome = await client.request({
+      type: "create_project",
+      name: input.name,
+      path: input.path,
+    });
+    if (outcome.status === "failure") {
+      throw new Error(outcome.error.message);
+    }
+    if (outcome.output.type !== "project") {
+      throw new Error(`unexpected create outcome: ${outcome.output.type}`);
+    }
+    const created = outcome.output.project;
+    const existing = projects() ?? [];
+    projects.set([...existing.filter((p) => p.id !== created.id), created]);
+    currentProjectId.set(created.id);
+    await loadProjects(client);
   }
 
   return (
@@ -107,14 +181,43 @@ function App() {
         <Text testID="conn-detail" class="text-[12px] text-fg-3 flex-1 truncate">
           {detail()}
         </Text>
+        <If when={screen() !== "doctor"}>
+          <Button
+            label="Doctor"
+            size="sm"
+            variant="ghost"
+            testID="nav-doctor"
+            onPress={() => screen.set("doctor")}
+          />
+        </If>
+        <If when={screen() !== "gallery"}>
+          <Button
+            label="Gallery"
+            size="sm"
+            variant="ghost"
+            testID="nav-gallery"
+            onPress={() => screen.set("gallery")}
+          />
+        </If>
       </Panel>
       <If when={screen() === "doctor"}>
         <DoctorScreen
           report={report()}
           error={doctorError()}
           loading={doctorLoading()}
-          onRecheck={recheck}
-          onContinue={() => screen.set("gallery")}
+          onRecheck={recheckDoctor}
+          onContinue={goToProjects}
+        />
+      </If>
+      <If when={screen() === "projects"}>
+        <ProjectsScreen
+          projects={projects()}
+          error={projectsError()}
+          loading={projectsLoading()}
+          currentProjectId={currentProjectId()}
+          onRefresh={refreshProjects}
+          onOpen={(project) => currentProjectId.set(project.id)}
+          onCreate={createProject}
         />
       </If>
       <If when={screen() === "gallery"}>
