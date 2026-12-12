@@ -21,16 +21,15 @@
 //! Claude modes (spike S2): `default` (Manual prompts), `acceptEdits`, `plan`, `auto`,
 //! `bypassPermissions`. Domain [`PermissionMode`] maps to the first three product modes.
 
-use crate::profile::ProviderProfile;
+use crate::catalog::ModelCatalogEntry;
+use crate::profile::{CheckCommand, ProviderProfile};
+use crate::profiles::path_util::{find_on_path, probe_version, resolve_binary};
 use as_app::ProviderHealth;
 use as_domain::{DomainError, ModelId, PermissionMode, ProviderId};
 use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// Claude advertises HTTP/SSE/ACP MCP in `initialize` (spike S2); always true for this profile.
-pub const CLAUDE_SUPPORTS_MCP: bool = true;
 
 /// Env gate for live `claude auth status` during `check_claude`.
 ///
@@ -55,13 +54,40 @@ impl ProviderProfile {
         if let Ok(claude_cli) = env::var(CLAUDE_CODE_EXECUTABLE_ENV) {
             env.insert(CLAUDE_CODE_EXECUTABLE_ENV.to_owned(), claude_cli);
         }
-        Ok(Self::new(
-            ProviderId::new("claude")?,
-            binary,
-            Vec::new(),
-            env,
-        ))
+        let headless_cli = find_on_path("claude").unwrap_or_else(|| PathBuf::from("claude"));
+        // Capabilities from spike S2: MCP + session/load work; terminal/create unused;
+        // mid-turn steering not wired.
+        Ok(
+            Self::new(ProviderId::new("claude")?, binary, Vec::new(), env)
+                .with_headless(
+                    Some(headless_cli.clone()),
+                    vec![
+                        "-p".to_owned(),
+                        "--output-format".to_owned(),
+                        "stream-json".to_owned(),
+                    ],
+                )
+                .with_status_check(CheckCommand::new(
+                    headless_cli,
+                    vec!["auth".to_owned(), "status".to_owned()],
+                ))
+                .with_login_fix_hint("run `claude login` then retry Doctor")
+                .with_supports_mcp(true)
+                .with_supports_load(true)
+                .with_fallback_models(claude_fallback_models()?),
+        )
     }
+}
+
+/// Stable short model ids from spike S2 / ACP `configOptions` (no live CLI).
+fn claude_fallback_models() -> Result<Vec<ModelCatalogEntry>, DomainError> {
+    Ok(vec![
+        ModelCatalogEntry::new(ModelId::new("default")?),
+        ModelCatalogEntry::new(ModelId::new("opus")?),
+        ModelCatalogEntry::new(ModelId::new("sonnet")?),
+        ModelCatalogEntry::new(ModelId::new("haiku")?),
+        ModelCatalogEntry::new(ModelId::new("fable")?),
+    ])
 }
 
 /// Maps domain permission mode onto Claude ACP `session/set_config_option` `mode` values.
@@ -107,19 +133,7 @@ pub fn resolve_claude_acp_binary() -> Option<PathBuf> {
 /// spawning the Claude CLI; login runs only when [`LIVE_PROVIDER_CHECK_ENV`] is `1`.
 #[must_use]
 pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> ProviderHealth {
-    let resolved = if binary.is_file() {
-        Some(binary.to_path_buf())
-    } else if binary.as_os_str() == BINARY_NAME {
-        resolve_claude_acp_binary()
-    } else {
-        find_on_path(&binary.display().to_string()).or_else(|| {
-            if binary.exists() {
-                Some(binary.to_path_buf())
-            } else {
-                None
-            }
-        })
-    };
+    let resolved = resolve_binary(binary, BINARY_NAME).or_else(resolve_claude_acp_binary);
     let Some(binary) = resolved else {
         return ProviderHealth {
             provider: provider.clone(),
@@ -172,31 +186,6 @@ pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> Provid
 
 fn live_check_allowed() -> bool {
     matches!(env::var(LIVE_PROVIDER_CHECK_ENV).as_deref(), Ok("1"))
-}
-
-fn find_on_path(name: &str) -> Option<PathBuf> {
-    let path_var = env::var_os("PATH")?;
-    for dir in env::split_paths(&path_var) {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-fn probe_version(binary: &Path) -> Option<String> {
-    let output = Command::new(binary).arg("--version").output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text.lines().next().unwrap_or("").trim();
-    if line.is_empty() {
-        None
-    } else {
-        Some(line.to_owned())
-    }
 }
 
 async fn probe_claude_login() -> Result<bool, String> {
@@ -272,7 +261,11 @@ mod tests {
     }
 
     #[test]
-    fn supports_mcp_flag() {
-        const { assert!(CLAUDE_SUPPORTS_MCP) };
+    fn profile_capabilities_from_spike() {
+        let profile = ProviderProfile::claude().expect("claude");
+        assert!(profile.supports_mcp());
+        assert!(profile.supports_load());
+        assert!(!profile.supports_terminal());
+        assert!(!profile.supports_steering());
     }
 }

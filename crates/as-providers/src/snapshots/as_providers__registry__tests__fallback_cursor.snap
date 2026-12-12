@@ -1,0 +1,24 @@
+---
+source: crates/as-providers/src/registry.rs
+expression: catalog_snapshot(&cursor)
+---
+{
+  "provider": "cursor",
+  "source": "fallback",
+  "models": [
+    {
+      "id": "default[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "composer-2.5[fast=true]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "claude-opus-5-5[context=300k,effort=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    }
+  ]
+}
