@@ -1,0 +1,52 @@
+//! Shared PATH / version helpers for provider profiles.
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Locates `name` on `PATH`.
+#[must_use]
+pub(crate) fn find_on_path(name: &str) -> Option<PathBuf> {
+    let path_var = env::var_os("PATH")?;
+    for dir in env::split_paths(&path_var) {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Runs `binary --version` and returns the first stdout line when successful.
+#[must_use]
+pub(crate) fn probe_version(binary: &Path) -> Option<String> {
+    let output = Command::new(binary).arg("--version").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text.lines().next().unwrap_or("").trim();
+    if line.is_empty() {
+        None
+    } else {
+        Some(line.to_owned())
+    }
+}
+
+/// Resolves a profile binary path: absolute file, bare name on PATH, or existing path.
+#[must_use]
+pub(crate) fn resolve_binary(binary: &Path, bare_name: &str) -> Option<PathBuf> {
+    if binary.is_file() {
+        return Some(binary.to_path_buf());
+    }
+    if binary.as_os_str() == bare_name {
+        return find_on_path(bare_name);
+    }
+    find_on_path(&binary.display().to_string()).or_else(|| {
+        if binary.exists() {
+            Some(binary.to_path_buf())
+        } else {
+            None
+        }
+    })
+}

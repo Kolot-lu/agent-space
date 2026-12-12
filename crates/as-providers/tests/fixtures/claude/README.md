@@ -13,6 +13,7 @@ Recorded 2026-12-12 against `claude-agent-acp` 0.117.1 + Claude Code (subscripti
 | `load.jsonl` | ACP | `session/load` resume (connector resume still TBD) |
 | `mcp.jsonl` / `terminal.jsonl` | ACP | MCP HTTP inject / shell tool (not ACP terminal) |
 | `stream-*.jsonl` / `headless.jsonl` | Native stream-json / `-p` | Alternate transport; not mapped by ACP replay |
+| `model-catalog.json` | ACP `session/new` models | Sanitized `configOptions` `id=model` options from `basic.jsonl` for catalog discovery tests |
 
 `*.session-id` hold redacted session ids from the recording. Empty `*.stderr` are placeholders.
 

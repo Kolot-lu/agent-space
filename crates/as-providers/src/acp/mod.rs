@@ -7,7 +7,10 @@ mod session;
 pub(crate) mod stdio;
 
 use crate::error::{ProviderError, ProviderResult, into_app_result};
-use crate::profiles::{check_claude, claude_mode_config_value, claude_model_config_value};
+use crate::profiles::{
+    check_claude, check_cursor, claude_mode_config_value, claude_model_config_value,
+    cursor_mode_config_value, cursor_model_config_value,
+};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
@@ -85,6 +88,9 @@ impl AgentConnector for AcpConnector {
             },
             Ok(profile) if profile.provider().as_str() == "claude" => {
                 check_claude(provider, profile.binary()).await
+            }
+            Ok(profile) if profile.provider().as_str() == "cursor" => {
+                check_cursor(provider, profile.binary()).await
             }
             Ok(_) => ProviderHealth {
                 provider: provider.clone(),
@@ -299,11 +305,17 @@ async fn apply_provider_session_config(
     model: &ModelChoice,
     permission_mode: PermissionMode,
 ) -> Result<(), agent_client_protocol::Error> {
-    if provider_name != "claude" {
-        return Ok(());
-    }
-    let model_config = claude_model_config_value(&model.model);
-    let permission_config = claude_mode_config_value(permission_mode);
+    let (model_config, permission_config) = match provider_name {
+        "claude" => (
+            claude_model_config_value(&model.model),
+            claude_mode_config_value(permission_mode),
+        ),
+        "cursor" => (
+            cursor_model_config_value(&model.model),
+            cursor_mode_config_value(permission_mode),
+        ),
+        _ => return Ok(()),
+    };
     cx.send_request(SetSessionConfigOptionRequest::new(
         session_id.clone(),
         "model",

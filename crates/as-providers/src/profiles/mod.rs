@@ -4,7 +4,11 @@
 //! provider names outside this crate.
 
 mod claude;
+mod cursor;
+mod path_util;
 
-pub use claude::{CLAUDE_SUPPORTS_MCP, LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary};
+pub use claude::{LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary};
+pub use cursor::resolve_cursor_agent_binary;
 
 pub(crate) use claude::{check_claude, claude_mode_config_value, claude_model_config_value};
+pub(crate) use cursor::{check_cursor, cursor_mode_config_value, cursor_model_config_value};

@@ -13,13 +13,27 @@
 //! connector; a shared process runner will take over later.
 
 mod acp;
+mod catalog;
 mod error;
+mod headless;
 mod profile;
 mod profiles;
 mod registry;
 
 pub use acp::AcpConnector;
+pub use catalog::{
+    CatalogSource, ModelCatalog, ModelCatalogCache, ModelCatalogEntry, catalog_snapshot,
+    parse_models_from_acp_jsonl, parse_models_from_session_new,
+};
 pub use error::ProviderError;
-pub use profile::{FakeProfile, ProviderProfile};
-pub use profiles::{CLAUDE_SUPPORTS_MCP, LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary};
+pub use headless::{
+    HeadlessConnector, RoutingConnector, extract_session_id, parse_headless_fixture,
+    parse_headless_ndjson,
+};
+pub use profile::{
+    CheckCommand, FakeProfile, ProviderCapabilities, ProviderProfile, TransportKind,
+};
+pub use profiles::{
+    LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary, resolve_cursor_agent_binary,
+};
 pub use registry::ProviderRegistry;

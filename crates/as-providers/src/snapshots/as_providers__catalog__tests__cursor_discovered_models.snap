@@ -1,0 +1,330 @@
+---
+source: crates/as-providers/src/catalog.rs
+expression: "catalog_snapshot(&ModelCatalog::discovered(ProviderId::new(\"cursor\").expect(\"id\"),\nmodels,))"
+---
+{
+  "provider": "cursor",
+  "source": "discovered",
+  "models": [
+    {
+      "id": "default[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "grok-4.7[context=256k,reasoning_effort=high,fast=true]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "grok-4.6[effort=high,fast=true]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "composer-2.5[fast=true]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "claude-opus-5-5[context=300k,effort=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-opus-5[thinking=true,context=300k,effort=high,fast=false]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-opus-4-8[thinking=true,context=300k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gemini-4-neon[context=300k,reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6.2-sol[context=272k,reasoning=high,fast=false]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-6-sol[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gemini-4-carbon[context=300k,reasoning_effort=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gemini-4-hydrogen[context=300k,reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gemini-4-argon[context=300k,reasoning_effort=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.6-sol[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.5[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-fable-5-2[context=300k,effort=high,fast=false]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6.3-astra[context=272k,reasoning=high,fast=false]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6.2-astra[context=272k,reasoning=high,fast=false]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6-astra[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-fable-5-1[thinking=true,context=300k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-fable-5[thinking=true,context=300k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "grok-4.5[effort=high,fast=true]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gemini-3.8-flash[reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "muse-spark-1.3[context=300k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.6-terra[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-5[context=300k,reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "muse-wonder-1.0[context=300k,reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-sonnet-5[thinking=true,context=300k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-sonnet-4-6[thinking=true,context=200k,effort=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.3-codex[reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-opus-4-7[thinking=true,context=300k,effort=xhigh,fast=false]",
+      "reasoning_efforts": [
+        "xhigh"
+      ]
+    },
+    {
+      "id": "gpt-5.4[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-opus-4-6[thinking=true,context=200k,effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-opus-4-5[thinking=true]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gpt-5.2[reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-6-luna[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.6-luna[context=272k,reasoning=medium,fast=false]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gemini-3.1-pro[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gpt-5.4-mini[reasoning=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gpt-5.4-nano[reasoning=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "claude-haiku-5-5[thinking=true,context=300k,reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "claude-haiku-4-5[thinking=true]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gpt-5.1[reasoning=medium]",
+      "reasoning_efforts": [
+        "medium"
+      ]
+    },
+    {
+      "id": "gemini-3-flash[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gemini-3.5-flash[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "claude-sonnet-4[thinking=false,context=200k]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gpt-5-mini[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "gemini-2.5-flash[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "kimi-k3[reasoning=max]",
+      "reasoning_efforts": [
+        "max"
+      ]
+    },
+    {
+      "id": "kimi-k2.7-code[]",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "glm-5.2[reasoning=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "glm-5p3[reasoning=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "glm-5p3-flash[reasoning=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "deepseek-v41-flash-1017[reasoning_effort=high]",
+      "reasoning_efforts": [
+        "high"
+      ]
+    },
+    {
+      "id": "muse-ember-1.1[context=300k,reasoning_effort=max]",
+      "reasoning_efforts": [
+        "max"
+      ]
+    }
+  ]
+}
