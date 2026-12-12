@@ -47,7 +47,7 @@ impl CheckCommand {
 
 /// Feature flags for a provider, stored as profile data (not `match`es on provider names).
 ///
-/// Independent flags by design (spike S2 / ARCHITECTURE §9); not a state machine.
+/// Independent flags by design (ARCHITECTURE §9); not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ProviderCapabilities {
@@ -391,7 +391,7 @@ impl ProviderProfile {
         &self.fallback_models
     }
 
-    /// Spike S2 defaults: MCP + session/load on; terminal/steering off.
+    /// Defaults observed for ACP adapters: MCP and session/load on; terminal and steering off.
     #[cfg(test)]
     pub(crate) fn assert_mcp_load_capabilities(&self) {
         assert!(self.supports_mcp());

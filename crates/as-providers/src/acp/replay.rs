@@ -31,7 +31,7 @@ pub(crate) struct MappedOption {
     kind: String,
 }
 
-/// Reads a spike-style JSONL recording and maps inbound ACP traffic.
+/// Reads a recorded ACP JSONL transcript (`dir`/`msg` lines) and maps inbound traffic.
 ///
 /// Lines are `{ "dir": "in"|"out", "msg": <json-rpc> }`. Only inbound
 /// `session/update` and `session/request_permission` are mapped; deserialize

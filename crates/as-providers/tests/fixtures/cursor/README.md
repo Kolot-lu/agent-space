@@ -1,6 +1,6 @@
 # Cursor fixtures (sanitized)
 
-Source: workspace spike S2 (`spikes/fixtures/cursor/`, see `docs/spikes/S2-acp.md`).
+Source: recorded ACP / headless sessions against `cursor-agent`.
 Recorded 2026-12-12 against `cursor-agent` (ACP + headless `-p`).
 
 ## Contents
@@ -8,9 +8,9 @@ Recorded 2026-12-12 against `cursor-agent` (ACP + headless `-p`).
 | File | Kind | Notes |
 |---|---|---|
 | `headless.jsonl` | Native stream-json / `-p` | `cursor-agent -p --trust --output-format stream-json`; mapped by headless NDJSON parser |
-| `model-catalog.json` | ACP `session/new` models | Sanitized `models.availableModels` from S2 `basic.jsonl` for catalog discovery tests |
+| `model-catalog.json` | ACP `session/new` models | Sanitized `models.availableModels` from a recorded `basic.jsonl` for catalog discovery tests |
 
-ACP session JSONL recordings stay in the workspace spike until a later replay task needs them in-tree.
+ACP session JSONL recordings stay out of tree until a later replay need brings them in.
 
 ## Sanitization rules
 
@@ -21,4 +21,4 @@ Before these files entered the git tree:
 - Session / request ids rewritten to stable placeholder UUIDs
 - Assistant / thinking text rewritten to generic fixture content (no host MCP banners)
 
-Do not re-copy raw spike fixtures without the same scrub. CI must never call the live `cursor-agent`; parse tests only read these files.
+Do not re-copy raw session recordings without the same scrub. CI must never call the live `cursor-agent`; parse tests only read these files.

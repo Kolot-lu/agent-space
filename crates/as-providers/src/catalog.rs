@@ -157,7 +157,7 @@ pub fn parse_models_from_session_new(value: &Value) -> Vec<ModelCatalogEntry> {
     parse_model_config_options(root)
 }
 
-/// Parses model entries from a spike-style ACP JSONL recording (`dir`/`msg` lines).
+/// Parses model entries from a recorded ACP JSONL transcript (`dir`/`msg` lines).
 ///
 /// Uses the first inbound `session/new` **result** that yields at least one model.
 #[must_use]

@@ -32,7 +32,7 @@ function Section(props: { title: string; children?: JSX.Element }) {
 }
 
 /**
- * Primitive gallery for visual review (T-41). No daemon calls.
+ * Primitive gallery for visual review. No daemon calls.
  */
 export function GalleryScreen() {
   const tab = signal("spec");
@@ -102,7 +102,7 @@ export function GalleryScreen() {
           <Panel>
             <ListItem
               title="backend"
-              subtitle="T-12 Orders API · cargo test"
+              subtitle="Orders API · cargo test"
               selected={selected() === "backend"}
               onPress={() => selected.set("backend")}
               trailing={<Badge status="running" />}

@@ -18,7 +18,7 @@
 //! - `configId=model` ← [`claude_model_config_value`] (`ModelChoice.model` as string)
 //! - `configId=mode` ← [`claude_mode_config_value`] (`PermissionMode` → Claude mode id)
 //!
-//! Claude modes (spike S2): `default` (Manual prompts), `acceptEdits`, `plan`, `auto`,
+//! Claude modes: `default` (Manual prompts), `acceptEdits`, `plan`, `auto`,
 //! `bypassPermissions`. Domain [`PermissionMode`] maps to the first three product modes.
 
 use crate::catalog::ModelCatalogEntry;
@@ -57,7 +57,7 @@ impl ProviderProfile {
             env.insert(CLAUDE_CODE_EXECUTABLE_ENV.to_owned(), claude_cli);
         }
         let headless_cli = find_on_path("claude").unwrap_or_else(|| PathBuf::from("claude"));
-        // Capabilities from spike S2: MCP + session/load work; terminal/create unused;
+        // Capabilities observed for Claude ACP: MCP + session/load work; terminal/create unused;
         // mid-turn steering not wired.
         Ok(
             Self::new(ProviderId::new("claude")?, binary, Vec::new(), env)
@@ -81,7 +81,7 @@ impl ProviderProfile {
     }
 }
 
-/// Stable short model ids from spike S2 / ACP `configOptions` (no live CLI).
+/// Stable short model ids from ACP `configOptions` recordings (no live CLI).
 fn claude_fallback_models() -> Result<Vec<ModelCatalogEntry>, DomainError> {
     Ok(vec![
         ModelCatalogEntry::new(ModelId::new("default")?),
@@ -104,7 +104,7 @@ pub(crate) fn claude_mode_config_value(mode: PermissionMode) -> &'static str {
 
 /// Maps [`ModelChoice::model`](as_domain::ModelChoice) onto the Claude ACP `model` config value.
 ///
-/// Spike S2 used short ids such as `haiku`; pass through the domain model string unchanged.
+/// Claude ACP uses short ids such as `haiku`; pass through the domain model string unchanged.
 #[must_use]
 pub(crate) fn claude_model_config_value(model: &ModelId) -> String {
     model.as_str().to_owned()
@@ -230,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn profile_capabilities_from_spike() {
+    fn profile_capabilities_match_recordings() {
         ProviderProfile::claude()
             .expect("claude")
             .assert_mcp_load_capabilities();

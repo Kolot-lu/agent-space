@@ -1,6 +1,6 @@
 # Claude fixtures (sanitized)
 
-Source: workspace spike S2 (`spikes/fixtures/claude/`, see `docs/spikes/S2-acp.md`).
+Source: recorded ACP / headless sessions against `claude-agent-acp` + Claude Code.
 Recorded 2026-12-12 against `claude-agent-acp` 0.117.1 + Claude Code (subscription login).
 
 ## Contents
@@ -29,4 +29,4 @@ Before these files entered the git tree:
 - Bare OS usernames in tool output → `fixture`
 - Session-id sidecar files rewritten to stable placeholder UUIDs
 
-Do not re-copy raw spike fixtures without running the same scrub. CI must never call the live Claude CLI; replay tests only read these files.
+Do not re-copy raw session recordings without running the same scrub. CI must never call the live Claude CLI; replay tests only read these files.

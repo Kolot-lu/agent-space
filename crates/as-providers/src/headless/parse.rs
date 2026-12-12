@@ -1,6 +1,6 @@
 //! NDJSON parsers for headless `-p --output-format stream-json` traffic.
 //!
-//! Accepts both raw CLI lines and spike recorder rows wrapped as
+//! Accepts both raw CLI lines and recorded ACP transcript rows wrapped as
 //! `{ "dir": "in"|"out", "msg": … }`. Unknown event types are skipped.
 
 use crate::jsonl::{jsonl_values, unwrap_msg};

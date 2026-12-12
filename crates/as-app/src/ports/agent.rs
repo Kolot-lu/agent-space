@@ -108,7 +108,7 @@ pub trait AgentConnector: Send + Sync {
     async fn check(&self, provider: &ProviderId) -> ProviderHealth;
 }
 
-/// A live agent session (D35: methods take `&self`; the turn runs in the background).
+/// A live agent session (methods take `&self`; the turn runs in the background).
 #[async_trait::async_trait]
 pub trait AgentSession: Send + Sync {
     /// Provider session identifier.

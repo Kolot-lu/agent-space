@@ -1,4 +1,4 @@
-//! Headless `-p` + NDJSON fallback connector (D12).
+//! Headless `-p` + NDJSON fallback connector for CLIs without ACP.
 //!
 //! Used when a [`crate::ProviderProfile`] prefers headless or marks ACP unavailable.
 //! One CLI process is spawned per prompt; stdout is parsed as stream-json NDJSON.

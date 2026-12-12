@@ -14,7 +14,7 @@
 //! - `configId=model` ← [`cursor_model_config_value`]
 //! - `configId=mode` ← [`cursor_mode_config_value`] (`PermissionMode` → Cursor mode id)
 //!
-//! Cursor modes (spike S2): `agent` / `plan` / `ask`. Model values often need brackets
+//! Cursor modes: `agent` / `plan` / `ask`. Model values often need brackets
 //! (e.g. `default[]`).
 
 use super::health::{
@@ -39,7 +39,7 @@ impl ProviderProfile {
     /// Returns [`DomainError`] if the `cursor` provider id fails validation (it should not).
     pub fn cursor() -> Result<Self, DomainError> {
         let binary = resolve_cursor_agent_binary().unwrap_or_else(|| PathBuf::from(BINARY_NAME));
-        // Capabilities from spike S2: MCP + session/load work; terminal/create unused;
+        // Capabilities observed for Cursor ACP: MCP + session/load work; terminal/create unused;
         // mid-turn steering not wired.
         Ok(Self::new(
             ProviderId::new("cursor")?,
