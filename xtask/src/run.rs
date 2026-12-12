@@ -63,9 +63,33 @@ pub(crate) fn install_hint(tool: &str) -> String {
     }
 }
 
+/// Whether `tool` is installed via npm (needs the Windows `.cmd` shim workaround).
+fn is_npm_tool(tool: &str) -> bool {
+    matches!(tool, "jscpd")
+}
+
+/// Builds a command for an npm-installed CLI.
+///
+/// On Windows, `npm i -g` installs a `*.cmd` shim; `Command::new(tool)` only resolves
+/// `.exe`, so we invoke through `cmd /C` instead. Elsewhere the binary runs directly.
+pub(crate) fn npm_tool_command(tool: &str) -> Command {
+    if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", tool]);
+        command
+    } else {
+        Command::new(tool)
+    }
+}
+
 /// True when `tool` resolves on `PATH` (runs `--version` quietly).
 pub(crate) fn tool_is_available(tool: &str) -> bool {
-    Command::new(tool)
+    let mut command = if is_npm_tool(tool) {
+        npm_tool_command(tool)
+    } else {
+        Command::new(tool)
+    };
+    command
         .arg("--version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -128,4 +152,22 @@ where
     let mut command = cargo_command(args);
     command.arg("--jobs").arg(jobs.to_string());
     command
+}
+
+#[cfg(test)]
+mod tests {
+    use super::npm_tool_command;
+
+    #[test]
+    fn npm_tool_command_uses_cmd_shim_on_windows() {
+        let command = npm_tool_command("jscpd");
+        if cfg!(windows) {
+            assert_eq!(command.get_program(), "cmd");
+            let args: Vec<_> = command.get_args().collect();
+            assert_eq!(args, ["/C", "jscpd"]);
+        } else {
+            assert_eq!(command.get_program(), "jscpd");
+            assert!(command.get_args().next().is_none());
+        }
+    }
 }

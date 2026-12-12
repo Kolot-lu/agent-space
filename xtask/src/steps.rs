@@ -57,7 +57,10 @@ fn step_fmt(_opts: CiOptions) -> Vec<Command> {
 }
 
 fn step_clippy(opts: CiOptions) -> Vec<Command> {
-    let mut command = run::cargo_with_jobs(["clippy", "--workspace", "--all-targets"], opts.jobs);
+    let mut command = run::cargo_with_jobs(
+        ["clippy", "--workspace", "--all-targets", "--all-features"],
+        opts.jobs,
+    );
     command.args(["--", "-D", "warnings"]);
     vec![command]
 }
@@ -65,16 +68,28 @@ fn step_clippy(opts: CiOptions) -> Vec<Command> {
 fn step_test(opts: CiOptions) -> Vec<Command> {
     if run::tool_is_available("cargo-nextest") {
         vec![
-            run::cargo_with_jobs(["nextest", "run", "--workspace"], opts.jobs),
-            run::cargo_with_jobs(["test", "--doc", "--workspace"], opts.jobs),
+            run::cargo_with_jobs(
+                ["nextest", "run", "--workspace", "--all-features"],
+                opts.jobs,
+            ),
+            run::cargo_with_jobs(
+                ["test", "--doc", "--workspace", "--all-features"],
+                opts.jobs,
+            ),
         ]
     } else {
-        vec![run::cargo_with_jobs(["test", "--workspace"], opts.jobs)]
+        vec![run::cargo_with_jobs(
+            ["test", "--workspace", "--all-features"],
+            opts.jobs,
+        )]
     }
 }
 
 fn step_doc(opts: CiOptions) -> Vec<Command> {
-    let mut command = run::cargo_with_jobs(["doc", "--workspace", "--no-deps"], opts.jobs);
+    let mut command = run::cargo_with_jobs(
+        ["doc", "--workspace", "--no-deps", "--all-features"],
+        opts.jobs,
+    );
     command.env("RUSTDOCFLAGS", "-D warnings");
     vec![command]
 }
@@ -100,7 +115,7 @@ fn step_jscpd(_opts: CiOptions) -> Vec<Command> {
     let paths = ["crates", "xtask", "app/src"]
         .into_iter()
         .filter(|path| std::path::Path::new(path).exists());
-    let mut command = Command::new("jscpd");
+    let mut command = run::npm_tool_command("jscpd");
     command.args(["--config", ".jscpd.json"]);
     command.args(paths);
     vec![command]
