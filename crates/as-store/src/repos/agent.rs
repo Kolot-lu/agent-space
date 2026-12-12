@@ -1,0 +1,111 @@
+//! SQLite [`AgentRepo`](as_app::AgentRepo).
+
+use crate::codec::to_json;
+use crate::db::Db;
+use crate::error::StoreError;
+use crate::repos::{
+    blocking, decode_optional_payload, delete_by_id, get_payload_by_id, query_payloads,
+};
+use as_app::{AgentRepo, AppError, AppResult};
+use as_domain::{Agent, AgentId, AgentName, ProjectId};
+use rusqlite::{OptionalExtension, params};
+
+/// SQLite-backed agent repository.
+#[derive(Clone)]
+pub struct SqliteAgentRepo {
+    db: Db,
+}
+
+impl SqliteAgentRepo {
+    pub(crate) fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait::async_trait]
+impl AgentRepo for SqliteAgentRepo {
+    async fn get(&self, id: AgentId) -> AppResult<Option<Agent>> {
+        blocking(&self.db, move |conn| {
+            let payload = get_payload_by_id(conn, "agents", &id.to_string())?;
+            decode_optional_payload(payload)
+        })
+        .await
+    }
+
+    async fn list_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        blocking(&self.db, move |conn| {
+            query_payloads(
+                conn,
+                "SELECT payload FROM agents WHERE project_id = ?1 ORDER BY name ASC",
+                params![project.to_string()],
+            )
+        })
+        .await
+    }
+
+    async fn find_by_name(&self, project: ProjectId, name: &AgentName) -> AppResult<Option<Agent>> {
+        let name = name.as_str().to_owned();
+        blocking(&self.db, move |conn| {
+            let payload: Option<String> = conn
+                .query_row(
+                    "SELECT payload FROM agents WHERE project_id = ?1 AND name = ?2",
+                    params![project.to_string(), name],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(StoreError::from)?;
+            decode_optional_payload(payload)
+        })
+        .await
+    }
+
+    async fn save(&self, agent: &Agent) -> AppResult<()> {
+        let agent = agent.clone();
+        blocking(&self.db, move |conn| {
+            let conflict: Option<String> = conn
+                .query_row(
+                    "SELECT id FROM agents
+                     WHERE project_id = ?1 AND name = ?2 AND id != ?3",
+                    params![
+                        agent.project_id().to_string(),
+                        agent.name().as_str(),
+                        agent.id().to_string()
+                    ],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(StoreError::from)?;
+            if let Some(existing_id) = conflict {
+                return Err(AppError::AlreadyExists {
+                    entity: "agent",
+                    id: existing_id,
+                });
+            }
+            let payload = to_json(&agent)?;
+            conn.execute(
+                "INSERT INTO agents (id, project_id, name, payload) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(id) DO UPDATE SET
+                   project_id = excluded.project_id,
+                   name = excluded.name,
+                   payload = excluded.payload",
+                params![
+                    agent.id().to_string(),
+                    agent.project_id().to_string(),
+                    agent.name().as_str(),
+                    payload
+                ],
+            )
+            .map(|_| ())
+            .map_err(StoreError::from)
+            .map_err(AppError::from)
+        })
+        .await
+    }
+
+    async fn delete(&self, id: AgentId) -> AppResult<()> {
+        blocking(&self.db, move |conn| {
+            delete_by_id(conn, "agents", "agent", &id.to_string())
+        })
+        .await
+    }
+}
