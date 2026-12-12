@@ -9,5 +9,5 @@ mod task;
 pub use agent::AgentService;
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use project::ProjectService;
-pub use settings::{resolve_model, ModelDefaults};
+pub use settings::{ModelDefaults, SettingsService, resolve_model};
 pub use task::TaskService;

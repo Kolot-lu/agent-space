@@ -6,8 +6,13 @@ use as_app::testing::{
     FakeConnector, FakeWorkspace, RecordingDeliverer, RecordingEventBus, memory_deps, sample_model,
     write_bare_git_dir,
 };
-use as_app::{AgentService, MailboxService, MessageDeliverer, ProjectService};
-use as_domain::{AgentId, AgentKind, AgentName, PermissionMode, ProjectName, RoleName};
+use as_app::{
+    AgentService, MailboxService, MessageDeliverer, ModelDefaults, ProjectService, SettingsService,
+};
+use as_domain::{
+    AgentId, AgentKind, AgentName, ModelChoice, ModelId, PermissionMode, ProjectName, ProviderId,
+    RoleName,
+};
 use as_mcp::{McpApp, McpCaller, McpSurface, TokenRegistry, ToolsetKind};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -22,9 +27,20 @@ const INIT_BODY: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params
 struct Fixture {
     tokens: Arc<TokenRegistry>,
     app: McpApp,
+    agents: Arc<AgentService>,
+    settings: Arc<SettingsService>,
+    project_id: as_domain::ProjectId,
     coord_id: AgentId,
     worker_id: AgentId,
     _git: tempfile::TempDir,
+}
+
+fn settings_model(provider: &str, model: &str) -> ModelChoice {
+    ModelChoice {
+        provider: ProviderId::new(provider).unwrap(),
+        model: ModelId::new(model).unwrap(),
+        reasoning_effort: None,
+    }
 }
 
 async fn fixture() -> Fixture {
@@ -43,6 +59,7 @@ async fn fixture() -> Fixture {
         MailboxService::new(deps.clone(), Arc::clone(&deliverer)),
     ));
     let mailbox = Arc::new(MailboxService::new(deps.clone(), deliverer));
+    let agents_for_app = Arc::clone(&agents);
 
     let git = tempfile::tempdir().expect("tempdir");
     write_bare_git_dir(git.path(), "main");
@@ -97,10 +114,17 @@ async fn fixture() -> Fixture {
         )
         .unwrap();
 
-    let app = McpApp::new(deps, agents, mailbox);
+    let settings = Arc::new(SettingsService::new(ModelDefaults {
+        coordinator: settings_model("claude", "opus"),
+        worker: settings_model("fake", "resolved-worker"),
+    }));
+    let app = McpApp::new(deps, agents_for_app, mailbox, Arc::clone(&settings));
     Fixture {
         tokens,
         app,
+        agents,
+        settings,
+        project_id: project.id(),
         coord_id: coord.id(),
         worker_id: worker.id(),
         _git: git,
@@ -225,13 +249,12 @@ fn tool_names(response: &Value) -> Vec<String> {
     response
         .pointer("/result/tools")
         .and_then(|tools| tools.as_array())
-        .map(|tools| {
+        .map_or_default(|tools| {
             tools
                 .iter()
                 .filter_map(|tool| tool.get("name")?.as_str().map(str::to_owned))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn tool_text(response: &Value) -> String {
@@ -243,4 +266,35 @@ fn tool_text(response: &Value) -> String {
         .filter_map(|block| block.get("text")?.as_str())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[tokio::test]
+async fn spawn_agent_without_model_uses_settings_resolver() {
+    let fx = fixture().await;
+    let project_id = fx.project_id;
+    let settings = Arc::clone(&fx.settings);
+    let agents = Arc::clone(&fx.agents);
+    let router = McpSurface::new(Arc::clone(&fx.tokens), fx.app)
+        .with_config(json_config())
+        .into_router_for(ToolsetKind::Coordinator);
+    let call = r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"spawn_agent","arguments":{"name":"resolved","role":"core"}}}"#;
+    let (status, result) = post_json(router, Some("tok-coord"), call).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let text = tool_text(&result);
+    assert!(text.contains("spawned resolved"), "spawn text={text}");
+    assert!(
+        !text.contains("default"),
+        "must not invent default model id: {text}"
+    );
+    let listed = agents.list(project_id).await.unwrap();
+    let spawned = listed
+        .iter()
+        .find(|agent| agent.name().as_str() == "resolved")
+        .expect("spawned agent");
+    assert_eq!(spawned.model().provider.as_str(), "fake");
+    assert_eq!(spawned.model().model.as_str(), "resolved-worker");
+    assert_eq!(
+        settings.last_used(project_id),
+        Some(settings_model("fake", "resolved-worker"))
+    );
 }

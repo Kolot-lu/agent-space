@@ -117,11 +117,10 @@ pub(crate) fn parse_agent_kind(raw: Option<&str>) -> Result<AgentKind, McpError>
     }
 }
 
-/// Build a [`ModelChoice`] from provider + optional model id.
-pub(crate) fn parse_model(provider: &str, model: Option<&str>) -> Result<ModelChoice, McpError> {
+/// Build a [`ModelChoice`] from explicit provider + model ids (no invented defaults).
+pub(crate) fn parse_model(provider: &str, model: &str) -> Result<ModelChoice, McpError> {
     let provider = ProviderId::new(provider.trim()).map_err(|err| bad_args(err.to_string()))?;
-    let model_raw = model.unwrap_or("default").trim();
-    let model = ModelId::new(model_raw).map_err(|err| bad_args(err.to_string()))?;
+    let model = ModelId::new(model.trim()).map_err(|err| bad_args(err.to_string()))?;
     Ok(ModelChoice {
         provider,
         model,

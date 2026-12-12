@@ -23,6 +23,6 @@ pub use ports::{
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    resolve_model, AgentService, DeliveryPolicy, MailboxService, ModelDefaults, ProjectService,
-    TaskService,
+    AgentService, DeliveryPolicy, MailboxService, ModelDefaults, ProjectService, SettingsService,
+    TaskService, resolve_model,
 };

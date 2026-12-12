@@ -1,6 +1,6 @@
 //! Coordinator-only MCP tools.
 
-use crate::format::{app_err, format_agent, format_permission, format_task, text_ok};
+use crate::format::{app_err, bad_args, format_agent, format_permission, format_task, text_ok};
 use crate::handler::McpHandler;
 use crate::resolve::{
     caller_from_ctx, parse_agent_id, parse_agent_kind, parse_agent_name, parse_model,
@@ -11,7 +11,7 @@ use crate::tools::args::{
     AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, SendInputArgs,
     SpawnAgentArgs, UpdateTaskArgs,
 };
-use as_domain::{Answerer, TaskSpec};
+use as_domain::{AgentKind, Answerer, ModelChoice, TaskSpec};
 use rmcp::{
     ErrorData as McpError, RoleServer, handler::server::wrapper::Parameters, model::CallToolResult,
     service::RequestContext, tool, tool_router,
@@ -21,7 +21,9 @@ use std::str::FromStr;
 #[tool_router(router = coordinator_router, vis = "pub(crate)")]
 impl McpHandler {
     /// Spawns an agent in the caller's project.
-    #[tool(description = "Spawn an agent (name, role, provider, model?, permissions?)")]
+    #[tool(
+        description = "Spawn an agent (name, role, provider?, model?, permissions?). Omit model to use settings defaults."
+    )]
     async fn spawn_agent(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -31,16 +33,21 @@ impl McpHandler {
         require_coordinator(&caller)?;
         let name = parse_agent_name(&args.name)?;
         let role = parse_role_name(&args.role)?;
-        let model = parse_model(&args.provider, args.model.as_deref())?;
         let permission_mode = parse_permission_mode(args.permissions.as_deref())?;
         let kind = parse_agent_kind(args.kind.as_deref())?;
+        let model = resolve_spawn_model(&self.app, caller.project_id, &role, kind, &args)?;
         match self
             .app
             .agents()
             .spawn(caller.project_id, name, role, kind, model, permission_mode)
             .await
         {
-            Ok(agent) => Ok(text_ok(format!("spawned {}", format_agent(&agent)))),
+            Ok(agent) => {
+                self.app
+                    .settings()
+                    .record_last_used(caller.project_id, agent.model().clone());
+                Ok(text_ok(format!("spawned {}", format_agent(&agent))))
+            }
             Err(err) => Ok(app_err(&err)),
         }
     }
@@ -223,5 +230,24 @@ impl McpHandler {
             Ok(request) => Ok(text_ok(format!("answered {}", format_permission(&request)))),
             Err(err) => Ok(app_err(&err)),
         }
+    }
+}
+
+fn resolve_spawn_model(
+    app: &crate::app::McpApp,
+    project: as_domain::ProjectId,
+    role: &as_domain::RoleName,
+    kind: AgentKind,
+    args: &SpawnAgentArgs,
+) -> Result<ModelChoice, McpError> {
+    if let Some(model) = args.model.as_deref() {
+        let provider = args
+            .provider
+            .as_deref()
+            .ok_or_else(|| bad_args("provider is required when model is set"))?;
+        parse_model(provider, model)
+    } else {
+        let for_coordinator = matches!(kind, AgentKind::Coordinator);
+        Ok(app.settings().resolve(for_coordinator, project, role, None))
     }
 }

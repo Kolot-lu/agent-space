@@ -31,9 +31,10 @@ pub(crate) struct SpawnAgentArgs {
     pub name: String,
     /// Role slug.
     pub role: String,
-    /// Provider id (e.g. `claude`).
-    pub provider: String,
-    /// Optional model id.
+    /// Provider id (required when `model` is set; otherwise resolved from settings).
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Optional model id. When omitted, provider+model come from settings defaults.
     #[serde(default)]
     pub model: Option<String>,
     /// Optional permission mode: manual, `accept_edits`, auto.
