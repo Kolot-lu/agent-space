@@ -3,3 +3,14 @@
 //! Supervises processes, kills process trees, manages git worktrees and observes system load.
 //! All process spawning and git command execution goes through this crate. It does not own
 //! provider protocol logic or SQL.
+
+mod error;
+pub mod git;
+pub mod process;
+
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use error::RuntimeError;
+pub use git::GitWorkspace;
+pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
