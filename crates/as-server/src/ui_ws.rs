@@ -1,0 +1,197 @@
+//! Axum WebSocket upgrade and authenticated connection loop for `/ui`.
+
+use crate::auth;
+use crate::handle::Handler;
+use crate::mapping;
+use as_app::{AgentService, Deps};
+use as_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
+use axum::Router;
+use axum::extract::State;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::response::IntoResponse;
+use axum::routing::get;
+use futures_util::stream::{SplitSink, SplitStream};
+use futures_util::{SinkExt, StreamExt};
+use std::sync::Arc;
+
+/// Shared state for the UI WebSocket route.
+#[derive(Clone)]
+pub(crate) struct UiState {
+    pub(crate) deps: Deps,
+    pub(crate) agents: Arc<AgentService>,
+    pub(crate) token: Arc<str>,
+}
+
+/// Builds the axum router exposing `GET /ui` as a WebSocket upgrade.
+pub(crate) fn router(state: UiState) -> Router {
+    Router::new()
+        .route("/ui", get(upgrade_ui))
+        .with_state(state)
+}
+
+async fn upgrade_ui(ws: WebSocketUpgrade, State(state): State<UiState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_connection(socket, state))
+}
+
+async fn handle_connection(socket: WebSocket, state: UiState) {
+    let (mut sender, mut receiver) = socket.split();
+    if !authenticate(&mut sender, &mut receiver, state.token.as_ref()).await {
+        return;
+    }
+    let handler = Handler::new(state.deps.clone(), Arc::clone(&state.agents));
+    let mut events = Some(state.deps.bus.subscribe());
+    serve_authenticated(&mut sender, &mut receiver, &handler, &mut events).await;
+}
+
+async fn authenticate(
+    sender: &mut SplitSink<WebSocket, Message>,
+    receiver: &mut SplitStream<WebSocket>,
+    expected_token: &str,
+) -> bool {
+    let Some(first) = receiver.next().await else {
+        return false;
+    };
+    let Ok(Message::Text(text)) = first else {
+        let _ = reject(sender, ErrorCode::BadRequest, "expected a text hello frame").await;
+        return false;
+    };
+    let parsed = serde_json::from_str::<ClientMessage>(&text);
+    let (protocol_version, token) = match parsed {
+        Ok(ClientMessage::Hello {
+            protocol_version,
+            token,
+            client: _,
+        }) => (protocol_version, token),
+        Ok(_) => {
+            let _ = reject(sender, ErrorCode::BadRequest, "first frame must be hello").await;
+            return false;
+        }
+        Err(err) => {
+            let _ = reject(
+                sender,
+                ErrorCode::BadRequest,
+                &format!("invalid hello json: {err}"),
+            )
+            .await;
+            return false;
+        }
+    };
+    if protocol_version != PROTOCOL_VERSION {
+        let message = format!("client protocol {protocol_version}, server {PROTOCOL_VERSION}");
+        let _ = reject(sender, ErrorCode::VersionMismatch, &message).await;
+        return false;
+    }
+    if !auth::token_matches(expected_token, &token) {
+        let _ = reject(sender, ErrorCode::Unauthorized, "invalid ui token").await;
+        return false;
+    }
+    send_json(
+        sender,
+        &ServerMessage::Welcome {
+            protocol_version: PROTOCOL_VERSION,
+            daemon_version: env!("CARGO_PKG_VERSION").to_owned(),
+        },
+    )
+    .await
+    .is_ok()
+}
+
+async fn serve_authenticated(
+    sender: &mut SplitSink<WebSocket, Message>,
+    receiver: &mut SplitStream<WebSocket>,
+    handler: &Handler,
+    events: &mut Option<Box<dyn as_app::EventStream>>,
+) {
+    loop {
+        tokio::select! {
+            incoming = receiver.next() => {
+                match incoming {
+                    Some(Ok(Message::Text(text))) => {
+                        if handle_text(sender, handler, &text).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Ping(payload))) => {
+                        if sender.send(Message::Pong(payload)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => break,
+                    Some(Ok(_)) => {}
+                }
+            }
+            event = next_bus_event(events) => {
+                match event {
+                    Some(app_event) => {
+                        let message = ServerMessage::Event {
+                            event: mapping::event(app_event),
+                        };
+                        if send_json(sender, &message).await.is_err() {
+                            break;
+                        }
+                    }
+                    None => {
+                        // Bus closed or non-waiting fake: stop polling events.
+                        *events = None;
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn next_bus_event(
+    events: &mut Option<Box<dyn as_app::EventStream>>,
+) -> Option<as_app::AppEvent> {
+    match events.as_mut() {
+        Some(stream) => stream.next().await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn handle_text(
+    sender: &mut SplitSink<WebSocket, Message>,
+    handler: &Handler,
+    text: &str,
+) -> Result<(), ()> {
+    let Ok(message) = serde_json::from_str::<ClientMessage>(text) else {
+        return Ok(());
+    };
+    match message {
+        ClientMessage::Hello { .. } => Ok(()),
+        ClientMessage::Request { id, command } => {
+            let outcome = handler.handle(command).await;
+            send_json(sender, &ServerMessage::Response { id, outcome }).await
+        }
+    }
+}
+
+async fn reject(
+    sender: &mut SplitSink<WebSocket, Message>,
+    code: ErrorCode,
+    message: &str,
+) -> Result<(), ()> {
+    send_json(
+        sender,
+        &ServerMessage::Rejected {
+            error: ApiError {
+                code,
+                message: message.to_owned(),
+            },
+        },
+    )
+    .await
+}
+
+async fn send_json(
+    sender: &mut SplitSink<WebSocket, Message>,
+    message: &ServerMessage,
+) -> Result<(), ()> {
+    let Ok(payload) = serde_json::to_string(message) else {
+        return Err(());
+    };
+    if sender.send(Message::Text(payload.into())).await.is_err() {
+        return Err(());
+    }
+    Ok(())
+}
