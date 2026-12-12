@@ -1,0 +1,128 @@
+//! Task create/assign/apply/complete use cases.
+
+use crate::{AppError, AppEvent, AppResult, Deps};
+use as_domain::{
+    AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
+};
+
+/// Creates and advances tasks within a project.
+pub struct TaskService {
+    deps: Deps,
+}
+
+impl TaskService {
+    /// Builds a service over the shared dependency bundle.
+    #[must_use]
+    pub fn new(deps: Deps) -> Self {
+        Self { deps }
+    }
+
+    /// Creates a todo task after ensuring the project exists.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the project is missing, or storage failures.
+    pub async fn create(
+        &self,
+        project: ProjectId,
+        title: TaskTitle,
+        spec: TaskSpec,
+        role: RoleName,
+    ) -> AppResult<Task> {
+        self.require_project(project).await?;
+        let id = TaskId::from_uuid(self.deps.ids.next_uuid());
+        let task = Task::new(id, project, title, spec, role);
+        self.save_task(task).await
+    }
+
+    /// Loads a task by id.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when missing, or storage failures.
+    pub async fn get(&self, id: TaskId) -> AppResult<Task> {
+        self.load_task(id).await
+    }
+
+    /// Lists tasks of a project ordered by id.
+    ///
+    /// # Errors
+    /// Returns storage failures from the task repository.
+    pub async fn list(&self, project: ProjectId) -> AppResult<Vec<Task>> {
+        self.deps.tasks.list_by_project(project).await
+    }
+
+    /// Sets or clears the assignee and persists the task.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the task is missing, or storage failures.
+    pub async fn assign(&self, id: TaskId, assignee: Option<AgentId>) -> AppResult<Task> {
+        let mut task = self.load_task(id).await?;
+        task.assign(assignee);
+        self.save_task(task).await
+    }
+
+    /// Applies a workflow command via [`Task::apply`] only.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`], [`AppError::Domain`] on invalid transitions, or storage
+    /// failures.
+    pub async fn apply(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
+        let mut task = self.load_task(id).await?;
+        task.apply(command)?;
+        self.save_task(task).await
+    }
+
+    /// Sets the summary and drives the task toward [`TaskStatus::Review`].
+    ///
+    /// From `Todo`: `Start` then `SubmitForReview`. From `InProgress`: `SubmitForReview`.
+    /// From `Review`: leave status and only update the summary. Other statuses yield
+    /// [`AppError::Domain`] from an invalid transition.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`], [`AppError::Domain`], or storage failures.
+    pub async fn complete(&self, id: TaskId, summary: String) -> AppResult<Task> {
+        let mut task = self.load_task(id).await?;
+        task.set_summary(Some(summary));
+        let status = task.status().clone();
+        match status {
+            TaskStatus::Review => {}
+            TaskStatus::Todo => {
+                task.apply(TaskCommand::Start)?;
+                task.apply(TaskCommand::SubmitForReview)?;
+            }
+            // InProgress → Review; Done/Blocked → InvalidTransition via apply.
+            TaskStatus::InProgress | TaskStatus::Done | TaskStatus::Blocked { .. } => {
+                task.apply(TaskCommand::SubmitForReview)?;
+            }
+        }
+        self.save_task(task).await
+    }
+
+    async fn require_project(&self, id: ProjectId) -> AppResult<()> {
+        if self.deps.projects.get(id).await?.is_none() {
+            return Err(AppError::NotFound {
+                entity: "project",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    async fn load_task(&self, id: TaskId) -> AppResult<Task> {
+        self.deps
+            .tasks
+            .get(id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "task",
+                id: id.to_string(),
+            })
+    }
+
+    async fn save_task(&self, task: Task) -> AppResult<Task> {
+        self.deps.tasks.save(&task).await?;
+        self.deps
+            .bus
+            .publish(AppEvent::TaskSaved { task: task.clone() });
+        Ok(task)
+    }
+}

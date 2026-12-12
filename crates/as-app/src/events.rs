@@ -3,6 +3,8 @@
 use as_domain::{
     Agent, AgentEvent, AgentId, Message, PermissionRequest, Project, ProjectId, Task, TaskId,
 };
+use std::sync::Arc;
+use tokio::sync::broadcast;
 
 /// Application-level notification pushed after a successful mutation.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,4 +70,59 @@ pub trait EventBus: Send + Sync {
 pub trait EventStream: Send {
     /// Next event published after `subscribe`; `None` when the bus is closed.
     async fn next(&mut self) -> Option<AppEvent>;
+}
+
+/// Tokio broadcast bus that waits for events (UI push loop and integration tests).
+pub struct BroadcastEventBus {
+    tx: broadcast::Sender<AppEvent>,
+}
+
+impl BroadcastEventBus {
+    /// Creates a bus with the given channel capacity.
+    #[must_use]
+    pub fn new(capacity: usize) -> Self {
+        let (tx, _) = broadcast::channel(capacity);
+        Self { tx }
+    }
+
+    /// Shared handle for composition roots.
+    #[must_use]
+    pub fn shared(capacity: usize) -> Arc<dyn EventBus> {
+        Arc::new(Self::new(capacity))
+    }
+}
+
+impl Default for BroadcastEventBus {
+    fn default() -> Self {
+        Self::new(256)
+    }
+}
+
+impl EventBus for BroadcastEventBus {
+    fn publish(&self, event: AppEvent) {
+        let _ = self.tx.send(event);
+    }
+
+    fn subscribe(&self) -> Box<dyn EventStream> {
+        Box::new(BroadcastEventStream {
+            rx: self.tx.subscribe(),
+        })
+    }
+}
+
+struct BroadcastEventStream {
+    rx: broadcast::Receiver<AppEvent>,
+}
+
+#[async_trait::async_trait]
+impl EventStream for BroadcastEventStream {
+    async fn next(&mut self) -> Option<AppEvent> {
+        loop {
+            match self.rx.recv().await {
+                Ok(event) => return Some(event),
+                Err(broadcast::error::RecvError::Closed) => return None,
+                Err(broadcast::error::RecvError::Lagged(_)) => {}
+            }
+        }
+    }
 }

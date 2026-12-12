@@ -1,0 +1,423 @@
+//! Unit tests for [`AgentService`] on in-memory fakes.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use as_app::ports::PermissionPrompt;
+use as_app::testing::{
+    FakeConnector, FakeWorkspace, RecordingDeliverer, RecordingEventBus, memory_deps, sample_model,
+    write_bare_git_dir,
+};
+use as_app::{AgentService, AppResult, Deps, MailboxService, MessageDeliverer, ProjectService};
+use as_domain::{
+    Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentStatus, Answerer, MessageKind,
+    PermissionMode, PermissionOption, PermissionOptionKind, PermissionStatus, ProjectName,
+    Recipient, RoleName, Sender, SessionId,
+};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+struct Fixture {
+    deps: Deps,
+    connector: Arc<FakeConnector>,
+    deliverer: Arc<RecordingDeliverer>,
+    workspace_root: PathBuf,
+}
+
+fn make_git_dir() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    write_bare_git_dir(dir.path(), "main");
+    dir
+}
+
+fn fixture() -> Fixture {
+    let bus = Arc::new(RecordingEventBus::new());
+    let connector = Arc::new(FakeConnector::new());
+    let workspace_root = std::env::temp_dir().join("as-app-agent-service-wt");
+    let workspace = Arc::new(FakeWorkspace::new(workspace_root.clone()));
+    let deps = memory_deps(
+        bus,
+        Arc::clone(&connector) as Arc<dyn as_app::AgentConnector>,
+        workspace as Arc<dyn as_app::Workspace>,
+    );
+    let deliverer = Arc::new(RecordingDeliverer::new());
+    Fixture {
+        deps,
+        connector,
+        deliverer,
+        workspace_root,
+    }
+}
+
+fn mailbox(fx: &Fixture) -> MailboxService {
+    MailboxService::new(
+        fx.deps.clone(),
+        Arc::clone(&fx.deliverer) as Arc<dyn MessageDeliverer>,
+    )
+}
+
+fn agents(fx: &Fixture) -> AgentService {
+    AgentService::new(fx.deps.clone(), mailbox(fx))
+}
+
+async fn create_project(fx: &Fixture) -> AppResult<(tempfile::TempDir, as_domain::Project)> {
+    let git = make_git_dir();
+    let projects = ProjectService::new(fx.deps.clone());
+    let project = projects
+        .create(ProjectName::new("Demo").unwrap(), git.path().to_path_buf())
+        .await?;
+    Ok((git, project))
+}
+
+fn allow_options() -> Vec<PermissionOption> {
+    // Keep labels short so this fixture does not mirror domain unit-test options verbatim.
+    vec![
+        PermissionOption {
+            id: "allow".into(),
+            label: "ok".into(),
+            kind: PermissionOptionKind::AllowOnce,
+        },
+        PermissionOption {
+            id: "reject".into(),
+            label: "no".into(),
+            kind: PermissionOptionKind::RejectOnce,
+        },
+    ]
+}
+
+async fn spawn_worker(
+    fx: &Fixture,
+    project: as_domain::ProjectId,
+    mode: PermissionMode,
+) -> (AgentService, Agent) {
+    let service = agents(fx);
+    let agent = service
+        .spawn(
+            project,
+            AgentName::new("worker").unwrap(),
+            RoleName::new("core").unwrap(),
+            AgentKind::Worker,
+            sample_model(),
+            mode,
+        )
+        .await
+        .unwrap();
+    (service, agent)
+}
+
+#[tokio::test]
+async fn spawn_reaches_idle() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (_service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    assert_eq!(agent.status(), &AgentStatus::Idle);
+    assert!(agent.session_id().is_some());
+    assert!(agent.worktree_path().is_some());
+    let path = agent.worktree_path().unwrap();
+    assert!(path.starts_with(&fx.workspace_root));
+    assert!(fx.connector.session(agent.id()).is_some());
+}
+
+#[tokio::test]
+async fn send_input_runs_turn() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service
+        .send_input(agent.id(), "do the thing".into())
+        .await
+        .unwrap();
+    let running = service.get(agent.id()).await.unwrap();
+    assert_eq!(running.status(), &AgentStatus::Running);
+    let fake = fx.connector.session(agent.id()).unwrap();
+    assert_eq!(fake.record().prompts, vec!["do the thing".to_owned()]);
+    fake.emit_turn_finished().await;
+    let idle = service.get(agent.id()).await.unwrap();
+    assert_eq!(idle.status(), &AgentStatus::Idle);
+}
+
+#[tokio::test]
+async fn pause_and_resume() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    let paused = service.pause(agent.id()).await.unwrap();
+    assert_eq!(paused.status(), &AgentStatus::Paused);
+    assert_eq!(
+        fx.connector.session(agent.id()).unwrap().record().cancels,
+        1
+    );
+    let resumed = service.resume(agent.id()).await.unwrap();
+    assert_eq!(resumed.status(), &AgentStatus::Running);
+}
+
+#[tokio::test]
+async fn stop_keeps_session_id() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let session_id = agent.session_id().cloned();
+    assert!(session_id.is_some());
+    let stopped = service.stop(agent.id()).await.unwrap();
+    assert_eq!(stopped.status(), &AgentStatus::Stopped);
+    assert_eq!(stopped.session_id(), session_id.as_ref());
+    assert!(fx.connector.session(agent.id()).unwrap().record().closed);
+    let err = service
+        .send_input(agent.id(), "nope".into())
+        .await
+        .expect_err("live map empty");
+    assert!(matches!(
+        err,
+        as_app::AppError::NotFound {
+            entity: "agent_session",
+            ..
+        }
+    ));
+}
+
+async fn prompt_bash(fx: &Fixture, agent_id: AgentId) -> as_domain::PermissionRequestId {
+    fx.connector
+        .session(agent_id)
+        .unwrap()
+        .request_permission(PermissionPrompt {
+            tool_title: "Bash".into(),
+            description: "run ls".into(),
+            options: allow_options(),
+        })
+        .await
+}
+
+#[tokio::test]
+async fn permission_manual_stays_pending() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service
+        .send_input(agent.id(), "need tool".into())
+        .await
+        .unwrap();
+    let request_id = prompt_bash(&fx, agent.id()).await;
+    let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
+    assert!(matches!(request.status(), PermissionStatus::Pending));
+    assert_eq!(
+        service.get(agent.id()).await.unwrap().status(),
+        &AgentStatus::WaitingPermission
+    );
+    assert_eq!(
+        fx.connector
+            .session(agent.id())
+            .unwrap()
+            .record()
+            .answers
+            .len(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn permission_auto_allows() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Auto).await;
+    service
+        .send_input(agent.id(), "need tool".into())
+        .await
+        .unwrap();
+    let request_id = prompt_bash(&fx, agent.id()).await;
+    let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
+    assert!(matches!(
+        request.status(),
+        PermissionStatus::Answered {
+            option_id,
+            by: Answerer::Policy,
+        } if option_id == "allow"
+    ));
+    assert_eq!(
+        service.get(agent.id()).await.unwrap().status(),
+        &AgentStatus::Running
+    );
+    let answers = fx.connector.session(agent.id()).unwrap().record().answers;
+    assert_eq!(answers, vec![(request_id, "allow".into())]);
+}
+
+async fn seed_agent(
+    fx: &Fixture,
+    project: as_domain::ProjectId,
+    name: &str,
+    status: AgentStatus,
+    session: Option<&str>,
+) -> Agent {
+    let id = AgentId::from_uuid(fx.deps.ids.next_uuid());
+    let mut agent = Agent::new(
+        id,
+        project,
+        AgentName::new(name).unwrap(),
+        RoleName::new("core").unwrap(),
+        AgentKind::Worker,
+        sample_model(),
+        PermissionMode::Manual,
+    );
+    match status {
+        AgentStatus::Created => {}
+        AgentStatus::Starting => {
+            agent.apply(AgentCommand::Start).unwrap();
+        }
+        AgentStatus::Idle => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::SessionReady).unwrap();
+        }
+        AgentStatus::Running => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::TurnStarted).unwrap();
+        }
+        AgentStatus::WaitingPermission => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::TurnStarted).unwrap();
+            agent.apply(AgentCommand::PermissionRequested).unwrap();
+        }
+        AgentStatus::WaitingLimit {
+            provider,
+            resets_at,
+        } => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::TurnStarted).unwrap();
+            agent
+                .apply(AgentCommand::LimitHit {
+                    provider,
+                    resets_at,
+                })
+                .unwrap();
+        }
+        AgentStatus::Pausing => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::TurnStarted).unwrap();
+            agent.apply(AgentCommand::Pause).unwrap();
+        }
+        AgentStatus::Paused => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::TurnStarted).unwrap();
+            agent.apply(AgentCommand::Pause).unwrap();
+            agent.apply(AgentCommand::PauseCompleted).unwrap();
+        }
+        AgentStatus::Stopped => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::SessionReady).unwrap();
+            agent.apply(AgentCommand::Stop).unwrap();
+        }
+        AgentStatus::Failed { reason } => {
+            agent.apply(AgentCommand::Fail { reason }).unwrap();
+        }
+    }
+    if let Some(session_id) = session {
+        agent.set_session(SessionId::new(session_id).unwrap());
+    }
+    fx.deps.agents.save(&agent).await.unwrap();
+    agent
+}
+
+#[tokio::test]
+async fn recover_after_crash_stops_running_keeps_session() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let seeded = seed_agent(
+        &fx,
+        project.id(),
+        "runner",
+        AgentStatus::Running,
+        Some("sess-crash-1"),
+    )
+    .await;
+    let session_before = seeded.session_id().cloned();
+    assert!(session_before.is_some());
+    let service = agents(&fx);
+    let recovered = service.recover_after_crash().await.unwrap();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].id(), seeded.id());
+    assert_eq!(recovered[0].status(), &AgentStatus::Stopped);
+    assert_eq!(recovered[0].session_id(), session_before.as_ref());
+    let loaded = service.get(seeded.id()).await.unwrap();
+    assert_eq!(loaded.status(), &AgentStatus::Stopped);
+    assert_eq!(loaded.session_id(), session_before.as_ref());
+}
+
+#[tokio::test]
+async fn recover_after_crash_leaves_idle_and_stopped() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let idle = seed_agent(
+        &fx,
+        project.id(),
+        "idle-one",
+        AgentStatus::Idle,
+        Some("sess-idle"),
+    )
+    .await;
+    let stopped = seed_agent(
+        &fx,
+        project.id(),
+        "stopped-one",
+        AgentStatus::Stopped,
+        Some("sess-stopped"),
+    )
+    .await;
+    let service = agents(&fx);
+    let recovered = service.recover_after_crash().await.unwrap();
+    assert_eq!(recovered.as_slice(), &[]);
+    assert_eq!(
+        service.get(idle.id()).await.unwrap().status(),
+        &AgentStatus::Idle
+    );
+    assert_eq!(
+        service.get(stopped.id()).await.unwrap().status(),
+        &AgentStatus::Stopped
+    );
+}
+
+#[tokio::test]
+async fn recover_after_crash_stops_starting() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let seeded = seed_agent(&fx, project.id(), "starting", AgentStatus::Starting, None).await;
+    let service = agents(&fx);
+    let recovered = service.recover_after_crash().await.unwrap();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].status(), &AgentStatus::Stopped);
+    assert_eq!(
+        service.get(seeded.id()).await.unwrap().status(),
+        &AgentStatus::Stopped
+    );
+}
+
+#[tokio::test]
+async fn turn_finished_notifies_mailbox() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let mailbox = mailbox(&fx);
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service
+        .send_input(agent.id(), "working".into())
+        .await
+        .unwrap();
+    mailbox
+        .send(
+            project.id(),
+            Sender::User,
+            Recipient::Agent { id: agent.id() },
+            MessageKind::Note,
+            "ping".into(),
+            "please read after turn".into(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    fx.connector
+        .session(agent.id())
+        .unwrap()
+        .emit_turn_finished()
+        .await;
+    let recorded = fx.deliverer.recorded();
+    assert_eq!(recorded.len(), 1);
+    assert_eq!(recorded[0].0, agent.id());
+    assert!(recorded[0].1.contains("ping"));
+}
