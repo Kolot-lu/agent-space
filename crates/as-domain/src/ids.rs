@@ -74,6 +74,10 @@ define_id!(
     /// Identifies a [`PermissionRequest`](crate::PermissionRequest).
     PermissionRequestId
 );
+define_id!(
+    /// Identifies a [`Repo`](crate::Repo).
+    RepoId
+);
 
 #[cfg(test)]
 mod tests {

@@ -106,35 +106,24 @@ impl AgentStatus {
             (Self::Running | Self::WaitingPermission, AgentCommand::Pause) => Ok(Self::Pausing),
             (Self::WaitingLimit { .. }, AgentCommand::Pause)
             | (Self::Pausing, AgentCommand::PauseCompleted) => Ok(Self::Paused),
-            (
-                Self::Created
-                | Self::Starting
-                | Self::Idle
-                | Self::Running
-                | Self::WaitingPermission
-                | Self::WaitingLimit { .. }
-                | Self::Pausing
-                | Self::Paused,
-                AgentCommand::Stop,
-            ) => Ok(Self::Stopped),
-            (
-                Self::Created
-                | Self::Starting
-                | Self::Idle
-                | Self::Running
-                | Self::WaitingPermission
-                | Self::WaitingLimit { .. }
-                | Self::Pausing
-                | Self::Paused
-                | Self::Stopped,
-                AgentCommand::Fail { reason },
-            ) => Ok(Self::Failed { reason }),
+            (from, AgentCommand::Stop) if from.is_stoppable() => Ok(Self::Stopped),
+            (from, AgentCommand::Fail { reason }) if from.is_failable() => {
+                Ok(Self::Failed { reason })
+            }
             (from, command) => Err(DomainError::InvalidTransition {
                 machine: "agent",
                 from: from.name(),
                 command: command.name(),
             }),
         }
+    }
+
+    const fn is_stoppable(&self) -> bool {
+        !self.is_terminal()
+    }
+
+    const fn is_failable(&self) -> bool {
+        !matches!(self, Self::Failed { .. })
     }
 
     /// Stable `snake_case` name used in errors and diagnostics.

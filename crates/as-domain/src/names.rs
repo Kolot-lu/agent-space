@@ -161,6 +161,12 @@ define_name!(
     validate = validate_slug
 );
 define_name!(
+    /// Slug naming a repository within a project: lowercase ASCII letter first, then letters, digits or `-`, at most 32 characters.
+    RepoName,
+    field = "repo_name",
+    validate = validate_slug
+);
+define_name!(
     /// Slug identifying a provider: lowercase ASCII letter first, then letters, digits or `-`, at most 32 characters.
     ProviderId,
     field = "provider_id",
