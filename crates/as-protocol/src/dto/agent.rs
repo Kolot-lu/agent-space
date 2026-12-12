@@ -1,0 +1,120 @@
+//! Agent-related DTOs on the wire.
+
+use crate::ids::{AgentId, ProjectId, UnixMillis};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Whether the agent coordinates work or executes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentKind {
+    /// Coordinates other agents.
+    Coordinator,
+    /// Executes assigned work.
+    Worker,
+}
+
+/// How tool permission prompts are handled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionMode {
+    /// Every permission requires an explicit answer.
+    Manual,
+    /// File edits are accepted automatically.
+    AcceptEdits,
+    /// Tools run without interactive prompts.
+    Auto,
+}
+
+/// Model selection carried on the wire.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct ModelChoice {
+    /// Provider id string.
+    pub provider: String,
+    /// Model id within the provider.
+    pub model: String,
+    /// Optional reasoning-effort hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reasoning_effort: Option<String>,
+}
+
+/// Token usage counters on the wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+pub struct TokenUsage {
+    /// Input tokens.
+    pub input: u64,
+    /// Output tokens.
+    pub output: u64,
+    /// Cache-read tokens.
+    pub cache_read: u64,
+    /// Cache-write tokens.
+    pub cache_write: u64,
+}
+
+/// Agent lifecycle status on the wire.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AgentStatus {
+    /// Record exists but has not been started.
+    Created,
+    /// Provider session is being established.
+    Starting,
+    /// Ready between turns.
+    Idle,
+    /// A turn is in progress.
+    Running,
+    /// Waiting for a permission decision.
+    WaitingPermission,
+    /// Blocked on a provider rate or usage limit.
+    WaitingLimit {
+        /// Provider that hit the limit.
+        provider: String,
+        /// Optional reset time as Unix milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        resets_at: Option<UnixMillis>,
+    },
+    /// Pause requested; waiting for the turn to cancel.
+    Pausing,
+    /// Session is paused.
+    Paused,
+    /// Agent was stopped intentionally.
+    Stopped,
+    /// Agent failed permanently.
+    Failed {
+        /// Human-readable failure reason.
+        reason: String,
+    },
+}
+
+/// Agent snapshot on the wire.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Agent {
+    /// Agent id.
+    pub id: AgentId,
+    /// Owning project id.
+    pub project_id: ProjectId,
+    /// Agent name.
+    pub name: String,
+    /// Role name.
+    pub role: String,
+    /// Coordinator or worker.
+    pub kind: AgentKind,
+    /// Selected model.
+    pub model: ModelChoice,
+    /// Permission handling mode.
+    pub permission_mode: PermissionMode,
+    /// Current lifecycle status.
+    pub status: AgentStatus,
+    /// Provider session id, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub session_id: Option<String>,
+    /// Worktree path, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub worktree_path: Option<String>,
+    /// Accumulated token usage.
+    pub token_usage: TokenUsage,
+}

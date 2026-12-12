@@ -1,0 +1,21 @@
+//! Re-exports of wire DTOs mirrored from the domain shape.
+
+mod agent;
+mod doctor;
+mod message;
+mod permission;
+mod project;
+mod task;
+mod timeline;
+
+pub use agent::{Agent, AgentKind, AgentStatus, ModelChoice, PermissionMode, TokenUsage};
+pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
+pub use message::{Message, MessageKind, Recipient, Sender};
+pub use permission::{
+    Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
+};
+pub use project::Project;
+pub use task::{ResumeStatus, Task, TaskSpec, TaskStatus};
+pub use timeline::{
+    AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
+};

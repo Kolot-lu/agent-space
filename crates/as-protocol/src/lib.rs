@@ -3,3 +3,32 @@
 //! Holds the wire DTOs for the UI API: requests, responses and events. Mapping between
 //! application types and these DTOs lives only in `as-server`. This crate does not talk to the
 //! network or own business rules; it is the shared contract for generated client types.
+
+mod command;
+mod dto;
+mod envelope;
+mod error;
+mod event;
+mod export;
+mod ids;
+mod output;
+
+pub use command::{Command, NewAgent};
+pub use dto::{
+    Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Answerer, DoctorReport, Message,
+    MessageKind, ModelChoice, PermissionMode, PermissionOption, PermissionOptionKind,
+    PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProviderCheck,
+    Recipient, ResumeStatus, Sender, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
+    ToolCallStatus, ToolCheck, ToolKind,
+};
+pub use envelope::{ClientMessage, Outcome, ServerMessage};
+pub use error::{ApiError, ErrorCode};
+pub use event::Event;
+pub use export::{ExportError, export_typescript};
+pub use ids::{
+    AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RequestId, TaskId, UnixMillis,
+};
+pub use output::CommandOutput;
+
+/// Wire protocol version spoken by this crate.
+pub const PROTOCOL_VERSION: u32 = 1;
