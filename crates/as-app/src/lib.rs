@@ -8,6 +8,7 @@ mod deps;
 mod error;
 mod events;
 pub mod ports;
+pub mod prompts;
 pub mod services;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -20,4 +21,8 @@ pub use ports::{
     McpEndpoint, MessageDeliverer, MessageRepo, NoopDeliverer, PermissionPrompt, PermissionRepo,
     ProjectRepo, PromptInput, ProviderHealth, TaskRepo, Workspace,
 };
-pub use services::{AgentService, DeliveryPolicy, MailboxService, ProjectService, TaskService};
+pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
+pub use services::{
+    resolve_model, AgentService, DeliveryPolicy, MailboxService, ModelDefaults, ProjectService,
+    TaskService,
+};
