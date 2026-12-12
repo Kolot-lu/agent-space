@@ -1,5 +1,17 @@
 //! MCP tool surface exposed to agents and external AI apps.
 //!
-//! Exposes the MCP tool surface for coordinators, workers and external AI apps. Tools call into
-//! `as-app` use cases; this crate does not implement persistence or process control itself.
-//! HTTP mounting of the MCP endpoint belongs in `as-server`.
+//! Exposes coordinator and worker toolsets over streamable HTTP. Tools call into
+//! `as-app` services and return short text. HTTP mounting belongs in `as-server`
+//! via [`McpSurface`].
+
+mod app;
+mod auth;
+mod format;
+mod handler;
+mod resolve;
+mod surface;
+mod tools;
+
+pub use app::McpApp;
+pub use auth::{McpCaller, TokenRegistry, TokenRegistryError, ToolsetKind};
+pub use surface::McpSurface;
