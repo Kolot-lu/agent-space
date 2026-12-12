@@ -1,0 +1,178 @@
+//! Prompt-turn execution for the scripted fake agent.
+
+use crate::script::{PermissionScript, UpdateScript, match_turn};
+use agent_client_protocol::v1::schema::{
+    ContentBlock, PermissionOption, PermissionOptionId, PermissionOptionKind, PromptRequest,
+    RequestPermissionOutcome, RequestPermissionRequest, SessionId, SessionNotification,
+    SessionUpdate, StopReason, TextContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
+};
+use agent_client_protocol::{Client, Result};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use tokio::sync::Mutex;
+
+use crate::script::Script;
+
+pub(crate) struct AgentState {
+    pub(crate) script: Script,
+    pub(crate) used_turns: Mutex<Vec<bool>>,
+    pub(crate) cancelled: AtomicBool,
+}
+
+pub(crate) async fn run_prompt_turn(
+    state: Arc<AgentState>,
+    request: PromptRequest,
+    cx: agent_client_protocol::v1::ConnectionTo<Client>,
+) -> Result<StopReason> {
+    state.cancelled.store(false, Ordering::SeqCst);
+    let text = prompt_text(&request);
+    let turn = {
+        let mut used = state.used_turns.lock().await;
+        match_turn(&state.script.turns, &mut used, &text).cloned()
+    };
+    let Some(turn) = turn else {
+        return Ok(StopReason::EndTurn);
+    };
+    let session_id = request.session_id.clone();
+    if let Some(permission) = &turn.permission {
+        if state.cancelled.load(Ordering::SeqCst) {
+            return Ok(StopReason::Cancelled);
+        }
+        let outcome = cx
+            .send_request(build_permission_request(session_id.clone(), permission))
+            .block_task()
+            .await;
+        match outcome {
+            Ok(response) => {
+                if matches!(response.outcome, RequestPermissionOutcome::Cancelled)
+                    || state.cancelled.load(Ordering::SeqCst)
+                {
+                    return Ok(StopReason::Cancelled);
+                }
+            }
+            Err(_) => return Ok(StopReason::Cancelled),
+        }
+        if let Some(stop) =
+            emit_updates(&cx, &session_id, &turn.after_permission, &state.cancelled).await?
+        {
+            return Ok(stop);
+        }
+    } else if let Some(stop) =
+        emit_updates(&cx, &session_id, &turn.updates, &state.cancelled).await?
+    {
+        return Ok(stop);
+    }
+    if state.cancelled.load(Ordering::SeqCst) {
+        Ok(StopReason::Cancelled)
+    } else {
+        Ok(StopReason::EndTurn)
+    }
+}
+
+fn prompt_text(request: &PromptRequest) -> String {
+    let mut out = String::new();
+    for block in &request.prompt {
+        if let ContentBlock::Text(text) = block {
+            out.push_str(&text.text);
+        }
+    }
+    out
+}
+
+fn build_permission_request(
+    session_id: SessionId,
+    permission: &PermissionScript,
+) -> RequestPermissionRequest {
+    let fields = ToolCallUpdateFields::new()
+        .title(Some(permission.tool_title.clone()))
+        .kind(Some(ToolKind::Edit))
+        .raw_input(Some(serde_json::json!({
+            "description": permission.description,
+        })));
+    let tool_call = ToolCallUpdate::new("fake-tool-1", fields);
+    let options = permission
+        .options
+        .iter()
+        .map(|option| {
+            PermissionOption::new(
+                PermissionOptionId::new(option.id.as_str()),
+                option.label.clone(),
+                parse_option_kind(&option.kind),
+            )
+        })
+        .collect();
+    RequestPermissionRequest::new(session_id, tool_call, options)
+}
+
+fn parse_option_kind(kind: &str) -> PermissionOptionKind {
+    match kind {
+        "allow_always" => PermissionOptionKind::AllowAlways,
+        "reject_once" => PermissionOptionKind::RejectOnce,
+        "reject_always" => PermissionOptionKind::RejectAlways,
+        _ => PermissionOptionKind::AllowOnce,
+    }
+}
+
+fn parse_stop_reason(value: &str) -> StopReason {
+    match value {
+        "max_tokens" => StopReason::MaxTokens,
+        "max_turn_requests" => StopReason::MaxTurnRequests,
+        "refusal" => StopReason::Refusal,
+        "cancelled" => StopReason::Cancelled,
+        _ => StopReason::EndTurn,
+    }
+}
+
+async fn emit_updates(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+    updates: &[UpdateScript],
+    cancelled: &AtomicBool,
+) -> Result<Option<StopReason>> {
+    for update in updates {
+        if cancelled.load(Ordering::SeqCst) {
+            return Ok(Some(StopReason::Cancelled));
+        }
+        let delay_ms = match update {
+            UpdateScript::AssistantText { delay_ms, .. }
+            | UpdateScript::Thought { delay_ms, .. }
+            | UpdateScript::TurnFinished { delay_ms, .. } => *delay_ms,
+        };
+        if delay_ms > 0 {
+            tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+            if cancelled.load(Ordering::SeqCst) {
+                return Ok(Some(StopReason::Cancelled));
+            }
+        }
+        match update {
+            UpdateScript::AssistantText { text, .. } => {
+                notify_text_chunk(cx, session_id, text, true)?;
+            }
+            UpdateScript::Thought { text, .. } => {
+                notify_text_chunk(cx, session_id, text, false)?;
+            }
+            UpdateScript::TurnFinished { stop_reason, .. } => {
+                return Ok(Some(parse_stop_reason(stop_reason)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn notify_text_chunk(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+    text: &str,
+    as_message: bool,
+) -> Result<()> {
+    let chunk = agent_client_protocol::v1::schema::ContentChunk::new(ContentBlock::Text(
+        TextContent::new(text.to_owned()),
+    ));
+    let update = if as_message {
+        SessionUpdate::AgentMessageChunk(chunk)
+    } else {
+        SessionUpdate::AgentThoughtChunk(chunk)
+    };
+    cx.send_notification(SessionNotification::new(session_id.clone(), update))
+}

@@ -1,0 +1,14 @@
+---
+source: crates/as-providers/src/acp/replay.rs
+expression: summary
+---
+[
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  }
+]

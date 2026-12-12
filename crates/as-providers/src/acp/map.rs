@@ -1,0 +1,220 @@
+//! Maps ACP session updates and permission requests into domain / port types.
+//!
+//! Unrecognized or non-content session updates are skipped (no [`AgentEventKind::Error`]) so
+//! noise like `available_commands_update` does not flood the timeline. Mapping failures that
+//! lose required fields emit [`AgentEventKind::Error`] with a short message.
+
+use agent_client_protocol::v1::schema::{
+    ContentBlock, PermissionOptionKind as AcpOptionKind, PlanEntryStatus as AcpPlanStatus,
+    RequestPermissionRequest, SessionUpdate, StopReason as AcpStopReason,
+    ToolCallStatus as AcpStatus, ToolKind as AcpToolKind,
+};
+use as_app::PermissionPrompt;
+use as_domain::{
+    AgentEventKind, PermissionOption, PermissionOptionKind, PlanEntry, PlanEntryStatus, StopReason,
+    TokenUsage, ToolCallStatus, ToolKind,
+};
+
+/// Maps one ACP session update into zero or more domain events.
+#[must_use]
+pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
+    match update {
+        SessionUpdate::AgentMessageChunk(chunk) => text_from_block(&chunk.content)
+            .map(|text| AgentEventKind::AssistantText { text })
+            .into_iter()
+            .collect(),
+        SessionUpdate::AgentThoughtChunk(chunk) => text_from_block(&chunk.content)
+            .map(|text| AgentEventKind::Thought { text })
+            .into_iter()
+            .collect(),
+        SessionUpdate::ToolCall(call) => vec![AgentEventKind::ToolCall {
+            call_id: call.tool_call_id.0.to_string(),
+            title: call.title,
+            tool_kind: map_tool_kind(call.kind),
+        }],
+        SessionUpdate::ToolCallUpdate(update) => {
+            let status = update.fields.status.map(map_tool_status);
+            let output = update
+                .fields
+                .raw_output
+                .as_ref()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .or_else(|| {
+                    update
+                        .fields
+                        .content
+                        .as_ref()
+                        .and_then(|blocks| first_tool_text(blocks))
+                });
+            match status {
+                Some(status) => vec![AgentEventKind::ToolResult {
+                    call_id: update.tool_call_id.0.to_string(),
+                    status,
+                    output,
+                }],
+                None => Vec::new(),
+            }
+        }
+        SessionUpdate::Plan(plan) => vec![AgentEventKind::Plan {
+            entries: plan
+                .entries
+                .into_iter()
+                .map(|entry| PlanEntry {
+                    content: entry.content,
+                    status: map_plan_status(&entry.status),
+                })
+                .collect(),
+        }],
+        SessionUpdate::UsageUpdate(usage) => vec![AgentEventKind::Usage {
+            // ACP reports context used/size; domain tracks input/output/cache. Map `used` → input.
+            usage: TokenUsage {
+                input: usage.used,
+                output: 0,
+                cache_read: 0,
+                cache_write: 0,
+            },
+        }],
+        _ => Vec::new(),
+    }
+}
+
+/// Maps an ACP stop reason onto the domain enum.
+#[must_use]
+pub(crate) fn map_stop_reason(reason: AcpStopReason) -> StopReason {
+    match reason {
+        AcpStopReason::MaxTokens => StopReason::MaxTokens,
+        AcpStopReason::MaxTurnRequests => StopReason::MaxTurnRequests,
+        AcpStopReason::Refusal => StopReason::Refusal,
+        AcpStopReason::Cancelled => StopReason::Cancelled,
+        // `EndTurn` and any future non_exhaustive variants.
+        _ => StopReason::EndTurn,
+    }
+}
+
+/// Builds a port permission prompt from an ACP permission request.
+#[must_use]
+pub(crate) fn map_permission_prompt(request: &RequestPermissionRequest) -> PermissionPrompt {
+    let tool_title = request
+        .tool_call
+        .fields
+        .title
+        .clone()
+        .unwrap_or_else(|| "tool".to_owned());
+    let description = request
+        .tool_call
+        .fields
+        .raw_input
+        .as_ref()
+        .and_then(|value| {
+            value
+                .get("description")
+                .and_then(|item| item.as_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| tool_title.clone());
+    let options = request
+        .options
+        .iter()
+        .map(|option| PermissionOption {
+            id: option.option_id.0.to_string(),
+            label: option.name.clone(),
+            kind: map_option_kind(option.kind),
+        })
+        .collect();
+    PermissionPrompt {
+        tool_title,
+        description,
+        options,
+    }
+}
+
+fn text_from_block(block: &ContentBlock) -> Option<String> {
+    match block {
+        ContentBlock::Text(text) => Some(text.text.clone()),
+        _ => None,
+    }
+}
+
+fn first_tool_text(
+    blocks: &[agent_client_protocol::v1::schema::ToolCallContent],
+) -> Option<String> {
+    for block in blocks {
+        if let agent_client_protocol::v1::schema::ToolCallContent::Content(content) = block
+            && let Some(text) = text_from_block(&content.content)
+        {
+            return Some(text);
+        }
+    }
+    None
+}
+
+fn map_tool_kind(kind: AcpToolKind) -> ToolKind {
+    match kind {
+        AcpToolKind::Read => ToolKind::Read,
+        AcpToolKind::Edit => ToolKind::Edit,
+        AcpToolKind::Delete => ToolKind::Delete,
+        AcpToolKind::Move => ToolKind::Move,
+        AcpToolKind::Search => ToolKind::Search,
+        AcpToolKind::Execute => ToolKind::Execute,
+        AcpToolKind::Think => ToolKind::Think,
+        AcpToolKind::Fetch => ToolKind::Fetch,
+        // `Other`, `SwitchMode`, and future non_exhaustive variants.
+        _ => ToolKind::Other,
+    }
+}
+
+fn map_tool_status(status: AcpStatus) -> ToolCallStatus {
+    match status {
+        AcpStatus::Pending => ToolCallStatus::Pending,
+        AcpStatus::InProgress => ToolCallStatus::InProgress,
+        AcpStatus::Completed => ToolCallStatus::Completed,
+        // `Failed` and future non_exhaustive variants.
+        _ => ToolCallStatus::Failed,
+    }
+}
+
+fn map_plan_status(status: &AcpPlanStatus) -> PlanEntryStatus {
+    match *status {
+        AcpPlanStatus::InProgress => PlanEntryStatus::InProgress,
+        AcpPlanStatus::Completed => PlanEntryStatus::Completed,
+        // `Pending` and future non_exhaustive variants.
+        _ => PlanEntryStatus::Pending,
+    }
+}
+
+fn map_option_kind(kind: AcpOptionKind) -> PermissionOptionKind {
+    match kind {
+        AcpOptionKind::AllowOnce => PermissionOptionKind::AllowOnce,
+        AcpOptionKind::AllowAlways => PermissionOptionKind::AllowAlways,
+        AcpOptionKind::RejectAlways => PermissionOptionKind::RejectAlways,
+        // `RejectOnce` and future non_exhaustive variants.
+        _ => PermissionOptionKind::RejectOnce,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_client_protocol::v1::schema::{ContentChunk, TextContent};
+
+    #[test]
+    fn maps_assistant_text_chunk() {
+        let update = SessionUpdate::AgentMessageChunk(ContentChunk::new(ContentBlock::Text(
+            TextContent::new("hi"),
+        )));
+        let events = map_session_update(update);
+        assert_eq!(
+            events,
+            vec![AgentEventKind::AssistantText { text: "hi".into() }]
+        );
+    }
+
+    #[test]
+    fn maps_stop_reasons() {
+        assert_eq!(
+            map_stop_reason(AcpStopReason::Cancelled),
+            StopReason::Cancelled
+        );
+        assert_eq!(map_stop_reason(AcpStopReason::EndTurn), StopReason::EndTurn);
+    }
+}

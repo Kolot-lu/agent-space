@@ -1,0 +1,121 @@
+---
+source: crates/as-providers/src/acp/replay.rs
+expression: summary
+---
+[
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: check_active",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_title",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: update_terminal_activity",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_status",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "Terminal",
+    "tool_kind": "execute"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_status",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "assistant_text",
+    "chunks": 3
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  }
+]
