@@ -8,8 +8,8 @@ pub(crate) mod stdio;
 
 use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::profiles::{
-    check_claude, check_cursor, claude_mode_config_value, claude_model_config_value,
-    cursor_mode_config_value, cursor_model_config_value,
+    claude_mode_config_value, claude_model_config_value, cursor_mode_config_value,
+    cursor_model_config_value,
 };
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
@@ -77,38 +77,7 @@ impl AgentConnector for AcpConnector {
     }
 
     async fn check(&self, provider: &ProviderId) -> ProviderHealth {
-        match self.registry.get(provider) {
-            Ok(profile) if profile.provider().as_str() == "fake" => ProviderHealth {
-                provider: provider.clone(),
-                installed: true,
-                version: Some("fake".to_owned()),
-                logged_in: Some(true),
-                problems: Vec::new(),
-                fix_hint: None,
-            },
-            Ok(profile) if profile.provider().as_str() == "claude" => {
-                check_claude(provider, profile.binary()).await
-            }
-            Ok(profile) if profile.provider().as_str() == "cursor" => {
-                check_cursor(provider, profile.binary()).await
-            }
-            Ok(_) => ProviderHealth {
-                provider: provider.clone(),
-                installed: true,
-                version: None,
-                logged_in: None,
-                problems: Vec::new(),
-                fix_hint: None,
-            },
-            Err(_) => ProviderHealth {
-                provider: provider.clone(),
-                installed: false,
-                version: None,
-                logged_in: None,
-                problems: vec![format!("provider `{provider}` is not registered")],
-                fix_hint: Some("register the provider profile or use `fake` in tests".to_owned()),
-            },
-        }
+        self.registry.check_health(provider).await
     }
 }
 

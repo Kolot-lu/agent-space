@@ -23,18 +23,20 @@
 
 use crate::catalog::ModelCatalogEntry;
 use crate::profile::{CheckCommand, ProviderProfile};
-use crate::profiles::path_util::{find_on_path, probe_version, resolve_binary};
-use as_app::ProviderHealth;
+use crate::profiles::health::{
+    finish_login_probe, installed_health, live_provider_check_allowed, missing_binary_health,
+    skip_live_login,
+};
+use crate::profiles::path_util::{
+    find_on_path, probe_version, resolve_binary, resolve_env_override,
+};
 use as_domain::{DomainError, ModelId, PermissionMode, ProviderId};
 use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Env gate for live `claude auth status` during `check_claude`.
-///
-/// Unit/integration tests must leave this unset so CI never talks to the Claude CLI.
-pub const LIVE_PROVIDER_CHECK_ENV: &str = "AGENT_SPACE_ALLOW_LIVE_PROVIDER_CHECK";
+use super::LIVE_PROVIDER_CHECK_ENV;
 
 const BINARY_NAME: &str = "claude-agent-acp";
 const OVERRIDE_ENV: &str = "AGENT_SPACE_CLAUDE_ACP";
@@ -111,20 +113,14 @@ pub(crate) fn claude_model_config_value(model: &ModelId) -> String {
 /// Locates `claude-agent-acp` without spawning Claude itself.
 #[must_use]
 pub fn resolve_claude_acp_binary() -> Option<PathBuf> {
-    if let Ok(override_path) = env::var(OVERRIDE_ENV) {
-        let path = PathBuf::from(override_path);
-        if path.is_file() {
-            return Some(path);
-        }
+    if let Some(path) = resolve_env_override(OVERRIDE_ENV) {
+        return Some(path);
     }
     if let Some(path) = find_on_path(BINARY_NAME) {
         return Some(path);
     }
     let local = PathBuf::from("node_modules").join(".bin").join(BINARY_NAME);
-    if local.is_file() {
-        return Some(local);
-    }
-    None
+    local.is_file().then_some(local)
 }
 
 /// Health check for the Claude profile: adapter presence, optional version, gated login.
@@ -132,60 +128,33 @@ pub fn resolve_claude_acp_binary() -> Option<PathBuf> {
 /// `binary` is the path (or bare name) stored on the profile. Existence is checked without
 /// spawning the Claude CLI; login runs only when [`LIVE_PROVIDER_CHECK_ENV`] is `1`.
 #[must_use]
-pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> ProviderHealth {
+pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> as_app::ProviderHealth {
     let resolved = resolve_binary(binary, BINARY_NAME).or_else(resolve_claude_acp_binary);
     let Some(binary) = resolved else {
-        return ProviderHealth {
-            provider: provider.clone(),
-            installed: false,
-            version: None,
-            logged_in: None,
-            problems: vec![format!(
+        return missing_binary_health(
+            provider.clone(),
+            format!(
                 "`{BINARY_NAME}` not found on PATH, cwd `node_modules/.bin`, or `{OVERRIDE_ENV}`"
-            )],
-            fix_hint: Some(
-                "install with `npm i -g @agentclientprotocol/claude-agent-acp` (or local npm i) \
-                 and ensure `claude` is logged in"
-                    .to_owned(),
             ),
-        };
+            "install with `npm i -g @agentclientprotocol/claude-agent-acp` (or local npm i) \
+             and ensure `claude` is logged in"
+                .to_owned(),
+        );
     };
     let version = probe_version(&binary);
-    let mut problems = Vec::new();
-    let mut fix_hint = None;
-    let logged_in = if live_check_allowed() {
-        match probe_claude_login().await {
-            Ok(logged_in) => {
-                if !logged_in {
-                    problems.push("claude CLI reports not logged in".to_owned());
-                    fix_hint = Some("run `claude login` then retry Doctor".to_owned());
-                }
-                Some(logged_in)
-            }
-            Err(message) => {
-                problems.push(message);
-                fix_hint = Some("run `claude auth status` / `claude login`".to_owned());
-                None
-            }
-        }
+    let (logged_in, problems, fix_hint) = if live_provider_check_allowed() {
+        finish_login_probe(
+            probe_claude_login().await,
+            "claude CLI reports not logged in",
+            "run `claude login` then retry Doctor",
+            "run `claude auth status` / `claude login`",
+        )
     } else {
-        problems.push(format!(
+        skip_live_login(format!(
             "live login check skipped (set `{LIVE_PROVIDER_CHECK_ENV}=1` to run `claude auth status`)"
-        ));
-        None
+        ))
     };
-    ProviderHealth {
-        provider: provider.clone(),
-        installed: true,
-        version,
-        logged_in,
-        problems,
-        fix_hint,
-    }
-}
-
-fn live_check_allowed() -> bool {
-    matches!(env::var(LIVE_PROVIDER_CHECK_ENV).as_deref(), Ok("1"))
+    installed_health(provider.clone(), version, logged_in, problems, fix_hint)
 }
 
 async fn probe_claude_login() -> Result<bool, String> {
@@ -262,10 +231,8 @@ mod tests {
 
     #[test]
     fn profile_capabilities_from_spike() {
-        let profile = ProviderProfile::claude().expect("claude");
-        assert!(profile.supports_mcp());
-        assert!(profile.supports_load());
-        assert!(!profile.supports_terminal());
-        assert!(!profile.supports_steering());
+        ProviderProfile::claude()
+            .expect("claude")
+            .assert_mcp_load_capabilities();
     }
 }

@@ -17,6 +17,14 @@ pub(crate) fn find_on_path(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Returns `Some(path)` when `override_env` names an existing file.
+#[must_use]
+pub(crate) fn resolve_env_override(override_env: &str) -> Option<PathBuf> {
+    let override_path = env::var(override_env).ok()?;
+    let path = PathBuf::from(override_path);
+    path.is_file().then_some(path)
+}
+
 /// Runs `binary --version` and returns the first stdout line when successful.
 #[must_use]
 pub(crate) fn probe_version(binary: &Path) -> Option<String> {

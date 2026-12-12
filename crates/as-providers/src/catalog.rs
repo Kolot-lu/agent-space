@@ -3,6 +3,7 @@
 //! Live CLI discovery is out of scope here; tests and callers feed **recorded** ACP
 //! `session/new` payloads (JSON or JSONL). Persistence belongs to Settings/store later.
 
+use crate::jsonl::inbound_jsonl_msgs;
 use as_domain::{ModelId, ProviderId, ReasoningEffort};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -161,20 +162,7 @@ pub fn parse_models_from_session_new(value: &Value) -> Vec<ModelCatalogEntry> {
 /// Uses the first inbound `session/new` **result** that yields at least one model.
 #[must_use]
 pub fn parse_models_from_acp_jsonl(text: &str) -> Vec<ModelCatalogEntry> {
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(row) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
-        if row.get("dir").and_then(Value::as_str) != Some("in") {
-            continue;
-        }
-        let Some(msg) = row.get("msg") else {
-            continue;
-        };
+    for msg in inbound_jsonl_msgs(text) {
         let Some(result) = msg.get("result") else {
             continue;
         };
@@ -184,6 +172,15 @@ pub fn parse_models_from_acp_jsonl(text: &str) -> Vec<ModelCatalogEntry> {
         }
     }
     Vec::new()
+}
+
+/// Path under `tests/fixtures/` relative to this crate (unit tests).
+#[cfg(test)]
+#[must_use]
+pub(crate) fn fixture_path(rel: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(rel)
 }
 
 fn session_new_root(value: &Value) -> &Value {
@@ -291,17 +288,11 @@ pub fn catalog_snapshot(catalog: &ModelCatalog) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    fn fixture(rel: &str) -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
-            .join(rel)
-    }
 
     #[test]
     fn parses_claude_model_catalog_fixture() {
-        let text = std::fs::read_to_string(fixture("claude/model-catalog.json")).expect("read");
+        let text =
+            std::fs::read_to_string(fixture_path("claude/model-catalog.json")).expect("read");
         let value: Value = serde_json::from_str(&text).expect("json");
         let models = parse_models_from_session_new(&value);
         assert!(models.iter().any(|m| m.id().as_str() == "haiku"));
@@ -317,7 +308,8 @@ mod tests {
 
     #[test]
     fn parses_cursor_model_catalog_fixture() {
-        let text = std::fs::read_to_string(fixture("cursor/model-catalog.json")).expect("read");
+        let text =
+            std::fs::read_to_string(fixture_path("cursor/model-catalog.json")).expect("read");
         let value: Value = serde_json::from_str(&text).expect("json");
         let models = parse_models_from_session_new(&value);
         assert!(models.iter().any(|m| m.id().as_str() == "default[]"));

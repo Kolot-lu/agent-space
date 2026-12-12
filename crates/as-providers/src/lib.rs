@@ -16,6 +16,7 @@ mod acp;
 mod catalog;
 mod error;
 mod headless;
+mod jsonl;
 mod profile;
 mod profiles;
 mod registry;

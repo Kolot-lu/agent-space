@@ -6,7 +6,7 @@ mod common;
 
 use as_app::AgentConnector;
 use as_domain::ProviderId;
-use as_providers::{AcpConnector, LIVE_PROVIDER_CHECK_ENV, ProviderProfile, ProviderRegistry};
+use as_providers::{AcpConnector, ProviderProfile, ProviderRegistry};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -20,10 +20,7 @@ fn registry_resolves_claude() {
 
 #[tokio::test]
 async fn check_claude_without_live_env_skips_login() {
-    assert!(
-        std::env::var(LIVE_PROVIDER_CHECK_ENV).is_err(),
-        "tests must not set {LIVE_PROVIDER_CHECK_ENV}"
-    );
+    common::assert_live_check_env_unset();
     let dir = tempfile::tempdir().expect("tempdir");
     let stub = common::write_version_stub(dir.path(), "claude-agent-acp", "stub-1.0.0");
     let mut registry = ProviderRegistry::new();
@@ -36,17 +33,7 @@ async fn check_claude_without_live_env_skips_login() {
     let connector = AcpConnector::new(registry);
     let id = ProviderId::new("claude").unwrap();
     let health = connector.check(&id).await;
-    assert!(health.installed, "stub adapter should count as installed");
-    assert_eq!(health.version.as_deref(), Some("stub-1.0.0"));
-    assert_eq!(health.logged_in, None);
-    assert!(
-        health
-            .problems
-            .iter()
-            .any(|problem| problem.contains(LIVE_PROVIDER_CHECK_ENV)),
-        "expected skip note, got {:?}",
-        health.problems
-    );
+    common::assert_skipped_login_health(&health, "stub-1.0.0");
 }
 
 #[tokio::test]

@@ -3,6 +3,8 @@
 use crate::catalog::{ModelCatalog, ModelCatalogCache, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
 use crate::profile::ProviderProfile;
+use crate::profiles::{check_claude, check_cursor};
+use as_app::ProviderHealth;
 use as_domain::ProviderId;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -146,20 +148,51 @@ impl ProviderRegistry {
     pub fn clear_model_cache(&mut self) {
         self.catalog_cache.clear();
     }
+
+    /// Doctor health for a registered profile (shared by ACP and headless connectors).
+    #[must_use]
+    pub(crate) async fn check_health(&self, provider: &ProviderId) -> ProviderHealth {
+        match self.get(provider) {
+            Ok(profile) if profile.provider().as_str() == "fake" => ProviderHealth {
+                provider: provider.clone(),
+                installed: true,
+                version: Some("fake".to_owned()),
+                logged_in: Some(true),
+                problems: Vec::new(),
+                fix_hint: None,
+            },
+            Ok(profile) if profile.provider().as_str() == "claude" => {
+                check_claude(provider, profile.binary()).await
+            }
+            Ok(profile) if profile.provider().as_str() == "cursor" => {
+                check_cursor(provider, profile.binary()).await
+            }
+            Ok(_) => ProviderHealth {
+                provider: provider.clone(),
+                installed: true,
+                version: None,
+                logged_in: None,
+                problems: Vec::new(),
+                fix_hint: None,
+            },
+            Err(_) => ProviderHealth {
+                provider: provider.clone(),
+                installed: false,
+                version: None,
+                logged_in: None,
+                problems: vec![format!("provider `{provider}` is not registered")],
+                fix_hint: Some("register the provider profile or use `fake` in tests".to_owned()),
+            },
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::{CatalogSource, ModelCatalogEntry, catalog_snapshot};
+    use crate::catalog::{CatalogSource, ModelCatalogEntry, catalog_snapshot, fixture_path};
     use std::collections::BTreeMap;
     use std::fs;
-
-    fn fixture(rel: &str) -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
-            .join(rel)
-    }
 
     #[test]
     fn resolves_claude_provider_id() {
@@ -199,26 +232,17 @@ mod tests {
         let claude = builtins
             .get(&ProviderId::new("claude").expect("id"))
             .expect("claude");
-        assert!(claude.supports_mcp());
-        assert!(claude.supports_load());
-        assert!(!claude.supports_terminal());
-        assert!(!claude.supports_steering());
+        claude.assert_mcp_load_capabilities();
         let cursor = builtins
             .get(&ProviderId::new("cursor").expect("id"))
             .expect("cursor");
-        assert!(cursor.supports_mcp());
-        assert!(cursor.supports_load());
-        assert!(!cursor.supports_terminal());
-        assert!(!cursor.supports_steering());
+        cursor.assert_mcp_load_capabilities();
         let fake_reg =
             ProviderRegistry::with_fake(PathBuf::from("fake-acp-agent")).expect("fake registry");
         let fake = fake_reg
             .get(&ProviderId::new("fake").expect("id"))
             .expect("fake");
-        assert!(fake.supports_mcp());
-        assert!(fake.supports_load());
-        assert!(!fake.supports_terminal());
-        assert!(!fake.supports_steering());
+        fake.assert_mcp_load_capabilities();
     }
 
     /// Adding a provider is insert-only: no edits outside profiles/registry.
@@ -292,7 +316,7 @@ mod tests {
     fn discover_from_claude_fixture_caches() {
         let mut registry = ProviderRegistry::with_claude().expect("claude");
         let provider = ProviderId::new("claude").expect("id");
-        let text = fs::read_to_string(fixture("claude/model-catalog.json")).expect("read");
+        let text = fs::read_to_string(fixture_path("claude/model-catalog.json")).expect("read");
         let value: Value = serde_json::from_str(&text).expect("json");
         let catalog = registry
             .discover_models_from_json(&provider, &value)

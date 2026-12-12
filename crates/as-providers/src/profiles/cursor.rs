@@ -17,13 +17,15 @@
 //! Cursor modes (spike S2): `agent` / `plan` / `ask`. Model values often need brackets
 //! (e.g. `default[]`).
 
+use super::health::{
+    finish_login_probe, installed_health, live_provider_check_allowed, missing_binary_health,
+    skip_live_login,
+};
+use super::path_util::{find_on_path, probe_version, resolve_binary, resolve_env_override};
 use crate::catalog::ModelCatalogEntry;
 use crate::profile::{CheckCommand, ProviderProfile};
-use crate::profiles::path_util::{find_on_path, probe_version, resolve_binary};
-use as_app::ProviderHealth;
 use as_domain::{DomainError, ModelId, PermissionMode, ProviderId, ReasoningEffort};
 use std::collections::BTreeMap;
-use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -45,15 +47,7 @@ impl ProviderProfile {
             vec!["acp".to_owned()],
             BTreeMap::new(),
         )
-        .with_headless(
-            None,
-            vec![
-                "-p".to_owned(),
-                "--trust".to_owned(),
-                "--output-format".to_owned(),
-                "stream-json".to_owned(),
-            ],
-        )
+        .with_headless(None, cursor_headless_args())
         .with_status_check(CheckCommand::new(
             binary,
             vec![
@@ -101,76 +95,52 @@ pub(crate) fn cursor_model_config_value(model: &ModelId) -> String {
     }
 }
 
+/// Default headless argv for `cursor-agent` (`-p` stream-json).
+#[must_use]
+pub(crate) fn cursor_headless_args() -> Vec<String> {
+    vec![
+        "-p".to_owned(),
+        "--trust".to_owned(),
+        "--output-format".to_owned(),
+        "stream-json".to_owned(),
+    ]
+}
+
 /// Locates `cursor-agent` without spawning a session.
 #[must_use]
 pub fn resolve_cursor_agent_binary() -> Option<PathBuf> {
-    if let Ok(override_path) = env::var(OVERRIDE_ENV) {
-        let path = PathBuf::from(override_path);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    find_on_path(BINARY_NAME)
+    resolve_env_override(OVERRIDE_ENV).or_else(|| find_on_path(BINARY_NAME))
 }
 
 /// Health check for the Cursor profile: binary presence, optional version, gated login.
 ///
 /// Login runs only when [`crate::LIVE_PROVIDER_CHECK_ENV`] is `1`.
 #[must_use]
-pub(crate) async fn check_cursor(provider: &ProviderId, binary: &Path) -> ProviderHealth {
+pub(crate) async fn check_cursor(provider: &ProviderId, binary: &Path) -> as_app::ProviderHealth {
     let Some(resolved) = resolve_binary(binary, BINARY_NAME).or_else(resolve_cursor_agent_binary)
     else {
-        return ProviderHealth {
-            provider: provider.clone(),
-            installed: false,
-            version: None,
-            logged_in: None,
-            problems: vec![format!(
-                "`{BINARY_NAME}` not found on PATH or `{OVERRIDE_ENV}`"
-            )],
-            fix_hint: Some(
-                "install Cursor CLI so `cursor-agent` is on PATH, then run `cursor-agent login`"
-                    .to_owned(),
-            ),
-        };
+        return missing_binary_health(
+            provider.clone(),
+            format!("`{BINARY_NAME}` not found on PATH or `{OVERRIDE_ENV}`"),
+            "install Cursor CLI so `cursor-agent` is on PATH, then run `cursor-agent login`"
+                .to_owned(),
+        );
     };
     let version = probe_version(&resolved);
-    let mut problems = Vec::new();
-    let mut fix_hint = None;
-    let logged_in = if live_check_allowed() {
-        match probe_cursor_login(&resolved).await {
-            Ok(logged_in) => {
-                if !logged_in {
-                    problems.push("cursor-agent reports not authenticated".to_owned());
-                    fix_hint = Some("run `cursor-agent login` then retry Doctor".to_owned());
-                }
-                Some(logged_in)
-            }
-            Err(message) => {
-                problems.push(message);
-                fix_hint = Some("run `cursor-agent status` / `cursor-agent login`".to_owned());
-                None
-            }
-        }
+    let (logged_in, problems, fix_hint) = if live_provider_check_allowed() {
+        finish_login_probe(
+            probe_cursor_login(&resolved).await,
+            "cursor-agent reports not authenticated",
+            "run `cursor-agent login` then retry Doctor",
+            "run `cursor-agent status` / `cursor-agent login`",
+        )
     } else {
-        problems.push(format!(
+        skip_live_login(format!(
             "live login check skipped (set `{}=1` to run `cursor-agent status`)",
             crate::LIVE_PROVIDER_CHECK_ENV
-        ));
-        None
+        ))
     };
-    ProviderHealth {
-        provider: provider.clone(),
-        installed: true,
-        version,
-        logged_in,
-        problems,
-        fix_hint,
-    }
-}
-
-fn live_check_allowed() -> bool {
-    matches!(env::var(crate::LIVE_PROVIDER_CHECK_ENV).as_deref(), Ok("1"))
+    installed_health(provider.clone(), version, logged_in, problems, fix_hint)
 }
 
 async fn probe_cursor_login(binary: &Path) -> Result<bool, String> {
@@ -258,12 +228,7 @@ mod tests {
         assert_eq!(profile.args(), &["acp".to_owned()]);
         assert!(profile.acp_available());
         assert!(!profile.uses_headless());
-        assert!(
-            profile
-                .headless_args()
-                .iter()
-                .any(|arg| arg == "--output-format")
-        );
+        assert_eq!(profile.headless_args(), cursor_headless_args().as_slice());
         let check = profile.status_check().expect("status check");
         assert_eq!(
             check.args(),
@@ -273,9 +238,6 @@ mod tests {
                 "json".to_owned()
             ]
         );
-        assert!(profile.supports_mcp());
-        assert!(profile.supports_load());
-        assert!(!profile.supports_terminal());
-        assert!(!profile.supports_steering());
+        profile.assert_mcp_load_capabilities();
     }
 }

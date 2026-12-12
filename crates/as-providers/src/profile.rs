@@ -390,6 +390,15 @@ impl ProviderProfile {
     pub fn fallback_models(&self) -> &[ModelCatalogEntry] {
         &self.fallback_models
     }
+
+    /// Spike S2 defaults: MCP + session/load on; terminal/steering off.
+    #[cfg(test)]
+    pub(crate) fn assert_mcp_load_capabilities(&self) {
+        assert!(self.supports_mcp());
+        assert!(self.supports_load());
+        assert!(!self.supports_terminal());
+        assert!(!self.supports_steering());
+    }
 }
 
 /// Alias kept for call sites that want an explicit “fake profile” name.
@@ -430,9 +439,6 @@ mod tests {
     #[test]
     fn fake_enables_mcp_and_load() {
         let profile = ProviderProfile::fake(PathBuf::from("fake-acp-agent")).expect("fake");
-        assert!(profile.supports_mcp());
-        assert!(profile.supports_load());
-        assert!(!profile.supports_terminal());
-        assert!(!profile.supports_steering());
+        profile.assert_mcp_load_capabilities();
     }
 }

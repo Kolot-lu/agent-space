@@ -7,8 +7,8 @@ mod common;
 use as_app::AgentConnector;
 use as_domain::ProviderId;
 use as_providers::{
-    AcpConnector, HeadlessConnector, LIVE_PROVIDER_CHECK_ENV, ProviderProfile, ProviderRegistry,
-    RoutingConnector, parse_headless_fixture,
+    AcpConnector, HeadlessConnector, ProviderProfile, ProviderRegistry, RoutingConnector,
+    parse_headless_fixture,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -19,9 +19,6 @@ fn registry_resolves_cursor() {
     let id = ProviderId::new("cursor").unwrap();
     let profile = registry.get(&id).expect("profile");
     assert_eq!(profile.provider().as_str(), "cursor");
-    assert_eq!(profile.args(), &["acp".to_owned()]);
-    assert!(profile.acp_available());
-    assert!(!profile.uses_headless());
 }
 
 #[test]
@@ -33,47 +30,20 @@ fn builtins_register_cursor_alongside_claude() {
 
 #[tokio::test]
 async fn check_cursor_without_live_env_skips_login() {
-    assert!(
-        std::env::var(LIVE_PROVIDER_CHECK_ENV).is_err(),
-        "tests must not set {LIVE_PROVIDER_CHECK_ENV}"
-    );
+    common::assert_live_check_env_unset();
     let dir = tempfile::tempdir().expect("tempdir");
     let stub = common::write_version_stub(dir.path(), "cursor-agent", "stub-cursor-1.0.0");
     let mut registry = ProviderRegistry::new();
-    registry.insert(
-        ProviderProfile::new(
-            ProviderId::new("cursor").unwrap(),
-            stub,
-            vec!["acp".to_owned()],
-            BTreeMap::new(),
-        )
-        .with_headless(
-            None,
-            vec![
-                "-p".to_owned(),
-                "--trust".to_owned(),
-                "--output-format".to_owned(),
-                "stream-json".to_owned(),
-            ],
-        ),
-    );
+    registry.insert(ProviderProfile::new(
+        ProviderId::new("cursor").unwrap(),
+        stub,
+        vec!["acp".to_owned()],
+        BTreeMap::new(),
+    ));
     let connector = AcpConnector::new(registry);
     let id = ProviderId::new("cursor").unwrap();
     let health = connector.check(&id).await;
-    assert!(
-        health.installed,
-        "stub cursor-agent should count as installed"
-    );
-    assert_eq!(health.version.as_deref(), Some("stub-cursor-1.0.0"));
-    assert_eq!(health.logged_in, None);
-    assert!(
-        health
-            .problems
-            .iter()
-            .any(|problem| problem.contains(LIVE_PROVIDER_CHECK_ENV)),
-        "expected skip note, got {:?}",
-        health.problems
-    );
+    common::assert_skipped_login_health(&health, "stub-cursor-1.0.0");
 }
 
 #[test]

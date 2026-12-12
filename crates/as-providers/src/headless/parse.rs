@@ -3,6 +3,7 @@
 //! Accepts both raw CLI lines and spike recorder rows wrapped as
 //! `{ "dir": "in"|"out", "msg": … }`. Unknown event types are skipped.
 
+use crate::jsonl::{jsonl_values, unwrap_msg};
 use as_domain::{AgentEventKind, StopReason, TokenUsage};
 use serde_json::Value;
 use std::fs;
@@ -11,10 +12,7 @@ use std::path::Path;
 /// Maps one NDJSON object into zero or more domain events.
 #[must_use]
 pub(crate) fn map_headless_value(value: &Value) -> Vec<AgentEventKind> {
-    let msg = value
-        .get("msg")
-        .filter(|inner| inner.is_object())
-        .unwrap_or(value);
+    let msg = unwrap_msg(value);
     let Some(event_type) = msg.get("type").and_then(Value::as_str) else {
         return Vec::new();
     };
@@ -31,14 +29,7 @@ pub(crate) fn map_headless_value(value: &Value) -> Vec<AgentEventKind> {
 #[must_use]
 pub fn parse_headless_ndjson(text: &str) -> Vec<AgentEventKind> {
     let mut out = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(value) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
+    for value in jsonl_values(text) {
         if value.get("dir").and_then(Value::as_str) == Some("out") {
             continue;
         }
@@ -59,18 +50,8 @@ pub fn parse_headless_fixture(path: &Path) -> Vec<AgentEventKind> {
 /// Extracts `session_id` from the first init / result line when present.
 #[must_use]
 pub fn extract_session_id(text: &str) -> Option<String> {
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(value) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
-        let msg = value
-            .get("msg")
-            .filter(|inner| inner.is_object())
-            .unwrap_or(&value);
+    for value in jsonl_values(text) {
+        let msg = unwrap_msg(&value);
         if let Some(id) = msg.get("session_id").and_then(Value::as_str)
             && !id.is_empty()
         {

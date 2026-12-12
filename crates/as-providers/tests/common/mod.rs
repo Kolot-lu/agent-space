@@ -1,5 +1,7 @@
 //! Shared helpers for as-providers integration tests.
 
+use as_app::ProviderHealth;
+use as_providers::LIVE_PROVIDER_CHECK_ENV;
 use std::path::{Path, PathBuf};
 
 /// Writes a stub that prints `version` when invoked with `--version`.
@@ -29,4 +31,27 @@ pub(crate) fn write_version_stub(dir: &Path, name: &str, version: &str) -> PathB
         std::fs::set_permissions(&stub, perms).unwrap();
         stub
     }
+}
+
+/// CI / unit tests must leave live provider checks disabled.
+pub(crate) fn assert_live_check_env_unset() {
+    assert!(
+        std::env::var(LIVE_PROVIDER_CHECK_ENV).is_err(),
+        "tests must not set {LIVE_PROVIDER_CHECK_ENV}"
+    );
+}
+
+/// Asserts doctor health for an installed stub with skipped live login.
+pub(crate) fn assert_skipped_login_health(health: &ProviderHealth, expected_version: &str) {
+    assert!(health.installed, "stub binary should count as installed");
+    assert_eq!(health.version.as_deref(), Some(expected_version));
+    assert_eq!(health.logged_in, None);
+    assert!(
+        health
+            .problems
+            .iter()
+            .any(|problem| problem.contains(LIVE_PROVIDER_CHECK_ENV)),
+        "expected skip note, got {:?}",
+        health.problems
+    );
 }

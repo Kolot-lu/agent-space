@@ -1,6 +1,7 @@
 //! Replay recorded ACP JSONL fixtures through [`super::map`] (offline protocol drift checks).
 
 use super::map::{map_permission_prompt, map_session_update};
+use crate::jsonl::inbound_jsonl_msgs;
 use agent_client_protocol::v1::schema::{RequestPermissionRequest, SessionUpdate};
 use as_app::PermissionPrompt;
 use as_domain::AgentEventKind;
@@ -47,20 +48,7 @@ pub(crate) fn replay_fixture_file(path: &Path) -> Vec<MappedTraffic> {
 #[must_use]
 pub(crate) fn replay_fixture_jsonl(text: &str) -> Vec<MappedTraffic> {
     let mut out = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(row) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
-        if row.get("dir").and_then(Value::as_str) != Some("in") {
-            continue;
-        }
-        let Some(msg) = row.get("msg") else {
-            continue;
-        };
+    for msg in inbound_jsonl_msgs(text) {
         let Some(method) = msg.get("method").and_then(Value::as_str) else {
             continue;
         };
