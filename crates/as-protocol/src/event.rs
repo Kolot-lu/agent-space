@@ -1,0 +1,59 @@
+//! Server-pushed events on the wire.
+
+use crate::dto::{Agent, AgentEvent, Message, PermissionRequest, Project, Task};
+use crate::ids::{AgentId, ProjectId, TaskId};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Push notification delivered to authenticated UI connections.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// A project was created or updated.
+    ProjectSaved {
+        /// Saved project.
+        project: Project,
+    },
+    /// A project was deleted.
+    ProjectDeleted {
+        /// Deleted project id.
+        id: ProjectId,
+    },
+    /// An agent was created or updated.
+    AgentSaved {
+        /// Saved agent.
+        agent: Agent,
+    },
+    /// An agent was deleted.
+    AgentDeleted {
+        /// Deleted agent id.
+        id: AgentId,
+    },
+    /// A timeline event was appended for an agent.
+    AgentEventAppended {
+        /// Appended event.
+        event: AgentEvent,
+    },
+    /// A task was created or updated.
+    TaskSaved {
+        /// Saved task.
+        task: Task,
+    },
+    /// A task was deleted.
+    TaskDeleted {
+        /// Deleted task id.
+        id: TaskId,
+    },
+    /// A mailbox message was created or updated.
+    MessageSaved {
+        /// Saved message.
+        message: Message,
+    },
+    /// A permission request was created or updated.
+    PermissionSaved {
+        /// Saved permission request.
+        request: PermissionRequest,
+    },
+    /// Client should refetch its state; it has fallen behind.
+    Resync,
+}

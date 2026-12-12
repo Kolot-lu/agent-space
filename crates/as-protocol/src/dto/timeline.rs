@@ -1,0 +1,164 @@
+//! Agent timeline / event DTOs on the wire.
+
+use crate::dto::agent::TokenUsage;
+use crate::ids::{AgentId, PermissionRequestId, UnixMillis};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Classification of a tool call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolKind {
+    /// Read a file or resource.
+    Read,
+    /// Edit or write content.
+    Edit,
+    /// Delete a file or resource.
+    Delete,
+    /// Move or rename.
+    Move,
+    /// Search the codebase or web.
+    Search,
+    /// Execute a command.
+    Execute,
+    /// Internal reasoning / think tool.
+    Think,
+    /// Network fetch.
+    Fetch,
+    /// Unclassified tool.
+    Other,
+}
+
+/// Progress of a tool call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolCallStatus {
+    /// Queued / not started.
+    Pending,
+    /// Currently running.
+    InProgress,
+    /// Finished successfully.
+    Completed,
+    /// Finished with failure.
+    Failed,
+}
+
+/// Why a turn stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum StopReason {
+    /// Model ended the turn normally.
+    EndTurn,
+    /// Hit a token limit.
+    MaxTokens,
+    /// Hit a max turn-request limit.
+    MaxTurnRequests,
+    /// Model refused.
+    Refusal,
+    /// Turn was cancelled.
+    Cancelled,
+}
+
+/// Status of one plan entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanEntryStatus {
+    /// Not started.
+    Pending,
+    /// In progress.
+    InProgress,
+    /// Completed.
+    Completed,
+}
+
+/// One entry in an agent plan update.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct PlanEntry {
+    /// Plan step text.
+    pub content: String,
+    /// Step status.
+    pub status: PlanEntryStatus,
+}
+
+/// Payload variants for an agent timeline event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AgentEventKind {
+    /// Session/agent started.
+    Started,
+    /// Assistant-visible text chunk.
+    AssistantText {
+        /// Text content.
+        text: String,
+    },
+    /// Internal thought / chain-of-thought chunk.
+    Thought {
+        /// Thought text.
+        text: String,
+    },
+    /// A tool call began.
+    ToolCall {
+        /// Provider call id.
+        call_id: String,
+        /// Display title.
+        title: String,
+        /// Tool classification.
+        tool_kind: ToolKind,
+    },
+    /// A tool call finished or failed.
+    ToolResult {
+        /// Provider call id.
+        call_id: String,
+        /// Outcome status.
+        status: ToolCallStatus,
+        /// Optional textual output.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        output: Option<String>,
+    },
+    /// Plan snapshot.
+    Plan {
+        /// Plan entries.
+        entries: Vec<PlanEntry>,
+    },
+    /// Permission was requested.
+    PermissionRequested {
+        /// Permission request id.
+        request_id: PermissionRequestId,
+    },
+    /// Token usage update.
+    Usage {
+        /// Usage delta or snapshot.
+        usage: TokenUsage,
+    },
+    /// Turn finished.
+    TurnFinished {
+        /// Stop reason.
+        stop_reason: StopReason,
+    },
+    /// Non-fatal or fatal error message.
+    Error {
+        /// Error text.
+        message: String,
+    },
+    /// Process exited.
+    Exited {
+        /// Exit code if known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        exit_code: Option<i32>,
+    },
+}
+
+/// Ordered event in an agent's timeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AgentEvent {
+    /// Agent that produced the event.
+    pub agent_id: AgentId,
+    /// Monotonic sequence number per agent.
+    pub seq: u64,
+    /// Event time as Unix milliseconds.
+    pub at: UnixMillis,
+    /// Event payload.
+    pub kind: AgentEventKind,
+}

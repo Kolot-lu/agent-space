@@ -1,0 +1,72 @@
+//! Wire identifiers and time/request scalars for the UI protocol.
+
+use serde::{Deserialize, Serialize};
+use std::fmt::{Display, Formatter};
+use ts_rs::TS;
+
+macro_rules! wire_id {
+    ($(#[$meta:meta])* $name:ident) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+        #[serde(transparent)]
+        #[ts(type = "string")]
+        pub struct $name(String);
+
+        impl $name {
+            /// Wraps a wire id string without validation.
+            #[must_use]
+            pub fn new(value: impl Into<String>) -> Self {
+                Self(value.into())
+            }
+
+            /// Borrowed wire id string.
+            #[must_use]
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl Display for $name {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+    };
+}
+
+wire_id!(
+    /// Opaque project id string on the wire.
+    ProjectId
+);
+wire_id!(
+    /// Opaque agent id string on the wire.
+    AgentId
+);
+wire_id!(
+    /// Opaque task id string on the wire.
+    TaskId
+);
+wire_id!(
+    /// Opaque phase id string on the wire.
+    PhaseId
+);
+wire_id!(
+    /// Opaque message id string on the wire.
+    MessageId
+);
+wire_id!(
+    /// Opaque permission-request id string on the wire.
+    PermissionRequestId
+);
+
+/// Milliseconds since the Unix epoch, UTC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(transparent)]
+#[ts(type = "number")]
+pub struct UnixMillis(pub i64);
+
+/// Client-chosen request id, unique per websocket connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(transparent)]
+#[ts(type = "number")]
+pub struct RequestId(pub u32);
