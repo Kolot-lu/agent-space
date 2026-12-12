@@ -129,8 +129,7 @@ impl ModelCatalogCache {
 
     /// Inserts or replaces a catalog for a provider.
     pub fn insert(&mut self, catalog: ModelCatalog) {
-        self.by_provider
-            .insert(catalog.provider().clone(), catalog);
+        self.by_provider.insert(catalog.provider().clone(), catalog);
     }
 
     /// Removes a cached catalog.
@@ -213,11 +212,7 @@ fn parse_available_models(root: &Value) -> Option<Vec<ModelCatalogEntry>> {
         let efforts = efforts_from_bracket_params(id_str);
         out.push(ModelCatalogEntry::new(id).with_reasoning_efforts(efforts));
     }
-    if out.is_empty() {
-        None
-    } else {
-        Some(out)
-    }
+    if out.is_empty() { None } else { Some(out) }
 }
 
 fn parse_model_config_options(root: &Value) -> Vec<ModelCatalogEntry> {
@@ -347,13 +342,9 @@ mod tests {
 
     #[test]
     fn extracts_bracket_efforts() {
-        let efforts = efforts_from_bracket_params(
-            "grok-4.7[context=256k,reasoning_effort=high,fast=true]",
-        );
-        assert_eq!(
-            efforts,
-            vec![ReasoningEffort::new("high").expect("effort")]
-        );
+        let efforts =
+            efforts_from_bracket_params("grok-4.7[context=256k,reasoning_effort=high,fast=true]");
+        assert_eq!(efforts, vec![ReasoningEffort::new("high").expect("effort")]);
         assert_eq!(
             efforts_from_bracket_params("default[]"),
             Vec::<ReasoningEffort>::new()
