@@ -1,0 +1,33 @@
+# cargo-deny 0.22 configuration for the Agent Space workspace.
+
+[advisories]
+# Vulnerabilities always fail the check in cargo-deny 0.22 (no lint-level key).
+yanked = "deny"
+# 0.22 replaced warn/deny with which crates to fail on; workspace ≈ care about directs.
+unmaintained = "workspace"
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+]
+confidence-threshold = 0.8
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
