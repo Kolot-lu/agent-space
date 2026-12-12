@@ -1,0 +1,12 @@
+[package]
+name = "as-mcp"
+description = "MCP tool surface exposed to agents and external AI apps."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

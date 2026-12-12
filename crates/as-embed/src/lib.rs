@@ -1,0 +1,5 @@
+//! Text embedders for semantic search: a local model by default, an optional HTTP API.
+//!
+//! Provides embedder implementations: a local model by default and an optional HTTP embedding
+//! API. Model download and ONNX runtime stay isolated here. Chunking, hybrid search ranking and
+//! storage of vectors are not owned by this crate.
