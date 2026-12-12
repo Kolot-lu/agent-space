@@ -8,5 +8,23 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+as-domain = { path = "../as-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+uuid = { workspace = true }
+
+[features]
+testing = []
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[[test]]
+name = "fakes"
+path = "tests/fakes.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

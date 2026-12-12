@@ -3,3 +3,19 @@
 //! Defines application services and the port traits that adapters fulfil. Depends only on
 //! `as-domain`. Keeps storage, process, network and provider details out of public signatures;
 //! concrete adapters live in their own crates and wire in through these ports.
+
+mod deps;
+mod error;
+mod events;
+pub mod ports;
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use deps::Deps;
+pub use error::{AppError, AppResult};
+pub use events::{AppEvent, EventBus, EventStream};
+pub use ports::{
+    AgentConnector, AgentRepo, AgentSession, Clock, EventLog, EventSink, IdGen, LaunchSpec,
+    McpEndpoint, MessageRepo, PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput,
+    ProviderHealth, TaskRepo, Workspace,
+};

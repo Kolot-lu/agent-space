@@ -26,6 +26,7 @@ agent-client-protocol = "5.9.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 ts-rs = "12.0.1"
 insta = "1.49.0"
+async-trait = "0.1.92"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
