@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
 use as_app::AgentConnector;
 use as_domain::ProviderId;
 use as_providers::{AcpConnector, LIVE_PROVIDER_CHECK_ENV, ProviderProfile, ProviderRegistry};
@@ -23,19 +25,7 @@ async fn check_claude_without_live_env_skips_login() {
         "tests must not set {LIVE_PROVIDER_CHECK_ENV}"
     );
     let dir = tempfile::tempdir().expect("tempdir");
-    let stub = dir.path().join("claude-agent-acp");
-    std::fs::write(
-        &stub,
-        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo stub-1.0.0; exit 0; fi\nexit 1\n",
-    )
-    .expect("write stub");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut perms = std::fs::metadata(&stub).unwrap().permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&stub, perms).unwrap();
-    }
+    let stub = common::write_version_stub(dir.path(), "claude-agent-acp", "stub-1.0.0");
     let mut registry = ProviderRegistry::new();
     registry.insert(ProviderProfile::new(
         ProviderId::new("claude").unwrap(),
