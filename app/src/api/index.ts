@@ -26,11 +26,11 @@ export {
   stopAgent,
   sendInput,
   sendToCoordinator,
+  setPermissionMode,
   listPendingPermissions,
   answerPermission,
   tailEvents,
   listMessages,
-  isNotImplementedError,
   DEFAULT_TAIL_EVENTS_LIMIT,
   DEFAULT_LIST_MESSAGES_LIMIT,
 } from "./agents";

@@ -123,11 +123,8 @@ function Harness() {
         type: "response",
         id,
         outcome: {
-          status: "failure",
-          error: {
-            code: "provider_unavailable",
-            message: "ListPendingPermissions is not wired yet",
-          },
+          status: "success",
+          output: { type: "permissions", requests: [] },
         },
       });
       return;

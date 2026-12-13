@@ -1,7 +1,6 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
 import {
   answerPermission,
-  isNotImplementedError,
   listAgents,
   listMessages,
   listPendingPermissions,
@@ -16,6 +15,7 @@ import { DaemonError } from "../../api/errors";
 import type {
   Agent,
   AgentId,
+  PermissionMode,
   PermissionRequest,
   Project,
 } from "../../generated";
@@ -47,7 +47,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const error = signal<string | null>(null);
   const unreadByAgent = signal<Map<AgentId, number>>(new Map());
   const pending = signal<PermissionRequest[]>([]);
-  const listPermissionsAvailable = signal(true);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
 
@@ -57,32 +56,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   );
 
   async function refreshMessages(): Promise<void> {
-    try {
-      const list = await listMessages(props.client, props.project.id);
-      unreadByAgent.set(unreadCountsByAgent(list));
-    } catch (err) {
-      if (isNotImplementedError(err)) {
-        unreadByAgent.set(new Map());
-      }
-    }
+    const list = await listMessages(props.client, props.project.id);
+    unreadByAgent.set(unreadCountsByAgent(list));
   }
 
   async function refreshPermissions(): Promise<void> {
-    if (!untracked(() => listPermissionsAvailable())) {
-      return;
-    }
-    try {
-      const list = await listPendingPermissions(
-        props.client,
-        props.project.id,
-      );
-      pendingStore.setAll(list);
-      listPermissionsAvailable.set(true);
-    } catch (err) {
-      if (isNotImplementedError(err)) {
-        listPermissionsAvailable.set(false);
-      }
-    }
+    const list = await listPendingPermissions(
+      props.client,
+      props.project.id,
+    );
+    pendingStore.setAll(list);
   }
 
   async function refresh(): Promise<void> {
@@ -121,9 +104,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           void refreshMessages();
         },
         () => {
-          if (untracked(() => listPermissionsAvailable())) {
-            void refreshPermissions();
-          }
+          void refreshPermissions();
         },
       );
     });
@@ -179,9 +160,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     });
   }
 
-  async function onSendToCoordinator(text: string): Promise<void> {
+  async function onSendToCoordinator(
+    text: string,
+    permissionMode?: PermissionMode,
+  ): Promise<void> {
     await withBusy(async () => {
-      await sendToCoordinator(props.client, props.project.id, text);
+      await sendToCoordinator(
+        props.client,
+        props.project.id,
+        text,
+        permissionMode,
+      );
       await refresh();
     });
   }

@@ -1,9 +1,5 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import {
-  isNotImplementedError,
-  tailEvents,
-  type DaemonClient,
-} from "../../api";
+import { tailEvents, type DaemonClient } from "../../api";
 import type { AgentEvent, AgentId, Event } from "../../generated";
 import { LogView } from "../../ui";
 import { ActivityRow, buildActivityRows } from "./activity-row";
@@ -24,7 +20,6 @@ export function ActivityStream(props: ActivityStreamProps) {
   const events = signal<AgentEvent[]>([]);
   const liveBuffer = signal<AgentEvent[]>([]);
   const historyReady = signal(false);
-  const historyUnavailable = signal(false);
   const loadError = signal<string | null>(null);
 
   effect(() => {
@@ -32,7 +27,6 @@ export function ActivityStream(props: ActivityStreamProps) {
     events.set([]);
     liveBuffer.set([]);
     historyReady.set(false);
-    historyUnavailable.set(false);
     loadError.set(null);
 
     let cancelled = false;
@@ -48,14 +42,6 @@ export function ActivityStream(props: ActivityStreamProps) {
         historyReady.set(true);
       } catch (err) {
         if (cancelled) {
-          return;
-        }
-        if (isNotImplementedError(err)) {
-          historyUnavailable.set(true);
-          const live = untracked(() => liveBuffer());
-          events.set(mergeAgentEvents([], live));
-          liveBuffer.set([]);
-          historyReady.set(true);
           return;
         }
         loadError.set(err instanceof Error ? err.message : String(err));
@@ -90,14 +76,6 @@ export function ActivityStream(props: ActivityStreamProps) {
 
   return (
     <View testID="workspace-activity" class="flex-1 min-h-0 px-5 py-3 gap-2">
-      <If when={historyUnavailable()}>
-        <Text
-          testID="workspace-activity-unavailable"
-          class="text-[12px] leading-[16px] text-muted-foreground"
-        >
-          Activity history isn't available from this daemon yet
-        </Text>
-      </If>
       <If when={loadError() != null && loadError() !== ""}>
         <Text
           testID="workspace-activity-error"

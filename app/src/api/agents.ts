@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   AgentId,
   Message,
+  PermissionMode,
   PermissionRequest,
   PermissionRequestId,
   ProjectId,
@@ -132,15 +133,36 @@ export async function listMessages(
 /**
  * Sends text to the project's coordinator (`send_to_coordinator`).
  * The daemon may start the coordinator on the first message.
+ * Pass `permissionMode` only when starting or overriding the first-message mode.
  */
 export async function sendToCoordinator(
   client: DaemonClient,
   project: ProjectId,
   text: string,
+  permissionMode?: PermissionMode,
 ): Promise<void> {
   expectDone(
-    await client.request({ type: "send_to_coordinator", project, text }),
+    await client.request({
+      type: "send_to_coordinator",
+      project,
+      text,
+      ...(permissionMode != null ? { permission_mode: permissionMode } : {}),
+    }),
     "send_to_coordinator",
+  );
+}
+
+/**
+ * Sets an agent's permission mode (`set_permission_mode`).
+ */
+export async function setPermissionMode(
+  client: DaemonClient,
+  agent: AgentId,
+  mode: PermissionMode,
+): Promise<Agent> {
+  return expectAgent(
+    await client.request({ type: "set_permission_mode", agent, mode }),
+    "set_permission_mode",
   );
 }
 
@@ -183,20 +205,6 @@ export async function answerPermission(
     }),
     "answer_permission",
   );
-}
-
-/**
- * True when the daemon still stubs the command.
- */
-export function isNotImplementedError(err: unknown): boolean {
-  if (!(err instanceof DaemonError)) {
-    return false;
-  }
-  if (err.code === "provider_unavailable") {
-    return true;
-  }
-  const message = err.message.toLowerCase();
-  return message.includes("not wired") || message.includes("not implemented");
 }
 
 function expectAgent(

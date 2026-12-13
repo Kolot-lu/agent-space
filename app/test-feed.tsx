@@ -79,19 +79,24 @@ function Harness() {
       });
       return;
     }
-    if (
-      command.type === "list_messages" ||
-      command.type === "list_pending_permissions"
-    ) {
+    if (command.type === "list_messages") {
       reply({
         type: "response",
         id,
         outcome: {
-          status: "failure",
-          error: {
-            code: "provider_unavailable",
-            message: `${command.type} is not wired yet`,
-          },
+          status: "success",
+          output: { type: "messages", messages: [] },
+        },
+      });
+      return;
+    }
+    if (command.type === "list_pending_permissions") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "success",
+          output: { type: "permissions", requests: [] },
         },
       });
       return;

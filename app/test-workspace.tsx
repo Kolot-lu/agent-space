@@ -18,7 +18,6 @@ import { Button } from "./src/ui";
 
 /**
  * Headless workspace harness: FakeWebSocket daemon + live event / send logging.
- * TailEvents / ListMessages / ListPendingPermissions stay stubbed by default.
  */
 function Harness() {
   const socket = new FakeWebSocket({ autoOpen: true });
@@ -76,11 +75,8 @@ function Harness() {
         type: "response",
         id,
         outcome: {
-          status: "failure",
-          error: {
-            code: "provider_unavailable",
-            message: "TailEvents is not wired yet",
-          },
+          status: "success",
+          output: { type: "agent_events", events: [] },
         },
       });
       return;
@@ -90,11 +86,8 @@ function Harness() {
         type: "response",
         id,
         outcome: {
-          status: "failure",
-          error: {
-            code: "provider_unavailable",
-            message: "ListMessages is not wired yet",
-          },
+          status: "success",
+          output: { type: "messages", messages: [] },
         },
       });
       return;
@@ -104,11 +97,8 @@ function Harness() {
         type: "response",
         id,
         outcome: {
-          status: "failure",
-          error: {
-            code: "provider_unavailable",
-            message: "ListPendingPermissions is not wired yet",
-          },
+          status: "success",
+          output: { type: "permissions", requests: [] },
         },
       });
       return;
@@ -120,6 +110,29 @@ function Harness() {
         id,
         outcome: { status: "success", output: { type: "done" } },
       });
+      return;
+    }
+    if (command.type === "set_permission_mode") {
+      const current = agents().find((a) => a.id === command.agent);
+      if (current == null) {
+        reply({
+          type: "response",
+          id,
+          outcome: {
+            status: "failure",
+            error: { code: "not_found", message: "agent missing" },
+          },
+        });
+        return;
+      }
+      const updated: Agent = { ...current, permission_mode: command.mode };
+      agents.set(agents().map((a) => (a.id === updated.id ? updated : a)));
+      reply({
+        type: "response",
+        id,
+        outcome: { status: "success", output: { type: "agent", agent: updated } },
+      });
+      pushEvent({ type: "agent_saved", agent: updated });
       return;
     }
     if (command.type === "answer_permission") {

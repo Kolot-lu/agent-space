@@ -1,14 +1,20 @@
 import { Text, View, signal } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Agent, PermissionRequest } from "../../generated";
+import type {
+  Agent,
+  PermissionMode,
+  PermissionRequest,
+} from "../../generated";
 import {
+  createPermissionModeChange,
   PermissionBar,
+  PermissionModeSelect,
   pendingForAgent,
   type AnswerPermissionFn,
 } from "../permissions";
 import { Badge, Button, EmptyState, TextInput } from "../../ui";
 import { ActivityStream } from "./activity-stream";
-import { agentActionFlags } from "./agent-actions";
+import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
 
 export type AgentDetailProps = {
@@ -33,6 +39,13 @@ export type AgentDetailProps = {
 export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
+  const modeChange = createPermissionModeChange();
+
+  function changeMode(agent: Agent, mode: PermissionMode): void {
+    if (props.client != null) {
+      void modeChange.apply(props.client, agent, mode);
+    }
+  }
 
   async function runAction(
     action: ((agent: Agent) => void | Promise<void>) | undefined,
@@ -95,6 +108,16 @@ export function AgentDetail(props: AgentDetailProps) {
                   label={mapAgentStatus(agentSig().status).label}
                 />
                 <View class="flex-1" />
+                <If when={!isTerminalAgentStatus(agentSig().status)}>
+                  <PermissionModeSelect
+                    testID="agent-permission-mode"
+                    value={agentSig().permission_mode}
+                    onChange={(mode) => changeMode(agentSig(), mode)}
+                    disabled={props.busy === true || props.client == null}
+                    busy={modeChange.busy()}
+                    error={modeChange.error()}
+                  />
+                </If>
                 <Button
                   label="Pause"
                   size="sm"

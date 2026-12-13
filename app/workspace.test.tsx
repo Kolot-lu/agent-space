@@ -93,18 +93,6 @@ test("live agent_saved event updates the sidebar row", async () => {
   expect(app.texts().map((t) => String(t))).toContain("running");
 });
 
-test("not implemented TailEvents shows quiet history note", async () => {
-  const app = await open("./test-workspace.tsx", {
-    platform: "macos",
-    width: 1100,
-    height: 720,
-  });
-  await app.waitFor("id:workspace-activity-unavailable");
-  expect(app.texts().map((t) => String(t))).toContain(
-    "Activity history isn't available from this daemon yet",
-  );
-});
-
 test("history and live merge keep order without duplicates", async () => {
   const app = await open("./test-workspace-activity.tsx", {
     platform: "macos",
@@ -269,18 +257,117 @@ test("PermissionBar shows 1 of N for agent with several requests", async () => {
   expect(app.texts().map((t) => String(t))).toContain("1 of 2");
 });
 
-test("not-implemented ListPendingPermissions falls back to live events", async () => {
-  const app = await open("./test-permissions-fallback.tsx", {
+test("Feed without coordinator sends Full auto as permission_mode", async () => {
+  const app = await open("./test-permission-mode.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,
   });
-  await app.waitFor("id:needs-you-empty");
-  await app.press("id:perm-fallback-push");
+  await app.waitFor("id:feed-permission-mode-control-auto");
+  await app.press("id:feed-permission-mode-control-auto");
+  await app.type("id:feed-composer", "go auto");
+  await app.press("id:feed-send");
   await app.waitUntil(() =>
-    app.texts().map((t) => String(t)).some((t) => t.includes("git push")),
+    app.texts().map((t) => String(t)).some((t) => t.includes("|go auto|auto")),
   );
   expect(
-    app.texts().map((t) => String(t)).some((t) => /needs you · 1/i.test(t)),
+    app.texts().map((t) => String(t)).some((t) => t.includes("|go auto|auto")),
   ).toBe(true);
+});
+
+test("Feed without coordinator omits permission_mode for default Ask me", async () => {
+  const app = await open("./test-permission-mode.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:feed-composer");
+  await app.type("id:feed-composer", "start default");
+  await app.press("id:feed-send");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => t.includes("|start default")),
+  );
+  const log = app
+    .texts()
+    .map((t) => String(t))
+    .find((t) => t.includes("|start default"));
+  expect(log).toBeTruthy();
+  expect(log).not.toContain("|start default|");
+});
+
+test("Feed with coordinator sends set_permission_mode and updates on agent_saved", async () => {
+  const app = await open("./test-permission-mode.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:perm-mode-load-workers");
+  await app.press("id:perm-mode-load-workers");
+  await app.waitFor("id:feed-permission-mode-control-auto");
+  await app.press("id:feed-permission-mode-control-auto");
+  await app.waitUntil(() =>
+    app
+      .texts()
+      .map((t) => String(t))
+      .some((t) => t.includes("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|auto")),
+  );
+  expect(
+    app
+      .texts()
+      .map((t) => String(t))
+      .some((t) => t.includes("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|auto")),
+  ).toBe(true);
+  await app.waitUntil(() => {
+    const texts = app.texts().map((t) => String(t));
+    return texts.includes("Full auto");
+  });
+});
+
+test("Feed set_permission_mode failure keeps old value and shows error", async () => {
+  const app = await open("./test-permission-mode.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:perm-mode-load-workers");
+  await app.press("id:perm-mode-load-workers");
+  await app.waitFor("id:perm-mode-fail-next");
+  await app.press("id:perm-mode-fail-next");
+  await app.waitFor("id:feed-permission-mode-control-auto");
+  await app.press("id:feed-permission-mode-control-auto");
+  await app.waitFor("id:feed-permission-mode-error");
+  expect(app.texts().map((t) => String(t))).toContain(
+    "permission mode update failed",
+  );
+  expect(app.texts().map((t) => String(t))).toContain("Ask me");
+});
+
+test("agent detail shows permission mode for running and hides for stopped", async () => {
+  const app = await open("./test-permission-mode.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:perm-mode-load-workers");
+  await app.press("id:perm-mode-load-workers");
+  await app.waitFor("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await app.waitFor("id:agent-permission-mode-control-auto");
+  await app.press("id:agent-permission-mode-control-auto");
+  await app.waitUntil(() =>
+    app
+      .texts()
+      .map((t) => String(t))
+      .some((t) => t.includes("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|auto")),
+  );
+  expect(
+    app
+      .texts()
+      .map((t) => String(t))
+      .some((t) => t.includes("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|auto")),
+  ).toBe(true);
+  await app.waitFor("id:agent-permission-mode");
+  await app.press("id:workspace-stop");
+  await app.waitFor("id:agent-permission-mode", { state: "gone" });
+  expect(app.shows("id:agent-permission-mode")).toBe(false);
 });

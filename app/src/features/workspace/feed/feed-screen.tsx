@@ -1,8 +1,16 @@
 import { Text, View, signal } from "nsh";
 import type { DaemonClient } from "../../../api";
-import type { Agent, PermissionRequest, Project } from "../../../generated";
+import type {
+  Agent,
+  PermissionMode,
+  PermissionRequest,
+  Project,
+} from "../../../generated";
 import {
+  createPermissionModeChange,
+  DEFAULT_PERMISSION_MODE,
   NeedsYouInbox,
+  PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../../permissions";
 import { Button, EmptyState, TextInput } from "../../../ui";
@@ -19,7 +27,10 @@ export type FeedScreenProps = {
   readonly answerError?: string | null;
   readonly sending?: boolean;
   readonly sendError?: string | null;
-  readonly onSend: (text: string) => void | Promise<void>;
+  readonly onSend: (
+    text: string,
+    permissionMode?: PermissionMode,
+  ) => void | Promise<void>;
   readonly onAnswer?: AnswerPermissionFn;
   readonly onSelectAgent?: (agentId: string) => void;
 };
@@ -31,6 +42,22 @@ export function FeedScreen(props: FeedScreenProps) {
   const draft = signal("");
   const optimistic = signal(false);
   const localError = signal<string | null>(null);
+  const localMode = signal<PermissionMode>(DEFAULT_PERMISSION_MODE);
+  const modeChange = createPermissionModeChange();
+
+  function selectedMode(): PermissionMode {
+    return props.coordinator?.permission_mode ?? localMode();
+  }
+
+  function changeMode(mode: PermissionMode): void {
+    const coord = props.coordinator;
+    if (coord == null) {
+      localMode.set(mode);
+      modeChange.clearError();
+      return;
+    }
+    void modeChange.apply(props.client, coord, mode);
+  }
 
   async function submit(): Promise<void> {
     const text = draft().trim();
@@ -41,7 +68,11 @@ export function FeedScreen(props: FeedScreenProps) {
     localError.set(null);
     optimistic.set(true);
     try {
-      await props.onSend(text);
+      const modeForSend =
+        props.coordinator == null && localMode() !== DEFAULT_PERMISSION_MODE
+          ? localMode()
+          : undefined;
+      await props.onSend(text, modeForSend);
       draft.set("");
     } catch (err) {
       localError.set(err instanceof Error ? err.message : String(err));
@@ -56,16 +87,26 @@ export function FeedScreen(props: FeedScreenProps) {
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
       <View class="flex-1 min-w-0 min-h-0 flex flex-col">
-        <View class="px-5 py-3 border-b border-border flex-none">
-          <Text
-            testID="feed-title"
-            class="text-[15px] leading-[20px] font-semibold text-foreground"
-          >
-            Feed
-          </Text>
-          <Text class="text-[12px] leading-[16px] text-muted-foreground">
-            Coordinator
-          </Text>
+        <View class="px-5 py-3 border-b border-border flex-none flex-row items-start gap-3">
+          <View class="flex-1 min-w-0 gap-0.5">
+            <Text
+              testID="feed-title"
+              class="text-[15px] leading-[20px] font-semibold text-foreground"
+            >
+              Feed
+            </Text>
+            <Text class="text-[12px] leading-[16px] text-muted-foreground">
+              Coordinator
+            </Text>
+          </View>
+          <PermissionModeSelect
+            testID="feed-permission-mode"
+            value={selectedMode()}
+            onChange={(mode) => changeMode(mode)}
+            disabled={isSending()}
+            busy={modeChange.busy()}
+            error={modeChange.error()}
+          />
         </View>
 
         <If

@@ -9,13 +9,20 @@ export type AgentActionFlags = {
 };
 
 /**
+ * True for statuses where the agent session is finished (`stopped` / `failed`).
+ */
+export function isTerminalAgentStatus(status: AgentStatus): boolean {
+  return status.type === "stopped" || status.type === "failed";
+}
+
+/**
  * Derives Pause / Resume / Stop / Send enablement from {@link AgentStatus}.
  * Mirrors domain transitions: pause from running/waiting_*, resume from paused,
  * stop from any non-terminal status.
  */
 export function agentActionFlags(status: AgentStatus): AgentActionFlags {
+  const terminal = isTerminalAgentStatus(status);
   const type = status.type;
-  const terminal = type === "stopped" || type === "failed";
   return {
     canPause:
       type === "running" ||

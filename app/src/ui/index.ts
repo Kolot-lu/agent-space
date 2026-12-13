@@ -6,6 +6,11 @@ export { IconButton, type IconButtonProps } from "./icon-button";
 export { ListItem, type ListItemProps } from "./list-item";
 export { LogView, type LogLine, type LogViewProps } from "./log-view";
 export { Panel, type PanelProps } from "./panel";
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from "./segmented-control";
 export { Tabs, type TabItem, type TabsProps } from "./tabs";
 export { TextInput, type TextInputProps } from "./text-input";
 export {

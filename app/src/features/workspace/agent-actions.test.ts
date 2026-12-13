@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { AgentStatus } from "../../generated";
-import { agentActionFlags } from "./agent-actions";
+import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 
 test("pause enabled only for running and waiting statuses", () => {
   const pausable: AgentStatus[] = [
@@ -26,6 +26,12 @@ test("stop disabled for terminal statuses", () => {
   expect(agentActionFlags({ type: "running" }).canStop).toBe(true);
   expect(agentActionFlags({ type: "stopped" }).canStop).toBe(false);
   expect(agentActionFlags({ type: "failed", reason: "x" }).canStop).toBe(false);
+});
+
+test("isTerminalAgentStatus matches stopped and failed", () => {
+  expect(isTerminalAgentStatus({ type: "stopped" })).toBe(true);
+  expect(isTerminalAgentStatus({ type: "failed", reason: "x" })).toBe(true);
+  expect(isTerminalAgentStatus({ type: "running" })).toBe(false);
 });
 
 test("send disabled for created and terminal statuses", () => {
