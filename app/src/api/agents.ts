@@ -2,20 +2,16 @@ import type {
   Agent,
   AgentEvent,
   AgentId,
-  Message,
   PermissionMode,
   PermissionRequest,
   PermissionRequestId,
   ProjectId,
 } from "../generated";
 import type { DaemonClient } from "./client";
-import { DaemonError } from "./errors";
+import { expectOutput } from "./expect-output";
 
 /** Default page size for `tail_events`. */
 export const DEFAULT_TAIL_EVENTS_LIMIT = 200;
-
-/** Default page size for `list_messages`. */
-export const DEFAULT_LIST_MESSAGES_LIMIT = 200;
 
 /**
  * Lists agents for a project (`list_agents`).
@@ -25,16 +21,7 @@ export async function listAgents(
   project: ProjectId,
 ): Promise<Agent[]> {
   const outcome = await client.request({ type: "list_agents", project });
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "agents") {
-    throw new DaemonError(
-      "internal",
-      `unexpected list_agents outcome: ${outcome.output.type}`,
-    );
-  }
-  return outcome.output.agents;
+  return expectOutput(outcome, "agents", "list_agents").agents;
 }
 
 /**
@@ -93,41 +80,7 @@ export async function tailEvents(
     after_seq: afterSeq,
     limit,
   });
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "agent_events") {
-    throw new DaemonError(
-      "internal",
-      `unexpected tail_events outcome: ${outcome.output.type}`,
-    );
-  }
-  return outcome.output.events;
-}
-
-/**
- * Lists mailbox messages for a project (`list_messages`).
- */
-export async function listMessages(
-  client: DaemonClient,
-  project: ProjectId,
-  limit: number = DEFAULT_LIST_MESSAGES_LIMIT,
-): Promise<Message[]> {
-  const outcome = await client.request({
-    type: "list_messages",
-    project,
-    limit,
-  });
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "messages") {
-    throw new DaemonError(
-      "internal",
-      `unexpected list_messages outcome: ${outcome.output.type}`,
-    );
-  }
-  return outcome.output.messages;
+  return expectOutput(outcome, "agent_events", "tail_events").events;
 }
 
 /**
@@ -177,16 +130,7 @@ export async function listPendingPermissions(
     type: "list_pending_permissions",
     project,
   });
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "permissions") {
-    throw new DaemonError(
-      "internal",
-      `unexpected list_pending_permissions outcome: ${outcome.output.type}`,
-    );
-  }
-  return outcome.output.requests;
+  return expectOutput(outcome, "permissions", "list_pending_permissions").requests;
 }
 
 /**
@@ -211,29 +155,12 @@ function expectAgent(
   outcome: Awaited<ReturnType<DaemonClient["request"]>>,
   command: string,
 ): Agent {
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "agent") {
-    throw new DaemonError(
-      "internal",
-      `unexpected ${command} outcome: ${outcome.output.type}`,
-    );
-  }
-  return outcome.output.agent;
+  return expectOutput(outcome, "agent", command).agent;
 }
 
 function expectDone(
   outcome: Awaited<ReturnType<DaemonClient["request"]>>,
   command: string,
 ): void {
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "done") {
-    throw new DaemonError(
-      "internal",
-      `unexpected ${command} outcome: ${outcome.output.type}`,
-    );
-  }
+  expectOutput(outcome, "done", command);
 }

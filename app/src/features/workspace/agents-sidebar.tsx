@@ -6,6 +6,8 @@ import { sortAgents } from "./sort-agents";
 
 export type WorkspaceSelection =
   | { readonly type: "feed" }
+  | { readonly type: "tasks" }
+  | { readonly type: "messages" }
   | { readonly type: "agent"; readonly id: AgentId };
 
 export type AgentsSidebarProps = {
@@ -16,18 +18,28 @@ export type AgentsSidebarProps = {
   readonly unreadByAgent?: () => Map<AgentId, number>;
   /** Pending permission count for the Feed / Permissions badge. */
   readonly pendingCount?: number;
+  /** Open (non-done) task count for the Tasks badge. */
+  readonly openTaskCount?: number | null;
+  /** Unread mailbox count for the Messages badge. */
+  readonly unreadMessageCount?: number | null;
   readonly loading?: boolean;
   readonly onBack?: () => void;
   readonly onSelectFeed?: () => void;
+  readonly onSelectTasks?: () => void;
+  readonly onSelectMessages?: () => void;
   readonly onSelect?: (agent: Agent) => void;
 };
 
 /**
- * Project header, Feed entry, then Agents group (coordinator pinned by sort).
+ * Project header, Feed / Tasks / Messages, then Agents group.
  */
 export function AgentsSidebar(props: AgentsSidebarProps) {
   const feedSelected = () => props.selection.type === "feed";
+  const tasksSelected = () => props.selection.type === "tasks";
+  const messagesSelected = () => props.selection.type === "messages";
   const pending = () => props.pendingCount ?? 0;
+  const openTasks = () => props.openTaskCount ?? null;
+  const unreadMessages = () => props.unreadMessageCount ?? null;
 
   return (
     <View
@@ -50,7 +62,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
         </Text>
       </View>
 
-      <View class="px-1.5 pt-2 flex-none">
+      <View class="px-1.5 pt-2 gap-0.5 flex-none">
         <Button
           label={pending() > 0 ? `Feed · ${pending()}` : "Feed"}
           size="sm"
@@ -66,6 +78,46 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             feedSelected() ? "bg-accent-soft" : "",
           ].join(" ")}
           onPress={props.onSelectFeed}
+        />
+        <Button
+          label={
+            openTasks() != null && openTasks()! > 0
+              ? `Tasks · ${openTasks()}`
+              : "Tasks"
+          }
+          size="sm"
+          variant={tasksSelected() ? "default" : "ghost"}
+          testID="workspace-nav-tasks"
+          accessibilityLabel={
+            openTasks() != null && openTasks()! > 0
+              ? `Tasks, ${openTasks()} open`
+              : "Tasks"
+          }
+          class={[
+            "w-full justify-start",
+            tasksSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectTasks}
+        />
+        <Button
+          label={
+            unreadMessages() != null && unreadMessages()! > 0
+              ? `Messages · ${unreadMessages()}`
+              : "Messages"
+          }
+          size="sm"
+          variant={messagesSelected() ? "default" : "ghost"}
+          testID="workspace-nav-messages"
+          accessibilityLabel={
+            unreadMessages() != null && unreadMessages()! > 0
+              ? `Messages, ${unreadMessages()} unread`
+              : "Messages"
+          }
+          class={[
+            "w-full justify-start",
+            messagesSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectMessages}
         />
       </View>
 

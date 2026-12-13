@@ -1,34 +1,39 @@
-import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import {
-  answerPermission,
-  listAgents,
-  listMessages,
-  listPendingPermissions,
-  pauseAgent,
-  resumeAgent,
-  sendInput,
-  sendToCoordinator,
-  stopAgent,
-  type DaemonClient,
-} from "../../api";
-import { DaemonError } from "../../api/errors";
+import { Text, View, cleanup, effect, signal } from "nsh";
+import type { DaemonClient } from "../../api";
 import type {
   Agent,
   AgentId,
+  Message,
   PermissionMode,
   PermissionRequest,
   Project,
+  Task,
 } from "../../generated";
+import { MessagesScreen, countUnreadMessages } from "../messages";
 import { createPendingPermissionsStore } from "../permissions";
+import { TasksScreen, countOpenTasks } from "../tasks";
 import { AgentDetail } from "./agent-detail";
 import {
   AgentsSidebar,
   type WorkspaceSelection,
 } from "./agents-sidebar";
 import { FeedScreen } from "./feed";
-import { sortAgents } from "./sort-agents";
-import { unreadCountsByAgent } from "./unread";
-import { applyWorkspaceEvent, upsertAgent } from "./workspace-events";
+import {
+  answerPermissionRequest,
+  controlAgent,
+  sendCoordinatorMessage,
+  sendToAgent,
+  type WorkspaceBusy,
+} from "./workspace-actions";
+import {
+  ensureMessagesLoaded,
+  ensureTasksLoaded,
+  refreshPermissions,
+  refreshWorkspace,
+  syncUnreadFromMessages,
+  type WorkspaceSignals,
+} from "./workspace-data";
+import { applyWorkspaceEvent } from "./workspace-events";
 
 export type WorkspaceScreenProps = {
   readonly project: Project;
@@ -37,59 +42,58 @@ export type WorkspaceScreenProps = {
 };
 
 /**
- * Project workspace: Feed, agents sidebar, agent detail, permissions inbox.
+ * Project workspace: Feed, Tasks, Messages, agents sidebar, agent detail.
  */
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const agents = signal<Agent[] | null>(null);
+  const tasks = signal<Task[] | null>(null);
+  const messages = signal<Message[] | null>(null);
   const selection = signal<WorkspaceSelection>({ type: "feed" });
   const loading = signal(true);
+  const tasksLoading = signal(false);
+  const messagesLoading = signal(false);
   const busy = signal(false);
   const error = signal<string | null>(null);
   const unreadByAgent = signal<Map<AgentId, number>>(new Map());
   const pending = signal<PermissionRequest[]>([]);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
-
   const pendingStore = createPendingPermissionsStore(
     () => pending(),
     (next) => pending.set(next),
   );
-
-  async function refreshMessages(): Promise<void> {
-    const list = await listMessages(props.client, props.project.id);
-    unreadByAgent.set(unreadCountsByAgent(list));
-  }
-
-  async function refreshPermissions(): Promise<void> {
-    const list = await listPendingPermissions(
-      props.client,
-      props.project.id,
-    );
-    pendingStore.setAll(list);
-  }
-
-  async function refresh(): Promise<void> {
-    loading.set(true);
-    error.set(null);
-    try {
-      const list = sortAgents(await listAgents(props.client, props.project.id));
-      agents.set(list);
-      const current = untracked(() => selection());
-      if (current.type === "agent" && !list.some((a) => a.id === current.id)) {
-        selection.set({ type: "feed" });
-      }
-      await refreshMessages();
-      await refreshPermissions();
-    } catch (err) {
-      agents.set(null);
-      error.set(formatError(err));
-    } finally {
-      loading.set(false);
-    }
-  }
+  const store: WorkspaceSignals = {
+    agents,
+    tasks,
+    messages,
+    selection,
+    loading,
+    tasksLoading,
+    messagesLoading,
+    error,
+    unreadByAgent,
+    pendingStore,
+  };
+  const flags: WorkspaceBusy = {
+    busy,
+    error,
+    answeringId,
+    answerError,
+    agents,
+  };
 
   effect(() => {
-    void refresh();
+    void refreshWorkspace(props.client, props.project, store);
+  });
+
+  effect(() => {
+    const sel = selection();
+    if (sel.type === "tasks") {
+      void ensureTasksLoaded(props.client, props.project, store);
+    }
+    if (sel.type === "messages") {
+      void ensureMessagesLoaded(props.client, props.project, store);
+    }
   });
 
   effect(() => {
@@ -100,11 +104,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         selection,
         props.project.id,
         pendingStore,
+        messages,
+        tasks,
+        () => syncUnreadFromMessages(store),
         () => {
-          void refreshMessages();
-        },
-        () => {
-          void refreshPermissions();
+          void refreshPermissions(props.client, props.project, store);
         },
       );
     });
@@ -123,74 +127,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     return agents()?.find((a) => a.id === sel.id) ?? null;
   }
 
-  async function withBusy(fn: () => Promise<void>): Promise<void> {
-    busy.set(true);
-    error.set(null);
-    try {
-      await fn();
-    } catch (err) {
-      error.set(formatError(err));
-      throw err;
-    } finally {
-      busy.set(false);
-    }
-  }
-
-  async function onPause(agent: Agent): Promise<void> {
-    await withBusy(async () => {
-      upsertAgent(agents, await pauseAgent(props.client, agent.id));
-    });
-  }
-
-  async function onResume(agent: Agent): Promise<void> {
-    await withBusy(async () => {
-      upsertAgent(agents, await resumeAgent(props.client, agent.id));
-    });
-  }
-
-  async function onStop(agent: Agent): Promise<void> {
-    await withBusy(async () => {
-      upsertAgent(agents, await stopAgent(props.client, agent.id));
-    });
-  }
-
-  async function onSend(agent: Agent, text: string): Promise<void> {
-    await withBusy(async () => {
-      await sendInput(props.client, agent.id, text);
-    });
-  }
-
-  async function onSendToCoordinator(
-    text: string,
-    permissionMode?: PermissionMode,
-  ): Promise<void> {
-    await withBusy(async () => {
-      await sendToCoordinator(
-        props.client,
-        props.project.id,
-        text,
-        permissionMode,
-      );
-      await refresh();
-    });
-  }
-
-  async function onAnswer(
-    request: PermissionRequest,
-    optionId: string,
-  ): Promise<void> {
-    answeringId.set(request.id);
-    answerError.set(null);
-    try {
-      await answerPermission(props.client, request.id, optionId);
-    } catch (err) {
-      answerError.set(formatError(err));
-      throw err;
-    } finally {
-      answeringId.set(null);
-    }
-  }
-
   function selectAgent(agent: Agent): void {
     error.set(null);
     if (agent.kind === "coordinator") {
@@ -198,6 +134,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       return;
     }
     selection.set({ type: "agent", id: agent.id });
+  }
+
+  function selectAgentById(agentId: AgentId): void {
+    const agent = agents()?.find((a) => a.id === agentId);
+    if (agent != null) {
+      selectAgent(agent);
+    }
+  }
+
+  function clearAndSelect(next: WorkspaceSelection): void {
+    error.set(null);
+    selection.set(next);
   }
 
   return (
@@ -208,19 +156,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         selection={selection()}
         unreadByAgent={unreadByAgent}
         pendingCount={pending().length}
+        openTaskCount={tasks() != null ? countOpenTasks(tasks()!) : null}
+        unreadMessageCount={
+          messages() != null ? countUnreadMessages(messages()!) : null
+        }
         loading={loading()}
         onBack={props.onBack}
-        onSelectFeed={() => {
-          error.set(null);
-          selection.set({ type: "feed" });
-        }}
+        onSelectFeed={() => clearAndSelect({ type: "feed" })}
+        onSelectTasks={() => clearAndSelect({ type: "tasks" })}
+        onSelectMessages={() => clearAndSelect({ type: "messages" })}
         onSelect={selectAgent}
       />
       <If
         when={
           error() != null &&
           error() !== "" &&
-          selection().type !== "feed" &&
+          selection().type === "agent" &&
           selectedAgent() == null
         }
       >
@@ -244,14 +195,35 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           answerError={answerError()}
           sending={busy()}
           sendError={error()}
-          onSend={onSendToCoordinator}
-          onAnswer={onAnswer}
-          onSelectAgent={(agentId) => {
-            const agent = agents()?.find((a) => a.id === agentId);
-            if (agent != null) {
-              selectAgent(agent);
-            }
-          }}
+          onSend={(text: string, permissionMode?: PermissionMode) =>
+            sendCoordinatorMessage(
+              props.client,
+              props.project,
+              store,
+              flags,
+              text,
+              permissionMode,
+            )
+          }
+          onAnswer={(request, optionId) =>
+            answerPermissionRequest(props.client, flags, request, optionId)
+          }
+          onSelectAgent={selectAgentById}
+        />
+      </If>
+      <If when={selection().type === "tasks"}>
+        <TasksScreen
+          tasks={tasks()}
+          agents={agents() ?? []}
+          loading={tasksLoading() || loading()}
+          onSelectAssignee={selectAgentById}
+        />
+      </If>
+      <If when={selection().type === "messages"}>
+        <MessagesScreen
+          messages={messages()}
+          agents={agents() ?? []}
+          loading={messagesLoading() || loading()}
         />
       </If>
       <If when={selection().type === "agent" && selectedAgent() != null}>
@@ -263,26 +235,24 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           pending={pending()}
           answeringId={answeringId()}
           answerError={answerError()}
-          onPause={onPause}
-          onResume={onResume}
-          onStop={onStop}
-          onSend={onSend}
-          onAnswerPermission={onAnswer}
+          onPause={(agent) => controlAgent(props.client, flags, agent, "pause")}
+          onResume={(agent) =>
+            controlAgent(props.client, flags, agent, "resume")
+          }
+          onStop={(agent) => controlAgent(props.client, flags, agent, "stop")}
+          onSend={(agent, text) =>
+            sendToAgent(props.client, flags, agent, text)
+          }
+          onAnswerPermission={(request, optionId) =>
+            answerPermissionRequest(props.client, flags, request, optionId)
+          }
           onTurnFinished={() => {
-            void refreshMessages();
+            void ensureMessagesLoaded(props.client, props.project, store).then(
+              () => syncUnreadFromMessages(store),
+            );
           }}
         />
       </If>
     </View>
   );
-}
-
-function formatError(err: unknown): string {
-  if (err instanceof DaemonError) {
-    return err.message;
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  return String(err);
 }

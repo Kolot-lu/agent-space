@@ -1,18 +1,26 @@
-import { signal } from "nsh";
-import type { Agent, Event, Project } from "../../generated";
+import type { Agent, Event, Message, Project, Task } from "../../generated";
+import { upsertMessage } from "../messages";
 import type { PendingPermissionsStore } from "../permissions";
+import { upsertTask } from "../tasks";
 import type { WorkspaceSelection } from "./agents-sidebar";
 import { sortAgents } from "./sort-agents";
 
+type SignalBox<T> = {
+  (): T;
+  set: (value: T) => void;
+};
+
 /**
- * Applies a daemon push event to workspace agent / selection / pending state.
+ * Applies a daemon push event to workspace agent / selection / pending / board state.
  */
 export function applyWorkspaceEvent(
   event: Event,
-  agents: ReturnType<typeof signal<Agent[] | null>>,
-  selection: ReturnType<typeof signal<WorkspaceSelection>>,
+  agents: SignalBox<Agent[] | null>,
+  selection: SignalBox<WorkspaceSelection>,
   projectId: Project["id"],
   pendingStore: PendingPermissionsStore,
+  messages: SignalBox<Message[] | null>,
+  tasks: SignalBox<Task[] | null>,
   onMessagesChanged: () => void,
   onPermissionHint: () => void,
 ): void {
@@ -40,7 +48,29 @@ export function applyWorkspaceEvent(
     if (event.message.project_id !== projectId) {
       return;
     }
+    const list = messages();
+    if (list != null) {
+      messages.set(upsertMessage(list, event.message));
+    }
     onMessagesChanged();
+    return;
+  }
+  if (event.type === "task_saved") {
+    if (event.task.project_id !== projectId) {
+      return;
+    }
+    const list = tasks();
+    if (list != null) {
+      tasks.set(upsertTask(list, event.task));
+    }
+    return;
+  }
+  if (event.type === "task_deleted") {
+    const list = tasks();
+    if (list == null) {
+      return;
+    }
+    tasks.set(list.filter((t) => t.id !== event.id));
     return;
   }
   if (event.type === "permission_saved") {
@@ -58,7 +88,7 @@ export function applyWorkspaceEvent(
  * Inserts or replaces an agent and re-sorts the list.
  */
 export function upsertAgent(
-  agents: ReturnType<typeof signal<Agent[] | null>>,
+  agents: SignalBox<Agent[] | null>,
   updated: Agent,
 ): void {
   const list = agents() ?? [];

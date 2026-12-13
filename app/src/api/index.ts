@@ -19,6 +19,7 @@ export {
   type EnsureDaemonOptions,
   type EnsureDaemonResult,
 } from "./daemon";
+export { expectOutput } from "./expect-output";
 export {
   listAgents,
   pauseAgent,
@@ -30,7 +31,7 @@ export {
   listPendingPermissions,
   answerPermission,
   tailEvents,
-  listMessages,
   DEFAULT_TAIL_EVENTS_LIMIT,
-  DEFAULT_LIST_MESSAGES_LIMIT,
 } from "./agents";
+export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
+export { listTasks } from "./tasks";
