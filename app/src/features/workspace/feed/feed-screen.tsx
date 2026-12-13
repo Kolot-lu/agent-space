@@ -1,5 +1,5 @@
 import { Text, View, signal } from "nsh";
-import type { DaemonClient } from "../../../api";
+import { errorMessage, type DaemonClient } from "../../../api";
 import type {
   Agent,
   PermissionMode,
@@ -75,7 +75,7 @@ export function FeedScreen(props: FeedScreenProps) {
       await props.onSend(text, modeForSend);
       draft.set("");
     } catch (err) {
-      localError.set(err instanceof Error ? err.message : String(err));
+      localError.set(errorMessage(err));
     } finally {
       optimistic.set(false);
     }

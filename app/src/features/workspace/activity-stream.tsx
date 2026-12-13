@@ -1,5 +1,5 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import { tailEvents, type DaemonClient } from "../../api";
+import { errorMessage, tailEvents, type DaemonClient } from "../../api";
 import type { AgentEvent, AgentId, Event } from "../../generated";
 import { LogView } from "../../ui";
 import { ActivityRow, buildActivityRows } from "./activity-row";
@@ -44,7 +44,7 @@ export function ActivityStream(props: ActivityStreamProps) {
         if (cancelled) {
           return;
         }
-        loadError.set(err instanceof Error ? err.message : String(err));
+        loadError.set(errorMessage(err));
         historyReady.set(true);
       }
     })();

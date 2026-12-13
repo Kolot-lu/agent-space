@@ -1,4 +1,5 @@
 import { Text, View, signal } from "nsh";
+import { errorMessage } from "../../api";
 import type { PermissionOption, PermissionRequest } from "../../generated";
 import { Button } from "../../ui";
 import {
@@ -33,7 +34,7 @@ export function PermissionBar(props: PermissionBarProps) {
     try {
       await props.onAnswer(optionId);
     } catch (err) {
-      localError.set(err instanceof Error ? err.message : String(err));
+      localError.set(errorMessage(err));
     }
   }
 

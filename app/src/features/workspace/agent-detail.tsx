@@ -1,5 +1,5 @@
 import { Text, View, signal } from "nsh";
-import type { DaemonClient } from "../../api";
+import { errorMessage, type DaemonClient } from "../../api";
 import type {
   Agent,
   PermissionMode,
@@ -58,7 +58,7 @@ export function AgentDetail(props: AgentDetailProps) {
     try {
       await action(agent);
     } catch (err) {
-      localError.set(err instanceof Error ? err.message : String(err));
+      localError.set(errorMessage(err));
     }
   }
 
@@ -76,7 +76,7 @@ export function AgentDetail(props: AgentDetailProps) {
       await props.onSend(agent, text);
       draft.set("");
     } catch (err) {
-      localError.set(err instanceof Error ? err.message : String(err));
+      localError.set(errorMessage(err));
     }
   }
 

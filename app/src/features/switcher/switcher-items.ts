@@ -2,7 +2,7 @@ import type { Agent, AgentId, AgentStatus, Task, TaskId, TaskStatus } from "../.
 import { mapAgentStatus } from "../workspace/agent-status";
 import { sortAgents } from "../workspace/sort-agents";
 
-export type SwitcherScreenId = "feed" | "tasks" | "messages";
+export type SwitcherScreenId = "feed" | "tasks" | "messages" | "settings";
 
 export type SwitcherItem =
   | {
@@ -52,6 +52,13 @@ const SCREEN_ITEMS: readonly SwitcherItem[] = [
     label: "Messages",
     group: "Screens",
     keywords: ["mailbox", "inbox"],
+  },
+  {
+    kind: "screen",
+    id: "settings",
+    label: "Settings",
+    group: "Screens",
+    keywords: ["models", "roles", "agents"],
   },
 ];
 
@@ -151,7 +158,10 @@ export function parseSwitcherCommandId(
   }
   const kind = commandId.slice(0, sep);
   const id = commandId.slice(sep + 1);
-  if (kind === "screen" && (id === "feed" || id === "tasks" || id === "messages")) {
+  if (
+    kind === "screen" &&
+    (id === "feed" || id === "tasks" || id === "messages" || id === "settings")
+  ) {
     return { kind: "screen", id };
   }
   if (kind === "agent" && id.length > 0) {

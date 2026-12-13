@@ -4,6 +4,7 @@ import {
   createDaemonClient,
   defaultDaemonDataDir,
   ensureDaemonRunning,
+  errorMessage,
   loadOrCreateUiToken,
   type ConnStatus,
   type DaemonClient,
@@ -15,10 +16,11 @@ import {
   ProjectsScreen,
   type CreateProjectInput,
 } from "./src/features/projects";
+import { ModelsSettingsScreen } from "./src/features/settings";
 import { WorkspaceScreen } from "./src/features/workspace";
-import { Button, Panel } from "./src/ui";
+import { Button, EmptyState, Panel } from "./src/ui";
 
-type AppScreen = "doctor" | "projects" | "workspace" | "gallery";
+type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings";
 
 /**
  * Shell: daemon client + Doctor first-run → Projects; gallery stays a dev escape hatch.
@@ -55,7 +57,7 @@ function App() {
       doctorError.set(null);
     } catch (error) {
       report.set(null);
-      doctorError.set(error instanceof Error ? error.message : String(error));
+      doctorError.set(errorMessage(error));
     } finally {
       doctorLoading.set(false);
     }
@@ -80,7 +82,7 @@ function App() {
       projectsError.set(null);
     } catch (error) {
       projects.set(null);
-      projectsError.set(error instanceof Error ? error.message : String(error));
+      projectsError.set(errorMessage(error));
     } finally {
       projectsLoading.set(false);
     }
@@ -115,7 +117,7 @@ function App() {
       client.start();
     } catch (error) {
       status.set("error");
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       detail.set(message);
       doctorError.set(message);
       projectsError.set(message);
@@ -205,6 +207,15 @@ function App() {
             onPress={() => screen.set("doctor")}
           />
         </If>
+        <If when={screen() !== "settings"}>
+          <Button
+            label="Settings"
+            size="sm"
+            variant="ghost"
+            testID="nav-settings"
+            onPress={() => screen.set("settings")}
+          />
+        </If>
         <If when={screen() !== "gallery"}>
           <Button
             label="Gallery"
@@ -253,6 +264,21 @@ function App() {
       </If>
       <If when={screen() === "gallery"}>
         <GalleryScreen />
+      </If>
+      <If when={screen() === "settings"}>
+        {() => {
+          const client = clientRef();
+          if (client == null) {
+            return (
+              <EmptyState
+                testID="settings-unavailable"
+                title="Daemon unreachable"
+                description="Model settings open once the daemon is connected."
+              />
+            );
+          }
+          return <ModelsSettingsScreen client={client} />;
+        }}
       </If>
     </View>
   );

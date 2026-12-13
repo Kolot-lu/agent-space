@@ -1,0 +1,200 @@
+import { Text, effect, signal } from "nsh";
+import { errorMessage, type DaemonClient } from "../../api";
+import { setGlobalModels } from "../../api/settings";
+import type { ModelChoice, ModelSettings } from "../../generated";
+import { Button, EmptyState } from "../../ui";
+import {
+  coordinatorProviders,
+  createModelCatalog,
+} from "./model-catalog";
+import { ModelDefaultsCard } from "./model-defaults-card";
+import { SettingsPage, finishWhenMounted } from "./settings-page";
+
+export type ModelsSettingsScreenProps = {
+  readonly client: DaemonClient;
+};
+
+/**
+ * Settings → Models: global coordinator and worker defaults.
+ */
+export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
+  const catalog = createModelCatalog(props.client);
+  const settings = signal<ModelSettings | null>(null);
+  const coordinator = signal<ModelChoice | null>(null);
+  const worker = signal<ModelChoice | null>(null);
+  const coordinatorError = signal<string | null>(null);
+  const workerError = signal<string | null>(null);
+  const saving = signal<"coordinator" | "worker" | null>(null);
+  const loading = signal(true);
+  const loadError = signal<string | null>(null);
+
+  effect(() => {
+    finishWhenMounted(loading, loadError, async (isAlive) => {
+      try {
+        await catalog.loadProviders();
+        const next = await catalog.loadSettings(null);
+        if (!isAlive()) {
+          return;
+        }
+        applySettings(next, true);
+        await catalog.loadModels(next.global.coordinator.provider);
+        await catalog.loadModels(next.global.worker.provider);
+      } catch (caught) {
+        if (isAlive()) {
+          loadError.set(errorMessage(caught));
+        }
+      }
+    });
+  });
+
+  function applySettings(next: ModelSettings, resetDrafts: boolean): void {
+    settings.set(next);
+    if (resetDrafts) {
+      coordinator.set(next.global.coordinator);
+      worker.set(next.global.worker);
+    }
+  }
+
+  async function saveCoordinator(): Promise<void> {
+    const current = settings();
+    const draft = coordinator();
+    if (current == null || draft == null) {
+      return;
+    }
+    saving.set("coordinator");
+    coordinatorError.set(null);
+    try {
+      const next = await setGlobalModels(props.client, {
+        coordinator: draft,
+        worker: current.global.worker,
+      });
+      settings.set(next);
+      coordinator.set(next.global.coordinator);
+    } catch (caught) {
+      coordinatorError.set(errorMessage(caught));
+    } finally {
+      saving.set(null);
+    }
+  }
+
+  async function saveWorker(): Promise<void> {
+    const current = settings();
+    const draft = worker();
+    if (current == null || draft == null) {
+      return;
+    }
+    saving.set("worker");
+    workerError.set(null);
+    try {
+      const next = await setGlobalModels(props.client, {
+        coordinator: current.global.coordinator,
+        worker: draft,
+      });
+      settings.set(next);
+      worker.set(next.global.worker);
+    } catch (caught) {
+      workerError.set(errorMessage(caught));
+    } finally {
+      saving.set(null);
+    }
+  }
+
+  function reload(): void {
+    loading.set(true);
+    loadError.set(null);
+    void catalog
+      .loadProviders()
+      .then(() => catalog.loadSettings(null))
+      .then(async (next) => {
+        applySettings(next, true);
+        await catalog.loadModels(next.global.coordinator.provider);
+        await catalog.loadModels(next.global.worker.provider);
+        loading.set(false);
+      })
+      .catch((caught: unknown) => {
+        loadError.set(errorMessage(caught));
+        loading.set(false);
+      });
+  }
+
+  function rememberProvider(provider: string): void {
+    void catalog.loadModels(provider);
+  }
+
+  function accept(
+    draft: { set: (value: ModelChoice) => void },
+    error: { set: (value: string | null) => void },
+    value: ModelChoice,
+  ): void {
+    draft.set(value);
+    error.set(null);
+  }
+
+  return (
+    <SettingsPage
+      testID="models-settings-root"
+      title="Models"
+      titleTestID="models-settings-title"
+      subtitle="Defaults for new projects. Each project and role can override them."
+    >
+      <If when={loading()}>
+        <Text
+          testID="models-settings-loading"
+          class="text-[13px] leading-[18px] text-muted-foreground"
+        >
+          Loading model settings
+        </Text>
+      </If>
+      <If when={!loading() && loadError() != null && loadError() !== ""}>
+        <EmptyState
+          testID="models-settings-error"
+          title="Could not load model settings"
+          description={loadError() ?? ""}
+          action={
+            <Button label="Retry" testID="models-settings-retry" onPress={reload} />
+          }
+        />
+      </If>
+      <If when={ready()}>
+        <ModelDefaultsCard
+          title="Coordinator"
+          subtitle="Plans, assigns, reviews · needs MCP"
+          testID="global-coordinator"
+          value={coordinator()!}
+          saved={settings()!.global.coordinator}
+          providers={coordinatorProviders(catalog.providers() ?? [])}
+          models={catalog.modelsFor(coordinator()!.provider)}
+          modelsError={catalog.modelsError(coordinator()!.provider)}
+          error={coordinatorError()}
+          saving={saving() === "coordinator"}
+          onChange={(value) => accept(coordinator, coordinatorError, value)}
+          onProviderChange={rememberProvider}
+          onSave={() => {
+            void saveCoordinator();
+          }}
+        />
+        <ModelDefaultsCard
+          title="Workers"
+          subtitle="Write code in their own worktrees"
+          testID="global-worker"
+          value={worker()!}
+          saved={settings()!.global.worker}
+          providers={catalog.providers() ?? []}
+          models={catalog.modelsFor(worker()!.provider)}
+          modelsError={catalog.modelsError(worker()!.provider)}
+          error={workerError()}
+          saving={saving() === "worker"}
+          onChange={(value) => accept(worker, workerError, value)}
+          onProviderChange={rememberProvider}
+          onSave={() => {
+            void saveWorker();
+          }}
+        />
+      </If>
+    </SettingsPage>
+  );
+
+  function ready(): boolean {
+    return !loading() && settings() != null && coordinator() != null && worker() != null && (loadError() == null || loadError() === "");
+  }
+}

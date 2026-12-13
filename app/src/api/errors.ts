@@ -45,6 +45,16 @@ export class DaemonError extends Error {
   }
 }
 
+/**
+ * User-visible message from a caught rejection or unknown value.
+ */
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return String(err);
+}
+
 function kindFromErrorCode(code: ErrorCode): DaemonErrorKind {
   switch (code) {
     case "unauthorized":

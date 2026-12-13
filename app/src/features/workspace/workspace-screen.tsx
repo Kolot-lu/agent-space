@@ -11,6 +11,7 @@ import type {
 } from "../../generated";
 import { MessagesScreen, countUnreadMessages } from "../messages";
 import { createPendingPermissionsStore } from "../permissions";
+import { ProjectAgentsSettings } from "../settings";
 import { QuickSwitcher, type SwitcherScreenId } from "../switcher";
 import { TasksScreen, countOpenTasks } from "../tasks";
 import { AgentDetail } from "./agent-detail";
@@ -181,6 +182,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectFeed={() => clearAndSelect({ type: "feed" })}
         onSelectTasks={() => clearAndSelect({ type: "tasks" })}
         onSelectMessages={() => clearAndSelect({ type: "messages" })}
+        onSelectSettings={() => clearAndSelect({ type: "settings" })}
         onSelect={selectAgent}
       />
       <If
@@ -241,6 +243,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           agents={agents() ?? []}
           loading={messagesLoading() || loading()}
         />
+      </If>
+      <If when={selection().type === "settings"}>
+        <ProjectAgentsSettings client={props.client} project={props.project} />
       </If>
       <If when={selection().type === "agent" && selectedAgent() != null}>
         <AgentDetail

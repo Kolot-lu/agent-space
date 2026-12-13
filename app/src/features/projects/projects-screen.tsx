@@ -1,6 +1,7 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { Dialog } from "nsh/base";
 import { FolderPicker } from "folder-picker";
+import { errorMessage } from "../../api";
 import type { Project, ProjectId } from "../../generated";
 import { Badge, Button, EmptyState, ListItem, Panel, TextInput } from "../../ui";
 
@@ -74,7 +75,7 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
         }
       }
     } catch (err) {
-      createError.set(err instanceof Error ? err.message : String(err));
+      createError.set(errorMessage(err));
     } finally {
       pickBusy.set(false);
     }
@@ -99,7 +100,7 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
       draftPath.set("");
       sheetOpen.set(false);
     } catch (err) {
-      createError.set(err instanceof Error ? err.message : String(err));
+      createError.set(errorMessage(err));
     } finally {
       createBusy.set(false);
     }

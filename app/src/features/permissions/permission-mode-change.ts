@@ -1,5 +1,5 @@
 import { signal } from "nsh";
-import { setPermissionMode, type DaemonClient } from "../../api";
+import { errorMessage, setPermissionMode, type DaemonClient } from "../../api";
 import type { Agent, PermissionMode } from "../../generated";
 
 /**
@@ -39,7 +39,7 @@ export function createPermissionModeChange(): PermissionModeChange {
       try {
         await setPermissionMode(client, agent.id, mode);
       } catch (err) {
-        error.set(err instanceof Error ? err.message : String(err));
+        error.set(errorMessage(err));
       } finally {
         busy.set(false);
       }

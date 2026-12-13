@@ -4,9 +4,9 @@ import {
   listMessages,
   listPendingPermissions,
   listTasks,
+  errorMessage,
   type DaemonClient,
 } from "../../api";
-import { DaemonError } from "../../api/errors";
 import type {
   Agent,
   AgentId,
@@ -93,7 +93,7 @@ export async function refreshWorkspace(
     }
   } catch (err) {
     store.agents.set(null);
-    store.error.set(formatError(err));
+    store.error.set(errorMessage(err));
   } finally {
     store.loading.set(false);
   }
@@ -115,7 +115,7 @@ export async function ensureTasksLoaded(
   try {
     store.tasks.set(await listTasks(client, project.id));
   } catch (err) {
-    store.error.set(formatError(err));
+    store.error.set(errorMessage(err));
   } finally {
     store.tasksLoading.set(false);
   }
@@ -135,7 +135,7 @@ export async function ensureMessagesLoaded(
   try {
     await refreshMessages(client, project, store);
   } catch (err) {
-    store.error.set(formatError(err));
+    store.error.set(errorMessage(err));
   }
 }
 
@@ -163,15 +163,4 @@ async function refreshMessages(
   } finally {
     store.messagesLoading.set(false);
   }
-}
-
-/** Formats API / unknown errors for workspace banners. */
-export function formatError(err: unknown): string {
-  if (err instanceof DaemonError) {
-    return err.message;
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  return String(err);
 }

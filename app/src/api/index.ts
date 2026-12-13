@@ -5,7 +5,7 @@ export {
   RECONNECT_BACKOFF_MS,
   defaultUiUrl,
 } from "./constants";
-export { DaemonError, type DaemonErrorKind } from "./errors";
+export { DaemonError, errorMessage, type DaemonErrorKind } from "./errors";
 export {
   createDaemonClient,
   type ConnStatus,
@@ -34,4 +34,13 @@ export {
   DEFAULT_TAIL_EVENTS_LIMIT,
 } from "./agents";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
+export {
+  listProviders,
+  listModels,
+  getModelSettings,
+  setGlobalModels,
+  setProjectModels,
+  setRoleModel,
+  resolveModel,
+} from "./settings";
 export { listTasks } from "./tasks";

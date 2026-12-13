@@ -4,6 +4,7 @@ import {
   resumeAgent,
   sendInput,
   sendToCoordinator,
+  errorMessage,
   stopAgent,
   type DaemonClient,
 } from "../../api";
@@ -13,11 +14,7 @@ import type {
   PermissionRequest,
   Project,
 } from "../../generated";
-import {
-  formatError,
-  refreshWorkspace,
-  type WorkspaceSignals,
-} from "./workspace-data";
+import { refreshWorkspace, type WorkspaceSignals } from "./workspace-data";
 import { upsertAgent } from "./workspace-events";
 
 export type WorkspaceBusy = {
@@ -46,7 +43,7 @@ async function withBusy(
   try {
     await fn();
   } catch (err) {
-    flags.error.set(formatError(err));
+    flags.error.set(errorMessage(err));
     throw err;
   } finally {
     flags.busy.set(false);
@@ -110,7 +107,7 @@ export async function answerPermissionRequest(
   try {
     await answerPermission(client, request.id, optionId);
   } catch (err) {
-    flags.answerError.set(formatError(err));
+    flags.answerError.set(errorMessage(err));
     throw err;
   } finally {
     flags.answeringId.set(null);

@@ -9,6 +9,7 @@ export type WorkspaceSelection =
   | { readonly type: "feed" }
   | { readonly type: "tasks" }
   | { readonly type: "messages" }
+  | { readonly type: "settings" }
   | { readonly type: "agent"; readonly id: AgentId };
 
 export type AgentsSidebarProps = {
@@ -31,6 +32,7 @@ export type AgentsSidebarProps = {
   readonly onSelectFeed?: () => void;
   readonly onSelectTasks?: () => void;
   readonly onSelectMessages?: () => void;
+  readonly onSelectSettings?: () => void;
   readonly onSelect?: (agent: Agent) => void;
 };
 
@@ -41,6 +43,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
   const feedSelected = () => props.selection.type === "feed";
   const tasksSelected = () => props.selection.type === "tasks";
   const messagesSelected = () => props.selection.type === "messages";
+  const settingsSelected = () => props.selection.type === "settings";
   const pending = () => props.pendingCount ?? 0;
   const openTasks = () => props.openTaskCount ?? null;
   const unreadMessages = () => props.unreadMessageCount ?? null;
@@ -129,6 +132,18 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             messagesSelected() ? "bg-accent-soft" : "",
           ].join(" ")}
           onPress={props.onSelectMessages}
+        />
+        <Button
+          label="Settings"
+          size="sm"
+          variant={settingsSelected() ? "default" : "ghost"}
+          testID="workspace-nav-settings"
+          accessibilityLabel="Settings"
+          class={[
+            "w-full justify-start",
+            settingsSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectSettings}
         />
       </View>
 
