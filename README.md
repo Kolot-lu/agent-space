@@ -1,15 +1,15 @@
-# Agent Space
+# Kolot Agent Space
 
 <!-- markdownlint-disable MD033 -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/mark-white.svg">
-  <img src=".github/assets/mark-black.svg" alt="Agent Space" width="64" height="64">
+  <img src=".github/assets/mark-black.svg" alt="Kolot Agent Space" width="64" height="64">
 </picture>
 <!-- markdownlint-enable MD033 -->
 
 Local desktop app that runs and coordinates AI coding agents.
 
-Agent Space orchestrates the coding CLIs you already use and are logged
+Kolot Agent Space (KAS) orchestrates the coding CLIs you already use and are logged
 into (for example Claude Code and Cursor). A coordinator agent plans work
 and delegates to worker agents that talk to each other through the app,
 with full visibility and control over every session.
@@ -77,4 +77,8 @@ a public issue for security problems.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Copyright 2026 Anton Kolot. Licensed under the
+[Apache License 2.0](LICENSE); see also [NOTICE](NOTICE).
+
+The name "Kolot Agent Space" and the logo are not covered by the license. Forks
+are welcome under a different name and logo; see [TRADEMARKS.md](TRADEMARKS.md).

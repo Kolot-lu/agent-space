@@ -1,4 +1,4 @@
-# Contributing to Agent Space
+# Contributing to Kolot Agent Space
 
 Thanks for your interest. The project is early; small, focused pull
 requests are easiest to review.
@@ -43,6 +43,16 @@ cargo xtask ci
   server ← daemon. Domain stays pure; adapters implement ports defined
   in the application layer; the server and daemon wire everything
   together.
+
+## Licensing of contributions
+
+By submitting a pull request, you agree that your contribution is licensed
+under the [Apache License 2.0](LICENSE), as described in its section 5, and
+that you have the right to submit it. Copyright in Kolot Agent Space is held by
+Anton Kolot and the contributors; see [NOTICE](NOTICE).
+
+Contributing code does not give rights to the project's name or logo; see
+[TRADEMARKS.md](TRADEMARKS.md).
 
 ## Bugs and features
 
