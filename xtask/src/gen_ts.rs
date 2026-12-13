@@ -1,4 +1,4 @@
-//! Generate and check TypeScript bindings from `as-protocol`.
+//! Generate and check TypeScript bindings from `kas-protocol`.
 
 use crate::run::Error;
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,7 +32,7 @@ fn export_fresh(dir: &Path) -> Result<(), Error> {
         fs::remove_dir_all(dir)
             .map_err(|source| fail(format!("failed to remove {}: {source}", dir.display())))?;
     }
-    as_protocol::export_typescript(dir).map_err(|err| fail(err.to_string()))
+    kas_protocol::export_typescript(dir).map_err(|err| fail(err.to_string()))
 }
 
 /// Delete `app/src/generated/` and regenerate TypeScript bindings into it.
@@ -110,7 +110,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn temp_pair(name: &str) -> (PathBuf, PathBuf) {
-        let base = std::env::temp_dir().join("agent-space-xtask").join(name);
+        let base = std::env::temp_dir().join("kas-xtask").join(name);
         let _ = fs::remove_dir_all(&base);
         let a = base.join("a");
         let b = base.join("b");

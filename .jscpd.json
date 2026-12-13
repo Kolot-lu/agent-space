@@ -8,8 +8,8 @@
     "**/generated/**",
     "**/tests/fixtures/**",
     "**/*.snap",
-    "**/as-protocol/src/dto/**",
-    "**/as-protocol/src/event.rs"
+    "**/kas-protocol/src/dto/**",
+    "**/kas-protocol/src/event.rs"
   ],
   "reporters": ["console"]
 }

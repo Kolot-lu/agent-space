@@ -1,0 +1,54 @@
+[package]
+name = "kas-runtime"
+description = "Process supervision, process-tree control, git worktrees and system observation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0" }
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "fs",
+    "io-util",
+    "macros",
+    "process",
+    "rt",
+    "sync",
+    "time",
+] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+uuid = { workspace = true }
+tokio = { workspace = true, features = [
+    "fs",
+    "io-util",
+    "macros",
+    "process",
+    "rt",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+
+[[test]]
+name = "workspace_git"
+path = "tests/workspace_git.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "process_runner"
+path = "tests/process_runner.rs"
+
+[lints]
+workspace = true

@@ -11,4 +11,4 @@
 - [ ] `cargo xtask ci` is green locally
 - [ ] Tests added or updated for the change
 - [ ] Docs updated if behaviour or public APIs changed
-- [ ] Commit title follows Conventional Commits (e.g. `feat(as-store): …`)
+- [ ] Commit title follows Conventional Commits (e.g. `feat(kas-store): …`)

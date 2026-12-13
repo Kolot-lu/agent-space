@@ -32,13 +32,13 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
   },
   {
     id: "33333333-3333-4333-8333-333333333333",
-    name: "agent-space",
+    name: "kas",
     created_at: 1_700_200_000_000,
     repos: [
       {
         id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
         name: "main",
-        path: "/Users/demo/agent-space",
+        path: "/Users/demo/kas",
         default_branch: "main",
       },
     ],

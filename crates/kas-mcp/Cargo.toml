@@ -1,0 +1,45 @@
+[package]
+name = "kas-mcp"
+description = "MCP tool surface exposed to agents and external AI apps."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+testing = ["kas-app/testing"]
+
+[dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0" }
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+axum = { workspace = true }
+getrandom = { workspace = true }
+rmcp = { workspace = true, features = [
+    "server",
+    "macros",
+    "transport-streamable-http-server",
+    "schemars",
+] }
+schemars = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+http-body-util = "0.1"
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+
+[[test]]
+name = "mcp_http"
+path = "tests/mcp_http.rs"
+required-features = ["testing"]
+
+[lints]
+workspace = true

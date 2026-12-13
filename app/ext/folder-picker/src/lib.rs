@@ -1,4 +1,4 @@
-//! Native folder picker for Agent Space (`nsh.json` `"dependencies"`).
+//! Native folder picker for Kolot Agent Space (`nsh.json` `"dependencies"`).
 //! TSX imports `FolderPicker` from `folder-picker`.
 
 use nsh_core::{

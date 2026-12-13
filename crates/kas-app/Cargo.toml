@@ -1,0 +1,53 @@
+[package]
+name = "kas-app"
+description = "Application layer: use cases and the ports (traits) that adapters implement."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[features]
+testing = []
+
+[dev-dependencies]
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+tempfile = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+uuid = { workspace = true }
+
+[[test]]
+name = "fakes"
+path = "tests/fakes.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "services"
+path = "tests/services.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "mailbox"
+path = "tests/mailbox.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "agent_service"
+path = "tests/agent_service.rs"
+required-features = ["testing"]
+
+[lints]
+workspace = true

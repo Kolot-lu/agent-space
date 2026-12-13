@@ -1,12 +1,12 @@
 {
-  "name": "Agent Space",
-  "id": "lu.kolot.agent-space",
+  "name": "Kolot Agent Space",
+  "id": "lu.kolot.kas",
   "version": "0.1.0",
   "build": 1,
   "nsh": ">=0.9",
   "theme": "src/ui/theme.json",
   "window": {
-    "title": "Agent Space",
+    "title": "Kolot Agent Space",
     "defaultSize": {
       "width": 1100,
       "height": 720
@@ -30,18 +30,18 @@
     },
     "process": {
       "execute": [
-        "agent-space"
+        "kas"
       ]
     },
     "fs": {
       "read": [
-        "${homeDir}/Library/Application Support/agent-space",
-        "${homeDir}/.local/share/agent-space",
+        "${homeDir}/Library/Application Support/lu.kolot.kas",
+        "${homeDir}/.local/share/kas",
         "${dataDir}"
       ],
       "write": [
-        "${homeDir}/Library/Application Support/agent-space",
-        "${homeDir}/.local/share/agent-space",
+        "${homeDir}/Library/Application Support/lu.kolot.kas",
+        "${homeDir}/.local/share/kas",
         "${dataDir}"
       ]
     },

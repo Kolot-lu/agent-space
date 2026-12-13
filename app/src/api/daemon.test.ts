@@ -1,10 +1,30 @@
 import { expect, test } from "nsh/test";
-import { ensureDaemonRunning } from "./daemon";
+import { join } from "path";
+import os from "os";
+import process from "process";
+import { defaultDaemonDataDir, ensureDaemonRunning } from "./daemon";
 import { DaemonError } from "./errors";
+
+test("defaultDaemonDataDir matches directories ProjectDirs lu/kolot/kas", () => {
+  const home = os.homedir();
+  const actual = defaultDaemonDataDir();
+  const platform = process.platform;
+  if (platform === "darwin" || platform === "macos") {
+    expect(actual).toBe(join(home, "Library", "Application Support", "lu.kolot.kas"));
+    return;
+  }
+  if (platform === "win32" || platform === "windows") {
+    const appData = process.env.APPDATA ?? join(home, "AppData", "Roaming");
+    expect(actual).toBe(join(appData, "kolot", "kas", "data"));
+    return;
+  }
+  const xdg = process.env.XDG_DATA_HOME ?? join(home, ".local", "share");
+  expect(actual).toBe(join(xdg, "kas"));
+});
 
 test("ensureDaemonRunning returns already_running when probe succeeds", async () => {
   const result = await ensureDaemonRunning({
-    dataDir: "/tmp/agent-space-test-data",
+    dataDir: "/tmp/kas-test-data",
     token: "t",
     isReachable: async () => true,
     spawn: () => {
@@ -18,7 +38,7 @@ test("ensureDaemonRunning spawns then waits for readiness", async () => {
   let spawned = false;
   let probes = 0;
   const result = await ensureDaemonRunning({
-    dataDir: "/tmp/agent-space-test-data",
+    dataDir: "/tmp/kas-test-data",
     token: "t",
     readyTimeoutMs: 2000,
     isReachable: async () => {
@@ -27,7 +47,7 @@ test("ensureDaemonRunning spawns then waits for readiness", async () => {
     },
     spawn: (command, args) => {
       spawned = true;
-      expect(command).toBe("agent-space");
+      expect(command).toBe("kas");
       expect(args).toContain("serve");
       expect(args).toContain("--token");
       expect(args).toContain("t");
@@ -41,7 +61,7 @@ test("ensureDaemonRunning surfaces spawn_failed", async () => {
   let error: unknown = null;
   try {
     await ensureDaemonRunning({
-      dataDir: "/tmp/agent-space-test-data",
+      dataDir: "/tmp/kas-test-data",
       token: "t",
       isReachable: async () => false,
       spawn: () => {

@@ -27,7 +27,7 @@ cargo xtask ci
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) with
   crate scopes, for example
-  `feat(as-store): add migration for agent sessions`.
+  `feat(kas-store): add migration for agent sessions`.
 - One logical change per PR.
 - Include tests for behaviour you add or fix. **Do not call real LLMs in
   tests** — use the scripted fake agent and recorded fixtures.

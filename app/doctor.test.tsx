@@ -7,7 +7,7 @@ test("doctor screen renders mocked providers and copyable fixes", async () => {
     height: 720,
   });
   const texts = app.texts().map((t) => String(t));
-  expect(texts).toContain("Welcome to Agent Space");
+  expect(texts).toContain("Welcome to Kolot Agent Space");
   expect(texts).toContain("Doctor");
   expect(texts).toContain("claude");
   expect(texts).toContain("codex login");

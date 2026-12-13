@@ -1,0 +1,63 @@
+[package]
+name = "kas-daemon"
+description = "The `kas` binary: composition root and command-line interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kas_daemon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kas"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+kas-app = { path = "../kas-app", version = "0.0.0" }
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+kas-mcp = { path = "../kas-mcp", version = "0.0.0" }
+kas-providers = { path = "../kas-providers", version = "0.0.0" }
+kas-runtime = { path = "../kas-runtime", version = "0.0.0" }
+kas-server = { path = "../kas-server", version = "0.0.0" }
+kas-store = { path = "../kas-store", version = "0.0.0" }
+axum = { workspace = true }
+clap = { workspace = true }
+directories = { workspace = true }
+rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+time = { workspace = true }
+tokio = { workspace = true, features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+uuid = { workspace = true }
+
+[dev-dependencies]
+kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
+kas-runtime = { path = "../kas-runtime", version = "0.0.0", features = ["testing"] }
+kas-server = { path = "../kas-server", version = "0.0.0", features = ["testing"] }
+http-body-util = "0.1"
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

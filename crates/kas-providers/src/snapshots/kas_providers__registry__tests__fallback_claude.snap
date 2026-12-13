@@ -1,0 +1,30 @@
+---
+source: crates/kas-providers/src/registry.rs
+expression: catalog_snapshot(&claude)
+---
+{
+  "provider": "claude",
+  "source": "fallback",
+  "models": [
+    {
+      "id": "default",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opus",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "sonnet",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "haiku",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "fable",
+      "reasoning_efforts": []
+    }
+  ]
+}

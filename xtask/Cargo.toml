@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Local and CI quality-gate runner for the Agent Space workspace."
+description = "Local and CI quality-gate runner for the Kolot Agent Space workspace."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,7 @@ name = "xtask"
 path = "src/main.rs"
 
 [dependencies]
-as-protocol = { path = "../crates/as-protocol", version = "0.0.0" }
+kas-protocol = { path = "../crates/kas-protocol", version = "0.0.0" }
 
 [lints]
 workspace = true

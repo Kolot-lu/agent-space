@@ -13,7 +13,7 @@ pub(crate) enum XtaskCommand {
     },
     /// Convenience `cargo fmt --all`.
     Fmt,
-    /// Generate or check TypeScript bindings from `as-protocol`.
+    /// Generate or check TypeScript bindings from `kas-protocol`.
     GenTs {
         /// When true, compare against checked-in files instead of writing them.
         check: bool,

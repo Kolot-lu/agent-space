@@ -1,10 +1,10 @@
 /**
- * Must match `as_protocol::PROTOCOL_VERSION` (not exported by gen-ts yet).
+ * Must match `kas_protocol::PROTOCOL_VERSION` (not exported by gen-ts yet).
  * If hello is rejected with version_mismatch, bump this after regenerating types.
  */
 export const PROTOCOL_VERSION = 1;
 
-/** Default local UI WebSocket endpoint (`as-daemon` bind default). */
+/** Default local UI WebSocket endpoint (`kas-daemon` bind default). */
 export const DEFAULT_UI_HOST = "127.0.0.1";
 export const DEFAULT_UI_PORT = 7420;
 
@@ -18,7 +18,7 @@ export function defaultUiUrl(host: string = DEFAULT_UI_HOST, port: number = DEFA
  */
 export const RECONNECT_BACKOFF_MS: readonly number[] = [250, 500, 1000, 2000, 4000, 8000];
 
-export const DEFAULT_CLIENT_NAME = "agent-space-ui";
+export const DEFAULT_CLIENT_NAME = "kas-ui";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_SPAWN_READY_TIMEOUT_MS = 15_000;
 export const UI_TOKEN_FILE = "ui.token";

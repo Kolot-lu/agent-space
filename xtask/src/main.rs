@@ -1,4 +1,4 @@
-//! Local and CI quality-gate CLI for the Agent Space workspace.
+//! Local and CI quality-gate CLI for the Kolot Agent Space workspace.
 //!
 //! This binary is a thin orchestrator over Cargo and other tools. It prints
 //! progress to the terminal on purpose, so the workspace clippy `print_*`

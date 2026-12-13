@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Agent Space. For security issues, use
+        Thanks for helping improve Kolot Agent Space. For security issues, use
         [Security Advisories](https://github.com/Kolot-lu/agent-space/security/advisories/new)
         instead of a public issue.
   - type: textarea

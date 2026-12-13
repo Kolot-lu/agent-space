@@ -1,0 +1,216 @@
+---
+source: crates/kas-providers/src/acp/replay.rs
+expression: summary
+---
+[
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "ToolSearch",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "Preparing file…",
+    "tool_kind": "edit"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "permission",
+    "tool_title": "Write edited-by-agent.txt",
+    "options": [
+      {
+        "id": "allow-once",
+        "kind": "AllowOnce"
+      },
+      {
+        "id": "allow-with-updates",
+        "kind": "AllowAlways"
+      },
+      {
+        "id": "reject",
+        "kind": "RejectOnce"
+      }
+    ]
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: check_active",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_status",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "assistant_text",
+    "chunks": 19
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_status",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "Read File",
+    "tool_kind": "read"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "Preparing file…",
+    "tool_kind": "edit"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "permission",
+    "tool_title": "Write edited-by-agent.txt",
+    "options": [
+      {
+        "id": "allow-once",
+        "kind": "AllowOnce"
+      },
+      {
+        "id": "allow-with-updates",
+        "kind": "AllowAlways"
+      },
+      {
+        "id": "reject",
+        "kind": "RejectOnce"
+      }
+    ]
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "failed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "codeagentswarm-tasks: set_terminal_status",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "tool_result",
+    "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "assistant_text",
+    "chunks": 33
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  },
+  {
+    "kind": "event",
+    "type": "usage"
+  }
+]

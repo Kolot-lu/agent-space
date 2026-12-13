@@ -1,0 +1,33 @@
+//! Shared helpers for the `kas-daemon` integration tests.
+//!
+//! Not every test binary uses every helper; that is expected for a shared support module.
+#![allow(dead_code)]
+#![allow(unused_imports)]
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+
+mod flow;
+mod flow_finish;
+mod lists;
+mod mcp;
+mod script;
+mod server;
+mod ui;
+
+pub(crate) use flow::{
+    assert_workers_see_own_tasks, exchange_contract_while_busy, plan_spawn_and_capture_tokens,
+    start_coordinator,
+};
+pub(crate) use flow_finish::{
+    answer_worker_permission, assert_worker_negatives, complete_and_assert_review,
+};
+pub(crate) use lists::{agent_named, list_agents, list_pending_permissions, list_tasks};
+pub(crate) use mcp::{call_tool, call_tool_ok, field_after, tool_text};
+pub(crate) use script::{ack_marker_updates, write_flow_script, write_script};
+pub(crate) use server::{
+    RelayServer, compose_options, compose_options_with_script, connect_relay, create_project,
+    fake_binary, hello_and_welcome, make_git_dir, relay_agent, start_relay_server,
+};
+pub(crate) use ui::{
+    assert_marker_absent, assert_marker_delivered, await_response, is_pending, request_output,
+    send_and_capture_echo, send_input_done, wait_permission_saved,
+};

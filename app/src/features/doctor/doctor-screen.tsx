@@ -38,16 +38,16 @@ export function DoctorScreen(props: DoctorScreenProps) {
           <View class="flex-row items-center gap-3.5">
             <View
               class="size-14 rounded-[13px] bg-foreground items-center justify-center"
-              accessibilityLabel="Agent Space"
+              accessibilityLabel="Kolot Agent Space"
             >
-              <Text class="text-[22px] font-semibold text-background">A</Text>
+              <Text class="text-[22px] font-semibold text-background">K</Text>
             </View>
             <View class="flex-1 gap-1 min-w-0">
               <Text
                 testID="doctor-title"
                 class="text-[20px] leading-[26px] font-semibold text-foreground"
               >
-                Welcome to Agent Space
+                Welcome to Kolot Agent Space
               </Text>
               <Text class="text-[13px] leading-[18px] text-muted-foreground">
                 We checked this machine for AI coding CLIs and git. You need at least one working

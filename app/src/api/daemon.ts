@@ -18,11 +18,11 @@ export type SpawnFn = (
 ) => { pid: number | null; on: (event: string, handler: (...args: unknown[]) => void) => unknown };
 
 export type EnsureDaemonOptions = {
-  /** Daemon binary; default `agent-space` (must match `capabilities.process.execute`). */
+  /** Daemon binary; default `kas` (must match `capabilities.process.execute`). */
   binary?: string;
   host?: string;
   port?: number;
-  /** Directory for SQLite + `ui.token` (same layout as `as-daemon` data dir). */
+  /** Directory for SQLite + `ui.token` (same layout as `kas-daemon` data dir). */
   dataDir: string;
   /** UI auth token passed as `--token` when spawning. */
   token: string;
@@ -41,21 +41,26 @@ export type EnsureDaemonResult =
   | { kind: "spawned"; pid: number | null };
 
 /**
- * Resolves the OS data directory used by `as-daemon::default_data_dir`
- * (`directories` ProjectDirs "", "agent-space", "agent-space").
+ * Resolves the OS data directory used by `kas-daemon::default_data_dir`
+ * (`directories` ProjectDirs "lu", "kolot", "kas").
+ *
+ * Paths (must match the `directories` crate):
+ * - macOS: `$HOME/Library/Application Support/lu.kolot.kas`
+ * - Linux: `$XDG_DATA_HOME/kas` or `$HOME/.local/share/kas`
+ * - Windows: `%APPDATA%\\kolot\\kas\\data`
  */
 export function defaultDaemonDataDir(): string {
   const home = os.homedir();
   const platform = process.platform;
-  if (platform === "macos") {
-    return join(home, "Library", "Application Support", "agent-space", "agent-space");
+  if (platform === "macos" || platform === "darwin") {
+    return join(home, "Library", "Application Support", "lu.kolot.kas");
   }
-  if (platform === "windows") {
+  if (platform === "windows" || platform === "win32") {
     const appData = process.env.APPDATA ?? join(home, "AppData", "Roaming");
-    return join(appData, "agent-space", "agent-space");
+    return join(appData, "kolot", "kas", "data");
   }
   const xdg = process.env.XDG_DATA_HOME ?? join(home, ".local", "share");
-  return join(xdg, "agent-space", "agent-space");
+  return join(xdg, "kas");
 }
 
 /**
@@ -91,7 +96,7 @@ export async function loadOrCreateUiToken(dataDir: string): Promise<string> {
 }
 
 /**
- * If the UI WebSocket is not reachable, spawns `agent-space serve` with the shared token.
+ * If the UI WebSocket is not reachable, spawns `kas serve` with the shared token.
  * Failures are {@link DaemonError} for Doctor.
  */
 export async function ensureDaemonRunning(
@@ -104,7 +109,7 @@ export async function ensureDaemonRunning(
   if (await probe(url)) {
     return { kind: "already_running" };
   }
-  const binary = options.binary ?? process.env.AGENT_SPACE_BINARY ?? "agent-space";
+  const binary = options.binary ?? process.env.KAS_BINARY ?? "kas";
   const cwd = options.cwd ?? process.dataDir ?? options.dataDir;
   const spawnImpl = options.spawn ?? (process.spawn as SpawnFn);
   const args = [

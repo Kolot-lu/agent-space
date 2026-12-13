@@ -6,7 +6,7 @@ function Chrome() {
   return (
     <View class="flex-1 p-6 gap-2 bg-background">
       <Text class="text-xl font-semibold text-foreground" testID="app-title">
-        Agent Space
+        Kolot Agent Space
       </Text>
       <Text testID="conn-status" class="text-muted-foreground">
         status: idle

@@ -1,0 +1,22 @@
+---
+source: crates/kas-providers/src/registry.rs
+expression: catalog_snapshot(&fake_models)
+---
+{
+  "provider": "fake",
+  "source": "fallback",
+  "models": [
+    {
+      "id": "fake-model",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "fake-reasoner",
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high"
+      ]
+    }
+  ]
+}

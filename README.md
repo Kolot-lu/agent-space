@@ -38,18 +38,18 @@ and workers.
 
 | Crate | Role |
 | --- | --- |
-| `as-domain` | Pure domain model of Agent Space: identifiers, entities, state machines and domain events. |
-| `as-app` | Application layer: use cases and the ports (traits) that adapters implement. |
-| `as-protocol` | Data types of the UI API (requests, responses, events) shared with the client app. |
-| `as-store` | SQLite persistence: repository port implementations and schema migrations. |
-| `as-providers` | Agent providers: the ACP client, provider profiles and the headless fallback. |
-| `as-runtime` | Process supervision, process-tree control, git worktrees and system observation. |
-| `as-index` | Code map: symbol extraction and reference ranking for project memory. |
-| `as-embed` | Text embedders for semantic search: a local model by default, an optional HTTP API. |
-| `as-mcp` | MCP tool surface exposed to agents and external AI apps. |
-| `as-server` | HTTP server: the MCP endpoint and the WebSocket UI API. |
-| `as-remote` | Device identity, pairing and transports for controlling remote daemons. |
-| `as-daemon` | The `agent-space` binary: composition root and command-line interface. |
+| `kas-domain` | Pure domain model of Kolot Agent Space: identifiers, entities, state machines and domain events. |
+| `kas-app` | Application layer: use cases and the ports (traits) that adapters implement. |
+| `kas-protocol` | Data types of the UI API (requests, responses, events) shared with the client app. |
+| `kas-store` | SQLite persistence: repository port implementations and schema migrations. |
+| `kas-providers` | Agent providers: the ACP client, provider profiles and the headless fallback. |
+| `kas-runtime` | Process supervision, process-tree control, git worktrees and system observation. |
+| `kas-index` | Code map: symbol extraction and reference ranking for project memory. |
+| `kas-embed` | Text embedders for semantic search: a local model by default, an optional HTTP API. |
+| `kas-mcp` | MCP tool surface exposed to agents and external AI apps. |
+| `kas-server` | HTTP server: the MCP endpoint and the WebSocket UI API. |
+| `kas-remote` | Device identity, pairing and transports for controlling remote daemons. |
+| `kas-daemon` | The `kas` binary: composition root and command-line interface. |
 
 ## Building from source
 

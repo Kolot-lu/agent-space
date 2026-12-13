@@ -188,7 +188,7 @@ function App() {
     <View class="flex-1 bg-background">
       <Panel class="mx-4 mt-3 px-3 py-2 flex-row items-center gap-3" elevated>
         <Text class="text-[13px] font-semibold text-foreground" testID="app-title">
-          Agent Space
+          Kolot Agent Space
         </Text>
         <Text testID="conn-status" class="text-[12px] text-muted-foreground">
           status: {status()}

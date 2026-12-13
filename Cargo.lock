@@ -121,165 +121,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
-name = "as-app"
-version = "0.0.0"
-dependencies = [
- "as-domain",
- "async-trait",
- "tempfile",
- "thiserror",
- "time",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "as-daemon"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "as-app",
- "as-domain",
- "as-mcp",
- "as-protocol",
- "as-providers",
- "as-runtime",
- "as-server",
- "as-store",
- "axum",
- "clap",
- "directories",
- "http-body-util",
- "rmcp",
- "serde_json",
- "tempfile",
- "time",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
-name = "as-domain"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
- "time",
- "uuid",
-]
-
-[[package]]
-name = "as-embed"
-version = "0.0.0"
-
-[[package]]
-name = "as-index"
-version = "0.0.0"
-
-[[package]]
-name = "as-mcp"
-version = "0.0.0"
-dependencies = [
- "as-app",
- "as-domain",
- "axum",
- "getrandom 0.4.4",
- "http-body-util",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "tower",
-]
-
-[[package]]
-name = "as-protocol"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
- "ts-rs",
-]
-
-[[package]]
-name = "as-providers"
-version = "0.0.0"
-dependencies = [
- "agent-client-protocol",
- "as-app",
- "as-domain",
- "async-trait",
- "futures",
- "insta",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "as-remote"
-version = "0.0.0"
-
-[[package]]
-name = "as-runtime"
-version = "0.0.0"
-dependencies = [
- "as-app",
- "as-domain",
- "async-trait",
- "tempfile",
- "thiserror",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "as-server"
-version = "0.0.0"
-dependencies = [
- "as-app",
- "as-domain",
- "as-protocol",
- "axum",
- "futures-util",
- "serde_json",
- "tempfile",
- "thiserror",
- "time",
- "tokio",
- "tokio-tungstenite",
- "uuid",
-]
-
-[[package]]
-name = "as-store"
-version = "0.0.0"
-dependencies = [
- "as-app",
- "as-domain",
- "async-trait",
- "directories",
- "rusqlite",
- "serde",
- "serde_json",
- "thiserror",
- "time",
- "tokio",
-]
-
-[[package]]
 name = "async-channel"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1284,6 +1125,164 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "kas-app"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kas-domain",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kas-daemon"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "directories",
+ "http-body-util",
+ "kas-app",
+ "kas-domain",
+ "kas-mcp",
+ "kas-protocol",
+ "kas-providers",
+ "kas-runtime",
+ "kas-server",
+ "kas-store",
+ "rmcp",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "kas-domain"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "kas-embed"
+version = "0.0.0"
+
+[[package]]
+name = "kas-index"
+version = "0.0.0"
+
+[[package]]
+name = "kas-mcp"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "getrandom 0.4.4",
+ "http-body-util",
+ "kas-app",
+ "kas-domain",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tower",
+]
+
+[[package]]
+name = "kas-protocol"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "ts-rs",
+]
+
+[[package]]
+name = "kas-providers"
+version = "0.0.0"
+dependencies = [
+ "agent-client-protocol",
+ "async-trait",
+ "futures",
+ "insta",
+ "kas-app",
+ "kas-domain",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "kas-remote"
+version = "0.0.0"
+
+[[package]]
+name = "kas-runtime"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kas-app",
+ "kas-domain",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "kas-server"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "kas-app",
+ "kas-domain",
+ "kas-protocol",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
+]
+
+[[package]]
+name = "kas-store"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kas-app",
+ "kas-domain",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+ "tokio",
 ]
 
 [[package]]
@@ -2554,7 +2553,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
- "as-protocol",
+ "kas-protocol",
 ]
 
 [[package]]

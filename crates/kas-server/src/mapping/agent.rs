@@ -1,0 +1,136 @@
+//! Agent DTOs and spawn-field parsing.
+
+use kas_app::AppError;
+use kas_domain::{self as domain, DomainError};
+use kas_protocol::{
+    self as wire, Agent, AgentKind, AgentStatus, ApiError, ModelChoice, PermissionMode, TokenUsage,
+};
+
+use super::error::api_error;
+use super::time::unix_millis;
+
+/// Domain fields extracted from a wire [`wire::NewAgent`] spawn payload.
+pub(crate) struct SpawnFields {
+    pub(crate) name: domain::AgentName,
+    pub(crate) role: domain::RoleName,
+    pub(crate) kind: domain::AgentKind,
+    pub(crate) model: domain::ModelChoice,
+    pub(crate) permission_mode: domain::PermissionMode,
+}
+
+/// Maps wire spawn parameters onto domain value types.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when any field fails domain validation.
+pub(crate) fn spawn_fields(agent: &wire::NewAgent) -> Result<SpawnFields, ApiError> {
+    let name = domain::AgentName::new(agent.name.clone()).map_err(domain_field_error)?;
+    let role = domain::RoleName::new(agent.role.clone()).map_err(domain_field_error)?;
+    let kind = match agent.kind {
+        AgentKind::Coordinator => domain::AgentKind::Coordinator,
+        AgentKind::Worker => domain::AgentKind::Worker,
+    };
+    let provider =
+        domain::ProviderId::new(agent.model.provider.clone()).map_err(domain_field_error)?;
+    let model_id = domain::ModelId::new(agent.model.model.clone()).map_err(domain_field_error)?;
+    let reasoning_effort = match &agent.model.reasoning_effort {
+        Some(effort) => {
+            Some(domain::ReasoningEffort::new(effort.clone()).map_err(domain_field_error)?)
+        }
+        None => None,
+    };
+    Ok(SpawnFields {
+        name,
+        role,
+        kind,
+        model: domain::ModelChoice {
+            provider,
+            model: model_id,
+            reasoning_effort,
+        },
+        permission_mode: permission_mode_in(agent.permission_mode),
+    })
+}
+
+/// Maps a wire permission mode onto the domain enum.
+#[must_use]
+pub(crate) fn permission_mode_in(mode: PermissionMode) -> domain::PermissionMode {
+    match mode {
+        PermissionMode::Manual => domain::PermissionMode::Manual,
+        PermissionMode::AcceptEdits => domain::PermissionMode::AcceptEdits,
+        PermissionMode::Auto => domain::PermissionMode::Auto,
+    }
+}
+
+fn domain_field_error(err: DomainError) -> ApiError {
+    api_error(AppError::Domain(err))
+}
+
+/// Maps a domain agent to the wire DTO.
+#[must_use]
+pub(crate) fn agent(agent: &domain::Agent) -> Agent {
+    Agent {
+        id: wire::AgentId::new(agent.id().to_string()),
+        project_id: wire::ProjectId::new(agent.project_id().to_string()),
+        name: agent.name().as_str().to_owned(),
+        role: agent.role().as_str().to_owned(),
+        kind: match agent.kind() {
+            domain::AgentKind::Coordinator => AgentKind::Coordinator,
+            domain::AgentKind::Worker => AgentKind::Worker,
+        },
+        model: model_choice(agent.model()),
+        permission_mode: match agent.permission_mode() {
+            domain::PermissionMode::Manual => PermissionMode::Manual,
+            domain::PermissionMode::AcceptEdits => PermissionMode::AcceptEdits,
+            domain::PermissionMode::Auto => PermissionMode::Auto,
+        },
+        status: agent_status(agent.status()),
+        session_id: agent.session_id().map(|id| id.as_str().to_owned()),
+        worktree_path: agent
+            .worktree_path()
+            .map(|path| path.to_string_lossy().into_owned()),
+        token_usage: token_usage(agent.token_usage()),
+    }
+}
+
+fn model_choice(model: &domain::ModelChoice) -> ModelChoice {
+    ModelChoice {
+        provider: model.provider.as_str().to_owned(),
+        model: model.model.as_str().to_owned(),
+        reasoning_effort: model
+            .reasoning_effort
+            .as_ref()
+            .map(|effort| effort.as_str().to_owned()),
+    }
+}
+
+pub(super) fn token_usage(usage: domain::TokenUsage) -> TokenUsage {
+    TokenUsage {
+        input: usage.input,
+        output: usage.output,
+        cache_read: usage.cache_read,
+        cache_write: usage.cache_write,
+    }
+}
+
+fn agent_status(status: &domain::AgentStatus) -> AgentStatus {
+    match status {
+        domain::AgentStatus::Created => AgentStatus::Created,
+        domain::AgentStatus::Starting => AgentStatus::Starting,
+        domain::AgentStatus::Idle => AgentStatus::Idle,
+        domain::AgentStatus::Running => AgentStatus::Running,
+        domain::AgentStatus::WaitingPermission => AgentStatus::WaitingPermission,
+        domain::AgentStatus::WaitingLimit {
+            provider,
+            resets_at,
+        } => AgentStatus::WaitingLimit {
+            provider: provider.as_str().to_owned(),
+            resets_at: resets_at.map(unix_millis),
+        },
+        domain::AgentStatus::Pausing => AgentStatus::Pausing,
+        domain::AgentStatus::Paused => AgentStatus::Paused,
+        domain::AgentStatus::Stopped => AgentStatus::Stopped,
+        domain::AgentStatus::Failed { reason } => AgentStatus::Failed {
+            reason: reason.clone(),
+        },
+    }
+}
