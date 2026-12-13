@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import type { DoctorReport } from "../../generated";
-import { Badge, Button, EmptyState, Panel } from "../../ui";
+import { AppIconTile, Badge, Button, EmptyState, Panel } from "../../ui";
 import { DoctorRow, providerRowProps, toolRowProps } from "./doctor-row";
 import { isProviderReady, isToolReady } from "./status";
 
@@ -36,12 +36,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
       <Scroll class="flex-1" contentClass="items-center px-6 py-10">
         <View class="w-full max-w-[860px] gap-5">
           <View class="flex-row items-center gap-3.5">
-            <View
-              class="size-14 rounded-[13px] bg-foreground items-center justify-center"
-              accessibilityLabel="Kolot Agent Space"
-            >
-              <Text class="text-[22px] font-semibold text-background">K</Text>
-            </View>
+            <AppIconTile testID="doctor-app-icon" />
             <View class="flex-1 gap-1 min-w-0">
               <Text
                 testID="doctor-title"

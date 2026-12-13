@@ -24,6 +24,30 @@ test("sidebar pins coordinator first and shows status labels", async () => {
   expect(texts).toContain("coordinator");
 });
 
+test("sidebar header shows the mark and product name", async () => {
+  const app = await open("./test-workspace-static.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  expect(app.shows("id:workspace-brand")).toBe(true);
+  expect(app.shows("id:workspace-mark")).toBe(true);
+  expect(app.shows("id:workspace-wordmark")).toBe(true);
+  expect(app.texts().map((t) => String(t))).toContain("Kolot Agent Space");
+  expect(app.accessibility("id:workspace-brand")?.label).toBe("Kolot Agent Space");
+});
+
+test("status pills render an icon and a label", async () => {
+  const app = await open("./test-workspace-static.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  expect(app.shows("id:workspace-detail-status")).toBe(true);
+  expect(app.shows("id:workspace-detail-status-icon")).toBe(true);
+  expect(app.texts().map((t) => String(t))).toContain("Running");
+});
+
 test("empty agents list shows empty state", async () => {
   const app = await open("./test-workspace-empty.tsx", {
     platform: "macos",

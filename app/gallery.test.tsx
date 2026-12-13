@@ -11,4 +11,7 @@ test("gallery renders primitives", async () => {
   expect(texts).toContain("BUTTON");
   expect(texts).toContain("Running");
   expect(texts).toContain("No projects yet");
+  expect(app.shows("id:gallery-mark")).toBe(true);
+  expect(app.shows("id:gallery-icon-activity")).toBe(true);
+  expect(app.shows("id:gallery-badge-running-icon")).toBe(true);
 });

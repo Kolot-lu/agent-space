@@ -34,6 +34,7 @@ export type WorkspaceScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
   readonly onBack?: () => void;
+  readonly onDoctor?: () => void;
 };
 
 /**
@@ -192,6 +193,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectSettings={() => clearAndSelect({ type: "settings" })}
         onSelect={selectAgent}
         onNewAgent={openNewAgent}
+        onSelectDoctor={props.onDoctor}
       />
       <WorkspacePanes
         project={props.project}

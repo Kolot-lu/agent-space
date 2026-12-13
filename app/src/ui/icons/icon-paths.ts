@@ -1,0 +1,100 @@
+/**
+ * Lucide-style stroke paths used by the app (24×24, stroke 2).
+ * Geometry follows Lucide (ISC); see THIRD_PARTY_NOTICES.md.
+ */
+
+export type IconCircle = {
+  readonly kind: "circle";
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+};
+
+export type IconRect = {
+  readonly kind: "rect";
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly rx?: number;
+};
+
+export type IconPath = {
+  readonly kind: "path";
+  readonly d: string;
+};
+
+export type IconOp = IconPath | IconCircle | IconRect;
+
+export const ICON_NAMES = [
+  "activity",
+  "check-circle",
+  "chev-down",
+  "chev-right",
+  "circle",
+  "doctor",
+  "eye",
+  "feed",
+  "hourglass",
+  "kanban",
+  "kill",
+  "list",
+  "message",
+  "moon",
+  "pause",
+  "plus",
+  "shield",
+  "sliders",
+  "square",
+  "x",
+  "x-circle",
+] as const;
+
+export type IconName = (typeof ICON_NAMES)[number];
+
+const path = (d: string): IconPath => ({ kind: "path", d });
+const circle = (cx: number, cy: number, r: number): IconCircle => ({
+  kind: "circle",
+  cx,
+  cy,
+  r,
+});
+const rect = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  rx?: number,
+): IconRect => ({ kind: "rect", x, y, width, height, rx });
+
+export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
+  activity: [path("M22 12h-4l-3 9L9 3l-3 9H2")],
+  "check-circle": [circle(12, 12, 10), path("m8.5 12 2.5 2.5 4.5-5")],
+  "chev-down": [path("m6 9 6 6 6-6")],
+  "chev-right": [path("m9 18 6-6-6-6")],
+  circle: [circle(12, 12, 9)],
+  doctor: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("m9 12 2 2 4-4")],
+  eye: [path("M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"), circle(12, 12, 3)],
+  feed: [path("M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"), circle(5, 19, 1)],
+  hourglass: [
+    path(
+      "M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2",
+    ),
+  ],
+  kanban: [rect(3, 3, 18, 18, 2), path("M8 7v7M12 7v4M16 7v9")],
+  kill: [circle(12, 12, 10), path("M4.9 4.9l14.2 14.2")],
+  list: [path("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01")],
+  message: [path("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")],
+  moon: [path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")],
+  pause: [rect(6, 4, 4, 16, 1), rect(14, 4, 4, 16, 1)],
+  plus: [path("M12 5v14M5 12h14")],
+  shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
+  sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
+  square: [rect(5, 5, 14, 14, 2)],
+  x: [path("M18 6 6 18M6 6l12 12")],
+  "x-circle": [circle(12, 12, 10), path("m15 9-6 6M9 9l6 6")],
+};
+
+export function isIconName(value: string): value is IconName {
+  return (ICON_NAMES as readonly string[]).includes(value);
+}

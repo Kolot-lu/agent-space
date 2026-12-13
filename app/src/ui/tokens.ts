@@ -1,3 +1,5 @@
+import type { IconColorToken, IconName } from "./icons";
+
 /**
  * Typed design tokens mirrored from workspace `design/tokens.json`.
  * Colors live in `theme.json` (nsh theme); this module owns status mapping,
@@ -20,10 +22,10 @@ export type StatusKind =
 export type StatusToken = {
   readonly kind: StatusKind;
   readonly label: string;
-  /** Glyph standing in for the design icon until an icon set lands. */
-  readonly glyph: string;
+  /** Vendored icon name from the design status map. */
+  readonly icon: IconName;
   /** Theme color token for the status foreground. */
-  readonly colorToken: string;
+  readonly colorToken: IconColorToken;
   /** Theme color token for the status tint background. */
   readonly bgToken: string;
   readonly className: string;
@@ -33,7 +35,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   running: {
     kind: "running",
     label: "Running",
-    glyph: "∿",
+    icon: "activity",
     colorToken: "s-run",
     bgToken: "s-run-bg",
     className: "text-s-run bg-s-run-bg",
@@ -41,7 +43,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   idle: {
     kind: "idle",
     label: "Idle",
-    glyph: "☾",
+    icon: "moon",
     colorToken: "s-idle",
     bgToken: "s-idle-bg",
     className: "text-s-idle bg-s-idle-bg",
@@ -49,7 +51,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   waiting: {
     kind: "waiting",
     label: "Waiting",
-    glyph: "⧗",
+    icon: "hourglass",
     colorToken: "s-wait",
     bgToken: "s-wait-bg",
     className: "text-s-wait bg-s-wait-bg",
@@ -57,7 +59,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   permission: {
     kind: "permission",
     label: "Permission",
-    glyph: "⛨",
+    icon: "shield",
     colorToken: "s-perm",
     bgToken: "s-perm-bg",
     className: "text-s-perm bg-s-perm-bg",
@@ -65,7 +67,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   paused: {
     kind: "paused",
     label: "Paused",
-    glyph: "Ⅱ",
+    icon: "pause",
     colorToken: "s-pause",
     bgToken: "s-pause-bg",
     className: "text-s-pause bg-s-pause-bg",
@@ -73,7 +75,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   failed: {
     kind: "failed",
     label: "Failed",
-    glyph: "✕",
+    icon: "x-circle",
     colorToken: "s-fail",
     bgToken: "s-fail-bg",
     className: "text-s-fail bg-s-fail-bg",
@@ -81,7 +83,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   done: {
     kind: "done",
     label: "Done",
-    glyph: "✓",
+    icon: "check-circle",
     colorToken: "s-done",
     bgToken: "s-done-bg",
     className: "text-s-done bg-s-done-bg",
@@ -89,7 +91,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   queued: {
     kind: "queued",
     label: "Queued",
-    glyph: "≡",
+    icon: "list",
     colorToken: "s-queue",
     bgToken: "s-queue-bg",
     className: "text-s-queue bg-s-queue-bg",
@@ -97,7 +99,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   todo: {
     kind: "todo",
     label: "Todo",
-    glyph: "○",
+    icon: "circle",
     colorToken: "s-idle",
     bgToken: "s-idle-bg",
     className: "text-s-idle bg-s-idle-bg",
@@ -105,7 +107,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
   review: {
     kind: "review",
     label: "Review",
-    glyph: "◎",
+    icon: "eye",
     colorToken: "s-wait",
     bgToken: "s-wait-bg",
     className: "text-s-wait bg-s-wait-bg",

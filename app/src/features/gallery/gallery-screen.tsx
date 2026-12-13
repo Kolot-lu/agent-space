@@ -3,9 +3,12 @@ import {
   Badge,
   Button,
   EmptyState,
+  ICON_NAMES,
+  Icon,
   IconButton,
   ListItem,
   LogView,
+  Mark,
   Panel,
   STATUS_KINDS,
   Tabs,
@@ -61,23 +64,46 @@ export function GalleryScreen() {
           </View>
         </Section>
 
+        <Section title="Mark">
+          <View class="flex-row flex-wrap gap-3 items-center">
+            <Mark size={22} testID="gallery-mark" />
+            <Mark size={16} />
+          </View>
+        </Section>
+
+        <Section title="Icons">
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <Each of={[...ICON_NAMES]}>
+              {(name) => (
+                <Icon
+                  name={name()}
+                  size={16}
+                  color="foreground"
+                  accessibilityLabel={name()}
+                  testID={`gallery-icon-${name()}`}
+                />
+              )}
+            </Each>
+          </View>
+        </Section>
+
         <Section title="IconButton">
           <View class="flex-row flex-wrap gap-2 items-center">
-            <IconButton accessibilityLabel="Add" glyph="+" onPress={() => undefined} />
+            <IconButton accessibilityLabel="Add" icon="plus" onPress={() => undefined} />
             <IconButton
               accessibilityLabel="Close"
-              glyph="×"
+              icon="x"
               variant="ghost"
               onPress={() => undefined}
             />
             <IconButton
               accessibilityLabel="Kill"
-              glyph="⊘"
+              icon="kill"
               variant="dangerOutline"
               size="sm"
               onPress={() => undefined}
             />
-            <IconButton accessibilityLabel="Disabled add" glyph="+" disabled />
+            <IconButton accessibilityLabel="Disabled add" icon="plus" disabled />
           </View>
         </Section>
 

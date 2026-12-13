@@ -5,6 +5,7 @@
   "build": 1,
   "nsh": ">=0.9",
   "theme": "src/ui/theme.json",
+  "icon": "assets/logo/app-icon-dark-1024.png",
   "window": {
     "title": "Kolot Agent Space",
     "defaultSize": {

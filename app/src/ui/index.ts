@@ -1,6 +1,8 @@
 export { AgentNavItem, type AgentNavItemProps } from "./agent-nav-item";
 export { Badge, type BadgeProps } from "./badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
+export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons";
+export { AppIconTile, Mark, PRODUCT_NAME, type AppIconTileProps, type MarkProps } from "./mark";
 export {
   CommandPalette,
   type CommandPaletteProps,

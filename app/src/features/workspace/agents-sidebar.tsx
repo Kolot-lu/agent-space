@@ -1,7 +1,8 @@
 import { Scroll, Text, View, keymap } from "nsh";
 import { Button as NshButton, Collapsible } from "nsh/base";
 import type { Agent, AgentId } from "../../generated";
-import { AgentNavItem, Button, EmptyState, IconButton } from "../../ui";
+import { AgentNavItem, Button, EmptyState, Icon, IconButton } from "../../ui";
+import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { limitResumeHint, mapAgentStatus } from "./agent-status";
 import { sortAgents } from "./sort-agents";
 
@@ -35,6 +36,7 @@ export type AgentsSidebarProps = {
   readonly onSelectSettings?: () => void;
   readonly onSelect?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
+  readonly onSelectDoctor?: () => void;
 };
 
 /**
@@ -61,6 +63,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
       testID="workspace-sidebar"
       class="w-[232px] flex-none self-stretch flex flex-col bg-sidebar border-r border-sidebar-border"
     >
+      <SidebarBrand />
       <View class="flex-row items-center gap-2 px-2.5 py-2 border-b border-sidebar-border flex-none">
         <Button
           label="Back"
@@ -79,6 +82,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
 
       <View class="px-1.5 pt-2 gap-0.5 flex-none">
         <Button
+          icon="feed"
           label={pending() > 0 ? `Feed · ${pending()}` : "Feed"}
           size="sm"
           variant={feedSelected() ? "default" : "ghost"}
@@ -95,6 +99,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           onPress={props.onSelectFeed}
         />
         <Button
+          icon="kanban"
           label={
             openTasks() != null && openTasks()! > 0
               ? `Tasks · ${openTasks()}`
@@ -115,6 +120,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           onPress={props.onSelectTasks}
         />
         <Button
+          icon="message"
           label={
             unreadMessages() != null && unreadMessages()! > 0
               ? `Messages · ${unreadMessages()}`
@@ -135,6 +141,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           onPress={props.onSelectMessages}
         />
         <Button
+          icon="sliders"
           label="Settings"
           size="sm"
           variant={settingsSelected() ? "default" : "ghost"}
@@ -172,9 +179,12 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             onPress={toggleAgents}
             class="w-[18px] h-[18px] items-center justify-center rounded-(--radius) hover:bg-surface-2 active:bg-surface-3"
           >
-            <Text class="text-[10px] text-fg-3">
-              {agentsExpanded() ? "▼" : "▶"}
-            </Text>
+            <Icon
+              name={agentsExpanded() ? "chev-down" : "chev-right"}
+              size={12}
+              color="fg-3"
+              decorative
+            />
           </NshButton>
           <Text class="flex-1 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
             Agents
@@ -185,7 +195,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               testID="workspace-agents-new"
               variant="ghost"
               size="sm"
-              glyph="+"
+              icon="plus"
               onPress={props.onNewAgent}
             />
           </If>
@@ -199,6 +209,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           </If>
         </View>
       </Collapsible>
+      <SidebarFooter onSelectDoctor={props.onSelectDoctor} />
     </View>
   );
 }

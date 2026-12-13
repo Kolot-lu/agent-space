@@ -1,11 +1,11 @@
-import type { JSX } from "nsh";
-import { Text } from "nsh";
 import { Button as NshButton } from "nsh/base";
-import type { ButtonSize, ButtonVariant } from "./button";
+import { BUTTON_ICON_COLOR, type ButtonSize, type ButtonVariant } from "./button";
+import { Icon, type IconName } from "./icons";
 
 export type IconButtonProps = {
   /** Accessible name — required for icon-only controls. */
   readonly accessibilityLabel: string;
+  readonly icon: IconName;
   readonly onPress?: () => void;
   readonly disabled?: boolean;
   readonly busy?: boolean;
@@ -13,10 +13,6 @@ export type IconButtonProps = {
   readonly size?: ButtonSize;
   readonly testID?: string;
   readonly class?: string;
-  /** Icon content; defaults to a middle-dot placeholder. */
-  readonly children?: JSX.Element;
-  /** Plain glyph when no children are passed. */
-  readonly glyph?: string;
 };
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -30,14 +26,6 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
 const SIZE_CLASS: Record<ButtonSize, string> = {
   default: "size-(--control-h) rounded-(--radius)",
   sm: "size-(--control-h-sm) rounded-(--radius-sm)",
-};
-
-const GLYPH_CLASS: Record<ButtonVariant, string> = {
-  default: "text-foreground",
-  primary: "text-primary-foreground",
-  danger: "text-destructive-foreground",
-  dangerOutline: "text-destructive",
-  ghost: "text-muted-foreground",
 };
 
 /**
@@ -63,9 +51,12 @@ export function IconButton(props: IconButtonProps) {
       testID={props.testID}
       class={className}
     >
-      {props.children ?? (
-        <Text class={`text-[13px] ${GLYPH_CLASS[variant]}`}>{props.glyph ?? "·"}</Text>
-      )}
+      <Icon
+        name={props.icon}
+        size={size === "sm" ? 12 : 14}
+        color={BUTTON_ICON_COLOR[variant]}
+        decorative
+      />
     </NshButton>
   );
 }

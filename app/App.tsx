@@ -18,7 +18,7 @@ import {
 } from "./src/features/projects";
 import { ModelsSettingsScreen } from "./src/features/settings";
 import { WorkspaceScreen } from "./src/features/workspace";
-import { Button, EmptyState, Panel } from "./src/ui";
+import { Button, EmptyState, Mark, Panel } from "./src/ui";
 
 type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings";
 
@@ -189,6 +189,7 @@ function App() {
   return (
     <View class="flex-1 bg-background">
       <Panel class="mx-4 mt-3 px-3 py-2 flex-row items-center gap-3" elevated>
+        <Mark size={16} />
         <Text class="text-[13px] font-semibold text-foreground" testID="app-title">
           Kolot Agent Space
         </Text>
@@ -200,6 +201,7 @@ function App() {
         </Text>
         <If when={screen() !== "doctor"}>
           <Button
+            icon="doctor"
             label="Doctor"
             size="sm"
             variant="ghost"
@@ -209,6 +211,7 @@ function App() {
         </If>
         <If when={screen() !== "settings"}>
           <Button
+            icon="sliders"
             label="Settings"
             size="sm"
             variant="ghost"
@@ -258,7 +261,12 @@ function App() {
             );
           }
           return (
-            <WorkspaceScreen project={project} client={client} onBack={goToProjects} />
+            <WorkspaceScreen
+              project={project}
+              client={client}
+              onBack={goToProjects}
+              onDoctor={() => screen.set("doctor")}
+            />
           );
         }}
       </If>

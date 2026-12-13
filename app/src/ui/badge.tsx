@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import { Icon } from "./icons";
 import { statusToken, type StatusKind } from "./tokens";
 
 export type BadgeProps = {
@@ -10,7 +11,7 @@ export type BadgeProps = {
 };
 
 /**
- * Status pill: always icon (glyph) + label + status color from tokens.
+ * Status pill: always icon + label + status color from tokens.
  */
 export function Badge(props: BadgeProps) {
   const token = statusToken(props.status);
@@ -26,7 +27,14 @@ export function Badge(props: BadgeProps) {
         props.class ?? "",
       ].join(" ")}
     >
-      <Text class="text-[11px] font-medium">{token.glyph}</Text>
+      <Icon
+        name={token.icon}
+        size={12}
+        color={token.colorToken}
+        class={`text-${token.colorToken}`}
+        decorative
+        testID={props.testID != null ? `${props.testID}-icon` : "status-icon"}
+      />
       <Text class="text-[11.5px] font-medium">{label}</Text>
     </View>
   );

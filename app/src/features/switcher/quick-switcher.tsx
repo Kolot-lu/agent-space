@@ -2,7 +2,7 @@ import type { JSX } from "nsh";
 import { Text, View, signal } from "nsh";
 import type { CommandEntry, CommandItem } from "nsh/base";
 import type { Agent, Task } from "../../generated";
-import { CommandPalette, StatusDot } from "../../ui";
+import { CommandPalette, Icon, StatusDot, type IconName } from "../../ui";
 import { mapAgentStatus } from "../workspace/agent-status";
 import {
   buildSwitcherItems,
@@ -12,6 +12,13 @@ import {
   type SwitcherItem,
   type SwitcherScreenId,
 } from "./switcher-items";
+
+const SCREEN_ICONS: Record<SwitcherScreenId, IconName> = {
+  feed: "feed",
+  tasks: "kanban",
+  messages: "message",
+  settings: "sliders",
+};
 
 export type QuickSwitcherProps = {
   readonly open: boolean;
@@ -134,6 +141,7 @@ function renderSwitcherRow(
   if (item?.kind === "task") {
     return (
       <View class="flex-1 flex-row items-center gap-2 min-w-0">
+        <Icon name="kanban" size={14} color="muted-foreground" decorative />
         <Text class="flex-1 min-w-0 text-[13px] text-foreground truncate">
           {item.label}
         </Text>
@@ -143,11 +151,25 @@ function renderSwitcherRow(
       </View>
     );
   }
+  const screenIcon = switcherScreenIcon(item);
   return (
     <View class="flex-1 flex-row items-center gap-2 min-w-0">
+      <If when={screenIcon}>
+        {(name) => <Icon name={name()} size={14} color="muted-foreground" decorative />}
+      </If>
       <Text class="flex-1 min-w-0 text-[13px] text-foreground truncate">
         {entry.label}
       </Text>
     </View>
   );
+}
+
+function switcherScreenIcon(item: SwitcherItem | null): IconName | null {
+  if (item?.kind === "action") {
+    return "plus";
+  }
+  if (item?.kind === "screen") {
+    return SCREEN_ICONS[item.id];
+  }
+  return null;
 }

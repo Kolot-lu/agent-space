@@ -119,6 +119,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   />
                 </If>
                 <Button
+                  icon="pause"
                   label="Pause"
                   size="sm"
                   testID="workspace-pause"
@@ -133,6 +134,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   onPress={() => void runAction(props.onPause, agentSig())}
                 />
                 <Button
+                  icon="activity"
                   label="Resume"
                   size="sm"
                   testID="workspace-resume"
@@ -147,6 +149,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   onPress={() => void runAction(props.onResume, agentSig())}
                 />
                 <Button
+                  icon="square"
                   label="Stop"
                   size="sm"
                   variant="dangerOutline"
