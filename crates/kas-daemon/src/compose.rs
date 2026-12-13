@@ -2,6 +2,7 @@
 
 use crate::config::Config;
 use crate::doctor::collect_report;
+use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
     AgentService, CoordinatorService, Deps, MailboxService, SettingsService, build_agent_graph,
@@ -60,32 +61,6 @@ impl Composed {
         let router = self.server.router().merge(self.mcp.into_router());
         (router, self.listener)
     }
-}
-
-/// Resolves `fake-acp-agent`: next to this executable, else bare name on `PATH`.
-#[must_use]
-pub fn resolve_fake_binary() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        let candidate = fake_binary_candidate(dir);
-        if candidate.is_file() {
-            return candidate;
-        }
-    }
-    PathBuf::from(fake_binary_name())
-}
-
-fn fake_binary_name() -> &'static str {
-    if cfg!(windows) {
-        "fake-acp-agent.exe"
-    } else {
-        "fake-acp-agent"
-    }
-}
-
-fn fake_binary_candidate(dir: &Path) -> PathBuf {
-    dir.join(fake_binary_name())
 }
 
 /// Opens SQLite, binds the listener, builds [`Deps`] with store/runtime/provider adapters,
@@ -266,19 +241,6 @@ fn build_registry(
         registry.insert(profile);
     }
     Ok(registry)
-}
-
-fn fake_binary_available(fake_bin: &Path) -> bool {
-    if fake_bin.is_file() {
-        return true;
-    }
-    let name = fake_bin
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("fake-acp-agent");
-    std::env::var_os("PATH").is_some_and(|path_var| {
-        std::env::split_paths(&path_var).any(|dir| dir.join(name).is_file())
-    })
 }
 
 /// Builds a connector registry for [`crate::run_doctor`] (same profiles as serve).

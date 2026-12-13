@@ -8,12 +8,14 @@
 mod compose;
 mod config;
 mod doctor;
+mod fake_binary;
 mod migrate;
 mod system;
 mod tracing_init;
 
-pub use compose::{ComposeOptions, Composed, compose, resolve_fake_binary};
+pub use compose::{ComposeOptions, Composed, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
 pub use doctor::{format_report, run_doctor};
+pub use fake_binary::resolve_fake_binary;
 pub use migrate::migrate_legacy_data_dir;
 pub use tracing_init::init_tracing;

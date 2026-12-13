@@ -14,18 +14,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) fn fake_binary() -> PathBuf {
+    let name = format!("fake-acp-agent{}", std::env::consts::EXE_SUFFIX);
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let candidate = manifest.join("../../target/debug/fake-acp-agent");
+    let candidate = manifest.join("../../target/debug").join(&name);
     if candidate.is_file() {
         return candidate;
     }
     if let Ok(target) = std::env::var("CARGO_TARGET_DIR") {
-        let from_target = PathBuf::from(target).join("debug/fake-acp-agent");
+        let from_target = PathBuf::from(target).join("debug").join(&name);
         if from_target.is_file() {
             return from_target;
         }
     }
-    PathBuf::from("fake-acp-agent")
+    PathBuf::from(name)
 }
 
 pub(crate) fn make_git_dir() -> tempfile::TempDir {
