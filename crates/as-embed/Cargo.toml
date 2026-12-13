@@ -4,6 +4,7 @@ description = "Text embedders for semantic search: a local model by default, an 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
