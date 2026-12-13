@@ -2,7 +2,7 @@ import { Scroll, Text, View } from "nsh";
 import type { DoctorReport } from "../../generated";
 import { AppIconTile, Badge, Button, EmptyState, Panel } from "../../ui";
 import { DoctorRow, providerRowProps, toolRowProps } from "./doctor-row";
-import { isProviderReady, isToolReady } from "./status";
+import { doctorAllowsContinue, isProviderReady, isToolReady } from "./status";
 
 export type DoctorScreenProps = {
   /** Live or mocked doctor payload; null while loading. */
@@ -21,15 +21,45 @@ export type DoctorScreenProps = {
  * First-run / Doctor screen: provider + tool checklist with copyable fixes.
  */
 export function DoctorScreen(props: DoctorScreenProps) {
-  const error = props.error ?? null;
-  const loading = props.loading === true;
-  const report = props.report;
-  const readyProviders =
-    report == null ? 0 : report.providers.filter((check) => isProviderReady(check)).length;
-  const totalProviders = report == null ? 0 : report.providers.length;
-  const gitReady =
-    report == null ? false : report.tools.some((check) => check.name === "git" && isToolReady(check));
-  const canContinue = readyProviders > 0 && gitReady;
+  function errorText(): string | null {
+    const value = props.error ?? null;
+    if (value == null || value === "") {
+      return null;
+    }
+    return value;
+  }
+  function loading(): boolean {
+    return props.loading === true;
+  }
+  function report(): DoctorReport | null {
+    return props.report;
+  }
+  function readyProviders(): number {
+    const current = report();
+    if (current == null) {
+      return 0;
+    }
+    return current.providers.filter((check) => isProviderReady(check)).length;
+  }
+  function totalProviders(): number {
+    return report()?.providers.length ?? 0;
+  }
+  function gitReady(): boolean {
+    const current = report();
+    if (current == null) {
+      return false;
+    }
+    return current.tools.some((check) => check.name === "git" && isToolReady(check));
+  }
+  function canContinue(): boolean {
+    return doctorAllowsContinue(report());
+  }
+  function subtitle(): string {
+    if (loading() && report() == null) {
+      return "Checking this machine for AI coding CLIs and git. You need at least one working provider to continue.";
+    }
+    return "We checked this machine for AI coding CLIs and git. You need at least one working provider to continue.";
+  }
 
   return (
     <View testID="doctor-root" class="flex-1 bg-background">
@@ -44,19 +74,21 @@ export function DoctorScreen(props: DoctorScreenProps) {
               >
                 Welcome to Kolot Agent Space
               </Text>
-              <Text class="text-[13px] leading-[18px] text-muted-foreground">
-                We checked this machine for AI coding CLIs and git. You need at least one working
-                provider to continue.
+              <Text
+                testID="doctor-subtitle"
+                class="text-[13px] leading-[18px] text-muted-foreground"
+              >
+                {subtitle()}
               </Text>
             </View>
           </View>
 
-          <If when={error != null && error !== ""}>
+          <If when={errorText() != null}>
             <Panel class="min-h-[220px]">
               <EmptyState
                 testID="doctor-error"
                 title="Daemon unreachable"
-                description={error ?? undefined}
+                description={errorText() ?? undefined}
                 action={
                   <Button
                     label="Re-check"
@@ -69,13 +101,13 @@ export function DoctorScreen(props: DoctorScreenProps) {
             </Panel>
           </If>
 
-          <If when={error == null || error === ""}>
+          <If when={errorText() == null}>
             <Panel testID="doctor-panel" class="overflow-hidden">
               <View class="flex-row items-center gap-2.5 px-3.5 py-3 border-b border-border">
                 <Text class="text-[15px] leading-[20px] font-semibold text-foreground flex-1">
                   Doctor
                 </Text>
-                <If when={loading}>
+                <If when={loading()}>
                   <Text testID="doctor-loading" class="text-[12px] text-muted-foreground">
                     Checking…
                   </Text>
@@ -85,12 +117,12 @@ export function DoctorScreen(props: DoctorScreenProps) {
                   size="sm"
                   testID="doctor-recheck"
                   onPress={props.onRecheck}
-                  disabled={loading}
-                  busy={loading}
+                  disabled={loading()}
+                  busy={loading()}
                 />
               </View>
 
-              <If when={report == null && loading}>
+              <If when={report() == null && loading()}>
                 <EmptyState
                   testID="doctor-loading-state"
                   title="Running Doctor"
@@ -98,7 +130,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
                 />
               </If>
 
-              <If when={report == null && !loading}>
+              <If when={report() == null && !loading()}>
                 <EmptyState
                   testID="doctor-empty"
                   title="No Doctor report yet"
@@ -114,67 +146,81 @@ export function DoctorScreen(props: DoctorScreenProps) {
                 />
               </If>
 
-              <If when={report != null}>
-                <View testID="doctor-table-header" class="flex-row items-center gap-3 px-3 py-2 border-b border-border">
-                  <Text class="w-[22%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-                    Tool
-                  </Text>
-                  <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-                    Installed
-                  </Text>
-                  <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-                    Signed in
-                  </Text>
-                  <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-                    Version
-                  </Text>
-                  <Text class="flex-1 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-                    Fix
-                  </Text>
-                </View>
-                <Each of={report!.providers}>
-                  {(check) => (
-                    <DoctorRow
-                      {...providerRowProps(check())}
-                      writeClipboard={props.writeClipboard}
-                    />
-                  )}
-                </Each>
-                <Each of={report!.tools}>
-                  {(check) => (
-                    <DoctorRow {...toolRowProps(check())} writeClipboard={props.writeClipboard} />
-                  )}
-                </Each>
+              <If when={report()}>
+                {(current) => (
+                  <DoctorTable report={current()} writeClipboard={props.writeClipboard} />
+                )}
               </If>
             </Panel>
           </If>
 
-          <If when={report != null && (error == null || error === "")}>
+          <If when={report() != null && errorText() == null}>
             <View class="flex-row items-center gap-3 flex-wrap">
               <Badge
-                status={readyProviders > 0 ? "done" : "failed"}
-                label={`${readyProviders} of ${totalProviders} providers ready`}
+                status={readyProviders() > 0 ? "done" : "failed"}
+                label={`${readyProviders()} of ${totalProviders()} providers ready`}
                 testID="doctor-providers-summary"
               />
               <Badge
-                status={gitReady ? "done" : "failed"}
-                label={gitReady ? "git found" : "git missing"}
+                status={gitReady() ? "done" : "failed"}
+                label={gitReady() ? "git found" : "git missing"}
                 testID="doctor-git-summary"
               />
               <Text class="text-[12px] text-fg-3 flex-1 min-w-[160px]">
                 Doctor stays available; re-run it any time.
               </Text>
-              <Button
-                label="Continue"
-                variant="primary"
-                testID="doctor-continue"
-                disabled={!canContinue}
-                onPress={props.onContinue}
-              />
+              <If when={canContinue()}>
+                <Button
+                  label="Continue"
+                  variant="primary"
+                  testID="doctor-continue"
+                  onPress={props.onContinue}
+                />
+              </If>
             </View>
           </If>
         </View>
       </Scroll>
     </View>
+  );
+}
+
+function DoctorTable(props: {
+  readonly report: DoctorReport;
+  readonly writeClipboard?: DoctorScreenProps["writeClipboard"];
+}) {
+  return (
+    <>
+      <View testID="doctor-table-header" class="flex-row items-center gap-3 px-3 py-2 border-b border-border">
+        <Text class="w-[22%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+          Tool
+        </Text>
+        <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+          Installed
+        </Text>
+        <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+          Signed in
+        </Text>
+        <Text class="w-[12%] text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+          Version
+        </Text>
+        <Text class="flex-1 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
+          Fix
+        </Text>
+      </View>
+      <Each of={props.report.providers}>
+        {(check) => (
+          <DoctorRow
+            {...providerRowProps(check())}
+            writeClipboard={props.writeClipboard}
+          />
+        )}
+      </Each>
+      <Each of={props.report.tools}>
+        {(check) => (
+          <DoctorRow {...toolRowProps(check())} writeClipboard={props.writeClipboard} />
+        )}
+      </Each>
+    </>
   );
 }

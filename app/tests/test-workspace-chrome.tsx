@@ -23,9 +23,12 @@ function Harness() {
         status="open"
         detail="daemon test"
         showBrand={false}
+        devMode
+        showProjects={false}
         onDoctor={() => {}}
         onSettings={() => {}}
         onGallery={() => {}}
+        onProjects={() => {}}
       />
       <View class="flex-1 flex-row">
         <AgentsSidebar

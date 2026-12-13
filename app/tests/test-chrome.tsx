@@ -11,9 +11,12 @@ function Chrome() {
         status="idle"
         detail="starting"
         showBrand
+        devMode
+        showProjects={false}
         onDoctor={() => {}}
         onSettings={() => {}}
         onGallery={() => {}}
+        onProjects={() => {}}
       />
     </View>
   );

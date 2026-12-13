@@ -2,9 +2,24 @@ import type { ModelDefaults, ModelOption, ModelSettings, ProviderInfo } from "..
 
 /** Providers used by settings fixtures: two with MCP, one without. */
 export const SAMPLE_PROVIDERS: readonly ProviderInfo[] = [
-  { id: "claude", supports_mcp: true },
-  { id: "cursor", supports_mcp: true },
-  { id: "codex", supports_mcp: false },
+  {
+    id: "claude",
+    display_name: "Claude Code",
+    supports_mcp: true,
+    availability: "available",
+  },
+  {
+    id: "cursor",
+    display_name: "Cursor Agent",
+    supports_mcp: true,
+    availability: "available",
+  },
+  {
+    id: "codex",
+    display_name: "Codex CLI",
+    supports_mcp: false,
+    availability: "planned",
+  },
 ];
 
 /** Models per provider. First cursor model has no efforts; claude's first does. */

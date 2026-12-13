@@ -16,7 +16,7 @@ export function createAppSession() {
   const screen = signal<AppScreen>("doctor");
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
-  const doctorLoading = signal(false);
+  const doctorLoading = signal(true);
   const projects = signal<Project[] | null>(null);
   const projectsError = signal<string | null>(null);
   const projectsLoading = signal(false);
@@ -36,6 +36,7 @@ export function createAppSession() {
   function recheckDoctor(): void {
     const client = requireOpenClient();
     if (client == null) {
+      doctorLoading.set(false);
       doctorError.set(doctorError() ?? "daemon unreachable");
       return;
     }

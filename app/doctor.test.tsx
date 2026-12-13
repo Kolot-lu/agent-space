@@ -21,6 +21,21 @@ test("doctor screen renders mocked providers and copyable fixes", async () => {
   expect(app.texts().map((t) => String(t))).toContain("Copied");
 });
 
+test("doctor report renders after start without pressing Re-check", async () => {
+  const app = await open("./tests/test-doctor-autoload.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:doctor-table-header");
+  const texts = app.texts().map((t) => String(t));
+  expect(texts).toContain("claude");
+  expect(texts).toContain("git found");
+  expect(app.shows("id:doctor-empty")).toBe(false);
+  expect(texts.some((t) => t.includes("Checking this machine"))).toBe(false);
+  expect(texts.some((t) => t.includes("We checked this machine"))).toBe(true);
+});
+
 test("doctor empty state when daemon unreachable", async () => {
   const app = await open("./tests/test-doctor-error.tsx", {
     platform: "macos",

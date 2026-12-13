@@ -31,10 +31,27 @@ test("listProviders requests the catalog and unwraps providers", async () => {
   const pending = listProviders(client);
   const command = await exchange(socket, pending, {
     status: "success",
-    output: { type: "providers", providers: [{ id: "claude", supports_mcp: true }] },
+    output: {
+      type: "providers",
+      providers: [
+        {
+          id: "claude",
+          display_name: "Claude Code",
+          supports_mcp: true,
+          availability: "available",
+        },
+      ],
+    },
   });
   expect(command).toEqual({ type: "list_providers" });
-  await expect(pending).resolves.toEqual([{ id: "claude", supports_mcp: true }]);
+  await expect(pending).resolves.toEqual([
+    {
+      id: "claude",
+      display_name: "Claude Code",
+      supports_mcp: true,
+      availability: "available",
+    },
+  ]);
   client.dispose();
 });
 

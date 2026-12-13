@@ -1,4 +1,4 @@
-import type { ProviderCheck, ToolCheck } from "../../generated";
+import type { DoctorReport, ProviderCheck, ToolCheck } from "../../generated";
 import type { StatusKind } from "../../ui";
 
 /** Whether a provider check looks usable for first-run Continue. */
@@ -18,6 +18,18 @@ export function isProviderReady(check: ProviderCheck): boolean {
 /** Whether a tool check (e.g. git) is installed. */
 export function isToolReady(check: ToolCheck): boolean {
   return check.installed;
+}
+
+/** True when first-run may continue to Projects (one ready provider and git). */
+export function doctorAllowsContinue(report: DoctorReport | null): boolean {
+  if (report == null) {
+    return false;
+  }
+  const readyProviders = report.providers.filter((check) => isProviderReady(check)).length;
+  if (readyProviders === 0) {
+    return false;
+  }
+  return report.tools.some((check) => check.name === "git" && isToolReady(check));
 }
 
 /** Badge status for a provider row. */

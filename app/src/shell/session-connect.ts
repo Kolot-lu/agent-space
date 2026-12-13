@@ -23,6 +23,7 @@ type ConnectState = DoctorLoadState & {
  * Ensure the daemon is up, open a client, and load Doctor on welcome.
  */
 export function connectDaemon(state: ConnectState): void {
+  state.doctorLoading.set(true);
   void (async () => {
     try {
       const dataDir = defaultDaemonDataDir();
