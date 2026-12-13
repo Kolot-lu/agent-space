@@ -4,8 +4,8 @@
 
 use as_protocol::{
     Agent, AgentId, AgentKind, AgentStatus, ApiError, ClientMessage, Command, CommandOutput,
-    ErrorCode, Event, ModelChoice, Outcome, PermissionMode, ProjectId, RequestId, ServerMessage,
-    TokenUsage, UnixMillis,
+    ErrorCode, Event, ModelChoice, Outcome, PermissionMode, Project, ProjectId, ProjectRepo,
+    RepoId, RequestId, ServerMessage, TokenUsage, UnixMillis,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -171,6 +171,35 @@ fn ids_and_times_are_plain_json() {
     assert_eq!(
         serde_json::to_value(at).unwrap(),
         json!(1_700_000_000_000_i64)
+    );
+}
+
+#[test]
+fn project_includes_repos() {
+    let project = Project {
+        id: ProjectId::new("p1"),
+        name: "Demo".into(),
+        created_at: UnixMillis(1_700_000_000_000),
+        repos: vec![ProjectRepo {
+            id: RepoId::new("r1"),
+            name: "main".into(),
+            path: "/tmp/demo".into(),
+            default_branch: "main".into(),
+        }],
+    };
+    assert_wire(
+        &project,
+        json!({
+            "id": "p1",
+            "name": "Demo",
+            "created_at": 1_700_000_000_000_i64,
+            "repos": [{
+                "id": "r1",
+                "name": "main",
+                "path": "/tmp/demo",
+                "default_branch": "main"
+            }]
+        }),
     );
 }
 

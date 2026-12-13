@@ -17,16 +17,17 @@ pub use command::{Command, NewAgent};
 pub use dto::{
     Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Answerer, DoctorReport, Message,
     MessageKind, ModelChoice, PermissionMode, PermissionOption, PermissionOptionKind,
-    PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProviderCheck,
-    Recipient, ResumeStatus, Sender, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
-    ToolCallStatus, ToolCheck, ToolKind,
+    PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectRepo,
+    ProviderCheck, Recipient, ResumeStatus, Sender, StopReason, Task, TaskSpec, TaskStatus,
+    TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RequestId, TaskId, UnixMillis,
+    AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, RequestId, TaskId,
+    UnixMillis,
 };
 pub use output::CommandOutput;
 

@@ -14,7 +14,7 @@ pub use message::{Message, MessageKind, Recipient, Sender};
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
-pub use project::Project;
+pub use project::{Project, ProjectRepo};
 pub use task::{ResumeStatus, Task, TaskSpec, TaskStatus};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,

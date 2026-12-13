@@ -18,7 +18,7 @@ export type ProjectsScreenProps = {
   readonly error?: string | null;
   /** True while a list_projects request is in flight. */
   readonly loading?: boolean;
-  /** Project marked open in app state (T-44 workspace comes later). */
+  /** Project marked open in app state. */
   readonly currentProjectId?: ProjectId | null;
   readonly onRefresh?: () => void;
   readonly onOpen?: (project: Project) => void;
@@ -31,8 +31,7 @@ export type ProjectsScreenProps = {
 const FOLDER_PICK_TITLE = "Open project";
 
 /**
- * Projects list / create / open. Styling via ui primitives; path is only known at create
- * until the protocol Project DTO gains a path field.
+ * Projects list / create / open. Styling via ui primitives.
  */
 export function ProjectsScreen(props: ProjectsScreenProps) {
   const sheetOpen = signal(false);
@@ -215,7 +214,7 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
                     <ListItem
                       testID={`projects-row-${project().id}`}
                       title={project().name}
-                      subtitle={isSelected(project().id) ? "Open in this session" : undefined}
+                      subtitle={primaryRepoPath(project())}
                       selected={isSelected(project().id)}
                       onPress={() => props.onOpen?.(project())}
                       trailing={
@@ -314,4 +313,12 @@ function folderBaseName(path: string): string {
   const trimmed = path.replace(/[/\\]+$/, "");
   const parts = trimmed.split(/[/\\]/);
   return parts[parts.length - 1] ?? "";
+}
+
+function primaryRepoPath(project: Project): string | undefined {
+  const path = project.repos[0]?.path;
+  if (path == null || path === "") {
+    return undefined;
+  }
+  return path;
 }

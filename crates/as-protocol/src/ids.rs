@@ -39,6 +39,10 @@ wire_id!(
     ProjectId
 );
 wire_id!(
+    /// Opaque repository id string on the wire.
+    RepoId
+);
+wire_id!(
     /// Opaque agent id string on the wire.
     AgentId
 );

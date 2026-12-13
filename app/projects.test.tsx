@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
 
-test("projects list renders mocked names and open state", async () => {
+test("projects list renders mocked names, paths and open state", async () => {
   const app = await open("./test-projects.tsx", {
     platform: "macos",
     width: 1100,
@@ -9,8 +9,11 @@ test("projects list renders mocked names and open state", async () => {
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("Projects");
   expect(texts).toContain("shop-api");
+  expect(texts).toContain("/Users/demo/shop-api");
   expect(texts).toContain("landing");
+  expect(texts).toContain("/Users/demo/landing");
   expect(texts).toContain("agent-space");
+  expect(texts).toContain("/Users/demo/agent-space");
   expect(texts.some((t) => t.includes("3 project"))).toBe(true);
   expect(texts).toContain("Open");
 
