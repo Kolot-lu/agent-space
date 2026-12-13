@@ -1,6 +1,10 @@
 export { AgentNavItem, type AgentNavItemProps } from "./agent-nav-item";
 export { Badge, type BadgeProps } from "./badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+} from "./command-palette";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { ListItem, type ListItemProps } from "./list-item";
@@ -11,6 +15,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from "./segmented-control";
+export { StatusDot, type StatusDotProps } from "./status-dot";
 export { Tabs, type TabItem, type TabsProps } from "./tabs";
 export { TextInput, type TextInputProps } from "./text-input";
 export {

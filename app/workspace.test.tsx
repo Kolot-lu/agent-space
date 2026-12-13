@@ -8,7 +8,7 @@ test("sidebar pins coordinator first and shows status labels", async () => {
   });
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("shop-api");
-  expect(texts).toContain("AGENTS");
+  expect(texts.some((t) => /agents/i.test(t))).toBe(true);
   expect(texts).toContain("Feed");
   expect(texts).toContain("coordinator");
   expect(texts).toContain("backend");
@@ -20,9 +20,6 @@ test("sidebar pins coordinator first and shows status labels", async () => {
   expect(coordinatorAt).toBeGreaterThan(-1);
   expect(coordinatorAt).toBeLessThan(backendAt);
   expect(backendAt).toBeLessThan(frontendAt);
-  expect(texts).toContain("running");
-  expect(texts).toContain("permission");
-  expect(texts).toContain("paused");
   expect(texts).toContain("Running");
   expect(texts).toContain("coordinator");
 });
@@ -83,14 +80,15 @@ test("live agent_saved event updates the sidebar row", async () => {
     width: 1100,
     height: 720,
   });
-  await app.waitFor("text:permission");
+  await app.waitFor("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await app.press("id:workspace-sim-running");
-  await app.waitUntil(() => {
-    const texts = app.texts().map((t) => String(t));
-    return texts.filter((t) => t === "permission").length === 0;
-  });
+  await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await app.waitFor("id:workspace-detail-status");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).includes("Running"),
+  );
   expect(app.texts().map((t) => String(t))).toContain("frontend");
-  expect(app.texts().map((t) => String(t))).toContain("running");
+  expect(app.texts().map((t) => String(t))).toContain("Running");
 });
 
 test("history and live merge keep order without duplicates", async () => {
@@ -465,4 +463,65 @@ test("sidebar switches Tasks and Messages and updates Tasks count", async () => 
   expect(app.shows("id:messages-list")).toBe(true);
   await app.press("id:workspace-nav-feed");
   await app.waitFor("id:workspace-nav-feed");
+});
+
+test("agents group expands and collapses; row selects agent", async () => {
+  const app = await open("./test-agent-nav.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:workspace-agent-list");
+  expect(app.texts().map((t) => String(t))).toContain("backend");
+  await app.press("id:workspace-agents-toggle");
+  await app.waitFor("id:workspace-agents-collapsed-count");
+  expect(app.shows("id:workspace-agent-list")).toBe(false);
+  expect(app.shows("id:workspace-agents-collapsed-count")).toBe(true);
+  await app.press("id:workspace-agents-toggle");
+  await app.waitFor("id:workspace-agent-list");
+  expect(app.shows("id:workspace-agents-collapsed-count")).toBe(false);
+  await app.waitFor("id:agent-nav-selected-feed");
+  await app.press("id:workspace-agent-cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+  await app.waitFor("id:agent-nav-selected-backend");
+});
+
+test("Cmd+K opens switcher; typing filters; Enter selects; Esc closes", async () => {
+  const app = await open("./test-agent-nav.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:agent-nav-root");
+  await app.waitFor("id:agent-nav-selected-feed");
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:quick-switcher");
+  expect(app.texts().map((t) => String(t))).toContain("Feed");
+  expect(app.texts().map((t) => String(t))).toContain("coordinator");
+  await app.keyboard.press("f");
+  await app.keyboard.press("r");
+  await app.keyboard.press("o");
+  await app.keyboard.press("n");
+  await app.keyboard.press("t");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).includes("frontend"),
+  );
+  await app.keyboard.press("enter");
+  await app.waitFor("id:quick-switcher", { state: "gone" });
+  await app.waitFor("id:agent-nav-selected-frontend");
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:quick-switcher");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:quick-switcher", { state: "gone" });
+});
+
+test("Cmd+2 selects the second agent", async () => {
+  const app = await open("./test-agent-nav.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:agent-nav-root");
+  await app.waitFor("id:agent-nav-selected-feed");
+  await app.keyboard.press("mod+2");
+  await app.waitFor("id:agent-nav-selected-backend");
 });

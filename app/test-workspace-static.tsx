@@ -19,6 +19,7 @@ function Harness() {
     type: "agent",
     id: ordered[0]!.id,
   });
+  const agentsExpanded = signal(true);
   const selected = (): Agent | null => {
     const sel = selection();
     if (sel.type !== "agent") {
@@ -32,6 +33,8 @@ function Harness() {
         projectName={SAMPLE_WORKSPACE_PROJECT.name}
         agents={ordered}
         selection={selection()}
+        agentsExpanded={agentsExpanded()}
+        onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         onSelectFeed={() => selection.set({ type: "feed" })}
         onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
       />

@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { AgentStatus } from "../../generated";
-import { mapAgentStatus } from "./agent-status";
+import { limitResumeHint, mapAgentStatus } from "./agent-status";
 
 const ALL_STATUSES: readonly AgentStatus[] = [
   { type: "created" },
@@ -51,4 +51,17 @@ test("mapAgentStatus waiting_limit hint uses reset time when present", () => {
     resets_at: Date.UTC(2026, 0, 1, 15, 0),
   });
   expect(view.hint).toMatch(/^\d{2}:\d{2}$/);
+});
+
+test("limitResumeHint returns time only when waiting_limit has resets_at", () => {
+  expect(limitResumeHint({ type: "running" })).toBe(null);
+  expect(limitResumeHint({ type: "waiting_limit", provider: "claude" })).toBe(
+    null,
+  );
+  const withReset = limitResumeHint({
+    type: "waiting_limit",
+    provider: "claude",
+    resets_at: Date.UTC(2026, 0, 1, 15, 0),
+  });
+  expect(withReset).toMatch(/^\d{2}:\d{2}$/);
 });

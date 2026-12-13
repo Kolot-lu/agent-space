@@ -67,16 +67,24 @@ function view(kind: StatusKind, label: string, hint: string): AgentStatusView {
   };
 }
 
-function limitHint(
-  status: Extract<AgentStatus, { type: "waiting_limit" }>,
-): string {
-  if (status.resets_at == null) {
-    return "limit";
+/**
+ * Resume-time hint for limit waiting when the wire provides `resets_at`.
+ * Otherwise null (sidebar shows nothing in that slot).
+ */
+export function limitResumeHint(status: AgentStatus): string | null {
+  if (status.type !== "waiting_limit" || status.resets_at == null) {
+    return null;
   }
   const date = new Date(status.resets_at);
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
+}
+
+function limitHint(
+  status: Extract<AgentStatus, { type: "waiting_limit" }>,
+): string {
+  return limitResumeHint(status) ?? "limit";
 }
 
 /** Badge className for the mapped status kind. */

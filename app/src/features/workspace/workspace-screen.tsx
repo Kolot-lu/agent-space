@@ -11,6 +11,7 @@ import type {
 } from "../../generated";
 import { MessagesScreen, countUnreadMessages } from "../messages";
 import { createPendingPermissionsStore } from "../permissions";
+import { QuickSwitcher, type SwitcherScreenId } from "../switcher";
 import { TasksScreen, countOpenTasks } from "../tasks";
 import { AgentDetail } from "./agent-detail";
 import {
@@ -34,6 +35,7 @@ import {
   type WorkspaceSignals,
 } from "./workspace-data";
 import { applyWorkspaceEvent } from "./workspace-events";
+import { bindWorkspaceShortcuts } from "./workspace-shortcuts";
 
 export type WorkspaceScreenProps = {
   readonly project: Project;
@@ -49,6 +51,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const tasks = signal<Task[] | null>(null);
   const messages = signal<Message[] | null>(null);
   const selection = signal<WorkspaceSelection>({ type: "feed" });
+  const agentsExpanded = signal(true);
+  const switcherOpen = signal(false);
   const loading = signal(true);
   const tasksLoading = signal(false);
   const messagesLoading = signal(false);
@@ -115,6 +119,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     cleanup(unsubscribe);
   });
 
+  bindWorkspaceShortcuts({
+    toggleSwitcher: () => switcherOpen.set(!switcherOpen()),
+    selectAgent,
+    agents: () => agents(),
+  });
+
   function coordinator(): Agent | null {
     return agents()?.find((a) => a.kind === "coordinator") ?? null;
   }
@@ -148,6 +158,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     selection.set(next);
   }
 
+  function selectScreen(id: SwitcherScreenId): void {
+    clearAndSelect({ type: id });
+  }
+
   return (
     <View testID="workspace-root" class="flex-1 flex-row bg-background">
       <AgentsSidebar
@@ -160,6 +174,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         unreadMessageCount={
           messages() != null ? countUnreadMessages(messages()!) : null
         }
+        agentsExpanded={agentsExpanded()}
+        onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}
         onBack={props.onBack}
         onSelectFeed={() => clearAndSelect({ type: "feed" })}
@@ -253,6 +269,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           }}
         />
       </If>
+      <QuickSwitcher
+        open={switcherOpen()}
+        agents={agents() ?? []}
+        tasks={tasks() ?? []}
+        onOpenChange={(open) => switcherOpen.set(open)}
+        onSelectScreen={selectScreen}
+        onSelectAgent={selectAgent}
+        onSelectTask={() => clearAndSelect({ type: "tasks" })}
+      />
     </View>
   );
 }

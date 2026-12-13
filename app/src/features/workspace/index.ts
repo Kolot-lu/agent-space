@@ -15,7 +15,11 @@ export {
 } from "./activity-row";
 export { mergeAgentEvents, appendLiveEvent } from "./merge-events";
 export { countUnreadForAgent, unreadCountsByAgent } from "./unread";
-export { mapAgentStatus, type AgentStatusView } from "./agent-status";
+export {
+  limitResumeHint,
+  mapAgentStatus,
+  type AgentStatusView,
+} from "./agent-status";
 export {
   agentActionFlags,
   isTerminalAgentStatus,

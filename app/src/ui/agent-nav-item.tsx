@@ -1,17 +1,23 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
+import { StatusDot } from "./status-dot";
 
 export type AgentNavItemProps = {
   /** Mono display name. */
   readonly name: string;
   /** Human status word (also used in accessibility). */
   readonly statusLabel: string;
-  /** Right-side hint (status word or short detail). */
-  readonly hint: string;
   /** Theme color class for the status dot (e.g. `bg-s-run`). */
   readonly dotClass: string;
-  /** Unread mailbox count for this agent (hidden when 0). */
+  /**
+   * Right-side hint: unread count when &gt; 0, else optional limit-waiting
+   * slot (time string when the protocol provides it).
+   */
   readonly unreadCount?: number;
+  /** Typed slot for limit-waiting resume time; shown when unread is 0. */
+  readonly limitHint?: string | null;
+  /** Faint shortcut label (⌘1…) shown on hover/focus for the first 9 rows. */
+  readonly shortcutHint?: string | null;
   readonly selected?: boolean;
   readonly onPress?: () => void;
   readonly testID?: string;
@@ -23,6 +29,18 @@ export type AgentNavItemProps = {
  */
 export function AgentNavItem(props: AgentNavItemProps) {
   const unreadCount = () => props.unreadCount ?? 0;
+  const limitHint = () => props.limitHint ?? null;
+  const rightHint = (): string | null => {
+    const unread = unreadCount();
+    if (unread > 0) {
+      return String(unread);
+    }
+    const limit = limitHint();
+    if (limit != null && limit !== "") {
+      return limit;
+    }
+    return null;
+  };
   const label = () => {
     const unread = unreadCount();
     return unread > 0
@@ -30,33 +48,43 @@ export function AgentNavItem(props: AgentNavItemProps) {
       : `${props.name}, ${props.statusLabel}`;
   };
   const rowClass = [
-    "flex-row items-center gap-2 h-[26px] px-2 rounded-(--radius)",
+    "group flex-row items-center gap-2 h-[26px] px-2 rounded-(--radius)",
     props.selected ? "bg-accent-soft" : "",
     props.class ?? "",
   ].join(" ");
   const body = (
     <>
-      <View
+      <StatusDot
+        toneClass={props.dotClass}
         accessibilityLabel={props.statusLabel}
-        class={[
-          "w-2 h-2 rounded-full flex-none mx-0.5",
-          props.dotClass,
-        ].join(" ")}
       />
       <Text class="flex-1 min-w-0 font-mono text-[12px] leading-[16px] text-foreground truncate">
         {props.name}
       </Text>
-      <If when={unreadCount() > 0}>
+      <If when={rightHint() != null}>
         <Text
           testID={props.testID != null ? `${props.testID}-unread` : undefined}
-          class="text-[11px] leading-[14px] font-semibold text-accent flex-none min-w-[14px] text-center"
+          class={[
+            "text-[11px] leading-[14px] flex-none min-w-[14px] text-center",
+            unreadCount() > 0
+              ? "font-semibold text-accent"
+              : "text-muted-foreground tabular-nums",
+          ].join(" ")}
         >
-          {String(unreadCount())}
+          {rightHint()!}
         </Text>
       </If>
-      <Text class="text-[12px] leading-[16px] text-muted-foreground flex-none">
-        {props.hint}
-      </Text>
+      <If
+        when={
+          props.shortcutHint != null &&
+          props.shortcutHint !== "" &&
+          rightHint() == null
+        }
+      >
+        <Text class="text-[11px] leading-[14px] text-fg-3 flex-none opacity-0 group-hover:opacity-100 group-focus:opacity-100">
+          {props.shortcutHint}
+        </Text>
+      </If>
     </>
   );
   if (props.onPress == null) {
