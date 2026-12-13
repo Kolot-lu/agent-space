@@ -15,9 +15,10 @@ import {
   ProjectsScreen,
   type CreateProjectInput,
 } from "./src/features/projects";
+import { WorkspaceScreen } from "./src/features/workspace";
 import { Button, Panel } from "./src/ui";
 
-type AppScreen = "doctor" | "projects" | "gallery";
+type AppScreen = "doctor" | "projects" | "workspace" | "gallery";
 
 /**
  * Shell: daemon client + Doctor first-run → Projects; gallery stays a dev escape hatch.
@@ -146,6 +147,19 @@ function App() {
     refreshProjects();
   }
 
+  function openProject(project: Project): void {
+    currentProjectId.set(project.id);
+    screen.set("workspace");
+  }
+
+  function currentProject(): Project | null {
+    const id = currentProjectId();
+    if (id == null) {
+      return null;
+    }
+    return projects()?.find((p) => p.id === id) ?? null;
+  }
+
   async function createProject(input: CreateProjectInput): Promise<void> {
     const client = clientRef();
     if (client == null || client.status !== "open") {
@@ -167,6 +181,7 @@ function App() {
     projects.set([...existing.filter((p) => p.id !== created.id), created]);
     currentProjectId.set(created.id);
     await loadProjects(client);
+    screen.set("workspace");
   }
 
   return (
@@ -216,9 +231,25 @@ function App() {
           loading={projectsLoading()}
           currentProjectId={currentProjectId()}
           onRefresh={refreshProjects}
-          onOpen={(project) => currentProjectId.set(project.id)}
+          onOpen={openProject}
           onCreate={createProject}
         />
+      </If>
+      <If when={screen() === "workspace"}>
+        {() => {
+          const project = currentProject();
+          const client = clientRef();
+          if (project == null || client == null) {
+            return (
+              <View testID="workspace-missing" class="flex-1 items-center justify-center">
+                <Text class="text-[13px] text-muted-foreground">No project open</Text>
+              </View>
+            );
+          }
+          return (
+            <WorkspaceScreen project={project} client={client} onBack={goToProjects} />
+          );
+        }}
       </If>
       <If when={screen() === "gallery"}>
         <GalleryScreen />

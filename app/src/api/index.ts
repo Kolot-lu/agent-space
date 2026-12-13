@@ -19,3 +19,10 @@ export {
   type EnsureDaemonOptions,
   type EnsureDaemonResult,
 } from "./daemon";
+export {
+  listAgents,
+  pauseAgent,
+  resumeAgent,
+  stopAgent,
+  sendInput,
+} from "./agents";

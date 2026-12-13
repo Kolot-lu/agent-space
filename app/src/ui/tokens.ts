@@ -9,6 +9,7 @@ export type StatusKind =
   | "running"
   | "idle"
   | "waiting"
+  | "permission"
   | "paused"
   | "failed"
   | "done"
@@ -52,6 +53,14 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-wait",
     bgToken: "s-wait-bg",
     className: "text-s-wait bg-s-wait-bg",
+  },
+  permission: {
+    kind: "permission",
+    label: "Permission",
+    glyph: "⛨",
+    colorToken: "s-perm",
+    bgToken: "s-perm-bg",
+    className: "text-s-perm bg-s-perm-bg",
   },
   paused: {
     kind: "paused",
@@ -108,6 +117,7 @@ export const STATUS_KINDS: readonly StatusKind[] = [
   "running",
   "idle",
   "waiting",
+  "permission",
   "paused",
   "failed",
   "done",

@@ -1,3 +1,4 @@
+export { AgentNavItem, type AgentNavItemProps } from "./agent-nav-item";
 export { Badge, type BadgeProps } from "./badge";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
