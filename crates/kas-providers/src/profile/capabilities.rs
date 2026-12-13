@@ -1,0 +1,93 @@
+//! Feature flags for a provider, stored as profile data (not `match`es on provider names).
+
+/// Which transport a profile prefers for live sessions.
+///
+/// Headless is also available as a fallback when [`crate::ProviderProfile::acp_available`] is false.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TransportKind {
+    /// Agent Client Protocol over stdio (default for Claude/Cursor).
+    Acp,
+    /// One-shot `-p` + NDJSON stream (fallback).
+    Headless,
+}
+
+/// Feature flags for a provider, stored as profile data (not `match`es on provider names).
+///
+/// Independent flags by design; not a state machine.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct ProviderCapabilities {
+    /// Whether the agent accepts HTTP/SSE/ACP MCP servers on `session/new`.
+    supports_mcp: bool,
+    /// Whether the agent uses ACP `terminal/create` (not its own shell tool).
+    supports_terminal: bool,
+    /// Whether ACP `session/load` works for this agent.
+    supports_load: bool,
+    /// Mid-turn steering (inject input while a prompt is running). Not wired yet; stay false.
+    supports_steering: bool,
+}
+
+impl ProviderCapabilities {
+    /// All flags false (safe default for unknown providers).
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            supports_mcp: false,
+            supports_terminal: false,
+            supports_load: false,
+            supports_steering: false,
+        }
+    }
+
+    /// Sets whether MCP servers can be injected on `session/new`.
+    #[must_use]
+    pub const fn with_mcp(mut self, supports: bool) -> Self {
+        self.supports_mcp = supports;
+        self
+    }
+
+    /// Sets whether ACP `terminal/create` is used.
+    #[must_use]
+    pub const fn with_terminal(mut self, supports: bool) -> Self {
+        self.supports_terminal = supports;
+        self
+    }
+
+    /// Sets whether ACP `session/load` works.
+    #[must_use]
+    pub const fn with_load(mut self, supports: bool) -> Self {
+        self.supports_load = supports;
+        self
+    }
+
+    /// Sets mid-turn steering support.
+    #[must_use]
+    pub const fn with_steering(mut self, supports: bool) -> Self {
+        self.supports_steering = supports;
+        self
+    }
+
+    /// Whether MCP servers can be injected on `session/new`.
+    #[must_use]
+    pub const fn supports_mcp(&self) -> bool {
+        self.supports_mcp
+    }
+
+    /// Whether the agent uses ACP `terminal/create`.
+    #[must_use]
+    pub const fn supports_terminal(&self) -> bool {
+        self.supports_terminal
+    }
+
+    /// Whether ACP `session/load` works for this agent.
+    #[must_use]
+    pub const fn supports_load(&self) -> bool {
+        self.supports_load
+    }
+
+    /// Whether mid-turn steering is supported.
+    #[must_use]
+    pub const fn supports_steering(&self) -> bool {
+        self.supports_steering
+    }
+}

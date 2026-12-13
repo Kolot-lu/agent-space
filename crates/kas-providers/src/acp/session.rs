@@ -1,7 +1,7 @@
 //! Live ACP session handle and its command loop.
 
+use super::config::mode_config_value;
 use super::map;
-use super::mode_config_value;
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ContentBlock, PromptRequest, SetSessionConfigOptionRequest, TextContent,

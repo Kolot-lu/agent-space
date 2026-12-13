@@ -110,20 +110,23 @@ mod tests {
         fs::write(dir.join(name), body).expect("write");
     }
 
+    fn pair() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+        let root = tempfile::tempdir().expect("temp");
+        let old = root.path().join("legacy-data");
+        let new = root.path().join("kas-data");
+        (root, old, new)
+    }
+
     #[test]
     fn neither_dir_is_noop() {
-        let root = tempfile::tempdir().expect("temp");
-        let old = root.path().join("old");
-        let new = root.path().join("new");
+        let (_root, old, new) = pair();
         migrate_between(&old, &new).expect("migrate");
         assert!(!new.exists());
     }
 
     #[test]
     fn new_only_is_noop() {
-        let root = tempfile::tempdir().expect("temp");
-        let old = root.path().join("old");
-        let new = root.path().join("new");
+        let (_root, old, new) = pair();
         write_marker(&new, "kas.db", "new");
         migrate_between(&old, &new).expect("migrate");
         assert_eq!(fs::read_to_string(new.join("kas.db")).expect("read"), "new");
@@ -131,9 +134,7 @@ mod tests {
 
     #[test]
     fn old_only_moves_into_new() {
-        let root = tempfile::tempdir().expect("temp");
-        let old = root.path().join("old");
-        let new = root.path().join("new");
+        let (_root, old, new) = pair();
         write_marker(&old, "kas.db", "legacy");
         migrate_between(&old, &new).expect("migrate");
         assert!(!old.exists());
@@ -145,9 +146,7 @@ mod tests {
 
     #[test]
     fn both_keeps_new_and_leaves_old() {
-        let root = tempfile::tempdir().expect("temp");
-        let old = root.path().join("old");
-        let new = root.path().join("new");
+        let (_root, old, new) = pair();
         write_marker(&old, "kas.db", "legacy");
         write_marker(&new, "kas.db", "current");
         migrate_between(&old, &new).expect("migrate");

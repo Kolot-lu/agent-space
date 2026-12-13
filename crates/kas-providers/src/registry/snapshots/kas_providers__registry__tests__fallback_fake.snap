@@ -1,5 +1,5 @@
 ---
-source: crates/kas-providers/src/registry.rs
+source: crates/kas-providers/src/registry/mod.rs
 expression: catalog_snapshot(&fake_models)
 ---
 {

@@ -77,19 +77,16 @@ impl SettingsRepo for SqliteSettingsRepo {
     async fn save_global(&self, defaults: &ModelDefaults) -> AppResult<()> {
         let row = defaults_row(defaults);
         blocking(&self.db, move |conn| {
-            execute_unit(
-                conn,
+            let sql = format!(
                 "INSERT INTO settings_global (
                     id, coordinator_provider, coordinator_model, coordinator_reasoning_effort,
                     worker_provider, worker_model, worker_reasoning_effort
                  ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT(id) DO UPDATE SET
-                    coordinator_provider = excluded.coordinator_provider,
-                    coordinator_model = excluded.coordinator_model,
-                    coordinator_reasoning_effort = excluded.coordinator_reasoning_effort,
-                    worker_provider = excluded.worker_provider,
-                    worker_model = excluded.worker_model,
-                    worker_reasoning_effort = excluded.worker_reasoning_effort",
+                 ON CONFLICT(id) DO UPDATE SET {DEFAULTS_CONFLICT_SET}"
+            );
+            execute_unit(
+                conn,
+                &sql,
                 params![row.0, row.1, row.2, row.3, row.4, row.5],
             )
         })
@@ -116,20 +113,17 @@ impl SettingsRepo for SqliteSettingsRepo {
             Some(defaults) => {
                 let row = defaults_row(defaults);
                 blocking(&self.db, move |conn| {
-                    execute_unit(
-                        conn,
+                    let sql = format!(
                         "INSERT INTO settings_project (
                             project_id, coordinator_provider, coordinator_model,
                             coordinator_reasoning_effort, worker_provider, worker_model,
                             worker_reasoning_effort
                          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-                         ON CONFLICT(project_id) DO UPDATE SET
-                            coordinator_provider = excluded.coordinator_provider,
-                            coordinator_model = excluded.coordinator_model,
-                            coordinator_reasoning_effort = excluded.coordinator_reasoning_effort,
-                            worker_provider = excluded.worker_provider,
-                            worker_model = excluded.worker_model,
-                            worker_reasoning_effort = excluded.worker_reasoning_effort",
+                         ON CONFLICT(project_id) DO UPDATE SET {DEFAULTS_CONFLICT_SET}"
+                    );
+                    execute_unit(
+                        conn,
+                        &sql,
                         params![project_id, row.0, row.1, row.2, row.3, row.4, row.5],
                     )
                 })
@@ -195,6 +189,13 @@ impl SettingsRepo for SqliteSettingsRepo {
         .await
     }
 }
+
+const DEFAULTS_CONFLICT_SET: &str = "coordinator_provider = excluded.coordinator_provider,
+                    coordinator_model = excluded.coordinator_model,
+                    coordinator_reasoning_effort = excluded.coordinator_reasoning_effort,
+                    worker_provider = excluded.worker_provider,
+                    worker_model = excluded.worker_model,
+                    worker_reasoning_effort = excluded.worker_reasoning_effort";
 
 type DefaultsRow = (
     String,

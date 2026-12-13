@@ -1,0 +1,70 @@
+//! In-memory [`AgentRepo`].
+
+use super::table::{Table, not_found};
+use crate::ports::AgentRepo;
+use crate::testing::util::lock;
+use crate::{AppError, AppResult};
+use kas_domain::{Agent, AgentId, AgentName, ProjectId};
+use std::sync::Mutex;
+
+/// In-memory [`AgentRepo`].
+#[derive(Default)]
+pub struct InMemoryAgentRepo {
+    table: Mutex<Table<AgentId, Agent>>,
+}
+
+impl InMemoryAgentRepo {
+    /// Empty agent store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+#[async_trait::async_trait]
+impl AgentRepo for InMemoryAgentRepo {
+    async fn get(&self, id: AgentId) -> AppResult<Option<Agent>> {
+        Ok(lock(&self.table).get(&id))
+    }
+
+    async fn list_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        let table = lock(&self.table);
+        let mut agents: Vec<Agent> = table
+            .values()
+            .filter(|agent| agent.project_id() == project)
+            .cloned()
+            .collect();
+        agents.sort_by(|left, right| left.name().cmp(right.name()));
+        Ok(agents)
+    }
+
+    async fn find_by_name(&self, project: ProjectId, name: &AgentName) -> AppResult<Option<Agent>> {
+        Ok(lock(&self.table)
+            .values()
+            .find(|agent| agent.project_id() == project && agent.name() == name)
+            .cloned())
+    }
+
+    async fn save(&self, agent: &Agent) -> AppResult<()> {
+        let mut table = lock(&self.table);
+        if let Some(existing) = table.values().find(|other| {
+            other.project_id() == agent.project_id()
+                && other.name() == agent.name()
+                && other.id() != agent.id()
+        }) {
+            return Err(AppError::AlreadyExists {
+                entity: "agent",
+                id: existing.id().to_string(),
+            });
+        }
+        table.upsert(agent.id(), agent.clone());
+        Ok(())
+    }
+
+    async fn delete(&self, id: AgentId) -> AppResult<()> {
+        lock(&self.table)
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| not_found("agent", &id))
+    }
+}

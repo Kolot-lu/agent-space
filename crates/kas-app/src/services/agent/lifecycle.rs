@@ -39,20 +39,7 @@ impl AgentService {
             .await?;
         agent.set_worktree(worktree.clone());
         agent.apply(AgentCommand::Start)?;
-        let endpoint = self.deps.mcp.issue(id, project, toolset_for(kind))?;
-        let sink = self.make_sink(id);
-        let spec = LaunchSpec {
-            agent_id: id,
-            model: agent.model().clone(),
-            permission_mode: agent.permission_mode(),
-            cwd: worktree,
-            resume_session: None,
-            mcp: Some(endpoint),
-        };
-        let session = self.deps.connector.start(spec, sink).await?;
-        agent.set_session(session.session_id());
-        agent.apply(AgentCommand::SessionReady)?;
-        self.insert_session(id, session);
+        self.attach_live_session(&mut agent, worktree, None).await?;
         self.save_agent(agent).await
     }
 
@@ -76,25 +63,37 @@ impl AgentService {
         let worktree = agent.worktree_path().cloned().ok_or_else(|| {
             AppError::Runtime(format!("agent `{id}` has no worktree to resume into"))
         })?;
+        agent.apply(AgentCommand::Start)?;
+        self.attach_live_session(&mut agent, worktree, Some(session_id))
+            .await?;
+        self.save_agent(agent).await
+    }
+
+    async fn attach_live_session(
+        &self,
+        agent: &mut Agent,
+        cwd: std::path::PathBuf,
+        resume_session: Option<kas_domain::SessionId>,
+    ) -> AppResult<()> {
+        let id = agent.id();
         let endpoint = self
             .deps
             .mcp
             .issue(id, agent.project_id(), toolset_for(agent.kind()))?;
-        agent.apply(AgentCommand::Start)?;
         let sink = self.make_sink(id);
         let spec = LaunchSpec {
             agent_id: id,
             model: agent.model().clone(),
             permission_mode: agent.permission_mode(),
-            cwd: worktree,
-            resume_session: Some(session_id),
+            cwd,
+            resume_session,
             mcp: Some(endpoint),
         };
         let session = self.deps.connector.start(spec, sink).await?;
         agent.set_session(session.session_id());
         agent.apply(AgentCommand::SessionReady)?;
         self.insert_session(id, session);
-        self.save_agent(agent).await
+        Ok(())
     }
 
     /// Loads an agent by id.

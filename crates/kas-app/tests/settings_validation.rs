@@ -5,7 +5,8 @@
 mod common;
 
 use common::{
-    catalog_connector, choice, choice_with_effort, load, project_id, role, sample_global,
+    catalog_connector, choice, choice_with_effort, load, loaded_empty, project_id, role,
+    sample_global,
 };
 use kas_app::testing::FakeSettingsRepo;
 use kas_app::{AppError, SettingsRepo, SettingsService};
@@ -14,8 +15,7 @@ use std::sync::Arc;
 
 #[tokio::test]
 async fn rejects_unknown_provider_without_persisting() {
-    let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let (repo, service) = loaded_empty().await;
     let err = service
         .set_global_defaults(ModelDefaults {
             coordinator: choice("missing", "x"),
@@ -29,8 +29,7 @@ async fn rejects_unknown_provider_without_persisting() {
 
 #[tokio::test]
 async fn rejects_unknown_model_without_persisting() {
-    let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let (_repo, service) = loaded_empty().await;
     let err = service
         .set_global_defaults(ModelDefaults {
             coordinator: choice("claude", "missing-model"),

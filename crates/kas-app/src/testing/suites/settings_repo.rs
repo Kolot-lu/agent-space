@@ -61,9 +61,29 @@ pub async fn run_project_delete_cascade(projects: &dyn ProjectRepo, settings: &d
     let Some(loaded) = unwrap_ok(settings.load().await) else {
         return;
     };
+    assert_empty_project_scopes(&loaded);
+    assert_eq!(loaded.last_used, Vec::new());
+}
+
+fn assert_empty_project_scopes(loaded: &StoredSettings) {
     assert_eq!(loaded.projects, Vec::new());
     assert_eq!(loaded.roles, Vec::new());
-    assert_eq!(loaded.last_used, Vec::new());
+}
+
+fn assert_project_scope(
+    loaded: &StoredSettings,
+    project: ProjectId,
+    defaults: &ModelDefaults,
+    role: &RoleName,
+    role_choice: &ModelChoice,
+    last: &ModelChoice,
+) {
+    assert_eq!(&loaded.projects, &[(project, defaults.clone())]);
+    assert_eq!(
+        &loaded.roles,
+        &[(project, role.clone(), role_choice.clone())]
+    );
+    assert_eq!(&loaded.last_used, &[(project, last.clone())]);
 }
 
 async fn check_global_round_trip(settings: &dyn SettingsRepo) {
@@ -118,9 +138,14 @@ async fn check_scoped_round_trip(settings: &dyn SettingsRepo, project: ProjectId
     let Some(loaded) = unwrap_ok(settings.load().await) else {
         return;
     };
-    assert_eq!(loaded.projects, vec![(project, project_defaults)]);
-    assert_eq!(loaded.roles, vec![(project, role, role_choice)]);
-    assert_eq!(loaded.last_used, vec![(project, last)]);
+    assert_project_scope(
+        &loaded,
+        project,
+        &project_defaults,
+        &role,
+        &role_choice,
+        &last,
+    );
 }
 
 async fn check_overwrite_and_delete(settings: &dyn SettingsRepo, project: ProjectId) {
@@ -157,17 +182,21 @@ async fn check_overwrite_and_delete(settings: &dyn SettingsRepo, project: Projec
     let Some(loaded) = unwrap_ok(settings.load().await) else {
         return;
     };
-    assert_eq!(loaded.projects, vec![(project, project_overwrite)]);
-    assert_eq!(loaded.roles, vec![(project, role.clone(), role_overwrite)]);
-    assert_eq!(loaded.last_used, vec![(project, last_overwrite)]);
+    assert_project_scope(
+        &loaded,
+        project,
+        &project_overwrite,
+        &role,
+        &role_overwrite,
+        &last_overwrite,
+    );
     assert!(settings.save_project(project, None).await.is_ok());
     assert!(settings.save_role(project, &role, None).await.is_ok());
-    let Some(loaded) = unwrap_ok(settings.load().await) else {
+    let Some(cleared) = unwrap_ok(settings.load().await) else {
         return;
     };
-    assert_eq!(loaded.projects, Vec::new());
-    assert_eq!(loaded.roles, Vec::new());
-    assert_eq!(loaded.last_used.len(), 1);
+    assert_empty_project_scopes(&cleared);
+    assert_eq!(cleared.last_used.len(), 1);
 }
 
 async fn insert_project(projects: &dyn ProjectRepo) -> Option<ProjectId> {

@@ -1,0 +1,99 @@
+use super::*;
+
+/// `send` checks the coordinator's cached `Idle` status before calling `send_input`, so it can
+/// lose a race against the agent becoming busy again between the check and the actual prompt.
+#[tokio::test]
+async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "idle-race").await;
+
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    let session = fx
+        .connector
+        .session(agent.id())
+        .expect("fake session for spawned coordinator");
+    // The bootstrap turn is still running; finish it so the agent is `Idle` for `send`'s check.
+    session.emit_turn_finished().await;
+
+    // Simulate another turn starting between `send`'s `Idle` check and its `send_input` call.
+    session.fail_next_prompt();
+
+    fx.coordinator
+        .send(project.id(), "user message".to_owned(), None)
+        .await
+        .expect("send falls back to the mailbox instead of failing");
+
+    let inbox = fx
+        .mailbox
+        .inbox(agent.id(), true)
+        .await
+        .expect("inbox")
+        .into_iter()
+        .map(|message| message.body().to_owned())
+        .collect::<Vec<_>>();
+    assert!(
+        inbox.contains(&"user message".to_owned()),
+        "text lost on the race must be queued through the mailbox: {inbox:?}"
+    );
+}
+
+#[tokio::test]
+async fn send_with_some_auto_spawns_with_auto() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "spawn-auto").await;
+    fx.coordinator
+        .send(project.id(), "hello".to_owned(), Some(PermissionMode::Auto))
+        .await
+        .expect("send");
+    assert_eq!(
+        coordinator_on(&fx, project.id()).await.permission_mode(),
+        PermissionMode::Auto
+    );
+}
+
+#[tokio::test]
+async fn send_with_none_spawns_manual() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "spawn-manual").await;
+    fx.coordinator
+        .send(project.id(), "hello".to_owned(), None)
+        .await
+        .expect("send");
+    assert_eq!(
+        coordinator_on(&fx, project.id()).await.permission_mode(),
+        PermissionMode::Manual
+    );
+}
+
+#[tokio::test]
+async fn send_keeps_existing_coordinator_mode() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "keep-mode").await;
+    let first = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    assert_eq!(first.permission_mode(), PermissionMode::Manual);
+    fx.connector
+        .session(first.id())
+        .expect("session")
+        .emit_turn_finished()
+        .await;
+    fx.coordinator
+        .send(project.id(), "again".to_owned(), Some(PermissionMode::Auto))
+        .await
+        .expect("send");
+    let again = fx
+        .deps
+        .agents
+        .get(first.id())
+        .await
+        .expect("get")
+        .expect("exists");
+    assert_eq!(again.permission_mode(), PermissionMode::Manual);
+}

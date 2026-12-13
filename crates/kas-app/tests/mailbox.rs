@@ -95,6 +95,27 @@ fn mailbox(fx: &Fixture) -> MailboxService {
     )
 }
 
+async fn post_note(
+    service: &MailboxService,
+    fx: &Fixture,
+    agent_id: AgentId,
+    title: &str,
+    body: &str,
+) {
+    service
+        .send(
+            fx.project,
+            Sender::User,
+            Recipient::Agent { id: agent_id },
+            MessageKind::Note,
+            title.into(),
+            body.into(),
+            None,
+        )
+        .await
+        .unwrap();
+}
+
 fn mailbox_with_policy(fx: &Fixture, policy: DeliveryPolicy) -> MailboxService {
     MailboxService::with_policy(
         fx.deps.clone(),
@@ -108,18 +129,8 @@ async fn idle_delivers_immediately() {
     let fx = fixture();
     let agent = save_agent(&fx.deps, fx.project, "worker", "core", &idle_commands()).await;
     let service = mailbox(&fx);
-    let messages = service
-        .send(
-            fx.project,
-            Sender::User,
-            Recipient::Agent { id: agent.id() },
-            MessageKind::Note,
-            "hello".into(),
-            "please read".into(),
-            None,
-        )
-        .await
-        .unwrap();
+    post_note(&service, &fx, agent.id(), "hello", "please read").await;
+    let messages = service.inbox(agent.id(), false).await.unwrap();
     assert_eq!(messages.len(), 1);
     let recorded = fx.deliverer.recorded();
     assert_eq!(recorded.len(), 1);
@@ -133,18 +144,7 @@ async fn running_waits_until_turn_finished() {
     let fx = fixture();
     let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
     let service = mailbox(&fx);
-    service
-        .send(
-            fx.project,
-            Sender::User,
-            Recipient::Agent { id: agent.id() },
-            MessageKind::Note,
-            "later".into(),
-            "wait for turn".into(),
-            None,
-        )
-        .await
-        .unwrap();
+    post_note(&service, &fx, agent.id(), "later", "wait for turn").await;
     assert_eq!(fx.deliverer.recorded().len(), 0);
     service.on_turn_finished(agent.id()).await.unwrap();
     let recorded = fx.deliverer.recorded();
@@ -157,18 +157,7 @@ async fn paused_holds() {
     let fx = fixture();
     let agent = save_agent(&fx.deps, fx.project, "worker", "core", &paused_commands()).await;
     let service = mailbox(&fx);
-    service
-        .send(
-            fx.project,
-            Sender::User,
-            Recipient::Agent { id: agent.id() },
-            MessageKind::Note,
-            "hold".into(),
-            "stay in inbox".into(),
-            None,
-        )
-        .await
-        .unwrap();
+    post_note(&service, &fx, agent.id(), "hold", "stay in inbox").await;
     service.on_turn_finished(agent.id()).await.unwrap();
     assert_eq!(fx.deliverer.recorded().len(), 0);
     let inbox = service.inbox(agent.id(), true).await.unwrap();

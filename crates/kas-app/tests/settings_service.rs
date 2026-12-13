@@ -6,9 +6,30 @@ mod common;
 
 use common::{catalog_connector, choice, load, project_id, role, sample_global};
 use kas_app::testing::FakeSettingsRepo;
-use kas_app::{AppError, SettingsRepo, SettingsService};
+use kas_app::{AppError, SettingsRepo, SettingsService, resolve_model};
 use kas_domain::ModelDefaults;
 use std::sync::Arc;
+
+#[test]
+fn agent_override_wins() {
+    let global = ModelDefaults {
+        coordinator: choice("claude", "opus"),
+        worker: choice("claude", "sonnet"),
+    };
+    let agent = choice("cursor", "composer");
+    let got = resolve_model(false, Some(&agent), None, None, &global);
+    assert_eq!(got, agent);
+}
+
+#[test]
+fn falls_through_to_global_worker() {
+    let global = ModelDefaults {
+        coordinator: choice("claude", "opus"),
+        worker: choice("fake", "fake-model"),
+    };
+    let got = resolve_model(false, None, None, None, &global);
+    assert_eq!(got.provider.as_str(), "fake");
+}
 
 #[tokio::test]
 async fn failed_write_leaves_cache_unchanged() {

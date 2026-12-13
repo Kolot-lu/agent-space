@@ -79,3 +79,9 @@ pub(crate) async fn load(repo: Arc<FakeSettingsRepo>, global: ModelDefaults) -> 
         .await
         .expect("load")
 }
+
+pub(crate) async fn loaded_empty() -> (Arc<FakeSettingsRepo>, SettingsService) {
+    let repo = Arc::new(FakeSettingsRepo::new());
+    let service = load(Arc::clone(&repo), sample_global()).await;
+    (repo, service)
+}

@@ -1,130 +1,17 @@
 //! Provider launch profiles (binary, args, env, transport, doctor checks).
 
+mod capabilities;
+mod check;
+mod fake;
+
+pub use capabilities::{ProviderCapabilities, TransportKind};
+pub use check::CheckCommand;
+pub use fake::FakeProfile;
+
 use crate::catalog::ModelCatalogEntry;
-use kas_domain::{DomainError, ModelId, ProviderId, ReasoningEffort};
+use kas_domain::ProviderId;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-
-/// Which transport a profile prefers for live sessions.
-///
-/// Headless is also available as a fallback when [`ProviderProfile::acp_available`] is false.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TransportKind {
-    /// Agent Client Protocol over stdio (default for Claude/Cursor).
-    Acp,
-    /// One-shot `-p` + NDJSON stream (fallback).
-    Headless,
-}
-
-/// Doctor / login probe argv relative to a resolved binary.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckCommand {
-    /// Executable path or bare name (e.g. `cursor-agent`, `claude`).
-    binary: PathBuf,
-    /// Arguments after the binary (e.g. `status --format json`).
-    args: Vec<String>,
-}
-
-impl CheckCommand {
-    /// Builds a check command.
-    #[must_use]
-    pub fn new(binary: PathBuf, args: Vec<String>) -> Self {
-        Self { binary, args }
-    }
-
-    /// Executable path or name.
-    #[must_use]
-    pub fn binary(&self) -> &PathBuf {
-        &self.binary
-    }
-
-    /// Arguments after the binary.
-    #[must_use]
-    pub fn args(&self) -> &[String] {
-        &self.args
-    }
-}
-
-/// Feature flags for a provider, stored as profile data (not `match`es on provider names).
-///
-/// Independent flags by design; not a state machine.
-#[allow(clippy::struct_excessive_bools)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct ProviderCapabilities {
-    /// Whether the agent accepts HTTP/SSE/ACP MCP servers on `session/new`.
-    supports_mcp: bool,
-    /// Whether the agent uses ACP `terminal/create` (not its own shell tool).
-    supports_terminal: bool,
-    /// Whether ACP `session/load` works for this agent.
-    supports_load: bool,
-    /// Mid-turn steering (inject input while a prompt is running). Not wired yet; stay false.
-    supports_steering: bool,
-}
-
-impl ProviderCapabilities {
-    /// All flags false (safe default for unknown providers).
-    #[must_use]
-    pub const fn none() -> Self {
-        Self {
-            supports_mcp: false,
-            supports_terminal: false,
-            supports_load: false,
-            supports_steering: false,
-        }
-    }
-
-    /// Sets whether MCP servers can be injected on `session/new`.
-    #[must_use]
-    pub const fn with_mcp(mut self, supports: bool) -> Self {
-        self.supports_mcp = supports;
-        self
-    }
-
-    /// Sets whether ACP `terminal/create` is used.
-    #[must_use]
-    pub const fn with_terminal(mut self, supports: bool) -> Self {
-        self.supports_terminal = supports;
-        self
-    }
-
-    /// Sets whether ACP `session/load` works.
-    #[must_use]
-    pub const fn with_load(mut self, supports: bool) -> Self {
-        self.supports_load = supports;
-        self
-    }
-
-    /// Sets mid-turn steering support.
-    #[must_use]
-    pub const fn with_steering(mut self, supports: bool) -> Self {
-        self.supports_steering = supports;
-        self
-    }
-
-    /// Whether MCP servers can be injected on `session/new`.
-    #[must_use]
-    pub const fn supports_mcp(&self) -> bool {
-        self.supports_mcp
-    }
-
-    /// Whether the agent uses ACP `terminal/create`.
-    #[must_use]
-    pub const fn supports_terminal(&self) -> bool {
-        self.supports_terminal
-    }
-
-    /// Whether ACP `session/load` works for this agent.
-    #[must_use]
-    pub const fn supports_load(&self) -> bool {
-        self.supports_load
-    }
-
-    /// Whether mid-turn steering is supported.
-    #[must_use]
-    pub const fn supports_steering(&self) -> bool {
-        self.supports_steering
-    }
-}
 
 /// How an agent binary is launched for a provider.
 ///
@@ -179,26 +66,6 @@ impl ProviderProfile {
             capabilities: ProviderCapabilities::none(),
             fallback_models: Vec::new(),
         }
-    }
-
-    /// Built-in scripted ACP agent used by tests (`fake-acp-agent`).
-    ///
-    /// Pass the absolute path to the `fake-acp-agent` binary. Optional script path is passed as
-    /// `FAKE_ACP_SCRIPT` (see the binary `--help`). MCP is enabled so coordinator-filter tests
-    /// can use `fake` as a coordinator provider.
-    ///
-    /// # Errors
-    /// Returns [`DomainError`] if the built-in `fake` provider id fails validation (it should not).
-    pub fn fake(binary: PathBuf) -> Result<Self, DomainError> {
-        Ok(Self::new(
-            ProviderId::new("fake")?,
-            binary,
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .with_supports_mcp(true)
-        .with_supports_load(true)
-        .with_fallback_models(fake_fallback_models()?))
     }
 
     /// Sets `FAKE_ACP_SCRIPT` for the fake agent process.
@@ -398,47 +265,5 @@ impl ProviderProfile {
         assert!(self.supports_load());
         assert!(!self.supports_terminal());
         assert!(!self.supports_steering());
-    }
-}
-
-/// Alias kept for call sites that want an explicit “fake profile” name.
-pub type FakeProfile = ProviderProfile;
-
-fn fake_fallback_models() -> Result<Vec<ModelCatalogEntry>, DomainError> {
-    Ok(vec![
-        ModelCatalogEntry::new(ModelId::new("fake-model")?),
-        ModelCatalogEntry::new(ModelId::new("fake-reasoner")?).with_reasoning_efforts(vec![
-            ReasoningEffort::new("low")?,
-            ReasoningEffort::new("medium")?,
-            ReasoningEffort::new("high")?,
-        ]),
-    ])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use kas_domain::ProviderId;
-    use std::collections::BTreeMap;
-    use std::path::PathBuf;
-
-    #[test]
-    fn new_defaults_capabilities_to_false() {
-        let profile = ProviderProfile::new(
-            ProviderId::new("custom").expect("id"),
-            PathBuf::from("bin"),
-            Vec::new(),
-            BTreeMap::new(),
-        );
-        assert!(!profile.supports_mcp());
-        assert!(!profile.supports_terminal());
-        assert!(!profile.supports_load());
-        assert!(!profile.supports_steering());
-    }
-
-    #[test]
-    fn fake_enables_mcp_and_load() {
-        let profile = ProviderProfile::fake(PathBuf::from("fake-acp-agent")).expect("fake");
-        profile.assert_mcp_load_capabilities();
     }
 }

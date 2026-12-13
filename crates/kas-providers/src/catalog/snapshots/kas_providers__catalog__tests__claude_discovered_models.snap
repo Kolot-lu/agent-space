@@ -1,5 +1,5 @@
 ---
-source: crates/kas-providers/src/catalog.rs
+source: crates/kas-providers/src/catalog/mod.rs
 expression: "catalog_snapshot(&ModelCatalog::discovered(ProviderId::new(\"claude\").expect(\"id\"),\nmodels,))"
 ---
 {

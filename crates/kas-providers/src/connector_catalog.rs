@@ -1,8 +1,38 @@
 //! Shared [`AgentConnector`] catalog helpers over [`ProviderRegistry`].
 
+use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
 use kas_app::{AppError, AppResult, ModelOption, ProviderInfo};
 use kas_domain::ProviderId;
+
+/// Shared `supports_mcp` / `providers` / `models` for registry-backed connectors.
+macro_rules! impl_registry_connector_catalog {
+    () => {
+        fn supports_mcp(&self, provider: &::kas_domain::ProviderId) -> bool {
+            $crate::connector_catalog::supports_mcp(&self.registry, provider)
+        }
+
+        fn providers(&self) -> Vec<::kas_app::ProviderInfo> {
+            $crate::connector_catalog::provider_infos(&self.registry)
+        }
+
+        fn models(
+            &self,
+            provider: &::kas_domain::ProviderId,
+        ) -> ::kas_app::AppResult<Vec<::kas_app::ModelOption>> {
+            $crate::connector_catalog::model_options(&self.registry, provider)
+        }
+    };
+}
+pub(crate) use impl_registry_connector_catalog;
+
+/// Whether the registered profile advertises MCP support.
+#[must_use]
+pub(crate) fn supports_mcp(registry: &ProviderRegistry, provider: &ProviderId) -> bool {
+    registry
+        .get(provider)
+        .is_ok_and(ProviderProfile::supports_mcp)
+}
 
 /// Registered providers from `registry`, sorted by id.
 #[must_use]
