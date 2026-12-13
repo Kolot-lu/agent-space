@@ -1,11 +1,10 @@
-import { expect, open, test } from "nsh/test";
+import { expect, test } from "nsh/test";
+import { openHarness, screenTexts } from "./harness";
 
 test("shows chrome with connection status", async () => {
-  const app = await open("./test-chrome.tsx", {
-    platform: "macos",
-    width: 1100,
-    height: 720,
-  });
-  expect(app.texts()).toContain("Kolot Agent Space");
-  expect(app.texts().some((t) => String(t).includes("status:"))).toBe(true);
+  const app = await openHarness("./tests/test-chrome.tsx");
+  expect(app.shows("id:app-title")).toBe(true);
+  expect(app.shows("id:app-mark")).toBe(true);
+  expect(screenTexts(app)).toContain("Kolot Agent Space");
+  expect(screenTexts(app).some((t) => t.includes("status:"))).toBe(true);
 });

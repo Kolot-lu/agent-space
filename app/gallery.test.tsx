@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("gallery renders primitives", async () => {
-  const app = await open("./test-gallery.tsx", {
+  const app = await open("./tests/test-gallery.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,

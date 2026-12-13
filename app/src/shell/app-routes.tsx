@@ -1,0 +1,78 @@
+import { Text, View } from "nsh";
+import { DoctorScreen } from "../features/doctor";
+import { GalleryScreen } from "../features/gallery/gallery-screen";
+import { ProjectsScreen } from "../features/projects";
+import { ModelsSettingsScreen } from "../features/settings";
+import { WorkspaceScreen } from "../features/workspace";
+import { EmptyState } from "../ui";
+import type { AppSession } from "./app-session";
+
+/**
+ * Screen body under the top bar.
+ */
+export function AppRoutes(props: { readonly session: AppSession }) {
+  const session = props.session;
+  return (
+    <View class="flex-1">
+      <If when={session.screen() === "doctor"}>
+        <DoctorScreen
+          report={session.report()}
+          error={session.doctorError()}
+          loading={session.doctorLoading()}
+          onRecheck={session.recheckDoctor}
+          onContinue={session.goToProjects}
+        />
+      </If>
+      <If when={session.screen() === "projects"}>
+        <ProjectsScreen
+          projects={session.projects()}
+          error={session.projectsError()}
+          loading={session.projectsLoading()}
+          currentProjectId={session.currentProjectId()}
+          onRefresh={session.refreshProjects}
+          onOpen={session.openProject}
+          onCreate={session.createProject}
+        />
+      </If>
+      <If when={session.screen() === "workspace"}>
+        {() => {
+          const project = session.currentProject();
+          const client = session.clientRef();
+          if (project == null || client == null) {
+            return (
+              <View testID="workspace-missing" class="flex-1 items-center justify-center">
+                <Text class="text-[13px] text-muted-foreground">No project open</Text>
+              </View>
+            );
+          }
+          return (
+            <WorkspaceScreen
+              project={project}
+              client={client}
+              onBack={session.goToProjects}
+              onDoctor={() => session.screen.set("doctor")}
+            />
+          );
+        }}
+      </If>
+      <If when={session.screen() === "gallery"}>
+        <GalleryScreen />
+      </If>
+      <If when={session.screen() === "settings"}>
+        {() => {
+          const client = session.clientRef();
+          if (client == null) {
+            return (
+              <EmptyState
+                testID="settings-unavailable"
+                title="Daemon unreachable"
+                description="Model settings open once the daemon is connected."
+              />
+            );
+          }
+          return <ModelsSettingsScreen client={client} />;
+        }}
+      </If>
+    </View>
+  );
+}

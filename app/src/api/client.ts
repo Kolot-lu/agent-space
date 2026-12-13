@@ -1,19 +1,14 @@
-import type {
-  ClientMessage,
-  Command,
-  Event,
-  Outcome,
-  RequestId,
-  ServerMessage,
-} from "../generated";
+import type { ClientMessage, Event, RequestId, ServerMessage } from "../generated";
 import {
   DEFAULT_CLIENT_NAME,
   DEFAULT_REQUEST_TIMEOUT_MS,
   PROTOCOL_VERSION,
-  RECONNECT_BACKOFF_MS,
   defaultUiUrl,
 } from "./constants";
 import { DaemonError } from "./errors";
+import { createEventHub } from "./event-hub";
+import { createPendingRequests } from "./pending-requests";
+import { createReconnectScheduler } from "./reconnect";
 
 export type ConnStatus =
   | "idle"
@@ -39,15 +34,9 @@ export type DaemonClientOptions = {
   onWelcome?: (info: { protocolVersion: number; daemonVersion: string }) => void;
 };
 
-type Pending = {
-  resolve: (outcome: Outcome) => void;
-  reject: (error: DaemonError) => void;
-  timer: ReturnType<typeof setTimeout>;
-};
-
 /**
  * Owns one daemon WebSocket: hello/auth, request correlation, event fan-out,
- * and reconnect with backoff (see {@link RECONNECT_BACKOFF_MS}).
+ * and reconnect with backoff.
  */
 export function createDaemonClient(options: DaemonClientOptions) {
   const url = options.url ?? defaultUiUrl();
@@ -60,44 +49,13 @@ export function createDaemonClient(options: DaemonClientOptions) {
   let socket: WebSocket | null = null;
   let status: ConnStatus = "idle";
   let wanted = false;
-  let attempt = 0;
-  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
   let nextRequestId = 1;
-  const pending = new Map<RequestId, Pending>();
-  const eventHandlers = new Set<(event: Event) => void>();
+  const events = createEventHub();
 
   function setStatus(next: ConnStatus): void {
     status = next;
     options.onStatus?.(next);
-  }
-
-  function clearReconnectTimer(): void {
-    if (reconnectTimer !== null) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-  }
-
-  function failPending(error: DaemonError): void {
-    for (const entry of pending.values()) {
-      clearTimeout(entry.timer);
-      entry.reject(error);
-    }
-    pending.clear();
-  }
-
-  function scheduleReconnect(): void {
-    clearReconnectTimer();
-    if (!wanted || !autoReconnect) {
-      return;
-    }
-    const delay = RECONNECT_BACKOFF_MS[Math.min(attempt, RECONNECT_BACKOFF_MS.length - 1)];
-    attempt += 1;
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      openSocket();
-    }, delay);
   }
 
   function sendJson(message: ClientMessage): void {
@@ -106,6 +64,25 @@ export function createDaemonClient(options: DaemonClientOptions) {
     }
     socket.send(JSON.stringify(message));
   }
+
+  const pending = createPendingRequests({
+    isOpen: () => status === "open",
+    send: sendJson,
+    allocateId: () => {
+      const id = nextRequestId as RequestId;
+      nextRequestId += 1;
+      return id;
+    },
+    defaultTimeoutMs: requestTimeoutMs,
+  });
+
+  const reconnect = createReconnectScheduler({
+    autoReconnect,
+    isWanted: () => wanted,
+    connect: () => {
+      openSocket();
+    },
+  });
 
   function handleServerMessage(raw: string): void {
     let message: ServerMessage;
@@ -118,7 +95,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
     }
     switch (message.type) {
       case "welcome":
-        attempt = 0;
+        reconnect.resetAttempts();
         setStatus("open");
         options.onWelcome?.({
           protocolVersion: message.protocol_version,
@@ -137,21 +114,12 @@ export function createDaemonClient(options: DaemonClientOptions) {
         }
         break;
       }
-      case "response": {
-        const entry = pending.get(message.id);
-        if (!entry) {
-          break;
-        }
-        pending.delete(message.id);
-        clearTimeout(entry.timer);
-        entry.resolve(message.outcome);
+      case "response":
+        pending.settle(message.id, message.outcome);
         break;
-      }
       case "event":
         options.onEvent?.(message.event);
-        for (const handler of eventHandlers) {
-          handler(message.event);
-        }
+        events.emit(message.event);
         break;
       default:
         break;
@@ -160,7 +128,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
 
   function openSocket(): void {
     const gen = ++generation;
-    clearReconnectTimer();
+    reconnect.clear();
     if (socket !== null) {
       try {
         socket.close();
@@ -178,33 +146,20 @@ export function createDaemonClient(options: DaemonClientOptions) {
       options.onError?.(
         new DaemonError("not_reachable", `failed to open ${url}`, { cause: error, detail: url }),
       );
-      scheduleReconnect();
+      reconnect.schedule();
       return;
     }
     socket = ws;
+    bindSocket(ws, gen);
+  }
+
+  function bindSocket(ws: WebSocket, gen: number): void {
     ws.addEventListener("open", () => {
       if (gen !== generation) {
         return;
       }
       setStatus("authenticating");
-      const hello: ClientMessage = {
-        type: "hello",
-        protocol_version: protocolVersion,
-        token: options.token,
-        client: clientName,
-      };
-      try {
-        ws.send(JSON.stringify(hello));
-      } catch (error) {
-        options.onError?.(
-          new DaemonError("disconnected", "failed to send hello", { cause: error }),
-        );
-        try {
-          ws.close();
-        } catch {
-          // ignore
-        }
-      }
+      sendHello(ws);
     });
     ws.addEventListener("message", (event) => {
       if (gen !== generation) {
@@ -218,11 +173,11 @@ export function createDaemonClient(options: DaemonClientOptions) {
         return;
       }
       socket = null;
-      failPending(new DaemonError("disconnected", "connection closed"));
+      pending.failAll(new DaemonError("disconnected", "connection closed"));
       if (status !== "error") {
         setStatus("closed");
       }
-      scheduleReconnect();
+      reconnect.schedule();
     });
     ws.addEventListener("error", () => {
       if (gen !== generation) {
@@ -236,17 +191,36 @@ export function createDaemonClient(options: DaemonClientOptions) {
     });
   }
 
+  function sendHello(ws: WebSocket): void {
+    const hello: ClientMessage = {
+      type: "hello",
+      protocol_version: protocolVersion,
+      token: options.token,
+      client: clientName,
+    };
+    try {
+      ws.send(JSON.stringify(hello));
+    } catch (error) {
+      options.onError?.(new DaemonError("disconnected", "failed to send hello", { cause: error }));
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   function start(): void {
     wanted = true;
-    attempt = 0;
+    reconnect.resetAttempts();
     openSocket();
   }
 
   function stop(): void {
     wanted = false;
-    clearReconnectTimer();
+    reconnect.clear();
     generation += 1;
-    failPending(new DaemonError("disconnected", "client stopped"));
+    pending.failAll(new DaemonError("disconnected", "client stopped"));
     if (socket !== null) {
       try {
         socket.close();
@@ -258,54 +232,16 @@ export function createDaemonClient(options: DaemonClientOptions) {
     setStatus("closed");
   }
 
-  function request(command: Command, timeoutMs: number = requestTimeoutMs): Promise<Outcome> {
-    if (status !== "open") {
-      return Promise.reject(new DaemonError("disconnected", "client is not authenticated"));
-    }
-    const id = nextRequestId as RequestId;
-    nextRequestId += 1;
-    const message: ClientMessage = { type: "request", id, command };
-    return new Promise<Outcome>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(
-          new DaemonError("request_timeout", `request ${id} timed out after ${timeoutMs}ms`, {
-            detail: String(id),
-          }),
-        );
-      }, timeoutMs);
-      pending.set(id, { resolve, reject, timer });
-      try {
-        sendJson(message);
-      } catch (error) {
-        clearTimeout(timer);
-        pending.delete(id);
-        reject(
-          error instanceof DaemonError
-            ? error
-            : new DaemonError("disconnected", "failed to send request", { cause: error }),
-        );
-      }
-    });
-  }
-
-  function subscribe(handler: (event: Event) => void): () => void {
-    eventHandlers.add(handler);
-    return () => {
-      eventHandlers.delete(handler);
-    };
-  }
-
   function dispose(): void {
     stop();
-    eventHandlers.clear();
+    events.clear();
   }
 
   return {
     start,
     stop,
-    request,
-    subscribe,
+    request: pending.request,
+    subscribe: events.subscribe,
     dispose,
     get status(): ConnStatus {
       return status;

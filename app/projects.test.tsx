@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("projects list renders mocked names, paths and open state", async () => {
-  const app = await open("./test-projects.tsx", {
+  const app = await open("./tests/test-projects.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,
@@ -22,7 +22,7 @@ test("projects list renders mocked names, paths and open state", async () => {
 });
 
 test("projects empty state offers new project", async () => {
-  const app = await open("./test-projects-empty.tsx", {
+  const app = await open("./tests/test-projects-empty.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,
@@ -33,7 +33,7 @@ test("projects empty state offers new project", async () => {
 });
 
 test("create calls picker then CreateProject", async () => {
-  const app = await open("./test-projects-create.tsx", {
+  const app = await open("./tests/test-projects-create.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,
@@ -50,7 +50,7 @@ test("create calls picker then CreateProject", async () => {
 });
 
 test("cancel picker does not create", async () => {
-  const app = await open("./test-projects-cancel.tsx", {
+  const app = await open("./tests/test-projects-cancel.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,

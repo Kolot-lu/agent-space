@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
 
-const HARNESS = "./test-new-agent.tsx";
+const HARNESS = "./tests/test-new-agent.tsx";
 const SIZE = { platform: "macos" as const, width: 1100, height: 800 };
 const NEW_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 

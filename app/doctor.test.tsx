@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("doctor screen renders mocked providers and copyable fixes", async () => {
-  const app = await open("./test-doctor.tsx", {
+  const app = await open("./tests/test-doctor.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,
@@ -22,7 +22,7 @@ test("doctor screen renders mocked providers and copyable fixes", async () => {
 });
 
 test("doctor empty state when daemon unreachable", async () => {
-  const app = await open("./test-doctor-error.tsx", {
+  const app = await open("./tests/test-doctor-error.tsx", {
     platform: "macos",
     width: 1100,
     height: 720,

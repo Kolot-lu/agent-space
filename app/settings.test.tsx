@@ -5,7 +5,7 @@ function commandText(texts: readonly unknown[]): string {
 }
 
 test("coordinator picker hides the provider without MCP", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
@@ -19,7 +19,7 @@ test("coordinator picker hides the provider without MCP", async () => {
 });
 
 test("changing the provider resets the model and shows or hides effort", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
@@ -42,7 +42,7 @@ test("changing the provider resets the model and shows or hides effort", async (
 });
 
 test("Save sends set_global_models with the edited effort", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
@@ -63,7 +63,7 @@ test("Save sends set_global_models with the edited effort", async () => {
 });
 
 test("a daemon validation error stays on the card and keeps the edit", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
@@ -79,7 +79,7 @@ test("a daemon validation error stays on the card and keeps the edit", async () 
 });
 
 test("project override saves then resets to global defaults", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
@@ -105,7 +105,7 @@ test("project override saves then resets to global defaults", async () => {
 });
 
 test("adding a role override then removing it", async () => {
-  const app = await open("./test-settings.tsx", {
+  const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
     height: 900,
