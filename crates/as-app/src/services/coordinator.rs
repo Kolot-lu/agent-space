@@ -43,13 +43,19 @@ impl CoordinatorService {
     /// if `Stopped` with a session, or spawns a fresh one (sending the bootstrap prompt) if
     /// none exists yet.
     ///
+    /// `initial_mode` is used only when spawning a new coordinator; an existing one keeps its mode.
+    ///
     /// Safe against two concurrent calls for the same project: only one coordinator is created.
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the resolved provider cannot run MCP,
     /// [`AppError::Runtime`] when an existing coordinator is unrecoverable (stopped/failed with
     /// no resumable session), or any underlying spawn/restart failure.
-    pub async fn ensure_started(&self, project: ProjectId) -> AppResult<Agent> {
+    pub async fn ensure_started(
+        &self,
+        project: ProjectId,
+        initial_mode: PermissionMode,
+    ) -> AppResult<Agent> {
         let project_lock = self.lock_for(project);
         let _guard = project_lock.lock().await;
         let existing = self
@@ -72,17 +78,26 @@ impl CoordinatorService {
                 agent.id(),
                 agent.status().name()
             ))),
-            None => self.spawn_new(project).await,
+            None => self.spawn_new(project, initial_mode).await,
         }
     }
 
     /// Ensures a coordinator is running, then delivers `text` to it: as a prompt now if it is
     /// idle, or as a mailbox message (delivered once its current turn ends) if it is busy.
     ///
+    /// `initial_mode` is passed to [`Self::ensure_started`] as
+    /// `initial_mode.unwrap_or(PermissionMode::Manual)` when this message starts a new coordinator.
+    ///
     /// # Errors
     /// Returns whatever [`Self::ensure_started`] or the delivery path returns.
-    pub async fn send(&self, project: ProjectId, text: String) -> AppResult<()> {
-        let agent = self.ensure_started(project).await?;
+    pub async fn send(
+        &self,
+        project: ProjectId,
+        text: String,
+        initial_mode: Option<PermissionMode>,
+    ) -> AppResult<()> {
+        let mode = initial_mode.unwrap_or(PermissionMode::Manual);
+        let agent = self.ensure_started(project, mode).await?;
         if matches!(agent.status(), AgentStatus::Idle) {
             match self.agents.send_input(agent.id(), text.clone()).await {
                 Ok(()) => return Ok(()),
@@ -107,7 +122,11 @@ impl CoordinatorService {
             .map(|_| ())
     }
 
-    async fn spawn_new(&self, project: ProjectId) -> AppResult<Agent> {
+    async fn spawn_new(
+        &self,
+        project: ProjectId,
+        initial_mode: PermissionMode,
+    ) -> AppResult<Agent> {
         let project_entity =
             self.deps
                 .projects
@@ -134,7 +153,7 @@ impl CoordinatorService {
                 role,
                 AgentKind::Coordinator,
                 model,
-                PermissionMode::Manual,
+                initial_mode,
             )
             .await?;
         self.agents

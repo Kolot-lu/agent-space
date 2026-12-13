@@ -144,12 +144,13 @@ impl AcpConnector {
         let permission_mode = spec.permission_mode;
         let child = Arc::new(Mutex::new(Some(child)));
         let child_for_task = Arc::clone(&child);
+        let provider_for_task = provider_name.clone();
         tokio::spawn(async move {
             let run = run_connection(
                 transport,
                 cwd,
                 mcp,
-                provider_name,
+                provider_for_task,
                 model,
                 permission_mode,
                 sink_for_handlers,
@@ -170,6 +171,7 @@ impl AcpConnector {
             .map_err(|_| ProviderError::provider("ACP connection task ended before ready"))??;
         Ok(Arc::new(AcpSession {
             session_id,
+            provider_name,
             cmd_tx,
             pending,
             child,
@@ -266,7 +268,15 @@ async fn run_connection(
                 if ready_tx.send(Ok(session_id)).is_err() {
                     return Ok(());
                 }
-                session_command_loop(cx, acp_session_id, sink, pending, &mut cmd_rx).await?;
+                session_command_loop(
+                    cx,
+                    acp_session_id,
+                    provider_name,
+                    sink,
+                    pending,
+                    &mut cmd_rx,
+                )
+                .await?;
                 Ok(())
             },
         )
@@ -281,16 +291,13 @@ async fn apply_provider_session_config(
     model: &ModelChoice,
     permission_mode: PermissionMode,
 ) -> Result<(), agent_client_protocol::Error> {
-    let (model_config, permission_config) = match provider_name {
-        "claude" => (
-            claude_model_config_value(&model.model),
-            claude_mode_config_value(permission_mode),
-        ),
-        "cursor" => (
-            cursor_model_config_value(&model.model),
-            cursor_mode_config_value(permission_mode),
-        ),
+    let model_config = match provider_name {
+        "claude" => claude_model_config_value(&model.model),
+        "cursor" => cursor_model_config_value(&model.model),
         _ => return Ok(()),
+    };
+    let Some(permission_config) = mode_config_value(provider_name, permission_mode) else {
+        return Ok(());
     };
     cx.send_request(SetSessionConfigOptionRequest::new(
         session_id.clone(),
@@ -307,4 +314,15 @@ async fn apply_provider_session_config(
     .block_task()
     .await?;
     Ok(())
+}
+
+/// Maps domain permission mode onto the provider's ACP `session/set_config_option` `mode` value.
+///
+/// Returns `None` for providers without a mapping (caller treats that as a no-op).
+pub(super) fn mode_config_value(provider: &str, mode: PermissionMode) -> Option<&'static str> {
+    match provider {
+        "claude" => Some(claude_mode_config_value(mode)),
+        "cursor" => Some(cursor_mode_config_value(mode)),
+        _ => None,
+    }
 }

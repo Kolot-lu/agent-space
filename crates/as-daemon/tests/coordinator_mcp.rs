@@ -112,6 +112,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         Command::SendToCoordinator {
             project: project_id.clone(),
             text: user_marker.into(),
+            permission_mode: None,
         },
         None,
         &mut backlog,

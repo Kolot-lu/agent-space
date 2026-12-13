@@ -20,6 +20,8 @@ pub(crate) struct AgentState {
     pub(crate) cancelled: AtomicBool,
     /// Bearer token extracted from `session/new`'s `mcpServers`, if any was sent.
     pub(crate) mcp_bearer_token: Mutex<Option<String>>,
+    /// `(configId, value)` pairs from `session/set_config_option`, oldest first.
+    pub(crate) config_options: Mutex<Vec<(String, String)>>,
 }
 
 pub(crate) async fn run_prompt_turn(

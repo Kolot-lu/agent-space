@@ -10,7 +10,9 @@ use as_app::{
     AppError, CoordinatorService, Deps, MailboxService, ModelDefaults, ProjectService,
     SettingsService,
 };
-use as_domain::{AgentKind, ModelChoice, ModelId, Project, ProjectName, ProviderId};
+use as_domain::{
+    AgentKind, ModelChoice, ModelId, PermissionMode, Project, ProjectName, ProviderId,
+};
 use std::sync::Arc;
 
 struct Fixture {
@@ -102,12 +104,12 @@ async fn ensure_started_spawns_with_two_different_providers_as_coordinator() {
 
     let agent_a = fx
         .coordinator
-        .ensure_started(project_a.id())
+        .ensure_started(project_a.id(), PermissionMode::Manual)
         .await
         .expect("project a coordinator");
     let agent_b = fx
         .coordinator
-        .ensure_started(project_b.id())
+        .ensure_started(project_b.id(), PermissionMode::Manual)
         .await
         .expect("project b coordinator");
 
@@ -126,13 +128,13 @@ async fn spawn_uses_manual_permission_mode() {
 
     let agent = fx
         .coordinator
-        .ensure_started(project.id())
+        .ensure_started(project.id(), PermissionMode::Manual)
         .await
         .expect("ensure_started");
 
     assert_eq!(
         agent.permission_mode(),
-        as_domain::PermissionMode::Manual,
+        PermissionMode::Manual,
         "coordinator must spawn with manual permission mode"
     );
 }
@@ -152,7 +154,7 @@ async fn ensure_started_rejects_provider_without_mcp() {
 
     let err = fx
         .coordinator
-        .ensure_started(project.id())
+        .ensure_started(project.id(), PermissionMode::Manual)
         .await
         .expect_err("provider without mcp support must be rejected");
     assert!(matches!(err, AppError::Validation(_)), "got: {err:?}");
@@ -168,7 +170,9 @@ async fn ensure_started_concurrent_calls_create_one_agent() {
         let coordinator = Arc::clone(&fx.coordinator);
         let project_id = project.id();
         handles.push(tokio::spawn(async move {
-            coordinator.ensure_started(project_id).await
+            coordinator
+                .ensure_started(project_id, PermissionMode::Manual)
+                .await
         }));
     }
     for handle in handles {
@@ -198,7 +202,7 @@ async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
 
     let agent = fx
         .coordinator
-        .ensure_started(project.id())
+        .ensure_started(project.id(), PermissionMode::Manual)
         .await
         .expect("ensure_started");
     let session = fx
@@ -212,7 +216,7 @@ async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
     session.fail_next_prompt();
 
     fx.coordinator
-        .send(project.id(), "user message".to_owned())
+        .send(project.id(), "user message".to_owned(), None)
         .await
         .expect("send falls back to the mailbox instead of failing");
 
@@ -228,4 +232,75 @@ async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
         inbox.contains(&"user message".to_owned()),
         "text lost on the race must be queued through the mailbox: {inbox:?}"
     );
+}
+
+#[tokio::test]
+async fn send_with_some_auto_spawns_with_auto() {
+    let fx = fixture("fake-default");
+    let (_git, project) = make_project(&fx, "spawn-auto").await;
+    fx.coordinator
+        .send(project.id(), "hello".to_owned(), Some(PermissionMode::Auto))
+        .await
+        .expect("send");
+    let agents = fx
+        .deps
+        .agents
+        .list_by_project(project.id())
+        .await
+        .expect("list");
+    let coordinator = agents
+        .into_iter()
+        .find(|agent| agent.kind() == AgentKind::Coordinator)
+        .expect("coordinator");
+    assert_eq!(coordinator.permission_mode(), PermissionMode::Auto);
+}
+
+#[tokio::test]
+async fn send_with_none_spawns_manual() {
+    let fx = fixture("fake-default");
+    let (_git, project) = make_project(&fx, "spawn-manual").await;
+    fx.coordinator
+        .send(project.id(), "hello".to_owned(), None)
+        .await
+        .expect("send");
+    let agents = fx
+        .deps
+        .agents
+        .list_by_project(project.id())
+        .await
+        .expect("list");
+    let coordinator = agents
+        .into_iter()
+        .find(|agent| agent.kind() == AgentKind::Coordinator)
+        .expect("coordinator");
+    assert_eq!(coordinator.permission_mode(), PermissionMode::Manual);
+}
+
+#[tokio::test]
+async fn send_keeps_existing_coordinator_mode() {
+    let fx = fixture("fake-default");
+    let (_git, project) = make_project(&fx, "keep-mode").await;
+    let first = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    assert_eq!(first.permission_mode(), PermissionMode::Manual);
+    fx.connector
+        .session(first.id())
+        .expect("session")
+        .emit_turn_finished()
+        .await;
+    fx.coordinator
+        .send(project.id(), "again".to_owned(), Some(PermissionMode::Auto))
+        .await
+        .expect("send");
+    let again = fx
+        .deps
+        .agents
+        .get(first.id())
+        .await
+        .expect("get")
+        .expect("exists");
+    assert_eq!(again.permission_mode(), PermissionMode::Manual);
 }

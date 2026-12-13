@@ -139,11 +139,6 @@ pub(crate) fn spawn_fields(agent: &wire::NewAgent) -> Result<SpawnFields, ApiErr
         }
         None => None,
     };
-    let permission_mode = match agent.permission_mode {
-        PermissionMode::Manual => domain::PermissionMode::Manual,
-        PermissionMode::AcceptEdits => domain::PermissionMode::AcceptEdits,
-        PermissionMode::Auto => domain::PermissionMode::Auto,
-    };
     Ok(SpawnFields {
         name,
         role,
@@ -153,8 +148,18 @@ pub(crate) fn spawn_fields(agent: &wire::NewAgent) -> Result<SpawnFields, ApiErr
             model: model_id,
             reasoning_effort,
         },
-        permission_mode,
+        permission_mode: permission_mode_in(agent.permission_mode),
     })
+}
+
+/// Maps a wire permission mode onto the domain enum.
+#[must_use]
+pub(crate) fn permission_mode_in(mode: PermissionMode) -> domain::PermissionMode {
+    match mode {
+        PermissionMode::Manual => domain::PermissionMode::Manual,
+        PermissionMode::AcceptEdits => domain::PermissionMode::AcceptEdits,
+        PermissionMode::Auto => domain::PermissionMode::Auto,
+    }
 }
 
 fn domain_field_error(err: DomainError) -> ApiError {

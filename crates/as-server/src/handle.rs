@@ -5,7 +5,7 @@ use as_app::{
     AgentService, AppError, AppResult, CoordinatorService, Deps, ProjectService, TaskService,
 };
 use as_domain::{Agent, AgentId, Answerer, ProjectName};
-use as_protocol::{Command, CommandOutput, NewAgent, Outcome};
+use as_protocol::{Command, CommandOutput, NewAgent, Outcome, PermissionMode};
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -50,9 +50,17 @@ impl Handler {
             Command::AnswerPermission { request, option_id } => {
                 self.answer_permission(request, option_id).await
             }
+            Command::SetPermissionMode { agent, mode } => {
+                self.set_permission_mode(agent, mode).await
+            }
             Command::TailEvents { .. } => stub("TailEvents"),
-            Command::SendToCoordinator { project, text } => {
-                self.send_to_coordinator(project, text).await
+            Command::SendToCoordinator {
+                project,
+                text,
+                permission_mode,
+            } => {
+                self.send_to_coordinator(project, text, permission_mode)
+                    .await
             }
             Command::ListMessages { .. } => stub("ListMessages"),
             Command::ListPendingPermissions { .. } => stub("ListPendingPermissions"),
@@ -174,14 +182,30 @@ impl Handler {
         self.agent_mutation(agent, |id| self.agents.stop(id)).await
     }
 
-    async fn send_to_coordinator(&self, project: as_protocol::ProjectId, text: String) -> Outcome {
+    async fn send_to_coordinator(
+        &self,
+        project: as_protocol::ProjectId,
+        text: String,
+        permission_mode: Option<PermissionMode>,
+    ) -> Outcome {
+        let mode = permission_mode.map(mapping::permission_mode_in);
         self.with_project_id(project, |id| async move {
-            match self.coordinator.send(id, text).await {
+            match self.coordinator.send(id, text, mode).await {
                 Ok(()) => done(),
                 Err(err) => failure(err),
             }
         })
         .await
+    }
+
+    async fn set_permission_mode(
+        &self,
+        agent: as_protocol::AgentId,
+        mode: PermissionMode,
+    ) -> Outcome {
+        let domain_mode = mapping::permission_mode_in(mode);
+        self.agent_mutation(agent, |id| self.agents.set_permission_mode(id, domain_mode))
+            .await
     }
 
     async fn answer_permission(

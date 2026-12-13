@@ -6,7 +6,7 @@ use crate::ports::{
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use as_domain::{AgentId, AgentName, ProjectId, ProviderId, SessionId};
+use as_domain::{AgentId, AgentName, PermissionMode, ProjectId, ProviderId, SessionId};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -21,6 +21,8 @@ pub struct FakeSessionRecord {
     pub cancels: u32,
     /// `(request_id, option_id)` pairs from [`AgentSession::answer_permission`].
     pub answers: Vec<(as_domain::PermissionRequestId, String)>,
+    /// Modes passed to [`AgentSession::set_permission_mode`].
+    pub permission_modes: Vec<PermissionMode>,
     /// Whether [`AgentSession::close`] was called.
     pub closed: bool,
 }
@@ -31,6 +33,7 @@ pub struct FakeSession {
     sink: Arc<dyn EventSink>,
     record: Mutex<FakeSessionRecord>,
     fail_next_prompt: Mutex<bool>,
+    fail_next_set_permission_mode: Mutex<bool>,
 }
 
 impl FakeSession {
@@ -45,6 +48,11 @@ impl FakeSession {
     /// fallbacks (for example [`crate::CoordinatorService::send`]).
     pub fn fail_next_prompt(&self) {
         *lock(&self.fail_next_prompt) = true;
+    }
+
+    /// Makes the next [`AgentSession::set_permission_mode`] call fail with a provider error.
+    pub fn fail_next_set_permission_mode(&self) {
+        *lock(&self.fail_next_set_permission_mode) = true;
     }
 
     /// Emits [`as_domain::AgentEventKind::TurnFinished`] through the session sink.
@@ -104,6 +112,19 @@ impl AgentSession for FakeSession {
         lock(&self.record).closed = true;
         Ok(())
     }
+
+    async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
+        let mut fail = lock(&self.fail_next_set_permission_mode);
+        if *fail {
+            *fail = false;
+            return Err(AppError::Provider(
+                "fake session rejected permission mode change".to_owned(),
+            ));
+        }
+        drop(fail);
+        lock(&self.record).permission_modes.push(mode);
+        Ok(())
+    }
 }
 
 /// Connector that creates [`FakeSession`]s and keeps handles for tests.
@@ -150,6 +171,7 @@ impl AgentConnector for FakeConnector {
             sink,
             record: Mutex::new(FakeSessionRecord::default()),
             fail_next_prompt: Mutex::new(false),
+            fail_next_set_permission_mode: Mutex::new(false),
         });
         lock(&self.sessions).insert(spec.agent_id, Arc::clone(&session));
         Ok(session as Arc<dyn AgentSession>)

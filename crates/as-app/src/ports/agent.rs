@@ -150,4 +150,10 @@ pub trait AgentSession: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Provider`] or [`crate::AppError::Runtime`] on failure.
     async fn close(&self) -> AppResult<()>;
+
+    /// Switches the live session's permission mode (provider-side), so the agent asks or acts on its own.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Provider`] when the provider rejects the change.
+    async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()>;
 }

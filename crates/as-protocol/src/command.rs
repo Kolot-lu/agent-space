@@ -69,6 +69,13 @@ pub enum Command {
         /// Maximum number of events to return.
         limit: u32,
     },
+    /// Changes an agent's permission mode. Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    SetPermissionMode {
+        /// Agent whose mode to change.
+        agent: AgentId,
+        /// New permission handling mode.
+        mode: PermissionMode,
+    },
     /// Sends text to the project coordinator.
     /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
     SendToCoordinator {
@@ -76,6 +83,11 @@ pub enum Command {
         project: ProjectId,
         /// Message text.
         text: String,
+        /// Mode for the coordinator if this message starts it; ignored when it already exists
+        /// (use `SetPermissionMode` for that). Defaults to `manual`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        permission_mode: Option<PermissionMode>,
     },
     /// Lists tasks in a project. Returns [`CommandOutput::Tasks`](crate::CommandOutput::Tasks).
     ListTasks {

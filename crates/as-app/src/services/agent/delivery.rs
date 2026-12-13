@@ -1,13 +1,12 @@
 //! Event sink wiring: turn/permission/error/exit events from a live session into domain
 //! commands, mailbox delivery and permission auto-resolution.
 
-use super::permissions::resolve_permission;
+use super::permissions::{policy_auto_option, resolve_permission};
 use super::{load_agent, save_agent};
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use as_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, Answerer, PermissionMode, PermissionOptionKind,
-    PermissionRequest, PermissionRequestId,
+    Agent, AgentCommand, AgentEventKind, AgentId, Answerer, PermissionRequest, PermissionRequestId,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -139,41 +138,6 @@ impl AgentEventSink {
         }
         Ok(id)
     }
-}
-
-fn policy_auto_option(mode: PermissionMode, prompt: &PermissionPrompt) -> Option<String> {
-    let allow = first_allow_option(prompt)?;
-    match mode {
-        PermissionMode::Manual => None,
-        PermissionMode::Auto => Some(allow),
-        PermissionMode::AcceptEdits => {
-            if looks_like_edit(prompt) {
-                Some(allow)
-            } else {
-                None
-            }
-        }
-    }
-}
-
-fn first_allow_option(prompt: &PermissionPrompt) -> Option<String> {
-    prompt.options.iter().find_map(|option| {
-        matches!(
-            option.kind,
-            PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways
-        )
-        .then(|| option.id.clone())
-    })
-}
-
-const EDIT_MARKERS: [&str; 3] = ["edit", "write", "apply_patch"];
-
-fn looks_like_edit(prompt: &PermissionPrompt) -> bool {
-    let title = prompt.tool_title.to_ascii_lowercase();
-    let description = prompt.description.to_ascii_lowercase();
-    EDIT_MARKERS
-        .iter()
-        .any(|marker| title.contains(marker) || description.contains(marker))
 }
 
 async fn apply_command(deps: &Deps, id: AgentId, command: AgentCommand) -> AppResult<Agent> {

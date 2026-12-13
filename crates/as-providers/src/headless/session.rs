@@ -4,7 +4,7 @@ use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::headless::parse::{extract_session_id, parse_headless_ndjson};
 use crate::profile::ProviderProfile;
 use as_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
-use as_domain::{AgentEventKind, PermissionRequestId, SessionId, StopReason};
+use as_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId, StopReason};
 use std::process::Stdio as StdStdio;
 use std::sync::{Arc, Mutex as StdMutex};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -179,5 +179,11 @@ impl AgentSession for HeadlessSession {
 
     async fn close(&self) -> AppResult<()> {
         into_app_result(self.kill_child().await)
+    }
+
+    /// Headless does not pass permission-mode flags into the per-turn CLI, so a mid-session
+    /// change is a no-op here (app-level policy still uses the stored mode).
+    async fn set_permission_mode(&self, _mode: PermissionMode) -> AppResult<()> {
+        Ok(())
     }
 }

@@ -169,6 +169,11 @@ impl Agent {
     pub fn set_model(&mut self, model: ModelChoice) {
         self.model = model;
     }
+
+    /// Changes how this agent's permission requests are handled from now on.
+    pub fn set_permission_mode(&mut self, mode: PermissionMode) {
+        self.permission_mode = mode;
+    }
 }
 
 #[cfg(test)]
@@ -177,23 +182,37 @@ mod tests {
     use crate::{AgentName, ModelId, ProjectId, ProviderId, RoleName};
     use uuid::Uuid;
 
-    #[test]
-    fn apply_leaves_status_unchanged_on_error() {
+    fn sample_agent(mode: PermissionMode) -> Agent {
         let model = ModelChoice {
             provider: ProviderId::new("claude").unwrap(),
             model: ModelId::new("opus").unwrap(),
             reasoning_effort: None,
         };
-        let mut agent = Agent::new(
+        Agent::new(
             AgentId::from_uuid(Uuid::nil()),
             ProjectId::from_uuid(Uuid::nil()),
             AgentName::new("worker").unwrap(),
             RoleName::new("core").unwrap(),
             AgentKind::Worker,
             model,
-            PermissionMode::Manual,
-        );
+            mode,
+        )
+    }
+
+    #[test]
+    fn apply_leaves_status_unchanged_on_error() {
+        let mut agent = sample_agent(PermissionMode::Manual);
         assert!(agent.apply(AgentCommand::TurnStarted).is_err());
         assert_eq!(agent.status().name(), "created");
+    }
+
+    #[test]
+    fn set_permission_mode_updates_mode() {
+        let mut agent = sample_agent(PermissionMode::Manual);
+        assert_eq!(agent.permission_mode(), PermissionMode::Manual);
+        agent.set_permission_mode(PermissionMode::Auto);
+        assert_eq!(agent.permission_mode(), PermissionMode::Auto);
+        agent.set_permission_mode(PermissionMode::AcceptEdits);
+        assert_eq!(agent.permission_mode(), PermissionMode::AcceptEdits);
     }
 }

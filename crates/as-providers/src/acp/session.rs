@@ -1,12 +1,13 @@
 //! Live ACP session handle and its command loop.
 
 use super::map;
+use super::mode_config_value;
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
-    CancelNotification, ContentBlock, PromptRequest, TextContent,
+    CancelNotification, ContentBlock, PromptRequest, SetSessionConfigOptionRequest, TextContent,
 };
 use as_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
-use as_domain::{AgentEventKind, PermissionRequestId, SessionId};
+use as_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::process::Child;
@@ -26,6 +27,10 @@ pub(super) enum SessionCommand {
         option_id: String,
         reply: oneshot::Sender<AppResult<()>>,
     },
+    SetPermissionMode {
+        mode: PermissionMode,
+        reply: oneshot::Sender<AppResult<()>>,
+    },
     Close {
         reply: oneshot::Sender<AppResult<()>>,
     },
@@ -33,6 +38,7 @@ pub(super) enum SessionCommand {
 
 pub(super) struct AcpSession {
     pub(super) session_id: SessionId,
+    pub(super) provider_name: String,
     pub(super) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(super) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     pub(super) child: Arc<Mutex<Option<Child>>>,
@@ -102,11 +108,23 @@ impl AgentSession for AcpSession {
         pending.clear();
         Ok(())
     }
+
+    async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
+        // Providers without a mode mapping are a no-op: app-level policy still reads the stored mode.
+        if mode_config_value(&self.provider_name, mode).is_none() {
+            return Ok(());
+        }
+        self.call("set_permission_mode", |reply| {
+            SessionCommand::SetPermissionMode { mode, reply }
+        })
+        .await
+    }
 }
 
 pub(super) async fn session_command_loop(
     cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     acp_session_id: agent_client_protocol::v1::schema::SessionId,
+    provider_name: String,
     sink: Arc<dyn EventSink>,
     pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     cmd_rx: &mut mpsc::Receiver<SessionCommand>,
@@ -159,22 +177,12 @@ pub(super) async fn session_command_loop(
                         option_id,
                         reply,
                     } => {
-                        let sender = pending.lock().await.remove(&request);
-                        let result = match sender {
-                            Some(tx) => {
-                                if tx.send(option_id).is_err() {
-                                    Err(AppError::Provider(
-                                        "permission waiter dropped".to_owned(),
-                                    ))
-                                } else {
-                                    Ok(())
-                                }
-                            }
-                            None => Err(AppError::NotFound {
-                                entity: "permission_request",
-                                id: request.to_string(),
-                            }),
-                        };
+                        let result = deliver_permission_answer(&pending, request, option_id).await;
+                        let _ = reply.send(result);
+                    }
+                    SessionCommand::SetPermissionMode { mode, reply } => {
+                        let result =
+                            apply_live_mode(&cx, &acp_session_id, &provider_name, mode).await;
                         let _ = reply.send(result);
                     }
                     SessionCommand::Close { reply } => {
@@ -206,4 +214,44 @@ pub(super) async fn session_command_loop(
         }
     }
     Ok(())
+}
+
+async fn deliver_permission_answer(
+    pending: &Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>,
+    request: PermissionRequestId,
+    option_id: String,
+) -> AppResult<()> {
+    match pending.lock().await.remove(&request) {
+        Some(tx) => {
+            if tx.send(option_id).is_err() {
+                Err(AppError::Provider("permission waiter dropped".to_owned()))
+            } else {
+                Ok(())
+            }
+        }
+        None => Err(AppError::NotFound {
+            entity: "permission_request",
+            id: request.to_string(),
+        }),
+    }
+}
+
+async fn apply_live_mode(
+    cx: &agent_client_protocol::v1::ConnectionTo<Agent>,
+    session_id: &agent_client_protocol::v1::schema::SessionId,
+    provider_name: &str,
+    mode: PermissionMode,
+) -> AppResult<()> {
+    let Some(value) = mode_config_value(provider_name, mode) else {
+        return Ok(());
+    };
+    cx.send_request(SetSessionConfigOptionRequest::new(
+        session_id.clone(),
+        "mode",
+        value,
+    ))
+    .block_task()
+    .await
+    .map(|_| ())
+    .map_err(|err| AppError::Provider(err.to_string()))
 }

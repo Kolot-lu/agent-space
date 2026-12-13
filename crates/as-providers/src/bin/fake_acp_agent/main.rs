@@ -11,10 +11,12 @@ mod turn;
 use agent_client_protocol::v1::schema::{
     AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
     NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse, SessionId,
+    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
 use std::io::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Mutex;
@@ -39,10 +41,12 @@ async fn main() -> Result<()> {
         used_turns: Mutex::new(vec![false; turn_count]),
         cancelled: AtomicBool::new(false),
         mcp_bearer_token: Mutex::new(None),
+        config_options: Mutex::new(Vec::new()),
     });
     let state_new = Arc::clone(&state);
     let state_prompt = Arc::clone(&state);
     let state_cancel = Arc::clone(&state);
+    let state_config = Arc::clone(&state);
     Agent
         .v1()
         .name("fake-acp-agent")
@@ -60,6 +64,23 @@ async fn main() -> Result<()> {
                 *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
                 let session_id = SessionId::new(state_new.script.session_id.as_str());
                 responder.respond(NewSessionResponse::new(session_id))
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: SetSessionConfigOptionRequest, responder, _cx| {
+                let config_id = request.config_id.0.to_string();
+                let value = request
+                    .value
+                    .as_value_id()
+                    .map_or_default(|id| id.0.to_string());
+                state_config
+                    .config_options
+                    .lock()
+                    .await
+                    .push((config_id.clone(), value.clone()));
+                append_config_log(&config_id, &value);
+                responder.respond(SetSessionConfigOptionResponse::new(Vec::new()))
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -86,6 +107,26 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+/// When `FAKE_ACP_CONFIG_LOG` is set, appends one JSON line per `session/set_config_option`.
+fn append_config_log(config_id: &str, value: &str) {
+    let Some(path) = std::env::var_os("FAKE_ACP_CONFIG_LOG").map(PathBuf::from) else {
+        return;
+    };
+    let line = format!(
+        "{{\"configId\":{},\"value\":{}}}\n",
+        serde_json::to_string(config_id).unwrap_or_else(|_| "\"\"".into()),
+        serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into()),
+    );
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    else {
+        return;
+    };
+    let _ = file.write_all(line.as_bytes());
 }
 
 /// Pulls the `Authorization: Bearer <token>` header out of the first HTTP MCP server entry, if
