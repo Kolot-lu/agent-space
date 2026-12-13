@@ -16,7 +16,9 @@ pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use project::{Project, ProjectRepo};
-pub use settings::{ModelDefaults, ModelOption, ModelSettings, ProviderInfo, RoleModel};
+pub use settings::{
+    ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
+};
 pub use task::{ResumeStatus, Task, TaskSpec, TaskStatus};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,

@@ -4,13 +4,27 @@ use crate::dto::ModelChoice;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// Whether a known provider can be used yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderAvailability {
+    /// Installed support: can be checked, configured and launched.
+    Available,
+    /// Listed for users but not supported yet ("coming soon").
+    Planned,
+}
+
 /// A provider the daemon can start sessions with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderInfo {
     /// Provider id string.
     pub id: String,
+    /// Human-readable name for UI lists.
+    pub display_name: String,
     /// Whether sessions accept an MCP endpoint (required for the coordinator).
     pub supports_mcp: bool,
+    /// Whether this provider can be used yet.
+    pub availability: ProviderAvailability,
 }
 
 /// One selectable model of a provider.

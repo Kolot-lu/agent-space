@@ -18,9 +18,9 @@ pub use dto::{
     Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Answerer, DoctorReport, Message,
     MessageKind, ModelChoice, ModelDefaults, ModelOption, ModelSettings, PermissionMode,
     PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry,
-    PlanEntryStatus, Project, ProjectRepo, ProviderCheck, ProviderInfo, Recipient, ResumeStatus,
-    RoleModel, Sender, StopReason, Task, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus,
-    ToolCheck, ToolKind,
+    PlanEntryStatus, Project, ProjectRepo, ProviderAvailability, ProviderCheck, ProviderInfo,
+    Recipient, ResumeStatus, RoleModel, Sender, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
+    ToolCallStatus, ToolCheck, ToolKind,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

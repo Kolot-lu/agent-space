@@ -18,6 +18,7 @@ mod connector_catalog;
 mod error;
 mod headless;
 mod jsonl;
+mod known;
 mod profile;
 mod profiles;
 mod registry;

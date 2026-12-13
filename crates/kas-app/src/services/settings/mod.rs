@@ -6,7 +6,8 @@ pub use resolve::resolve_model;
 
 use crate::AppResult;
 use crate::error::AppError;
-use crate::ports::{AgentConnector, ModelOption, ProviderInfo, SettingsRepo};
+use crate::ports::{AgentConnector, ModelOption, ProviderAvailability, ProviderInfo, SettingsRepo};
+use crate::provider_not_supported_yet;
 use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -205,6 +206,9 @@ impl SettingsService {
         let info = find_provider(&providers, &choice.provider).ok_or_else(|| {
             AppError::Validation(format!("unknown provider `{}`", choice.provider))
         })?;
+        if info.availability == ProviderAvailability::Planned {
+            return Err(provider_not_supported_yet(&choice.provider));
+        }
         if require_mcp && !info.supports_mcp {
             return Err(AppError::Validation(format!(
                 "provider `{}` does not support MCP (required for coordinator)",

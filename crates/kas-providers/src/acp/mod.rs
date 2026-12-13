@@ -63,10 +63,14 @@ impl AgentConnector for AcpConnector {
         spec: LaunchSpec,
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<dyn AgentSession>> {
+        crate::connector_catalog::reject_if_planned(&spec.model.provider)?;
         into_app_result(start::start_session(&self.registry, spec, sink).await)
     }
 
     async fn check(&self, provider: &ProviderId) -> kas_app::ProviderHealth {
+        if let Some(health) = crate::connector_catalog::planned_check(provider) {
+            return health;
+        }
         self.registry.check_health(provider).await
     }
 

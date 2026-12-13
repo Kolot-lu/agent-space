@@ -2,10 +2,11 @@
 
 use super::session::{FakeSession, FakeSessionRecord};
 use crate::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, ModelOption, ProviderHealth, ProviderInfo,
+    AgentConnector, AgentSession, EventSink, LaunchSpec, ModelOption, ProviderAvailability,
+    ProviderHealth, ProviderInfo,
 };
 use crate::testing::util::lock;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{AgentId, ModelId, ProviderId, ReasoningEffort, SessionId};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,8 +19,8 @@ pub struct FakeConnector {
     sessions: Mutex<HashMap<AgentId, Arc<FakeSession>>>,
     /// Providers `supports_mcp` should deny (all others answer `true`); see [`Self::deny_mcp`].
     no_mcp: Mutex<HashSet<ProviderId>>,
-    /// Registered providers and whether they support MCP (overrides [`Self::deny_mcp`] when set).
-    providers: Mutex<BTreeMap<ProviderId, bool>>,
+    /// Registered providers (overrides [`Self::deny_mcp`] when set).
+    providers: Mutex<BTreeMap<ProviderId, ProviderInfo>>,
     /// Model catalogs keyed by provider.
     catalogs: Mutex<HashMap<ProviderId, Vec<ModelOption>>>,
 }
@@ -36,8 +37,8 @@ impl FakeConnector {
     pub fn deny_mcp(&self, provider: ProviderId) {
         {
             let mut providers = lock(&self.providers);
-            if let Some(supports) = providers.get_mut(&provider) {
-                *supports = false;
+            if let Some(info) = providers.get_mut(&provider) {
+                info.supports_mcp = false;
             }
         }
         lock(&self.no_mcp).insert(provider);
@@ -48,7 +49,36 @@ impl FakeConnector {
         if !supports_mcp {
             lock(&self.no_mcp).insert(id.clone());
         }
-        lock(&self.providers).insert(id, supports_mcp);
+        let mut providers = lock(&self.providers);
+        match providers.get_mut(&id) {
+            Some(info) => info.supports_mcp = supports_mcp,
+            None => {
+                providers.insert(id.clone(), listed_provider(id, supports_mcp));
+            }
+        }
+    }
+
+    /// Registers a full catalog row (display name and availability).
+    pub fn register_info(&self, info: ProviderInfo) {
+        if !info.supports_mcp {
+            lock(&self.no_mcp).insert(info.id.clone());
+        }
+        lock(&self.providers).insert(info.id.clone(), info);
+    }
+
+    /// Registers a planned (coming soon) provider for catalog and rejection tests.
+    ///
+    /// # Errors
+    /// [`AppError::Domain`] when `id` is not a valid provider id.
+    pub fn register_planned(&self, id: &str, display_name: &str) -> AppResult<()> {
+        let provider_id = ProviderId::new(id).map_err(AppError::Domain)?;
+        self.register_info(ProviderInfo {
+            id: provider_id,
+            display_name: display_name.to_owned(),
+            supports_mcp: false,
+            availability: ProviderAvailability::Planned,
+        });
+        Ok(())
     }
 
     /// Sets the model catalog for a registered provider (creates the provider with MCP if missing).
@@ -56,7 +86,7 @@ impl FakeConnector {
         let supports_mcp = !lock(&self.no_mcp).contains(&provider);
         lock(&self.providers)
             .entry(provider.clone())
-            .or_insert(supports_mcp);
+            .or_insert_with(|| listed_provider(provider.clone(), supports_mcp));
         lock(&self.catalogs).insert(provider, models);
     }
 
@@ -102,6 +132,11 @@ impl AgentConnector for FakeConnector {
         spec: LaunchSpec,
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<dyn AgentSession>> {
+        if let Some(info) = lock(&self.providers).get(&spec.model.provider)
+            && info.availability == ProviderAvailability::Planned
+        {
+            return Err(provider_not_supported_yet(&spec.model.provider));
+        }
         let n = self.next_session.fetch_add(1, Ordering::SeqCst) + 1;
         let id = SessionId::new(format!("fake-session-{n}"))
             .map_err(|err| AppError::Provider(err.to_string()))?;
@@ -117,6 +152,18 @@ impl AgentConnector for FakeConnector {
     }
 
     async fn check(&self, provider: &ProviderId) -> ProviderHealth {
+        if let Some(info) = lock(&self.providers).get(provider)
+            && info.availability == ProviderAvailability::Planned
+        {
+            return ProviderHealth {
+                provider: provider.clone(),
+                installed: false,
+                version: None,
+                logged_in: None,
+                problems: vec!["not supported yet".into()],
+                fix_hint: None,
+            };
+        }
         ProviderHealth {
             provider: provider.clone(),
             installed: true,
@@ -128,23 +175,22 @@ impl AgentConnector for FakeConnector {
     }
 
     fn supports_mcp(&self, provider: &ProviderId) -> bool {
-        if let Some(supports) = lock(&self.providers).get(provider) {
-            return *supports;
+        if let Some(info) = lock(&self.providers).get(provider) {
+            return info.supports_mcp;
         }
         !lock(&self.no_mcp).contains(provider)
     }
 
     fn providers(&self) -> Vec<ProviderInfo> {
-        lock(&self.providers)
-            .iter()
-            .map(|(id, supports_mcp)| ProviderInfo {
-                id: id.clone(),
-                supports_mcp: *supports_mcp,
-            })
-            .collect()
+        lock(&self.providers).values().cloned().collect()
     }
 
     fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        if let Some(info) = lock(&self.providers).get(provider)
+            && info.availability == ProviderAvailability::Planned
+        {
+            return Ok(Vec::new());
+        }
         if !lock(&self.providers).contains_key(provider) {
             return Err(AppError::NotFound {
                 entity: "provider",
@@ -155,5 +201,14 @@ impl AgentConnector for FakeConnector {
             .get(provider)
             .cloned()
             .unwrap_or_default())
+    }
+}
+
+fn listed_provider(id: ProviderId, supports_mcp: bool) -> ProviderInfo {
+    ProviderInfo {
+        display_name: id.as_str().to_owned(),
+        id,
+        supports_mcp,
+        availability: ProviderAvailability::Available,
     }
 }

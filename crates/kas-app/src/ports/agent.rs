@@ -62,13 +62,26 @@ pub struct PermissionPrompt {
     pub options: Vec<PermissionOption>,
 }
 
+/// Whether a known provider can be used yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderAvailability {
+    /// Installed support: can be checked, configured and launched.
+    Available,
+    /// Listed for users but not supported yet ("coming soon").
+    Planned,
+}
+
 /// A provider the daemon can start sessions with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderInfo {
     /// Provider id.
     pub id: ProviderId,
+    /// Human-readable name for UI lists.
+    pub display_name: String,
     /// Whether sessions accept an MCP endpoint (required for the coordinator).
     pub supports_mcp: bool,
+    /// Whether this provider can be used yet.
+    pub availability: ProviderAvailability,
 }
 
 /// One selectable model of a provider.
@@ -134,7 +147,7 @@ pub trait AgentConnector: Send + Sync {
         false
     }
 
-    /// Registered providers, sorted by id.
+    /// Known providers in catalog display order (planned ones included).
     fn providers(&self) -> Vec<ProviderInfo>;
 
     /// Model catalog of `provider` (discovered if cached, else the profile fallback).

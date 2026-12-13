@@ -4,7 +4,7 @@ use crate::doctor::{collect_report, format_report};
 use kas_app::testing::FakeConnector;
 use kas_app::{
     AgentConnector, AgentSession, AppResult, DoctorReport, EventSink, LaunchSpec, ModelOption,
-    ProviderHealth, ProviderInfo, ToolHealth,
+    ProviderAvailability, ProviderHealth, ProviderInfo, ToolHealth,
 };
 use kas_domain::ProviderId;
 use std::collections::HashMap;
@@ -20,8 +20,8 @@ impl ScriptedConnector {
         let inner = FakeConnector::new();
         let mut health = HashMap::new();
         for (info, snapshot) in entries {
-            inner.register_provider(info.id.clone(), info.supports_mcp);
-            health.insert(info.id, snapshot);
+            inner.register_info(info.clone());
+            health.insert(info.id.clone(), snapshot);
         }
         Self { inner, health }
     }
@@ -77,9 +77,19 @@ fn snapshot(provider: &str, installed: bool) -> ProviderHealth {
 }
 
 fn listed(provider: &str, supports_mcp: bool) -> ProviderInfo {
+    listed_with(provider, supports_mcp, ProviderAvailability::Available)
+}
+
+fn listed_with(
+    provider: &str,
+    supports_mcp: bool,
+    availability: ProviderAvailability,
+) -> ProviderInfo {
     ProviderInfo {
         id: id(provider),
+        display_name: provider.to_owned(),
         supports_mcp,
+        availability,
     }
 }
 
@@ -108,6 +118,24 @@ async fn collect_report_all_healthy_is_ok() {
     let supports = |provider: &ProviderId| connector.supports_mcp(provider);
     let (_lines, ok) = format_report(&report, supports);
     assert!(ok, "all MCP providers healthy and git present");
+}
+
+#[tokio::test]
+async fn collect_report_skips_planned_providers() {
+    let connector = ScriptedConnector::new(vec![
+        (listed("claude", true), snapshot("claude", true)),
+        (
+            listed_with("codex", false, ProviderAvailability::Planned),
+            snapshot("codex", false),
+        ),
+    ]);
+    let report = collect_report(&connector).await;
+    let ids: Vec<_> = report
+        .providers
+        .iter()
+        .map(|item| item.provider.as_str().to_owned())
+        .collect();
+    assert_eq!(ids, ["claude"]);
 }
 
 #[tokio::test]

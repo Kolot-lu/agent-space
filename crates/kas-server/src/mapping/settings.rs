@@ -1,8 +1,14 @@
 //! Model settings and provider catalog mapping.
 
-use kas_app::{ModelOption as AppModelOption, ProviderInfo as AppProviderInfo};
+use kas_app::{
+    ModelOption as AppModelOption, ProviderAvailability as AppProviderAvailability,
+    ProviderInfo as AppProviderInfo,
+};
 use kas_domain::{self as domain, RoleName};
-use kas_protocol::{ApiError, ModelDefaults, ModelOption, ModelSettings, ProviderInfo, RoleModel};
+use kas_protocol::{
+    ApiError, ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo,
+    RoleModel,
+};
 
 use super::agent::{model_choice, model_choice_in};
 use super::error::api_error;
@@ -13,7 +19,16 @@ use kas_app::AppError;
 pub(crate) fn provider_info(info: &AppProviderInfo) -> ProviderInfo {
     ProviderInfo {
         id: info.id.as_str().to_owned(),
+        display_name: info.display_name.clone(),
         supports_mcp: info.supports_mcp,
+        availability: provider_availability(info.availability),
+    }
+}
+
+fn provider_availability(availability: AppProviderAvailability) -> ProviderAvailability {
+    match availability {
+        AppProviderAvailability::Available => ProviderAvailability::Available,
+        AppProviderAvailability::Planned => ProviderAvailability::Planned,
     }
 }
 

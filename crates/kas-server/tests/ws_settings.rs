@@ -3,9 +3,11 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 pub(crate) use kas_app::testing::{FakeConnector, write_bare_git_dir};
+pub(crate) use kas_app::{ProviderAvailability, ProviderInfo};
+pub(crate) use kas_domain::ProviderId;
 pub(crate) use kas_protocol::{
     AgentKind, Command, CommandOutput, ErrorCode, ModelChoice, ModelDefaults, ModelSettings,
-    NewAgent, Outcome, PermissionMode, RequestId,
+    NewAgent, Outcome, PermissionMode, ProviderAvailability as WireAvailability, RequestId,
 };
 pub(crate) use kas_server::testing::{
     WsStream, connect_welcomed, expect_project_response, expect_success, send_request, serve_ui,
@@ -47,6 +49,22 @@ pub(crate) fn catalog_connector() -> Arc<FakeConnector> {
     connector
         .allow_model("no-mcp", "plain", &[], false)
         .expect("no-mcp");
+    for (id, display_name, supports_mcp) in [
+        ("claude", "Claude Code", true),
+        ("cursor", "Cursor Agent", true),
+        ("fake", "Fake agent (testing)", true),
+        ("no-mcp", "no-mcp", false),
+    ] {
+        connector.register_info(ProviderInfo {
+            id: ProviderId::new(id).expect("id"),
+            display_name: display_name.into(),
+            supports_mcp,
+            availability: ProviderAvailability::Available,
+        });
+    }
+    connector
+        .register_planned("codex", "Codex CLI")
+        .expect("codex");
     connector
 }
 

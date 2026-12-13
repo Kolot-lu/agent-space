@@ -34,6 +34,7 @@ export * from "./PlanEntryStatus";
 export * from "./Project";
 export * from "./ProjectId";
 export * from "./ProjectRepo";
+export * from "./ProviderAvailability";
 export * from "./ProviderCheck";
 export * from "./ProviderInfo";
 export * from "./Recipient";

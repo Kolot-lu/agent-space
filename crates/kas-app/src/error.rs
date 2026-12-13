@@ -1,6 +1,6 @@
 //! Application-layer errors shared by ports and use cases.
 
-use kas_domain::DomainError;
+use kas_domain::{DomainError, ProviderId};
 
 /// Errors returned by application ports and services.
 #[derive(Debug, thiserror::Error)]
@@ -43,3 +43,9 @@ pub enum AppError {
 
 /// Result alias for application ports and services.
 pub type AppResult<T> = Result<T, AppError>;
+
+/// Validation error when a catalog provider is listed but cannot be used yet.
+#[must_use]
+pub fn provider_not_supported_yet(id: &ProviderId) -> AppError {
+    AppError::Validation(format!("Provider `{id}` is not supported yet"))
+}

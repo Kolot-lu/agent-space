@@ -1,8 +1,12 @@
 //! Shared [`AgentConnector`] catalog helpers over [`ProviderRegistry`].
 
+use crate::known::{self, FAKE_PROVIDER, KNOWN_PROVIDERS};
 use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
-use kas_app::{AppError, AppResult, ModelOption, ProviderInfo};
+use kas_app::{
+    AppError, AppResult, ModelOption, ProviderAvailability, ProviderHealth, ProviderInfo,
+    provider_not_supported_yet,
+};
 use kas_domain::ProviderId;
 
 /// Shared `supports_mcp` / `providers` / `models` for registry-backed connectors.
@@ -34,20 +38,49 @@ pub(crate) fn supports_mcp(registry: &ProviderRegistry, provider: &ProviderId) -
         .is_ok_and(ProviderProfile::supports_mcp)
 }
 
-/// Registered providers from `registry`, sorted by id.
+/// Rejects a planned catalog provider before spawn.
+///
+/// # Errors
+/// [`AppError::Validation`] when `provider` is listed as coming soon.
+pub(crate) fn reject_if_planned(provider: &ProviderId) -> AppResult<()> {
+    if known::is_planned(provider) {
+        Err(provider_not_supported_yet(provider))
+    } else {
+        Ok(())
+    }
+}
+
+/// Health for a planned provider, if `provider` is in the catalog as coming soon.
+#[must_use]
+pub(crate) fn planned_check(provider: &ProviderId) -> Option<ProviderHealth> {
+    known::is_planned(provider).then(|| known::planned_health(provider))
+}
+
+/// Known catalog in display order; `fake` is last when registered.
 #[must_use]
 pub(crate) fn provider_infos(registry: &ProviderRegistry) -> Vec<ProviderInfo> {
-    registry
-        .list_provider_ids()
-        .into_iter()
-        .filter_map(|id| {
-            let profile = registry.get(&id).ok()?;
-            Some(ProviderInfo {
-                id,
-                supports_mcp: profile.supports_mcp(),
-            })
+    let mut infos: Vec<ProviderInfo> = KNOWN_PROVIDERS
+        .iter()
+        .filter_map(|known| {
+            let supports_mcp = match known.availability {
+                ProviderAvailability::Planned => false,
+                ProviderAvailability::Available => registry
+                    .get(&ProviderId::new(known.id).ok()?)
+                    .is_ok_and(ProviderProfile::supports_mcp),
+            };
+            known::info(known, supports_mcp)
         })
-        .collect()
+        .collect();
+    if let Some(fake) = fake_info(registry) {
+        infos.push(fake);
+    }
+    infos
+}
+
+fn fake_info(registry: &ProviderRegistry) -> Option<ProviderInfo> {
+    let id = ProviderId::new(FAKE_PROVIDER.id).ok()?;
+    let profile = registry.get(&id).ok()?;
+    known::info(&FAKE_PROVIDER, profile.supports_mcp())
 }
 
 /// Maps a registry model catalog onto port [`ModelOption`]s.
@@ -58,6 +91,9 @@ pub(crate) fn model_options(
     registry: &ProviderRegistry,
     provider: &ProviderId,
 ) -> AppResult<Vec<ModelOption>> {
+    if known::is_planned(provider) {
+        return Ok(Vec::new());
+    }
     let catalog = registry
         .list_models(provider)
         .map_err(|_| AppError::NotFound {
@@ -79,9 +115,11 @@ mod tests {
     use super::*;
     use crate::AcpConnector;
     use crate::catalog::{ModelCatalog, ModelCatalogEntry};
-    use kas_app::AgentConnector;
-    use kas_domain::ModelId;
+    use kas_app::{AgentConnector, LaunchSpec};
+    use kas_domain::{AgentId, ModelChoice, ModelId, PermissionMode};
     use std::path::PathBuf;
+    use std::sync::Arc;
+    use uuid::Uuid;
 
     fn connector_with_builtins_and_fake() -> AcpConnector {
         let mut registry = ProviderRegistry::with_builtins().expect("builtins");
@@ -91,12 +129,31 @@ mod tests {
     }
 
     #[test]
-    fn providers_lists_claude_cursor_fake_sorted_with_mcp() {
+    fn providers_lists_known_catalog_with_fake_last() {
         let connector = connector_with_builtins_and_fake();
         let providers = connector.providers();
-        let ids: Vec<&str> = providers.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["claude", "cursor", "fake"]);
-        assert!(providers.iter().all(|p| p.supports_mcp));
+        assert_eq!(providers.len(), KNOWN_PROVIDERS.len() + 1);
+        for (info, known) in providers.iter().zip(KNOWN_PROVIDERS.iter()) {
+            assert_eq!(info.id.as_str(), known.id);
+            assert_eq!(info.display_name, known.display_name);
+            assert_eq!(info.availability, known.availability);
+            let expect_mcp = matches!(known.availability, ProviderAvailability::Available);
+            assert_eq!(info.supports_mcp, expect_mcp);
+        }
+        let fake = providers.last().expect("fake");
+        assert_eq!(fake.id.as_str(), FAKE_PROVIDER.id);
+        assert_eq!(fake.display_name, FAKE_PROVIDER.display_name);
+        assert_eq!(fake.availability, FAKE_PROVIDER.availability);
+        assert!(fake.supports_mcp);
+    }
+
+    #[test]
+    fn providers_omit_fake_when_unregistered() {
+        let registry = ProviderRegistry::with_builtins().expect("builtins");
+        let infos = provider_infos(&registry);
+        let ids: Vec<&str> = infos.iter().map(|p| p.id.as_str()).collect();
+        assert!(!ids.contains(&"fake"));
+        assert_eq!(ids.last().copied(), Some("copilot"));
     }
 
     #[test]
@@ -129,5 +186,64 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn models_planned_provider_is_empty() {
+        let connector = connector_with_builtins_and_fake();
+        let planned = ProviderId::new("codex").expect("id");
+        let models = connector.models(&planned).expect("planned");
+        assert_eq!(models, []);
+    }
+
+    #[tokio::test]
+    async fn check_planned_provider_reports_unsupported() {
+        let connector = connector_with_builtins_and_fake();
+        let planned = ProviderId::new("codex").expect("id");
+        let health = connector.check(&planned).await;
+        assert!(!health.installed);
+        assert!(
+            health
+                .problems
+                .iter()
+                .any(|problem| problem.contains("not supported yet"))
+        );
+    }
+
+    #[tokio::test]
+    async fn start_planned_provider_is_rejected() {
+        let connector = connector_with_builtins_and_fake();
+        let spec = LaunchSpec {
+            agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
+            model: ModelChoice {
+                provider: ProviderId::new("codex").expect("id"),
+                model: ModelId::new("gpt-5").expect("model"),
+                reasoning_effort: None,
+            },
+            permission_mode: PermissionMode::Manual,
+            cwd: PathBuf::from("."),
+            resume_session: None,
+            mcp: None,
+        };
+        let Err(err) = connector.start(spec, Arc::new(NoopSink)).await else {
+            panic!("planned provider must not start");
+        };
+        assert!(
+            matches!(err, AppError::Validation(msg) if msg.contains("Provider `codex` is not supported yet"))
+        );
+    }
+
+    struct NoopSink;
+
+    #[async_trait::async_trait]
+    impl kas_app::EventSink for NoopSink {
+        async fn emit(&self, _kind: kas_domain::AgentEventKind) {}
+
+        async fn request_permission(
+            &self,
+            _prompt: kas_app::PermissionPrompt,
+        ) -> kas_domain::PermissionRequestId {
+            kas_domain::PermissionRequestId::from_uuid(Uuid::from_u128(1))
+        }
     }
 }

@@ -96,3 +96,48 @@ async fn valid_global_defaults_persist() {
     let stored = repo.load().await.expect("load");
     assert_eq!(stored.global, Some(defaults));
 }
+
+#[tokio::test]
+async fn rejects_planned_provider_without_persisting() {
+    let repo = Arc::new(FakeSettingsRepo::new());
+    let connector = catalog_connector();
+    connector
+        .register_planned("codex", "Codex CLI")
+        .expect("planned");
+    let service = SettingsService::load(
+        Arc::clone(&repo) as Arc<dyn SettingsRepo>,
+        connector as Arc<dyn kas_app::AgentConnector>,
+        sample_global(),
+    )
+    .await
+    .expect("load");
+    let err = service
+        .set_global_defaults(ModelDefaults {
+            coordinator: choice("codex", "gpt-5"),
+            worker: choice("claude", "sonnet"),
+        })
+        .await;
+    assert!(
+        matches!(err, Err(AppError::Validation(msg)) if msg.contains("Provider `codex` is not supported yet"))
+    );
+    assert_eq!(service.global_defaults(), sample_global());
+    assert!(repo.load().await.expect("load").global.is_none());
+}
+
+#[tokio::test]
+async fn load_keeps_stored_planned_provider() {
+    let repo = Arc::new(FakeSettingsRepo::new());
+    let stored = ModelDefaults {
+        coordinator: choice("codex", "gpt-5"),
+        worker: choice("claude", "sonnet"),
+    };
+    repo.save_global(&stored).await.expect("save");
+    let service = SettingsService::load(
+        repo,
+        catalog_connector() as Arc<dyn kas_app::AgentConnector>,
+        sample_global(),
+    )
+    .await
+    .expect("load");
+    assert_eq!(service.global_defaults(), stored);
+}

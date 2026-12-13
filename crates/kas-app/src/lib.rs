@@ -14,13 +14,14 @@ pub mod services;
 pub mod testing;
 
 pub use deps::Deps;
-pub use error::{AppError, AppResult};
+pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AgentConnector, AgentRepo, AgentSession, Clock, DoctorReport, EventLog, EventSink, IdGen,
     LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo, ModelOption,
-    NoopDeliverer, PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput, ProviderHealth,
-    ProviderInfo, SettingsRepo, StoredSettings, TaskRepo, ToolHealth, Workspace,
+    NoopDeliverer, PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput,
+    ProviderAvailability, ProviderHealth, ProviderInfo, SettingsRepo, StoredSettings, TaskRepo,
+    ToolHealth, Workspace,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{

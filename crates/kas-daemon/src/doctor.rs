@@ -1,7 +1,7 @@
 //! Minimal CLI health checks (providers + git). Lives here until a shared `DoctorService` exists.
 
 use crate::compose::doctor_connector;
-use kas_app::{AgentConnector, DoctorReport, ProviderHealth, ToolHealth};
+use kas_app::{AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, ToolHealth};
 use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::process::Command;
@@ -19,6 +19,9 @@ pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorRe
 pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorReport {
     let mut providers = Vec::new();
     for info in connector.providers() {
+        if info.availability != ProviderAvailability::Available {
+            continue;
+        }
         providers.push(connector.check(&info.id).await);
     }
 

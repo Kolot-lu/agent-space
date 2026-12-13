@@ -1,8 +1,8 @@
 //! Spawn, restart, send-input, pause/resume/stop and crash recovery.
 
 use super::AgentService;
-use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput};
-use crate::{AppError, AppResult};
+use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
+use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{
     Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, ModelChoice,
     PermissionMode, ProjectId, RoleName,
@@ -25,6 +25,16 @@ impl AgentService {
         model: ModelChoice,
         permission_mode: PermissionMode,
     ) -> AppResult<Agent> {
+        if let Some(info) = self
+            .deps
+            .connector
+            .providers()
+            .iter()
+            .find(|info| info.id == model.provider)
+            && info.availability == ProviderAvailability::Planned
+        {
+            return Err(provider_not_supported_yet(&model.provider));
+        }
         let project_entity = self.load_project(project).await?;
         let repo = project_entity
             .repos()

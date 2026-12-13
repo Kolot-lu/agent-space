@@ -37,10 +37,14 @@ impl AgentConnector for HeadlessConnector {
         spec: LaunchSpec,
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<dyn AgentSession>> {
+        crate::connector_catalog::reject_if_planned(&spec.model.provider)?;
         self.start_inner(spec, sink).map_err(AppError::from)
     }
 
     async fn check(&self, provider: &kas_domain::ProviderId) -> kas_app::ProviderHealth {
+        if let Some(health) = crate::connector_catalog::planned_check(provider) {
+            return health;
+        }
         self.registry.check_health(provider).await
     }
 
@@ -90,6 +94,7 @@ impl AgentConnector for RoutingConnector {
         spec: LaunchSpec,
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<dyn AgentSession>> {
+        crate::connector_catalog::reject_if_planned(&spec.model.provider)?;
         let profile = self
             .registry
             .get(&spec.model.provider)
