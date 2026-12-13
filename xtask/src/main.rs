@@ -7,6 +7,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod args;
+mod dev;
 mod gen_ts;
 mod run;
 mod steps;
@@ -28,7 +29,7 @@ fn main() -> ExitCode {
         }
     };
     match execute(command) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("error: {error}");
             ExitCode::FAILURE
@@ -36,17 +37,25 @@ fn main() -> ExitCode {
     }
 }
 
-fn execute(command: XtaskCommand) -> Result<(), Error> {
+fn execute(command: XtaskCommand) -> Result<ExitCode, Error> {
     match command {
-        XtaskCommand::Ci { jobs } => run_ci(jobs),
-        XtaskCommand::Fmt => run_fmt(),
+        XtaskCommand::Ci { jobs } => {
+            run_ci(jobs)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        XtaskCommand::Fmt => {
+            run_fmt()?;
+            Ok(ExitCode::SUCCESS)
+        }
         XtaskCommand::GenTs { check } => {
             if check {
-                gen_ts::check()
+                gen_ts::check()?;
             } else {
-                gen_ts::generate()
+                gen_ts::generate()?;
             }
+            Ok(ExitCode::SUCCESS)
         }
+        XtaskCommand::Run { release } => dev::run_app(release),
     }
 }
 

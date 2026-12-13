@@ -6,7 +6,7 @@ use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Runs provider `check` for `fake` (and `claude` when registered) plus a `git` PATH probe.
+/// Runs `check` for every registered provider plus a `git` PATH probe.
 ///
 /// # Errors
 /// Returns an error when the connector cannot be built.
@@ -18,12 +18,8 @@ pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorRe
 /// Collects structured provider/tool health using an already-built connector.
 pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorReport {
     let mut providers = Vec::new();
-
-    if let Ok(fake_id) = ProviderId::new("fake") {
-        providers.push(connector.check(&fake_id).await);
-    }
-    if let Ok(claude_id) = ProviderId::new("claude") {
-        providers.push(connector.check(&claude_id).await);
+    for info in connector.providers() {
+        providers.push(connector.check(&info.id).await);
     }
 
     let tools = vec![match check_git() {
@@ -44,21 +40,26 @@ pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorRepo
     DoctorReport { providers, tools }
 }
 
-/// Formats a report into CLI lines and an overall success flag (fake + git must be healthy;
-/// claude problems are informational only).
+/// Formats a report into CLI lines and an overall success flag.
+///
+/// Overall OK when `git` is installed **and** at least one provider that `supports_mcp`
+/// reports as healthy (installed, no problems). Other provider failures are informational.
 #[must_use]
-pub fn format_report(report: &DoctorReport) -> (Vec<String>, bool) {
+pub fn format_report(
+    report: &DoctorReport,
+    supports_mcp: impl Fn(&ProviderId) -> bool,
+) -> (Vec<String>, bool) {
     let mut lines = Vec::new();
-    let mut ok = true;
+    let mut mcp_healthy = false;
 
     for health in &report.providers {
         lines.push(format_health(health));
-        if health.provider.as_str() == "fake" && (!health.installed || !health.problems.is_empty())
-        {
-            ok = false;
+        if supports_mcp(&health.provider) && is_provider_healthy(health) {
+            mcp_healthy = true;
         }
     }
 
+    let mut git_ok = false;
     for tool in &report.tools {
         if tool.installed {
             let version = tool.version.as_deref().unwrap_or("unknown");
@@ -66,17 +67,31 @@ pub fn format_report(report: &DoctorReport) -> (Vec<String>, bool) {
         } else {
             let hint = tool.fix_hint.as_deref().unwrap_or("not available");
             lines.push(format!("{}: FAIL ({hint})", tool.name));
-            if tool.name == "git" {
-                ok = false;
-            }
+        }
+        if tool.name == "git" {
+            git_ok = tool.installed;
         }
     }
 
-    (lines, ok)
+    (lines, git_ok && mcp_healthy)
+}
+
+/// CLI: formatted lines plus overall success, using the same connector for MCP capability.
+///
+/// # Errors
+/// Returns an error when the connector cannot be built.
+pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
+    let connector = doctor_connector(fake_binary)?;
+    let report = collect_report(&connector).await;
+    Ok(format_report(&report, |id| connector.supports_mcp(id)))
+}
+
+fn is_provider_healthy(health: &ProviderHealth) -> bool {
+    health.installed && health.problems.is_empty()
 }
 
 fn format_health(health: &ProviderHealth) -> String {
-    let status = if health.installed && health.problems.is_empty() {
+    let status = if is_provider_healthy(health) {
         "ok"
     } else {
         "FAIL"

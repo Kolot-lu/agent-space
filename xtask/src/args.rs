@@ -18,6 +18,11 @@ pub(crate) enum XtaskCommand {
         /// When true, compare against checked-in files instead of writing them.
         check: bool,
     },
+    /// Build daemon binaries and start the nsh app.
+    Run {
+        /// Build and run with Cargo's release profile.
+        release: bool,
+    },
 }
 
 /// Parse CLI arguments after the binary name.
@@ -35,6 +40,7 @@ pub(crate) fn parse_args(args: &[String]) -> Result<XtaskCommand, String> {
             }
         }
         "gen-ts" => parse_gen_ts_args(&args[1..]),
+        "run" => parse_run_args(&args[1..]),
         "help" | "-h" | "--help" => Err(usage().to_owned()),
         other => Err(format!("unknown subcommand `{other}`\n{}", usage())),
     }
@@ -74,6 +80,18 @@ fn parse_gen_ts_args(args: &[String]) -> Result<XtaskCommand, String> {
     Ok(XtaskCommand::GenTs { check })
 }
 
+fn parse_run_args(args: &[String]) -> Result<XtaskCommand, String> {
+    let mut release = false;
+    for arg in args {
+        match arg.as_str() {
+            "--release" => release = true,
+            "-h" | "--help" => return Err(usage().to_owned()),
+            other => return Err(format!("unknown run argument `{other}`")),
+        }
+    }
+    Ok(XtaskCommand::Run { release })
+}
+
 /// Resolve the default `--jobs` value from the environment or [`DEFAULT_JOBS`].
 pub(crate) fn default_jobs() -> u32 {
     jobs_from_env_value(std::env::var("CARGO_BUILD_JOBS").ok().as_deref())
@@ -88,7 +106,7 @@ fn jobs_from_env_value(value: Option<&str>) -> u32 {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check]>"
+    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release]>"
 }
 
 #[cfg(test)]
@@ -138,6 +156,29 @@ mod tests {
     #[test]
     fn parse_rejects_unknown() {
         assert!(parse_args(&["wat".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn parse_run() {
+        assert_eq!(
+            parse_args(&["run".to_owned()]).expect("run"),
+            XtaskCommand::Run { release: false }
+        );
+        assert_eq!(
+            parse_args(&["run".to_owned(), "--release".to_owned()]).expect("run --release"),
+            XtaskCommand::Run { release: true }
+        );
+    }
+
+    #[test]
+    fn parse_run_help_prints_usage() {
+        let err = parse_args(&["run".to_owned(), "--help".to_owned()]).expect_err("run --help");
+        assert!(err.contains("run [--release]"), "{err}");
+    }
+
+    #[test]
+    fn parse_run_rejects_unknown_flag() {
+        assert!(parse_args(&["run".to_owned(), "--jobs".to_owned()]).is_err());
     }
 
     #[test]

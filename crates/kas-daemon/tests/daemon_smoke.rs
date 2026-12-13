@@ -93,7 +93,7 @@ async fn doctor_fake_ok() {
     let report = kas_daemon::run_doctor(Some(common::fake_binary()))
         .await
         .expect("doctor");
-    let (lines, ok) = kas_daemon::format_report(&report);
+    let (lines, ok) = kas_daemon::format_report(&report, |_| true);
     assert!(
         lines
             .iter()

@@ -5,7 +5,7 @@
 use clap::{Parser, Subcommand};
 use kas_daemon::{
     ComposeOptions, Config, compose, default_bind_addr, default_data_dir, init_tracing,
-    migrate_legacy_data_dir, run_doctor,
+    migrate_legacy_data_dir, run_doctor_cli,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -102,8 +102,7 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
 }
 
 async fn doctor() -> anyhow::Result<ExitCode> {
-    let report = run_doctor(None).await?;
-    let (lines, ok) = kas_daemon::format_report(&report);
+    let (lines, ok) = run_doctor_cli(None).await?;
     for line in &lines {
         println!("{line}");
     }

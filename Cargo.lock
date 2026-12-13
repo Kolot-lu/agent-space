@@ -1146,6 +1146,7 @@ name = "kas-daemon"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "clap",
  "directories",

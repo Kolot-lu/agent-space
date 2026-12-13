@@ -36,6 +36,11 @@ pub(crate) enum Error {
         /// Human-readable failure details.
         message: String,
     },
+    /// The host OS has no nsh `--target` mapping.
+    UnsupportedOs {
+        /// `std::env::consts::OS` value.
+        os: String,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -47,6 +52,10 @@ impl std::fmt::Display for Error {
             Self::Failed { step, status } => write!(f, "step `{step}` failed with {status}"),
             Self::Io { step, source } => write!(f, "step `{step}` could not start: {source}"),
             Self::InProcess { step, message } => write!(f, "step `{step}` failed: {message}"),
+            Self::UnsupportedOs { os } => write!(
+                f,
+                "unsupported host OS `{os}`; nsh --target is macos, linux, or windows"
+            ),
         }
     }
 }
@@ -55,7 +64,10 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
-            Self::MissingTool { .. } | Self::Failed { .. } | Self::InProcess { .. } => None,
+            Self::MissingTool { .. }
+            | Self::Failed { .. }
+            | Self::InProcess { .. }
+            | Self::UnsupportedOs { .. } => None,
         }
     }
 }
@@ -67,6 +79,7 @@ pub(crate) fn install_hint(tool: &str) -> String {
         "cargo-deny" => "cargo binstall cargo-deny".to_owned(),
         "jscpd" => "npm i -g jscpd".to_owned(),
         "cargo-nextest" => "cargo binstall cargo-nextest".to_owned(),
+        "nsh" => "install from https://nsh.dev and ensure `nsh` is on PATH".to_owned(),
         other => format!("install `{other}` and ensure it is on PATH"),
     }
 }
@@ -106,25 +119,9 @@ pub(crate) fn tool_is_available(tool: &str) -> bool {
 }
 
 /// Run `command`, inherit stdio, and return wall-clock duration on success.
-pub(crate) fn run_command(step: &str, mut command: Command) -> Result<Duration, Error> {
-    let program = command.get_program().to_owned();
+pub(crate) fn run_command(step: &str, command: Command) -> Result<Duration, Error> {
     let started = Instant::now();
-    let status = match command.status() {
-        Ok(status) => status,
-        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-            let tool = program.to_string_lossy().into_owned();
-            return Err(Error::MissingTool {
-                tool: tool.clone(),
-                install: install_hint(&tool),
-            });
-        }
-        Err(source) => {
-            return Err(Error::Io {
-                step: step.to_owned(),
-                source,
-            });
-        }
-    };
+    let status = run_command_status(step, command)?;
     if status.success() {
         Ok(started.elapsed())
     } else {
@@ -132,6 +129,27 @@ pub(crate) fn run_command(step: &str, mut command: Command) -> Result<Duration, 
             step: step.to_owned(),
             status,
         })
+    }
+}
+
+/// Run `command`, inherit stdio, and return the process status (including non-zero exits).
+///
+/// Missing binaries and spawn failures are still errors; a finished process is `Ok`.
+pub(crate) fn run_command_status(step: &str, mut command: Command) -> Result<ExitStatus, Error> {
+    let program = command.get_program().to_owned();
+    match command.status() {
+        Ok(status) => Ok(status),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            let tool = program.to_string_lossy().into_owned();
+            Err(Error::MissingTool {
+                tool: tool.clone(),
+                install: install_hint(&tool),
+            })
+        }
+        Err(source) => Err(Error::Io {
+            step: step.to_owned(),
+            source,
+        }),
     }
 }
 

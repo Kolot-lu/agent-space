@@ -65,6 +65,19 @@ cargo xtask ci
 Clippy, tests, documentation, unused and banned dependencies, and duplicate
 code detection.
 
+## Development
+
+Requires Rust, [nsh](https://nsh.dev), and at least one provider CLI (Claude
+Code or Cursor) logged in. From the repo root:
+
+```bash
+cargo xtask run
+```
+
+Builds `kas` and `fake-acp-agent`, then starts the desktop app (`--release` for
+a release build). App data: macOS `~/Library/Application Support/lu.kolot.kas`,
+Linux `~/.local/share/kas`, Windows `%APPDATA%\kolot\kas\data`.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, workflow, and
@@ -78,7 +91,8 @@ a public issue for security problems.
 ## License
 
 Copyright 2026 Anton Kolot. Licensed under the
-[Apache License 2.0](LICENSE); see also [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE); see also [NOTICE](NOTICE). Third-party
+components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The name "Kolot Agent Space" and the logo are not covered by the license. Forks
 are welcome under a different name and logo; see [TRADEMARKS.md](TRADEMARKS.md).

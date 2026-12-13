@@ -1,0 +1,162 @@
+//! Doctor unit tests (scripted health on [`kas_app::testing::FakeConnector`]).
+
+use crate::doctor::{collect_report, format_report};
+use kas_app::testing::FakeConnector;
+use kas_app::{
+    AgentConnector, AgentSession, AppResult, DoctorReport, EventSink, LaunchSpec, ModelOption,
+    ProviderHealth, ProviderInfo, ToolHealth,
+};
+use kas_domain::ProviderId;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+struct ScriptedConnector {
+    inner: FakeConnector,
+    health: HashMap<ProviderId, ProviderHealth>,
+}
+
+impl ScriptedConnector {
+    fn new(entries: Vec<(ProviderInfo, ProviderHealth)>) -> Self {
+        let inner = FakeConnector::new();
+        let mut health = HashMap::new();
+        for (info, snapshot) in entries {
+            inner.register_provider(info.id.clone(), info.supports_mcp);
+            health.insert(info.id, snapshot);
+        }
+        Self { inner, health }
+    }
+}
+
+#[async_trait::async_trait]
+impl AgentConnector for ScriptedConnector {
+    async fn start(
+        &self,
+        spec: LaunchSpec,
+        sink: Arc<dyn EventSink>,
+    ) -> AppResult<Arc<dyn AgentSession>> {
+        self.inner.start(spec, sink).await
+    }
+
+    async fn check(&self, provider: &ProviderId) -> ProviderHealth {
+        if let Some(health) = self.health.get(provider) {
+            return health.clone();
+        }
+        self.inner.check(provider).await
+    }
+
+    fn supports_mcp(&self, provider: &ProviderId) -> bool {
+        self.inner.supports_mcp(provider)
+    }
+
+    fn providers(&self) -> Vec<ProviderInfo> {
+        self.inner.providers()
+    }
+
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        self.inner.models(provider)
+    }
+}
+
+fn id(raw: &str) -> ProviderId {
+    ProviderId::new(raw).expect("provider id")
+}
+
+fn snapshot(provider: &str, installed: bool) -> ProviderHealth {
+    ProviderHealth {
+        provider: id(provider),
+        installed,
+        version: installed.then(|| "1".into()),
+        logged_in: Some(installed),
+        problems: if installed {
+            Vec::new()
+        } else {
+            vec!["missing".into()]
+        },
+        fix_hint: None,
+    }
+}
+
+fn listed(provider: &str, supports_mcp: bool) -> ProviderInfo {
+    ProviderInfo {
+        id: id(provider),
+        supports_mcp,
+    }
+}
+
+fn git_tool(installed: bool) -> ToolHealth {
+    ToolHealth {
+        name: "git".into(),
+        installed,
+        version: installed.then(|| "git version test".into()),
+        fix_hint: (!installed).then(|| "not on PATH".into()),
+    }
+}
+
+#[tokio::test]
+async fn collect_report_all_healthy_is_ok() {
+    let connector = ScriptedConnector::new(vec![
+        (listed("cursor", true), snapshot("cursor", true)),
+        (listed("claude", true), snapshot("claude", true)),
+    ]);
+    let report = collect_report(&connector).await;
+    let ids: Vec<_> = report
+        .providers
+        .iter()
+        .map(|item| item.provider.as_str().to_owned())
+        .collect();
+    assert_eq!(ids, ["claude", "cursor"]);
+    let supports = |provider: &ProviderId| connector.supports_mcp(provider);
+    let (_lines, ok) = format_report(&report, supports);
+    assert!(ok, "all MCP providers healthy and git present");
+}
+
+#[tokio::test]
+async fn collect_report_only_non_mcp_healthy_is_not_ok() {
+    let connector = ScriptedConnector::new(vec![
+        (listed("local", false), snapshot("local", true)),
+        (listed("claude", true), snapshot("claude", false)),
+    ]);
+    let report = collect_report(&connector).await;
+    let supports = |provider: &ProviderId| connector.supports_mcp(provider);
+    let (lines, ok) = format_report(&report, supports);
+    assert!(!ok, "coordinator requires a healthy MCP provider");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("provider local") && line.contains("ok")),
+        "lines: {lines:?}"
+    );
+}
+
+#[test]
+fn format_report_all_healthy_is_ok() {
+    let report = DoctorReport {
+        providers: vec![snapshot("claude", true), snapshot("cursor", true)],
+        tools: vec![git_tool(true)],
+    };
+    assert!(format_report(&report, |_| true).1);
+}
+
+#[test]
+fn format_report_only_non_mcp_healthy_is_not_ok() {
+    let report = DoctorReport {
+        providers: vec![snapshot("local", true), snapshot("claude", false)],
+        tools: vec![git_tool(true)],
+    };
+    let ok = format_report(&report, |provider| provider.as_str() == "claude").1;
+    assert!(!ok);
+}
+
+#[test]
+fn format_report_git_missing_is_not_ok() {
+    let report = DoctorReport {
+        providers: vec![snapshot("claude", true)],
+        tools: vec![git_tool(false)],
+    };
+    assert!(!format_report(&report, |_| true).1);
+    let with_git = DoctorReport {
+        providers: vec![snapshot("claude", true)],
+        tools: vec![git_tool(true)],
+    };
+    assert!(format_report(&with_git, |provider| provider.as_str() == "claude").1);
+}
