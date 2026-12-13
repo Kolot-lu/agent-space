@@ -1,7 +1,8 @@
 //! Rejecting connector/workspace doubles for tests that never launch agents.
 
 use crate::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, ProviderHealth, Workspace,
+    AgentConnector, AgentSession, EventSink, LaunchSpec, ModelOption, ProviderHealth, ProviderInfo,
+    Workspace,
 };
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProjectId, ProviderId};
@@ -31,6 +32,17 @@ impl AgentConnector for RejectingConnector {
             problems: Vec::new(),
             fix_hint: None,
         }
+    }
+
+    fn providers(&self) -> Vec<ProviderInfo> {
+        Vec::new()
+    }
+
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        Err(AppError::NotFound {
+            entity: "provider",
+            id: provider.as_str().to_owned(),
+        })
     }
 }
 

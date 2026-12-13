@@ -8,11 +8,13 @@ mod session;
 
 pub use parse::{extract_session_id, parse_headless_fixture, parse_headless_ndjson};
 
+use crate::connector_catalog::{model_options, provider_infos};
 use crate::error::{ProviderError, ProviderResult};
 use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
 use kas_app::{
-    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ProviderHealth,
+    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ModelOption,
+    ProviderHealth, ProviderInfo,
 };
 use kas_domain::ProviderId;
 use session::{HeadlessSession, pending_session_id};
@@ -52,6 +54,14 @@ impl AgentConnector for HeadlessConnector {
         self.registry
             .get(provider)
             .is_ok_and(ProviderProfile::supports_mcp)
+    }
+
+    fn providers(&self) -> Vec<ProviderInfo> {
+        provider_infos(&self.registry)
+    }
+
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        model_options(&self.registry, provider)
     }
 }
 
@@ -123,5 +133,13 @@ impl AgentConnector for RoutingConnector {
         self.registry
             .get(provider)
             .is_ok_and(ProviderProfile::supports_mcp)
+    }
+
+    fn providers(&self) -> Vec<ProviderInfo> {
+        provider_infos(&self.registry)
+    }
+
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        model_options(&self.registry, provider)
     }
 }

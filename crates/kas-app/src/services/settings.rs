@@ -1,8 +1,9 @@
 //! Model default resolution and write-through settings cache.
 
 use crate::AppResult;
-use crate::ports::SettingsRepo;
-use kas_domain::{ModelChoice, ModelDefaults, ProjectId, RoleName};
+use crate::error::AppError;
+use crate::ports::{AgentConnector, ModelOption, ProviderInfo, SettingsRepo};
+use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -44,6 +45,7 @@ fn pick(for_coordinator: bool, defaults: &ModelDefaults) -> &ModelChoice {
 /// [`Self::last_used`] is separate (UI prefill later) and is not part of the cascade.
 pub struct SettingsService {
     repo: Arc<dyn SettingsRepo>,
+    connector: Arc<dyn AgentConnector>,
     inner: Mutex<SettingsState>,
 }
 
@@ -62,11 +64,13 @@ impl SettingsService {
     /// Returns storage failures from [`SettingsRepo::load`].
     pub async fn load(
         repo: Arc<dyn SettingsRepo>,
+        connector: Arc<dyn AgentConnector>,
         fallback_global: ModelDefaults,
     ) -> AppResult<Self> {
         let stored = repo.load().await?;
         Ok(Self {
             repo,
+            connector,
             inner: Mutex::new(SettingsState {
                 global: stored.global.unwrap_or(fallback_global),
                 project: stored.projects.into_iter().collect(),
@@ -89,8 +93,9 @@ impl SettingsService {
     /// Persists then replaces the global model defaults.
     ///
     /// # Errors
-    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    /// Returns validation or storage failures; the in-memory cache is unchanged on failure.
     pub async fn set_global_defaults(&self, defaults: ModelDefaults) -> AppResult<()> {
+        self.validate_defaults(&defaults)?;
         self.repo.save_global(&defaults).await?;
         lock(&self.inner).global = defaults;
         Ok(())
@@ -105,12 +110,15 @@ impl SettingsService {
     /// Persists then sets or clears project-level coordinator/worker defaults.
     ///
     /// # Errors
-    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    /// Returns validation or storage failures; the in-memory cache is unchanged on failure.
     pub async fn set_project_defaults(
         &self,
         project: ProjectId,
         defaults: Option<ModelDefaults>,
     ) -> AppResult<()> {
+        if let Some(ref value) = defaults {
+            self.validate_defaults(value)?;
+        }
         self.repo.save_project(project, defaults.as_ref()).await?;
         let mut state = lock(&self.inner);
         match defaults {
@@ -150,13 +158,16 @@ impl SettingsService {
     /// Persists then sets or clears the model override for a project role.
     ///
     /// # Errors
-    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    /// Returns validation or storage failures; the in-memory cache is unchanged on failure.
     pub async fn set_role_override(
         &self,
         project: ProjectId,
         role: RoleName,
         choice: Option<ModelChoice>,
     ) -> AppResult<()> {
+        if let Some(ref value) = choice {
+            self.validate_choice(value, false)?;
+        }
         self.repo.save_role(project, &role, choice.as_ref()).await?;
         let mut state = lock(&self.inner);
         match choice {
@@ -171,6 +182,8 @@ impl SettingsService {
     }
 
     /// Persists then remembers the last model used for a project (UI prefill).
+    ///
+    /// Does not validate — records what was actually spawned.
     ///
     /// # Errors
     /// Returns storage failures; the in-memory cache is unchanged on failure.
@@ -208,6 +221,52 @@ impl SettingsService {
             &state.global,
         )
     }
+
+    fn validate_defaults(&self, defaults: &ModelDefaults) -> AppResult<()> {
+        self.validate_choice(&defaults.coordinator, true)?;
+        self.validate_choice(&defaults.worker, false)?;
+        Ok(())
+    }
+
+    fn validate_choice(&self, choice: &ModelChoice, require_mcp: bool) -> AppResult<()> {
+        let providers = self.connector.providers();
+        let info = find_provider(&providers, &choice.provider).ok_or_else(|| {
+            AppError::Validation(format!("unknown provider `{}`", choice.provider))
+        })?;
+        if require_mcp && !info.supports_mcp {
+            return Err(AppError::Validation(format!(
+                "provider `{}` does not support MCP (required for coordinator)",
+                choice.provider
+            )));
+        }
+        let models = self.connector.models(&choice.provider)?;
+        let model = find_model(&models, &choice.model).ok_or_else(|| {
+            AppError::Validation(format!(
+                "unknown model `{}` for provider `{}`",
+                choice.model, choice.provider
+            ))
+        })?;
+        if let Some(effort) = &choice.reasoning_effort
+            && !model
+                .reasoning_efforts
+                .iter()
+                .any(|allowed| allowed == effort)
+        {
+            return Err(AppError::Validation(format!(
+                "unsupported reasoning effort `{effort}` for model `{}`",
+                choice.model
+            )));
+        }
+        Ok(())
+    }
+}
+
+fn find_provider<'a>(providers: &'a [ProviderInfo], id: &ProviderId) -> Option<&'a ProviderInfo> {
+    providers.iter().find(|info| &info.id == id)
+}
+
+fn find_model<'a>(models: &'a [ModelOption], id: &ModelId) -> Option<&'a ModelOption> {
+    models.iter().find(|model| &model.id == id)
 }
 
 fn lock(mutex: &Mutex<SettingsState>) -> MutexGuard<'_, SettingsState> {

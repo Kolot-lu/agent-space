@@ -1,0 +1,83 @@
+//! Model settings and provider catalog mapping.
+
+use kas_app::{ModelOption as AppModelOption, ProviderInfo as AppProviderInfo};
+use kas_domain::{self as domain, RoleName};
+use kas_protocol::{ApiError, ModelDefaults, ModelOption, ModelSettings, ProviderInfo, RoleModel};
+
+use super::agent::{model_choice, model_choice_in};
+use super::error::api_error;
+use kas_app::AppError;
+
+/// Maps an application provider info onto the wire DTO.
+#[must_use]
+pub(crate) fn provider_info(info: &AppProviderInfo) -> ProviderInfo {
+    ProviderInfo {
+        id: info.id.as_str().to_owned(),
+        supports_mcp: info.supports_mcp,
+    }
+}
+
+/// Maps an application model option onto the wire DTO.
+#[must_use]
+pub(crate) fn model_option(option: &AppModelOption) -> ModelOption {
+    ModelOption {
+        id: option.id.as_str().to_owned(),
+        reasoning_efforts: option
+            .reasoning_efforts
+            .iter()
+            .map(|effort| effort.as_str().to_owned())
+            .collect(),
+    }
+}
+
+/// Maps domain model defaults onto the wire DTO.
+#[must_use]
+pub(crate) fn model_defaults(defaults: &domain::ModelDefaults) -> ModelDefaults {
+    ModelDefaults {
+        coordinator: model_choice(&defaults.coordinator),
+        worker: model_choice(&defaults.worker),
+    }
+}
+
+/// Parses wire model defaults into the domain type.
+///
+/// # Errors
+/// Returns a wire [`ApiError`] when any nested field fails validation.
+pub(crate) fn model_defaults_in(
+    defaults: &ModelDefaults,
+) -> Result<domain::ModelDefaults, ApiError> {
+    Ok(domain::ModelDefaults {
+        coordinator: model_choice_in(&defaults.coordinator)?,
+        worker: model_choice_in(&defaults.worker)?,
+    })
+}
+
+/// Builds the wire settings snapshot from stored scopes.
+#[must_use]
+pub(crate) fn model_settings(
+    global: &domain::ModelDefaults,
+    project: Option<&domain::ModelDefaults>,
+    roles: &[(RoleName, domain::ModelChoice)],
+    last_used: Option<&domain::ModelChoice>,
+) -> ModelSettings {
+    ModelSettings {
+        global: model_defaults(global),
+        project: project.map(model_defaults),
+        roles: roles
+            .iter()
+            .map(|(role, choice)| RoleModel {
+                role: role.as_str().to_owned(),
+                model: model_choice(choice),
+            })
+            .collect(),
+        last_used: last_used.map(model_choice),
+    }
+}
+
+/// Parses a role name from the wire.
+///
+/// # Errors
+/// Returns a wire [`ApiError`] when the name is invalid.
+pub(crate) fn role_name_in(role: String) -> Result<RoleName, ApiError> {
+    RoleName::new(role).map_err(|err| api_error(AppError::Domain(err)))
+}

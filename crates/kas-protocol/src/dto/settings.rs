@@ -1,0 +1,58 @@
+//! Model settings and provider catalog DTOs on the wire.
+
+use crate::dto::ModelChoice;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// A provider the daemon can start sessions with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ProviderInfo {
+    /// Provider id string.
+    pub id: String,
+    /// Whether sessions accept an MCP endpoint (required for the coordinator).
+    pub supports_mcp: bool,
+}
+
+/// One selectable model of a provider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ModelOption {
+    /// Model id within the provider.
+    pub id: String,
+    /// Reasoning efforts this model accepts (string form); empty when unused.
+    pub reasoning_efforts: Vec<String>,
+}
+
+/// Coordinator and worker model defaults.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ModelDefaults {
+    /// Default for coordinator agents.
+    pub coordinator: ModelChoice,
+    /// Default for worker agents.
+    pub worker: ModelChoice,
+}
+
+/// A role name paired with its model override.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RoleModel {
+    /// Role name.
+    pub role: String,
+    /// Model override for the role.
+    pub model: ModelChoice,
+}
+
+/// Model settings snapshot for the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ModelSettings {
+    /// Global coordinator/worker defaults.
+    pub global: ModelDefaults,
+    /// Project-level defaults when a project was requested and one is stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project: Option<ModelDefaults>,
+    /// Role overrides for the requested project (empty when no project given).
+    pub roles: Vec<RoleModel>,
+    /// Last spawned model for the requested project, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_used: Option<ModelChoice>,
+}

@@ -38,8 +38,8 @@ struct ServeArgs {
     /// Data directory for the database and worktrees.
     #[arg(long)]
     data_dir: Option<PathBuf>,
-    /// Default provider id (`fake` in this phase).
-    #[arg(long, default_value = "fake")]
+    /// Default provider id for global model defaults (`claude` when unset).
+    #[arg(long, default_value = "claude")]
     provider: String,
 }
 

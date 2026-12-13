@@ -1,6 +1,9 @@
 //! Successful command payloads on the wire.
 
-use crate::dto::{Agent, AgentEvent, DoctorReport, Message, PermissionRequest, Project, Task};
+use crate::dto::{
+    Agent, AgentEvent, DoctorReport, Message, ModelChoice, ModelOption, ModelSettings,
+    PermissionRequest, Project, ProviderInfo, Task,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -55,5 +58,27 @@ pub enum CommandOutput {
     Doctor {
         /// Report.
         report: DoctorReport,
+    },
+    /// Registered providers.
+    Providers {
+        /// Providers sorted by id.
+        providers: Vec<ProviderInfo>,
+    },
+    /// Model catalog for one provider.
+    Models {
+        /// Provider id that was queried.
+        provider: String,
+        /// Selectable models.
+        models: Vec<ModelOption>,
+    },
+    /// Model settings snapshot.
+    ModelSettings {
+        /// Settings.
+        settings: ModelSettings,
+    },
+    /// A resolved model choice.
+    Model {
+        /// Effective model.
+        model: ModelChoice,
     },
 }

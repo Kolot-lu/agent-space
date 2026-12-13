@@ -1,6 +1,6 @@
 //! Client commands and spawn payload on the wire.
 
-use crate::dto::{AgentKind, ModelChoice, PermissionMode};
+use crate::dto::{AgentKind, ModelChoice, ModelDefaults, PermissionMode};
 use crate::ids::{AgentId, PermissionRequestId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -116,6 +116,57 @@ pub enum Command {
     },
     /// Runs doctor checks. Returns [`CommandOutput::Doctor`](crate::CommandOutput::Doctor).
     Doctor,
+    /// Lists registered providers. Returns [`CommandOutput::Providers`](crate::CommandOutput::Providers).
+    ListProviders,
+    /// Lists models for a provider. Returns [`CommandOutput::Models`](crate::CommandOutput::Models).
+    ListModels {
+        /// Provider id whose catalog to return.
+        provider: String,
+    },
+    /// Reads model settings. Returns [`CommandOutput::ModelSettings`](crate::CommandOutput::ModelSettings).
+    GetModelSettings {
+        /// When set, includes project defaults, roles and last used for that project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+    },
+    /// Sets global model defaults. Returns [`CommandOutput::ModelSettings`](crate::CommandOutput::ModelSettings)
+    /// (global view, `project: None`).
+    SetGlobalModels {
+        /// New global coordinator/worker defaults.
+        defaults: ModelDefaults,
+    },
+    /// Sets or clears project model defaults. Returns
+    /// [`CommandOutput::ModelSettings`](crate::CommandOutput::ModelSettings) for that project.
+    SetProjectModels {
+        /// Project whose defaults to change.
+        project: ProjectId,
+        /// New defaults, or `None` to clear.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        defaults: Option<ModelDefaults>,
+    },
+    /// Sets or clears a role model override. Returns
+    /// [`CommandOutput::ModelSettings`](crate::CommandOutput::ModelSettings) for that project.
+    SetRoleModel {
+        /// Project that owns the role.
+        project: ProjectId,
+        /// Role name.
+        role: String,
+        /// New override, or `None` to clear.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        model: Option<ModelChoice>,
+    },
+    /// Resolves the effective model for a spawn. Returns [`CommandOutput::Model`](crate::CommandOutput::Model).
+    ResolveModel {
+        /// Project scope for resolution.
+        project: ProjectId,
+        /// Role used in the cascade.
+        role: String,
+        /// Coordinator vs worker picks which project/global field applies.
+        kind: AgentKind,
+    },
 }
 
 /// Parameters for spawning a new agent.

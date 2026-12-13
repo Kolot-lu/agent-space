@@ -6,6 +6,8 @@ mod replay;
 mod session;
 pub(crate) mod stdio;
 
+use crate::catalog::ModelCatalog;
+use crate::connector_catalog::{model_options, provider_infos};
 use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::profile::ProviderProfile;
 use crate::profiles::{
@@ -21,7 +23,8 @@ use agent_client_protocol::v1::schema::{
 };
 use agent_client_protocol::{Agent, Client};
 use kas_app::{
-    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ProviderHealth,
+    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ModelOption,
+    ProviderHealth, ProviderInfo,
 };
 use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, ProviderId, SessionId};
 use session::{AcpSession, SessionCommand, session_command_loop};
@@ -65,6 +68,11 @@ impl AcpConnector {
         *profile = profile.clone().with_script(script.into());
         Ok(self)
     }
+
+    /// Stores a discovered catalog in the registry cache (replaces any previous entry).
+    pub fn cache_models(&mut self, catalog: ModelCatalog) {
+        self.registry.cache_models(catalog);
+    }
 }
 
 #[async_trait::async_trait]
@@ -85,6 +93,14 @@ impl AgentConnector for AcpConnector {
         self.registry
             .get(provider)
             .is_ok_and(ProviderProfile::supports_mcp)
+    }
+
+    fn providers(&self) -> Vec<ProviderInfo> {
+        provider_infos(&self.registry)
+    }
+
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>> {
+        model_options(&self.registry, provider)
     }
 }
 

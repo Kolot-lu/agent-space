@@ -1,13 +1,16 @@
 //! Dispatch authenticated UI commands onto application services.
 
+mod agents;
+mod settings;
+
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService, ProjectService,
-    TaskService,
+    SettingsService, TaskService,
 };
-use kas_domain::{Agent, AgentId, Answerer, ProjectName};
-use kas_protocol::{Command, CommandOutput, NewAgent, Outcome, PermissionMode};
+use kas_domain::{Agent, AgentId, ProjectName};
+use kas_protocol::{Command, CommandOutput, Outcome, PermissionMode};
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,30 +20,35 @@ const MAX_LIST_LIMIT: usize = 500;
 
 /// Shared handles used while serving one WebSocket connection.
 pub(crate) struct Handler {
+    deps: Deps,
     projects: ProjectService,
     tasks: TaskService,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
+    settings: Arc<SettingsService>,
     doctor: DoctorRunner,
 }
 
 impl Handler {
-    /// Builds project/task services; reuses the process-wide [`AgentService`],
-    /// [`MailboxService`] and [`CoordinatorService`].
+    /// Builds project/task services; reuses the process-wide agent, mailbox, coordinator and
+    /// settings services.
     pub(crate) fn new(
         deps: Deps,
         agents: Arc<AgentService>,
         mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
+        settings: Arc<SettingsService>,
         doctor: DoctorRunner,
     ) -> Self {
         Self {
             projects: ProjectService::new(deps.clone()),
-            tasks: TaskService::new(deps),
+            tasks: TaskService::new(deps.clone()),
+            deps,
             agents,
             mailbox,
             coordinator,
+            settings,
             doctor,
         }
     }
@@ -82,6 +90,23 @@ impl Handler {
                 self.list_pending_permissions(project).await
             }
             Command::Doctor => self.doctor().await,
+            Command::ListProviders => self.list_providers(),
+            Command::ListModels { provider } => self.list_models(provider),
+            Command::GetModelSettings { project } => self.get_model_settings(project).await,
+            Command::SetGlobalModels { defaults } => self.set_global_models(defaults).await,
+            Command::SetProjectModels { project, defaults } => {
+                self.set_project_models(project, defaults).await
+            }
+            Command::SetRoleModel {
+                project,
+                role,
+                model,
+            } => self.set_role_model(project, role, model).await,
+            Command::ResolveModel {
+                project,
+                role,
+                kind,
+            } => self.resolve_model(project, role, kind).await,
         }
     }
 
@@ -139,66 +164,6 @@ impl Handler {
         .await
     }
 
-    async fn list_agents(&self, project: kas_protocol::ProjectId) -> Outcome {
-        self.with_project_id(project, |id| async move {
-            match self.agents.list(id).await {
-                Ok(agents) => Outcome::Success {
-                    output: CommandOutput::Agents {
-                        agents: agents.iter().map(mapping::agent).collect(),
-                    },
-                },
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
-    async fn spawn_agent(&self, project: kas_protocol::ProjectId, agent: NewAgent) -> Outcome {
-        let project_id = match mapping::parse_project_id(&project) {
-            Ok(id) => id,
-            Err(error) => return Outcome::Failure { error },
-        };
-        let fields = match mapping::spawn_fields(&agent) {
-            Ok(fields) => fields,
-            Err(error) => return Outcome::Failure { error },
-        };
-        map_agent(
-            self.agents
-                .spawn(
-                    project_id,
-                    fields.name,
-                    fields.role,
-                    fields.kind,
-                    fields.model,
-                    fields.permission_mode,
-                )
-                .await,
-        )
-    }
-
-    async fn send_input(&self, agent: kas_protocol::AgentId, text: String) -> Outcome {
-        self.with_agent_id(agent, |id| async move {
-            match self.agents.send_input(id, text).await {
-                Ok(()) => done(),
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
-    async fn pause_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.pause(id)).await
-    }
-
-    async fn resume_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.resume(id))
-            .await
-    }
-
-    async fn stop_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.stop(id)).await
-    }
-
     async fn send_to_coordinator(
         &self,
         project: kas_protocol::ProjectId,
@@ -209,55 +174,6 @@ impl Handler {
         self.with_project_id(project, |id| async move {
             match self.coordinator.send(id, text, mode).await {
                 Ok(()) => done(),
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
-    async fn set_permission_mode(
-        &self,
-        agent: kas_protocol::AgentId,
-        mode: PermissionMode,
-    ) -> Outcome {
-        let domain_mode = mapping::permission_mode_in(mode);
-        self.agent_mutation(agent, |id| self.agents.set_permission_mode(id, domain_mode))
-            .await
-    }
-
-    async fn answer_permission(
-        &self,
-        request: kas_protocol::PermissionRequestId,
-        option_id: String,
-    ) -> Outcome {
-        let id = match mapping::parse_permission_request_id(&request) {
-            Ok(id) => id,
-            Err(error) => return Outcome::Failure { error },
-        };
-        match self
-            .agents
-            .answer_permission(id, option_id, Answerer::User)
-            .await
-        {
-            Ok(_) => done(),
-            Err(err) => failure(err),
-        }
-    }
-
-    async fn tail_events(
-        &self,
-        agent: kas_protocol::AgentId,
-        after_seq: u64,
-        limit: u32,
-    ) -> Outcome {
-        let capped = capped_limit(limit);
-        self.with_agent_id(agent, |id| async move {
-            match self.agents.tail_events(id, after_seq, capped).await {
-                Ok(events) => Outcome::Success {
-                    output: CommandOutput::AgentEvents {
-                        events: events.iter().map(mapping::agent_event).collect(),
-                    },
-                },
                 Err(err) => failure(err),
             }
         })
@@ -282,20 +198,6 @@ impl Handler {
         .await
     }
 
-    async fn list_pending_permissions(&self, project: kas_protocol::ProjectId) -> Outcome {
-        self.with_project_id(project, |id| async move {
-            match self.agents.list_pending_permissions(id).await {
-                Ok(requests) => Outcome::Success {
-                    output: CommandOutput::Permissions {
-                        requests: requests.iter().map(mapping::permission_request).collect(),
-                    },
-                },
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
     async fn doctor(&self) -> Outcome {
         let report = (self.doctor)().await;
         Outcome::Success {
@@ -305,14 +207,19 @@ impl Handler {
         }
     }
 
+    /// Parses `project`, ensures it exists, then runs `f`.
     async fn with_project_id<F, Fut>(&self, project: kas_protocol::ProjectId, f: F) -> Outcome
     where
         F: FnOnce(kas_domain::ProjectId) -> Fut,
         Fut: Future<Output = Outcome>,
     {
-        match mapping::parse_project_id(&project) {
-            Ok(id) => f(id).await,
-            Err(error) => Outcome::Failure { error },
+        let id = match mapping::parse_project_id(&project) {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
+        match self.projects.get(id).await {
+            Ok(_) => f(id).await,
+            Err(err) => failure(err),
         }
     }
 

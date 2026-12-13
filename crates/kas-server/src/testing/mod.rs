@@ -11,23 +11,25 @@
 mod ws;
 
 use crate::DoctorRunner;
-use kas_app::testing::FakeSettingsRepo;
+use crate::UiServer;
+use kas_app::testing::{FakeConnector, FakeSettingsRepo, FakeWorkspace, memory_deps};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, DoctorReport, MailboxService, ProviderHealth,
-    SettingsService, ToolHealth,
+    AgentService, BroadcastEventBus, CoordinatorService, Deps, DoctorReport, EventBus,
+    MailboxService, ProviderHealth, SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
+use tokio::net::TcpListener;
 
 pub use ws::{
     CreateListResult, WsStream, connect, create_project_and_await_list, create_spawn_and_list_idle,
-    expect_agent_response, expect_agents_list_contains, expect_project_response, expect_welcome,
-    recv_server, recv_server_timeout, send_client, send_request,
+    expect_agent_response, expect_agents_list_contains, expect_project_response, expect_success,
+    expect_welcome, hello_message, recv_server, recv_server_timeout, send_client, send_request,
 };
 
-/// Builds the same shared [`AgentService`]/[`MailboxService`]/[`CoordinatorService`] graph
-/// `kas-daemon::compose` wires, for tests that need a bare [`crate::UiServer`] without a full
-/// `kas-daemon` compose.
+/// Builds the same shared [`AgentService`]/[`MailboxService`]/[`CoordinatorService`] and
+/// [`SettingsService`] graph `kas-daemon::compose` wires, for tests that need a bare
+/// [`crate::UiServer`] without a full `kas-daemon` compose.
 ///
 /// # Panics
 /// Panics when loading the in-memory settings repo fails.
@@ -37,12 +39,14 @@ pub async fn test_agent_service(
     Arc<AgentService>,
     Arc<MailboxService>,
     Arc<CoordinatorService>,
+    Arc<SettingsService>,
 ) {
     let (agents, mailbox) = kas_app::build_agent_graph(deps.clone());
     let model = kas_app::testing::sample_model();
     let settings = Arc::new(
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
+            Arc::clone(&deps.connector),
             ModelDefaults {
                 coordinator: model.clone(),
                 worker: model,
@@ -55,9 +59,9 @@ pub async fn test_agent_service(
         deps,
         Arc::clone(&agents),
         Arc::clone(&mailbox),
-        settings,
+        Arc::clone(&settings),
     ));
-    (agents, mailbox, coordinator)
+    (agents, mailbox, coordinator, settings)
 }
 
 /// Static doctor runner that reports the fake provider as healthy (WS tests).
@@ -83,4 +87,63 @@ pub fn fake_doctor_runner() -> DoctorRunner {
             }
         })
     })
+}
+
+/// Live `/ui` test server handles.
+pub struct UiHarness {
+    /// WebSocket URL (`ws://127.0.0.1:<port>/ui`).
+    pub url: String,
+    /// Connector double shared with the server.
+    pub connector: Arc<FakeConnector>,
+    /// Mailbox service shared with the server.
+    pub mailbox: Arc<MailboxService>,
+}
+
+/// Spawns a [`UiServer`] on a random localhost port with the given connector and token.
+///
+/// # Panics
+/// Panics when binding or serving fails.
+pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
+    let bus = Arc::new(BroadcastEventBus::new(64));
+    let workspace_root = std::env::temp_dir().join(format!(
+        "kas-server-ws-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    let deps = memory_deps(
+        Arc::clone(&bus) as Arc<dyn EventBus>,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeWorkspace::new(workspace_root)),
+    );
+    let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let app = UiServer::new(
+        deps,
+        agents,
+        Arc::clone(&mailbox),
+        coordinator,
+        settings,
+        fake_doctor_runner(),
+        token.to_owned(),
+    )
+    .router();
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("serve");
+    });
+    UiHarness {
+        url: format!("ws://{addr}/ui"),
+        connector,
+        mailbox,
+    }
+}
+
+/// Connects, sends hello, and waits for welcome.
+pub async fn connect_welcomed(url: &str, token: &str, client: &str) -> ws::WsStream {
+    let mut stream = connect(url).await;
+    send_client(&mut stream, &hello_message(token, client)).await;
+    expect_welcome(&mut stream).await;
+    stream
 }

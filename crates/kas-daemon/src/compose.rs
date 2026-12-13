@@ -6,7 +6,7 @@ use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
     AgentService, CoordinatorService, Deps, MailboxService, SettingsService, build_agent_graph,
 };
-use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProviderId};
+use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, ProviderRegistry};
 use kas_runtime::GitWorkspace;
@@ -124,11 +124,9 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
     let script = resolve_fake_script(&config.data_dir, fake_script)?;
-    let connector = AcpConnector::new(build_registry(
-        &config.provider_default,
-        fake_bin,
-        Some(script),
-    )?);
+    let registry = build_registry(fake_bin, Some(script))?;
+    let fallback = default_model_defaults(&registry, &config.provider_default)?;
+    let connector = Arc::new(AcpConnector::new(registry));
     let mcp_tokens = Arc::new(TokenRegistry::new());
     let mcp = Arc::new(TokenMcpAccess::new(
         Arc::clone(&mcp_tokens),
@@ -141,7 +139,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         messages: Arc::new(store.messages()),
         permissions: Arc::new(store.permissions()),
         event_log: Arc::new(store.event_log()),
-        connector: Arc::new(connector),
+        connector: Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         mcp,
         workspace: Arc::new(workspace),
         bus: shared_bus(),
@@ -157,7 +155,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         count = recovered.len(),
         "crash recovery: transitioned in-flight agents to Stopped"
     );
-    let settings = load_settings(&store, &config.provider_default).await?;
+    let settings = load_settings(&store, Arc::clone(&deps.connector), fallback).await?;
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -187,6 +185,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&agents),
         Arc::clone(&mailbox),
         coordinator,
+        Arc::clone(&settings),
         doctor,
         config.ui_token,
     );
@@ -202,22 +201,32 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     })
 }
 
-async fn load_settings(store: &Store, provider: &str) -> anyhow::Result<Arc<SettingsService>> {
-    let fallback = default_model_defaults(provider)?;
-    SettingsService::load(Arc::new(store.settings()), fallback)
+async fn load_settings(
+    store: &Store,
+    connector: Arc<dyn kas_app::AgentConnector>,
+    fallback: ModelDefaults,
+) -> anyhow::Result<Arc<SettingsService>> {
+    SettingsService::load(Arc::new(store.settings()), connector, fallback)
         .await
         .map(Arc::new)
         .map_err(|err| anyhow::anyhow!("load settings: {err}"))
 }
 
-/// Global coordinator/worker model default when nothing else overrides it.
-///
-/// No per-provider model catalog is wired yet (only `fake` is supported this phase), so both
-/// roles resolve to the same placeholder model id under the configured provider.
-fn default_model_defaults(provider: &str) -> anyhow::Result<ModelDefaults> {
+/// Global coordinator/worker defaults from the first catalog model of `provider`.
+fn default_model_defaults(
+    registry: &ProviderRegistry,
+    provider: &str,
+) -> anyhow::Result<ModelDefaults> {
+    let provider_id = ProviderId::new(provider).map_err(|err| anyhow::anyhow!("{err}"))?;
+    let catalog = registry
+        .list_models(&provider_id)
+        .map_err(|err| anyhow::anyhow!("default model catalog for `{provider}`: {err}"))?;
+    let first = catalog.models().first().ok_or_else(|| {
+        anyhow::anyhow!("provider `{provider}` has an empty model catalog; cannot pick a default")
+    })?;
     let choice = ModelChoice {
-        provider: ProviderId::new(provider).map_err(|err| anyhow::anyhow!("{err}"))?,
-        model: ModelId::new("default").map_err(|err| anyhow::anyhow!("{err}"))?,
+        provider: provider_id,
+        model: first.id().clone(),
         reasoning_effort: None,
     };
     Ok(ModelDefaults {
@@ -243,36 +252,37 @@ fn resolve_fake_script(
 }
 
 fn build_registry(
-    provider: &str,
     fake_bin: PathBuf,
     fake_script: Option<PathBuf>,
 ) -> anyhow::Result<ProviderRegistry> {
-    if provider != "fake" {
-        anyhow::bail!("unsupported provider `{provider}` (only `fake` is wired in this phase)");
-    }
-    let mut registry = ProviderRegistry::with_fake(fake_bin)
+    let mut registry = ProviderRegistry::with_builtins()
         .map_err(|err| anyhow::anyhow!("provider registry: {err}"))?;
-    if let Some(script) = fake_script {
-        let fake_id = ProviderId::new("fake").map_err(|err| anyhow::anyhow!("{err}"))?;
-        let profile = registry
-            .get(&fake_id)
-            .map_err(|err| anyhow::anyhow!("{err}"))?
-            .clone()
-            .with_script(script);
+    if fake_binary_available(&fake_bin) {
+        let mut profile = kas_providers::ProviderProfile::fake(fake_bin)
+            .map_err(|err| anyhow::anyhow!("fake provider profile: {err}"))?;
+        if let Some(script) = fake_script {
+            profile = profile.with_script(script);
+        }
         registry.insert(profile);
     }
-    // Optional: register claude so `doctor` can check it; serve still defaults to fake.
-    if let Ok(claude_only) = ProviderRegistry::with_claude()
-        && let Ok(claude_id) = ProviderId::new("claude")
-        && let Ok(profile) = claude_only.get(&claude_id)
-    {
-        registry.insert(profile.clone());
-    }
     Ok(registry)
+}
+
+fn fake_binary_available(fake_bin: &Path) -> bool {
+    if fake_bin.is_file() {
+        return true;
+    }
+    let name = fake_bin
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("fake-acp-agent");
+    std::env::var_os("PATH").is_some_and(|path_var| {
+        std::env::split_paths(&path_var).any(|dir| dir.join(name).is_file())
+    })
 }
 
 /// Builds a connector registry for [`crate::run_doctor`] (same profiles as serve).
 pub(crate) fn doctor_connector(fake_binary: Option<PathBuf>) -> anyhow::Result<AcpConnector> {
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
-    Ok(AcpConnector::new(build_registry("fake", fake_bin, None)?))
+    Ok(AcpConnector::new(build_registry(fake_bin, None)?))
 }

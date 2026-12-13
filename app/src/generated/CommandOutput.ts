@@ -3,8 +3,12 @@ import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { DoctorReport } from "./DoctorReport";
 import type { Message } from "./Message";
+import type { ModelChoice } from "./ModelChoice";
+import type { ModelOption } from "./ModelOption";
+import type { ModelSettings } from "./ModelSettings";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
+import type { ProviderInfo } from "./ProviderInfo";
 import type { Task } from "./Task";
 
 /**
@@ -46,4 +50,24 @@ requests: Array<PermissionRequest>, } | { "type": "doctor",
 /**
  * Report.
  */
-report: DoctorReport, };
+report: DoctorReport, } | { "type": "providers", 
+/**
+ * Providers sorted by id.
+ */
+providers: Array<ProviderInfo>, } | { "type": "models", 
+/**
+ * Provider id that was queried.
+ */
+provider: string, 
+/**
+ * Selectable models.
+ */
+models: Array<ModelOption>, } | { "type": "model_settings", 
+/**
+ * Settings.
+ */
+settings: ModelSettings, } | { "type": "model", 
+/**
+ * Effective model.
+ */
+model: ModelChoice, };

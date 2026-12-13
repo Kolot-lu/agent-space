@@ -38,6 +38,9 @@ fn model(provider_id: &str) -> ModelChoice {
 async fn fixture(global_provider: &str) -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
+    connector
+        .allow_model(global_provider, "default", &[], true)
+        .expect("global catalog");
     let mcp = Arc::new(FakeMcpAccess::new());
     let workspace_root = std::env::temp_dir().join("kas-app-coordinator-service-wt");
     let workspace = Arc::new(FakeWorkspace::new(workspace_root));
@@ -51,6 +54,7 @@ async fn fixture(global_provider: &str) -> Fixture {
     let settings = Arc::new(
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
+            Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
             ModelDefaults {
                 coordinator: model(global_provider),
                 worker: model(global_provider),
@@ -92,6 +96,12 @@ async fn make_project(fx: &Fixture, name: &str) -> (tempfile::TempDir, Project) 
 #[tokio::test]
 async fn ensure_started_spawns_with_two_different_providers_as_coordinator() {
     let fx = fixture("fake-default").await;
+    fx.connector
+        .allow_model("fake-one", "default", &[], true)
+        .expect("fake-one");
+    fx.connector
+        .allow_model("fake-two", "default", &[], true)
+        .expect("fake-two");
     let (_git_a, project_a) = make_project(&fx, "project-a").await;
     let (_git_b, project_b) = make_project(&fx, "project-b").await;
     fx.settings
@@ -156,7 +166,11 @@ async fn spawn_uses_manual_permission_mode() {
 async fn ensure_started_rejects_provider_without_mcp() {
     let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "no-mcp").await;
-    fx.connector.deny_mcp(provider("fake-no-mcp"));
+    // Settings validation requires MCP for coordinator defaults; deny MCP after persist so
+    // [`CoordinatorService`] still rejects at spawn time.
+    fx.connector
+        .allow_model("fake-no-mcp", "default", &[], true)
+        .expect("catalog");
     fx.settings
         .set_project_defaults(
             project.id(),
@@ -167,6 +181,7 @@ async fn ensure_started_rejects_provider_without_mcp() {
         )
         .await
         .expect("project defaults");
+    fx.connector.deny_mcp(provider("fake-no-mcp"));
 
     let err = fx
         .coordinator

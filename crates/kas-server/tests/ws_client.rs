@@ -2,8 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use kas_app::testing::{FakeConnector, FakeWorkspace, memory_deps, write_bare_git_dir};
-use kas_app::{BroadcastEventBus, EventBus, MailboxService, PermissionPrompt};
+use kas_app::PermissionPrompt;
+use kas_app::testing::{FakeConnector, write_bare_git_dir};
 use kas_domain::{
     AgentEventKind, AgentId as DomainAgentId, MessageKind, PermissionOption, PermissionOptionKind,
     Recipient, Sender,
@@ -13,19 +13,11 @@ use kas_protocol::{
     NewAgent, Outcome, PROTOCOL_VERSION, PermissionMode, PermissionStatus, RequestId,
     ServerMessage,
 };
-use kas_server::UiServer;
 use kas_server::testing::{
-    connect, create_project_and_await_list, create_spawn_and_list_idle, expect_welcome,
-    fake_doctor_runner, recv_server, send_client, send_request, test_agent_service,
+    UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle, expect_success,
+    expect_welcome, hello_message, recv_server, send_client, send_request, serve_ui,
 };
 use std::sync::Arc;
-use tokio::net::TcpListener;
-
-struct Harness {
-    url: String,
-    connector: Arc<FakeConnector>,
-    mailbox: Arc<MailboxService>,
-}
 
 fn make_git_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -33,38 +25,14 @@ fn make_git_dir() -> tempfile::TempDir {
     dir
 }
 
-async fn serve(token: &str) -> Harness {
-    let bus = Arc::new(BroadcastEventBus::new(64));
-    let connector = Arc::new(FakeConnector::new());
-    let workspace_root = std::env::temp_dir().join("kas-server-ws-client-wt");
-    let deps = memory_deps(
-        Arc::clone(&bus) as Arc<dyn EventBus>,
-        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        Arc::new(FakeWorkspace::new(workspace_root)),
-    );
-    let (agents, mailbox, coordinator) = test_agent_service(deps.clone()).await;
-    let app = UiServer::new(
-        deps,
-        agents,
-        Arc::clone(&mailbox),
-        coordinator,
-        fake_doctor_runner(),
-        token.to_owned(),
-    )
-    .router();
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        axum::serve(listener, app).await.expect("serve");
-    });
-    Harness {
-        url: format!("ws://{addr}/ui"),
-        connector,
-        mailbox,
-    }
+async fn serve(token: &str) -> UiHarness {
+    serve_ui(token, Arc::new(FakeConnector::new())).await
 }
 
 fn hello(token: &str, protocol_version: u32) -> ClientMessage {
+    if protocol_version == PROTOCOL_VERSION {
+        return hello_message(token, "kas-server-test");
+    }
     ClientMessage::Hello {
         protocol_version,
         token: token.to_owned(),
@@ -109,22 +77,12 @@ async fn assert_rejected(ws: &mut kas_server::testing::WsStream, code: ErrorCode
     assert_eq!(error.code, code);
 }
 
-async fn connect_welcomed(token: &str) -> (kas_server::testing::WsStream, Harness) {
+async fn connect_welcomed(token: &str) -> (kas_server::testing::WsStream, UiHarness) {
     let harness = serve(token).await;
     let mut ws = connect(&harness.url).await;
     send_client(&mut ws, &hello(token, PROTOCOL_VERSION)).await;
     expect_welcome(&mut ws).await;
     (ws, harness)
-}
-
-async fn expect_success(ws: &mut kas_server::testing::WsStream, request_id: RequestId) -> Outcome {
-    loop {
-        match recv_server(ws).await {
-            ServerMessage::Response { id, outcome } if id == request_id => return outcome,
-            ServerMessage::Event { .. } => {}
-            other => panic!("unexpected frame while waiting for {request_id:?}: {other:?}"),
-        }
-    }
 }
 
 fn parse_domain_agent_id(id: &kas_protocol::AgentId) -> DomainAgentId {

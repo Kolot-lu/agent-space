@@ -63,6 +63,27 @@ pub async fn expect_welcome(ws: &mut WsStream) {
     }
 }
 
+/// Builds a hello frame for the given UI token.
+#[must_use]
+pub fn hello_message(token: &str, client: &str) -> ClientMessage {
+    ClientMessage::Hello {
+        protocol_version: PROTOCOL_VERSION,
+        token: token.to_owned(),
+        client: client.into(),
+    }
+}
+
+/// Waits for a response matching `request_id`, skipping push events.
+pub async fn expect_success(ws: &mut WsStream, request_id: RequestId) -> Outcome {
+    loop {
+        match recv_server(ws).await {
+            ServerMessage::Response { id, outcome } if id == request_id => return outcome,
+            ServerMessage::Event { .. } => {}
+            other => panic!("unexpected frame while waiting for {request_id:?}: {other:?}"),
+        }
+    }
+}
+
 /// Waits for a successful CreateProject (or Project) response for `request_id`.
 pub async fn expect_project_response(
     ws: &mut WsStream,

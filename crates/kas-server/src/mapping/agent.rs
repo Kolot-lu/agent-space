@@ -29,24 +29,11 @@ pub(crate) fn spawn_fields(agent: &wire::NewAgent) -> Result<SpawnFields, ApiErr
         AgentKind::Coordinator => domain::AgentKind::Coordinator,
         AgentKind::Worker => domain::AgentKind::Worker,
     };
-    let provider =
-        domain::ProviderId::new(agent.model.provider.clone()).map_err(domain_field_error)?;
-    let model_id = domain::ModelId::new(agent.model.model.clone()).map_err(domain_field_error)?;
-    let reasoning_effort = match &agent.model.reasoning_effort {
-        Some(effort) => {
-            Some(domain::ReasoningEffort::new(effort.clone()).map_err(domain_field_error)?)
-        }
-        None => None,
-    };
     Ok(SpawnFields {
         name,
         role,
         kind,
-        model: domain::ModelChoice {
-            provider,
-            model: model_id,
-            reasoning_effort,
-        },
+        model: model_choice_in(&agent.model)?,
         permission_mode: permission_mode_in(agent.permission_mode),
     })
 }
@@ -92,7 +79,9 @@ pub(crate) fn agent(agent: &domain::Agent) -> Agent {
     }
 }
 
-fn model_choice(model: &domain::ModelChoice) -> ModelChoice {
+/// Maps a domain model choice onto the wire DTO.
+#[must_use]
+pub(crate) fn model_choice(model: &domain::ModelChoice) -> ModelChoice {
     ModelChoice {
         provider: model.provider.as_str().to_owned(),
         model: model.model.as_str().to_owned(),
@@ -101,6 +90,26 @@ fn model_choice(model: &domain::ModelChoice) -> ModelChoice {
             .as_ref()
             .map(|effort| effort.as_str().to_owned()),
     }
+}
+
+/// Parses a wire model choice into the domain type.
+///
+/// # Errors
+/// Returns a wire [`ApiError`] when any field fails domain validation.
+pub(crate) fn model_choice_in(model: &ModelChoice) -> Result<domain::ModelChoice, ApiError> {
+    let provider = domain::ProviderId::new(model.provider.clone()).map_err(domain_field_error)?;
+    let model_id = domain::ModelId::new(model.model.clone()).map_err(domain_field_error)?;
+    let reasoning_effort = match &model.reasoning_effort {
+        Some(effort) => {
+            Some(domain::ReasoningEffort::new(effort.clone()).map_err(domain_field_error)?)
+        }
+        None => None,
+    };
+    Ok(domain::ModelChoice {
+        provider,
+        model: model_id,
+        reasoning_effort,
+    })
 }
 
 pub(super) fn token_usage(usage: domain::TokenUsage) -> TokenUsage {

@@ -84,6 +84,14 @@ impl ProviderRegistry {
         self.profiles.insert(profile.provider().clone(), profile);
     }
 
+    /// Registered provider ids, sorted lexicographically.
+    #[must_use]
+    pub fn list_provider_ids(&self) -> Vec<ProviderId> {
+        let mut ids: Vec<ProviderId> = self.profiles.keys().cloned().collect();
+        ids.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+        ids
+    }
+
     /// Looks up a profile.
     ///
     /// # Errors

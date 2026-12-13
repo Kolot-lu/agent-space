@@ -17,7 +17,7 @@ pub mod testing;
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
 
-use kas_app::{AgentService, CoordinatorService, Deps, MailboxService};
+use kas_app::{AgentService, CoordinatorService, Deps, MailboxService, SettingsService};
 use std::sync::Arc;
 use ui_ws::UiState;
 
@@ -27,6 +27,7 @@ pub struct UiServer {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
+    settings: Arc<SettingsService>,
     doctor: DoctorRunner,
     token: Arc<str>,
 }
@@ -34,16 +35,17 @@ pub struct UiServer {
 impl UiServer {
     /// Creates a server that authenticates UI clients with `token`.
     ///
-    /// `agents`, `mailbox` and `coordinator` are the process-wide services (shared live sessions
-    /// and coordinator lifecycle), built once at the composition root and shared with every other
-    /// surface (MCP) that needs the same sessions. `doctor` is injected by the daemon so this
-    /// crate never depends on kas-daemon types.
+    /// `agents`, `mailbox`, `coordinator` and `settings` are the process-wide services (shared live
+    /// sessions, coordinator lifecycle and model defaults), built once at the composition root and
+    /// shared with every other surface (MCP) that needs the same sessions. `doctor` is injected by
+    /// the daemon so this crate never depends on kas-daemon types.
     #[must_use]
     pub fn new(
         deps: Deps,
         agents: Arc<AgentService>,
         mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
+        settings: Arc<SettingsService>,
         doctor: DoctorRunner,
         token: String,
     ) -> Self {
@@ -52,6 +54,7 @@ impl UiServer {
             agents,
             mailbox,
             coordinator,
+            settings,
             doctor,
             token: Arc::from(token),
         }
@@ -64,6 +67,7 @@ impl UiServer {
             agents: self.agents,
             mailbox: self.mailbox,
             coordinator: self.coordinator,
+            settings: self.settings,
             doctor: self.doctor,
             token: self.token,
         })

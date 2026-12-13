@@ -2,8 +2,8 @@
 
 use crate::AppResult;
 use kas_domain::{
-    AgentEventKind, AgentId, ModelChoice, PermissionMode, PermissionOption, PermissionRequestId,
-    ProviderId, SessionId,
+    AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode, PermissionOption,
+    PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
 };
 use std::fmt::{Debug, Formatter};
 use std::path::PathBuf;
@@ -62,6 +62,24 @@ pub struct PermissionPrompt {
     pub options: Vec<PermissionOption>,
 }
 
+/// A provider the daemon can start sessions with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderInfo {
+    /// Provider id.
+    pub id: ProviderId,
+    /// Whether sessions accept an MCP endpoint (required for the coordinator).
+    pub supports_mcp: bool,
+}
+
+/// One selectable model of a provider.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelOption {
+    /// Model id within the provider.
+    pub id: ModelId,
+    /// Reasoning efforts this model accepts; empty when the model has none.
+    pub reasoning_efforts: Vec<ReasoningEffort>,
+}
+
 /// Health snapshot for a single provider installation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderHealth {
@@ -115,6 +133,15 @@ pub trait AgentConnector: Send + Sync {
     fn supports_mcp(&self, _provider: &ProviderId) -> bool {
         false
     }
+
+    /// Registered providers, sorted by id.
+    fn providers(&self) -> Vec<ProviderInfo>;
+
+    /// Model catalog of `provider` (discovered if cached, else the profile fallback).
+    ///
+    /// # Errors
+    /// [`crate::AppError::NotFound`] (entity `"provider"`) when the provider is not registered.
+    fn models(&self, provider: &ProviderId) -> AppResult<Vec<ModelOption>>;
 }
 
 /// A live agent session (methods take `&self`; the turn runs in the background).

@@ -14,6 +14,7 @@
 
 mod acp;
 mod catalog;
+mod connector_catalog;
 mod error;
 mod headless;
 mod jsonl;

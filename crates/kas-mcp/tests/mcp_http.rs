@@ -112,6 +112,7 @@ async fn fixture() -> Fixture {
     let settings = Arc::new(
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
+            Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
             ModelDefaults {
                 coordinator: settings_model("claude", "opus"),
                 worker: settings_model("fake", "resolved-worker"),

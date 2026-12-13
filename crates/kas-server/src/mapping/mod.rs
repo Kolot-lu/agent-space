@@ -8,10 +8,11 @@ mod ids;
 mod message;
 mod permission;
 mod project;
+mod settings;
 mod task;
 mod time;
 
-pub(crate) use agent::{agent, permission_mode_in, spawn_fields};
+pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
 pub(crate) use doctor::doctor_report;
 pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
@@ -19,4 +20,7 @@ pub(crate) use ids::{parse_agent_id, parse_permission_request_id, parse_project_
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::project;
+pub(crate) use settings::{
+    model_defaults_in, model_option, model_settings, provider_info, role_name_in,
+};
 pub(crate) use task::task;

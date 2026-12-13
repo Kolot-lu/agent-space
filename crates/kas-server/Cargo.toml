@@ -23,6 +23,7 @@ thiserror = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-tungstenite = { version = "0.29", optional = true }
+tracing = { workspace = true }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
@@ -35,6 +36,11 @@ uuid = { workspace = true }
 [[test]]
 name = "ws_client"
 path = "tests/ws_client.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "ws_settings"
+path = "tests/ws_settings.rs"
 required-features = ["testing"]
 
 [lints]

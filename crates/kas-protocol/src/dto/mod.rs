@@ -5,6 +5,7 @@ mod doctor;
 mod message;
 mod permission;
 mod project;
+mod settings;
 mod task;
 mod timeline;
 
@@ -15,6 +16,7 @@ pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use project::{Project, ProjectRepo};
+pub use settings::{ModelDefaults, ModelOption, ModelSettings, ProviderInfo, RoleModel};
 pub use task::{ResumeStatus, Task, TaskSpec, TaskStatus};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,

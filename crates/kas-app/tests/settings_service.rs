@@ -2,38 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
+use common::{catalog_connector, choice, load, project_id, role, sample_global};
 use kas_app::testing::FakeSettingsRepo;
 use kas_app::{AppError, SettingsRepo, SettingsService};
-use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
+use kas_domain::ModelDefaults;
 use std::sync::Arc;
-use uuid::Uuid;
-
-fn choice(provider: &str, model: &str) -> ModelChoice {
-    ModelChoice {
-        provider: ProviderId::new(provider).expect("provider"),
-        model: ModelId::new(model).expect("model"),
-        reasoning_effort: None,
-    }
-}
-
-fn sample_global() -> ModelDefaults {
-    ModelDefaults {
-        coordinator: choice("claude", "opus"),
-        worker: choice("claude", "sonnet"),
-    }
-}
-
-fn project_id(n: u128) -> ProjectId {
-    ProjectId::from_uuid(Uuid::from_u128(n))
-}
-
-fn role(name: &str) -> RoleName {
-    RoleName::new(name).expect("role")
-}
-
-async fn load(repo: Arc<FakeSettingsRepo>, global: ModelDefaults) -> SettingsService {
-    SettingsService::load(repo, global).await.expect("load")
-}
 
 #[tokio::test]
 async fn failed_write_leaves_cache_unchanged() {
@@ -119,7 +94,7 @@ async fn resolve_uses_loaded_data() {
     repo.save_role(project, &role("frontend"), Some(&choice("claude", "role")))
         .await
         .expect("role");
-    let service = SettingsService::load(repo, sample_global())
+    let service = SettingsService::load(repo, catalog_connector(), sample_global())
         .await
         .expect("load");
     assert_eq!(
