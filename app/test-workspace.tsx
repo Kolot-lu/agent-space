@@ -3,7 +3,12 @@ import { Window } from "nsh/desktop";
 import { createDaemonClient } from "./src/api";
 import { PROTOCOL_VERSION } from "./src/api/constants";
 import { FakeWebSocket } from "./src/api/fake-socket";
-import type { Agent, ClientMessage, Event, ServerMessage } from "./src/generated";
+import type {
+  Agent,
+  ClientMessage,
+  Event,
+  ServerMessage,
+} from "./src/generated";
 import {
   SAMPLE_AGENTS,
   SAMPLE_WORKSPACE_PROJECT,
@@ -13,6 +18,7 @@ import { Button } from "./src/ui";
 
 /**
  * Headless workspace harness: FakeWebSocket daemon + live event / send logging.
+ * TailEvents / ListMessages stay stubbed (quiet unavailable note).
  */
 function Harness() {
   const socket = new FakeWebSocket({ autoOpen: true });
@@ -59,6 +65,34 @@ function Harness() {
         outcome: {
           status: "success",
           output: { type: "agents", agents: [...SAMPLE_AGENTS] },
+        },
+      });
+      return;
+    }
+    if (command.type === "tail_events") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "failure",
+          error: {
+            code: "provider_unavailable",
+            message: "TailEvents is not wired yet",
+          },
+        },
+      });
+      return;
+    }
+    if (command.type === "list_messages") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "failure",
+          error: {
+            code: "provider_unavailable",
+            message: "ListMessages is not wired yet",
+          },
         },
       });
       return;

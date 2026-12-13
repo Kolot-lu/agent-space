@@ -1,21 +1,25 @@
 import { Text, View, signal } from "nsh";
+import type { DaemonClient } from "../../api";
 import type { Agent } from "../../generated";
 import { Badge, Button, EmptyState, TextInput } from "../../ui";
+import { ActivityStream } from "./activity-stream";
 import { agentActionFlags } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
 
 export type AgentDetailProps = {
   readonly agent: Agent | null;
+  readonly client?: DaemonClient;
   readonly busy?: boolean;
   readonly error?: string | null;
   readonly onPause?: (agent: Agent) => void | Promise<void>;
   readonly onResume?: (agent: Agent) => void | Promise<void>;
   readonly onStop?: (agent: Agent) => void | Promise<void>;
   readonly onSend?: (agent: Agent, text: string) => void | Promise<void>;
+  readonly onTurnFinished?: () => void;
 };
 
 /**
- * Agent header, Pause / Resume / Stop, and Send input.
+ * Agent header, activity stream, Pause / Resume / Stop, and Send input.
  */
 export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
@@ -67,8 +71,8 @@ export function AgentDetail(props: AgentDetailProps) {
         }
       >
         {(agentSig) => (
-          <View class="flex-1">
-            <View class="px-5 py-3 border-b border-border gap-2">
+          <View class="flex-1 min-h-0">
+            <View class="px-5 py-3 border-b border-border gap-2 flex-none">
               <View class="flex-row items-center gap-2 flex-wrap">
                 <Text
                   testID="workspace-detail-name"
@@ -143,18 +147,29 @@ export function AgentDetail(props: AgentDetailProps) {
               </View>
             </View>
 
-            <View class="flex-1" />
+            <If
+              when={props.client}
+              else={<View class="flex-1 min-h-0" />}
+            >
+              {(clientSig) => (
+                <ActivityStream
+                  agentId={agentSig().id}
+                  client={clientSig()}
+                  onTurnFinished={props.onTurnFinished}
+                />
+              )}
+            </If>
 
             <If when={(localError() ?? props.error ?? null) != null && (localError() ?? props.error ?? "") !== ""}>
               <Text
                 testID="workspace-detail-error"
-                class="px-5 pb-2 text-[13px] text-destructive"
+                class="px-5 pb-2 text-[13px] text-destructive flex-none"
               >
                 {localError() ?? props.error}
               </Text>
             </If>
 
-            <View class="flex-row items-center gap-2 px-5 py-3 border-t border-border">
+            <View class="flex-row items-center gap-2 px-5 py-3 border-t border-border flex-none">
               <TextInput
                 testID="workspace-send-input"
                 value={draft()}

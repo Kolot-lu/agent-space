@@ -1,4 +1,4 @@
-import { Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import type { Agent, AgentId } from "../../generated";
 import { AgentNavItem, Button, EmptyState } from "../../ui";
 import { mapAgentStatus } from "./agent-status";
@@ -8,6 +8,8 @@ export type AgentsSidebarProps = {
   readonly projectName: string;
   readonly agents: readonly Agent[] | null;
   readonly selectedId: AgentId | null;
+  /** Accessor for unread counts; call inside each row for live updates. */
+  readonly unreadByAgent?: () => Map<AgentId, number>;
   readonly loading?: boolean;
   readonly onBack?: () => void;
   readonly onSelect?: (agent: Agent) => void;
@@ -67,7 +69,11 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
       </If>
 
       <If when={props.agents != null && props.agents.length > 0}>
-        <View testID="workspace-agent-list" class="flex-1 px-1.5 pb-3 gap-0.5">
+        <Scroll
+          testID="workspace-agent-list"
+          class="flex-1 min-h-0"
+          contentClass="px-1.5 pb-3 gap-0.5"
+        >
           <Each of={sortAgents(props.agents ?? [])} key={(a: Agent) => a.id}>
             {(agent) => (
               <AgentNavItem
@@ -76,6 +82,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                 statusLabel={mapAgentStatus(agent().status).label}
                 hint={mapAgentStatus(agent().status).hint}
                 dotClass={mapAgentStatus(agent().status).dotClass}
+                unreadCount={props.unreadByAgent?.()?.get(agent().id) ?? 0}
                 selected={
                   props.selectedId != null && props.selectedId === agent().id
                 }
@@ -83,7 +90,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               />
             )}
           </Each>
-        </View>
+        </Scroll>
       </If>
     </View>
   );

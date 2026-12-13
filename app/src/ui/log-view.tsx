@@ -1,3 +1,4 @@
+import type { JSX } from "nsh";
 import { List, Text, View } from "nsh";
 
 export type LogLine = {
@@ -6,14 +7,20 @@ export type LogLine = {
   readonly dim?: boolean;
 };
 
+export type LogItem = {
+  readonly id: string;
+};
+
 export type LogViewProps = {
-  readonly lines: readonly LogLine[];
+  readonly lines: readonly LogItem[];
   readonly testID?: string;
   readonly class?: string;
   /** Estimated row height for virtualization (mono 12/18 ≈ 18–20). */
   readonly estimatedItemSize?: number;
   /** Follow the end while new lines append (streaming logs). */
   readonly followEnd?: boolean;
+  /** Custom row renderer; defaults to mono `LogLine` text. */
+  readonly children?: (item: () => LogItem) => JSX.Element;
 };
 
 /**
@@ -21,6 +28,7 @@ export type LogViewProps = {
  */
 export function LogView(props: LogViewProps) {
   const estimated = props.estimatedItemSize ?? 18;
+  const renderItem = props.children ?? defaultLogRow;
   return (
     <View
       testID={props.testID}
@@ -33,6 +41,7 @@ export function LogView(props: LogViewProps) {
         each={props.lines}
         keyExtractor={(line) => line.id}
         estimatedItemSize={estimated}
+        initialScrollAtEnd={props.followEnd !== false}
         maintainVisibleContentPosition={
           props.followEnd === false
             ? undefined
@@ -46,17 +55,22 @@ export function LogView(props: LogViewProps) {
           </View>
         }
       >
-        {(line) => (
-          <Text
-            class={[
-              "font-mono text-[12px] leading-[18px]",
-              line().dim ? "text-term-dim" : "text-term-fg",
-            ].join(" ")}
-          >
-            {line().text}
-          </Text>
-        )}
+        {(line) => renderItem(line)}
       </List>
     </View>
+  );
+}
+
+function defaultLogRow(item: () => LogItem): JSX.Element {
+  const line = item() as LogLine;
+  return (
+    <Text
+      class={[
+        "font-mono text-[12px] leading-[18px]",
+        line.dim ? "text-term-dim" : "text-term-fg",
+      ].join(" ")}
+    >
+      {line.text ?? ""}
+    </Text>
   );
 }
