@@ -59,7 +59,7 @@ export function defaultDaemonDataDir(): string {
 }
 
 /**
- * Reads `{dataDir}/ui.token`, or creates a random token file (ARCHITECTURE §12).
+ * Reads `{dataDir}/ui.token`, or creates a random token file.
  * The daemon must be started with the same `--token` (or env) until it persists the file itself.
  */
 export async function loadOrCreateUiToken(dataDir: string): Promise<string> {

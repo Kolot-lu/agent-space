@@ -1,4 +1,4 @@
-//! Model default resolution and in-memory settings (ARCHITECTURE §18).
+//! Model default resolution and in-memory settings.
 
 use as_domain::{ModelChoice, ProjectId, RoleName};
 use std::collections::HashMap;

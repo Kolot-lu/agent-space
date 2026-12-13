@@ -1,4 +1,4 @@
-//! §8 tools not wired for dogfood MVP — short "not implemented" text success.
+//! Tools that are declared but not available yet: they answer with a short "not implemented" text.
 
 use crate::handler::McpHandler;
 use rmcp::{

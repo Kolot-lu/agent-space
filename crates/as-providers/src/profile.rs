@@ -47,7 +47,7 @@ impl CheckCommand {
 
 /// Feature flags for a provider, stored as profile data (not `match`es on provider names).
 ///
-/// Independent flags by design (ARCHITECTURE §9); not a state machine.
+/// Independent flags by design; not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ProviderCapabilities {

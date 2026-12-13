@@ -1,4 +1,4 @@
-//! Provider-neutral prompt templates embedded at compile time (ARCHITECTURE §15).
+//! Provider-neutral prompt templates embedded at compile time.
 
 /// Bootstrap system prompt for a project coordinator agent.
 pub const COORDINATOR: &str = include_str!("coordinator.md");

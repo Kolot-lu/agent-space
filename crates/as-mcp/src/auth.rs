@@ -14,9 +14,9 @@ use std::sync::{Arc, RwLock};
 /// Which MCP toolset a token unlocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ToolsetKind {
-    /// Coordinator tools (§8).
+    /// Coordinator tools.
     Coordinator,
-    /// Worker tools (§8).
+    /// Worker tools.
     Worker,
 }
 
