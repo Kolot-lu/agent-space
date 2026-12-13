@@ -1,9 +1,7 @@
 import { expect, test } from "nsh/test";
-import type { Command, ModelSettings, Outcome } from "../generated";
-import { createDaemonClient, type DaemonClient } from "./client";
-import { PROTOCOL_VERSION } from "./constants";
+import type { ModelSettings, Outcome } from "../generated";
 import { DaemonError } from "./errors";
-import { FakeWebSocket } from "./fake-socket";
+import { exchange, openedClient } from "./fake-client";
 import {
   getModelSettings,
   listModels,
@@ -23,49 +21,6 @@ const SETTINGS: ModelSettings = {
   },
   roles: [],
 };
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function openedClient(): Promise<{ client: DaemonClient; socket: FakeWebSocket }> {
-  const socket = new FakeWebSocket({ autoOpen: true });
-  const client = createDaemonClient({
-    token: "secret",
-    autoReconnect: false,
-    createSocket: () => socket as unknown as WebSocket,
-  });
-  client.start();
-  await wait(20);
-  socket.simulateMessage(
-    JSON.stringify({
-      type: "welcome",
-      protocol_version: PROTOCOL_VERSION,
-      daemon_version: "0.0.0-test",
-    }),
-  );
-  await wait(10);
-  return { client, socket };
-}
-
-async function exchange(
-  socket: FakeWebSocket,
-  pending: Promise<unknown>,
-  output: Outcome,
-): Promise<Command> {
-  await wait(10);
-  const request = JSON.parse(socket.sent[socket.sent.length - 1]!) as {
-    type: string;
-    id: number;
-    command: Command;
-  };
-  expect(request.type).toBe("request");
-  socket.simulateMessage(
-    JSON.stringify({ type: "response", id: request.id, outcome: output }),
-  );
-  await pending;
-  return request.command;
-}
 
 function saved(settings: ModelSettings = SETTINGS): Outcome {
   return { status: "success", output: { type: "model_settings", settings } };

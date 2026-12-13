@@ -66,17 +66,19 @@ test("filterSwitcherItems empty query keeps every item and group order", () => {
     "Screens",
     "Screens",
     "Screens",
+    "Actions",
     "Agents",
     "Agents",
     "Tasks",
     "Tasks",
   ]);
-  expect(groupSequence(filtered)).toEqual(["Screens", "Agents", "Tasks"]);
+  expect(groupSequence(filtered)).toEqual(["Screens", "Actions", "Agents", "Tasks"]);
   expect(filtered.map((i) => i.label)).toEqual([
     "Feed",
     "Tasks",
     "Messages",
     "Settings",
+    "New agent",
     "coordinator",
     "frontend",
     "Checkout UI",

@@ -1,0 +1,156 @@
+import { Text, View } from "nsh";
+import type { DaemonClient } from "../../api";
+import type {
+  Agent,
+  AgentId,
+  Message,
+  PermissionMode,
+  PermissionRequest,
+  Project,
+  Task,
+} from "../../generated";
+import { MessagesScreen } from "../messages";
+import { ProjectAgentsSettings } from "../settings";
+import { TasksScreen } from "../tasks";
+import { AgentDetail } from "./agent-detail";
+import type { WorkspaceSelection } from "./agents-sidebar";
+import { FeedScreen } from "./feed";
+import {
+  answerPermissionRequest,
+  controlAgent,
+  sendCoordinatorMessage,
+  sendToAgent,
+  type WorkspaceBusy,
+} from "./workspace-actions";
+import {
+  ensureMessagesLoaded,
+  syncUnreadFromMessages,
+  type WorkspaceSignals,
+} from "./workspace-data";
+
+export type WorkspacePanesProps = {
+  readonly project: Project;
+  readonly client: DaemonClient;
+  readonly store: WorkspaceSignals;
+  readonly flags: WorkspaceBusy;
+  readonly selection: WorkspaceSelection;
+  readonly agents: readonly Agent[];
+  readonly coordinator: Agent | null;
+  readonly selectedAgent: Agent | null;
+  readonly tasks: readonly Task[] | null;
+  readonly messages: readonly Message[] | null;
+  readonly pending: readonly PermissionRequest[];
+  readonly answeringId: string | null;
+  readonly answerError: string | null;
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly loading: boolean;
+  readonly tasksLoading: boolean;
+  readonly messagesLoading: boolean;
+  readonly onSelectAgentById: (id: AgentId) => void;
+};
+
+/**
+ * Main workspace column: Feed, Tasks, Messages, settings, or agent detail.
+ */
+export function WorkspacePanes(props: WorkspacePanesProps) {
+  return (
+    <>
+      <If
+        when={
+          props.error != null &&
+          props.error !== "" &&
+          props.selection.type === "agent" &&
+          props.selectedAgent == null
+        }
+      >
+        <View class="flex-1 items-center justify-center px-6">
+          <Text
+            testID="workspace-load-error"
+            class="text-[13px] text-destructive text-center"
+          >
+            {props.error}
+          </Text>
+        </View>
+      </If>
+      <If when={props.selection.type === "feed"}>
+        <FeedScreen
+          project={props.project}
+          client={props.client}
+          coordinator={props.coordinator}
+          agents={props.agents}
+          pending={props.pending}
+          answeringId={props.answeringId}
+          answerError={props.answerError}
+          sending={props.busy}
+          sendError={props.error}
+          onSend={(text: string, permissionMode?: PermissionMode) =>
+            sendCoordinatorMessage(
+              props.client,
+              props.project,
+              props.store,
+              props.flags,
+              text,
+              permissionMode,
+            )
+          }
+          onAnswer={(request, optionId) =>
+            answerPermissionRequest(props.client, props.flags, request, optionId)
+          }
+          onSelectAgent={props.onSelectAgentById}
+        />
+      </If>
+      <If when={props.selection.type === "tasks"}>
+        <TasksScreen
+          tasks={props.tasks}
+          agents={props.agents}
+          loading={props.tasksLoading || props.loading}
+          onSelectAssignee={props.onSelectAgentById}
+        />
+      </If>
+      <If when={props.selection.type === "messages"}>
+        <MessagesScreen
+          messages={props.messages}
+          agents={props.agents}
+          loading={props.messagesLoading || props.loading}
+        />
+      </If>
+      <If when={props.selection.type === "settings"}>
+        <ProjectAgentsSettings client={props.client} project={props.project} />
+      </If>
+      <If when={props.selection.type === "agent" && props.selectedAgent != null}>
+        <AgentDetail
+          agent={props.selectedAgent}
+          client={props.client}
+          busy={props.busy}
+          error={props.error}
+          pending={props.pending}
+          answeringId={props.answeringId}
+          answerError={props.answerError}
+          onPause={(agent) =>
+            controlAgent(props.client, props.flags, agent, "pause")
+          }
+          onResume={(agent) =>
+            controlAgent(props.client, props.flags, agent, "resume")
+          }
+          onStop={(agent) =>
+            controlAgent(props.client, props.flags, agent, "stop")
+          }
+          onSend={(agent, text) =>
+            sendToAgent(props.client, props.flags, agent, text)
+          }
+          onAnswerPermission={(request, optionId) =>
+            answerPermissionRequest(props.client, props.flags, request, optionId)
+          }
+          onTurnFinished={() => {
+            void ensureMessagesLoaded(
+              props.client,
+              props.project,
+              props.store,
+            ).then(() => syncUnreadFromMessages(props.store));
+          }}
+        />
+      </If>
+    </>
+  );
+}

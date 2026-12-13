@@ -1,0 +1,57 @@
+import { expect } from "nsh/test";
+import type { Command, Outcome } from "../generated";
+import { createDaemonClient, type DaemonClient } from "./client";
+import { PROTOCOL_VERSION } from "./constants";
+import { FakeWebSocket } from "./fake-socket";
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Daemon client on a {@link FakeWebSocket}, already past `welcome`.
+ */
+export async function openedClient(): Promise<{
+  client: DaemonClient;
+  socket: FakeWebSocket;
+}> {
+  const socket = new FakeWebSocket({ autoOpen: true });
+  const client = createDaemonClient({
+    token: "secret",
+    autoReconnect: false,
+    createSocket: () => socket as unknown as WebSocket,
+  });
+  client.start();
+  await wait(20);
+  socket.simulateMessage(
+    JSON.stringify({
+      type: "welcome",
+      protocol_version: PROTOCOL_VERSION,
+      daemon_version: "0.0.0-test",
+    }),
+  );
+  await wait(10);
+  return { client, socket };
+}
+
+/**
+ * Replies to the latest client request and returns the captured command.
+ */
+export async function exchange(
+  socket: FakeWebSocket,
+  pending: Promise<unknown>,
+  output: Outcome,
+): Promise<Command> {
+  await wait(10);
+  const request = JSON.parse(socket.sent[socket.sent.length - 1]!) as {
+    type: string;
+    id: number;
+    command: Command;
+  };
+  expect(request.type).toBe("request");
+  socket.simulateMessage(
+    JSON.stringify({ type: "response", id: request.id, outcome: output }),
+  );
+  await pending;
+  return request.command;
+}

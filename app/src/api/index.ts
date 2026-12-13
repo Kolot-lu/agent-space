@@ -22,6 +22,7 @@ export {
 export { expectOutput } from "./expect-output";
 export {
   listAgents,
+  spawnAgent,
   pauseAgent,
   resumeAgent,
   stopAgent,

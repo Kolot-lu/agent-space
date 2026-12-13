@@ -2,6 +2,7 @@ import type {
   Agent,
   AgentEvent,
   AgentId,
+  NewAgent,
   PermissionMode,
   PermissionRequest,
   PermissionRequestId,
@@ -12,6 +13,20 @@ import { expectOutput } from "./expect-output";
 
 /** Default page size for `tail_events`. */
 export const DEFAULT_TAIL_EVENTS_LIMIT = 200;
+
+/**
+ * Spawns an agent in a project (`spawn_agent`).
+ */
+export async function spawnAgent(
+  client: DaemonClient,
+  project: ProjectId,
+  agent: NewAgent,
+): Promise<Agent> {
+  return expectAgent(
+    await client.request({ type: "spawn_agent", project, agent }),
+    "spawn_agent",
+  );
+}
 
 /**
  * Lists agents for a project (`list_agents`).

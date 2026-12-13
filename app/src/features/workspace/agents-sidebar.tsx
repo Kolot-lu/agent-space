@@ -1,7 +1,7 @@
 import { Scroll, Text, View, keymap } from "nsh";
 import { Button as NshButton, Collapsible } from "nsh/base";
 import type { Agent, AgentId } from "../../generated";
-import { AgentNavItem, Button, EmptyState } from "../../ui";
+import { AgentNavItem, Button, EmptyState, IconButton } from "../../ui";
 import { limitResumeHint, mapAgentStatus } from "./agent-status";
 import { sortAgents } from "./sort-agents";
 
@@ -34,6 +34,7 @@ export type AgentsSidebarProps = {
   readonly onSelectMessages?: () => void;
   readonly onSelectSettings?: () => void;
   readonly onSelect?: (agent: Agent) => void;
+  readonly onNewAgent?: () => void;
 };
 
 /**
@@ -178,6 +179,16 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           <Text class="flex-1 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
             Agents
           </Text>
+          <If when={props.onNewAgent != null}>
+            <IconButton
+              accessibilityLabel="New agent"
+              testID="workspace-agents-new"
+              variant="ghost"
+              size="sm"
+              glyph="+"
+              onPress={props.onNewAgent}
+            />
+          </If>
           <If when={!agentsExpanded() && agentCount() > 0}>
             <Text
               testID="workspace-agents-collapsed-count"

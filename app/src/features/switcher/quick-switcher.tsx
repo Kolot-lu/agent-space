@@ -21,6 +21,7 @@ export type QuickSwitcherProps = {
   readonly onSelectScreen: (id: SwitcherScreenId) => void;
   readonly onSelectAgent: (agent: Agent) => void;
   readonly onSelectTask: () => void;
+  readonly onNewAgent?: () => void;
 };
 
 /**
@@ -59,6 +60,12 @@ export function QuickSwitcher(props: QuickSwitcherProps) {
     }
     if (target.kind === "screen") {
       props.onSelectScreen(target.id);
+      return;
+    }
+    if (target.kind === "action") {
+      if (target.id === "new-agent") {
+        props.onNewAgent?.();
+      }
       return;
     }
     if (target.kind === "task") {

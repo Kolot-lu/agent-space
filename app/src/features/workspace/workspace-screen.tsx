@@ -1,32 +1,25 @@
-import { Text, View, cleanup, effect, signal } from "nsh";
+import { View, cleanup, effect, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type {
   Agent,
   AgentId,
   Message,
-  PermissionMode,
   PermissionRequest,
   Project,
   Task,
 } from "../../generated";
-import { MessagesScreen, countUnreadMessages } from "../messages";
+import { countUnreadMessages } from "../messages";
+import { NewAgentSheet } from "../new-agent";
 import { createPendingPermissionsStore } from "../permissions";
-import { ProjectAgentsSettings } from "../settings";
 import { QuickSwitcher, type SwitcherScreenId } from "../switcher";
-import { TasksScreen, countOpenTasks } from "../tasks";
-import { AgentDetail } from "./agent-detail";
+import { countOpenTasks } from "../tasks";
 import {
   AgentsSidebar,
   type WorkspaceSelection,
 } from "./agents-sidebar";
-import { FeedScreen } from "./feed";
-import {
-  answerPermissionRequest,
-  controlAgent,
-  sendCoordinatorMessage,
-  sendToAgent,
-  type WorkspaceBusy,
-} from "./workspace-actions";
+import { applyWorkspaceEvent, upsertAgent } from "./workspace-events";
+import { bindWorkspaceShortcuts } from "./workspace-shortcuts";
+import { type WorkspaceBusy } from "./workspace-actions";
 import {
   ensureMessagesLoaded,
   ensureTasksLoaded,
@@ -35,8 +28,7 @@ import {
   syncUnreadFromMessages,
   type WorkspaceSignals,
 } from "./workspace-data";
-import { applyWorkspaceEvent } from "./workspace-events";
-import { bindWorkspaceShortcuts } from "./workspace-shortcuts";
+import { WorkspacePanes } from "./workspace-panes";
 
 export type WorkspaceScreenProps = {
   readonly project: Project;
@@ -54,6 +46,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const selection = signal<WorkspaceSelection>({ type: "feed" });
   const agentsExpanded = signal(true);
   const switcherOpen = signal(false);
+  const newAgentOpen = signal(false);
   const loading = signal(true);
   const tasksLoading = signal(false);
   const messagesLoading = signal(false);
@@ -163,6 +156,20 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     clearAndSelect({ type: id });
   }
 
+  function openNewAgent(): void {
+    switcherOpen.set(false);
+    newAgentOpen.set(true);
+  }
+
+  function onAgentCreated(agent: Agent): void {
+    upsertAgent(agents, agent);
+    selectAgent(agent);
+  }
+
+  function existingNames(): readonly string[] {
+    return (agents() ?? []).map((agent) => agent.name);
+  }
+
   return (
     <View testID="workspace-root" class="flex-1 flex-row bg-background">
       <AgentsSidebar
@@ -184,96 +191,29 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectMessages={() => clearAndSelect({ type: "messages" })}
         onSelectSettings={() => clearAndSelect({ type: "settings" })}
         onSelect={selectAgent}
+        onNewAgent={openNewAgent}
       />
-      <If
-        when={
-          error() != null &&
-          error() !== "" &&
-          selection().type === "agent" &&
-          selectedAgent() == null
-        }
-      >
-        <View class="flex-1 items-center justify-center px-6">
-          <Text
-            testID="workspace-load-error"
-            class="text-[13px] text-destructive text-center"
-          >
-            {error()}
-          </Text>
-        </View>
-      </If>
-      <If when={selection().type === "feed"}>
-        <FeedScreen
-          project={props.project}
-          client={props.client}
-          coordinator={coordinator()}
-          agents={agents() ?? []}
-          pending={pending()}
-          answeringId={answeringId()}
-          answerError={answerError()}
-          sending={busy()}
-          sendError={error()}
-          onSend={(text: string, permissionMode?: PermissionMode) =>
-            sendCoordinatorMessage(
-              props.client,
-              props.project,
-              store,
-              flags,
-              text,
-              permissionMode,
-            )
-          }
-          onAnswer={(request, optionId) =>
-            answerPermissionRequest(props.client, flags, request, optionId)
-          }
-          onSelectAgent={selectAgentById}
-        />
-      </If>
-      <If when={selection().type === "tasks"}>
-        <TasksScreen
-          tasks={tasks()}
-          agents={agents() ?? []}
-          loading={tasksLoading() || loading()}
-          onSelectAssignee={selectAgentById}
-        />
-      </If>
-      <If when={selection().type === "messages"}>
-        <MessagesScreen
-          messages={messages()}
-          agents={agents() ?? []}
-          loading={messagesLoading() || loading()}
-        />
-      </If>
-      <If when={selection().type === "settings"}>
-        <ProjectAgentsSettings client={props.client} project={props.project} />
-      </If>
-      <If when={selection().type === "agent" && selectedAgent() != null}>
-        <AgentDetail
-          agent={selectedAgent()}
-          client={props.client}
-          busy={busy()}
-          error={error()}
-          pending={pending()}
-          answeringId={answeringId()}
-          answerError={answerError()}
-          onPause={(agent) => controlAgent(props.client, flags, agent, "pause")}
-          onResume={(agent) =>
-            controlAgent(props.client, flags, agent, "resume")
-          }
-          onStop={(agent) => controlAgent(props.client, flags, agent, "stop")}
-          onSend={(agent, text) =>
-            sendToAgent(props.client, flags, agent, text)
-          }
-          onAnswerPermission={(request, optionId) =>
-            answerPermissionRequest(props.client, flags, request, optionId)
-          }
-          onTurnFinished={() => {
-            void ensureMessagesLoaded(props.client, props.project, store).then(
-              () => syncUnreadFromMessages(store),
-            );
-          }}
-        />
-      </If>
+      <WorkspacePanes
+        project={props.project}
+        client={props.client}
+        store={store}
+        flags={flags}
+        selection={selection()}
+        agents={agents() ?? []}
+        coordinator={coordinator()}
+        selectedAgent={selectedAgent()}
+        tasks={tasks()}
+        messages={messages()}
+        pending={pending()}
+        answeringId={answeringId()}
+        answerError={answerError()}
+        busy={busy()}
+        error={error()}
+        loading={loading()}
+        tasksLoading={tasksLoading()}
+        messagesLoading={messagesLoading()}
+        onSelectAgentById={selectAgentById}
+      />
       <QuickSwitcher
         open={switcherOpen()}
         agents={agents() ?? []}
@@ -282,6 +222,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectScreen={selectScreen}
         onSelectAgent={selectAgent}
         onSelectTask={() => clearAndSelect({ type: "tasks" })}
+        onNewAgent={openNewAgent}
+      />
+      <NewAgentSheet
+        open={newAgentOpen()}
+        client={props.client}
+        project={props.project.id}
+        existingNames={existingNames()}
+        onOpenChange={(open) => newAgentOpen.set(open)}
+        onCreated={onAgentCreated}
       />
     </View>
   );

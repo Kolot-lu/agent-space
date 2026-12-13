@@ -4,12 +4,21 @@ import { sortAgents } from "../workspace/sort-agents";
 
 export type SwitcherScreenId = "feed" | "tasks" | "messages" | "settings";
 
+export type SwitcherActionId = "new-agent";
+
 export type SwitcherItem =
   | {
       readonly kind: "screen";
       readonly id: SwitcherScreenId;
       readonly label: string;
       readonly group: "Screens";
+      readonly keywords: readonly string[];
+    }
+  | {
+      readonly kind: "action";
+      readonly id: SwitcherActionId;
+      readonly label: string;
+      readonly group: "Actions";
       readonly keywords: readonly string[];
     }
   | {
@@ -62,8 +71,18 @@ const SCREEN_ITEMS: readonly SwitcherItem[] = [
   },
 ];
 
+const ACTION_ITEMS: readonly SwitcherItem[] = [
+  {
+    kind: "action",
+    id: "new-agent",
+    label: "New agent",
+    group: "Actions",
+    keywords: ["spawn", "create", "worker"],
+  },
+];
+
 /**
- * Builds switcher rows: Screens, then Agents (sidebar order), then Tasks.
+ * Builds switcher rows: Screens, Actions, Agents (sidebar order), then Tasks.
  */
 export function buildSwitcherItems(
   agents: readonly Agent[],
@@ -89,12 +108,12 @@ export function buildSwitcherItems(
       group: "Tasks" as const,
       keywords: [task.role, taskStatusLabel(task.status)],
     }));
-  return [...SCREEN_ITEMS, ...agentItems, ...taskItems];
+  return [...SCREEN_ITEMS, ...ACTION_ITEMS, ...agentItems, ...taskItems];
 }
 
 /**
  * Case-insensitive substring filter. Empty query keeps every item.
- * Group order (Screens → Agents → Tasks) and within-group order are preserved.
+ * Group order (Screens → Actions → Agents → Tasks) and within-group order are preserved.
  */
 export function filterSwitcherItems(
   items: readonly SwitcherItem[],
@@ -149,6 +168,7 @@ export function parseSwitcherCommandId(
   commandId: string,
 ):
   | { readonly kind: "screen"; readonly id: SwitcherScreenId }
+  | { readonly kind: "action"; readonly id: SwitcherActionId }
   | { readonly kind: "agent"; readonly id: AgentId }
   | { readonly kind: "task"; readonly id: TaskId }
   | null {
@@ -163,6 +183,9 @@ export function parseSwitcherCommandId(
     (id === "feed" || id === "tasks" || id === "messages" || id === "settings")
   ) {
     return { kind: "screen", id };
+  }
+  if (kind === "action" && id === "new-agent") {
+    return { kind: "action", id };
   }
   if (kind === "agent" && id.length > 0) {
     return { kind: "agent", id: id as AgentId };

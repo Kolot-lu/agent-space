@@ -3,6 +3,7 @@ export {
   filterSwitcherItems,
   parseSwitcherCommandId,
   switcherCommandId,
+  type SwitcherActionId,
   type SwitcherItem,
   type SwitcherScreenId,
 } from "./switcher-items";

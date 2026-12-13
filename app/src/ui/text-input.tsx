@@ -15,6 +15,9 @@ export type TextInputProps = {
   readonly accessibilityLabel?: string;
   readonly returnKeyType?: "default" | "done" | "go" | "next" | "search" | "send";
   readonly autoCorrect?: boolean;
+  readonly autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  readonly onBlur?: () => void;
+  readonly onFocus?: () => void;
 };
 
 /**
@@ -33,7 +36,10 @@ export function TextInput(props: TextInputProps) {
       masked={props.masked}
       multiline={props.multiline}
       autoCorrect={props.autoCorrect ?? false}
+      autoCapitalize={props.autoCapitalize}
       returnKeyType={props.returnKeyType}
+      onBlur={props.onBlur}
+      onFocus={props.onFocus}
       accessibilityLabel={props.accessibilityLabel}
       testID={props.testID}
       class={[
