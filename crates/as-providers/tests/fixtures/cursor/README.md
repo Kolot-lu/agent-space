@@ -14,7 +14,7 @@ ACP session JSONL recordings stay out of tree until a later replay need brings t
 
 ## Sanitization rules
 
-Same scrubber as Claude fixtures (`tests/common/sanitize.rs`):
+Same scrubber as Claude fixtures (`tests/common/sanitize/`):
 
 - Absolute home/project paths → `/home/user/...` (toy cwd → `/home/user/repo`)
 - Usernames / emails / account labels stripped or replaced with placeholders

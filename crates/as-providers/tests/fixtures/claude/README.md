@@ -19,7 +19,7 @@ Recorded 2026-12-12 against `claude-agent-acp` 0.117.1 + Claude Code (subscripti
 
 ## Sanitization rules
 
-Apply `tests/common/sanitize.rs` (via `cargo test -p as-providers --test sanitize_fixtures rewrite_fixtures -- --ignored`) before committing new recordings:
+Apply `tests/common/sanitize/` (via `cargo test -p as-providers --test sanitize_fixtures rewrite_fixtures -- --ignored`) before committing new recordings:
 
 - Absolute home/project paths → `/home/user/...` (toy cwd → `/home/user/repo`)
 - Encoded project path segments (`-Users-…`) → `-home-user-…`
