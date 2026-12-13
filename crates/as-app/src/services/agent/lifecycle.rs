@@ -178,6 +178,20 @@ impl AgentService {
         Ok(events.into_iter().map(|event| event.kind).collect())
     }
 
+    /// Events with `seq > after_seq`, ascending, at most `limit`.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the agent is missing, or storage failures.
+    pub async fn tail_events(
+        &self,
+        id: AgentId,
+        after_seq: u64,
+        limit: usize,
+    ) -> AppResult<Vec<as_domain::AgentEvent>> {
+        self.load_agent(id).await?;
+        self.deps.event_log.tail(id, after_seq, limit).await
+    }
+
     /// Loads all agents; for each in a live/in-flight status, applies [`AgentCommand::Stop`]
     /// (via [`Agent::apply`]), keeps `session_id` and worktree, saves, and publishes
     /// [`crate::AppEvent::AgentSaved`]. Returns the agents that were transitioned.

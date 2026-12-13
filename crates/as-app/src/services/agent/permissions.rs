@@ -6,12 +6,25 @@ use crate::ports::{AgentSession, PermissionPrompt};
 use crate::{AppError, AppEvent, AppResult, Deps};
 use as_domain::{
     Agent, AgentCommand, AgentId, AgentStatus, Answerer, PermissionMode, PermissionOptionKind,
-    PermissionRequest, PermissionRequestId,
+    PermissionRequest, PermissionRequestId, ProjectId,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 impl AgentService {
+    /// Pending permission requests for every agent in `project`, oldest first.
+    ///
+    /// # Errors
+    /// Returns storage failures from the agent or permission repositories.
+    pub async fn list_pending_permissions(
+        &self,
+        project: ProjectId,
+    ) -> AppResult<Vec<PermissionRequest>> {
+        let agents = self.deps.agents.list_by_project(project).await?;
+        let ids: Vec<AgentId> = agents.iter().map(Agent::id).collect();
+        self.deps.permissions.list_pending(&ids).await
+    }
+
     /// Answers a pending permission request and notifies the live session.
     ///
     /// # Errors

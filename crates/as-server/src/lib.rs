@@ -5,6 +5,7 @@
 //! not own domain rules or compose the process binary.
 
 mod auth;
+mod doctor;
 mod error;
 mod handle;
 mod mapping;
@@ -13,9 +14,10 @@ mod ui_ws;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+pub use doctor::DoctorRunner;
 pub use error::ServerError;
 
-use as_app::{AgentService, CoordinatorService, Deps};
+use as_app::{AgentService, CoordinatorService, Deps, MailboxService};
 use std::sync::Arc;
 use ui_ws::UiState;
 
@@ -23,27 +25,34 @@ use ui_ws::UiState;
 pub struct UiServer {
     deps: Deps,
     agents: Arc<AgentService>,
+    mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
+    doctor: DoctorRunner,
     token: Arc<str>,
 }
 
 impl UiServer {
     /// Creates a server that authenticates UI clients with `token`.
     ///
-    /// `agents` and `coordinator` are the process-wide services (shared live sessions and
-    /// coordinator lifecycle), built once at the composition root and shared with every other
-    /// surface (MCP) that needs the same sessions.
+    /// `agents`, `mailbox` and `coordinator` are the process-wide services (shared live sessions
+    /// and coordinator lifecycle), built once at the composition root and shared with every other
+    /// surface (MCP) that needs the same sessions. `doctor` is injected by the daemon so this
+    /// crate never depends on as-daemon types.
     #[must_use]
     pub fn new(
         deps: Deps,
         agents: Arc<AgentService>,
+        mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
+        doctor: DoctorRunner,
         token: String,
     ) -> Self {
         Self {
             deps,
             agents,
+            mailbox,
             coordinator,
+            doctor,
             token: Arc::from(token),
         }
     }
@@ -53,7 +62,9 @@ impl UiServer {
         ui_ws::router(UiState {
             deps: self.deps,
             agents: self.agents,
+            mailbox: self.mailbox,
             coordinator: self.coordinator,
+            doctor: self.doctor,
             token: self.token,
         })
     }

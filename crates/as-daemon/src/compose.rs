@@ -1,6 +1,7 @@
 //! Build [`Deps`] and the shared service graph, then mount `/ui` and `/mcp` on it.
 
 use crate::config::Config;
+use crate::doctor::collect_report;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use as_app::{
     AgentService, CoordinatorService, Deps, MailboxService, ModelDefaults, SettingsService,
@@ -10,7 +11,7 @@ use as_domain::{ModelChoice, ModelId, ProviderId};
 use as_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use as_providers::{AcpConnector, ProviderRegistry};
 use as_runtime::GitWorkspace;
-use as_server::UiServer;
+use as_server::{DoctorRunner, UiServer};
 use as_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
@@ -179,10 +180,17 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .with_json_response(true)
         .with_sse_keep_alive(None);
     let mcp_surface = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
+    let doctor_connector = Arc::clone(&deps.connector);
+    let doctor: DoctorRunner = Arc::new(move || {
+        let connector = Arc::clone(&doctor_connector);
+        Box::pin(async move { collect_report(connector.as_ref()).await })
+    });
     let server = UiServer::new(
         deps.clone(),
         Arc::clone(&agents),
+        Arc::clone(&mailbox),
         coordinator,
+        doctor,
         config.ui_token,
     );
     Ok(Composed {

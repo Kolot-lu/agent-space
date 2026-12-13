@@ -1,9 +1,10 @@
 //! Axum WebSocket upgrade and authenticated connection loop for `/ui`.
 
 use crate::auth;
+use crate::doctor::DoctorRunner;
 use crate::handle::Handler;
 use crate::mapping;
-use as_app::{AgentService, CoordinatorService, Deps};
+use as_app::{AgentService, CoordinatorService, Deps, MailboxService};
 use as_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use axum::Router;
 use axum::extract::State;
@@ -19,7 +20,9 @@ use std::sync::Arc;
 pub(crate) struct UiState {
     pub(crate) deps: Deps,
     pub(crate) agents: Arc<AgentService>,
+    pub(crate) mailbox: Arc<MailboxService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
+    pub(crate) doctor: DoctorRunner,
     pub(crate) token: Arc<str>,
 }
 
@@ -42,7 +45,9 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
     let handler = Handler::new(
         state.deps.clone(),
         Arc::clone(&state.agents),
+        Arc::clone(&state.mailbox),
         Arc::clone(&state.coordinator),
+        Arc::clone(&state.doctor),
     );
     let mut events = Some(state.deps.bus.subscribe());
     serve_authenticated(&mut sender, &mut receiver, &handler, &mut events).await;

@@ -93,18 +93,21 @@ async fn doctor_fake_ok() {
     let report = as_daemon::run_doctor(Some(common::fake_binary()))
         .await
         .expect("doctor");
+    let (lines, ok) = as_daemon::format_report(&report);
     assert!(
-        report
-            .lines
+        lines
             .iter()
             .any(|line| line.contains("provider fake") && line.contains("ok")),
-        "lines: {:?}",
-        report.lines
+        "lines: {lines:?}"
     );
     assert!(
-        report.ok,
-        "doctor should succeed when fake is ok and git exists"
+        report
+            .providers
+            .iter()
+            .any(|p| p.provider.as_str() == "fake" && p.installed),
+        "expected fake provider in report: {report:?}"
     );
+    assert!(ok, "doctor should succeed when fake is ok and git exists");
 }
 
 #[tokio::test]

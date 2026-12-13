@@ -1,8 +1,10 @@
 //! Dispatch authenticated UI commands onto application services.
 
+use crate::doctor::DoctorRunner;
 use crate::mapping;
 use as_app::{
-    AgentService, AppError, AppResult, CoordinatorService, Deps, ProjectService, TaskService,
+    AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService, ProjectService,
+    TaskService,
 };
 use as_domain::{Agent, AgentId, Answerer, ProjectName};
 use as_protocol::{Command, CommandOutput, NewAgent, Outcome, PermissionMode};
@@ -10,27 +12,36 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// Cap for [`Command::TailEvents`] / [`Command::ListMessages`] `limit` fields.
+const MAX_LIST_LIMIT: usize = 500;
+
 /// Shared handles used while serving one WebSocket connection.
 pub(crate) struct Handler {
     projects: ProjectService,
     tasks: TaskService,
     agents: Arc<AgentService>,
+    mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
+    doctor: DoctorRunner,
 }
 
 impl Handler {
-    /// Builds project/task services; reuses the process-wide [`AgentService`] and
-    /// [`CoordinatorService`].
+    /// Builds project/task services; reuses the process-wide [`AgentService`],
+    /// [`MailboxService`] and [`CoordinatorService`].
     pub(crate) fn new(
         deps: Deps,
         agents: Arc<AgentService>,
+        mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
+        doctor: DoctorRunner,
     ) -> Self {
         Self {
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps),
             agents,
+            mailbox,
             coordinator,
+            doctor,
         }
     }
 
@@ -53,7 +64,11 @@ impl Handler {
             Command::SetPermissionMode { agent, mode } => {
                 self.set_permission_mode(agent, mode).await
             }
-            Command::TailEvents { .. } => stub("TailEvents"),
+            Command::TailEvents {
+                agent,
+                after_seq,
+                limit,
+            } => self.tail_events(agent, after_seq, limit).await,
             Command::SendToCoordinator {
                 project,
                 text,
@@ -62,9 +77,11 @@ impl Handler {
                 self.send_to_coordinator(project, text, permission_mode)
                     .await
             }
-            Command::ListMessages { .. } => stub("ListMessages"),
-            Command::ListPendingPermissions { .. } => stub("ListPendingPermissions"),
-            Command::Doctor => stub("Doctor"),
+            Command::ListMessages { project, limit } => self.list_messages(project, limit).await,
+            Command::ListPendingPermissions { project } => {
+                self.list_pending_permissions(project).await
+            }
+            Command::Doctor => self.doctor().await,
         }
     }
 
@@ -227,6 +244,67 @@ impl Handler {
         }
     }
 
+    async fn tail_events(
+        &self,
+        agent: as_protocol::AgentId,
+        after_seq: u64,
+        limit: u32,
+    ) -> Outcome {
+        let capped = capped_limit(limit);
+        self.with_agent_id(agent, |id| async move {
+            match self.agents.tail_events(id, after_seq, capped).await {
+                Ok(events) => Outcome::Success {
+                    output: CommandOutput::AgentEvents {
+                        events: events.iter().map(mapping::agent_event).collect(),
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn list_messages(&self, project: as_protocol::ProjectId, limit: u32) -> Outcome {
+        let capped = capped_limit(limit);
+        self.with_project_id(project, |id| async move {
+            match self.mailbox.list_by_project(id, capped).await {
+                Ok(messages) => {
+                    // Repo returns oldest-first among the newest N; protocol wants newest first.
+                    let mut wire: Vec<_> = messages.iter().map(mapping::message).collect();
+                    wire.reverse();
+                    Outcome::Success {
+                        output: CommandOutput::Messages { messages: wire },
+                    }
+                }
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn list_pending_permissions(&self, project: as_protocol::ProjectId) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self.agents.list_pending_permissions(id).await {
+                Ok(requests) => Outcome::Success {
+                    output: CommandOutput::Permissions {
+                        requests: requests.iter().map(mapping::permission_request).collect(),
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn doctor(&self) -> Outcome {
+        let report = (self.doctor)().await;
+        Outcome::Success {
+            output: CommandOutput::Doctor {
+                report: mapping::doctor_report(&report),
+            },
+        }
+    }
+
     async fn with_project_id<F, Fut>(&self, project: as_protocol::ProjectId, f: F) -> Outcome
     where
         F: FnOnce(as_domain::ProjectId) -> Fut,
@@ -259,6 +337,12 @@ impl Handler {
     }
 }
 
+fn capped_limit(limit: u32) -> usize {
+    usize::try_from(limit)
+        .unwrap_or(MAX_LIST_LIMIT)
+        .min(MAX_LIST_LIMIT)
+}
+
 fn map_agent(result: AppResult<Agent>) -> Outcome {
     match result {
         Ok(agent) => agent_ok(&agent),
@@ -277,12 +361,6 @@ fn agent_ok(agent: &Agent) -> Outcome {
 fn done() -> Outcome {
     Outcome::Success {
         output: CommandOutput::Done,
-    }
-}
-
-fn stub(command: &str) -> Outcome {
-    Outcome::Failure {
-        error: mapping::not_wired(command),
     }
 }
 

@@ -2,6 +2,7 @@
 
 mod agent;
 mod delivery;
+mod doctor;
 mod event_log;
 mod mcp_access;
 mod repos;
@@ -13,6 +14,7 @@ pub use agent::{
     PromptInput, ProviderHealth,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};
+pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
 pub use mcp_access::{McpAccess, McpToolset};
 pub use repos::{AgentRepo, MessageRepo, PermissionRepo, ProjectRepo, TaskRepo};

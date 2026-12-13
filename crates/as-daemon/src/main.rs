@@ -103,10 +103,11 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
 
 async fn doctor() -> anyhow::Result<ExitCode> {
     let report = run_doctor(None).await?;
-    for line in &report.lines {
+    let (lines, ok) = as_daemon::format_report(&report);
+    for line in &lines {
         println!("{line}");
     }
-    Ok(if report.ok {
+    Ok(if ok {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

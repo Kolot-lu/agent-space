@@ -55,14 +55,18 @@ impl FakeSession {
         *lock(&self.fail_next_set_permission_mode) = true;
     }
 
+    /// Emits an arbitrary timeline event through the session sink.
+    pub async fn emit(&self, kind: as_domain::AgentEventKind) {
+        self.sink.emit(kind).await;
+    }
+
     /// Emits [`as_domain::AgentEventKind::TurnFinished`] through the session sink.
     pub async fn emit_turn_finished(&self) {
         use as_domain::{AgentEventKind, StopReason};
-        self.sink
-            .emit(AgentEventKind::TurnFinished {
-                stop_reason: StopReason::EndTurn,
-            })
-            .await;
+        self.emit(AgentEventKind::TurnFinished {
+            stop_reason: StopReason::EndTurn,
+        })
+        .await;
     }
 
     /// Forwards a permission prompt to the session sink and returns the request id.
