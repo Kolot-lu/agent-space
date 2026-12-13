@@ -1,0 +1,143 @@
+//! Relay daemon bootstrap helpers for `as-daemon` integration tests.
+
+use as_daemon::{ComposeOptions, Config, compose};
+use as_protocol::{
+    AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
+    RequestId,
+};
+use as_runtime::testing::init_git_repo;
+use as_server::testing::{
+    connect, expect_project_response, expect_welcome, send_client, send_request,
+};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub(crate) fn fake_binary() -> PathBuf {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let candidate = manifest.join("../../target/debug/fake-acp-agent");
+    if candidate.is_file() {
+        return candidate;
+    }
+    if let Ok(target) = std::env::var("CARGO_TARGET_DIR") {
+        let from_target = PathBuf::from(target).join("debug/fake-acp-agent");
+        if from_target.is_file() {
+            return from_target;
+        }
+    }
+    PathBuf::from("fake-acp-agent")
+}
+
+pub(crate) fn make_git_dir() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    init_git_repo(dir.path());
+    dir
+}
+
+pub(crate) fn compose_options(data: &tempfile::TempDir, token: &str) -> ComposeOptions {
+    compose_options_with_script(data.path().to_path_buf(), token, None)
+}
+
+pub(crate) fn compose_options_with_script(
+    data_dir: PathBuf,
+    token: &str,
+    fake_script: Option<PathBuf>,
+) -> ComposeOptions {
+    ComposeOptions {
+        config: Config::new(
+            data_dir,
+            token.to_owned(),
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            "fake".to_owned(),
+        ),
+        fake_binary: Some(fake_binary()),
+        fake_script,
+    }
+}
+
+pub(crate) fn relay_agent(name: &str, kind: AgentKind) -> NewAgent {
+    NewAgent {
+        name: name.into(),
+        role: "core".into(),
+        kind,
+        model: ModelChoice {
+            provider: "fake".into(),
+            model: "fake-model".into(),
+            reasoning_effort: None,
+        },
+        permission_mode: PermissionMode::Manual,
+        task: None,
+    }
+}
+
+pub(crate) struct RelayServer {
+    pub(crate) addr: std::net::SocketAddr,
+    pub(crate) mcp_tokens: Arc<as_mcp::TokenRegistry>,
+    pub(crate) mcp_router: axum::Router,
+}
+
+pub(crate) async fn start_relay_server(
+    data_dir: PathBuf,
+    token: &str,
+    script_path: PathBuf,
+) -> RelayServer {
+    let options = compose_options_with_script(data_dir, token, Some(script_path));
+    let composed = compose(options).await.expect("compose");
+    let mcp_tokens = Arc::clone(&composed.mcp_tokens);
+    let (router, listener) = composed.into_router_and_listener();
+    let mcp_router = router.clone();
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.expect("serve");
+    });
+    RelayServer {
+        addr,
+        mcp_tokens,
+        mcp_router,
+    }
+}
+
+/// Creates a project over `/ui` using a fresh git dir kept alive by the returned `TempDir`.
+pub(crate) async fn create_project(
+    ws: &mut as_server::testing::WsStream,
+    name: &str,
+) -> (tempfile::TempDir, as_protocol::ProjectId) {
+    let git = make_git_dir();
+    let path = git.path().to_string_lossy().into_owned();
+    send_request(
+        ws,
+        RequestId(1),
+        Command::CreateProject {
+            name: name.to_owned(),
+            path,
+        },
+    )
+    .await;
+    let project_id = expect_project_response(ws, RequestId(1)).await;
+    (git, project_id)
+}
+
+pub(crate) async fn hello_and_welcome(ws: &mut as_server::testing::WsStream, token: &str) {
+    send_client(
+        ws,
+        &ClientMessage::Hello {
+            protocol_version: PROTOCOL_VERSION,
+            token: token.to_owned(),
+            client: "as-daemon-test".into(),
+        },
+    )
+    .await;
+    expect_welcome(ws).await;
+}
+
+/// Starts a relay server, opens `/ui`, and completes the Hello/Welcome handshake.
+pub(crate) async fn connect_relay(
+    data_dir: PathBuf,
+    token: &str,
+    script_path: PathBuf,
+) -> (RelayServer, as_server::testing::WsStream) {
+    let relay = start_relay_server(data_dir, token, script_path).await;
+    let mut ws = connect(&format!("ws://{}/ui", relay.addr)).await;
+    hello_and_welcome(&mut ws, token).await;
+    (relay, ws)
+}

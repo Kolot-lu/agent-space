@@ -1,0 +1,249 @@
+//! `/ui` request and event helpers for `as-daemon` integration tests.
+
+use as_protocol::{
+    Agent, AgentEventKind, Command, CommandOutput, Event, Outcome, PermissionRequest,
+    PermissionStatus, RequestId, ServerMessage,
+};
+use as_server::testing::{recv_server_timeout, send_request};
+use std::collections::VecDeque;
+use std::time::Duration;
+
+enum FrameHit<T> {
+    Found(T),
+    Keep(Box<ServerMessage>),
+}
+
+/// Drains `backlog` then the socket until `classify` returns [`FrameHit::Found`].
+async fn wait_frame<T>(
+    ws: &mut as_server::testing::WsStream,
+    backlog: &mut VecDeque<ServerMessage>,
+    mut classify: impl FnMut(ServerMessage) -> FrameHit<T>,
+    what: &str,
+) -> T {
+    let mut kept = VecDeque::new();
+    while let Some(message) = backlog.pop_front() {
+        match classify(message) {
+            FrameHit::Found(value) => {
+                backlog.append(&mut kept);
+                return value;
+            }
+            FrameHit::Keep(message) => kept.push_back(*message),
+        }
+    }
+    *backlog = kept;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while tokio::time::Instant::now() < deadline {
+        let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
+            continue;
+        };
+        match classify(message) {
+            FrameHit::Found(value) => return value,
+            FrameHit::Keep(message) => backlog.push_back(*message),
+        }
+    }
+    panic!("timed out waiting for {what}");
+}
+
+/// Sends `command`, waiting for `Done` while capturing the first matching `AssistantText`.
+///
+/// Unrelated frames go onto `backlog`. `expect_agent` is `None` only for a bootstrap turn
+/// where the sole live agent is the one being created.
+pub(crate) async fn send_and_capture_echo(
+    ws: &mut as_server::testing::WsStream,
+    request_id: RequestId,
+    command: Command,
+    expect_agent: Option<&as_protocol::AgentId>,
+    backlog: &mut VecDeque<ServerMessage>,
+) -> String {
+    send_request(ws, request_id, command).await;
+    let mut done = false;
+    let mut echoed = None;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while (!done || echoed.is_none()) && tokio::time::Instant::now() < deadline {
+        let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
+            continue;
+        };
+        match message {
+            ServerMessage::Response {
+                id,
+                outcome:
+                    Outcome::Success {
+                        output: CommandOutput::Done,
+                    },
+            } => {
+                assert_eq!(id, request_id);
+                done = true;
+            }
+            ServerMessage::Response {
+                outcome: Outcome::Failure { error },
+                ..
+            } => panic!("command failed: {error:?}"),
+            ServerMessage::Event {
+                event: Event::AgentEventAppended { event },
+            } => {
+                let matches_agent = expect_agent.is_none_or(|agent| *agent == event.agent_id);
+                match (&event.kind, echoed.is_none() && matches_agent) {
+                    (AgentEventKind::AssistantText { text }, true) => {
+                        echoed = Some(text.clone());
+                    }
+                    _ => backlog.push_back(ServerMessage::Event {
+                        event: Event::AgentEventAppended { event },
+                    }),
+                }
+            }
+            other => backlog.push_back(other),
+        }
+    }
+    assert!(done, "command should have completed within the deadline");
+    echoed.expect("expected an echoed assistant-text event carrying the mcp bearer token")
+}
+
+/// Polls until `agent` echoes `inbox_marker` as assistant text (checking `backlog` first).
+pub(crate) async fn assert_marker_delivered(
+    ws: &mut as_server::testing::WsStream,
+    agent: &Agent,
+    inbox_marker: &str,
+    backlog: &mut VecDeque<ServerMessage>,
+) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let mut delivered = false;
+    while !delivered {
+        let message = if let Some(message) = backlog.pop_front() {
+            message
+        } else if tokio::time::Instant::now() < deadline {
+            let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
+                continue;
+            };
+            message
+        } else {
+            break;
+        };
+        if assistant_marker_hit(&message, agent, inbox_marker) {
+            delivered = true;
+        }
+    }
+    assert!(
+        delivered,
+        "agent's live session should receive the mailbox digest as a new prompt once its turn finished"
+    );
+}
+
+/// Waits for a UI response matching `request_id`, parking unrelated frames on `backlog`.
+pub(crate) async fn await_response(
+    ws: &mut as_server::testing::WsStream,
+    request_id: RequestId,
+    backlog: &mut VecDeque<ServerMessage>,
+) -> CommandOutput {
+    wait_frame(
+        ws,
+        backlog,
+        |message| match message {
+            ServerMessage::Response {
+                id,
+                outcome: Outcome::Success { output },
+            } if id == request_id => FrameHit::Found(output),
+            ServerMessage::Response {
+                id,
+                outcome: Outcome::Failure { error },
+            } if id == request_id => panic!("request {request_id:?} failed: {error:?}"),
+            other => FrameHit::Keep(Box::new(other)),
+        },
+        &format!("response {request_id:?}"),
+    )
+    .await
+}
+
+/// Sends `command` and returns its successful [`CommandOutput`].
+pub(crate) async fn request_output(
+    ws: &mut as_server::testing::WsStream,
+    request_id: RequestId,
+    command: Command,
+    backlog: &mut VecDeque<ServerMessage>,
+) -> CommandOutput {
+    send_request(ws, request_id, command).await;
+    await_response(ws, request_id, backlog).await
+}
+
+/// Waits until a `PermissionSaved` event matches `pred`.
+pub(crate) async fn wait_permission_saved(
+    ws: &mut as_server::testing::WsStream,
+    backlog: &mut VecDeque<ServerMessage>,
+    mut pred: impl FnMut(&PermissionRequest) -> bool,
+) -> PermissionRequest {
+    wait_frame(
+        ws,
+        backlog,
+        |message| match message {
+            ServerMessage::Event {
+                event: Event::PermissionSaved { request },
+            } if pred(&request) => FrameHit::Found(request),
+            other => FrameHit::Keep(Box::new(other)),
+        },
+        "PermissionSaved",
+    )
+    .await
+}
+
+fn assistant_marker_hit(message: &ServerMessage, agent: &Agent, marker: &str) -> bool {
+    matches!(
+        message,
+        ServerMessage::Event {
+            event: Event::AgentEventAppended { event },
+        } if event.agent_id == agent.id
+            && matches!(
+                &event.kind,
+                AgentEventKind::AssistantText { text } if text.contains(marker)
+            )
+    )
+}
+
+/// Asserts `agent` has not echoed `marker` within `window` (keeps non-matching frames).
+pub(crate) async fn assert_marker_absent(
+    ws: &mut as_server::testing::WsStream,
+    agent: &Agent,
+    marker: &str,
+    backlog: &mut VecDeque<ServerMessage>,
+    window: Duration,
+) {
+    if backlog
+        .iter()
+        .any(|message| assistant_marker_hit(message, agent, marker))
+    {
+        panic!("marker {marker:?} delivered while agent should still be mid-turn");
+    }
+    let deadline = tokio::time::Instant::now() + window;
+    while tokio::time::Instant::now() < deadline {
+        let Some(message) = recv_server_timeout(ws, Duration::from_millis(100)).await else {
+            continue;
+        };
+        assert!(
+            !assistant_marker_hit(&message, agent, marker),
+            "marker {marker:?} delivered while agent should still be mid-turn"
+        );
+        backlog.push_back(message);
+    }
+}
+
+pub(crate) fn is_pending(status: &PermissionStatus) -> bool {
+    matches!(status, PermissionStatus::Pending)
+}
+
+/// Sends `SendInput` to `agent` and waits for the command `Done` (not turn end).
+pub(crate) async fn send_input_done(
+    ws: &mut as_server::testing::WsStream,
+    agent: &Agent,
+    text: &str,
+    request_id: RequestId,
+    backlog: &mut VecDeque<ServerMessage>,
+) {
+    let _ = request_output(
+        ws,
+        request_id,
+        Command::SendInput {
+            agent: agent.id.clone(),
+            text: text.into(),
+        },
+        backlog,
+    )
+    .await;
+}

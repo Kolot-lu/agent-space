@@ -1,6 +1,4 @@
-//! Shared `/mcp` JSON-RPC request helpers for the `as-daemon` integration tests: every test
-//! here sends `initialize` then exactly one `tools/call`, so [`call_tool`] bundles both in one
-//! request instead of each test file building its own HTTP request and JSON-RPC envelope.
+//! Shared `/mcp` JSON-RPC helpers for the `as-daemon` integration tests.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -53,10 +51,7 @@ fn tools_call_body(name: &str, arguments: &Value) -> Value {
     })
 }
 
-/// Sends `initialize` then one `tools/call` for `name`/`arguments` over `/mcp` as `token`,
-/// without asserting the outcome — callers decide whether the call is expected to succeed or
-/// be refused. The `initialize` response itself is discarded; it only exists to ready the MCP
-/// session for the tool call.
+/// Sends `initialize` then one `tools/call` for `name`/`arguments` over `/mcp` as `token`.
 pub(crate) async fn call_tool(
     router: axum::Router,
     token: &str,
@@ -67,7 +62,7 @@ pub(crate) async fn call_tool(
     mcp_call(router, token, tools_call_body(name, arguments)).await
 }
 
-/// Extracts the concatenated `text` blocks from a `tools/call` response's `result.content`.
+/// Concatenated `text` blocks from a `tools/call` response's `result.content`.
 pub(crate) fn tool_text(response: &Value) -> String {
     response
         .pointer("/result/content")
@@ -77,4 +72,39 @@ pub(crate) fn tool_text(response: &Value) -> String {
         .filter_map(|block| block.get("text")?.as_str())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Value after `key=` up to the next whitespace in a one-line tool result.
+pub(crate) fn field_after(text: &str, key: &str) -> String {
+    let marker = format!("{key}=");
+    let start = text
+        .find(&marker)
+        .unwrap_or_else(|| panic!("missing {key}= in: {text}"))
+        + marker.len();
+    text[start..]
+        .split_whitespace()
+        .next()
+        .unwrap_or_else(|| panic!("empty {key}= in: {text}"))
+        .to_owned()
+}
+
+/// Calls an MCP tool and asserts HTTP 200 with no JSON-RPC or tool-level error.
+pub(crate) async fn call_tool_ok(
+    router: axum::Router,
+    token: &str,
+    name: &str,
+    arguments: &Value,
+) -> String {
+    let (status, response) = call_tool(router, token, name, arguments).await;
+    assert_eq!(status, StatusCode::OK, "{name} http: {response}");
+    assert!(
+        response.get("error").is_none(),
+        "{name} json-rpc error: {response}"
+    );
+    assert_ne!(
+        response.pointer("/result/isError").and_then(Value::as_bool),
+        Some(true),
+        "{name} tool error: {response}"
+    );
+    tool_text(&response)
 }
