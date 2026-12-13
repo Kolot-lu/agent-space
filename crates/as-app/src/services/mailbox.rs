@@ -62,7 +62,7 @@ impl MailboxService {
         }
     }
 
-    /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent (D35).
+    /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent.
     ///
     /// Sender [`Sender::Agent`] must exist. Direct [`Recipient::Agent`] missing → [`AppError::NotFound`]
     /// before save. Publishes [`AppEvent::MessageSaved`] per stored row, then runs delivery policy
@@ -143,7 +143,7 @@ impl MailboxService {
         self.deps.messages.list_by_project(project, limit).await
     }
 
-    /// Called when an agent's timeline gets `TurnFinished` (T-22 will wire this).
+    /// Called when an agent's timeline gets `TurnFinished`.
     ///
     /// Delivers pending unread messages when the agent is [`AgentStatus::Idle`] or
     /// [`AgentStatus::Running`] (turn just ended), subject to the loop guard. Hold statuses

@@ -6,7 +6,7 @@ mod project;
 mod settings;
 mod task;
 
-pub use agent::AgentService;
+pub use agent::{AgentService, build_agent_graph};
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use project::ProjectService;
 pub use settings::{ModelDefaults, SettingsService, resolve_model};

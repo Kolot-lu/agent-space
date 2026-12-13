@@ -29,10 +29,10 @@ pub struct UiServer {
 impl UiServer {
     /// Creates a server that authenticates UI clients with `token`.
     ///
-    /// Builds a process-wide [`AgentService`] (shared live sessions) from `deps`.
+    /// `agents` is the process-wide [`AgentService`] (shared live sessions), built once at the
+    /// composition root and shared with every other surface (MCP) that needs the same sessions.
     #[must_use]
-    pub fn new(deps: Deps, token: String) -> Self {
-        let agents = handle::build_agent_service(deps.clone());
+    pub fn new(deps: Deps, agents: Arc<AgentService>, token: String) -> Self {
         Self {
             deps,
             agents,

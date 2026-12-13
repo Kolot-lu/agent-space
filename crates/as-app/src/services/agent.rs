@@ -1,6 +1,8 @@
 //! Agent lifecycle, live sessions and permission policy.
 
-use crate::ports::{AgentSession, EventSink, LaunchSpec, PermissionPrompt, PromptInput};
+use crate::ports::{
+    AgentSession, EventSink, LaunchSpec, MessageDeliverer, PermissionPrompt, PromptInput,
+};
 use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
 use as_domain::{
     Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, Answerer,
@@ -8,7 +10,7 @@ use as_domain::{
     ProjectId, RoleName,
 };
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// Spawns and drives agents: live sessions, status transitions and permission policy.
 pub struct AgentService {
@@ -18,12 +20,15 @@ pub struct AgentService {
 }
 
 impl AgentService {
-    /// Builds a service over shared deps and a mailbox used for `TurnFinished` delivery.
+    /// Builds a service over shared deps and the mailbox used for `TurnFinished` delivery.
+    ///
+    /// `mailbox` is normally the same `Arc` shared with the UI and MCP surfaces; see
+    /// [`build_agent_graph`] to wire a mailbox that delivers into this service's own sessions.
     #[must_use]
-    pub fn new(deps: Deps, mailbox: MailboxService) -> Self {
+    pub fn new(deps: Deps, mailbox: Arc<MailboxService>) -> Self {
         Self {
             deps,
-            mailbox: Arc::new(mailbox),
+            mailbox,
             sessions: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -242,6 +247,64 @@ impl AgentService {
     }
 }
 
+#[async_trait::async_trait]
+impl MessageDeliverer for AgentService {
+    /// Delivers a mailbox digest as a new prompt to the agent's own live session.
+    async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
+        self.send_input(agent, body).await
+    }
+}
+
+/// Builds one [`AgentService`] and its [`MailboxService`], wired so mailbox deliveries reach
+/// the agent's own live session.
+///
+/// `MailboxService` needs a deliverer at construction; the deliverer that actually reaches live
+/// sessions is `AgentService` itself, which in turn owns the mailbox. This breaks that cycle with
+/// a `Weak`-backed late binding set right after both are built, instead of `unsafe` or a global.
+/// Share both returned `Arc`s with every surface (UI, MCP) that must see the same live sessions
+/// and inbox state.
+#[must_use]
+pub fn build_agent_graph(deps: Deps) -> (Arc<AgentService>, Arc<MailboxService>) {
+    let late_deliverer = Arc::new(LateBoundAgentDeliverer::new());
+    let mailbox = Arc::new(MailboxService::new(
+        deps.clone(),
+        Arc::clone(&late_deliverer) as Arc<dyn MessageDeliverer>,
+    ));
+    let agents = Arc::new(AgentService::new(deps, Arc::clone(&mailbox)));
+    late_deliverer.bind(&agents);
+    (agents, mailbox)
+}
+
+/// `MessageDeliverer` that forwards to an [`AgentService`] bound after both are constructed.
+struct LateBoundAgentDeliverer {
+    target: OnceLock<Weak<AgentService>>,
+}
+
+impl LateBoundAgentDeliverer {
+    fn new() -> Self {
+        Self {
+            target: OnceLock::new(),
+        }
+    }
+
+    /// Binds the live service. Call once, immediately after both are constructed.
+    fn bind(&self, agents: &Arc<AgentService>) {
+        let _ = self.target.set(Arc::downgrade(agents));
+    }
+}
+
+#[async_trait::async_trait]
+impl MessageDeliverer for LateBoundAgentDeliverer {
+    async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
+        match self.target.get().and_then(Weak::upgrade) {
+            Some(service) => service.deliver_inbox_prompt(agent, body).await,
+            // Not yet bound (should not happen past `build_agent_graph`) or the service was
+            // dropped; nothing live to deliver into.
+            None => Ok(()),
+        }
+    }
+}
+
 /// Statuses that cannot survive a daemon restart (no live process/session).
 fn needs_crash_recovery(status: &AgentStatus) -> bool {
     matches!(
@@ -342,7 +405,17 @@ impl EventSink for AgentEventSink {
         match kind {
             AgentEventKind::TurnFinished { .. } => {
                 let _ = apply_command(&self.deps, self.agent_id, AgentCommand::TurnFinished).await;
-                let _ = self.mailbox.on_turn_finished(self.agent_id).await;
+                // Detached: delivery may itself prompt this agent's session, which is this
+                // live-session task's own caller for `TurnFinished` — awaiting it inline here
+                // would self-deadlock-guard against that re-entrant prompt. Errors are logged,
+                // not fatal, and never block the event stream.
+                let mailbox = Arc::clone(&self.mailbox);
+                let agent_id = self.agent_id;
+                tokio::spawn(async move {
+                    if let Err(err) = mailbox.on_turn_finished(agent_id).await {
+                        tracing::warn!(%agent_id, %err, "mailbox delivery after turn finished failed");
+                    }
+                });
             }
             AgentEventKind::PermissionRequested { .. } => {
                 let _ = apply_command(&self.deps, self.agent_id, AgentCommand::PermissionRequested)

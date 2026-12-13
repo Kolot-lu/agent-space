@@ -1,13 +1,17 @@
-//! Build [`Deps`] and [`UiServer`] from concrete adapters.
+//! Build [`Deps`] and the shared service graph, then mount `/ui` and `/mcp` on it.
 
 use crate::config::Config;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
-use as_app::{AgentService, Deps, MailboxService, NoopDeliverer};
-use as_domain::ProviderId;
+use as_app::{
+    AgentService, Deps, MailboxService, ModelDefaults, SettingsService, build_agent_graph,
+};
+use as_domain::{ModelChoice, ModelId, ProviderId};
+use as_mcp::{McpApp, McpSurface, TokenRegistry};
 use as_providers::{AcpConnector, ProviderRegistry};
 use as_runtime::GitWorkspace;
 use as_server::UiServer;
 use as_store::Store;
+use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -26,12 +30,28 @@ pub struct ComposeOptions {
     pub fake_script: Option<PathBuf>,
 }
 
-/// Wired dependency bundle and UI server ready to bind.
+/// Wired dependency bundle and services, ready to mount and bind.
 pub struct Composed {
     /// Application ports for services and tests.
     pub deps: Deps,
-    /// Axum UI WebSocket server (call [`UiServer::router`] then bind).
-    pub server: UiServer,
+    /// Process-wide agent lifecycle/live-session service, shared by `/ui` and `/mcp`.
+    pub agents: Arc<AgentService>,
+    /// Process-wide mailbox service, shared by `/ui` and `/mcp`.
+    pub mailbox: Arc<MailboxService>,
+    /// Process-wide model-defaults service, shared by `/ui` and `/mcp`.
+    pub settings: Arc<SettingsService>,
+    /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
+    /// here before it connects (same registry `McpSurface` resolves against).
+    pub mcp_tokens: Arc<TokenRegistry>,
+    server: UiServer,
+    mcp: McpSurface,
+}
+
+impl Composed {
+    /// Builds the merged `/ui` + `/mcp` axum router on one bind address; call once, then bind.
+    pub fn router(self) -> axum::Router {
+        self.server.router().merge(self.mcp.into_router())
+    }
 }
 
 /// Resolves `fake-acp-agent`: next to this executable, else bare name on `PATH`.
@@ -61,10 +81,11 @@ fn fake_binary_candidate(dir: &Path) -> PathBuf {
 }
 
 /// Opens SQLite, builds [`Deps`] with store/runtime/provider adapters, recovers in-flight
-/// agent statuses, and builds a [`UiServer`].
+/// agent statuses, and builds one shared [`AgentService`]/[`MailboxService`]/[`SettingsService`]
+/// graph mounted on both the `/ui` WebSocket and the `/mcp` streamable-HTTP surface.
 ///
 /// Installs a real [`AcpConnector`] so spawn can light up. Crash recovery runs once here
-/// before the UI server binds.
+/// before either surface binds.
 ///
 /// # Errors
 /// Returns I/O, SQLite, workspace, provider registry, or crash-recovery failures.
@@ -100,8 +121,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         clock: Arc::new(WallClock),
         ids: Arc::new(UuidV7IdGen),
     };
-    let mailbox = MailboxService::new(deps.clone(), Arc::new(NoopDeliverer));
-    let agents = AgentService::new(deps.clone(), mailbox);
+    let (agents, mailbox) = build_agent_graph(deps.clone());
     let recovered = agents
         .recover_after_crash()
         .await
@@ -110,8 +130,49 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         count = recovered.len(),
         "crash recovery: transitioned in-flight agents to Stopped"
     );
-    let server = UiServer::new(deps.clone(), config.ui_token);
-    Ok(Composed { deps, server })
+    let settings = Arc::new(SettingsService::new(default_model_defaults(
+        &config.provider_default,
+    )?));
+    let mcp_tokens = Arc::new(TokenRegistry::new());
+    let mcp_app = McpApp::new(
+        deps.clone(),
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+        Arc::clone(&settings),
+    );
+    // Non-legacy, JSON responses: a single local trusted daemon has no need for the SSE
+    // session-resumption machinery legacy streamable-HTTP clients rely on.
+    let mcp_config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_json_response(true)
+        .with_sse_keep_alive(None);
+    let mcp = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
+    let server = UiServer::new(deps.clone(), Arc::clone(&agents), config.ui_token);
+    Ok(Composed {
+        deps,
+        agents,
+        mailbox,
+        settings,
+        mcp_tokens,
+        server,
+        mcp,
+    })
+}
+
+/// Global coordinator/worker model default when nothing else overrides it.
+///
+/// No per-provider model catalog is wired yet (only `fake` is supported this phase), so both
+/// roles resolve to the same placeholder model id under the configured provider.
+fn default_model_defaults(provider: &str) -> anyhow::Result<ModelDefaults> {
+    let choice = ModelChoice {
+        provider: ProviderId::new(provider).map_err(|err| anyhow::anyhow!("{err}"))?,
+        model: ModelId::new("default").map_err(|err| anyhow::anyhow!("{err}"))?,
+        reasoning_effort: None,
+    };
+    Ok(ModelDefaults {
+        coordinator: choice.clone(),
+        worker: choice,
+    })
 }
 
 fn resolve_fake_script(

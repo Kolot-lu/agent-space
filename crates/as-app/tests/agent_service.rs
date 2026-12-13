@@ -48,11 +48,11 @@ fn fixture() -> Fixture {
     }
 }
 
-fn mailbox(fx: &Fixture) -> MailboxService {
-    MailboxService::new(
+fn mailbox(fx: &Fixture) -> Arc<MailboxService> {
+    Arc::new(MailboxService::new(
         fx.deps.clone(),
         Arc::clone(&fx.deliverer) as Arc<dyn MessageDeliverer>,
-    )
+    ))
 }
 
 fn agents(fx: &Fixture) -> AgentService {
@@ -416,8 +416,25 @@ async fn turn_finished_notifies_mailbox() {
         .unwrap()
         .emit_turn_finished()
         .await;
-    let recorded = fx.deliverer.recorded();
+    // Delivery runs detached from `emit`, so poll briefly instead of asserting immediately.
+    let recorded = wait_for_delivery(&fx.deliverer, 1).await;
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].0, agent.id());
     assert!(recorded[0].1.contains("ping"));
+}
+
+/// Polls `deliverer` until it has at least `min_len` recorded deliveries or a short deadline
+/// elapses (mailbox delivery after `TurnFinished` runs on a detached task).
+async fn wait_for_delivery(
+    deliverer: &RecordingDeliverer,
+    min_len: usize,
+) -> Vec<(AgentId, String)> {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        let recorded = deliverer.recorded();
+        if recorded.len() >= min_len || tokio::time::Instant::now() >= deadline {
+            return recorded;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
 }

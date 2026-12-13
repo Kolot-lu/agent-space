@@ -11,7 +11,7 @@ use as_protocol::{
 use as_server::UiServer;
 use as_server::testing::{
     connect, create_project_and_await_list, create_spawn_and_list_idle, expect_welcome,
-    recv_server, send_client, send_request,
+    recv_server, send_client, send_request, test_agent_service,
 };
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -33,7 +33,8 @@ fn make_git_dir() -> tempfile::TempDir {
 
 async fn serve(token: &str, bus: Arc<dyn EventBus>) -> String {
     let deps = test_deps(bus);
-    let app = UiServer::new(deps, token.to_owned()).router();
+    let agents = test_agent_service(deps.clone());
+    let app = UiServer::new(deps, agents, token.to_owned()).router();
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
     tokio::spawn(async move {

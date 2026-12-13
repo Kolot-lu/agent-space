@@ -34,7 +34,7 @@ pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorRe
     let claude_id = ProviderId::new("claude").map_err(|err| anyhow::anyhow!("{err}"))?;
     let claude = connector.check(&claude_id).await;
     lines.push(format_health(&claude));
-    // Claude is optional for P2; problems are reported but not fatal.
+    // Claude is optional: problems are reported but not fatal.
 
     match check_git() {
         Ok(version) => lines.push(format!("git: ok ({version})")),

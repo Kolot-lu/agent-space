@@ -54,11 +54,8 @@ async fn fixture() -> Fixture {
         workspace as Arc<dyn as_app::Workspace>,
     );
     let deliverer = Arc::new(RecordingDeliverer::new()) as Arc<dyn MessageDeliverer>;
-    let agents = Arc::new(AgentService::new(
-        deps.clone(),
-        MailboxService::new(deps.clone(), Arc::clone(&deliverer)),
-    ));
     let mailbox = Arc::new(MailboxService::new(deps.clone(), deliverer));
+    let agents = Arc::new(AgentService::new(deps.clone(), Arc::clone(&mailbox)));
     let agents_for_app = Arc::clone(&agents);
 
     let git = tempfile::tempdir().expect("tempdir");

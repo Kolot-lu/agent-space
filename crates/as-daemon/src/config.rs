@@ -28,7 +28,7 @@ pub struct Config {
     pub ui_token: String,
     /// Address the UI WebSocket server binds to.
     pub bind_addr: SocketAddr,
-    /// Default provider id for new sessions (`fake` in P2).
+    /// Default provider id for new sessions (`fake` unless configured).
     pub provider_default: String,
 }
 

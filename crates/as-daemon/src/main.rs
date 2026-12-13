@@ -93,9 +93,10 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
     .await?;
     let listener = TcpListener::bind(config.bind_addr).await?;
     let bound = listener.local_addr()?;
-    tracing::info!(%bound, "UI WebSocket listening on ws://{bound}/ui");
-    println!("listening on ws://{bound}/ui");
-    axum::serve(listener, composed.server.router())
+    tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
+    println!("UI WebSocket: ws://{bound}/ui");
+    println!("MCP:          http://{bound}/mcp");
+    axum::serve(listener, composed.router())
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     Ok(())

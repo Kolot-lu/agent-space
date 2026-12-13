@@ -1,10 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 use crate::mapping;
-use as_app::{
-    AgentService, AppError, AppResult, Deps, MailboxService, NoopDeliverer, ProjectService,
-    TaskService,
-};
+use as_app::{AgentService, AppError, AppResult, Deps, ProjectService, TaskService};
 use as_domain::{Agent, AgentId, Answerer, ProjectName};
 use as_protocol::{Command, CommandOutput, NewAgent, Outcome};
 use std::future::Future;
@@ -222,12 +219,6 @@ fn map_agent(result: AppResult<Agent>) -> Outcome {
         Ok(agent) => agent_ok(&agent),
         Err(err) => failure(err),
     }
-}
-
-/// Builds the process-wide [`AgentService`] shared by all UI connections.
-pub(crate) fn build_agent_service(deps: Deps) -> Arc<AgentService> {
-    let mailbox = MailboxService::new(deps.clone(), Arc::new(NoopDeliverer));
-    Arc::new(AgentService::new(deps, mailbox))
 }
 
 fn agent_ok(agent: &Agent) -> Outcome {
