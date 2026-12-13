@@ -24,6 +24,8 @@ export type NewAgentFieldsProps = {
   readonly onRoleBlur: () => void;
   readonly onModelChange: (value: ModelChoice) => void;
   readonly onProviderChange: (provider: string) => void;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly onPermissionModeChange: (mode: PermissionMode) => void;
 };
 
@@ -75,6 +77,8 @@ export function NewAgentFields(props: NewAgentFieldsProps) {
           providers={props.providers}
           models={props.models}
           onProviderChange={props.onProviderChange}
+          isReady={props.isReady}
+          onSetup={props.onSetup}
           disabled={props.disabled}
         />
       </If>

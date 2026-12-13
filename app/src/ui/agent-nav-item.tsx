@@ -1,5 +1,6 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
+import { ProviderLogo } from "./provider-logo";
 import { StatusDot } from "./status-dot";
 
 export type AgentNavItemProps = {
@@ -18,6 +19,8 @@ export type AgentNavItemProps = {
   readonly limitHint?: string | null;
   /** Faint shortcut label (⌘1…) shown on hover/focus for the first 9 rows. */
   readonly shortcutHint?: string | null;
+  readonly providerId?: string;
+  readonly providerDisplayName?: string;
   readonly selected?: boolean;
   readonly onPress?: () => void;
   readonly testID?: string;
@@ -73,6 +76,13 @@ export function AgentNavItem(props: AgentNavItemProps) {
         >
           {rightHint()!}
         </Text>
+      </If>
+      <If when={props.providerId != null && props.providerDisplayName != null}>
+        <ProviderLogo
+          provider={props.providerId ?? ""}
+          size={16}
+          displayName={props.providerDisplayName ?? ""}
+        />
       </If>
       <If
         when={

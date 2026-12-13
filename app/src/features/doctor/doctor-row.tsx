@@ -1,6 +1,6 @@
 import { Clipboard, Text, View, signal } from "nsh";
 import type { ProviderCheck, ToolCheck } from "../../generated";
-import { Badge, Button } from "../../ui";
+import { Badge, Button, ProviderLogo } from "../../ui";
 import { installedLabel, problemSummary, signedInLabel } from "./status";
 
 export type DoctorRowKind = "provider" | "tool";
@@ -8,6 +8,7 @@ export type DoctorRowKind = "provider" | "tool";
 export type DoctorRowProps = {
   readonly kind: DoctorRowKind;
   readonly name: string;
+  readonly displayName?: string;
   readonly installed: boolean;
   readonly loggedIn?: boolean;
   readonly version?: string;
@@ -55,11 +56,20 @@ export function DoctorRow(props: DoctorRowProps) {
       testID={props.testID}
       class="flex-row items-center gap-3 px-3 py-2.5 border-b border-border min-h-[44px]"
     >
-      <View class="w-[22%] gap-0.5 min-w-0">
-        <Text class="text-[13px] leading-[18px] font-medium text-foreground truncate">
-          {props.name}
-        </Text>
-        <Text class="text-[11px] leading-[14px] text-fg-3 font-mono truncate">{props.name}</Text>
+      <View class="w-[22%] flex-row items-center gap-2.5 min-w-0">
+        <If when={props.kind === "provider"}>
+          <ProviderLogo
+            provider={props.name}
+            size={20}
+            displayName={props.displayName ?? props.name}
+          />
+        </If>
+        <View class="flex-1 gap-0.5 min-w-0">
+          <Text class="text-[13px] leading-[18px] font-medium text-foreground truncate">
+            {props.displayName ?? props.name}
+          </Text>
+          <Text class="text-[11px] leading-[14px] text-fg-3 font-mono truncate">{props.name}</Text>
+        </View>
       </View>
       <View class="w-[12%]">
         <Badge
@@ -128,10 +138,14 @@ function SignedInCell(props: {
 }
 
 /** Adapt a {@link ProviderCheck} into row props. */
-export function providerRowProps(check: ProviderCheck): Omit<DoctorRowProps, "writeClipboard"> {
+export function providerRowProps(
+  check: ProviderCheck,
+  displayName?: string,
+): Omit<DoctorRowProps, "writeClipboard"> {
   return {
     kind: "provider",
     name: check.provider,
+    displayName,
     installed: check.installed,
     loggedIn: check.logged_in,
     version: check.version,

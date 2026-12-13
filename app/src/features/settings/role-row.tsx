@@ -1,7 +1,6 @@
 import { Text, View } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo, RoleModel } from "../../generated";
-import { Button } from "../../ui";
-import { formatModelSummary } from "./model-catalog";
+import { Button, ProviderModelChip, displayNameOf } from "../../ui";
 import { ModelPicker } from "./model-picker";
 
 export type RoleRowProps = {
@@ -15,6 +14,8 @@ export type RoleRowProps = {
   readonly onEdit: () => void;
   readonly onChange: (value: ModelChoice) => void;
   readonly onProviderChange: (provider: string) => void;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly onSave: () => void;
   readonly onRemove: () => void;
 };
@@ -33,12 +34,13 @@ export function RoleRow(props: RoleRowProps) {
           {props.role.role}
         </Text>
         <If when={!props.editing}>
-          <Text
-            testID={`role-summary-${props.role.role}`}
-            class="flex-1 text-[13px] text-muted-foreground truncate"
-          >
-            {formatModelSummary(props.role.model)}
-          </Text>
+          <View testID={`role-summary-${props.role.role}`} class="flex-1 min-w-0">
+            <ProviderModelChip
+              provider={props.role.model.provider}
+              displayName={displayNameOf(props.role.model.provider, props.providers)}
+              model={props.role.model.model}
+            />
+          </View>
           <Button
             label="Edit"
             size="sm"
@@ -56,6 +58,8 @@ export function RoleRow(props: RoleRowProps) {
           models={props.models}
           onChange={props.onChange}
           onProviderChange={props.onProviderChange}
+          isReady={props.isReady}
+          onSetup={props.onSetup}
           disabled={props.busy}
           testID={`role-edit-model-${props.role.role}`}
         />

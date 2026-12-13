@@ -44,4 +44,5 @@ export {
   setRoleModel,
   resolveModel,
 } from "./settings";
+export { getDoctorReport } from "./doctor";
 export { listTasks } from "./tasks";

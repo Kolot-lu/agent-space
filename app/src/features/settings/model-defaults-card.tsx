@@ -18,6 +18,8 @@ export type ModelDefaultsCardProps = {
   readonly disabled?: boolean;
   readonly onChange: (value: ModelChoice) => void;
   readonly onProviderChange: (provider: string) => void;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly onSave: () => void;
 };
 
@@ -42,6 +44,8 @@ export function ModelDefaultsCard(props: ModelDefaultsCardProps) {
         models={props.models}
         onChange={props.onChange}
         onProviderChange={props.onProviderChange}
+        isReady={props.isReady}
+        onSetup={props.onSetup}
         disabled={props.disabled === true || props.saving === true}
         testID={props.testID}
       />

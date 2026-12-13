@@ -17,6 +17,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
       <If when={session.screen() === "doctor"}>
         <DoctorScreen
           report={session.report()}
+          providers={session.providers() ?? undefined}
           error={session.doctorError()}
           loading={session.doctorLoading()}
           onRecheck={session.recheckDoctor}
@@ -70,7 +71,12 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               />
             );
           }
-          return <ModelsSettingsScreen client={client} />;
+          return (
+            <ModelsSettingsScreen
+              client={client}
+              onSetupProvider={() => session.screen.set("doctor")}
+            />
+          );
         }}
       </If>
     </View>

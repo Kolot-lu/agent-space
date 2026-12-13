@@ -1,4 +1,5 @@
 import { Scroll, Text, View, signal, type JSX } from "nsh";
+import { SAMPLE_CATALOG_PROVIDERS } from "../settings/sample-models";
 import {
   Badge,
   Button,
@@ -10,6 +11,8 @@ import {
   LogView,
   Mark,
   Panel,
+  ProviderLogo,
+  ProviderSelect,
   STATUS_KINDS,
   Tabs,
   TextInput,
@@ -41,6 +44,8 @@ export function GalleryScreen() {
   const tab = signal("spec");
   const draft = signal("shop-api");
   const selected = signal("backend");
+  const provider = signal("claude");
+  const selectOpen = signal(true);
   return (
     <View testID="gallery-root" class="flex-1 bg-background">
       <View class="px-4 pt-4 pb-2 border-b border-border gap-1">
@@ -61,6 +66,55 @@ export function GalleryScreen() {
             <Button label="Ghost" variant="ghost" onPress={() => undefined} />
             <Button label="Small" size="sm" variant="primary" onPress={() => undefined} />
             <Button label="Disabled" variant="primary" disabled onPress={() => undefined} />
+          </View>
+        </Section>
+
+        <Section title="Providers">
+          <View class="gap-3">
+            <Each of={[...SAMPLE_CATALOG_PROVIDERS]}>
+              {(row) => (
+                <View class="flex-row items-center gap-3">
+                  <Text class="w-[160px] text-[12px] text-muted-foreground truncate">
+                    {row().display_name}
+                  </Text>
+                  <ProviderLogo provider={row().id} size={16} displayName={row().display_name} />
+                  <ProviderLogo provider={row().id} size={20} displayName={row().display_name} />
+                  <ProviderLogo provider={row().id} size={32} displayName={row().display_name} />
+                </View>
+              )}
+            </Each>
+            <View class="flex-row flex-wrap gap-4 items-start">
+              <View class="w-[280px]">
+                <ProviderSelect
+                  label="Ready"
+                  value="claude"
+                  providers={SAMPLE_CATALOG_PROVIDERS}
+                  onChange={() => undefined}
+                  testID="gallery-provider-ready"
+                />
+              </View>
+              <View class="w-[280px]">
+                <ProviderSelect
+                  label="Not set up"
+                  value="cursor"
+                  providers={SAMPLE_CATALOG_PROVIDERS}
+                  isReady={() => false}
+                  onChange={() => undefined}
+                  testID="gallery-provider-not-set-up"
+                />
+              </View>
+              <View class="w-[280px]">
+                <ProviderSelect
+                  label="Open"
+                  value={provider()}
+                  providers={SAMPLE_CATALOG_PROVIDERS}
+                  open={selectOpen()}
+                  onOpenChange={(open) => selectOpen.set(open)}
+                  onChange={(id) => provider.set(id)}
+                  testID="gallery-provider-open"
+                />
+              </View>
+            </View>
           </View>
         </Section>
 

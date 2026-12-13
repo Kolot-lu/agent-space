@@ -24,6 +24,7 @@ export type NewAgentSheetProps = {
   readonly existingNames: readonly string[];
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated: (agent: Agent) => void;
+  readonly onSetupProvider?: () => void;
 };
 
 /**
@@ -57,6 +58,7 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
       resetDraft();
     });
     void catalog.loadProviders();
+    void catalog.loadReadiness();
   });
 
   function resetDraft(): void {
@@ -239,6 +241,8 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
           onRoleBlur={() => void applyResolvedRole(role())}
           onModelChange={onModelChange}
           onProviderChange={(provider) => void catalog.loadModels(provider)}
+          isReady={catalog.isReady}
+          onSetup={props.onSetupProvider}
           onPermissionModeChange={(mode) => permissionMode.set(mode)}
         />
         <NewAgentFooter

@@ -1,6 +1,6 @@
 import { Text, View, effect } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo } from "../../generated";
-import { SegmentedControl, SelectField } from "../../ui";
+import { ProviderSelect, SegmentedControl, SelectField } from "../../ui";
 import { choicesEqual, copyChoice, normalizeChoice } from "./model-catalog";
 
 export type ModelPickerProps = {
@@ -10,6 +10,8 @@ export type ModelPickerProps = {
   readonly models: readonly ModelOption[] | null;
   /** Parent loads `models` for this provider. The picker normalizes once they arrive. */
   readonly onProviderChange: (provider: string) => void;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly disabled?: boolean;
   readonly testID?: string;
 };
@@ -32,13 +34,6 @@ export function ModelPicker(props: ModelPickerProps) {
       props.onChange(normalized);
     }
   });
-
-  function providerOptions() {
-    return props.providers.map((provider) => ({
-      value: provider.id,
-      label: provider.id,
-    }));
-  }
 
   function modelOptions() {
     return (props.models ?? []).map((model) => ({
@@ -95,11 +90,13 @@ export function ModelPicker(props: ModelPickerProps) {
   const modelsReady = () => props.models != null;
   return (
     <View testID={testID()} class="flex-row items-end gap-3">
-      <SelectField
+      <ProviderSelect
         label="Provider"
         value={props.value.provider}
-        options={providerOptions()}
+        providers={props.providers}
         onChange={changeProvider}
+        isReady={props.isReady}
+        onSetup={props.onSetup}
         disabled={props.disabled}
         testID={`${testID()}-provider`}
       />

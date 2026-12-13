@@ -12,6 +12,7 @@ import { SettingsPage, finishWhenMounted } from "./settings-page";
 
 export type ModelsSettingsScreenProps = {
   readonly client: DaemonClient;
+  readonly onSetupProvider?: () => void;
 };
 
 /**
@@ -32,6 +33,7 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
     finishWhenMounted(loading, loadError, async (isAlive) => {
       try {
         await catalog.loadProviders();
+        await catalog.loadReadiness();
         const next = await catalog.loadSettings(null);
         if (!isAlive()) {
           return;
@@ -104,6 +106,7 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
     loadError.set(null);
     void catalog
       .loadProviders()
+      .then(() => catalog.loadReadiness())
       .then(() => catalog.loadSettings(null))
       .then(async (next) => {
         applySettings(next, true);
@@ -169,6 +172,8 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           saving={saving() === "coordinator"}
           onChange={(value) => accept(coordinator, coordinatorError, value)}
           onProviderChange={rememberProvider}
+          isReady={catalog.isReady}
+          onSetup={props.onSetupProvider}
           onSave={() => {
             void saveCoordinator();
           }}
@@ -186,6 +191,8 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           saving={saving() === "worker"}
           onChange={(value) => accept(worker, workerError, value)}
           onProviderChange={rememberProvider}
+          isReady={catalog.isReady}
+          onSetup={props.onSetupProvider}
           onSave={() => {
             void saveWorker();
           }}

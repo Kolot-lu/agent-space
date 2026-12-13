@@ -4,6 +4,7 @@ import type {
   Agent,
   PermissionMode,
   PermissionRequest,
+  ProviderInfo,
 } from "../../generated";
 import {
   createPermissionModeChange,
@@ -12,7 +13,7 @@ import {
   pendingForAgent,
   type AnswerPermissionFn,
 } from "../permissions";
-import { Badge, Button, EmptyState, TextInput } from "../../ui";
+import { Badge, Button, EmptyState, ProviderModelChip, TextInput, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
@@ -31,6 +32,7 @@ export type AgentDetailProps = {
   readonly onSend?: (agent: Agent, text: string) => void | Promise<void>;
   readonly onAnswerPermission?: AnswerPermissionFn;
   readonly onTurnFinished?: () => void;
+  readonly providers?: readonly ProviderInfo[];
 };
 
 /**
@@ -173,12 +175,15 @@ export function AgentDetail(props: AgentDetailProps) {
                   {agentSig().role}
                 </Text>
                 <Text class="text-[12px] text-fg-3">·</Text>
-                <Text
+                <ProviderModelChip
                   testID="workspace-detail-model"
-                  class="text-[12px] leading-[16px] text-muted-foreground"
-                >
-                  {agentSig().model.provider} · {agentSig().model.model}
-                </Text>
+                  provider={agentSig().model.provider}
+                  displayName={displayNameOf(
+                    agentSig().model.provider,
+                    props.providers ?? [],
+                  )}
+                  model={agentSig().model.model}
+                />
               </View>
             </View>
 

@@ -10,6 +10,7 @@ import {
   SAMPLE_PROVIDERS,
   sampleModelSettings,
 } from "../src/features/settings/sample-models";
+import { SAMPLE_CURSOR_NOT_READY_REPORT } from "../src/features/doctor";
 import { Button } from "../src/ui";
 
 const PROJECT: Project = {
@@ -66,6 +67,10 @@ function Harness() {
     lastCommand.set(JSON.stringify(command));
     if (command.type === "list_providers") {
       replyOk(id, { type: "providers", providers: [...SAMPLE_PROVIDERS] });
+      return;
+    }
+    if (command.type === "doctor") {
+      replyOk(id, { type: "doctor", report: SAMPLE_CURSOR_NOT_READY_REPORT });
       return;
     }
     if (command.type === "list_models") {

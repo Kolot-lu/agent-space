@@ -1,7 +1,7 @@
 import { signal } from "nsh";
 import type { ConnStatus, DaemonClient } from "../api";
 import type { CreateProjectInput } from "../features/projects";
-import type { DoctorReport, Project, ProjectId } from "../generated";
+import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 import { connectDaemon } from "./session-connect";
 import { loadDoctor, loadProjects, submitCreateProject } from "./session-loads";
 
@@ -17,12 +17,13 @@ export function createAppSession() {
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
   const doctorLoading = signal(true);
+  const providers = signal<ProviderInfo[] | null>(null);
   const projects = signal<Project[] | null>(null);
   const projectsError = signal<string | null>(null);
   const projectsLoading = signal(false);
   const currentProjectId = signal<ProjectId | null>(null);
   const clientRef = signal<DaemonClient | null>(null);
-  const doctorState = { report, doctorError, doctorLoading };
+  const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
 
   function requireOpenClient(): DaemonClient | null {
@@ -86,6 +87,7 @@ export function createAppSession() {
     report,
     doctorError,
     doctorLoading,
+    providers,
     projects,
     projectsError,
     projectsLoading,

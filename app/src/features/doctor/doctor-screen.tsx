@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
-import type { DoctorReport } from "../../generated";
-import { AppIconTile, Badge, Button, EmptyState, Panel } from "../../ui";
+import type { DoctorReport, ProviderInfo } from "../../generated";
+import { AppIconTile, Badge, Button, EmptyState, Panel, displayNameOf } from "../../ui";
 import { DoctorRow, providerRowProps, toolRowProps } from "./doctor-row";
 import { doctorAllowsContinue, isProviderReady, isToolReady } from "./status";
 
@@ -15,6 +15,8 @@ export type DoctorScreenProps = {
   readonly onContinue?: () => void;
   /** Injected for tests; defaults to Clipboard.writeText inside rows. */
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
+  /** Catalog rows for display names; ids are used when omitted. */
+  readonly providers?: readonly ProviderInfo[];
 };
 
 /**
@@ -148,7 +150,11 @@ export function DoctorScreen(props: DoctorScreenProps) {
 
               <If when={report()}>
                 {(current) => (
-                  <DoctorTable report={current()} writeClipboard={props.writeClipboard} />
+                  <DoctorTable
+                    report={current()}
+                    providers={props.providers ?? []}
+                    writeClipboard={props.writeClipboard}
+                  />
                 )}
               </If>
             </Panel>
@@ -187,6 +193,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
 
 function DoctorTable(props: {
   readonly report: DoctorReport;
+  readonly providers: readonly ProviderInfo[];
   readonly writeClipboard?: DoctorScreenProps["writeClipboard"];
 }) {
   return (
@@ -211,7 +218,10 @@ function DoctorTable(props: {
       <Each of={props.report.providers}>
         {(check) => (
           <DoctorRow
-            {...providerRowProps(check())}
+            {...providerRowProps(
+              check(),
+              displayNameOf(check().provider, props.providers),
+            )}
             writeClipboard={props.writeClipboard}
           />
         )}

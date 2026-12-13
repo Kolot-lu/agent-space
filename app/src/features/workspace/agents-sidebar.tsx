@@ -1,7 +1,7 @@
 import { Scroll, Text, View, keymap } from "nsh";
 import { Button as NshButton, Collapsible } from "nsh/base";
-import type { Agent, AgentId } from "../../generated";
-import { AgentNavItem, Button, EmptyState, Icon, IconButton } from "../../ui";
+import type { Agent, AgentId, ProviderInfo } from "../../generated";
+import { AgentNavItem, Button, EmptyState, Icon, IconButton, displayNameOf } from "../../ui";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { limitResumeHint, mapAgentStatus } from "./agent-status";
 import { sortAgents } from "./sort-agents";
@@ -37,6 +37,7 @@ export type AgentsSidebarProps = {
   readonly onSelect?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
   readonly onSelectDoctor?: () => void;
+  readonly providers?: readonly ProviderInfo[];
 };
 
 /**
@@ -165,6 +166,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             selection={props.selection}
             unreadByAgent={props.unreadByAgent}
             ordered={ordered()}
+            providers={props.providers}
             onSelect={props.onSelect}
           />
         }
@@ -220,6 +222,7 @@ type AgentsGroupBodyProps = {
   readonly selection: WorkspaceSelection;
   readonly unreadByAgent?: () => Map<AgentId, number>;
   readonly ordered: readonly Agent[];
+  readonly providers?: readonly ProviderInfo[];
   readonly onSelect?: (agent: Agent) => void;
 };
 
@@ -273,6 +276,11 @@ function AgentsGroupBody(props: AgentsGroupBodyProps) {
                   shortcutHint={
                     n <= 9 ? keymap.label(`mod+${n}`) : null
                   }
+                  providerId={agent().model.provider}
+                  providerDisplayName={displayNameOf(
+                    agent().model.provider,
+                    props.providers ?? [],
+                  )}
                   selected={
                     props.selection.type === "agent" &&
                     props.selection.id === agent().id

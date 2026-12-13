@@ -1,25 +1,38 @@
 import type { ModelDefaults, ModelOption, ModelSettings, ProviderInfo } from "../../generated";
 
+function provider(
+  id: string,
+  displayName: string,
+  availability: ProviderInfo["availability"],
+  supportsMcp: boolean,
+): ProviderInfo {
+  return {
+    id,
+    display_name: displayName,
+    supports_mcp: supportsMcp,
+    availability,
+  };
+}
+
 /** Providers used by settings fixtures: two with MCP, one without. */
 export const SAMPLE_PROVIDERS: readonly ProviderInfo[] = [
-  {
-    id: "claude",
-    display_name: "Claude Code",
-    supports_mcp: true,
-    availability: "available",
-  },
-  {
-    id: "cursor",
-    display_name: "Cursor Agent",
-    supports_mcp: true,
-    availability: "available",
-  },
-  {
-    id: "codex",
-    display_name: "Codex CLI",
-    supports_mcp: false,
-    availability: "planned",
-  },
+  provider("claude", "Claude Code", "available", true),
+  provider("cursor", "Cursor Agent", "available", true),
+  provider("codex", "Codex CLI", "planned", false),
+];
+
+/** Full catalog fixture for the gallery (display names from the daemon). */
+export const SAMPLE_CATALOG_PROVIDERS: readonly ProviderInfo[] = [
+  ...SAMPLE_PROVIDERS,
+  provider("opencode", "opencode", "planned", false),
+  provider("antigravity", "Antigravity CLI", "planned", false),
+  provider("kimi", "Kimi Code", "planned", false),
+  provider("grok", "Grok Build", "planned", false),
+  provider("pi", "Pi", "planned", false),
+  provider("devin", "Devin CLI", "planned", false),
+  provider("muse", "Muse Code", "planned", false),
+  provider("cline", "Cline", "planned", false),
+  provider("copilot", "GitHub Copilot CLI", "planned", false),
 ];
 
 /** Models per provider. First cursor model has no efforts; claude's first does. */

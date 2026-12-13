@@ -50,7 +50,7 @@ test("typing role backend pre-fills the resolved model", async () => {
     app.texts().map((item) => String(item)).includes("sonnet"),
   );
   expect(app.texts().map((item) => String(item))).toContain("sonnet");
-  expect(app.texts().map((item) => String(item))).toContain("claude");
+  expect(app.texts().map((item) => String(item))).toContain("Claude Code");
 });
 
 test("changing the provider blocks later role resolves from overwriting", async () => {

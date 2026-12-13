@@ -19,6 +19,8 @@ export type ProjectDefaultsCardProps = {
   readonly onCoordinatorChange: (value: ModelChoice) => void;
   readonly onWorkerChange: (value: ModelChoice) => void;
   readonly onProviderChange: (provider: string) => void;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly onSave: () => void;
   readonly onReset: () => void;
 };
@@ -72,6 +74,8 @@ export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
           models={props.coordinatorModels}
           onChange={props.onCoordinatorChange}
           onProviderChange={props.onProviderChange}
+          isReady={props.isReady}
+          onSetup={props.onSetup}
           disabled={props.saving === true}
           testID="project-coordinator"
         />
@@ -82,6 +86,8 @@ export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
           models={props.workerModels}
           onChange={props.onWorkerChange}
           onProviderChange={props.onProviderChange}
+          isReady={props.isReady}
+          onSetup={props.onSetup}
           disabled={props.saving === true}
           testID="project-worker"
         />

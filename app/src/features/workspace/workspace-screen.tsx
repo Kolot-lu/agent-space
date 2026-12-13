@@ -10,6 +10,7 @@ import type {
 } from "../../generated";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
+import { createModelCatalog } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
 import { QuickSwitcher, type SwitcherScreenId } from "../switcher";
 import { countOpenTasks } from "../tasks";
@@ -57,6 +58,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const pending = signal<PermissionRequest[]>([]);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
+  const catalog = createModelCatalog(props.client);
   const pendingStore = createPendingPermissionsStore(
     () => pending(),
     (next) => pending.set(next),
@@ -83,6 +85,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
 
   effect(() => {
     void refreshWorkspace(props.client, props.project, store);
+    void catalog.loadProviders().catch(() => undefined);
   });
 
   effect(() => {
@@ -194,6 +197,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelect={selectAgent}
         onNewAgent={openNewAgent}
         onSelectDoctor={props.onDoctor}
+        providers={catalog.providers() ?? []}
       />
       <WorkspacePanes
         project={props.project}
@@ -215,6 +219,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         tasksLoading={tasksLoading()}
         messagesLoading={messagesLoading()}
         onSelectAgentById={selectAgentById}
+        providers={catalog.providers() ?? []}
+        onSetupProvider={props.onDoctor}
       />
       <QuickSwitcher
         open={switcherOpen()}
@@ -233,6 +239,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         existingNames={existingNames()}
         onOpenChange={(open) => newAgentOpen.set(open)}
         onCreated={onAgentCreated}
+        onSetupProvider={props.onDoctor}
       />
     </View>
   );

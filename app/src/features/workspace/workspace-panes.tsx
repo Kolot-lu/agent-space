@@ -7,6 +7,7 @@ import type {
   PermissionMode,
   PermissionRequest,
   Project,
+  ProviderInfo,
   Task,
 } from "../../generated";
 import { MessagesScreen } from "../messages";
@@ -48,6 +49,8 @@ export type WorkspacePanesProps = {
   readonly tasksLoading: boolean;
   readonly messagesLoading: boolean;
   readonly onSelectAgentById: (id: AgentId) => void;
+  readonly providers?: readonly ProviderInfo[];
+  readonly onSetupProvider?: () => void;
 };
 
 /**
@@ -116,7 +119,11 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
         />
       </If>
       <If when={props.selection.type === "settings"}>
-        <ProjectAgentsSettings client={props.client} project={props.project} />
+        <ProjectAgentsSettings
+          client={props.client}
+          project={props.project}
+          onSetupProvider={props.onSetupProvider}
+        />
       </If>
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>
         <AgentDetail
@@ -136,6 +143,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           onStop={(agent) =>
             controlAgent(props.client, props.flags, agent, "stop")
           }
+          providers={props.providers}
           onSend={(agent, text) =>
             sendToAgent(props.client, props.flags, agent, text)
           }

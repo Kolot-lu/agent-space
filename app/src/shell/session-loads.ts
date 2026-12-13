@@ -1,6 +1,6 @@
 import { errorMessage, type DaemonClient } from "../api";
 import type { CreateProjectInput } from "../features/projects";
-import type { DoctorReport, Project, ProjectId } from "../generated";
+import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 
 type Sig<T> = {
   (): T;
@@ -11,6 +11,7 @@ export type DoctorLoadState = {
   readonly report: Sig<DoctorReport | null>;
   readonly doctorError: Sig<string | null>;
   readonly doctorLoading: Sig<boolean>;
+  readonly providers?: Sig<ProviderInfo[] | null>;
 };
 
 export type ProjectsLoadState = {
@@ -37,11 +38,29 @@ export async function loadDoctor(state: DoctorLoadState, client: DaemonClient): 
     }
     state.report.set(outcome.output.report);
     state.doctorError.set(null);
+    await loadProviderCatalog(state, client);
   } catch (error) {
     state.report.set(null);
     state.doctorError.set(errorMessage(error));
   } finally {
     state.doctorLoading.set(false);
+  }
+}
+
+async function loadProviderCatalog(
+  state: DoctorLoadState,
+  client: DaemonClient,
+): Promise<void> {
+  if (state.providers == null) {
+    return;
+  }
+  try {
+    const outcome = await client.request({ type: "list_providers" });
+    if (outcome.status === "success" && outcome.output.type === "providers") {
+      state.providers.set(outcome.output.providers);
+    }
+  } catch {
+    state.providers.set(null);
   }
 }
 

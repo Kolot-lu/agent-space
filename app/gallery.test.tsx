@@ -8,6 +8,9 @@ test("gallery renders primitives", async () => {
   });
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("UI gallery");
+  expect(texts).toContain("PROVIDERS");
+  expect(texts).toContain("Claude Code");
+  expect(texts).toContain("Coming soon");
   expect(texts).toContain("BUTTON");
   expect(texts).toContain("Running");
   expect(texts).toContain("No projects yet");

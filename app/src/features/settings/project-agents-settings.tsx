@@ -14,6 +14,7 @@ import { SettingsPage, finishWhenMounted } from "./settings-page";
 export type ProjectAgentsSettingsProps = {
   readonly client: DaemonClient;
   readonly project: Project;
+  readonly onSetupProvider?: () => void;
 };
 
 /**
@@ -35,6 +36,7 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
     finishWhenMounted(loading, loadError, async (isAlive) => {
       try {
         await catalog.loadProviders();
+        await catalog.loadReadiness();
         const next = await catalog.loadSettings(projectId);
         if (!isAlive()) {
           return;
@@ -191,6 +193,8 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           onCoordinatorChange={(value) => accept(coordinator, value)}
           onWorkerChange={(value) => accept(worker, value)}
           onProviderChange={rememberProvider}
+          isReady={catalog.isReady}
+          onSetup={props.onSetupProvider}
           onSave={() => {
             void saveDefaults();
           }}
@@ -205,6 +209,8 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           providers={catalog.providers() ?? []}
           catalog={catalog}
           fallback={settings()!.global.worker}
+          isReady={catalog.isReady}
+          onSetup={props.onSetupProvider}
           onApplied={(next) => settings.set(next)}
         />
       </If>

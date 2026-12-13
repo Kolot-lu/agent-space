@@ -4,6 +4,38 @@ function commandText(texts: readonly unknown[]): string {
   return texts.map((item) => String(item)).find((item) => item.startsWith("{")) ?? "";
 }
 
+test("settings shows catalog display names and the Coming soon group", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:global-coordinator-effort");
+  expect(app.texts().map((item) => String(item))).toContain("Claude Code");
+  await app.press("id:global-worker-provider");
+  await app.waitFor("id:global-worker-provider-coming-soon");
+  expect(app.shows("id:global-worker-provider-option-codex")).toBe(true);
+  await app.press("id:global-worker-provider-option-codex");
+  expect(app.shows("id:global-worker-provider-coming-soon")).toBe(true);
+  expect(app.texts().map((item) => String(item))).toContain("Claude Code");
+  expect(app.texts().map((item) => String(item))).not.toContain("Codex CLI ·");
+});
+
+test("Not set up appears for a provider Doctor marks as not ready", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:global-coordinator-effort");
+  await app.press("id:global-coordinator-provider");
+  await app.waitFor("id:global-coordinator-provider-option-cursor");
+  await app.press("id:global-coordinator-provider-option-cursor");
+  await app.waitFor("id:global-coordinator-provider-not-set-up");
+  expect(app.texts().map((item) => String(item))).toContain("Not set up");
+  expect(app.shows("id:global-coordinator-provider-setup")).toBe(true);
+});
+
 test("coordinator picker hides the provider without MCP", async () => {
   const app = await open("./tests/test-settings.tsx", {
     platform: "macos",

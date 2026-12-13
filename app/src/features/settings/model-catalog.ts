@@ -1,11 +1,13 @@
 import { signal } from "nsh";
 import type { DaemonClient } from "../../api/client";
+import { getDoctorReport } from "../../api/doctor";
 import { errorMessage } from "../../api/errors";
 import {
   getModelSettings,
   listModels,
   listProviders,
 } from "../../api/settings";
+import { isProviderReady } from "../doctor/status";
 import type {
   ModelChoice,
   ModelDefaults,
@@ -65,14 +67,17 @@ export function defaultsEqual(left: ModelDefaults, right: ModelDefaults): boolea
 }
 
 /**
- * `provider · model` plus ` · effort` when the choice has one.
+ * `displayName · model` plus ` · effort` when the choice has one.
  */
-export function formatModelSummary(choice: ModelChoice): string {
+export function formatModelSummary(
+  choice: ModelChoice,
+  displayName: string = choice.provider,
+): string {
   const effort = choice.reasoning_effort;
   if (effort != null && effort !== "") {
-    return `${choice.provider} · ${choice.model} · ${effort}`;
+    return `${displayName} · ${choice.model} · ${effort}`;
   }
-  return `${choice.provider} · ${choice.model}`;
+  return `${displayName} · ${choice.model}`;
 }
 
 export type ModelCatalog = {
@@ -81,9 +86,11 @@ export type ModelCatalog = {
   readonly error: () => string | null;
   readonly modelsFor: (provider: string) => readonly ModelOption[] | null;
   readonly modelsError: (provider: string) => string | null;
+  readonly isReady: (provider: string) => boolean;
   readonly loadProviders: () => Promise<readonly ProviderInfo[]>;
   readonly loadModels: (provider: string) => Promise<readonly ModelOption[]>;
   readonly loadSettings: (project: ProjectId | null) => Promise<ModelSettings>;
+  readonly loadReadiness: () => Promise<void>;
 };
 
 /**
@@ -95,6 +102,7 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
   const error = signal<string | null>(null);
   const models = signal<Readonly<Record<string, ModelOption[]>>>({});
   const modelErrors = signal<Readonly<Record<string, string>>>({});
+  const readyIds = signal<ReadonlySet<string> | null>(null);
   let providersInflight: Promise<readonly ProviderInfo[]> | null = null;
   const modelsInflight = new Map<string, Promise<readonly ModelOption[]>>();
 
@@ -164,15 +172,40 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
     return getModelSettings(client, project);
   }
 
+  async function loadReadiness(): Promise<void> {
+    try {
+      const report = await getDoctorReport(client);
+      readyIds.set(
+        new Set(
+          report.providers
+            .filter((check) => isProviderReady(check))
+            .map((check) => check.provider),
+        ),
+      );
+    } catch {
+      readyIds.set(null);
+    }
+  }
+
+  function isReady(provider: string): boolean {
+    const ready = readyIds();
+    if (ready == null) {
+      return true;
+    }
+    return ready.has(provider);
+  }
+
   return {
     providers,
     loading,
     error,
     modelsFor: (provider) => models()[provider] ?? null,
     modelsError: (provider) => modelErrors()[provider] ?? null,
+    isReady,
     loadProviders,
     loadModels,
     loadSettings,
+    loadReadiness,
   };
 }
 

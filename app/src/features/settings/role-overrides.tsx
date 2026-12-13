@@ -20,6 +20,8 @@ export type RoleOverridesProps = {
   readonly providers: readonly ProviderInfo[];
   readonly catalog: ModelCatalog;
   readonly fallback: ModelChoice;
+  readonly isReady?: (provider: string) => boolean;
+  readonly onSetup?: (provider: string) => void;
   readonly onApplied: (settings: ModelSettings) => void;
 };
 
@@ -140,6 +142,8 @@ export function RoleOverrides(props: RoleOverridesProps) {
             onProviderChange={(provider) => {
               void props.catalog.loadModels(provider);
             }}
+            isReady={props.isReady}
+            onSetup={props.onSetup}
             disabled={busy()}
             testID="role-add-model"
           />
@@ -196,6 +200,8 @@ export function RoleOverrides(props: RoleOverridesProps) {
               onProviderChange={(provider) => {
                 void props.catalog.loadModels(provider);
               }}
+              isReady={props.isReady}
+              onSetup={props.onSetup}
               onSave={() => {
                 void saveEdit();
               }}
