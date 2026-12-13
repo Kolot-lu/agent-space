@@ -42,9 +42,12 @@ impl McpHandler {
             .await
         {
             Ok(agent) => {
-                self.app
+                // A failed last-used write must not fail the spawn (kas-mcp has no tracing).
+                let _ = self
+                    .app
                     .settings()
-                    .record_last_used(caller.project_id, agent.model().clone());
+                    .record_last_used(caller.project_id, agent.model().clone())
+                    .await;
                 Ok(text_ok(format!("spawned {}", format_agent(&agent))))
             }
             Err(err) => Ok(app_err(&err)),

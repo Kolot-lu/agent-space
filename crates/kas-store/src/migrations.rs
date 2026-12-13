@@ -63,7 +63,49 @@ const V2: &str = r"
 ALTER TABLE projects ADD COLUMN repos_json TEXT NOT NULL DEFAULT '[]';
 ";
 
-const LATEST: u32 = 2;
+/// Schema V3: persisted model settings (global, project, role, last-used).
+const V3: &str = r"
+CREATE TABLE settings_global (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    coordinator_provider TEXT NOT NULL,
+    coordinator_model TEXT NOT NULL,
+    coordinator_reasoning_effort TEXT,
+    worker_provider TEXT NOT NULL,
+    worker_model TEXT NOT NULL,
+    worker_reasoning_effort TEXT
+);
+
+CREATE TABLE settings_project (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    coordinator_provider TEXT NOT NULL,
+    coordinator_model TEXT NOT NULL,
+    coordinator_reasoning_effort TEXT,
+    worker_provider TEXT NOT NULL,
+    worker_model TEXT NOT NULL,
+    worker_reasoning_effort TEXT,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE settings_role (
+    project_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    reasoning_effort TEXT,
+    PRIMARY KEY (project_id, role),
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE settings_last_used (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    reasoning_effort TEXT,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+";
+
+const LATEST: u32 = 3;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -78,6 +120,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 2 {
         run_version(conn, 2, V2)?;
+    }
+    if current < 3 {
+        run_version(conn, 3, V3)?;
     }
     Ok(())
 }

@@ -13,7 +13,8 @@ mod repos;
 pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use repos::{
-    SqliteAgentRepo, SqliteMessageRepo, SqlitePermissionRepo, SqliteProjectRepo, SqliteTaskRepo,
+    SqliteAgentRepo, SqliteMessageRepo, SqlitePermissionRepo, SqliteProjectRepo,
+    SqliteSettingsRepo, SqliteTaskRepo,
 };
 
 use crate::db::Db;
@@ -79,6 +80,12 @@ impl Store {
     #[must_use]
     pub fn permissions(&self) -> SqlitePermissionRepo {
         SqlitePermissionRepo::new(self.db.clone())
+    }
+
+    /// Model settings repository handle sharing this store's connection.
+    #[must_use]
+    pub fn settings(&self) -> SqliteSettingsRepo {
+        SqliteSettingsRepo::new(self.db.clone())
     }
 
     /// Event log handle sharing this store's connection.

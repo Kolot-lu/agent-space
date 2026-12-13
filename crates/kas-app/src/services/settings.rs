@@ -1,17 +1,10 @@
-//! Model default resolution and in-memory settings.
+//! Model default resolution and write-through settings cache.
 
-use kas_domain::{ModelChoice, ProjectId, RoleName};
+use crate::AppResult;
+use crate::ports::SettingsRepo;
+use kas_domain::{ModelChoice, ModelDefaults, ProjectId, RoleName};
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard};
-
-/// Global or per-project defaults for coordinator and worker spawns.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ModelDefaults {
-    /// Default model when starting the project coordinator.
-    pub coordinator: ModelChoice,
-    /// Default model when starting a worker without an override.
-    pub worker: ModelChoice,
-}
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Resolves the effective [`ModelChoice`] for spawn / UI pre-fill.
 ///
@@ -45,11 +38,12 @@ fn pick(for_coordinator: bool, defaults: &ModelDefaults) -> &ModelChoice {
     }
 }
 
-/// In-memory global / project / role model defaults and per-project last-used choice.
+/// Cached global / project / role model defaults with SQLite write-through.
 ///
 /// Resolution for spawn uses [`Self::resolve`], which loads scopes and calls [`resolve_model`].
 /// [`Self::last_used`] is separate (UI prefill later) and is not part of the cascade.
 pub struct SettingsService {
+    repo: Arc<dyn SettingsRepo>,
     inner: Mutex<SettingsState>,
 }
 
@@ -62,17 +56,28 @@ struct SettingsState {
 }
 
 impl SettingsService {
-    /// Creates a service with the given global coordinator/worker defaults.
-    #[must_use]
-    pub fn new(global: ModelDefaults) -> Self {
-        Self {
+    /// Loads stored settings into the cache; missing global falls back to `fallback_global`.
+    ///
+    /// # Errors
+    /// Returns storage failures from [`SettingsRepo::load`].
+    pub async fn load(
+        repo: Arc<dyn SettingsRepo>,
+        fallback_global: ModelDefaults,
+    ) -> AppResult<Self> {
+        let stored = repo.load().await?;
+        Ok(Self {
+            repo,
             inner: Mutex::new(SettingsState {
-                global,
-                project: HashMap::new(),
-                role: HashMap::new(),
-                last_used: HashMap::new(),
+                global: stored.global.unwrap_or(fallback_global),
+                project: stored.projects.into_iter().collect(),
+                role: stored
+                    .roles
+                    .into_iter()
+                    .map(|(id, name, choice)| ((id, name), choice))
+                    .collect(),
+                last_used: stored.last_used.into_iter().collect(),
             }),
-        }
+        })
     }
 
     /// Returns a clone of the global model defaults.
@@ -81,9 +86,14 @@ impl SettingsService {
         lock(&self.inner).global.clone()
     }
 
-    /// Replaces the global model defaults.
-    pub fn set_global_defaults(&self, defaults: ModelDefaults) {
+    /// Persists then replaces the global model defaults.
+    ///
+    /// # Errors
+    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    pub async fn set_global_defaults(&self, defaults: ModelDefaults) -> AppResult<()> {
+        self.repo.save_global(&defaults).await?;
         lock(&self.inner).global = defaults;
+        Ok(())
     }
 
     /// Returns project-level defaults when set.
@@ -92,9 +102,26 @@ impl SettingsService {
         lock(&self.inner).project.get(&project).cloned()
     }
 
-    /// Sets or replaces project-level coordinator/worker defaults.
-    pub fn set_project_defaults(&self, project: ProjectId, defaults: ModelDefaults) {
-        lock(&self.inner).project.insert(project, defaults);
+    /// Persists then sets or clears project-level coordinator/worker defaults.
+    ///
+    /// # Errors
+    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    pub async fn set_project_defaults(
+        &self,
+        project: ProjectId,
+        defaults: Option<ModelDefaults>,
+    ) -> AppResult<()> {
+        self.repo.save_project(project, defaults.as_ref()).await?;
+        let mut state = lock(&self.inner);
+        match defaults {
+            Some(value) => {
+                state.project.insert(project, value);
+            }
+            None => {
+                state.project.remove(&project);
+            }
+        }
+        Ok(())
     }
 
     /// Returns a role override when set.
@@ -106,14 +133,51 @@ impl SettingsService {
             .cloned()
     }
 
-    /// Sets or replaces the model override for a project role.
-    pub fn set_role_override(&self, project: ProjectId, role: RoleName, choice: ModelChoice) {
-        lock(&self.inner).role.insert((project, role), choice);
+    /// Role overrides of one project, sorted by role name (for the settings screen).
+    #[must_use]
+    pub fn role_overrides(&self, project: ProjectId) -> Vec<(RoleName, ModelChoice)> {
+        let state = lock(&self.inner);
+        let mut overrides: Vec<(RoleName, ModelChoice)> = state
+            .role
+            .iter()
+            .filter(|((id, _), _)| *id == project)
+            .map(|((_, role), choice)| (role.clone(), choice.clone()))
+            .collect();
+        overrides.sort_by(|left, right| left.0.cmp(&right.0));
+        overrides
     }
 
-    /// Remembers the last model used for a project (UI prefill; not part of resolve cascade).
-    pub fn record_last_used(&self, project: ProjectId, choice: ModelChoice) {
+    /// Persists then sets or clears the model override for a project role.
+    ///
+    /// # Errors
+    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    pub async fn set_role_override(
+        &self,
+        project: ProjectId,
+        role: RoleName,
+        choice: Option<ModelChoice>,
+    ) -> AppResult<()> {
+        self.repo.save_role(project, &role, choice.as_ref()).await?;
+        let mut state = lock(&self.inner);
+        match choice {
+            Some(value) => {
+                state.role.insert((project, role), value);
+            }
+            None => {
+                state.role.remove(&(project, role));
+            }
+        }
+        Ok(())
+    }
+
+    /// Persists then remembers the last model used for a project (UI prefill).
+    ///
+    /// # Errors
+    /// Returns storage failures; the in-memory cache is unchanged on failure.
+    pub async fn record_last_used(&self, project: ProjectId, choice: ModelChoice) -> AppResult<()> {
+        self.repo.save_last_used(project, &choice).await?;
         lock(&self.inner).last_used.insert(project, choice);
+        Ok(())
     }
 
     /// Returns the last model recorded for a project, if any.
@@ -156,7 +220,6 @@ fn lock(mutex: &Mutex<SettingsState>) -> MutexGuard<'_, SettingsState> {
 mod tests {
     use super::*;
     use kas_domain::{ModelId, ProviderId};
-    use uuid::Uuid;
 
     fn choice(provider: &str, model: &str) -> ModelChoice {
         ModelChoice {
@@ -166,24 +229,12 @@ mod tests {
         }
     }
 
-    fn sample_global() -> ModelDefaults {
-        ModelDefaults {
-            coordinator: choice("claude", "opus"),
-            worker: choice("claude", "sonnet"),
-        }
-    }
-
-    fn project_id(n: u128) -> ProjectId {
-        ProjectId::from_uuid(Uuid::from_u128(n))
-    }
-
-    fn role(name: &str) -> RoleName {
-        RoleName::new(name).expect("role")
-    }
-
     #[test]
     fn agent_override_wins() {
-        let global = sample_global();
+        let global = ModelDefaults {
+            coordinator: choice("claude", "opus"),
+            worker: choice("claude", "sonnet"),
+        };
         let agent = choice("cursor", "composer");
         let got = resolve_model(false, Some(&agent), None, None, &global);
         assert_eq!(got, agent);
@@ -197,107 +248,5 @@ mod tests {
         };
         let got = resolve_model(false, None, None, None, &global);
         assert_eq!(got.provider.as_str(), "fake");
-    }
-
-    #[test]
-    fn service_cascade_agent_over_role_project_global() {
-        let service = SettingsService::new(sample_global());
-        let project = project_id(1);
-        let frontend = role("frontend");
-        service.set_project_defaults(
-            project,
-            ModelDefaults {
-                coordinator: choice("claude", "project-coord"),
-                worker: choice("claude", "project-worker"),
-            },
-        );
-        service.set_role_override(project, frontend.clone(), choice("cursor", "role-model"));
-        let agent = choice("fake", "agent-model");
-        let got = service.resolve(false, project, &frontend, Some(&agent));
-        assert_eq!(got, agent);
-    }
-
-    #[test]
-    fn service_cascade_role_over_project_and_global() {
-        let service = SettingsService::new(sample_global());
-        let project = project_id(2);
-        let frontend = role("frontend");
-        service.set_project_defaults(
-            project,
-            ModelDefaults {
-                coordinator: choice("claude", "project-coord"),
-                worker: choice("claude", "project-worker"),
-            },
-        );
-        service.set_role_override(project, frontend.clone(), choice("cursor", "role-model"));
-        let got = service.resolve(false, project, &frontend, None);
-        assert_eq!(got, choice("cursor", "role-model"));
-    }
-
-    #[test]
-    fn service_cascade_project_worker_over_global() {
-        let service = SettingsService::new(sample_global());
-        let project = project_id(3);
-        service.set_project_defaults(
-            project,
-            ModelDefaults {
-                coordinator: choice("claude", "project-coord"),
-                worker: choice("cursor", "project-worker"),
-            },
-        );
-        let got = service.resolve(false, project, &role("core"), None);
-        assert_eq!(got, choice("cursor", "project-worker"));
-    }
-
-    #[test]
-    fn service_cascade_uses_coordinator_field() {
-        let service = SettingsService::new(sample_global());
-        let project = project_id(4);
-        service.set_project_defaults(
-            project,
-            ModelDefaults {
-                coordinator: choice("claude", "project-coord"),
-                worker: choice("claude", "project-worker"),
-            },
-        );
-        let got = service.resolve(true, project, &role("lead"), None);
-        assert_eq!(got, choice("claude", "project-coord"));
-    }
-
-    #[test]
-    fn service_falls_through_to_global_when_no_project() {
-        let service = SettingsService::new(sample_global());
-        let got = service.resolve(true, project_id(99), &role("lead"), None);
-        assert_eq!(got, choice("claude", "opus"));
-    }
-
-    #[test]
-    fn last_used_recorded_but_not_in_resolve() {
-        let service = SettingsService::new(sample_global());
-        let project = project_id(5);
-        let last = choice("fake", "last-used");
-        service.record_last_used(project, last.clone());
-        assert_eq!(service.last_used(project), Some(last));
-        let got = service.resolve(false, project, &role("core"), None);
-        assert_eq!(got, choice("claude", "sonnet"));
-    }
-
-    #[test]
-    fn get_set_global_and_project_defaults() {
-        let service = SettingsService::new(sample_global());
-        let updated = ModelDefaults {
-            coordinator: choice("fake", "g-coord"),
-            worker: choice("fake", "g-worker"),
-        };
-        service.set_global_defaults(updated.clone());
-        assert_eq!(service.global_defaults(), updated);
-        let project = project_id(6);
-        let project_defaults = ModelDefaults {
-            coordinator: choice("cursor", "p-coord"),
-            worker: choice("cursor", "p-worker"),
-        };
-        service.set_project_defaults(project, project_defaults.clone());
-        assert_eq!(service.project_defaults(project), Some(project_defaults));
-        assert_eq!(service.role_override(project, &role("missing")), None);
     }
 }

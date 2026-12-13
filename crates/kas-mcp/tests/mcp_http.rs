@@ -6,15 +6,13 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use kas_app::testing::{
-    FakeConnector, FakeWorkspace, RecordingDeliverer, RecordingEventBus, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeConnector, FakeSettingsRepo, FakeWorkspace, RecordingDeliverer, RecordingEventBus,
+    memory_deps, sample_model, write_bare_git_dir,
 };
-use kas_app::{
-    AgentService, MailboxService, MessageDeliverer, ModelDefaults, ProjectService, SettingsService,
-};
+use kas_app::{AgentService, MailboxService, MessageDeliverer, ProjectService, SettingsService};
 use kas_domain::{
-    AgentId, AgentKind, AgentName, ModelChoice, ModelId, PermissionMode, ProjectName, ProviderId,
-    RoleName,
+    AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
+    ProjectName, ProviderId, RoleName,
 };
 use kas_mcp::{McpApp, McpCaller, McpSurface, TokenRegistry, ToolsetKind};
 use rmcp::transport::StreamableHttpServerConfig;
@@ -111,10 +109,17 @@ async fn fixture() -> Fixture {
         )
         .unwrap();
 
-    let settings = Arc::new(SettingsService::new(ModelDefaults {
-        coordinator: settings_model("claude", "opus"),
-        worker: settings_model("fake", "resolved-worker"),
-    }));
+    let settings = Arc::new(
+        SettingsService::load(
+            Arc::new(FakeSettingsRepo::new()),
+            ModelDefaults {
+                coordinator: settings_model("claude", "opus"),
+                worker: settings_model("fake", "resolved-worker"),
+            },
+        )
+        .await
+        .expect("load settings"),
+    );
     let app = McpApp::new(deps, agents_for_app, mailbox, Arc::clone(&settings));
     Fixture {
         tokens,

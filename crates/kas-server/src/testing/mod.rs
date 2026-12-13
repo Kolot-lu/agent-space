@@ -11,11 +11,12 @@
 mod ws;
 
 use crate::DoctorRunner;
+use kas_app::testing::FakeSettingsRepo;
 use kas_app::{
-    AgentService, CoordinatorService, Deps, DoctorReport, MailboxService, ModelDefaults,
-    ProviderHealth, SettingsService, ToolHealth,
+    AgentService, CoordinatorService, Deps, DoctorReport, MailboxService, ProviderHealth,
+    SettingsService, ToolHealth,
 };
-use kas_domain::ProviderId;
+use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
 
 pub use ws::{
@@ -27,8 +28,10 @@ pub use ws::{
 /// Builds the same shared [`AgentService`]/[`MailboxService`]/[`CoordinatorService`] graph
 /// `kas-daemon::compose` wires, for tests that need a bare [`crate::UiServer`] without a full
 /// `kas-daemon` compose.
-#[must_use]
-pub fn test_agent_service(
+///
+/// # Panics
+/// Panics when loading the in-memory settings repo fails.
+pub async fn test_agent_service(
     deps: Deps,
 ) -> (
     Arc<AgentService>,
@@ -37,10 +40,17 @@ pub fn test_agent_service(
 ) {
     let (agents, mailbox) = kas_app::build_agent_graph(deps.clone());
     let model = kas_app::testing::sample_model();
-    let settings = Arc::new(SettingsService::new(ModelDefaults {
-        coordinator: model.clone(),
-        worker: model,
-    }));
+    let settings = Arc::new(
+        SettingsService::load(
+            Arc::new(FakeSettingsRepo::new()),
+            ModelDefaults {
+                coordinator: model.clone(),
+                worker: model,
+            },
+        )
+        .await
+        .expect("load settings"),
+    );
     let coordinator = Arc::new(CoordinatorService::new(
         deps,
         Arc::clone(&agents),

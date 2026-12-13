@@ -46,6 +46,18 @@ async fn event_log_suite() {
 }
 
 #[tokio::test]
+async fn settings_repo_suite() {
+    let store = memory_store();
+    suites::settings_repo::run(&store.projects(), &store.settings()).await;
+}
+
+#[tokio::test]
+async fn settings_repo_project_delete_cascade() {
+    let store = memory_store();
+    suites::settings_repo::run_project_delete_cascade(&store.projects(), &store.settings()).await;
+}
+
+#[tokio::test]
 async fn open_twice_keeps_schema() {
     let dir = std::env::temp_dir().join(format!(
         "kas-store-migrate-{}",

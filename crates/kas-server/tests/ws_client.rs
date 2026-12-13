@@ -42,7 +42,7 @@ async fn serve(token: &str) -> Harness {
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         Arc::new(FakeWorkspace::new(workspace_root)),
     );
-    let (agents, mailbox, coordinator) = test_agent_service(deps.clone());
+    let (agents, mailbox, coordinator) = test_agent_service(deps.clone()).await;
     let app = UiServer::new(
         deps,
         agents,

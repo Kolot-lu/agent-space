@@ -2,8 +2,8 @@
 
 use kas_app::testing::suites;
 use kas_app::testing::{
-    InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectRepo, InMemoryTaskRepo,
+    FakeSettingsRepo, InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -34,4 +34,9 @@ async fn permission_repo_suite() {
 #[tokio::test]
 async fn event_log_suite() {
     suites::event_log::run(&InMemoryEventLog::new()).await;
+}
+
+#[tokio::test]
+async fn settings_repo_suite() {
+    suites::settings_repo::run(&InMemoryProjectRepo::new(), &FakeSettingsRepo::new()).await;
 }

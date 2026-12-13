@@ -49,5 +49,10 @@ name = "agent_service"
 path = "tests/agent_service.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "settings_service"
+path = "tests/settings_service.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

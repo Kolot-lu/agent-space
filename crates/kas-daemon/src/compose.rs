@@ -4,10 +4,9 @@ use crate::config::Config;
 use crate::doctor::collect_report;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ModelDefaults, SettingsService,
-    build_agent_graph,
+    AgentService, CoordinatorService, Deps, MailboxService, SettingsService, build_agent_graph,
 };
-use kas_domain::{ModelChoice, ModelId, ProviderId};
+use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, ProviderRegistry};
 use kas_runtime::GitWorkspace;
@@ -158,9 +157,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         count = recovered.len(),
         "crash recovery: transitioned in-flight agents to Stopped"
     );
-    let settings = Arc::new(SettingsService::new(default_model_defaults(
-        &config.provider_default,
-    )?));
+    let settings = load_settings(&store, &config.provider_default).await?;
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -203,6 +200,14 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         server,
         mcp: mcp_surface,
     })
+}
+
+async fn load_settings(store: &Store, provider: &str) -> anyhow::Result<Arc<SettingsService>> {
+    let fallback = default_model_defaults(provider)?;
+    SettingsService::load(Arc::new(store.settings()), fallback)
+        .await
+        .map(Arc::new)
+        .map_err(|err| anyhow::anyhow!("load settings: {err}"))
 }
 
 /// Global coordinator/worker model default when nothing else overrides it.

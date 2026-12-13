@@ -11,6 +11,7 @@ mod event;
 mod ids;
 mod message;
 mod model;
+mod model_defaults;
 mod names;
 mod permission;
 mod project;
@@ -26,6 +27,7 @@ pub use event::{
 pub use ids::{AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;
+pub use model_defaults::ModelDefaults;
 pub use names::{
     AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RepoName, RoleName, SessionId,
     TaskTitle,

@@ -17,8 +17,8 @@ pub use deps::{memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_d
 pub use event_log::InMemoryEventLog;
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};
 pub use repos::{
-    InMemoryAgentRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
-    InMemoryTaskRepo,
+    FakeSettingsRepo, InMemoryAgentRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
+    InMemoryProjectRepo, InMemoryTaskRepo,
 };
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};

@@ -3,15 +3,15 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::testing::{
-    FakeConnector, FakeMcpAccess, FakeWorkspace, RecordingEventBus, memory_deps_with_mcp,
-    write_bare_git_dir,
+    FakeConnector, FakeMcpAccess, FakeSettingsRepo, FakeWorkspace, RecordingEventBus,
+    memory_deps_with_mcp, write_bare_git_dir,
 };
 use kas_app::{
-    AppError, CoordinatorService, Deps, MailboxService, ModelDefaults, ProjectService,
-    SettingsService,
+    AppError, CoordinatorService, Deps, MailboxService, ProjectService, SettingsService,
 };
 use kas_domain::{
-    AgentKind, ModelChoice, ModelId, PermissionMode, Project, ProjectName, ProviderId,
+    AgentKind, ModelChoice, ModelDefaults, ModelId, PermissionMode, Project, ProjectName,
+    ProviderId,
 };
 use std::sync::Arc;
 
@@ -35,7 +35,7 @@ fn model(provider_id: &str) -> ModelChoice {
     }
 }
 
-fn fixture(global_provider: &str) -> Fixture {
+async fn fixture(global_provider: &str) -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
     let mcp = Arc::new(FakeMcpAccess::new());
@@ -48,10 +48,17 @@ fn fixture(global_provider: &str) -> Fixture {
         mcp as Arc<dyn kas_app::McpAccess>,
     );
     let (agents, mailbox) = kas_app::build_agent_graph(deps.clone());
-    let settings = Arc::new(SettingsService::new(ModelDefaults {
-        coordinator: model(global_provider),
-        worker: model(global_provider),
-    }));
+    let settings = Arc::new(
+        SettingsService::load(
+            Arc::new(FakeSettingsRepo::new()),
+            ModelDefaults {
+                coordinator: model(global_provider),
+                worker: model(global_provider),
+            },
+        )
+        .await
+        .expect("load settings"),
+    );
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         agents,
@@ -84,23 +91,29 @@ async fn make_project(fx: &Fixture, name: &str) -> (tempfile::TempDir, Project) 
 /// The card's requirement: the coordinator role is not hardcoded to one provider id.
 #[tokio::test]
 async fn ensure_started_spawns_with_two_different_providers_as_coordinator() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git_a, project_a) = make_project(&fx, "project-a").await;
     let (_git_b, project_b) = make_project(&fx, "project-b").await;
-    fx.settings.set_project_defaults(
-        project_a.id(),
-        ModelDefaults {
-            coordinator: model("fake-one"),
-            worker: model("fake-one"),
-        },
-    );
-    fx.settings.set_project_defaults(
-        project_b.id(),
-        ModelDefaults {
-            coordinator: model("fake-two"),
-            worker: model("fake-two"),
-        },
-    );
+    fx.settings
+        .set_project_defaults(
+            project_a.id(),
+            Some(ModelDefaults {
+                coordinator: model("fake-one"),
+                worker: model("fake-one"),
+            }),
+        )
+        .await
+        .expect("project a defaults");
+    fx.settings
+        .set_project_defaults(
+            project_b.id(),
+            Some(ModelDefaults {
+                coordinator: model("fake-two"),
+                worker: model("fake-two"),
+            }),
+        )
+        .await
+        .expect("project b defaults");
 
     let agent_a = fx
         .coordinator
@@ -123,7 +136,7 @@ async fn ensure_started_spawns_with_two_different_providers_as_coordinator() {
 /// present to answer them, but the UI's "needs you" inbox is where they belong, not a bypass.
 #[tokio::test]
 async fn spawn_uses_manual_permission_mode() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "manual-permissions").await;
 
     let agent = fx
@@ -141,16 +154,19 @@ async fn spawn_uses_manual_permission_mode() {
 
 #[tokio::test]
 async fn ensure_started_rejects_provider_without_mcp() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "no-mcp").await;
     fx.connector.deny_mcp(provider("fake-no-mcp"));
-    fx.settings.set_project_defaults(
-        project.id(),
-        ModelDefaults {
-            coordinator: model("fake-no-mcp"),
-            worker: model("fake-no-mcp"),
-        },
-    );
+    fx.settings
+        .set_project_defaults(
+            project.id(),
+            Some(ModelDefaults {
+                coordinator: model("fake-no-mcp"),
+                worker: model("fake-no-mcp"),
+            }),
+        )
+        .await
+        .expect("project defaults");
 
     let err = fx
         .coordinator
@@ -162,7 +178,7 @@ async fn ensure_started_rejects_provider_without_mcp() {
 
 #[tokio::test]
 async fn ensure_started_concurrent_calls_create_one_agent() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "concurrent").await;
 
     let mut handles = Vec::new();
@@ -197,7 +213,7 @@ async fn ensure_started_concurrent_calls_create_one_agent() {
 /// When that happens the text must land in the mailbox instead of being dropped with an error.
 #[tokio::test]
 async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "idle-race").await;
 
     let agent = fx
@@ -236,7 +252,7 @@ async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
 
 #[tokio::test]
 async fn send_with_some_auto_spawns_with_auto() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "spawn-auto").await;
     fx.coordinator
         .send(project.id(), "hello".to_owned(), Some(PermissionMode::Auto))
@@ -257,7 +273,7 @@ async fn send_with_some_auto_spawns_with_auto() {
 
 #[tokio::test]
 async fn send_with_none_spawns_manual() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "spawn-manual").await;
     fx.coordinator
         .send(project.id(), "hello".to_owned(), None)
@@ -278,7 +294,7 @@ async fn send_with_none_spawns_manual() {
 
 #[tokio::test]
 async fn send_keeps_existing_coordinator_mode() {
-    let fx = fixture("fake-default");
+    let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "keep-mode").await;
     let first = fx
         .coordinator

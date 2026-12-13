@@ -4,12 +4,14 @@ mod agent;
 mod message;
 mod permission;
 mod project;
+mod settings;
 mod task;
 
 pub use agent::SqliteAgentRepo;
 pub use message::SqliteMessageRepo;
 pub use permission::SqlitePermissionRepo;
 pub use project::SqliteProjectRepo;
+pub use settings::SqliteSettingsRepo;
 pub use task::SqliteTaskRepo;
 
 use crate::codec::from_json;
