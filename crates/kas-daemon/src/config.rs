@@ -98,12 +98,11 @@ mod tests {
         }
         #[cfg(all(unix, not(target_os = "macos")))]
         {
-            let expected = match std::env::var_os("XDG_DATA_HOME") {
-                Some(xdg) => std::path::PathBuf::from(xdg).join("kas"),
-                None => {
-                    let home = std::env::var("HOME").expect("HOME");
-                    std::path::PathBuf::from(home).join(".local/share/kas")
-                }
+            let expected = if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+                std::path::PathBuf::from(xdg).join("kas")
+            } else {
+                let home = std::env::var("HOME").expect("HOME");
+                std::path::PathBuf::from(home).join(".local/share/kas")
             };
             assert_eq!(actual, expected);
         }
