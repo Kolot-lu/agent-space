@@ -188,6 +188,7 @@ dependencies = [
  "as-app",
  "as-domain",
  "axum",
+ "getrandom 0.4.4",
  "http-body-util",
  "rmcp",
  "schemars 1.2.3",
@@ -197,7 +198,6 @@ dependencies = [
  "thiserror",
  "tokio",
  "tower",
- "uuid",
 ]
 
 [[package]]

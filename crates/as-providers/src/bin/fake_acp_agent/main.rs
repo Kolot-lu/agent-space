@@ -9,7 +9,7 @@ mod script;
 mod turn;
 
 use agent_client_protocol::v1::schema::{
-    AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse,
+    AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
     NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse, SessionId,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
@@ -38,6 +38,7 @@ async fn main() -> Result<()> {
         script: loaded,
         used_turns: Mutex::new(vec![false; turn_count]),
         cancelled: AtomicBool::new(false),
+        mcp_bearer_token: Mutex::new(None),
     });
     let state_new = Arc::clone(&state);
     let state_prompt = Arc::clone(&state);
@@ -55,7 +56,8 @@ async fn main() -> Result<()> {
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |_request: NewSessionRequest, responder, _cx| {
+            async move |request: NewSessionRequest, responder, _cx| {
+                *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
                 let session_id = SessionId::new(state_new.script.session_id.as_str());
                 responder.respond(NewSessionResponse::new(session_id))
             },
@@ -84,4 +86,20 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+/// Pulls the `Authorization: Bearer <token>` header out of the first HTTP MCP server entry, if
+/// `session/new` carried one. Lets a test verify the real credential (see
+/// `UpdateScript::EchoMcpToken`) instead of reaching into the daemon's token registry.
+fn extract_bearer_token(request: &NewSessionRequest) -> Option<String> {
+    request.mcp_servers.iter().find_map(|server| {
+        let McpServer::Http(http) = server else {
+            return None;
+        };
+        http.headers
+            .iter()
+            .find(|header| header.name.eq_ignore_ascii_case("authorization"))
+            .and_then(|header| header.value.strip_prefix("Bearer "))
+            .map(str::to_owned)
+    })
 }

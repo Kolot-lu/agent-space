@@ -32,8 +32,12 @@ pub(crate) fn api_error(err: AppError) -> ApiError {
             code: ErrorCode::ProviderUnavailable,
             message,
         },
-        AppError::Runtime(message) => ApiError {
+        AppError::Runtime(message) | AppError::Validation(message) => ApiError {
             code: ErrorCode::BadRequest,
+            message,
+        },
+        AppError::Busy(message) => ApiError {
+            code: ErrorCode::InvalidTransition,
             message,
         },
     }

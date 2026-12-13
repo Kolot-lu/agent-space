@@ -18,11 +18,12 @@ pub use error::{AppError, AppResult};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AgentConnector, AgentRepo, AgentSession, Clock, EventLog, EventSink, IdGen, LaunchSpec,
-    McpEndpoint, MessageDeliverer, MessageRepo, NoopDeliverer, PermissionPrompt, PermissionRepo,
-    ProjectRepo, PromptInput, ProviderHealth, TaskRepo, Workspace,
+    McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo, NoopDeliverer,
+    PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput, ProviderHealth, TaskRepo,
+    Workspace,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    AgentService, DeliveryPolicy, MailboxService, ModelDefaults, ProjectService, SettingsService,
-    TaskService, build_agent_graph, resolve_model,
+    AgentService, CoordinatorService, DeliveryPolicy, MailboxService, ModelDefaults,
+    ProjectService, SettingsService, TaskService, build_agent_graph, resolve_model,
 };

@@ -71,6 +71,13 @@ pub(crate) enum UpdateScript {
         #[serde(default)]
         delay_ms: u64,
     },
+    /// Emits the bearer token this agent received in `session/new`'s `mcpServers` (empty string
+    /// if none) as an assistant-text chunk, so a test can verify the real MCP credential wiring
+    /// instead of reaching into the daemon's token registry.
+    EchoMcpToken {
+        #[serde(default)]
+        delay_ms: u64,
+    },
     TurnFinished {
         stop_reason: String,
         #[serde(default)]

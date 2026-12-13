@@ -80,6 +80,19 @@ impl TokenRegistry {
             .ok()
             .and_then(|map| map.get(token).cloned())
     }
+
+    /// Removes every token bound to `agent` (stop / delete). No-op if none match.
+    ///
+    /// # Errors
+    /// Returns [`TokenRegistryError::Poisoned`] if the lock is poisoned.
+    pub fn remove_agent(&self, agent: AgentId) -> Result<(), TokenRegistryError> {
+        let mut map = self
+            .tokens
+            .write()
+            .map_err(|_| TokenRegistryError::Poisoned)?;
+        map.retain(|_, caller| caller.agent_id != agent);
+        Ok(())
+    }
 }
 
 /// Errors from mutating the token registry.
@@ -88,6 +101,26 @@ pub enum TokenRegistryError {
     /// Internal lock poisoned.
     #[error("token registry lock poisoned")]
     Poisoned,
+    /// The OS RNG failed while generating a bearer token.
+    #[error("failed to generate a bearer token: {0}")]
+    Rng(String),
+}
+
+/// A fresh, unguessable bearer token: 32 bytes from the OS RNG, hex-encoded (64 chars). Not
+/// derived from any id or timestamp, unlike a UUID, since this value is a secret.
+///
+/// # Errors
+/// Returns [`TokenRegistryError::Rng`] if the OS RNG is unavailable.
+pub(crate) fn new_token() -> Result<String, TokenRegistryError> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|err| TokenRegistryError::Rng(err.to_string()))?;
+    Ok(bytes
+        .iter()
+        .fold(String::with_capacity(64), |mut out, byte| {
+            use std::fmt::Write;
+            let _ = write!(out, "{byte:02x}");
+            out
+        }))
 }
 
 /// Extracts `Bearer <token>` from an Authorization header map.
@@ -134,5 +167,14 @@ mod tests {
         };
         registry.insert("tok-c", caller.clone()).unwrap();
         assert_eq!(registry.resolve("tok-c"), Some(caller));
+    }
+
+    #[test]
+    fn new_token_is_64_hex_chars_and_differs_between_calls() {
+        let a = new_token().unwrap();
+        let b = new_token().unwrap();
+        assert_eq!(a.len(), 64, "token: {a}");
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()), "token: {a}");
+        assert_ne!(a, b, "two generated tokens must not collide");
     }
 }

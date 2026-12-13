@@ -3,7 +3,7 @@
 use crate::auth;
 use crate::handle::Handler;
 use crate::mapping;
-use as_app::{AgentService, Deps};
+use as_app::{AgentService, CoordinatorService, Deps};
 use as_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use axum::Router;
 use axum::extract::State;
@@ -19,6 +19,7 @@ use std::sync::Arc;
 pub(crate) struct UiState {
     pub(crate) deps: Deps,
     pub(crate) agents: Arc<AgentService>,
+    pub(crate) coordinator: Arc<CoordinatorService>,
     pub(crate) token: Arc<str>,
 }
 
@@ -38,7 +39,11 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
     if !authenticate(&mut sender, &mut receiver, state.token.as_ref()).await {
         return;
     }
-    let handler = Handler::new(state.deps.clone(), Arc::clone(&state.agents));
+    let handler = Handler::new(
+        state.deps.clone(),
+        Arc::clone(&state.agents),
+        Arc::clone(&state.coordinator),
+    );
     let mut events = Some(state.deps.bus.subscribe());
     serve_authenticated(&mut sender, &mut receiver, &handler, &mut events).await;
 }

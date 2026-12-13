@@ -7,6 +7,7 @@ mod session;
 pub(crate) mod stdio;
 
 use crate::error::{ProviderError, ProviderResult, into_app_result};
+use crate::profile::ProviderProfile;
 use crate::profiles::{
     claude_mode_config_value, claude_model_config_value, cursor_mode_config_value,
     cursor_model_config_value,
@@ -78,6 +79,12 @@ impl AgentConnector for AcpConnector {
 
     async fn check(&self, provider: &ProviderId) -> ProviderHealth {
         self.registry.check_health(provider).await
+    }
+
+    fn supports_mcp(&self, provider: &ProviderId) -> bool {
+        self.registry
+            .get(provider)
+            .is_ok_and(ProviderProfile::supports_mcp)
     }
 }
 

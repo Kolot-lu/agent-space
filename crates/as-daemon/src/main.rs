@@ -9,7 +9,6 @@ use clap::{Parser, Subcommand};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use tokio::net::TcpListener;
 use uuid::Uuid;
 
 #[derive(Debug, Parser)]
@@ -86,17 +85,17 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
     }
     let config = Config::new(data_dir, ui_token, args.bind, args.provider);
     let composed = compose(ComposeOptions {
-        config: config.clone(),
+        config,
         fake_binary: None,
         fake_script: None,
     })
     .await?;
-    let listener = TcpListener::bind(config.bind_addr).await?;
+    let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
     println!("UI WebSocket: ws://{bound}/ui");
     println!("MCP:          http://{bound}/mcp");
-    axum::serve(listener, composed.router())
+    axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     Ok(())

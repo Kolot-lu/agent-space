@@ -1,0 +1,156 @@
+//! Agent lifecycle, live sessions and permission policy.
+
+mod delivery;
+mod lifecycle;
+mod permissions;
+
+use crate::ports::{AgentSession, EventSink, MessageDeliverer};
+use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
+use as_domain::{Agent, AgentId, ProjectId};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+/// Spawns and drives agents: live sessions, status transitions and permission policy.
+pub struct AgentService {
+    deps: Deps,
+    mailbox: Arc<MailboxService>,
+    sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+}
+
+impl AgentService {
+    /// Builds a service over shared deps and the mailbox used for `TurnFinished` delivery.
+    ///
+    /// `mailbox` is normally the same `Arc` shared with the UI and MCP surfaces; see
+    /// [`build_agent_graph`] to wire a mailbox that delivers into this service's own sessions.
+    #[must_use]
+    pub fn new(deps: Deps, mailbox: Arc<MailboxService>) -> Self {
+        Self {
+            deps,
+            mailbox,
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn make_sink(&self, agent_id: AgentId) -> Arc<dyn EventSink> {
+        Arc::new(delivery::AgentEventSink::new(
+            agent_id,
+            self.deps.clone(),
+            Arc::clone(&self.mailbox),
+            Arc::clone(&self.sessions),
+        ))
+    }
+
+    fn insert_session(&self, id: AgentId, session: Arc<dyn AgentSession>) {
+        if let Ok(mut map) = self.sessions.lock() {
+            map.insert(id, session);
+        }
+    }
+
+    fn take_session(&self, id: AgentId) -> Option<Arc<dyn AgentSession>> {
+        self.sessions
+            .lock()
+            .ok()
+            .and_then(|mut map| map.remove(&id))
+    }
+
+    fn require_session(&self, id: AgentId) -> AppResult<Arc<dyn AgentSession>> {
+        session_from_map(&self.sessions, id).ok_or_else(|| AppError::NotFound {
+            entity: "agent_session",
+            id: id.to_string(),
+        })
+    }
+
+    async fn load_project(&self, id: ProjectId) -> AppResult<as_domain::Project> {
+        self.deps
+            .projects
+            .get(id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "project",
+                id: id.to_string(),
+            })
+    }
+
+    async fn load_agent(&self, id: AgentId) -> AppResult<Agent> {
+        load_agent(&self.deps, id).await
+    }
+
+    async fn save_agent(&self, agent: Agent) -> AppResult<Agent> {
+        save_agent(&self.deps, agent).await
+    }
+}
+
+/// Builds one [`AgentService`] and its [`MailboxService`], wired so mailbox deliveries reach
+/// the agent's own live session.
+///
+/// `MailboxService` needs a deliverer at construction; the deliverer that actually reaches live
+/// sessions is `AgentService` itself, which in turn owns the mailbox. This breaks that cycle with
+/// a `Weak`-backed late binding set right after both are built, instead of `unsafe` or a global.
+/// Share both returned `Arc`s with every surface (UI, MCP) that must see the same live sessions
+/// and inbox state.
+#[must_use]
+pub fn build_agent_graph(deps: Deps) -> (Arc<AgentService>, Arc<MailboxService>) {
+    let late_deliverer = Arc::new(LateBoundAgentDeliverer::new());
+    let mailbox = Arc::new(MailboxService::new(
+        deps.clone(),
+        Arc::clone(&late_deliverer) as Arc<dyn MessageDeliverer>,
+    ));
+    let agents = Arc::new(AgentService::new(deps, Arc::clone(&mailbox)));
+    late_deliverer.bind(&agents);
+    (agents, mailbox)
+}
+
+/// `MessageDeliverer` that forwards to an [`AgentService`] bound after both are constructed.
+struct LateBoundAgentDeliverer {
+    target: OnceLock<Weak<AgentService>>,
+}
+
+impl LateBoundAgentDeliverer {
+    fn new() -> Self {
+        Self {
+            target: OnceLock::new(),
+        }
+    }
+
+    /// Binds the live service. Call once, immediately after both are constructed.
+    fn bind(&self, agents: &Arc<AgentService>) {
+        let _ = self.target.set(Arc::downgrade(agents));
+    }
+}
+
+#[async_trait::async_trait]
+impl MessageDeliverer for LateBoundAgentDeliverer {
+    async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
+        match self.target.get().and_then(Weak::upgrade) {
+            Some(service) => service.deliver_inbox_prompt(agent, body).await,
+            // Not yet bound (should not happen past `build_agent_graph`) or the service was
+            // dropped; nothing live to deliver into.
+            None => Ok(()),
+        }
+    }
+}
+
+fn session_from_map(
+    sessions: &Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>,
+    id: AgentId,
+) -> Option<Arc<dyn AgentSession>> {
+    sessions.lock().ok().and_then(|map| map.get(&id).cloned())
+}
+
+async fn load_agent(deps: &Deps, id: AgentId) -> AppResult<Agent> {
+    deps.agents
+        .get(id)
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "agent",
+            id: id.to_string(),
+        })
+}
+
+async fn save_agent(deps: &Deps, agent: Agent) -> AppResult<Agent> {
+    deps.agents.save(&agent).await?;
+    deps.bus.publish(AppEvent::AgentSaved {
+        agent: agent.clone(),
+    });
+    Ok(agent)
+}

@@ -2,22 +2,35 @@
 
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
-use crate::ports::{AgentConnector, Workspace};
+use crate::ports::{AgentConnector, McpAccess, Workspace};
 use crate::testing::{
-    FixedClock, InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
+    FakeMcpAccess, FixedClock, InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
 use crate::{Deps, EventBus};
 use as_domain::{ModelChoice, ModelId, ProviderId};
 use std::sync::Arc;
 use time::OffsetDateTime;
 
-/// Builds a fully in-memory [`Deps`] with the given bus, connector and workspace.
+/// Builds a fully in-memory [`Deps`] with the given bus, connector and workspace, and a fresh
+/// [`FakeMcpAccess`] that tests have no handle on; use [`memory_deps_with_mcp`] to share one.
 #[must_use]
 pub fn memory_deps(
     bus: Arc<dyn EventBus>,
     connector: Arc<dyn AgentConnector>,
     workspace: Arc<dyn Workspace>,
+) -> Deps {
+    memory_deps_with_mcp(bus, connector, workspace, Arc::new(FakeMcpAccess::new()))
+}
+
+/// Builds a fully in-memory [`Deps`] with an explicit `mcp` double, for tests that need to
+/// inspect recorded issue/revoke calls afterward.
+#[must_use]
+pub fn memory_deps_with_mcp(
+    bus: Arc<dyn EventBus>,
+    connector: Arc<dyn AgentConnector>,
+    workspace: Arc<dyn Workspace>,
+    mcp: Arc<dyn McpAccess>,
 ) -> Deps {
     Deps {
         projects: Arc::new(InMemoryProjectRepo::new()),
@@ -27,6 +40,7 @@ pub fn memory_deps(
         permissions: Arc::new(InMemoryPermissionRepo::new()),
         event_log: Arc::new(InMemoryEventLog::new()),
         connector,
+        mcp,
         workspace,
         bus,
         clock: Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH)),

@@ -9,6 +9,7 @@ mod session;
 pub use parse::{extract_session_id, parse_headless_fixture, parse_headless_ndjson};
 
 use crate::error::{ProviderError, ProviderResult};
+use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
 use as_app::{
     AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ProviderHealth,
@@ -45,6 +46,12 @@ impl AgentConnector for HeadlessConnector {
 
     async fn check(&self, provider: &ProviderId) -> ProviderHealth {
         self.registry.check_health(provider).await
+    }
+
+    fn supports_mcp(&self, provider: &ProviderId) -> bool {
+        self.registry
+            .get(provider)
+            .is_ok_and(ProviderProfile::supports_mcp)
     }
 }
 
@@ -110,5 +117,11 @@ impl AgentConnector for RoutingConnector {
         HeadlessConnector::new(self.registry.clone())
             .check(provider)
             .await
+    }
+
+    fn supports_mcp(&self, provider: &ProviderId) -> bool {
+        self.registry
+            .get(provider)
+            .is_ok_and(ProviderProfile::supports_mcp)
     }
 }

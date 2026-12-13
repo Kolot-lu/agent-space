@@ -3,10 +3,11 @@
 use crate::config::Config;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use as_app::{
-    AgentService, Deps, MailboxService, ModelDefaults, SettingsService, build_agent_graph,
+    AgentService, CoordinatorService, Deps, MailboxService, ModelDefaults, SettingsService,
+    build_agent_graph,
 };
 use as_domain::{ModelChoice, ModelId, ProviderId};
-use as_mcp::{McpApp, McpSurface, TokenRegistry};
+use as_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use as_providers::{AcpConnector, ProviderRegistry};
 use as_runtime::GitWorkspace;
 use as_server::UiServer;
@@ -14,6 +15,7 @@ use as_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tokio::net::TcpListener;
 
 /// Minimal script so `fake-acp-agent` can complete `session/new` without `FAKE_ACP_SCRIPT`.
 const DEFAULT_FAKE_SCRIPT: &str = "{\n  \"session_id\": \"fake-default\",\n  \"turns\": []\n}\n";
@@ -30,7 +32,7 @@ pub struct ComposeOptions {
     pub fake_script: Option<PathBuf>,
 }
 
-/// Wired dependency bundle and services, ready to mount and bind.
+/// Wired dependency bundle and services, ready to mount and serve.
 pub struct Composed {
     /// Application ports for services and tests.
     pub deps: Deps,
@@ -43,14 +45,20 @@ pub struct Composed {
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
+    /// Listener already bound to `config.bind_addr`; its address is the same one baked into
+    /// every `McpEndpoint` issued through `deps.mcp` (see [`compose`] for why binding happens
+    /// here rather than after this call returns).
+    pub listener: TcpListener,
     server: UiServer,
     mcp: McpSurface,
 }
 
 impl Composed {
-    /// Builds the merged `/ui` + `/mcp` axum router on one bind address; call once, then bind.
-    pub fn router(self) -> axum::Router {
-        self.server.router().merge(self.mcp.into_router())
+    /// Consumes the bundle into the merged `/ui` + `/mcp` axum router and its bound listener,
+    /// ready for `axum::serve`.
+    pub fn into_router_and_listener(self) -> (axum::Router, TcpListener) {
+        let router = self.server.router().merge(self.mcp.into_router());
+        (router, self.listener)
     }
 }
 
@@ -80,12 +88,19 @@ fn fake_binary_candidate(dir: &Path) -> PathBuf {
     dir.join(fake_binary_name())
 }
 
-/// Opens SQLite, builds [`Deps`] with store/runtime/provider adapters, recovers in-flight
-/// agent statuses, and builds one shared [`AgentService`]/[`MailboxService`]/[`SettingsService`]
-/// graph mounted on both the `/ui` WebSocket and the `/mcp` streamable-HTTP surface.
+/// Opens SQLite, binds the listener, builds [`Deps`] with store/runtime/provider adapters,
+/// recovers in-flight agent statuses, and builds one shared
+/// [`AgentService`]/[`MailboxService`]/[`SettingsService`]/[`CoordinatorService`] graph mounted
+/// on both the `/ui` WebSocket and the `/mcp` streamable-HTTP surface.
 ///
 /// Installs a real [`AcpConnector`] so spawn can light up. Crash recovery runs once here
-/// before either surface binds.
+/// before either surface is served.
+///
+/// Binds `config.bind_addr` here, before building `deps.mcp`: every `McpEndpoint` issued
+/// afterward needs the real bound port (`config.bind_addr` may ask for port `0`), and this is
+/// the only way to know it with no race against a caller binding separately once `compose`
+/// returns. The caller gets the listener back on [`Composed`] and must serve it as-is, not bind
+/// its own.
 ///
 /// # Errors
 /// Returns I/O, SQLite, workspace, provider registry, or crash-recovery failures.
@@ -98,6 +113,12 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     std::fs::create_dir_all(&config.data_dir).map_err(|source| {
         anyhow::anyhow!("create data dir {}: {source}", config.data_dir.display())
     })?;
+    let listener = TcpListener::bind(config.bind_addr)
+        .await
+        .map_err(|err| anyhow::anyhow!("bind {}: {err}", config.bind_addr))?;
+    let bound_addr = listener
+        .local_addr()
+        .map_err(|err| anyhow::anyhow!("resolve bound address: {err}"))?;
     let store = Store::open(&config.db_path()).map_err(|err| anyhow::anyhow!("{err}"))?;
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
@@ -108,6 +129,11 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         fake_bin,
         Some(script),
     )?);
+    let mcp_tokens = Arc::new(TokenRegistry::new());
+    let mcp = Arc::new(TokenMcpAccess::new(
+        Arc::clone(&mcp_tokens),
+        format!("http://{bound_addr}/mcp"),
+    ));
     let deps = Deps {
         projects: Arc::new(store.projects()),
         agents: Arc::new(store.agents()),
@@ -116,6 +142,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         permissions: Arc::new(store.permissions()),
         event_log: Arc::new(store.event_log()),
         connector: Arc::new(connector),
+        mcp,
         workspace: Arc::new(workspace),
         bus: shared_bus(),
         clock: Arc::new(WallClock),
@@ -133,7 +160,12 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     let settings = Arc::new(SettingsService::new(default_model_defaults(
         &config.provider_default,
     )?));
-    let mcp_tokens = Arc::new(TokenRegistry::new());
+    let coordinator = Arc::new(CoordinatorService::new(
+        deps.clone(),
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+        Arc::clone(&settings),
+    ));
     let mcp_app = McpApp::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -146,16 +178,22 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_sse_keep_alive(None);
-    let mcp = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
-    let server = UiServer::new(deps.clone(), Arc::clone(&agents), config.ui_token);
+    let mcp_surface = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
+    let server = UiServer::new(
+        deps.clone(),
+        Arc::clone(&agents),
+        coordinator,
+        config.ui_token,
+    );
     Ok(Composed {
         deps,
         agents,
         mailbox,
         settings,
         mcp_tokens,
+        listener,
         server,
-        mcp,
+        mcp: mcp_surface,
     })
 }
 

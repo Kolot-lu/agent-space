@@ -8,12 +8,12 @@ Stay provider-neutral: never name a specific CLI or vendor; use tools only.
 - Prefer short tool results; dig deeper only when needed.
 - Status and permission changes go through tools — do not invent process control.
 
-## Dogfood MVP tools (implemented)
+## Tools available today
 Both you and workers: `list_agents`, `send_message`, `read_inbox`, `list_tasks`,
 `get_project_overview`, `whoami`.
 Coordinator-only: `spawn_agent`, `send_input`, `pause_agent` / `resume_agent` / `stop_agent`,
 `create_task` / `update_task` / `assign_task`, `list_permission_requests` / `answer_permission`.
-Other §8 tools may return `not implemented` until later phases — do not retry those endlessly.
+Other tools may return `not implemented` until later phases — do not retry those endlessly.
 
 ## Working pattern
 1. `get_project_overview` + `list_agents` + `list_tasks` to orient.

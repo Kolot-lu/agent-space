@@ -18,6 +18,8 @@ pub(crate) struct AgentState {
     pub(crate) script: Script,
     pub(crate) used_turns: Mutex<Vec<bool>>,
     pub(crate) cancelled: AtomicBool,
+    /// Bearer token extracted from `session/new`'s `mcpServers`, if any was sent.
+    pub(crate) mcp_bearer_token: Mutex<Option<String>>,
 }
 
 pub(crate) async fn run_prompt_turn(
@@ -53,13 +55,25 @@ pub(crate) async fn run_prompt_turn(
             }
             Err(_) => return Ok(StopReason::Cancelled),
         }
-        if let Some(stop) =
-            emit_updates(&cx, &session_id, &turn.after_permission, &state.cancelled).await?
+        if let Some(stop) = emit_updates(
+            &cx,
+            &session_id,
+            &turn.after_permission,
+            &state.cancelled,
+            &state.mcp_bearer_token,
+        )
+        .await?
         {
             return Ok(stop);
         }
-    } else if let Some(stop) =
-        emit_updates(&cx, &session_id, &turn.updates, &state.cancelled).await?
+    } else if let Some(stop) = emit_updates(
+        &cx,
+        &session_id,
+        &turn.updates,
+        &state.cancelled,
+        &state.mcp_bearer_token,
+    )
+    .await?
     {
         return Ok(stop);
     }
@@ -129,6 +143,7 @@ async fn emit_updates(
     session_id: &SessionId,
     updates: &[UpdateScript],
     cancelled: &AtomicBool,
+    mcp_bearer_token: &Mutex<Option<String>>,
 ) -> Result<Option<StopReason>> {
     for update in updates {
         if cancelled.load(Ordering::SeqCst) {
@@ -137,6 +152,7 @@ async fn emit_updates(
         let delay_ms = match update {
             UpdateScript::AssistantText { delay_ms, .. }
             | UpdateScript::Thought { delay_ms, .. }
+            | UpdateScript::EchoMcpToken { delay_ms }
             | UpdateScript::TurnFinished { delay_ms, .. } => *delay_ms,
         };
         if delay_ms > 0 {
@@ -151,6 +167,10 @@ async fn emit_updates(
             }
             UpdateScript::Thought { text, .. } => {
                 notify_text_chunk(cx, session_id, text, false)?;
+            }
+            UpdateScript::EchoMcpToken { .. } => {
+                let token = mcp_bearer_token.lock().await.clone().unwrap_or_default();
+                notify_text_chunk(cx, session_id, &token, true)?;
             }
             UpdateScript::TurnFinished { stop_reason, .. } => {
                 return Ok(Some(parse_stop_reason(stop_reason)));

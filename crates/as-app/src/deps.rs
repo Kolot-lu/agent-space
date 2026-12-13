@@ -2,8 +2,8 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, Clock, EventLog, IdGen, MessageRepo, PermissionRepo, ProjectRepo,
-    TaskRepo, Workspace,
+    AgentConnector, AgentRepo, Clock, EventLog, IdGen, McpAccess, MessageRepo, PermissionRepo,
+    ProjectRepo, TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -24,6 +24,8 @@ pub struct Deps {
     pub event_log: Arc<dyn EventLog>,
     /// Provider connector for starting sessions.
     pub connector: Arc<dyn AgentConnector>,
+    /// Issues/revokes per-agent MCP credentials for new sessions.
+    pub mcp: Arc<dyn McpAccess>,
     /// Git worktree manager.
     pub workspace: Arc<dyn Workspace>,
     /// In-process application event bus.

@@ -16,6 +16,7 @@ testing = ["as-app/testing"]
 as-app = { path = "../as-app", version = "0.0.0" }
 as-domain = { path = "../as-domain", version = "0.0.0" }
 axum = { workspace = true }
+getrandom = { workspace = true }
 rmcp = { workspace = true, features = [
     "server",
     "macros",
@@ -34,7 +35,6 @@ http-body-util = "0.1"
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
 tower = { version = "0.5", features = ["util"] }
-uuid = { workspace = true }
 
 [[test]]
 name = "mcp_http"

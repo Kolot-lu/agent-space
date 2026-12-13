@@ -106,6 +106,15 @@ pub trait AgentConnector: Send + Sync {
 
     /// Checks whether a provider is installed, logged in and usable.
     async fn check(&self, provider: &ProviderId) -> ProviderHealth;
+
+    /// Whether `provider` accepts an MCP endpoint on session start.
+    ///
+    /// The project coordinator requires this; [`crate::services::CoordinatorService`] rejects
+    /// spawning one on a provider that answers `false`. Defaults to `false` (safe for unknown
+    /// providers); override from real capability data.
+    fn supports_mcp(&self, _provider: &ProviderId) -> bool {
+        false
+    }
 }
 
 /// A live agent session (methods take `&self`; the turn runs in the background).

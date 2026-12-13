@@ -2,10 +2,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use as_app::ports::PermissionPrompt;
+use as_app::ports::{McpToolset, PermissionPrompt};
 use as_app::testing::{
-    FakeConnector, FakeWorkspace, RecordingDeliverer, RecordingEventBus, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeConnector, FakeMcpAccess, FakeWorkspace, RecordingDeliverer, RecordingEventBus,
+    memory_deps_with_mcp, sample_model, write_bare_git_dir,
 };
 use as_app::{AgentService, AppResult, Deps, MailboxService, MessageDeliverer, ProjectService};
 use as_domain::{
@@ -19,6 +19,7 @@ use std::sync::Arc;
 struct Fixture {
     deps: Deps,
     connector: Arc<FakeConnector>,
+    mcp: Arc<FakeMcpAccess>,
     deliverer: Arc<RecordingDeliverer>,
     workspace_root: PathBuf,
 }
@@ -32,17 +33,20 @@ fn make_git_dir() -> tempfile::TempDir {
 fn fixture() -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
+    let mcp = Arc::new(FakeMcpAccess::new());
     let workspace_root = std::env::temp_dir().join("as-app-agent-service-wt");
     let workspace = Arc::new(FakeWorkspace::new(workspace_root.clone()));
-    let deps = memory_deps(
+    let deps = memory_deps_with_mcp(
         bus,
         Arc::clone(&connector) as Arc<dyn as_app::AgentConnector>,
         workspace as Arc<dyn as_app::Workspace>,
+        Arc::clone(&mcp) as Arc<dyn as_app::McpAccess>,
     );
     let deliverer = Arc::new(RecordingDeliverer::new());
     Fixture {
         deps,
         connector,
+        mcp,
         deliverer,
         workspace_root,
     }
@@ -98,6 +102,22 @@ async fn spawn_worker(
             AgentKind::Worker,
             sample_model(),
             mode,
+        )
+        .await
+        .unwrap();
+    (service, agent)
+}
+
+async fn spawn_coordinator(fx: &Fixture, project: as_domain::ProjectId) -> (AgentService, Agent) {
+    let service = agents(fx);
+    let agent = service
+        .spawn(
+            project,
+            AgentName::new("coordinator").unwrap(),
+            RoleName::new("coordinator").unwrap(),
+            AgentKind::Coordinator,
+            sample_model(),
+            PermissionMode::Manual,
         )
         .await
         .unwrap();
@@ -173,6 +193,61 @@ async fn stop_keeps_session_id() {
             ..
         }
     ));
+}
+
+#[tokio::test]
+async fn spawn_issues_mcp_credentials_by_kind() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (_service, worker) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let (_service, coordinator) = spawn_coordinator(&fx, project.id()).await;
+
+    let issued = fx.mcp.issued();
+    let worker_issue = issued
+        .iter()
+        .find(|c| c.agent == worker.id())
+        .expect("worker credential issued");
+    assert_eq!(worker_issue.toolset, McpToolset::Worker);
+    assert_eq!(worker_issue.project, project.id());
+
+    let coord_issue = issued
+        .iter()
+        .find(|c| c.agent == coordinator.id())
+        .expect("coordinator credential issued");
+    assert_eq!(coord_issue.toolset, McpToolset::Coordinator);
+}
+
+#[tokio::test]
+async fn stop_revokes_mcp_credentials() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service.stop(agent.id()).await.unwrap();
+    assert_eq!(fx.mcp.revoked(), vec![agent.id()]);
+}
+
+#[tokio::test]
+async fn restart_resumes_stopped_agent_with_fresh_mcp_credentials() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    assert!(agent.session_id().is_some());
+    service.stop(agent.id()).await.unwrap();
+
+    let restarted = service.restart(agent.id()).await.unwrap();
+    assert_eq!(restarted.status(), &AgentStatus::Idle);
+    assert!(restarted.session_id().is_some());
+
+    let issued_for_agent = fx
+        .mcp
+        .issued()
+        .into_iter()
+        .filter(|c| c.agent == agent.id())
+        .count();
+    assert_eq!(
+        issued_for_agent, 2,
+        "spawn and restart should each issue credentials"
+    );
 }
 
 async fn prompt_bash(fx: &Fixture, agent_id: AgentId) -> as_domain::PermissionRequestId {

@@ -33,8 +33,8 @@ fn make_git_dir() -> tempfile::TempDir {
 
 async fn serve(token: &str, bus: Arc<dyn EventBus>) -> String {
     let deps = test_deps(bus);
-    let agents = test_agent_service(deps.clone());
-    let app = UiServer::new(deps, agents, token.to_owned()).router();
+    let (agents, coordinator) = test_agent_service(deps.clone());
+    let app = UiServer::new(deps, agents, coordinator, token.to_owned()).router();
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
     tokio::spawn(async move {

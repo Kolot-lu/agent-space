@@ -122,7 +122,7 @@ pub(super) async fn session_command_loop(
                 match command {
                     SessionCommand::Prompt { text, reply } => {
                         if prompt_task.is_some() {
-                            let _ = reply.send(Err(AppError::Provider(
+                            let _ = reply.send(Err(AppError::Busy(
                                 "a prompt is already in flight".to_owned(),
                             )));
                             continue;

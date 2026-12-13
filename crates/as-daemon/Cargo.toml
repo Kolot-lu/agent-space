@@ -59,9 +59,5 @@ tokio = { workspace = true, features = [
 ] }
 tower = { version = "0.5", features = ["util"] }
 
-[[test]]
-name = "serve_fake"
-path = "tests/serve_fake.rs"
-
 [lints]
 workspace = true

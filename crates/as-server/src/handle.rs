@@ -1,7 +1,9 @@
 //! Dispatch authenticated UI commands onto application services.
 
 use crate::mapping;
-use as_app::{AgentService, AppError, AppResult, Deps, ProjectService, TaskService};
+use as_app::{
+    AgentService, AppError, AppResult, CoordinatorService, Deps, ProjectService, TaskService,
+};
 use as_domain::{Agent, AgentId, Answerer, ProjectName};
 use as_protocol::{Command, CommandOutput, NewAgent, Outcome};
 use std::future::Future;
@@ -13,15 +15,22 @@ pub(crate) struct Handler {
     projects: ProjectService,
     tasks: TaskService,
     agents: Arc<AgentService>,
+    coordinator: Arc<CoordinatorService>,
 }
 
 impl Handler {
-    /// Builds project/task services; reuses the process-wide [`AgentService`].
-    pub(crate) fn new(deps: Deps, agents: Arc<AgentService>) -> Self {
+    /// Builds project/task services; reuses the process-wide [`AgentService`] and
+    /// [`CoordinatorService`].
+    pub(crate) fn new(
+        deps: Deps,
+        agents: Arc<AgentService>,
+        coordinator: Arc<CoordinatorService>,
+    ) -> Self {
         Self {
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps),
             agents,
+            coordinator,
         }
     }
 
@@ -42,7 +51,9 @@ impl Handler {
                 self.answer_permission(request, option_id).await
             }
             Command::TailEvents { .. } => stub("TailEvents"),
-            Command::SendToCoordinator { .. } => stub("SendToCoordinator"),
+            Command::SendToCoordinator { project, text } => {
+                self.send_to_coordinator(project, text).await
+            }
             Command::ListMessages { .. } => stub("ListMessages"),
             Command::ListPendingPermissions { .. } => stub("ListPendingPermissions"),
             Command::Doctor => stub("Doctor"),
@@ -161,6 +172,16 @@ impl Handler {
 
     async fn stop_agent(&self, agent: as_protocol::AgentId) -> Outcome {
         self.agent_mutation(agent, |id| self.agents.stop(id)).await
+    }
+
+    async fn send_to_coordinator(&self, project: as_protocol::ProjectId, text: String) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self.coordinator.send(id, text).await {
+                Ok(()) => done(),
+                Err(err) => failure(err),
+            }
+        })
+        .await
     }
 
     async fn answer_permission(

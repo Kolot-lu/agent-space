@@ -30,6 +30,7 @@ pub struct FakeSession {
     id: SessionId,
     sink: Arc<dyn EventSink>,
     record: Mutex<FakeSessionRecord>,
+    fail_next_prompt: Mutex<bool>,
 }
 
 impl FakeSession {
@@ -37,6 +38,13 @@ impl FakeSession {
     #[must_use]
     pub fn record(&self) -> FakeSessionRecord {
         lock(&self.record).clone()
+    }
+
+    /// Makes the next [`AgentSession::prompt`] call fail with the same error
+    /// `as-providers::acp` returns when a turn is already running, to exercise callers' race
+    /// fallbacks (for example [`crate::CoordinatorService::send`]).
+    pub fn fail_next_prompt(&self) {
+        *lock(&self.fail_next_prompt) = true;
     }
 
     /// Emits [`as_domain::AgentEventKind::TurnFinished`] through the session sink.
@@ -65,6 +73,12 @@ impl AgentSession for FakeSession {
     }
 
     async fn prompt(&self, input: crate::ports::PromptInput) -> AppResult<()> {
+        let mut fail = lock(&self.fail_next_prompt);
+        if *fail {
+            *fail = false;
+            return Err(AppError::Busy("a prompt is already in flight".to_owned()));
+        }
+        drop(fail);
         lock(&self.record).prompts.push(input.text);
         Ok(())
     }
@@ -97,13 +111,21 @@ impl AgentSession for FakeSession {
 pub struct FakeConnector {
     next_session: AtomicU64,
     sessions: Mutex<HashMap<AgentId, Arc<FakeSession>>>,
+    /// Providers `supports_mcp` should deny (all others answer `true`); see [`Self::deny_mcp`].
+    no_mcp: Mutex<std::collections::HashSet<ProviderId>>,
 }
 
 impl FakeConnector {
-    /// Creates an empty connector.
+    /// Creates an empty connector; every provider supports MCP by default.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Makes `supports_mcp(provider)` answer `false` for this provider id (tests that need a
+    /// coordinator-ineligible provider).
+    pub fn deny_mcp(&self, provider: ProviderId) {
+        lock(&self.no_mcp).insert(provider);
     }
 
     /// Live fake session for `agent`, if `start` was called for it.
@@ -127,6 +149,7 @@ impl AgentConnector for FakeConnector {
             id,
             sink,
             record: Mutex::new(FakeSessionRecord::default()),
+            fail_next_prompt: Mutex::new(false),
         });
         lock(&self.sessions).insert(spec.agent_id, Arc::clone(&session));
         Ok(session as Arc<dyn AgentSession>)
@@ -141,6 +164,10 @@ impl AgentConnector for FakeConnector {
             problems: Vec::new(),
             fix_hint: None,
         }
+    }
+
+    fn supports_mcp(&self, provider: &ProviderId) -> bool {
+        !lock(&self.no_mcp).contains(provider)
     }
 }
 

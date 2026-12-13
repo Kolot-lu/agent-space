@@ -4,6 +4,7 @@ mod agent;
 mod delivery;
 mod deps;
 mod event_log;
+mod mcp_access;
 mod repos;
 mod stubs;
 pub mod suites;
@@ -12,8 +13,9 @@ mod util;
 
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
 pub use delivery::RecordingDeliverer;
-pub use deps::{memory_deps, sample_model, write_bare_git_dir};
+pub use deps::{memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_dir};
 pub use event_log::InMemoryEventLog;
+pub use mcp_access::{FakeMcpAccess, IssuedCredential};
 pub use repos::{
     InMemoryAgentRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
     InMemoryTaskRepo,

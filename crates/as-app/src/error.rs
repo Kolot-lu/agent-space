@@ -33,6 +33,12 @@ pub enum AppError {
     /// Process or workspace runtime failure.
     #[error("runtime error: {0}")]
     Runtime(String),
+    /// Input or configuration failed a validation rule outside the domain model.
+    #[error("{0}")]
+    Validation(String),
+    /// The agent is already running a turn; retry later or queue the message.
+    #[error("{0}")]
+    Busy(String),
 }
 
 /// Result alias for application ports and services.
