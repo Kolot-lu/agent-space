@@ -19,14 +19,17 @@ Recorded 2026-12-12 against `claude-agent-acp` 0.117.1 + Claude Code (subscripti
 
 ## Sanitization rules
 
-Before these files entered the git tree:
+Apply `tests/common/sanitize.rs` (via `cargo test -p as-providers --test sanitize_fixtures rewrite_fixtures -- --ignored`) before committing new recordings:
 
-- Absolute home/project paths → `/home/user/...`
+- Absolute home/project paths → `/home/user/...` (toy cwd → `/home/user/repo`)
 - Encoded project path segments (`-Users-…`) → `-home-user-…`
 - Emails → `user@example.com`; org/account labels → `Example Org` / `Claude Plan`
 - MCP bearer tokens → `Bearer REDACTED`
 - Messaging socket paths under `/tmp/cc-socks/` → `…/REDACTED`
 - Bare OS usernames in tool output → `fixture`
 - Session-id sidecar files rewritten to stable placeholder UUIDs
+- `availableCommands` / stream `commands` / `slash_commands` / `skills` → short generic allowlisted list (`review`, `init`, `test`)
+- Extra agent presets in `configOptions` (`id=agent`) → `Default` only
+- Host plugin MCP inventories cleared; HTTP MCP server names allowlisted to `agent-space`
 
 Do not re-copy raw session recordings without running the same scrub. CI must never call the live Claude CLI; replay tests only read these files.

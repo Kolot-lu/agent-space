@@ -1,4 +1,7 @@
 //! Shared helpers for as-providers integration tests.
+#![allow(dead_code)] // not every integration binary uses every helper
+
+pub(crate) mod sanitize;
 
 use as_app::ProviderHealth;
 use as_providers::LIVE_PROVIDER_CHECK_ENV;
