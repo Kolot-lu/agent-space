@@ -22,7 +22,9 @@ pub(crate) use flow_finish::{
 };
 pub(crate) use lists::{agent_named, list_agents, list_pending_permissions, list_tasks};
 pub(crate) use mcp::{call_tool, call_tool_ok, field_after, tool_text};
-pub(crate) use script::{ack_marker_updates, write_flow_script, write_script};
+pub(crate) use script::{
+    ack_marker_updates, write_coordinator_mcp_script, write_flow_script, write_script,
+};
 pub(crate) use server::{
     RelayServer, compose_options, compose_options_with_script, connect_relay, create_project,
     fake_binary, hello_and_welcome, make_git_dir, relay_agent, start_relay_server,

@@ -21,6 +21,36 @@ pub(crate) fn ack_marker_updates(marker: &str) -> serde_json::Value {
     ])
 }
 
+/// Echoes the session MCP bearer token as assistant text, then ends the turn.
+pub(crate) fn echo_mcp_token_updates() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "echo_mcp_token"},
+        {"type": "turn_finished", "stop_reason": "end_turn"},
+    ])
+}
+
+/// Script for `SendToCoordinator`: bootstrap + worker token probe + mailbox marker.
+pub(crate) fn write_coordinator_mcp_script(path: &Path, user_marker: &str) {
+    let script = serde_json::json!({
+        "session_id": "fake-default",
+        "turns": [
+            {
+                "on_prompt_contains": "You coordinate coding agents",
+                "updates": echo_mcp_token_updates(),
+            },
+            {
+                "on_prompt_contains": "echo-mcp-token",
+                "updates": echo_mcp_token_updates(),
+            },
+            {
+                "on_prompt_contains": user_marker,
+                "updates": ack_marker_updates(user_marker),
+            },
+        ],
+    });
+    write_script(path, &script);
+}
+
 /// Script for the composed-daemon coordinator loop scenario.
 pub(crate) fn write_flow_script(path: &Path) {
     let script = serde_json::json!({
@@ -42,10 +72,7 @@ pub(crate) fn write_flow_script(path: &Path) {
             },
             {
                 "on_prompt_contains": "echo-mcp-token",
-                "updates": [
-                    {"type": "echo_mcp_token"},
-                    {"type": "turn_finished", "stop_reason": "end_turn"},
-                ],
+                "updates": echo_mcp_token_updates(),
             },
             {
                 "on_prompt_contains": BUSY_PROMPT,

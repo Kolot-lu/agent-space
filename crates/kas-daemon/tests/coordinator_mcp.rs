@@ -7,43 +7,11 @@ mod common;
 
 use axum::http::StatusCode;
 use kas_protocol::{
-    AgentKind, AgentStatus, Command, CommandOutput, Outcome, RequestId, ServerMessage,
+    AgentEventKind, AgentId, AgentKind, AgentStatus, Command, CommandOutput, Event, Outcome,
+    RequestId, ServerMessage,
 };
 use kas_server::testing::{expect_agent_response, recv_server, send_request};
 use std::collections::VecDeque;
-
-/// Writes a three-turn fake-agent script for the `SendToCoordinator` test: the first turn
-/// matches the coordinator bootstrap prompt (a line from `prompts::COORDINATOR`), echoes back
-/// the bearer token it received in `session/new` (see `UpdateScript::EchoMcpToken`), then
-/// finishes; the second matches a dedicated probe prompt and echoes its own bearer token the
-/// same way (used to fetch a freshly-spawned worker's token); the third matches the mailbox
-/// digest once it carries `user_marker` and echoes it back as assistant text.
-fn write_coordinator_script(path: &std::path::Path, user_marker: &str) {
-    let script = serde_json::json!({
-        "session_id": "fake-default",
-        "turns": [
-            {
-                "on_prompt_contains": "You coordinate coding agents",
-                "updates": [
-                    {"type": "echo_mcp_token"},
-                    {"type": "turn_finished", "stop_reason": "end_turn", "delay_ms": 50},
-                ],
-            },
-            {
-                "on_prompt_contains": "echo-mcp-token",
-                "updates": [
-                    {"type": "echo_mcp_token"},
-                    {"type": "turn_finished", "stop_reason": "end_turn"},
-                ],
-            },
-            {
-                "on_prompt_contains": user_marker,
-                "updates": common::ack_marker_updates(user_marker),
-            },
-        ],
-    });
-    common::write_script(path, &script);
-}
 
 /// Lists agents and returns the project's coordinator.
 async fn find_coordinator(
@@ -83,6 +51,31 @@ async fn find_coordinator(
     }
 }
 
+/// True when `frames` already recorded the coordinator's bootstrap turn (it may have
+/// finished before `ListAgents` runs; that is not a daemon bug).
+fn saw_bootstrap_turn(frames: &VecDeque<ServerMessage>, coordinator: &AgentId) -> bool {
+    frames.iter().any(|message| match message {
+        ServerMessage::Event {
+            event: Event::AgentSaved { agent },
+        } if agent.id == *coordinator
+            && matches!(agent.status, AgentStatus::Starting | AgentStatus::Running) =>
+        {
+            true
+        }
+        ServerMessage::Event {
+            event: Event::AgentEventAppended { event },
+        } if event.agent_id == *coordinator
+            && matches!(
+                event.kind,
+                AgentEventKind::Started | AgentEventKind::TurnFinished { .. }
+            ) =>
+        {
+            true
+        }
+        _ => false,
+    })
+}
+
 /// `SendToCoordinator` over `/ui` starts the project coordinator through the
 /// real composed daemon (real `AcpConnector` + scripted `fake-acp-agent`). Its fake session gets
 /// the bootstrap prompt, then the user's text (via the mailbox once the bootstrap turn ends,
@@ -98,7 +91,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     let user_marker = "user-text-marker-32";
     let data = tempfile::tempdir().expect("data dir");
     let script_path = data.path().join("coordinator-script.json");
-    write_coordinator_script(&script_path, user_marker);
+    common::write_coordinator_mcp_script(&script_path, user_marker);
 
     let (relay, mut ws) =
         common::connect_relay(data.path().to_path_buf(), token, script_path).await;
@@ -120,10 +113,18 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     .await;
 
     let coordinator = find_coordinator(&mut ws, &project_id, RequestId(3)).await;
-    assert_eq!(
-        coordinator.status,
-        AgentStatus::Running,
-        "coordinator should be mid-bootstrap-turn right after SendToCoordinator"
+    assert!(
+        !coord_token.is_empty(),
+        "bootstrap prompt must have been received: fake agent echoes the session MCP token"
+    );
+    assert!(
+        matches!(coordinator.status, AgentStatus::Running | AgentStatus::Idle),
+        "coordinator should exist after SendToCoordinator; bootstrap may already be Idle: {:?}",
+        coordinator.status
+    );
+    assert!(
+        saw_bootstrap_turn(&backlog, &coordinator.id),
+        "SendToCoordinator must have started a bootstrap turn (AgentSaved or timeline event)"
     );
 
     send_request(
@@ -175,7 +176,6 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         "a worker token must be refused the coordinator-only tool: {refused}"
     );
 
-    // The bootstrap turn finishes shortly after SendToCoordinator; the mailbox then delivers
-    // the queued user text as the coordinator's next prompt, and the fake agent echoes it back.
+    // Mailbox delivers the queued user text as the next prompt after bootstrap ends.
     common::assert_marker_delivered(&mut ws, &coordinator, user_marker, &mut backlog).await;
 }
