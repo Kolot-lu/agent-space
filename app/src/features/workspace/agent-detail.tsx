@@ -1,6 +1,11 @@
 import { Text, View, signal } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Agent } from "../../generated";
+import type { Agent, PermissionRequest } from "../../generated";
+import {
+  PermissionBar,
+  pendingForAgent,
+  type AnswerPermissionFn,
+} from "../permissions";
 import { Badge, Button, EmptyState, TextInput } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { agentActionFlags } from "./agent-actions";
@@ -11,10 +16,14 @@ export type AgentDetailProps = {
   readonly client?: DaemonClient;
   readonly busy?: boolean;
   readonly error?: string | null;
+  readonly pending?: readonly PermissionRequest[];
+  readonly answeringId?: string | null;
+  readonly answerError?: string | null;
   readonly onPause?: (agent: Agent) => void | Promise<void>;
   readonly onResume?: (agent: Agent) => void | Promise<void>;
   readonly onStop?: (agent: Agent) => void | Promise<void>;
   readonly onSend?: (agent: Agent, text: string) => void | Promise<void>;
+  readonly onAnswerPermission?: AnswerPermissionFn;
   readonly onTurnFinished?: () => void;
 };
 
@@ -169,39 +178,76 @@ export function AgentDetail(props: AgentDetailProps) {
               </Text>
             </If>
 
-            <View class="flex-row items-center gap-2 px-5 py-3 border-t border-border flex-none">
-              <TextInput
-                testID="workspace-send-input"
-                value={draft()}
-                onChange={(value) => draft.set(value)}
-                onSubmit={() => void submitSend(agentSig())}
-                placeholder="Message the agent"
-                accessibilityLabel="Message the agent"
-                returnKeyType="send"
-                disabled={
-                  !agentActionFlags(agentSig().status).canSend ||
-                  props.busy === true
-                }
-                class="flex-1 min-w-0"
+            <View class="px-5 py-3 border-t border-border flex-none gap-2">
+              <AgentPermissionSlot
+                agent={agentSig()}
+                pending={props.pending ?? []}
+                answeringId={props.answeringId}
+                answerError={props.answerError}
+                onAnswer={props.onAnswerPermission}
               />
-              <Button
-                label="Send"
-                variant="primary"
-                testID="workspace-send"
-                disabled={
-                  !agentActionFlags(agentSig().status).canSend ||
-                  props.busy === true
-                }
-                busy={
-                  props.busy === true &&
-                  agentActionFlags(agentSig().status).canSend
-                }
-                onPress={() => void submitSend(agentSig())}
-              />
+              <View class="flex-row items-center gap-2">
+                <TextInput
+                  testID="workspace-send-input"
+                  value={draft()}
+                  onChange={(value) => draft.set(value)}
+                  onSubmit={() => void submitSend(agentSig())}
+                  placeholder="Message the agent"
+                  accessibilityLabel="Message the agent"
+                  returnKeyType="send"
+                  disabled={
+                    !agentActionFlags(agentSig().status).canSend ||
+                    props.busy === true
+                  }
+                  class="flex-1 min-w-0"
+                />
+                <Button
+                  label="Send"
+                  variant="primary"
+                  testID="workspace-send"
+                  disabled={
+                    !agentActionFlags(agentSig().status).canSend ||
+                    props.busy === true
+                  }
+                  busy={
+                    props.busy === true &&
+                    agentActionFlags(agentSig().status).canSend
+                  }
+                  onPress={() => void submitSend(agentSig())}
+                />
+              </View>
             </View>
           </View>
         )}
       </If>
     </View>
+  );
+}
+
+function AgentPermissionSlot(props: {
+  readonly agent: Agent;
+  readonly pending: readonly PermissionRequest[];
+  readonly answeringId?: string | null;
+  readonly answerError?: string | null;
+  readonly onAnswer?: AnswerPermissionFn;
+}) {
+  const forAgent = () => pendingForAgent(props.pending, props.agent.id);
+  const first = () => forAgent()[0];
+  return (
+    <If when={first()}>
+      {(request) => (
+        <PermissionBar
+          request={request()}
+          agentName={props.agent.name}
+          position={1}
+          total={forAgent().length}
+          answering={props.answeringId === request().id}
+          error={
+            props.answeringId === request().id ? props.answerError : null
+          }
+          onAnswer={(optionId) => props.onAnswer?.(request(), optionId)}
+        />
+      )}
+    </If>
   );
 }

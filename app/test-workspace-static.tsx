@@ -1,12 +1,13 @@
 import { View, mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
-import type { Agent, AgentId } from "./src/generated";
+import type { Agent } from "./src/generated";
 import {
   AgentDetail,
   AgentsSidebar,
   SAMPLE_AGENTS,
   SAMPLE_WORKSPACE_PROJECT,
   sortAgents,
+  type WorkspaceSelection,
 } from "./src/features/workspace";
 
 /**
@@ -14,18 +15,25 @@ import {
  */
 function Harness() {
   const ordered = sortAgents(SAMPLE_AGENTS);
-  const selectedId = signal<AgentId | null>(ordered[0]?.id ?? null);
+  const selection = signal<WorkspaceSelection>({
+    type: "agent",
+    id: ordered[0]!.id,
+  });
   const selected = (): Agent | null => {
-    const id = selectedId();
-    return ordered.find((a) => a.id === id) ?? null;
+    const sel = selection();
+    if (sel.type !== "agent") {
+      return null;
+    }
+    return ordered.find((a) => a.id === sel.id) ?? null;
   };
   return (
     <View class="flex-1 flex-row">
       <AgentsSidebar
         projectName={SAMPLE_WORKSPACE_PROJECT.name}
         agents={ordered}
-        selectedId={selectedId()}
-        onSelect={(agent) => selectedId.set(agent.id)}
+        selection={selection()}
+        onSelectFeed={() => selection.set({ type: "feed" })}
+        onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
       />
       <AgentDetail agent={selected()} />
     </View>

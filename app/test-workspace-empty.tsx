@@ -8,7 +8,7 @@ mount(() => (
     <AgentsSidebar
       projectName={SAMPLE_WORKSPACE_PROJECT.name}
       agents={[]}
-      selectedId={null}
+      selection={{ type: "feed" }}
     />
   </Window>
 ));

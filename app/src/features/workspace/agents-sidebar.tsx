@@ -4,21 +4,31 @@ import { AgentNavItem, Button, EmptyState } from "../../ui";
 import { mapAgentStatus } from "./agent-status";
 import { sortAgents } from "./sort-agents";
 
+export type WorkspaceSelection =
+  | { readonly type: "feed" }
+  | { readonly type: "agent"; readonly id: AgentId };
+
 export type AgentsSidebarProps = {
   readonly projectName: string;
   readonly agents: readonly Agent[] | null;
-  readonly selectedId: AgentId | null;
+  readonly selection: WorkspaceSelection;
   /** Accessor for unread counts; call inside each row for live updates. */
   readonly unreadByAgent?: () => Map<AgentId, number>;
+  /** Pending permission count for the Feed / Permissions badge. */
+  readonly pendingCount?: number;
   readonly loading?: boolean;
   readonly onBack?: () => void;
+  readonly onSelectFeed?: () => void;
   readonly onSelect?: (agent: Agent) => void;
 };
 
 /**
- * Project header + Agents group: coordinator pinned, workers by name.
+ * Project header, Feed entry, then Agents group (coordinator pinned by sort).
  */
 export function AgentsSidebar(props: AgentsSidebarProps) {
+  const feedSelected = () => props.selection.type === "feed";
+  const pending = () => props.pendingCount ?? 0;
+
   return (
     <View
       testID="workspace-sidebar"
@@ -38,6 +48,25 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
         >
           {props.projectName}
         </Text>
+      </View>
+
+      <View class="px-1.5 pt-2 flex-none">
+        <Button
+          label={pending() > 0 ? `Feed · ${pending()}` : "Feed"}
+          size="sm"
+          variant={feedSelected() ? "default" : "ghost"}
+          testID="workspace-nav-feed"
+          accessibilityLabel={
+            pending() > 0
+              ? `Feed, ${pending()} pending permissions`
+              : "Feed"
+          }
+          class={[
+            "w-full justify-start",
+            feedSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectFeed}
+        />
       </View>
 
       <Text class="px-3 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3 flex-none">
@@ -63,7 +92,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
         <EmptyState
           testID="workspace-agents-empty"
           title="No agents yet"
-          description="Spawn a coordinator or worker to get started."
+          description="Send a message in Feed to start the coordinator."
           class="py-6"
         />
       </If>
@@ -84,7 +113,8 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                 dotClass={mapAgentStatus(agent().status).dotClass}
                 unreadCount={props.unreadByAgent?.()?.get(agent().id) ?? 0}
                 selected={
-                  props.selectedId != null && props.selectedId === agent().id
+                  props.selection.type === "agent" &&
+                  props.selection.id === agent().id
                 }
                 onPress={() => props.onSelect?.(agent())}
               />

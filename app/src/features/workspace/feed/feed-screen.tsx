@@ -1,0 +1,144 @@
+import { Text, View, signal } from "nsh";
+import type { DaemonClient } from "../../../api";
+import type { Agent, PermissionRequest, Project } from "../../../generated";
+import {
+  NeedsYouInbox,
+  type AnswerPermissionFn,
+} from "../../permissions";
+import { Button, EmptyState, TextInput } from "../../../ui";
+import { ActivityStream } from "../activity-stream";
+
+export type FeedScreenProps = {
+  readonly project: Project;
+  readonly client: DaemonClient;
+  /** Coordinator agent when it exists; null until the first message starts it. */
+  readonly coordinator: Agent | null;
+  readonly agents: readonly Agent[];
+  readonly pending: readonly PermissionRequest[];
+  readonly answeringId?: string | null;
+  readonly answerError?: string | null;
+  readonly sending?: boolean;
+  readonly sendError?: string | null;
+  readonly onSend: (text: string) => void | Promise<void>;
+  readonly onAnswer?: AnswerPermissionFn;
+  readonly onSelectAgent?: (agentId: string) => void;
+};
+
+/**
+ * Project Feed: coordinator activity stream + composer + Needs you panel.
+ */
+export function FeedScreen(props: FeedScreenProps) {
+  const draft = signal("");
+  const optimistic = signal(false);
+  const localError = signal<string | null>(null);
+
+  async function submit(): Promise<void> {
+    const text = draft().trim();
+    if (text === "") {
+      localError.set("Enter a message to send.");
+      return;
+    }
+    localError.set(null);
+    optimistic.set(true);
+    try {
+      await props.onSend(text);
+      draft.set("");
+    } catch (err) {
+      localError.set(err instanceof Error ? err.message : String(err));
+    } finally {
+      optimistic.set(false);
+    }
+  }
+
+  const errorText = () => localError() ?? props.sendError ?? null;
+  const isSending = () => optimistic() || props.sending === true;
+
+  return (
+    <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
+      <View class="flex-1 min-w-0 min-h-0 flex flex-col">
+        <View class="px-5 py-3 border-b border-border flex-none">
+          <Text
+            testID="feed-title"
+            class="text-[15px] leading-[20px] font-semibold text-foreground"
+          >
+            Feed
+          </Text>
+          <Text class="text-[12px] leading-[16px] text-muted-foreground">
+            Coordinator
+          </Text>
+        </View>
+
+        <If
+          when={props.coordinator}
+          else={
+            <EmptyState
+              testID="feed-empty"
+              title="Send a message to start the coordinator"
+              description="The Feed works with zero agents. The first message starts the coordinator."
+            />
+          }
+        >
+          {(coord) => (
+            <View class="flex-1 min-h-0">
+              <ActivityStream agentId={coord().id} client={props.client} />
+            </View>
+          )}
+        </If>
+
+        <If when={isSending()}>
+          <Text
+            testID="feed-sending"
+            class="px-5 pb-2 text-[12px] font-mono text-muted-foreground flex-none"
+          >
+            sending…
+          </Text>
+        </If>
+
+        <If when={errorText() != null && errorText() !== ""}>
+          <Text
+            testID="feed-send-error"
+            class="px-5 pb-2 text-[13px] text-destructive flex-none"
+          >
+            {errorText()}
+          </Text>
+        </If>
+
+        <View class="flex-row items-center gap-2 px-5 py-3 border-t border-border flex-none">
+          <TextInput
+            testID="feed-composer"
+            value={draft()}
+            onChange={(value) => draft.set(value)}
+            onSubmit={() => void submit()}
+            placeholder="Tell the coordinator what to change…"
+            accessibilityLabel="Message the coordinator"
+            returnKeyType="send"
+            disabled={isSending()}
+            class="flex-1 min-w-0"
+          />
+          <Button
+            label="Send"
+            variant="primary"
+            testID="feed-send"
+            disabled={isSending()}
+            busy={isSending()}
+            onPress={() => void submit()}
+          />
+        </View>
+      </View>
+
+      <View
+        testID="feed-needs-you"
+        class="w-[300px] flex-none self-stretch border-l border-border bg-surface px-4 py-4"
+      >
+        <NeedsYouInbox
+          requests={props.pending}
+          agents={props.agents}
+          answeringId={props.answeringId}
+          answerError={props.answerError}
+          onAnswer={props.onAnswer}
+          onSelectAgent={props.onSelectAgent}
+        />
+      </View>
+    </View>
+  );
+}

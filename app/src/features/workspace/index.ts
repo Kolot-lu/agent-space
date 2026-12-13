@@ -1,7 +1,12 @@
 export { WorkspaceScreen, type WorkspaceScreenProps } from "./workspace-screen";
-export { AgentsSidebar, type AgentsSidebarProps } from "./agents-sidebar";
+export {
+  AgentsSidebar,
+  type AgentsSidebarProps,
+  type WorkspaceSelection,
+} from "./agents-sidebar";
 export { AgentDetail, type AgentDetailProps } from "./agent-detail";
 export { ActivityStream, type ActivityStreamProps } from "./activity-stream";
+export { FeedScreen, type FeedScreenProps } from "./feed";
 export {
   ActivityRow,
   activityRowText,

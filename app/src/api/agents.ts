@@ -3,6 +3,8 @@ import type {
   AgentEvent,
   AgentId,
   Message,
+  PermissionRequest,
+  PermissionRequestId,
   ProjectId,
 } from "../generated";
 import type { DaemonClient } from "./client";
@@ -72,16 +74,7 @@ export async function sendInput(
   agent: AgentId,
   text: string,
 ): Promise<void> {
-  const outcome = await client.request({ type: "send_input", agent, text });
-  if (outcome.status === "failure") {
-    throw DaemonError.fromApiError(outcome.error);
-  }
-  if (outcome.output.type !== "done") {
-    throw new DaemonError(
-      "internal",
-      `unexpected send_input outcome: ${outcome.output.type}`,
-    );
-  }
+  expectDone(await client.request({ type: "send_input", agent, text }), "send_input");
 }
 
 /**
@@ -137,7 +130,63 @@ export async function listMessages(
 }
 
 /**
- * True when the daemon still stubs the command (T-26c not wired).
+ * Sends text to the project's coordinator (`send_to_coordinator`).
+ * The daemon may start the coordinator on the first message.
+ */
+export async function sendToCoordinator(
+  client: DaemonClient,
+  project: ProjectId,
+  text: string,
+): Promise<void> {
+  expectDone(
+    await client.request({ type: "send_to_coordinator", project, text }),
+    "send_to_coordinator",
+  );
+}
+
+/**
+ * Lists pending permission requests for a project (`list_pending_permissions`).
+ */
+export async function listPendingPermissions(
+  client: DaemonClient,
+  project: ProjectId,
+): Promise<PermissionRequest[]> {
+  const outcome = await client.request({
+    type: "list_pending_permissions",
+    project,
+  });
+  if (outcome.status === "failure") {
+    throw DaemonError.fromApiError(outcome.error);
+  }
+  if (outcome.output.type !== "permissions") {
+    throw new DaemonError(
+      "internal",
+      `unexpected list_pending_permissions outcome: ${outcome.output.type}`,
+    );
+  }
+  return outcome.output.requests;
+}
+
+/**
+ * Answers a permission request with an option id (`answer_permission`).
+ */
+export async function answerPermission(
+  client: DaemonClient,
+  request: PermissionRequestId,
+  optionId: string,
+): Promise<void> {
+  expectDone(
+    await client.request({
+      type: "answer_permission",
+      request,
+      option_id: optionId,
+    }),
+    "answer_permission",
+  );
+}
+
+/**
+ * True when the daemon still stubs the command.
  */
 export function isNotImplementedError(err: unknown): boolean {
   if (!(err instanceof DaemonError)) {
@@ -164,4 +213,19 @@ function expectAgent(
     );
   }
   return outcome.output.agent;
+}
+
+function expectDone(
+  outcome: Awaited<ReturnType<DaemonClient["request"]>>,
+  command: string,
+): void {
+  if (outcome.status === "failure") {
+    throw DaemonError.fromApiError(outcome.error);
+  }
+  if (outcome.output.type !== "done") {
+    throw new DaemonError(
+      "internal",
+      `unexpected ${command} outcome: ${outcome.output.type}`,
+    );
+  }
 }

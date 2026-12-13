@@ -9,6 +9,7 @@ test("sidebar pins coordinator first and shows status labels", async () => {
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("shop-api");
   expect(texts).toContain("AGENTS");
+  expect(texts).toContain("Feed");
   expect(texts).toContain("coordinator");
   expect(texts).toContain("backend");
   expect(texts).toContain("frontend");
@@ -63,6 +64,8 @@ test("send calls SendInput with the typed text", async () => {
     width: 1100,
     height: 720,
   });
+  await app.waitFor("id:workspace-nav-feed");
+  await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await app.waitFor("id:workspace-send-input");
   await app.type("id:workspace-send-input", "hello workers");
   await app.press("id:workspace-send");
@@ -71,7 +74,7 @@ test("send calls SendInput with the typed text", async () => {
   );
   const sendLog = app.texts().map((t) => String(t)).find((t) => t.includes("|hello workers"));
   expect(sendLog).toBeTruthy();
-  expect(sendLog).toContain("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|hello workers");
+  expect(sendLog).toContain("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|hello workers");
 });
 
 test("live agent_saved event updates the sidebar row", async () => {
@@ -185,4 +188,99 @@ test("sidebar with 30 agents uses Scroll and lists the last worker", async () =>
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("coordinator");
   expect(texts).toContain("worker-30");
+});
+
+test("Feed with no coordinator shows empty state and sends SendToCoordinator", async () => {
+  const app = await open("./test-feed.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:feed-empty");
+  expect(app.texts().map((t) => String(t))).toContain(
+    "Send a message to start the coordinator",
+  );
+  await app.type("id:feed-composer", "start please");
+  await app.press("id:feed-send");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => t.includes("|start please")),
+  );
+  const log = app.texts().map((t) => String(t)).find((t) => t.includes("|start please"));
+  expect(log).toContain("11111111-1111-4111-8111-111111111111|start please");
+});
+
+test("Feed with coordinator shows its activity stream", async () => {
+  const app = await open("./test-feed.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:feed-harness-load-coord");
+  await app.press("id:feed-harness-load-coord");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).includes("coord-stream-hello"),
+  );
+  expect(app.texts().map((t) => String(t))).toContain("coord-stream-hello");
+});
+
+test("permissions inbox lists pending, answers with option_id, removes on saved", async () => {
+  const app = await open("./test-permissions.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
+  await app.waitFor("id:needs-you-list");
+  expect(
+    app.texts().map((t) => String(t)).some((t) => /needs you · 2/i.test(t)),
+  ).toBe(true);
+  expect(app.texts().map((t) => String(t)).some((t) => t.includes("rm -rf dist"))).toBe(
+    true,
+  );
+  await app.press("id:needs-you-item-perm-1 >> id:permission-option-opt-once");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => t.includes("perm-1|opt-once")),
+  );
+  expect(
+    app.texts().map((t) => String(t)).find((t) => t.includes("perm-1|opt-once")),
+  ).toBeTruthy();
+  await app.press("id:perm-push-answered");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => /needs you · 1/i.test(t)),
+  );
+  await app.press("id:perm-push-live");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => t.includes("curl example.com")),
+  );
+  await app.press("id:perm-push-dup");
+  await app.waitUntil(() => true);
+  const titles = app.texts().map((t) => String(t)).filter((t) => t.includes("rm -rf dist"));
+  expect(titles.length).toBeLessThanOrEqual(2);
+});
+
+test("PermissionBar shows 1 of N for agent with several requests", async () => {
+  const app = await open("./test-permissions.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
+  await app.waitFor("id:needs-you-list");
+  await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await app.waitFor("id:permission-bar-position");
+  expect(app.texts().map((t) => String(t))).toContain("1 of 2");
+});
+
+test("not-implemented ListPendingPermissions falls back to live events", async () => {
+  const app = await open("./test-permissions-fallback.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  await app.waitFor("id:needs-you-empty");
+  await app.press("id:perm-fallback-push");
+  await app.waitUntil(() =>
+    app.texts().map((t) => String(t)).some((t) => t.includes("git push")),
+  );
+  expect(
+    app.texts().map((t) => String(t)).some((t) => /needs you · 1/i.test(t)),
+  ).toBe(true);
 });

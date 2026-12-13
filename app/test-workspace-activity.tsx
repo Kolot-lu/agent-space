@@ -118,6 +118,20 @@ function Harness() {
       });
       return;
     }
+    if (command.type === "list_pending_permissions") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "failure",
+          error: {
+            code: "provider_unavailable",
+            message: "ListPendingPermissions is not wired yet",
+          },
+        },
+      });
+      return;
+    }
     if (command.type === "tail_events") {
       const delay = historyDelayMs();
       const events = history()

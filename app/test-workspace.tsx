@@ -18,12 +18,14 @@ import { Button } from "./src/ui";
 
 /**
  * Headless workspace harness: FakeWebSocket daemon + live event / send logging.
- * TailEvents / ListMessages stay stubbed (quiet unavailable note).
+ * TailEvents / ListMessages / ListPendingPermissions stay stubbed by default.
  */
 function Harness() {
   const socket = new FakeWebSocket({ autoOpen: true });
   const agents = signal<Agent[]>([...SAMPLE_AGENTS]);
   const lastSend = signal("");
+  const lastCoordinator = signal("");
+  const lastAnswer = signal("");
   const ready = signal(false);
 
   const client = createDaemonClient({
@@ -64,7 +66,7 @@ function Harness() {
         id,
         outcome: {
           status: "success",
-          output: { type: "agents", agents: [...SAMPLE_AGENTS] },
+          output: { type: "agents", agents: agents() },
         },
       });
       return;
@@ -94,6 +96,38 @@ function Harness() {
             message: "ListMessages is not wired yet",
           },
         },
+      });
+      return;
+    }
+    if (command.type === "list_pending_permissions") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "failure",
+          error: {
+            code: "provider_unavailable",
+            message: "ListPendingPermissions is not wired yet",
+          },
+        },
+      });
+      return;
+    }
+    if (command.type === "send_to_coordinator") {
+      lastCoordinator.set(`${command.project}|${command.text}`);
+      reply({
+        type: "response",
+        id,
+        outcome: { status: "success", output: { type: "done" } },
+      });
+      return;
+    }
+    if (command.type === "answer_permission") {
+      lastAnswer.set(`${command.request}|${command.option_id}`);
+      reply({
+        type: "response",
+        id,
+        outcome: { status: "success", output: { type: "done" } },
       });
       return;
     }
@@ -162,7 +196,7 @@ function Harness() {
 
   return (
     <View class="flex-1">
-      <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border flex-none">
+      <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border flex-none flex-wrap">
         <Button
           label="Push frontend running"
           size="sm"
@@ -171,6 +205,12 @@ function Harness() {
         />
         <Text testID="workspace-last-send" class="text-[12px] text-muted-foreground">
           {lastSend() || "(no send)"}
+        </Text>
+        <Text testID="workspace-last-coord" class="text-[12px] text-muted-foreground">
+          {lastCoordinator() || "(no coord)"}
+        </Text>
+        <Text testID="workspace-last-answer" class="text-[12px] text-muted-foreground">
+          {lastAnswer() || "(no answer)"}
         </Text>
       </View>
       <If when={ready()}>

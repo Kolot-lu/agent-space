@@ -1,20 +1,34 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
 import {
+  answerPermission,
   isNotImplementedError,
   listAgents,
   listMessages,
+  listPendingPermissions,
   pauseAgent,
   resumeAgent,
   sendInput,
+  sendToCoordinator,
   stopAgent,
   type DaemonClient,
 } from "../../api";
 import { DaemonError } from "../../api/errors";
-import type { Agent, AgentId, Event, Project } from "../../generated";
+import type {
+  Agent,
+  AgentId,
+  PermissionRequest,
+  Project,
+} from "../../generated";
+import { createPendingPermissionsStore } from "../permissions";
 import { AgentDetail } from "./agent-detail";
-import { AgentsSidebar } from "./agents-sidebar";
+import {
+  AgentsSidebar,
+  type WorkspaceSelection,
+} from "./agents-sidebar";
+import { FeedScreen } from "./feed";
 import { sortAgents } from "./sort-agents";
 import { unreadCountsByAgent } from "./unread";
+import { applyWorkspaceEvent, upsertAgent } from "./workspace-events";
 
 export type WorkspaceScreenProps = {
   readonly project: Project;
@@ -23,15 +37,24 @@ export type WorkspaceScreenProps = {
 };
 
 /**
- * Project workspace: agents sidebar + agent detail (Pause / Resume / Stop / Send).
+ * Project workspace: Feed, agents sidebar, agent detail, permissions inbox.
  */
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const agents = signal<Agent[] | null>(null);
-  const selectedId = signal<AgentId | null>(null);
+  const selection = signal<WorkspaceSelection>({ type: "feed" });
   const loading = signal(true);
   const busy = signal(false);
   const error = signal<string | null>(null);
   const unreadByAgent = signal<Map<AgentId, number>>(new Map());
+  const pending = signal<PermissionRequest[]>([]);
+  const listPermissionsAvailable = signal(true);
+  const answeringId = signal<string | null>(null);
+  const answerError = signal<string | null>(null);
+
+  const pendingStore = createPendingPermissionsStore(
+    () => pending(),
+    (next) => pending.set(next),
+  );
 
   async function refreshMessages(): Promise<void> {
     try {
@@ -40,9 +63,25 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     } catch (err) {
       if (isNotImplementedError(err)) {
         unreadByAgent.set(new Map());
-        return;
       }
-      // Quiet: unread is secondary; keep last known counts.
+    }
+  }
+
+  async function refreshPermissions(): Promise<void> {
+    if (!untracked(() => listPermissionsAvailable())) {
+      return;
+    }
+    try {
+      const list = await listPendingPermissions(
+        props.client,
+        props.project.id,
+      );
+      pendingStore.setAll(list);
+      listPermissionsAvailable.set(true);
+    } catch (err) {
+      if (isNotImplementedError(err)) {
+        listPermissionsAvailable.set(false);
+      }
     }
   }
 
@@ -52,11 +91,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     try {
       const list = sortAgents(await listAgents(props.client, props.project.id));
       agents.set(list);
-      const current = untracked(() => selectedId());
-      if (current == null || !list.some((a) => a.id === current)) {
-        selectedId.set(list[0]?.id ?? null);
+      const current = untracked(() => selection());
+      if (current.type === "agent" && !list.some((a) => a.id === current.id)) {
+        selection.set({ type: "feed" });
       }
       await refreshMessages();
+      await refreshPermissions();
     } catch (err) {
       agents.set(null);
       error.set(formatError(err));
@@ -71,19 +111,35 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
 
   effect(() => {
     const unsubscribe = props.client.subscribe((event) => {
-      applyEvent(event, agents, selectedId, props.project.id, () => {
-        void refreshMessages();
-      });
+      applyWorkspaceEvent(
+        event,
+        agents,
+        selection,
+        props.project.id,
+        pendingStore,
+        () => {
+          void refreshMessages();
+        },
+        () => {
+          if (untracked(() => listPermissionsAvailable())) {
+            void refreshPermissions();
+          }
+        },
+      );
     });
     cleanup(unsubscribe);
   });
 
+  function coordinator(): Agent | null {
+    return agents()?.find((a) => a.kind === "coordinator") ?? null;
+  }
+
   function selectedAgent(): Agent | null {
-    const id = selectedId();
-    if (id == null) {
+    const sel = selection();
+    if (sel.type !== "agent") {
       return null;
     }
-    return agents()?.find((a) => a.id === id) ?? null;
+    return agents()?.find((a) => a.id === sel.id) ?? null;
   }
 
   async function withBusy(fn: () => Promise<void>): Promise<void> {
@@ -101,22 +157,19 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
 
   async function onPause(agent: Agent): Promise<void> {
     await withBusy(async () => {
-      const updated = await pauseAgent(props.client, agent.id);
-      upsertAgent(agents, updated);
+      upsertAgent(agents, await pauseAgent(props.client, agent.id));
     });
   }
 
   async function onResume(agent: Agent): Promise<void> {
     await withBusy(async () => {
-      const updated = await resumeAgent(props.client, agent.id);
-      upsertAgent(agents, updated);
+      upsertAgent(agents, await resumeAgent(props.client, agent.id));
     });
   }
 
   async function onStop(agent: Agent): Promise<void> {
     await withBusy(async () => {
-      const updated = await stopAgent(props.client, agent.id);
-      upsertAgent(agents, updated);
+      upsertAgent(agents, await stopAgent(props.client, agent.id));
     });
   }
 
@@ -126,37 +179,106 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     });
   }
 
+  async function onSendToCoordinator(text: string): Promise<void> {
+    await withBusy(async () => {
+      await sendToCoordinator(props.client, props.project.id, text);
+      await refresh();
+    });
+  }
+
+  async function onAnswer(
+    request: PermissionRequest,
+    optionId: string,
+  ): Promise<void> {
+    answeringId.set(request.id);
+    answerError.set(null);
+    try {
+      await answerPermission(props.client, request.id, optionId);
+    } catch (err) {
+      answerError.set(formatError(err));
+      throw err;
+    } finally {
+      answeringId.set(null);
+    }
+  }
+
+  function selectAgent(agent: Agent): void {
+    error.set(null);
+    if (agent.kind === "coordinator") {
+      selection.set({ type: "feed" });
+      return;
+    }
+    selection.set({ type: "agent", id: agent.id });
+  }
+
   return (
     <View testID="workspace-root" class="flex-1 flex-row bg-background">
       <AgentsSidebar
         projectName={props.project.name}
         agents={agents()}
-        selectedId={selectedId()}
+        selection={selection()}
         unreadByAgent={unreadByAgent}
+        pendingCount={pending().length}
         loading={loading()}
         onBack={props.onBack}
-        onSelect={(agent) => {
+        onSelectFeed={() => {
           error.set(null);
-          selectedId.set(agent.id);
+          selection.set({ type: "feed" });
         }}
+        onSelect={selectAgent}
       />
-      <If when={error() != null && error() !== "" && selectedAgent() == null}>
+      <If
+        when={
+          error() != null &&
+          error() !== "" &&
+          selection().type !== "feed" &&
+          selectedAgent() == null
+        }
+      >
         <View class="flex-1 items-center justify-center px-6">
-          <Text testID="workspace-load-error" class="text-[13px] text-destructive text-center">
+          <Text
+            testID="workspace-load-error"
+            class="text-[13px] text-destructive text-center"
+          >
             {error()}
           </Text>
         </View>
       </If>
-      <If when={error() == null || error() === "" || selectedAgent() != null}>
+      <If when={selection().type === "feed"}>
+        <FeedScreen
+          project={props.project}
+          client={props.client}
+          coordinator={coordinator()}
+          agents={agents() ?? []}
+          pending={pending()}
+          answeringId={answeringId()}
+          answerError={answerError()}
+          sending={busy()}
+          sendError={error()}
+          onSend={onSendToCoordinator}
+          onAnswer={onAnswer}
+          onSelectAgent={(agentId) => {
+            const agent = agents()?.find((a) => a.id === agentId);
+            if (agent != null) {
+              selectAgent(agent);
+            }
+          }}
+        />
+      </If>
+      <If when={selection().type === "agent" && selectedAgent() != null}>
         <AgentDetail
           agent={selectedAgent()}
           client={props.client}
           busy={busy()}
           error={error()}
+          pending={pending()}
+          answeringId={answeringId()}
+          answerError={answerError()}
           onPause={onPause}
           onResume={onResume}
           onStop={onStop}
           onSend={onSend}
+          onAnswerPermission={onAnswer}
           onTurnFinished={() => {
             void refreshMessages();
           }}
@@ -164,48 +286,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       </If>
     </View>
   );
-}
-
-function upsertAgent(
-  agents: ReturnType<typeof signal<Agent[] | null>>,
-  updated: Agent,
-): void {
-  const list = agents() ?? [];
-  agents.set(sortAgents([...list.filter((a) => a.id !== updated.id), updated]));
-}
-
-function applyEvent(
-  event: Event,
-  agents: ReturnType<typeof signal<Agent[] | null>>,
-  selectedId: ReturnType<typeof signal<AgentId | null>>,
-  projectId: Project["id"],
-  onMessagesChanged: () => void,
-): void {
-  if (event.type === "agent_saved") {
-    if (event.agent.project_id !== projectId) {
-      return;
-    }
-    upsertAgent(agents, event.agent);
-    return;
-  }
-  if (event.type === "agent_deleted") {
-    const list = agents();
-    if (list == null) {
-      return;
-    }
-    const next = list.filter((a) => a.id !== event.id);
-    agents.set(next);
-    if (selectedId() === event.id) {
-      selectedId.set(next[0]?.id ?? null);
-    }
-    return;
-  }
-  if (event.type === "message_saved") {
-    if (event.message.project_id !== projectId) {
-      return;
-    }
-    onMessagesChanged();
-  }
 }
 
 function formatError(err: unknown): string {
