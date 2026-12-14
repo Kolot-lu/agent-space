@@ -1,9 +1,11 @@
 //! Unit tests for [`super::ProviderRegistry`].
 
 use super::*;
-use crate::catalog::{CatalogSource, ModelCatalogEntry, catalog_snapshot, fixture_path};
+use crate::catalog::{CatalogSource, catalog_snapshot, fixture_path};
+use crate::profile::ProviderProfile;
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::PathBuf;
 
 #[test]
 fn resolves_claude_provider_id() {
@@ -102,29 +104,8 @@ fn list_models_returns_profile_fallbacks() {
 }
 
 #[test]
-fn cache_prefers_discovered_over_fallback() {
-    let mut registry = ProviderRegistry::with_claude().expect("claude");
-    let provider = ProviderId::new("claude").expect("id");
-    let discovered = ModelCatalog::discovered(
-        provider.clone(),
-        vec![ModelCatalogEntry::new(
-            kas_domain::ModelId::new("haiku").expect("model"),
-        )],
-    );
-    registry.cache_models(discovered);
-    let listed = registry.list_models(&provider).expect("list");
-    assert_eq!(listed.source(), CatalogSource::Discovered);
-    assert_eq!(listed.models().len(), 1);
-    assert_eq!(listed.models()[0].id().as_str(), "haiku");
-    registry.clear_model_cache();
-    let after = registry.list_models(&provider).expect("list");
-    assert_eq!(after.source(), CatalogSource::Fallback);
-    assert!(after.models().len() > 1);
-}
-
-#[test]
-fn discover_from_claude_fixture_caches() {
-    let mut registry = ProviderRegistry::with_claude().expect("claude");
+fn discover_from_claude_fixture() {
+    let registry = ProviderRegistry::with_claude().expect("claude");
     let provider = ProviderId::new("claude").expect("id");
     let text = fs::read_to_string(fixture_path("claude/model-catalog.json")).expect("read");
     let value: Value = serde_json::from_str(&text).expect("json");
@@ -133,6 +114,4 @@ fn discover_from_claude_fixture_caches() {
         .expect("discover");
     assert_eq!(catalog.source(), CatalogSource::Discovered);
     assert!(catalog.models().len() > 5);
-    let listed = registry.list_models(&provider).expect("list");
-    assert_eq!(listed.source(), CatalogSource::Discovered);
 }

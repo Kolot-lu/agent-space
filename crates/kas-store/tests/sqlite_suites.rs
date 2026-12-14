@@ -52,6 +52,12 @@ async fn settings_repo_suite() {
 }
 
 #[tokio::test]
+async fn model_catalog_repo_suite() {
+    let store = memory_store();
+    suites::model_catalog_repo::run(&store.model_catalogs()).await;
+}
+
+#[tokio::test]
 async fn settings_repo_project_delete_cascade() {
     let store = memory_store();
     suites::settings_repo::run_project_delete_cascade(&store.projects(), &store.settings()).await;

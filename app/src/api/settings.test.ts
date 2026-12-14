@@ -64,6 +64,7 @@ test("listModels sends the provider and unwraps models", async () => {
       type: "models",
       provider: "claude",
       models: [{ id: "opus", reasoning_efforts: ["high"] }],
+      source: "fallback",
     },
   });
   expect(command).toEqual({ type: "list_models", provider: "claude" });

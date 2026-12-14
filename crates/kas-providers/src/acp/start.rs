@@ -3,6 +3,7 @@
 use super::config::mode_config_value;
 use super::map;
 use super::session::{AcpSession, SessionCommand, session_command_loop};
+use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
 use crate::profiles::{claude_model_config_value, cursor_model_config_value};
@@ -18,9 +19,7 @@ use kas_app::{AgentSession, EventSink, LaunchSpec};
 use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Stdio as StdStdio;
 use std::sync::Arc;
-use tokio::process::Command;
 use tokio::sync::{Mutex, mpsc, oneshot};
 
 pub(super) async fn start_session(
@@ -33,42 +32,10 @@ pub(super) async fn start_session(
             "session resume (session/load) is not implemented yet; planned with provider profiles",
         ));
     }
-    let profile = registry.get(&spec.model.provider)?.clone();
-    let provider_name = profile.provider().as_str().to_owned();
-    let binary = spec
-        .binary_override
-        .clone()
-        .unwrap_or_else(|| profile.binary().clone());
-    // Shared ProcessRunner will own spawning later; temporary direct tokio::process here.
-    let mut command = Command::new(&binary);
-    command
-        .args(profile.args())
-        .envs(profile.env().iter().map(|(k, v)| (k.as_str(), v.as_str())))
-        .envs(spec.extra_env.iter())
-        .current_dir(&spec.cwd)
-        .stdin(StdStdio::piped())
-        .stdout(StdStdio::piped())
-        .stderr(StdStdio::piped())
-        .kill_on_drop(true);
-    let mut child = command
-        .spawn()
-        .map_err(|err| ProviderError::runtime(format!("spawn provider process: {err}")))?;
-    let stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| ProviderError::runtime("provider stdin pipe missing"))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| ProviderError::runtime("provider stdout pipe missing"))?;
-    if let Some(stderr) = child.stderr.take() {
-        tokio::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, BufReader};
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(_line)) = lines.next_line().await {}
-        });
-    }
-    let transport = stdio::child_byte_streams(stdin, stdout);
+    let (plan, provider_name) = SpawnPlan::from_launch(registry, &spec)?;
+    let spawned = spawn_provider(&plan)?;
+    let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
+    let child = spawned.child;
     let (ready_tx, ready_rx) = oneshot::channel::<ProviderResult<SessionId>>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
     let pending = Arc::new(Mutex::new(HashMap::<

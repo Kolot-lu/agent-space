@@ -1,5 +1,5 @@
 ---
-source: crates/kas-providers/src/registry/mod.rs
+source: crates/kas-providers/src/registry/tests.rs
 expression: catalog_snapshot(&cursor)
 ---
 {
@@ -8,14 +8,17 @@ expression: catalog_snapshot(&cursor)
   "models": [
     {
       "id": "default[]",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "composer-2.5[fast=true]",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "claude-opus-5-5[context=300k,effort=medium,fast=false]",
+      "display_name": null,
       "reasoning_efforts": [
         "medium"
       ]

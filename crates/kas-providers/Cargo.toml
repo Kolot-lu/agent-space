@@ -35,13 +35,13 @@ tokio = { workspace = true, features = [
     "time",
 ] }
 uuid = { workspace = true }
+tempfile = { workspace = true }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 insta = { workspace = true, features = ["json"] }
 rand = "0.8"
 rand_chacha = "0.3"
-tempfile = { workspace = true }
 tokio = { workspace = true, features = [
     "io-util",
     "macros",

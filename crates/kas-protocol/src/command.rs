@@ -150,6 +150,12 @@ pub enum Command {
         /// Provider id whose catalog to return.
         provider: String,
     },
+    /// Refreshes the model catalog from the provider. Returns
+    /// [`CommandOutput::Models`](crate::CommandOutput::Models).
+    RefreshModels {
+        /// Provider id whose catalog to refresh.
+        provider: String,
+    },
     /// Reads model settings. Returns [`CommandOutput::ModelSettings`](crate::CommandOutput::ModelSettings).
     GetModelSettings {
         /// When set, includes project defaults, roles and last used for that project.

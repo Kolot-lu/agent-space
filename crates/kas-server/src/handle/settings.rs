@@ -23,17 +23,27 @@ impl Handler {
         }
     }
 
-    pub(super) fn list_models(&self, provider: String) -> Outcome {
-        let provider_id = match ProviderId::new(provider.clone()) {
+    pub(super) async fn list_models(&self, provider: String) -> Outcome {
+        self.models_command(provider, false).await
+    }
+
+    pub(super) async fn refresh_models(&self, provider: String) -> Outcome {
+        self.models_command(provider, true).await
+    }
+
+    async fn models_command(&self, provider: String, refresh: bool) -> Outcome {
+        let provider_id = match ProviderId::new(provider) {
             Ok(id) => id,
             Err(err) => return failure(kas_app::AppError::Domain(err)),
         };
-        match self.deps.connector.models(&provider_id) {
-            Ok(models) => Outcome::Success {
-                output: CommandOutput::Models {
-                    provider,
-                    models: models.iter().map(mapping::model_option).collect(),
-                },
+        let result = if refresh {
+            self.model_catalog.refresh(&provider_id).await
+        } else {
+            self.model_catalog.catalog(&provider_id).await
+        };
+        match result {
+            Ok(view) => Outcome::Success {
+                output: mapping::models_output(&view),
             },
             Err(err) => failure(err),
         }

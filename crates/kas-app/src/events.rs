@@ -68,6 +68,11 @@ pub enum AppEvent {
         /// Latest progress sample (throttled by the setup service).
         progress: InstallProgress,
     },
+    /// The stored model catalog for a provider was refreshed successfully.
+    ProviderModelsChanged {
+        /// Provider whose catalog changed.
+        provider: ProviderId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

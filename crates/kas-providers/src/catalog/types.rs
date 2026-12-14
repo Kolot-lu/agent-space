@@ -1,8 +1,8 @@
 //! Model catalog types and in-memory cache.
 
+use kas_app::ModelOption;
 use kas_domain::{ModelId, ProviderId, ReasoningEffort};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 /// Where a catalog came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -19,6 +19,9 @@ pub enum CatalogSource {
 pub struct ModelCatalogEntry {
     /// Model id as used for ACP `session/set_config_option` / spawn (`ModelChoice.model`).
     id: ModelId,
+    /// Human-readable label from the provider; absent means show the id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    display_name: Option<String>,
     /// Optional reasoning-effort values supported for this model (empty when unused).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     reasoning_efforts: Vec<ReasoningEffort>,
@@ -30,8 +33,17 @@ impl ModelCatalogEntry {
     pub fn new(id: ModelId) -> Self {
         Self {
             id,
+            display_name: None,
             reasoning_efforts: Vec::new(),
         }
+    }
+
+    /// Sets the display name (empty strings are stored as `None`).
+    #[must_use]
+    pub fn with_display_name(mut self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.display_name = (!name.is_empty()).then_some(name);
+        self
     }
 
     /// Builds an entry with optional reasoning efforts.
@@ -47,10 +59,26 @@ impl ModelCatalogEntry {
         &self.id
     }
 
+    /// Display name when the provider sent one.
+    #[must_use]
+    pub fn display_name(&self) -> Option<&str> {
+        self.display_name.as_deref()
+    }
+
     /// Reasoning efforts advertised for this model (may be empty).
     #[must_use]
     pub fn reasoning_efforts(&self) -> &[ReasoningEffort] {
         &self.reasoning_efforts
+    }
+
+    /// Maps into the application [`ModelOption`] used by connectors and discovery.
+    #[must_use]
+    pub fn to_app_option(&self) -> ModelOption {
+        ModelOption {
+            id: self.id.clone(),
+            display_name: self.display_name.clone(),
+            reasoning_efforts: self.reasoning_efforts.clone(),
+        }
     }
 }
 
@@ -102,43 +130,6 @@ impl ModelCatalog {
     }
 }
 
-/// In-memory catalog cache keyed by provider (persistence comes later).
-#[derive(Debug, Clone, Default)]
-pub struct ModelCatalogCache {
-    by_provider: HashMap<ProviderId, ModelCatalog>,
-}
-
-impl ModelCatalogCache {
-    /// Empty cache.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            by_provider: HashMap::new(),
-        }
-    }
-
-    /// Returns a cached catalog when present.
-    #[must_use]
-    pub fn get(&self, provider: &ProviderId) -> Option<&ModelCatalog> {
-        self.by_provider.get(provider)
-    }
-
-    /// Inserts or replaces a catalog for a provider.
-    pub fn insert(&mut self, catalog: ModelCatalog) {
-        self.by_provider.insert(catalog.provider().clone(), catalog);
-    }
-
-    /// Removes a cached catalog.
-    pub fn remove(&mut self, provider: &ProviderId) -> Option<ModelCatalog> {
-        self.by_provider.remove(provider)
-    }
-
-    /// Clears all cached catalogs.
-    pub fn clear(&mut self) {
-        self.by_provider.clear();
-    }
-}
-
 /// Stable summary for snapshots: provider, source, model ids and efforts as strings.
 #[must_use]
 pub fn catalog_snapshot(catalog: &ModelCatalog) -> serde_json::Value {
@@ -148,6 +139,7 @@ pub fn catalog_snapshot(catalog: &ModelCatalog) -> serde_json::Value {
         "models": catalog.models().iter().map(|entry| {
             serde_json::json!({
                 "id": entry.id().as_str(),
+                "display_name": entry.display_name(),
                 "reasoning_efforts": entry
                     .reasoning_efforts()
                     .iter()

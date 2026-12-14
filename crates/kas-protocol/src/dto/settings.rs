@@ -32,6 +32,10 @@ pub struct ProviderInfo {
 pub struct ModelOption {
     /// Model id within the provider.
     pub id: String,
+    /// Human-readable label; omit or null to show [`Self::id`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_name: Option<String>,
     /// Reasoning efforts this model accepts (string form); empty when unused.
     pub reasoning_efforts: Vec<String>,
 }

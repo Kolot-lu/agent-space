@@ -103,10 +103,7 @@ pub(crate) fn model_options(
     Ok(catalog
         .models()
         .iter()
-        .map(|entry| ModelOption {
-            id: entry.id().clone(),
-            reasoning_efforts: entry.reasoning_efforts().to_vec(),
-        })
+        .map(crate::catalog::ModelCatalogEntry::to_app_option)
         .collect())
 }
 
@@ -114,7 +111,6 @@ pub(crate) fn model_options(
 mod tests {
     use super::*;
     use crate::AcpConnector;
-    use crate::catalog::{ModelCatalog, ModelCatalogEntry};
     use kas_app::{AgentConnector, LaunchSpec};
     use kas_domain::{AgentId, ModelChoice, ModelId, PermissionMode};
     use std::path::PathBuf;
@@ -157,21 +153,12 @@ mod tests {
     }
 
     #[test]
-    fn models_returns_fallback_then_discovered() {
-        let mut connector = connector_with_builtins_and_fake();
+    fn models_returns_profile_fallback() {
+        let connector = connector_with_builtins_and_fake();
         let provider = ProviderId::new("claude").expect("id");
         let fallback = connector.models(&provider).expect("fallback");
         assert!(fallback.len() > 1);
         assert!(fallback.iter().any(|m| m.id.as_str() == "opus"));
-        connector.cache_models(ModelCatalog::discovered(
-            provider.clone(),
-            vec![ModelCatalogEntry::new(
-                ModelId::new("haiku-only").expect("model"),
-            )],
-        ));
-        let discovered = connector.models(&provider).expect("discovered");
-        assert_eq!(discovered.len(), 1);
-        assert_eq!(discovered[0].id.as_str(), "haiku-only");
     }
 
     #[test]

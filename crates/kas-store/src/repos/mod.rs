@@ -2,6 +2,7 @@
 
 mod agent;
 mod message;
+mod model_catalog;
 mod permission;
 mod project;
 mod settings;
@@ -9,6 +10,7 @@ mod task;
 
 pub use agent::SqliteAgentRepo;
 pub use message::SqliteMessageRepo;
+pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;
 pub use project::SqliteProjectRepo;
 pub use settings::SqliteSettingsRepo;

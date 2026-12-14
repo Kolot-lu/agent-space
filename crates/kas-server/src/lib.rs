@@ -18,7 +18,8 @@ pub use doctor::DoctorRunner;
 pub use error::ServerError;
 
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ProviderSetupService, SettingsService,
+    AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
+    ProviderSetupService, SettingsService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -27,6 +28,8 @@ use ui_ws::UiState;
 pub struct UiHost {
     /// Provider setup status, chosen binary and API keys.
     pub setup: Arc<ProviderSetupService>,
+    /// Live / stored model catalogs.
+    pub model_catalog: Arc<ModelCatalogService>,
     /// Health report runner, so this crate never depends on the daemon.
     pub doctor: DoctorRunner,
 }
@@ -39,6 +42,7 @@ pub struct UiServer {
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
+    model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
     token: Arc<str>,
 }
@@ -67,6 +71,7 @@ impl UiServer {
             coordinator,
             settings,
             setup: host.setup,
+            model_catalog: host.model_catalog,
             doctor: host.doctor,
             token: Arc::from(token),
         }
@@ -81,6 +86,7 @@ impl UiServer {
             coordinator: self.coordinator,
             settings: self.settings,
             setup: self.setup,
+            model_catalog: self.model_catalog,
             doctor: self.doctor,
             token: self.token,
         })

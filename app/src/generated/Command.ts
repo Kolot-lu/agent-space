@@ -119,6 +119,10 @@ option_id: string, } | { "type": "doctor" } | { "type": "list_providers" } | { "
 /**
  * Provider id whose catalog to return.
  */
+provider: string, } | { "type": "refresh_models", 
+/**
+ * Provider id whose catalog to refresh.
+ */
 provider: string, } | { "type": "get_model_settings", 
 /**
  * When set, includes project defaults, roles and last used for that project.

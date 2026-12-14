@@ -1,5 +1,5 @@
 ---
-source: crates/kas-providers/src/registry/mod.rs
+source: crates/kas-providers/src/registry/tests.rs
 expression: catalog_snapshot(&claude)
 ---
 {
@@ -8,22 +8,27 @@ expression: catalog_snapshot(&claude)
   "models": [
     {
       "id": "default",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "opus",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "sonnet",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "haiku",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "fable",
+      "display_name": null,
       "reasoning_efforts": []
     }
   ]

@@ -13,13 +13,13 @@ mod ws;
 use crate::DoctorRunner;
 use crate::UiServer;
 use kas_app::testing::{
-    FakeConnector, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, ScriptedProviderSetup,
-    memory_deps,
+    FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery, FakeSettingsRepo, FakeWorkspace,
+    InMemorySecretStore, ScriptedProviderSetup, memory_deps,
 };
 use kas_app::{
     AgentService, BroadcastEventBus, CoordinatorService, Deps, DoctorReport, EventBus,
-    MailboxService, ProviderHealth, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService, ToolHealth,
+    MailboxService, ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore,
+    SettingsRepo, SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -101,6 +101,14 @@ pub struct UiHarness {
     pub connector: Arc<FakeConnector>,
     /// Mailbox service shared with the server.
     pub mailbox: Arc<MailboxService>,
+    /// Model discovery double (for refresh_models tests).
+    pub discovery: Arc<FakeModelDiscovery>,
+    /// Provider setup probe double.
+    pub setup_probe: Arc<ScriptedProviderSetup>,
+    /// Settings repo (chosen binaries).
+    pub settings_repo: Arc<FakeSettingsRepo>,
+    /// Secret store (API keys for Ready).
+    pub secrets: Arc<InMemorySecretStore>,
 }
 
 /// Spawns a [`UiServer`] on a random localhost port with the given connector and token.
@@ -122,11 +130,14 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::new(FakeWorkspace::new(workspace_root.clone())),
     );
     let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let setup_probe = Arc::new(ScriptedProviderSetup::new());
+    let settings_repo = Arc::new(FakeSettingsRepo::new());
+    let secrets = Arc::new(InMemorySecretStore::new());
     let setup = Arc::new(ProviderSetupService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        Arc::new(ScriptedProviderSetup::new()),
-        Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
-        Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+        Arc::clone(&setup_probe) as Arc<dyn kas_app::ProviderSetup>,
+        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+        Arc::clone(&settings_repo) as Arc<dyn SettingsRepo>,
         Arc::clone(&deps.bus),
         kas_app::ProviderInstallPorts {
             planner: Arc::new(kas_app::testing::FakeInstallPlanner::new())
@@ -136,6 +147,15 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             providers_root: workspace_root.join("providers"),
         },
     ));
+    let discovery = Arc::new(FakeModelDiscovery::new());
+    let model_catalog = Arc::new(ModelCatalogService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeModelCatalogRepo::new()) as Arc<dyn kas_app::ModelCatalogRepo>,
+        Arc::clone(&discovery) as Arc<dyn kas_app::ModelDiscovery>,
+        Arc::clone(&setup),
+        Arc::clone(&deps.clock),
+        Arc::clone(&deps.bus),
+    ));
     let app = UiServer::new(
         deps,
         agents,
@@ -144,6 +164,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         settings,
         crate::UiHost {
             setup,
+            model_catalog,
             doctor: fake_doctor_runner(),
         },
         token.to_owned(),
@@ -158,6 +179,10 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         url: format!("ws://{addr}/ui"),
         connector,
         mailbox,
+        discovery,
+        setup_probe,
+        settings_repo,
+        secrets,
     }
 }
 

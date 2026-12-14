@@ -1,0 +1,18 @@
+{
+  "session_id": "discover-1",
+  "turns": [],
+  "session_new": {
+    "configOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "type": "select",
+        "currentValue": "opus",
+        "options": [
+          { "name": "Opus", "value": "opus" },
+          { "name": "Haiku", "value": "haiku" }
+        ]
+      }
+    ]
+  }
+}

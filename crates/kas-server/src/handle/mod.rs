@@ -4,11 +4,12 @@ mod agents;
 mod provider_setup;
 mod settings;
 
+use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService, ProjectService,
-    ProviderSetupService, SettingsService, TaskService,
+    AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService,
+    ModelCatalogService, ProjectService, ProviderSetupService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, ProjectName};
 use kas_protocol::{Command, CommandOutput, Outcome, PermissionMode};
@@ -29,6 +30,7 @@ pub(crate) struct Handler {
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
+    model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
 }
 
@@ -41,8 +43,7 @@ impl Handler {
         mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
         settings: Arc<SettingsService>,
-        setup: Arc<ProviderSetupService>,
-        doctor: DoctorRunner,
+        host: UiHost,
     ) -> Self {
         Self {
             projects: ProjectService::new(deps.clone()),
@@ -52,8 +53,9 @@ impl Handler {
             mailbox,
             coordinator,
             settings,
-            setup,
-            doctor,
+            setup: host.setup,
+            model_catalog: host.model_catalog,
+            doctor: host.doctor,
         }
     }
 
@@ -95,7 +97,8 @@ impl Handler {
             }
             Command::Doctor => self.doctor().await,
             Command::ListProviders => self.list_providers(),
-            Command::ListModels { provider } => self.list_models(provider),
+            Command::ListModels { provider } => self.list_models(provider).await,
+            Command::RefreshModels { provider } => self.refresh_models(provider).await,
             Command::GetModelSettings { project } => self.get_model_settings(project).await,
             Command::SetGlobalModels { defaults } => self.set_global_models(defaults).await,
             Command::SetProjectModels { project, defaults } => {

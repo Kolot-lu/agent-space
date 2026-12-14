@@ -1,6 +1,6 @@
 //! Provider registry: lookup profiles by [`ProviderId`] and list model catalogs.
 
-use crate::catalog::{ModelCatalog, ModelCatalogCache, parse_models_from_session_new};
+use crate::catalog::{ModelCatalog, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
 use crate::profile::ProviderProfile;
 use crate::profiles::{check_claude, check_cursor};
@@ -10,11 +10,10 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-/// Table of known provider profiles plus an in-memory model-catalog cache.
+/// Table of known provider profiles.
 #[derive(Debug, Clone, Default)]
 pub struct ProviderRegistry {
     profiles: HashMap<ProviderId, ProviderProfile>,
-    catalog_cache: ModelCatalogCache,
 }
 
 impl ProviderRegistry {
@@ -23,7 +22,6 @@ impl ProviderRegistry {
     pub fn new() -> Self {
         Self {
             profiles: HashMap::new(),
-            catalog_cache: ModelCatalogCache::new(),
         }
     }
 
@@ -109,16 +107,14 @@ impl ProviderRegistry {
             .ok_or_else(|| ProviderError::provider(format!("unknown provider `{provider}`")))
     }
 
-    /// Lists models for a provider: cached discovery if present, otherwise the profile fallback.
+    /// Lists models for a provider from the profile fallback (static catalog).
     ///
-    /// Data only — no network or process spawn.
+    /// Data only — no network or process spawn. Live discovery is
+    /// [`crate::AcpModelDiscovery`].
     ///
     /// # Errors
     /// Returns [`ProviderError::Provider`] when the provider is unknown.
     pub fn list_models(&self, provider: &ProviderId) -> ProviderResult<ModelCatalog> {
-        if let Some(cached) = self.catalog_cache.get(provider) {
-            return Ok(cached.clone());
-        }
         let profile = self.get(provider)?;
         Ok(ModelCatalog::fallback(
             provider.clone(),
@@ -126,17 +122,12 @@ impl ProviderRegistry {
         ))
     }
 
-    /// Stores a discovered catalog in the in-memory cache (replaces any previous entry).
-    pub fn cache_models(&mut self, catalog: ModelCatalog) {
-        self.catalog_cache.insert(catalog);
-    }
-
-    /// Parses a recorded `session/new` JSON payload and caches it as discovered models.
+    /// Parses a recorded `session/new` JSON payload into a discovered catalog (tests/fixtures).
     ///
     /// # Errors
     /// Returns [`ProviderError::Provider`] when the provider is unknown or no models parse.
     pub fn discover_models_from_json(
-        &mut self,
+        &self,
         provider: &ProviderId,
         value: &Value,
     ) -> ProviderResult<ModelCatalog> {
@@ -147,14 +138,7 @@ impl ProviderRegistry {
                 "no models found in discovery payload for `{provider}`"
             )));
         }
-        let catalog = ModelCatalog::discovered(provider.clone(), models);
-        self.catalog_cache.insert(catalog.clone());
-        Ok(catalog)
-    }
-
-    /// Clears the in-memory catalog cache (profiles unchanged).
-    pub fn clear_model_cache(&mut self) {
-        self.catalog_cache.clear();
+        Ok(ModelCatalog::discovered(provider.clone(), models))
     }
 
     /// Doctor health for a registered profile (shared by ACP and headless connectors).

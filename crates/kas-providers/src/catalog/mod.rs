@@ -1,15 +1,12 @@
-//! Model catalogs per provider: static fallbacks, fixture discovery, in-memory cache.
+//! Model catalogs per provider: static fallbacks and fixture/`session/new` parse.
 //!
-//! Live CLI discovery is out of scope here; tests and callers feed **recorded** ACP
-//! `session/new` payloads (JSON or JSONL). Persistence belongs to Settings/store later.
+//! Live discovery lives in [`crate::AcpModelDiscovery`]; persistence in `kas-store`.
 
 mod parse;
 mod types;
 
 pub use parse::{parse_models_from_acp_jsonl, parse_models_from_session_new};
-pub use types::{
-    CatalogSource, ModelCatalog, ModelCatalogCache, ModelCatalogEntry, catalog_snapshot,
-};
+pub use types::{CatalogSource, ModelCatalog, ModelCatalogEntry, catalog_snapshot};
 
 /// Path under `tests/fixtures/` relative to this crate (unit tests).
 #[cfg(test)]
@@ -34,6 +31,11 @@ mod tests {
         let models = parse_models_from_session_new(&value);
         assert!(models.iter().any(|m| m.id().as_str() == "haiku"));
         assert!(models.iter().any(|m| m.id().as_str() == "opus"));
+        let opus = models
+            .iter()
+            .find(|m| m.id().as_str() == "opus")
+            .expect("opus");
+        assert_eq!(opus.display_name(), Some("Opus 5.5"));
         insta::assert_json_snapshot!(
             "claude_discovered_models",
             catalog_snapshot(&ModelCatalog::discovered(
@@ -60,6 +62,11 @@ mod tests {
             .find(|m| m.id().as_str().contains("reasoning_effort="))
             .expect("effort model");
         assert_ne!(with_effort.reasoning_efforts(), &[]);
+        let auto = models
+            .iter()
+            .find(|m| m.id().as_str() == "default[]")
+            .expect("default");
+        assert_eq!(auto.display_name(), Some("Auto"));
         insta::assert_json_snapshot!(
             "cursor_discovered_models",
             catalog_snapshot(&ModelCatalog::discovered(

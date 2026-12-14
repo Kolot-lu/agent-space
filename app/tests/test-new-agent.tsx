@@ -97,7 +97,7 @@ function Harness() {
     }
     if (command.type === "list_models") {
       const models = [...(SAMPLE_MODELS[command.provider] ?? [])];
-      replyOk(id, { type: "models", provider: command.provider, models });
+      replyOk(id, { type: "models", provider: command.provider, models, source: "fallback" });
       return;
     }
     if (command.type === "resolve_model") {

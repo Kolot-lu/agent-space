@@ -19,8 +19,12 @@
 //!
 //! Optional per-update `delay_ms` sleeps before emitting that update (for cancel tests).
 //! A turn may include `permission` + `after_permission` instead of (or with empty) `updates`.
+//!
+//! Optional `session_new` adds `configOptions` / `models` to the `session/new` response
+//! (for model-discovery tests). `hang_on_session_new: true` never answers `session/new`.
 
 use serde::Deserialize;
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// Root JSON script loaded by the fake agent.
@@ -30,7 +34,14 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Script {
     pub(crate) session_id: String,
+    #[serde(default)]
     pub(crate) turns: Vec<TurnScript>,
+    /// Extra fields merged into the `session/new` result (configOptions, models, …).
+    #[serde(default)]
+    pub(crate) session_new: Option<Value>,
+    /// When true, `session/new` never responds (discovery timeout tests).
+    #[serde(default)]
+    pub(crate) hang_on_session_new: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

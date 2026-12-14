@@ -5,6 +5,7 @@ mod helpers;
 pub mod agent_repo;
 pub mod event_log;
 pub mod message_repo;
+pub mod model_catalog_repo;
 pub mod permission_repo;
 pub mod project_repo;
 pub mod secret_store;

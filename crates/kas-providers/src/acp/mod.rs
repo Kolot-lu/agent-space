@@ -1,14 +1,17 @@
 //! Generic ACP connector: spawns a provider profile binary and speaks ACP over stdio.
 
 mod config;
+mod discover;
 mod map;
 #[cfg(test)]
 mod replay;
 mod session;
+mod spawn;
 mod start;
 pub(crate) mod stdio;
 
-use crate::catalog::ModelCatalog;
+pub use discover::{AcpModelDiscovery, DISCOVERY_TIMEOUT};
+
 use crate::error::into_app_result;
 use crate::registry::ProviderRegistry;
 use kas_app::{
@@ -36,6 +39,12 @@ impl AcpConnector {
         }
     }
 
+    /// Clones the underlying registry (for pairing with [`AcpModelDiscovery`]).
+    #[must_use]
+    pub fn registry(&self) -> ProviderRegistry {
+        self.registry.clone()
+    }
+
     /// Uses stored provider binaries when doctor checks resolve a CLI.
     #[must_use]
     pub fn with_settings(mut self, settings: Arc<dyn SettingsRepo>) -> Self {
@@ -61,11 +70,6 @@ impl AcpConnector {
         let profile = self.registry.get_mut(&provider).map_err(AppError::from)?;
         *profile = profile.clone().with_script(script.into());
         Ok(self)
-    }
-
-    /// Stores a discovered catalog in the registry cache (replaces any previous entry).
-    pub fn cache_models(&mut self, catalog: ModelCatalog) {
-        self.registry.cache_models(catalog);
     }
 }
 

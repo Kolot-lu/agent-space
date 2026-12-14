@@ -28,42 +28,116 @@ async fn list_providers_and_models() {
             .any(|p| p.id == "no-mcp" && !p.supports_mcp)
     );
 
-    send_request(
-        &mut ws,
-        RequestId(11),
-        Command::ListModels {
-            provider: "cursor".into(),
-        },
-    )
-    .await;
-    let Outcome::Success {
-        output: CommandOutput::Models { provider, models },
-    } = expect_success(&mut ws, RequestId(11)).await
-    else {
-        panic!("models");
-    };
+    let (provider, models, source, discovered_at) =
+        request_models(&mut ws, RequestId(11), "cursor").await;
     assert_eq!(
         (provider.as_str(), models.len(), models[0].id.as_str()),
         ("cursor", 1, "composer")
     );
     assert_eq!(models[0].reasoning_efforts, ["low", "high"]);
+    assert_eq!(source, "fallback");
+    assert!(discovered_at.is_none());
 
+    let (provider, models, source, _) = request_models(&mut ws, RequestId(12), "codex").await;
+    assert_eq!(provider.as_str(), "codex");
+    assert_eq!(models, []);
+    assert_eq!(source, "fallback");
+}
+
+#[tokio::test]
+async fn refresh_models_returns_discovered() {
+    use kas_app::ports::ModelOption;
+    use kas_app::{SecretStore, SettingsRepo};
+    use kas_domain::{ModelId, ProviderId, SecretKey, SecretValue};
+    use kas_server::testing::{connect_welcomed, serve_ui};
+    use std::path::PathBuf;
+
+    let connector = catalog_connector();
+    let harness = serve_ui("secret", Arc::clone(&connector)).await;
+    let provider = ProviderId::new("claude").expect("id");
+    harness
+        .settings_repo
+        .save_provider_binary(&provider, PathBuf::from("/bin/claude").as_path())
+        .await
+        .expect("binary");
+    harness
+        .secrets
+        .set(
+            &SecretKey::provider_api_key(&provider),
+            SecretValue::new("test-api-key").expect("secret"),
+        )
+        .expect("key");
+    harness.setup_probe.set_version(Some("9.9.9".into()));
+    harness.discovery.set_models(
+        &provider,
+        vec![ModelOption {
+            id: ModelId::new("opus").expect("model"),
+            display_name: Some("Opus".into()),
+            reasoning_efforts: Vec::new(),
+        }],
+    );
+    let mut ws = connect_welcomed(&harness.url, "secret", "refresh-test").await;
     send_request(
         &mut ws,
-        RequestId(12),
-        Command::ListModels {
-            provider: "codex".into(),
+        RequestId(30),
+        Command::RefreshModels {
+            provider: "claude".into(),
         },
     )
     .await;
+    let (provider, models, source, discovered_at) =
+        parse_models(expect_success(&mut ws, RequestId(30)).await, "refresh");
+    assert_eq!(provider, "claude");
+    assert_eq!(source, "discovered");
+    assert!(discovered_at.is_some());
+    assert_eq!(models.len(), 1);
+    assert_eq!(models[0].id, "opus");
+    assert_eq!(models[0].display_name.as_deref(), Some("Opus"));
+}
+
+async fn request_models(
+    ws: &mut WsStream,
+    id: RequestId,
+    provider: &str,
+) -> (
+    String,
+    Vec<kas_protocol::ModelOption>,
+    String,
+    Option<kas_protocol::UnixMillis>,
+) {
+    send_request(
+        ws,
+        id,
+        Command::ListModels {
+            provider: provider.into(),
+        },
+    )
+    .await;
+    parse_models(expect_success(ws, id).await, "models")
+}
+
+fn parse_models(
+    outcome: Outcome,
+    label: &str,
+) -> (
+    String,
+    Vec<kas_protocol::ModelOption>,
+    String,
+    Option<kas_protocol::UnixMillis>,
+) {
     let Outcome::Success {
-        output: CommandOutput::Models { provider, models },
-    } = expect_success(&mut ws, RequestId(12)).await
+        output:
+            CommandOutput::Models {
+                provider,
+                models,
+                source,
+                discovered_at,
+            },
+    } = outcome
     else {
-        panic!("planned models");
+        panic!("{label}");
     };
-    assert_eq!(provider.as_str(), "codex");
-    assert_eq!(models, []);
+    (provider, models, source, discovered_at)
 }
 
 #[tokio::test]

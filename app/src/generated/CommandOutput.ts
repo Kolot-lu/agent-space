@@ -11,6 +11,7 @@ import type { Project } from "./Project";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { Task } from "./Task";
+import type { UnixMillis } from "./UnixMillis";
 
 /**
  * Successful result body inside a response `outcome`.
@@ -63,7 +64,15 @@ provider: string,
 /**
  * Selectable models.
  */
-models: Array<ModelOption>, } | { "type": "model_settings", 
+models: Array<ModelOption>, 
+/**
+ * `"discovered"` or `"fallback"`.
+ */
+source: string, 
+/**
+ * Discovery time (Unix millis) when `source` is `"discovered"`.
+ */
+discovered_at?: UnixMillis, } | { "type": "model_settings", 
 /**
  * Settings.
  */

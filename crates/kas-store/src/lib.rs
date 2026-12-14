@@ -13,8 +13,8 @@ mod repos;
 pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use repos::{
-    SqliteAgentRepo, SqliteMessageRepo, SqlitePermissionRepo, SqliteProjectRepo,
-    SqliteSettingsRepo, SqliteTaskRepo,
+    SqliteAgentRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
+    SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
 };
 
 use crate::db::Db;
@@ -86,6 +86,12 @@ impl Store {
     #[must_use]
     pub fn settings(&self) -> SqliteSettingsRepo {
         SqliteSettingsRepo::new(self.db.clone())
+    }
+
+    /// Discovered model catalog repository handle sharing this store's connection.
+    #[must_use]
+    pub fn model_catalogs(&self) -> SqliteModelCatalogRepo {
+        SqliteModelCatalogRepo::new(self.db.clone())
     }
 
     /// Event log handle sharing this store's connection.

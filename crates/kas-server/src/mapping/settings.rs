@@ -1,17 +1,18 @@
 //! Model settings and provider catalog mapping.
 
 use kas_app::{
-    ModelOption as AppModelOption, ProviderAvailability as AppProviderAvailability,
-    ProviderInfo as AppProviderInfo,
+    ModelCatalogSource, ModelCatalogView, ModelOption as AppModelOption,
+    ProviderAvailability as AppProviderAvailability, ProviderInfo as AppProviderInfo,
 };
 use kas_domain::{self as domain, RoleName};
 use kas_protocol::{
-    ApiError, ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo,
-    RoleModel,
+    ApiError, CommandOutput, ModelDefaults, ModelOption, ModelSettings, ProviderAvailability,
+    ProviderInfo, RoleModel,
 };
 
 use super::agent::{model_choice, model_choice_in};
 use super::error::api_error;
+use super::time::unix_millis;
 use kas_app::AppError;
 
 /// Maps an application provider info onto the wire DTO.
@@ -35,13 +36,30 @@ fn provider_availability(availability: AppProviderAvailability) -> ProviderAvail
 /// Maps an application model option onto the wire DTO.
 #[must_use]
 pub(crate) fn model_option(option: &AppModelOption) -> ModelOption {
+    let reasoning_efforts = option
+        .reasoning_efforts
+        .iter()
+        .map(domain::ReasoningEffort::as_str)
+        .map(ToOwned::to_owned)
+        .collect();
     ModelOption {
         id: option.id.as_str().to_owned(),
-        reasoning_efforts: option
-            .reasoning_efforts
-            .iter()
-            .map(|effort| effort.as_str().to_owned())
-            .collect(),
+        display_name: option.display_name.clone(),
+        reasoning_efforts,
+    }
+}
+
+/// Maps a catalog view onto [`CommandOutput::Models`].
+#[must_use]
+pub(crate) fn models_output(view: &ModelCatalogView) -> CommandOutput {
+    CommandOutput::Models {
+        provider: view.provider.as_str().to_owned(),
+        models: view.models.iter().map(model_option).collect(),
+        source: match view.source {
+            ModelCatalogSource::Discovered => "discovered".to_owned(),
+            ModelCatalogSource::Fallback => "fallback".to_owned(),
+        },
+        discovered_at: view.discovered_at.map(unix_millis),
     }
 }
 

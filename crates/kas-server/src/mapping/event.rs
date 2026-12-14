@@ -50,6 +50,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
                 progress: super::install_progress(&progress),
             }
         }
+        AppEvent::ProviderModelsChanged { provider } => Event::ProviderModelsChanged {
+            provider: provider.as_str().to_owned(),
+        },
     }
 }
 

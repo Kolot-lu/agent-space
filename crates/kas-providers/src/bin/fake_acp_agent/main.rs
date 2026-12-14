@@ -10,8 +10,8 @@ mod turn;
 
 use agent_client_protocol::v1::schema::{
     AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
-    NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse, SessionId,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
+    NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse, SessionConfigOption,
+    SessionId, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
@@ -62,8 +62,19 @@ async fn main() -> Result<()> {
         .on_receive_request(
             async move |request: NewSessionRequest, responder, _cx| {
                 *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
+                if state_new.script.hang_on_session_new {
+                    std::future::pending::<()>().await;
+                }
                 let session_id = SessionId::new(state_new.script.session_id.as_str());
-                responder.respond(NewSessionResponse::new(session_id))
+                let mut response = NewSessionResponse::new(session_id);
+                if let Some(extra) = &state_new.script.session_new
+                    && let Some(options) = extra.get("configOptions")
+                    && let Ok(parsed) =
+                        serde_json::from_value::<Vec<SessionConfigOption>>(options.clone())
+                {
+                    response = response.config_options(parsed);
+                }
+                responder.respond(response)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -88,6 +99,7 @@ async fn main() -> Result<()> {
             async move |request: PromptRequest,
                         responder,
                         cx: agent_client_protocol::v1::ConnectionTo<Client>| {
+                append_prompt_log();
                 // Run outside the receive handler so cancel/permission can be dispatched.
                 let state = Arc::clone(&state_prompt);
                 let connection = cx.clone();
@@ -111,14 +123,23 @@ async fn main() -> Result<()> {
 
 /// When `FAKE_ACP_CONFIG_LOG` is set, appends one JSON line per `session/set_config_option`.
 fn append_config_log(config_id: &str, value: &str) {
-    let Some(path) = std::env::var_os("FAKE_ACP_CONFIG_LOG").map(PathBuf::from) else {
-        return;
-    };
     let line = format!(
         "{{\"configId\":{},\"value\":{}}}\n",
         serde_json::to_string(config_id).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into()),
     );
+    append_env_bytes("FAKE_ACP_CONFIG_LOG", line.as_bytes());
+}
+
+/// When `FAKE_ACP_PROMPT_LOG` is set, appends one line per `session/prompt` (discovery must not).
+fn append_prompt_log() {
+    append_env_bytes("FAKE_ACP_PROMPT_LOG", b"prompt\n");
+}
+
+fn append_env_bytes(env: &str, bytes: &[u8]) {
+    let Some(path) = std::env::var_os(env).map(PathBuf::from) else {
+        return;
+    };
     let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -126,7 +147,7 @@ fn append_config_log(config_id: &str, value: &str) {
     else {
         return;
     };
-    let _ = file.write_all(line.as_bytes());
+    let _ = file.write_all(bytes);
 }
 
 /// Pulls the `Authorization: Bearer <token>` header out of the first HTTP MCP server entry, if

@@ -3,7 +3,7 @@
 use kas_domain::{DomainError, ProviderId};
 
 /// Errors returned by application ports and services.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum AppError {
     /// A domain invariant or transition failed.
     #[error(transparent)]

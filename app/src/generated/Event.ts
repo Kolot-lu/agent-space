@@ -62,4 +62,8 @@ provider: string,
 /**
  * Latest progress sample.
  */
-progress: InstallProgress, };
+progress: InstallProgress, } | { "type": "provider_models_changed", 
+/**
+ * Provider whose catalog was refreshed.
+ */
+provider: string, };

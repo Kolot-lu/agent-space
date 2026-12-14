@@ -12,7 +12,8 @@ use axum::routing::get;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ProviderSetupService, SettingsService,
+    AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
+    ProviderSetupService, SettingsService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -26,6 +27,7 @@ pub(crate) struct UiState {
     pub(crate) coordinator: Arc<CoordinatorService>,
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) setup: Arc<ProviderSetupService>,
+    pub(crate) model_catalog: Arc<ModelCatalogService>,
     pub(crate) doctor: DoctorRunner,
     pub(crate) token: Arc<str>,
 }
@@ -52,8 +54,11 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
         Arc::clone(&state.mailbox),
         Arc::clone(&state.coordinator),
         Arc::clone(&state.settings),
-        Arc::clone(&state.setup),
-        Arc::clone(&state.doctor),
+        crate::UiHost {
+            setup: Arc::clone(&state.setup),
+            model_catalog: Arc::clone(&state.model_catalog),
+            doctor: Arc::clone(&state.doctor),
+        },
     );
     let mut events = Some(state.deps.bus.subscribe());
     serve_authenticated(&mut sender, &mut receiver, &handler, &mut events).await;

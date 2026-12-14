@@ -70,6 +70,12 @@ pub enum CommandOutput {
         provider: String,
         /// Selectable models.
         models: Vec<ModelOption>,
+        /// `"discovered"` or `"fallback"`.
+        source: String,
+        /// Discovery time (Unix millis) when `source` is `"discovered"`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        discovered_at: Option<crate::UnixMillis>,
     },
     /// Model settings snapshot.
     ModelSettings {

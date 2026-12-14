@@ -114,6 +114,7 @@ impl FakeConnector {
         } else {
             entry.push(ModelOption {
                 id: model_id,
+                display_name: None,
                 reasoning_efforts,
             });
         }

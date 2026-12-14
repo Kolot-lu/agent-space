@@ -71,4 +71,9 @@ pub enum Event {
         /// Latest progress sample.
         progress: InstallProgress,
     },
+    /// The stored model catalog for a provider changed.
+    ProviderModelsChanged {
+        /// Provider whose catalog was refreshed.
+        provider: String,
+    },
 }

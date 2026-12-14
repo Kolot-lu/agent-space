@@ -3,9 +3,10 @@
 use crate::config::Config;
 use crate::doctor::collect_report_with_setup;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
+use crate::model_catalog_jobs::wire_model_catalog;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ProviderAuthPorts,
+    AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService, ProviderAuthPorts,
     ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo, SettingsService,
     build_agent_graph,
 };
@@ -50,6 +51,8 @@ pub struct Composed {
     pub settings: Arc<SettingsService>,
     /// Provider install status, chosen binary and API keys.
     pub provider_setup: Arc<ProviderSetupService>,
+    /// Live / stored provider model catalogs.
+    pub model_catalog: Arc<ModelCatalogService>,
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
@@ -143,25 +146,15 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         roots,
         config.data_dir.join("providers"),
     )?;
+    let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         Arc::clone(&agents),
         Arc::clone(&mailbox),
         Arc::clone(&settings),
     ));
-    let mcp_app = McpApp::new(
-        deps.clone(),
-        Arc::clone(&agents),
-        Arc::clone(&mailbox),
-        Arc::clone(&settings),
-    );
-    // Non-legacy, JSON responses: a single local trusted daemon has no need for the SSE
-    // session-resumption machinery legacy streamable-HTTP clients rely on.
-    let mcp_config = StreamableHttpServerConfig::default()
-        .with_legacy_session_mode(false)
-        .with_json_response(true)
-        .with_sse_keep_alive(None);
-    let mcp_surface = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
+    let mcp_surface =
+        build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &agents, &mailbox, &settings);
     let server = ui_server(
         deps.clone(),
         Arc::clone(&agents),
@@ -169,6 +162,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         coordinator,
         Arc::clone(&settings),
         Arc::clone(&provider_setup),
+        Arc::clone(&model_catalog),
         config.ui_token,
     );
     Ok(Composed {
@@ -177,11 +171,34 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         mailbox,
         settings,
         provider_setup,
+        model_catalog,
         mcp_tokens,
         listener,
         server,
         mcp: mcp_surface,
     })
+}
+
+fn build_mcp_surface(
+    mcp_tokens: Arc<TokenRegistry>,
+    deps: &Deps,
+    agents: &Arc<AgentService>,
+    mailbox: &Arc<MailboxService>,
+    settings: &Arc<SettingsService>,
+) -> McpSurface {
+    let mcp_app = McpApp::new(
+        deps.clone(),
+        Arc::clone(agents),
+        Arc::clone(mailbox),
+        Arc::clone(settings),
+    );
+    // Non-legacy, JSON responses: a single local trusted daemon has no need for the SSE
+    // session-resumption machinery legacy streamable-HTTP clients rely on.
+    let mcp_config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_json_response(true)
+        .with_sse_keep_alive(None);
+    McpSurface::new(mcp_tokens, mcp_app).with_config(mcp_config)
 }
 
 fn build_provider_setup(
@@ -217,6 +234,7 @@ fn build_provider_setup(
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn ui_server(
     deps: Deps,
     agents: Arc<AgentService>,
@@ -224,6 +242,7 @@ fn ui_server(
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
+    model_catalog: Arc<ModelCatalogService>,
     token: String,
 ) -> UiServer {
     let doctor_connector = Arc::clone(&deps.connector);
@@ -243,6 +262,7 @@ fn ui_server(
         settings,
         UiHost {
             setup: provider_setup,
+            model_catalog,
             doctor,
         },
         token,

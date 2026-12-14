@@ -59,7 +59,11 @@ fn parse_available_models(root: &Value) -> Option<Vec<ModelCatalogEntry>> {
             continue;
         };
         let efforts = efforts_from_bracket_params(id_str);
-        out.push(ModelCatalogEntry::new(id).with_reasoning_efforts(efforts));
+        let mut entry = ModelCatalogEntry::new(id).with_reasoning_efforts(efforts);
+        if let Some(name) = item.get("name").and_then(Value::as_str) {
+            entry = entry.with_display_name(name);
+        }
+        out.push(entry);
     }
     if out.is_empty() { None } else { Some(out) }
 }
@@ -83,7 +87,11 @@ fn parse_model_config_options(root: &Value) -> Vec<ModelCatalogEntry> {
             let Ok(id) = ModelId::new(id_str) else {
                 continue;
             };
-            out.push(ModelCatalogEntry::new(id));
+            let mut entry = ModelCatalogEntry::new(id);
+            if let Some(name) = choice.get("name").and_then(Value::as_str) {
+                entry = entry.with_display_name(name);
+            }
+            out.push(entry);
         }
         return out;
     }

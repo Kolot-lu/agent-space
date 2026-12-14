@@ -9,6 +9,10 @@ export type ModelOption = {
  */
 id: string, 
 /**
+ * Human-readable label; omit or null to show [`Self::id`].
+ */
+display_name?: string, 
+/**
  * Reasoning efforts this model accepts (string form); empty when unused.
  */
 reasoning_efforts: Array<string>, };

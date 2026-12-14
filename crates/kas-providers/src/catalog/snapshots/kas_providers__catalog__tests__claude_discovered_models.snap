@@ -8,58 +8,72 @@ expression: "catalog_snapshot(&ModelCatalog::discovered(ProviderId::new(\"claude
   "models": [
     {
       "id": "default",
+      "display_name": "Default (recommended)",
       "reasoning_efforts": []
     },
     {
       "id": "opus",
+      "display_name": "Opus 5.5",
       "reasoning_efforts": []
     },
     {
       "id": "fable",
+      "display_name": "Fable 5.2",
       "reasoning_efforts": []
     },
     {
       "id": "sonnet",
+      "display_name": "Sonnet 5.5",
       "reasoning_efforts": []
     },
     {
       "id": "haiku",
+      "display_name": "Haiku 5.5",
       "reasoning_efforts": []
     },
     {
       "id": "claude-fable-5-1",
+      "display_name": "Fable 5.1",
       "reasoning_efforts": []
     },
     {
       "id": "claude-haiku-4-5-20251001",
+      "display_name": "Haiku 4.5",
       "reasoning_efforts": []
     },
     {
       "id": "claude-sonnet-5",
+      "display_name": "Sonnet 5",
       "reasoning_efforts": []
     },
     {
       "id": "claude-opus-5",
+      "display_name": "Opus 5",
       "reasoning_efforts": []
     },
     {
       "id": "claude-fable-5",
+      "display_name": "Fable 5",
       "reasoning_efforts": []
     },
     {
       "id": "claude-opus-4-8",
+      "display_name": "Opus 4.8",
       "reasoning_efforts": []
     },
     {
       "id": "claude-opus-4-7",
+      "display_name": "Opus 4.7",
       "reasoning_efforts": []
     },
     {
       "id": "claude-opus-4-6",
+      "display_name": "Opus 4.6",
       "reasoning_efforts": []
     },
     {
       "id": "claude-sonnet-4-6",
+      "display_name": "Sonnet 4.6",
       "reasoning_efforts": []
     }
   ]

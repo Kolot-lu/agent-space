@@ -59,5 +59,10 @@ name = "provider_setup"
 path = "tests/provider_setup.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "model_catalog"
+path = "tests/model_catalog.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

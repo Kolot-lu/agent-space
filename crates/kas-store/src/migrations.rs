@@ -113,7 +113,17 @@ CREATE TABLE settings_provider_binary (
 );
 ";
 
-const LATEST: u32 = 4;
+/// Schema V5: discovered provider model catalogs.
+const V5: &str = r"
+CREATE TABLE provider_model_catalog (
+    provider TEXT PRIMARY KEY NOT NULL,
+    provider_version TEXT,
+    discovered_at TEXT NOT NULL,
+    models TEXT NOT NULL
+);
+";
+
+const LATEST: u32 = 5;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -134,6 +144,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 4 {
         run_version(conn, 4, V4)?;
+    }
+    if current < 5 {
+        run_version(conn, 5, V5)?;
     }
     Ok(())
 }

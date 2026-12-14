@@ -6,6 +6,7 @@ mod doctor;
 mod event_log;
 mod launch_prep;
 mod mcp_access;
+mod model_catalog;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
@@ -23,6 +24,9 @@ pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use mcp_access::{McpAccess, McpToolset};
+pub use model_catalog::{
+    ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
+};
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
 pub use provider_install::{
     Artifact, ArtifactFetcher, CancelFlag, InstallPlan, InstallPlanner, Unpack, Verify,

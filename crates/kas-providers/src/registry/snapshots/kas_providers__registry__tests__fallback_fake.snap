@@ -1,5 +1,5 @@
 ---
-source: crates/kas-providers/src/registry/mod.rs
+source: crates/kas-providers/src/registry/tests.rs
 expression: catalog_snapshot(&fake_models)
 ---
 {
@@ -8,10 +8,12 @@ expression: catalog_snapshot(&fake_models)
   "models": [
     {
       "id": "fake-model",
+      "display_name": null,
       "reasoning_efforts": []
     },
     {
       "id": "fake-reasoner",
+      "display_name": null,
       "reasoning_efforts": [
         "low",
         "medium",

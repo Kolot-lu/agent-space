@@ -136,6 +136,8 @@ pub struct ProviderInfo {
 pub struct ModelOption {
     /// Model id within the provider.
     pub id: ModelId,
+    /// Human-readable label; `None` means the UI should show [`Self::id`].
+    pub display_name: Option<String>,
     /// Reasoning efforts this model accepts; empty when the model has none.
     pub reasoning_efforts: Vec<ReasoningEffort>,
 }

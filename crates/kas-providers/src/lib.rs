@@ -24,10 +24,10 @@ mod profiles;
 mod registry;
 mod setup;
 
-pub use acp::AcpConnector;
+pub use acp::{AcpConnector, AcpModelDiscovery, DISCOVERY_TIMEOUT};
 pub use catalog::{
-    CatalogSource, ModelCatalog, ModelCatalogCache, ModelCatalogEntry, catalog_snapshot,
-    parse_models_from_acp_jsonl, parse_models_from_session_new,
+    CatalogSource, ModelCatalog, ModelCatalogEntry, catalog_snapshot, parse_models_from_acp_jsonl,
+    parse_models_from_session_new,
 };
 pub use error::ProviderError;
 pub use headless::{

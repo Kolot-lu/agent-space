@@ -12,6 +12,7 @@ mod doctor;
 mod doctor_tests;
 mod fake_binary;
 mod migrate;
+mod model_catalog_jobs;
 mod system;
 mod tracing_init;
 
