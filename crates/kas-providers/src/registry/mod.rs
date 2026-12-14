@@ -159,7 +159,11 @@ impl ProviderRegistry {
 
     /// Doctor health for a registered profile (shared by ACP and headless connectors).
     #[must_use]
-    pub(crate) async fn check_health(&self, provider: &ProviderId) -> ProviderHealth {
+    pub(crate) async fn check_health(
+        &self,
+        provider: &ProviderId,
+        chosen: Option<&std::path::Path>,
+    ) -> ProviderHealth {
         match self.get(provider) {
             Ok(profile) if profile.provider().as_str() == "fake" => ProviderHealth {
                 provider: provider.clone(),
@@ -170,10 +174,10 @@ impl ProviderRegistry {
                 fix_hint: None,
             },
             Ok(profile) if profile.provider().as_str() == "claude" => {
-                check_claude(provider, profile.binary()).await
+                check_claude(provider, profile.binary(), chosen).await
             }
             Ok(profile) if profile.provider().as_str() == "cursor" => {
-                check_cursor(provider, profile.binary()).await
+                check_cursor(provider, profile.binary(), chosen).await
             }
             Ok(_) => ProviderHealth {
                 provider: provider.clone(),

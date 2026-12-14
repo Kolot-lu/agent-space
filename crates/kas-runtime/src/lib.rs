@@ -7,6 +7,7 @@
 mod error;
 pub mod git;
 pub mod process;
+pub mod secrets;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -14,3 +15,4 @@ pub mod testing;
 pub use error::RuntimeError;
 pub use git::GitWorkspace;
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
+pub use secrets::KeyringSecretStore;

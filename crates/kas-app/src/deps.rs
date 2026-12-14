@@ -2,8 +2,8 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, Clock, EventLog, IdGen, McpAccess, MessageRepo, PermissionRepo,
-    ProjectRepo, TaskRepo, Workspace,
+    AgentConnector, AgentRepo, Clock, EventLog, IdGen, LaunchPrep, McpAccess, MessageRepo,
+    PermissionRepo, ProjectRepo, TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -34,4 +34,6 @@ pub struct Deps {
     pub clock: Arc<dyn Clock>,
     /// UUID generator.
     pub ids: Arc<dyn IdGen>,
+    /// Resolves provider binaries and injects secrets before a session starts.
+    pub launch: Arc<dyn LaunchPrep>,
 }

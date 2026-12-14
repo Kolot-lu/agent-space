@@ -1,13 +1,14 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod provider_setup;
 mod settings;
 
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService, ProjectService,
-    SettingsService, TaskService,
+    ProviderSetupService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, ProjectName};
 use kas_protocol::{Command, CommandOutput, Outcome, PermissionMode};
@@ -27,6 +28,7 @@ pub(crate) struct Handler {
     mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
+    setup: Arc<ProviderSetupService>,
     doctor: DoctorRunner,
 }
 
@@ -39,6 +41,7 @@ impl Handler {
         mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
         settings: Arc<SettingsService>,
+        setup: Arc<ProviderSetupService>,
         doctor: DoctorRunner,
     ) -> Self {
         Self {
@@ -49,6 +52,7 @@ impl Handler {
             mailbox,
             coordinator,
             settings,
+            setup,
             doctor,
         }
     }
@@ -107,6 +111,17 @@ impl Handler {
                 role,
                 kind,
             } => self.resolve_model(project, role, kind).await,
+            Command::ProviderStatuses => self.provider_statuses().await,
+            Command::ProviderStatus { provider } => self.provider_status(provider).await,
+            Command::ProviderUseBinary { provider, path } => {
+                self.provider_use_binary(provider, path).await
+            }
+            Command::ProviderSetApiKey { provider, key } => {
+                self.provider_set_api_key(provider, key.as_str()).await
+            }
+            Command::ProviderClearApiKey { provider } => {
+                self.provider_clear_api_key(provider).await
+            }
         }
     }
 

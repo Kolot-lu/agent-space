@@ -8,6 +8,7 @@ mod ids;
 mod message;
 mod permission;
 mod project;
+mod provider_setup;
 mod settings;
 mod task;
 mod time;
@@ -20,6 +21,7 @@ pub(crate) use ids::{parse_agent_id, parse_permission_request_id, parse_project_
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::project;
+pub(crate) use provider_setup::provider_setup_status;
 pub(crate) use settings::{
     model_defaults_in, model_option, model_settings, provider_info, role_name_in,
 };

@@ -45,7 +45,7 @@ impl AgentConnector for HeadlessConnector {
         if let Some(health) = crate::connector_catalog::planned_check(provider) {
             return health;
         }
-        self.registry.check_health(provider).await
+        self.registry.check_health(provider, None).await
     }
 
     crate::connector_catalog::impl_registry_connector_catalog!();
@@ -69,7 +69,12 @@ impl HeadlessConnector {
             None => pending_session_id()?,
         };
         Ok(Arc::new(HeadlessSession::new(
-            profile, spec.cwd, sink, initial,
+            profile,
+            spec.cwd,
+            sink,
+            initial,
+            spec.extra_env,
+            spec.binary_override,
         )))
     }
 }

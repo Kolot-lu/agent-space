@@ -9,6 +9,7 @@ import type { ModelSettings } from "./ModelSettings";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProviderInfo } from "./ProviderInfo";
+import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { Task } from "./Task";
 
 /**
@@ -70,4 +71,12 @@ settings: ModelSettings, } | { "type": "model",
 /**
  * Effective model.
  */
-model: ModelChoice, };
+model: ModelChoice, } | { "type": "provider_statuses", 
+/**
+ * Statuses in catalog order.
+ */
+statuses: Array<ProviderSetupStatus>, } | { "type": "provider_status", 
+/**
+ * Status. Never includes an API key.
+ */
+status: ProviderSetupStatus, };

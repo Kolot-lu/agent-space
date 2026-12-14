@@ -54,5 +54,10 @@ name = "settings_service"
 path = "tests/settings_service.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "provider_setup"
+path = "tests/provider_setup.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

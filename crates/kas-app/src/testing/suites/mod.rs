@@ -7,5 +7,6 @@ pub mod event_log;
 pub mod message_repo;
 pub mod permission_repo;
 pub mod project_repo;
+pub mod secret_store;
 pub mod settings_repo;
 pub mod task_repo;

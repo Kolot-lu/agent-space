@@ -105,7 +105,15 @@ CREATE TABLE settings_last_used (
 );
 ";
 
-const LATEST: u32 = 3;
+/// Schema V4: chosen provider CLI path (the binary the user picked).
+const V4: &str = r"
+CREATE TABLE settings_provider_binary (
+    provider TEXT PRIMARY KEY NOT NULL,
+    path TEXT NOT NULL
+);
+";
+
+const LATEST: u32 = 4;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -123,6 +131,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 3 {
         run_version(conn, 3, V3)?;
+    }
+    if current < 4 {
+        run_version(conn, 4, V4)?;
     }
     Ok(())
 }

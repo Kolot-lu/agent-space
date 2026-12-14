@@ -23,6 +23,8 @@ pub struct FakeConnector {
     providers: Mutex<BTreeMap<ProviderId, ProviderInfo>>,
     /// Model catalogs keyed by provider.
     catalogs: Mutex<HashMap<ProviderId, Vec<ModelOption>>>,
+    /// Launch specs passed to [`AgentConnector::start`], oldest first.
+    launches: Mutex<Vec<LaunchSpec>>,
 }
 
 impl FakeConnector {
@@ -123,6 +125,12 @@ impl FakeConnector {
     pub fn session(&self, agent: AgentId) -> Option<Arc<FakeSession>> {
         lock(&self.sessions).get(&agent).cloned()
     }
+
+    /// Launch specs received by [`AgentConnector::start`], oldest first.
+    #[must_use]
+    pub fn launches(&self) -> Vec<LaunchSpec> {
+        lock(&self.launches).clone()
+    }
 }
 
 #[async_trait::async_trait]
@@ -147,7 +155,9 @@ impl AgentConnector for FakeConnector {
             fail_next_prompt: Mutex::new(false),
             fail_next_set_permission_mode: Mutex::new(false),
         });
-        lock(&self.sessions).insert(spec.agent_id, Arc::clone(&session));
+        let agent_id = spec.agent_id;
+        lock(&self.launches).push(spec);
+        lock(&self.sessions).insert(agent_id, Arc::clone(&session));
         Ok(session as Arc<dyn AgentSession>)
     }
 

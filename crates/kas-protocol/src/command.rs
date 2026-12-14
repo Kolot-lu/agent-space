@@ -3,7 +3,34 @@
 use crate::dto::{AgentKind, ModelChoice, ModelDefaults, PermissionMode};
 use crate::ids::{AgentId, PermissionRequestId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use ts_rs::TS;
+
+/// API key on the wire. `Debug` is always `***`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(transparent)]
+#[ts(type = "string")]
+pub struct SensitiveString(String);
+
+impl SensitiveString {
+    /// Wraps a secret the client sent. Callers must not log [`Self::as_str`].
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    /// Borrows the raw secret for keychain storage.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for SensitiveString {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("***")
+    }
+}
 
 /// Request body inside a client `request` frame.
 ///
@@ -166,6 +193,37 @@ pub enum Command {
         role: String,
         /// Coordinator vs worker picks which project/global field applies.
         kind: AgentKind,
+    },
+    /// Lists setup status for available providers.
+    /// Returns [`CommandOutput::ProviderStatuses`](crate::CommandOutput::ProviderStatuses).
+    ProviderStatuses,
+    /// Setup status for one provider.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderStatus {
+        /// Provider id.
+        provider: String,
+    },
+    /// Records `path` as the binary to launch for `provider`.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderUseBinary {
+        /// Provider id.
+        provider: String,
+        /// Filesystem path of the chosen binary.
+        path: String,
+    },
+    /// Stores an API key. The key is not echoed in the response or in events.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSetApiKey {
+        /// Provider id.
+        provider: String,
+        /// API key. Redacted in `Debug`.
+        key: SensitiveString,
+    },
+    /// Removes the stored API key.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderClearApiKey {
+        /// Provider id.
+        provider: String,
     },
 }
 

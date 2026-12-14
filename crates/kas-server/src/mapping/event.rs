@@ -41,6 +41,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::PermissionSaved { request: r } => Event::PermissionSaved {
             request: permission_request(&r),
         },
+        AppEvent::ProviderStateChanged { status } => Event::ProviderStateChanged {
+            status: super::provider_setup_status(&status),
+        },
     }
 }
 

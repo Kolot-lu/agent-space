@@ -1,17 +1,20 @@
 //! Minimal CLI health checks (providers + git). Lives here until a shared `DoctorService` exists.
 
 use crate::compose::doctor_connector;
-use kas_app::{AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, ToolHealth};
+use kas_app::{
+    AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, SettingsRepo, ToolHealth,
+};
 use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 
 /// Runs `check` for every registered provider plus a `git` PATH probe.
 ///
 /// # Errors
 /// Returns an error when the connector cannot be built.
 pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorReport> {
-    let connector = doctor_connector(fake_binary)?;
+    let connector = doctor_connector(fake_binary, None)?;
     Ok(collect_report(&connector).await)
 }
 
@@ -84,9 +87,22 @@ pub fn format_report(
 /// # Errors
 /// Returns an error when the connector cannot be built.
 pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
-    let connector = doctor_connector(fake_binary)?;
+    let connector = doctor_connector(fake_binary, stored_provider_binaries())?;
     let report = collect_report(&connector).await;
     Ok(format_report(&report, |id| connector.supports_mcp(id)))
+}
+
+/// Opens the app database when it already exists so doctor uses the chosen binaries.
+///
+/// Missing database is not an error: resolution falls back to the usual PATH lookup.
+fn stored_provider_binaries() -> Option<Arc<dyn SettingsRepo>> {
+    let data_dir = crate::config::default_data_dir().ok()?;
+    let path = data_dir.join("kas.db");
+    if !path.is_file() {
+        return None;
+    }
+    let store = kas_store::open(&path).ok()?;
+    Some(Arc::new(store.settings()))
 }
 
 fn is_provider_healthy(health: &ProviderHealth) -> bool {

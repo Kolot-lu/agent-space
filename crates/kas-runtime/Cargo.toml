@@ -16,6 +16,7 @@ testing = []
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 async-trait = { workspace = true }
+keyring = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = [
     "fs",
@@ -25,6 +26,21 @@ tokio = { workspace = true, features = [
     "rt",
     "sync",
     "time",
+] }
+
+# Platform credential stores are opt-in in keyring 3; without these the default is the
+# in-memory mock and API keys would not survive a daemon restart.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { workspace = true, features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { workspace = true, features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { workspace = true, features = [
+    "linux-native-sync-persistent",
+    "crypto-rust",
+    "vendored",
 ] }
 
 [dev-dependencies]

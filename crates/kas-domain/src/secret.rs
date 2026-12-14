@@ -1,0 +1,107 @@
+//! Keychain names and values. Values never serialize and never render in `Debug`.
+
+use crate::ProviderId;
+use crate::error::DomainError;
+use std::fmt::{self, Display, Formatter};
+
+/// Keychain entry name. Provider API keys use `provider.<id>.api_key`.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SecretKey(String);
+
+impl SecretKey {
+    /// Keychain name for a provider's API key (`provider.<id>.api_key`).
+    #[must_use]
+    pub fn provider_api_key(provider: &ProviderId) -> Self {
+        Self(format!("provider.{}.api_key", provider.as_str()))
+    }
+
+    /// Returns the keychain entry name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Display for SecretKey {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl fmt::Debug for SecretKey {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("SecretKey").field(&self.0).finish()
+    }
+}
+
+/// A secret value. `Debug` and `Display` always render `***`.
+///
+/// There is no `Serialize` impl: the value must not appear in events, DTOs or logs.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SecretValue(String);
+
+impl SecretValue {
+    /// Wraps a non-empty secret.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when `value` is empty.
+    pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
+        let value = value.into();
+        if value.is_empty() {
+            return Err(DomainError::Invalid {
+                field: "secret",
+                reason: "must not be empty",
+            });
+        }
+        Ok(Self(value))
+    }
+
+    /// Borrows the raw secret for process injection.
+    ///
+    /// Callers must not log, store or send this string.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Display for SecretValue {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("***")
+    }
+}
+
+impl fmt::Debug for SecretValue {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("***")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_api_key_name() {
+        let provider = ProviderId::new("claude").expect("provider");
+        let key = SecretKey::provider_api_key(&provider);
+        assert_eq!(key.as_str(), "provider.claude.api_key");
+    }
+
+    #[test]
+    fn secret_value_redacts_debug_and_display() {
+        let value = SecretValue::new("super-secret-value").expect("secret");
+        let debug = format!("{value:?}");
+        let display = format!("{value}");
+        assert_eq!(debug, "***");
+        assert_eq!(display, "***");
+        assert!(!debug.contains("super-secret"));
+        assert!(!display.contains("super-secret"));
+        assert_eq!(value.expose(), "super-secret-value");
+    }
+
+    #[test]
+    fn empty_secret_is_rejected() {
+        assert!(SecretValue::new("").is_err());
+    }
+}

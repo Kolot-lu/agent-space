@@ -3,7 +3,7 @@
 use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::headless::parse::{extract_session_id, parse_headless_ndjson};
 use crate::profile::ProviderProfile;
-use kas_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
+use kas_app::{AgentSession, AppError, AppResult, EventSink, ProcessEnv, PromptInput};
 use kas_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId, StopReason};
 use std::process::Stdio as StdStdio;
 use std::sync::{Arc, Mutex as StdMutex};
@@ -18,6 +18,8 @@ pub(super) struct HeadlessSession {
     cwd: std::path::PathBuf,
     sink: Arc<dyn EventSink>,
     child: Mutex<Option<Child>>,
+    extra_env: ProcessEnv,
+    binary_override: Option<std::path::PathBuf>,
 }
 
 impl HeadlessSession {
@@ -26,6 +28,8 @@ impl HeadlessSession {
         cwd: std::path::PathBuf,
         sink: Arc<dyn EventSink>,
         initial_session: SessionId,
+        extra_env: ProcessEnv,
+        binary_override: Option<std::path::PathBuf>,
     ) -> Self {
         Self {
             session_id: StdMutex::new(initial_session),
@@ -33,6 +37,8 @@ impl HeadlessSession {
             cwd,
             sink,
             child: Mutex::new(None),
+            extra_env,
+            binary_override,
         }
     }
 
@@ -43,8 +49,9 @@ impl HeadlessSession {
                 return Err(ProviderError::provider("headless turn already in progress"));
             }
         }
-        let binary = self.profile.headless_binary();
-        let mut command = Command::new(binary);
+        let override_binary = self.binary_override.clone();
+        let binary = override_binary.unwrap_or_else(|| self.profile.headless_binary().clone());
+        let mut command = Command::new(&binary);
         command
             .args(self.profile.headless_args())
             .arg(&prompt)
@@ -54,6 +61,7 @@ impl HeadlessSession {
                     .iter()
                     .map(|(key, value)| (key.as_str(), value.as_str())),
             )
+            .envs(self.extra_env.iter())
             .current_dir(&self.cwd)
             .stdin(StdStdio::null())
             .stdout(StdStdio::piped())

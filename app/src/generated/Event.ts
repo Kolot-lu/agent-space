@@ -6,6 +6,7 @@ import type { Message } from "./Message";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
+import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { Task } from "./Task";
 import type { TaskId } from "./TaskId";
 
@@ -48,4 +49,8 @@ message: Message, } | { "type": "permission_saved",
 /**
  * Saved permission request.
  */
-request: PermissionRequest, } | { "type": "resync" };
+request: PermissionRequest, } | { "type": "resync" } | { "type": "provider_state_changed", 
+/**
+ * Snapshot after the change.
+ */
+status: ProviderSetupStatus, };

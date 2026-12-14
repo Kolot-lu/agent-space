@@ -5,13 +5,16 @@ use crate::doctor::collect_report;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, SettingsService, build_agent_graph,
+    AgentService, CoordinatorService, Deps, MailboxService, ProviderSetupService, SecretStore,
+    SettingsRepo, SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
-use kas_providers::{AcpConnector, ProviderRegistry};
-use kas_runtime::GitWorkspace;
-use kas_server::{DoctorRunner, UiServer};
+use kas_providers::{
+    AcpConnector, ProfileProviderSetup, ProviderLaunchPrep, ProviderRegistry, SearchRoots,
+};
+use kas_runtime::{GitWorkspace, KeyringSecretStore};
+use kas_server::{DoctorRunner, UiHost, UiServer};
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
@@ -43,6 +46,8 @@ pub struct Composed {
     pub mailbox: Arc<MailboxService>,
     /// Process-wide model-defaults service, shared by `/ui` and `/mcp`.
     pub settings: Arc<SettingsService>,
+    /// Provider install status, chosen binary and API keys.
+    pub provider_setup: Arc<ProviderSetupService>,
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
@@ -95,32 +100,30 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .local_addr()
         .map_err(|err| anyhow::anyhow!("resolve bound address: {err}"))?;
     let store = Store::open(&config.db_path()).map_err(|err| anyhow::anyhow!("{err}"))?;
+    let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
+    let secrets: Arc<dyn SecretStore> = Arc::new(KeyringSecretStore::new("agent-space"));
+    let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
     let script = resolve_fake_script(&config.data_dir, fake_script)?;
     let registry = build_registry(fake_bin, Some(script))?;
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
-    let connector = Arc::new(AcpConnector::new(registry));
+    let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
     let mcp = Arc::new(TokenMcpAccess::new(
         Arc::clone(&mcp_tokens),
         format!("http://{bound_addr}/mcp"),
     ));
-    let deps = Deps {
-        projects: Arc::new(store.projects()),
-        agents: Arc::new(store.agents()),
-        tasks: Arc::new(store.tasks()),
-        messages: Arc::new(store.messages()),
-        permissions: Arc::new(store.permissions()),
-        event_log: Arc::new(store.event_log()),
-        connector: Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+    let deps = app_deps(
+        &store,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         mcp,
-        workspace: Arc::new(workspace),
-        bus: shared_bus(),
-        clock: Arc::new(WallClock),
-        ids: Arc::new(UuidV7IdGen),
-    };
+        workspace,
+        Arc::clone(&settings_repo),
+        Arc::clone(&secrets),
+        roots.clone(),
+    );
     let (agents, mailbox) = build_agent_graph(deps.clone());
     let recovered = agents
         .recover_after_crash()
@@ -131,6 +134,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         "crash recovery: transitioned in-flight agents to Stopped"
     );
     let settings = load_settings(&store, Arc::clone(&deps.connector), fallback).await?;
+    let provider_setup = Arc::new(ProviderSetupService::new(
+        Arc::clone(&deps.connector),
+        Arc::new(ProfileProviderSetup::new(Arc::clone(&settings_repo), roots)),
+        secrets,
+        Arc::clone(&settings_repo),
+        Arc::clone(&deps.bus),
+    ));
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -150,18 +160,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .with_json_response(true)
         .with_sse_keep_alive(None);
     let mcp_surface = McpSurface::new(Arc::clone(&mcp_tokens), mcp_app).with_config(mcp_config);
-    let doctor_connector = Arc::clone(&deps.connector);
-    let doctor: DoctorRunner = Arc::new(move || {
-        let connector = Arc::clone(&doctor_connector);
-        Box::pin(async move { collect_report(connector.as_ref()).await })
-    });
-    let server = UiServer::new(
+    let server = ui_server(
         deps.clone(),
         Arc::clone(&agents),
         Arc::clone(&mailbox),
         coordinator,
         Arc::clone(&settings),
-        doctor,
+        Arc::clone(&provider_setup),
         config.ui_token,
     );
     Ok(Composed {
@@ -169,11 +174,66 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         agents,
         mailbox,
         settings,
+        provider_setup,
         mcp_tokens,
         listener,
         server,
         mcp: mcp_surface,
     })
+}
+
+fn ui_server(
+    deps: Deps,
+    agents: Arc<AgentService>,
+    mailbox: Arc<MailboxService>,
+    coordinator: Arc<CoordinatorService>,
+    settings: Arc<SettingsService>,
+    provider_setup: Arc<ProviderSetupService>,
+    token: String,
+) -> UiServer {
+    let doctor_connector = Arc::clone(&deps.connector);
+    let doctor: DoctorRunner = Arc::new(move || {
+        let connector = Arc::clone(&doctor_connector);
+        Box::pin(async move { collect_report(connector.as_ref()).await })
+    });
+    UiServer::new(
+        deps,
+        agents,
+        mailbox,
+        coordinator,
+        settings,
+        UiHost {
+            setup: provider_setup,
+            doctor,
+        },
+        token,
+    )
+}
+
+fn app_deps(
+    store: &Store,
+    connector: Arc<dyn kas_app::AgentConnector>,
+    mcp: Arc<TokenMcpAccess>,
+    workspace: GitWorkspace,
+    settings: Arc<dyn SettingsRepo>,
+    secrets: Arc<dyn SecretStore>,
+    roots: SearchRoots,
+) -> Deps {
+    Deps {
+        projects: Arc::new(store.projects()),
+        agents: Arc::new(store.agents()),
+        tasks: Arc::new(store.tasks()),
+        messages: Arc::new(store.messages()),
+        permissions: Arc::new(store.permissions()),
+        event_log: Arc::new(store.event_log()),
+        connector,
+        mcp,
+        workspace: Arc::new(workspace),
+        bus: shared_bus(),
+        clock: Arc::new(WallClock),
+        ids: Arc::new(UuidV7IdGen),
+        launch: Arc::new(ProviderLaunchPrep::new(settings, secrets, roots)),
+    }
 }
 
 async fn load_settings(
@@ -244,7 +304,14 @@ fn build_registry(
 }
 
 /// Builds a connector registry for [`crate::run_doctor`] (same profiles as serve).
-pub(crate) fn doctor_connector(fake_binary: Option<PathBuf>) -> anyhow::Result<AcpConnector> {
+pub(crate) fn doctor_connector(
+    fake_binary: Option<PathBuf>,
+    settings: Option<Arc<dyn SettingsRepo>>,
+) -> anyhow::Result<AcpConnector> {
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
-    Ok(AcpConnector::new(build_registry(fake_bin, None)?))
+    let mut connector = AcpConnector::new(build_registry(fake_bin, None)?);
+    if let Some(settings) = settings {
+        connector = connector.with_settings(settings);
+    }
+    Ok(connector)
 }

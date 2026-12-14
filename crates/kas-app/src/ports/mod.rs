@@ -4,7 +4,9 @@ mod agent;
 mod delivery;
 mod doctor;
 mod event_log;
+mod launch_prep;
 mod mcp_access;
+mod provider_setup;
 mod repos;
 mod settings_repo;
 mod system;
@@ -12,12 +14,17 @@ mod workspace;
 
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption,
-    PermissionPrompt, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
+    PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
+pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use mcp_access::{McpAccess, McpToolset};
+pub use provider_setup::{
+    AccountLabel, AuthMethod, BinarySource, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
+    SecretStore, SetupProblem,
+};
 pub use repos::{AgentRepo, MessageRepo, PermissionRepo, ProjectRepo, TaskRepo};
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use system::{Clock, IdGen};

@@ -7,6 +7,7 @@ import type { NewAgent } from "./NewAgent";
 import type { PermissionMode } from "./PermissionMode";
 import type { PermissionRequestId } from "./PermissionRequestId";
 import type { ProjectId } from "./ProjectId";
+import type { SensitiveString } from "./SensitiveString";
 
 /**
  * Request body inside a client `request` frame.
@@ -158,4 +159,28 @@ role: string,
 /**
  * Coordinator vs worker picks which project/global field applies.
  */
-kind: AgentKind, };
+kind: AgentKind, } | { "type": "provider_statuses" } | { "type": "provider_status", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_use_binary", 
+/**
+ * Provider id.
+ */
+provider: string, 
+/**
+ * Filesystem path of the chosen binary.
+ */
+path: string, } | { "type": "provider_set_api_key", 
+/**
+ * Provider id.
+ */
+provider: string, 
+/**
+ * API key. Redacted in `Debug`.
+ */
+key: SensitiveString, } | { "type": "provider_clear_api_key", 
+/**
+ * Provider id.
+ */
+provider: string, };

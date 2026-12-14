@@ -7,6 +7,7 @@ use kas_domain::{
     ModelChoice, ModelDefaults, ModelId, Project, ProjectId, ProjectName, ProviderId,
     ReasoningEffort, RoleName,
 };
+use std::path::PathBuf;
 use time::OffsetDateTime;
 
 /// Runs the generic [`SettingsRepo`] checks against `settings`.
@@ -22,6 +23,7 @@ pub async fn run(projects: &dyn ProjectRepo, settings: &dyn SettingsRepo) {
     };
     check_scoped_round_trip(settings, project).await;
     check_overwrite_and_delete(settings, project).await;
+    check_provider_binary_round_trip(settings).await;
 }
 
 /// Checks that deleting a project cascades to its settings rows.
@@ -84,6 +86,43 @@ fn assert_project_scope(
         &[(project, role.clone(), role_choice.clone())]
     );
     assert_eq!(&loaded.last_used, &[(project, last.clone())]);
+}
+
+async fn check_provider_binary_round_trip(settings: &dyn SettingsRepo) {
+    let Some(provider) = unwrap_ok(ProviderId::new("claude")) else {
+        return;
+    };
+    let Some(missing) = unwrap_ok(settings.provider_binary(&provider).await) else {
+        return;
+    };
+    assert!(missing.is_none());
+    let path = PathBuf::from("/opt/kas/claude");
+    assert!(
+        settings
+            .save_provider_binary(&provider, &path)
+            .await
+            .is_ok()
+    );
+    let Some(stored) = unwrap_ok(settings.provider_binary(&provider).await) else {
+        return;
+    };
+    assert_eq!(stored.as_deref(), Some(path.as_path()));
+    let replacement = PathBuf::from("/opt/kas/claude-next");
+    assert!(
+        settings
+            .save_provider_binary(&provider, &replacement)
+            .await
+            .is_ok()
+    );
+    let Some(loaded) = unwrap_ok(settings.load().await) else {
+        return;
+    };
+    assert!(
+        loaded
+            .provider_binaries
+            .iter()
+            .any(|(id, stored_path)| id == &provider && stored_path == &replacement)
+    );
 }
 
 async fn check_global_round_trip(settings: &dyn SettingsRepo) {

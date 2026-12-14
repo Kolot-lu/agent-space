@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
-use crate::ports::{AgentConnector, McpAccess, Workspace};
+use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
     FakeMcpAccess, FixedClock, InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo,
     InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
@@ -45,6 +45,7 @@ pub fn memory_deps_with_mcp(
         bus,
         clock: Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH)),
         ids: Arc::new(SequentialIdGen::new()),
+        launch: Arc::new(NoopLaunchPrep),
     }
 }
 

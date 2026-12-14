@@ -35,11 +35,16 @@ pub(super) async fn start_session(
     }
     let profile = registry.get(&spec.model.provider)?.clone();
     let provider_name = profile.provider().as_str().to_owned();
+    let binary = spec
+        .binary_override
+        .clone()
+        .unwrap_or_else(|| profile.binary().clone());
     // Shared ProcessRunner will own spawning later; temporary direct tokio::process here.
-    let mut command = Command::new(profile.binary());
+    let mut command = Command::new(&binary);
     command
         .args(profile.args())
         .envs(profile.env().iter().map(|(k, v)| (k.as_str(), v.as_str())))
+        .envs(spec.extra_env.iter())
         .current_dir(&spec.cwd)
         .stdin(StdStdio::piped())
         .stdout(StdStdio::piped())

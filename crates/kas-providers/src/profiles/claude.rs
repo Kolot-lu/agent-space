@@ -128,7 +128,11 @@ pub fn resolve_claude_acp_binary() -> Option<PathBuf> {
 /// `binary` is the path (or bare name) stored on the profile. Existence is checked without
 /// spawning the Claude CLI; login runs only when [`LIVE_PROVIDER_CHECK_ENV`] is `1`.
 #[must_use]
-pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> kas_app::ProviderHealth {
+pub(crate) async fn check_claude(
+    provider: &ProviderId,
+    binary: &Path,
+    chosen: Option<&Path>,
+) -> kas_app::ProviderHealth {
     let resolved = resolve_binary(binary, BINARY_NAME).or_else(resolve_claude_acp_binary);
     let Some(binary) = resolved else {
         return missing_binary_health(
@@ -143,8 +147,9 @@ pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> kas_ap
     };
     let version = probe_version(&binary);
     let (logged_in, problems, fix_hint) = if live_provider_check_allowed() {
+        let cli = crate::setup::resolve_chosen_or_existing(chosen, find_on_path("claude"));
         finish_login_probe(
-            probe_claude_login().await,
+            probe_claude_login(cli).await,
             "claude CLI reports not logged in",
             "run `claude login` then retry Doctor",
             "run `claude auth status` / `claude login`",
@@ -157,8 +162,8 @@ pub(crate) async fn check_claude(provider: &ProviderId, binary: &Path) -> kas_ap
     installed_health(provider.clone(), version, logged_in, problems, fix_hint)
 }
 
-async fn probe_claude_login() -> Result<bool, String> {
-    let claude = find_on_path("claude")
+async fn probe_claude_login(binary: Option<PathBuf>) -> Result<bool, String> {
+    let claude = binary
         .ok_or_else(|| "`claude` CLI not found on PATH (needed for auth status)".to_owned())?;
     let result = tokio::task::spawn_blocking(move || {
         Command::new(&claude).args(["auth", "status"]).output()
@@ -177,14 +182,31 @@ async fn probe_claude_login() -> Result<bool, String> {
     })
 }
 
+/// Login and account fields from `claude auth status` (JSON or a `loggedIn:` line).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ClaudeAuth {
+    /// Whether the CLI reports a subscription login.
+    pub logged_in: bool,
+    /// Account email, when present.
+    pub email: Option<String>,
+    /// `planTier`, otherwise `subscriptionType`.
+    pub plan: Option<String>,
+}
+
 /// Parses login from `claude auth status` text (JSON or `loggedIn: true/false`).
-fn parse_logged_in(text: &str) -> Option<bool> {
+pub(crate) fn parse_claude_auth(text: &str) -> Option<ClaudeAuth> {
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(text.trim()) {
-        if let Some(flag) = value.get("loggedIn").and_then(serde_json::Value::as_bool) {
-            return Some(flag);
-        }
-        if let Some(flag) = value.get("logged_in").and_then(serde_json::Value::as_bool) {
-            return Some(flag);
+        let logged_in = value
+            .get("loggedIn")
+            .or_else(|| value.get("logged_in"))
+            .and_then(serde_json::Value::as_bool);
+        if let Some(logged_in) = logged_in {
+            return Some(ClaudeAuth {
+                logged_in,
+                email: json_string(&value, "email"),
+                plan: json_string(&value, "planTier")
+                    .or_else(|| json_string(&value, "subscriptionType")),
+            });
         }
     }
     for line in text.lines() {
@@ -192,14 +214,33 @@ fn parse_logged_in(text: &str) -> Option<bool> {
         if lower.contains("loggedin") || lower.contains("logged_in") || lower.contains("logged in")
         {
             if lower.contains("true") {
-                return Some(true);
+                return Some(ClaudeAuth {
+                    logged_in: true,
+                    email: None,
+                    plan: None,
+                });
             }
             if lower.contains("false") {
-                return Some(false);
+                return Some(ClaudeAuth {
+                    logged_in: false,
+                    email: None,
+                    plan: None,
+                });
             }
         }
     }
     None
+}
+
+fn parse_logged_in(text: &str) -> Option<bool> {
+    parse_claude_auth(text).map(|auth| auth.logged_in)
+}
+
+fn json_string(value: &serde_json::Value, field: &str) -> Option<String> {
+    value
+        .get(field)
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
 }
 
 #[cfg(test)]
@@ -227,6 +268,19 @@ mod tests {
     fn parses_logged_in_json() {
         assert_eq!(parse_logged_in(r#"{"loggedIn": true}"#), Some(true));
         assert_eq!(parse_logged_in("loggedIn: false"), Some(false));
+        let auth = parse_claude_auth(include_str!(
+            "../../tests/fixtures/setup/claude_auth_logged_in.json"
+        ))
+        .expect("fixture");
+        assert!(auth.logged_in);
+        assert_eq!(auth.email.as_deref(), Some("user@example.com"));
+        assert_eq!(auth.plan.as_deref(), Some("pro"));
+        let logged_out = parse_claude_auth(include_str!(
+            "../../tests/fixtures/setup/claude_auth_logged_out.json"
+        ))
+        .expect("fixture");
+        assert!(!logged_out.logged_in);
+        assert!(logged_out.email.is_none());
     }
 
     #[test]

@@ -5,6 +5,7 @@ mod doctor;
 mod message;
 mod permission;
 mod project;
+mod provider_setup;
 mod settings;
 mod task;
 mod timeline;
@@ -16,6 +17,10 @@ pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use project::{Project, ProjectRepo};
+pub use provider_setup::{
+    AccountLabel, AuthMethod, BinarySource, ProviderBinary, ProviderSetupState,
+    ProviderSetupStatus, SetupProblem,
+};
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };

@@ -105,6 +105,8 @@ pub(crate) fn launch_spec() -> LaunchSpec {
         cwd: std::env::temp_dir(),
         resume_session: None,
         mcp: None,
+        binary_override: None,
+        extra_env: kas_app::ProcessEnv::new(),
     }
 }
 

@@ -17,9 +17,19 @@ pub mod testing;
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
 
-use kas_app::{AgentService, CoordinatorService, Deps, MailboxService, SettingsService};
+use kas_app::{
+    AgentService, CoordinatorService, Deps, MailboxService, ProviderSetupService, SettingsService,
+};
 use std::sync::Arc;
 use ui_ws::UiState;
+
+/// Daemon-injected pieces the UI socket needs besides the shared services.
+pub struct UiHost {
+    /// Provider setup status, chosen binary and API keys.
+    pub setup: Arc<ProviderSetupService>,
+    /// Health report runner, so this crate never depends on the daemon.
+    pub doctor: DoctorRunner,
+}
 
 /// Axum UI WebSocket server bound by the caller.
 pub struct UiServer {
@@ -28,6 +38,7 @@ pub struct UiServer {
     mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
+    setup: Arc<ProviderSetupService>,
     doctor: DoctorRunner,
     token: Arc<str>,
 }
@@ -37,8 +48,8 @@ impl UiServer {
     ///
     /// `agents`, `mailbox`, `coordinator` and `settings` are the process-wide services (shared live
     /// sessions, coordinator lifecycle and model defaults), built once at the composition root and
-    /// shared with every other surface (MCP) that needs the same sessions. `doctor` is injected by
-    /// the daemon so this crate never depends on kas-daemon types.
+    /// shared with every other surface (MCP) that needs the same sessions. `host` carries the
+    /// setup service and the doctor runner so this crate never depends on kas-daemon types.
     #[must_use]
     pub fn new(
         deps: Deps,
@@ -46,7 +57,7 @@ impl UiServer {
         mailbox: Arc<MailboxService>,
         coordinator: Arc<CoordinatorService>,
         settings: Arc<SettingsService>,
-        doctor: DoctorRunner,
+        host: UiHost,
         token: String,
     ) -> Self {
         Self {
@@ -55,7 +66,8 @@ impl UiServer {
             mailbox,
             coordinator,
             settings,
-            doctor,
+            setup: host.setup,
+            doctor: host.doctor,
             token: Arc::from(token),
         }
     }
@@ -68,6 +80,7 @@ impl UiServer {
             mailbox: self.mailbox,
             coordinator: self.coordinator,
             settings: self.settings,
+            setup: self.setup,
             doctor: self.doctor,
             token: self.token,
         })

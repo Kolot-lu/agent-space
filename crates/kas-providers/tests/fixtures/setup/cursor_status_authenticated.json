@@ -1,0 +1,7 @@
+{
+  "status": "authenticated",
+  "isAuthenticated": true,
+  "userInfo": {
+    "email": "user@example.com"
+  }
+}

@@ -1,11 +1,15 @@
 //! SQLite [`SettingsRepo`](kas_app::SettingsRepo).
 
+mod rows;
+
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows, execute_unit};
 use kas_app::{AppResult, SettingsRepo, StoredSettings};
-use kas_domain::{
-    ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, ReasoningEffort, RoleName,
+use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
+use rows::{
+    DEFAULTS_CONFLICT_SET, choice_row, defaults_row, map_defaults, map_last_used,
+    map_project_defaults, map_provider_binary, map_role_row,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -64,11 +68,21 @@ impl SettingsRepo for SqliteSettingsRepo {
                 stmt.query_map([], map_last_used)
                     .map_err(StoreError::from)?,
             )?;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT provider, path FROM settings_provider_binary ORDER BY provider ASC",
+                )
+                .map_err(StoreError::from)?;
+            let provider_binaries = collect_rows(
+                stmt.query_map([], map_provider_binary)
+                    .map_err(StoreError::from)?,
+            )?;
             Ok(StoredSettings {
                 global,
                 projects,
                 roles,
                 last_used,
+                provider_binaries,
             })
         })
         .await
@@ -188,104 +202,41 @@ impl SettingsRepo for SqliteSettingsRepo {
         })
         .await
     }
-}
 
-const DEFAULTS_CONFLICT_SET: &str = "coordinator_provider = excluded.coordinator_provider,
-                    coordinator_model = excluded.coordinator_model,
-                    coordinator_reasoning_effort = excluded.coordinator_reasoning_effort,
-                    worker_provider = excluded.worker_provider,
-                    worker_model = excluded.worker_model,
-                    worker_reasoning_effort = excluded.worker_reasoning_effort";
+    async fn provider_binary(
+        &self,
+        provider: &ProviderId,
+    ) -> AppResult<Option<std::path::PathBuf>> {
+        let provider_id = provider.as_str().to_owned();
+        blocking(&self.db, move |conn| {
+            let path = conn
+                .query_row(
+                    "SELECT path FROM settings_provider_binary WHERE provider = ?1",
+                    params![provider_id],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()
+                .map_err(StoreError::from)?;
+            Ok(path.map(std::path::PathBuf::from))
+        })
+        .await
+    }
 
-type DefaultsRow = (
-    String,
-    String,
-    Option<String>,
-    String,
-    String,
-    Option<String>,
-);
-type ChoiceRow = (String, String, Option<String>);
-
-fn defaults_row(defaults: &ModelDefaults) -> DefaultsRow {
-    let coordinator = choice_row(&defaults.coordinator);
-    let worker = choice_row(&defaults.worker);
-    (
-        coordinator.0,
-        coordinator.1,
-        coordinator.2,
-        worker.0,
-        worker.1,
-        worker.2,
-    )
-}
-
-fn choice_row(choice: &ModelChoice) -> ChoiceRow {
-    (
-        choice.provider.as_str().to_owned(),
-        choice.model.as_str().to_owned(),
-        choice
-            .reasoning_effort
-            .as_ref()
-            .map(|effort| effort.as_str().to_owned()),
-    )
-}
-
-fn map_defaults(row: &rusqlite::Row<'_>) -> rusqlite::Result<ModelDefaults> {
-    Ok(ModelDefaults {
-        coordinator: map_choice_cols(row, 0, 1, 2)?,
-        worker: map_choice_cols(row, 3, 4, 5)?,
-    })
-}
-
-fn map_project_defaults(row: &rusqlite::Row<'_>) -> rusqlite::Result<(ProjectId, ModelDefaults)> {
-    let project = parse_project_id(&row.get::<_, String>(0)?)?;
-    let defaults = ModelDefaults {
-        coordinator: map_choice_cols(row, 1, 2, 3)?,
-        worker: map_choice_cols(row, 4, 5, 6)?,
-    };
-    Ok((project, defaults))
-}
-
-fn map_role_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(ProjectId, RoleName, ModelChoice)> {
-    let project = parse_project_id(&row.get::<_, String>(0)?)?;
-    let role = RoleName::new(row.get::<_, String>(1)?)
-        .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
-    let choice = map_choice_cols(row, 2, 3, 4)?;
-    Ok((project, role, choice))
-}
-
-fn map_last_used(row: &rusqlite::Row<'_>) -> rusqlite::Result<(ProjectId, ModelChoice)> {
-    let project = parse_project_id(&row.get::<_, String>(0)?)?;
-    let choice = map_choice_cols(row, 1, 2, 3)?;
-    Ok((project, choice))
-}
-
-fn map_choice_cols(
-    row: &rusqlite::Row<'_>,
-    provider_idx: usize,
-    model_idx: usize,
-    effort_idx: usize,
-) -> rusqlite::Result<ModelChoice> {
-    let provider = ProviderId::new(row.get::<_, String>(provider_idx)?)
-        .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
-    let model = ModelId::new(row.get::<_, String>(model_idx)?)
-        .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
-    let reasoning_effort = match row.get::<_, Option<String>>(effort_idx)? {
-        None => None,
-        Some(value) => Some(
-            ReasoningEffort::new(value)
-                .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?,
-        ),
-    };
-    Ok(ModelChoice {
-        provider,
-        model,
-        reasoning_effort,
-    })
-}
-
-fn parse_project_id(text: &str) -> rusqlite::Result<ProjectId> {
-    text.parse::<ProjectId>()
-        .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))
+    async fn save_provider_binary(
+        &self,
+        provider: &ProviderId,
+        path: &std::path::Path,
+    ) -> AppResult<()> {
+        let provider_id = provider.as_str().to_owned();
+        let path = path.display().to_string();
+        blocking(&self.db, move |conn| {
+            execute_unit(
+                conn,
+                "INSERT INTO settings_provider_binary (provider, path) VALUES (?1, ?2)
+                 ON CONFLICT(provider) DO UPDATE SET path = excluded.path",
+                params![provider_id, path],
+            )
+        })
+        .await
+    }
 }

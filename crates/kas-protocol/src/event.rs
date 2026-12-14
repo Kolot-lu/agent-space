@@ -1,6 +1,8 @@
 //! Server-pushed events on the wire.
 
-use crate::dto::{Agent, AgentEvent, Message, PermissionRequest, Project, Task};
+use crate::dto::{
+    Agent, AgentEvent, Message, PermissionRequest, Project, ProviderSetupStatus, Task,
+};
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -56,4 +58,9 @@ pub enum Event {
     },
     /// Client should refetch its state; it has fallen behind.
     Resync,
+    /// A provider's setup snapshot changed. The status never includes an API key.
+    ProviderStateChanged {
+        /// Snapshot after the change.
+        status: ProviderSetupStatus,
+    },
 }

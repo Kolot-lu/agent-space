@@ -22,6 +22,7 @@ mod known;
 mod profile;
 mod profiles;
 mod registry;
+mod setup;
 
 pub use acp::AcpConnector;
 pub use catalog::{
@@ -40,3 +41,4 @@ pub use profiles::{
     LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary, resolve_cursor_agent_binary,
 };
 pub use registry::ProviderRegistry;
+pub use setup::{ProfileProviderSetup, ProviderLaunchPrep, SearchRoots};

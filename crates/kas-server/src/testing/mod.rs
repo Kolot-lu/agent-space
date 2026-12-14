@@ -12,10 +12,14 @@ mod ws;
 
 use crate::DoctorRunner;
 use crate::UiServer;
-use kas_app::testing::{FakeConnector, FakeSettingsRepo, FakeWorkspace, memory_deps};
+use kas_app::testing::{
+    FakeConnector, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, ScriptedProviderSetup,
+    memory_deps,
+};
 use kas_app::{
     AgentService, BroadcastEventBus, CoordinatorService, Deps, DoctorReport, EventBus,
-    MailboxService, ProviderHealth, SettingsService, ToolHealth,
+    MailboxService, ProviderHealth, ProviderSetupService, SecretStore, SettingsRepo,
+    SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -118,13 +122,23 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::new(FakeWorkspace::new(workspace_root)),
     );
     let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let setup = Arc::new(ProviderSetupService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(ScriptedProviderSetup::new()),
+        Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
+        Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.bus),
+    ));
     let app = UiServer::new(
         deps,
         agents,
         Arc::clone(&mailbox),
         coordinator,
         settings,
-        fake_doctor_runner(),
+        crate::UiHost {
+            setup,
+            doctor: fake_doctor_runner(),
+        },
         token.to_owned(),
     )
     .router();

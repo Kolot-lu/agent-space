@@ -1,0 +1,6 @@
+{
+  "loggedIn": true,
+  "email": "user@example.com",
+  "subscriptionType": "max",
+  "planTier": "pro"
+}

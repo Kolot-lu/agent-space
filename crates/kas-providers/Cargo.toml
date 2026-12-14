@@ -34,6 +34,7 @@ tokio = { workspace = true, features = [
 uuid = { workspace = true }
 
 [dev-dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 insta = { workspace = true, features = ["json"] }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = [

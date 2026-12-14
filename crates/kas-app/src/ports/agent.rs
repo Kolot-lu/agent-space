@@ -5,6 +5,7 @@ use kas_domain::{
     AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode, PermissionOption,
     PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
 };
+use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,6 +28,48 @@ impl Debug for McpEndpoint {
     }
 }
 
+/// Environment variables added to a provider process.
+///
+/// `Debug` lists keys only. Values are redacted because they may be secrets.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub struct ProcessEnv {
+    values: BTreeMap<String, String>,
+}
+
+impl ProcessEnv {
+    /// Empty environment.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Inserts or replaces one variable.
+    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) {
+        self.values.insert(key.into(), value.into());
+    }
+
+    /// Returns the value for `key`.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.values.get(key).map(String::as_str)
+    }
+
+    /// Iterates key/value pairs in key order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.values
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+    }
+}
+
+impl Debug for ProcessEnv {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("ProcessEnv(")?;
+        formatter.write_str(&self.values.keys().cloned().collect::<Vec<_>>().join(","))?;
+        formatter.write_str("=***)")
+    }
+}
+
 /// Parameters required to start or resume an agent session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchSpec {
@@ -42,6 +85,10 @@ pub struct LaunchSpec {
     pub resume_session: Option<SessionId>,
     /// Optional MCP endpoint to inject at session start.
     pub mcp: Option<McpEndpoint>,
+    /// Replaces the profile executable when set (stored user binary).
+    pub binary_override: Option<PathBuf>,
+    /// Extra environment for the provider process (API keys, CLI path).
+    pub extra_env: ProcessEnv,
 }
 
 /// User or system text delivered as a new prompt.

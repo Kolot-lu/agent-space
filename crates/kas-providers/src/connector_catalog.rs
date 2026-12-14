@@ -224,6 +224,8 @@ mod tests {
             cwd: PathBuf::from("."),
             resume_session: None,
             mcp: None,
+            binary_override: None,
+            extra_env: kas_app::ProcessEnv::new(),
         };
         let Err(err) = connector.start(spec, Arc::new(NoopSink)).await else {
             panic!("planned provider must not start");

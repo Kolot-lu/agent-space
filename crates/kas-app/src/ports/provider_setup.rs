@@ -1,0 +1,128 @@
+//! Provider install/auth snapshot and the OS secret store.
+
+use crate::AppResult;
+use kas_domain::{ProviderId, SecretKey, SecretValue};
+use std::path::PathBuf;
+
+/// Card state for a provider that does not need an install or sign-in flow in progress.
+///
+/// Later work adds `Installing` and `SigningIn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderSetupState {
+    /// No binary was found on this computer.
+    NotInstalled,
+    /// One or more installs were found and the user has not chosen one yet.
+    Found,
+    /// A binary is selected, but there is no subscription login and no API key.
+    NeedsSignIn,
+    /// A binary is selected and a subscription login or an API key is available.
+    Ready,
+    /// The selected binary could not be probed.
+    Problem,
+}
+
+/// Where a provider binary came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinarySource {
+    /// Copy owned by this app (download/install flow).
+    AppManaged,
+    /// User install: PATH, `~/.local/bin`, Homebrew, npm.
+    UserInstall,
+    /// Binary shipped inside the provider's desktop app bundle.
+    DesktopBundle,
+}
+
+/// How the provider will authenticate once it is launched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthMethod {
+    /// The provider CLI already has a subscription login.
+    Subscription,
+    /// An API key stored by this app will be injected into the process environment.
+    ApiKey,
+}
+
+/// Account label shown on a signed-in provider. Never includes tokens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountLabel {
+    /// Account email, when the CLI reports one.
+    pub email: Option<String>,
+    /// Plan or subscription tier, when the CLI reports one.
+    pub plan: Option<String>,
+}
+
+/// A probe failure the UI can show, plus an optional command to copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupProblem {
+    /// Human-readable failure. Must not contain secrets.
+    pub message: String,
+    /// Optional shell command that may fix the problem.
+    pub fix_command: Option<String>,
+}
+
+/// Setup snapshot for one provider.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderSetupStatus {
+    /// Provider this snapshot describes.
+    pub provider: ProviderId,
+    /// Card state.
+    pub state: ProviderSetupState,
+    /// Reported version of the binary that will be launched, when known.
+    pub version: Option<String>,
+    /// Binary that will be launched, once the user has chosen one or a probe selected it.
+    pub binary: Option<(PathBuf, BinarySource)>,
+    /// Install candidates. Populated when [`Self::state`] is [`ProviderSetupState::Found`].
+    pub found: Vec<(PathBuf, BinarySource)>,
+    /// Authentication that will be used, when one is available.
+    pub auth: Option<AuthMethod>,
+    /// Account label from a subscription login.
+    pub account: Option<AccountLabel>,
+    /// Probe failure, when [`Self::state`] is [`ProviderSetupState::Problem`].
+    pub problem: Option<SetupProblem>,
+}
+
+/// Detects provider installs and probes a chosen binary.
+///
+/// API keys and the persisted choice are applied by `ProviderSetupService`.
+#[async_trait::async_trait]
+pub trait ProviderSetup: Send + Sync {
+    /// Detects installs and probes the binary persisted for `provider`, if any.
+    ///
+    /// # Errors
+    /// Returns storage or probe failures.
+    async fn status(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus>;
+
+    /// Probes `path` as the binary to use for `provider`.
+    ///
+    /// Does not persist the choice.
+    ///
+    /// # Errors
+    /// Returns probe failures.
+    async fn use_binary(
+        &self,
+        provider: &ProviderId,
+        path: PathBuf,
+    ) -> AppResult<ProviderSetupStatus>;
+}
+
+/// OS keychain (or an in-memory fake in tests).
+///
+/// Values never reach logs, the database or the UI.
+pub trait SecretStore: Send + Sync {
+    /// Reads a secret. `Ok(None)` when the entry does not exist.
+    ///
+    /// # Errors
+    /// Returns keychain or storage failures.
+    fn get(&self, key: &SecretKey) -> AppResult<Option<SecretValue>>;
+
+    /// Writes a secret, replacing any previous value.
+    ///
+    /// # Errors
+    /// Returns keychain or storage failures.
+    fn set(&self, key: &SecretKey, value: SecretValue) -> AppResult<()>;
+
+    /// Deletes a secret. Missing entries succeed.
+    ///
+    /// # Errors
+    /// Returns keychain or storage failures.
+    fn delete(&self, key: &SecretKey) -> AppResult<()>;
+}

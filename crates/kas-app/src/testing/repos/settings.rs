@@ -3,8 +3,9 @@
 use crate::ports::{SettingsRepo, StoredSettings};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::{ModelChoice, ModelDefaults, ProjectId, RoleName};
+use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,6 +22,7 @@ struct SettingsTables {
     projects: HashMap<ProjectId, ModelDefaults>,
     roles: HashMap<(ProjectId, RoleName), ModelChoice>,
     last_used: HashMap<ProjectId, ModelChoice>,
+    provider_binaries: HashMap<ProviderId, PathBuf>,
 }
 
 impl FakeSettingsRepo {
@@ -63,6 +65,11 @@ impl SettingsRepo for FakeSettingsRepo {
                 .last_used
                 .iter()
                 .map(|(id, choice)| (*id, choice.clone()))
+                .collect(),
+            provider_binaries: state
+                .provider_binaries
+                .iter()
+                .map(|(id, path)| (id.clone(), path.clone()))
                 .collect(),
         })
     }
@@ -114,6 +121,18 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn save_last_used(&self, project: ProjectId, choice: &ModelChoice) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).last_used.insert(project, choice.clone());
+        Ok(())
+    }
+
+    async fn provider_binary(&self, provider: &ProviderId) -> AppResult<Option<PathBuf>> {
+        Ok(lock(&self.state).provider_binaries.get(provider).cloned())
+    }
+
+    async fn save_provider_binary(&self, provider: &ProviderId, path: &Path) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state)
+            .provider_binaries
+            .insert(provider.clone(), path.to_path_buf());
         Ok(())
     }
 }

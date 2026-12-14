@@ -16,6 +16,7 @@ mod names;
 mod permission;
 mod project;
 mod repo;
+mod secret;
 mod task;
 mod usage;
 
@@ -37,5 +38,6 @@ pub use permission::{
 };
 pub use project::Project;
 pub use repo::Repo;
+pub use secret::{SecretKey, SecretValue};
 pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};
 pub use usage::TokenUsage;

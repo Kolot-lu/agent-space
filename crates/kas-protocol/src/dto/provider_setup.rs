@@ -1,0 +1,106 @@
+//! Provider setup snapshots on the wire. Secrets are never included.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Card state for a provider that is not currently installing or signing in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderSetupState {
+    /// No binary was found on this computer.
+    NotInstalled,
+    /// Installs were found and the user has not chosen one yet.
+    Found,
+    /// A binary is selected, but there is no login and no API key.
+    NeedsSignIn,
+    /// A binary is selected and a login or an API key is available.
+    Ready,
+    /// The selected binary could not be probed.
+    Problem,
+}
+
+/// Where a provider binary came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BinarySource {
+    /// Copy owned by this app.
+    AppManaged,
+    /// User install on PATH or under the home directory.
+    UserInstall,
+    /// Binary shipped inside the provider desktop app.
+    DesktopBundle,
+}
+
+/// How the provider will authenticate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthMethod {
+    /// The provider CLI already has a subscription login.
+    Subscription,
+    /// An API key stored by this app will be injected at launch.
+    ApiKey,
+}
+
+/// A binary path and where it was found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ProviderBinary {
+    /// Filesystem path.
+    pub path: String,
+    /// Install source.
+    pub source: BinarySource,
+}
+
+/// Account label. Never includes tokens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AccountLabel {
+    /// Account email, when the CLI reports one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub email: Option<String>,
+    /// Plan or subscription tier, when the CLI reports one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub plan: Option<String>,
+}
+
+/// A probe failure and an optional command to copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetupProblem {
+    /// Human-readable failure. Must not contain secrets.
+    pub message: String,
+    /// Optional shell command that may fix the problem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fix_command: Option<String>,
+}
+
+/// Setup snapshot for one provider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ProviderSetupStatus {
+    /// Provider id.
+    pub provider: String,
+    /// Card state.
+    pub state: ProviderSetupState,
+    /// Reported version, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub version: Option<String>,
+    /// Binary that will be launched, once one is selected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub binary: Option<ProviderBinary>,
+    /// Install candidates. Present when `state` is `found`.
+    pub found: Vec<ProviderBinary>,
+    /// Authentication that will be used, when one is available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub auth: Option<AuthMethod>,
+    /// Account label from a subscription login.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub account: Option<AccountLabel>,
+    /// Probe failure, when `state` is `problem`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub problem: Option<SetupProblem>,
+}

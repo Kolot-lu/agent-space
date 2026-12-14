@@ -17,14 +17,15 @@ pub use deps::Deps;
 pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
-    AgentConnector, AgentRepo, AgentSession, Clock, DoctorReport, EventLog, EventSink, IdGen,
-    LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo, ModelOption,
-    NoopDeliverer, PermissionPrompt, PermissionRepo, ProjectRepo, PromptInput,
-    ProviderAvailability, ProviderHealth, ProviderInfo, SettingsRepo, StoredSettings, TaskRepo,
-    ToolHealth, Workspace,
+    AccountLabel, AgentConnector, AgentRepo, AgentSession, AuthMethod, BinarySource, Clock,
+    DoctorReport, EventLog, EventSink, IdGen, LaunchPrep, LaunchSpec, McpAccess, McpEndpoint,
+    McpToolset, MessageDeliverer, MessageRepo, ModelOption, NoopDeliverer, NoopLaunchPrep,
+    PermissionPrompt, PermissionRepo, ProcessEnv, ProjectRepo, PromptInput, ProviderAvailability,
+    ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
+    SecretStore, SettingsRepo, SetupProblem, StoredSettings, TaskRepo, ToolHealth, Workspace,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
     AgentService, CoordinatorService, DeliveryPolicy, MailboxService, ProjectService,
-    SettingsService, TaskService, build_agent_graph, resolve_model,
+    ProviderSetupService, SettingsService, TaskService, build_agent_graph, resolve_model,
 };

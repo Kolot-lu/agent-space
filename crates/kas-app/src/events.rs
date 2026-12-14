@@ -1,5 +1,6 @@
 //! In-process application event bus.
 
+use crate::ports::ProviderSetupStatus;
 use kas_domain::{
     Agent, AgentEvent, AgentId, Message, PermissionRequest, Project, ProjectId, Task, TaskId,
 };
@@ -53,6 +54,11 @@ pub enum AppEvent {
     PermissionSaved {
         /// Saved permission request.
         request: PermissionRequest,
+    },
+    /// A provider's setup snapshot changed (binary choice or API key).
+    ProviderStateChanged {
+        /// Snapshot after the change. Never includes secret values.
+        status: ProviderSetupStatus,
     },
 }
 

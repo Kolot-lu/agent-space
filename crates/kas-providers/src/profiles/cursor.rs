@@ -116,9 +116,13 @@ pub fn resolve_cursor_agent_binary() -> Option<PathBuf> {
 ///
 /// Login runs only when [`crate::LIVE_PROVIDER_CHECK_ENV`] is `1`.
 #[must_use]
-pub(crate) async fn check_cursor(provider: &ProviderId, binary: &Path) -> kas_app::ProviderHealth {
-    let Some(resolved) = resolve_binary(binary, BINARY_NAME).or_else(resolve_cursor_agent_binary)
-    else {
+pub(crate) async fn check_cursor(
+    provider: &ProviderId,
+    binary: &Path,
+    chosen: Option<&Path>,
+) -> kas_app::ProviderHealth {
+    let existing = resolve_binary(binary, BINARY_NAME).or_else(resolve_cursor_agent_binary);
+    let Some(resolved) = crate::setup::resolve_chosen_or_existing(chosen, existing) else {
         return missing_binary_health(
             provider.clone(),
             format!("`{BINARY_NAME}` not found on PATH or `{OVERRIDE_ENV}`"),
@@ -164,27 +168,54 @@ async fn probe_cursor_login(binary: &Path) -> Result<bool, String> {
     })
 }
 
+/// Login and account fields from `cursor-agent status --format json`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CursorAuth {
+    /// Whether the CLI reports an authenticated session.
+    pub logged_in: bool,
+    /// `userInfo.email`, when present.
+    pub email: Option<String>,
+}
+
 /// Parses login from `cursor-agent status --format json` (or text fallback).
-fn parse_cursor_logged_in(text: &str) -> Option<bool> {
+pub(crate) fn parse_cursor_auth(text: &str) -> Option<CursorAuth> {
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(text.trim()) {
-        if let Some(flag) = value
+        let logged_in = value
             .get("isAuthenticated")
             .and_then(serde_json::Value::as_bool)
-        {
-            return Some(flag);
-        }
-        if let Some(status) = value.get("status").and_then(serde_json::Value::as_str) {
-            return Some(status.eq_ignore_ascii_case("authenticated"));
+            .or_else(|| {
+                value
+                    .get("status")
+                    .and_then(serde_json::Value::as_str)
+                    .map(|status| status.eq_ignore_ascii_case("authenticated"))
+            });
+        if let Some(logged_in) = logged_in {
+            let email = value
+                .get("userInfo")
+                .and_then(|info| info.get("email"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            return Some(CursorAuth { logged_in, email });
         }
     }
     let lower = text.to_ascii_lowercase();
     if lower.contains("authenticated") && !lower.contains("unauthenticated") {
-        return Some(true);
+        return Some(CursorAuth {
+            logged_in: true,
+            email: None,
+        });
     }
     if lower.contains("not logged") || lower.contains("unauthenticated") {
-        return Some(false);
+        return Some(CursorAuth {
+            logged_in: false,
+            email: None,
+        });
     }
     None
+}
+
+fn parse_cursor_logged_in(text: &str) -> Option<bool> {
+    parse_cursor_auth(text).map(|auth| auth.logged_in)
 }
 
 #[cfg(test)]
@@ -219,6 +250,18 @@ mod tests {
             parse_cursor_logged_in(r#"{"isAuthenticated":false}"#),
             Some(false)
         );
+        let auth = parse_cursor_auth(include_str!(
+            "../../tests/fixtures/setup/cursor_status_authenticated.json"
+        ))
+        .expect("fixture");
+        assert!(auth.logged_in);
+        assert_eq!(auth.email.as_deref(), Some("user@example.com"));
+        let logged_out = parse_cursor_auth(include_str!(
+            "../../tests/fixtures/setup/cursor_status_logged_out.json"
+        ))
+        .expect("fixture");
+        assert!(!logged_out.logged_in);
+        assert!(parse_cursor_auth("not-json{{").is_none());
     }
 
     #[test]

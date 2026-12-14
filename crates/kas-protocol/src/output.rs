@@ -2,7 +2,7 @@
 
 use crate::dto::{
     Agent, AgentEvent, DoctorReport, Message, ModelChoice, ModelOption, ModelSettings,
-    PermissionRequest, Project, ProviderInfo, Task,
+    PermissionRequest, Project, ProviderInfo, ProviderSetupStatus, Task,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -80,5 +80,15 @@ pub enum CommandOutput {
     Model {
         /// Effective model.
         model: ModelChoice,
+    },
+    /// Setup status for every available provider.
+    ProviderStatuses {
+        /// Statuses in catalog order.
+        statuses: Vec<ProviderSetupStatus>,
+    },
+    /// Setup status for one provider.
+    ProviderStatus {
+        /// Status. Never includes an API key.
+        status: ProviderSetupStatus,
     },
 }

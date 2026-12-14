@@ -1,7 +1,8 @@
 //! Persistence port for model settings.
 
 use crate::AppResult;
-use kas_domain::{ModelChoice, ModelDefaults, ProjectId, RoleName};
+use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
+use std::path::Path;
 
 /// Every stored settings scope, as loaded at startup.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct StoredSettings {
     pub roles: Vec<(ProjectId, RoleName, ModelChoice)>,
     /// Last model used per project (UI prefill).
     pub last_used: Vec<(ProjectId, ModelChoice)>,
+    /// Chosen provider CLI path, one row per provider.
+    pub provider_binaries: Vec<(ProviderId, std::path::PathBuf)>,
 }
 
 /// Persists model settings. Every write is a single upsert or delete.
@@ -57,4 +60,17 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_last_used(&self, project: ProjectId, choice: &ModelChoice) -> AppResult<()>;
+
+    /// Returns the chosen CLI path for `provider`, if the user picked one.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn provider_binary(&self, provider: &ProviderId)
+    -> AppResult<Option<std::path::PathBuf>>;
+
+    /// Upserts the chosen CLI path for `provider`.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save_provider_binary(&self, provider: &ProviderId, path: &Path) -> AppResult<()>;
 }

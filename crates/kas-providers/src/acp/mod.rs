@@ -11,7 +11,9 @@ pub(crate) mod stdio;
 use crate::catalog::ModelCatalog;
 use crate::error::into_app_result;
 use crate::registry::ProviderRegistry;
-use kas_app::{AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec};
+use kas_app::{
+    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, SettingsRepo,
+};
 use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,13 +23,24 @@ use std::sync::Arc;
 /// Construct with [`AcpConnector::new`] or the test helper [`AcpConnector::fake`].
 pub struct AcpConnector {
     registry: ProviderRegistry,
+    settings: Option<Arc<dyn SettingsRepo>>,
 }
 
 impl AcpConnector {
     /// Creates a connector that resolves providers through `registry`.
     #[must_use]
     pub fn new(registry: ProviderRegistry) -> Self {
-        Self { registry }
+        Self {
+            registry,
+            settings: None,
+        }
+    }
+
+    /// Uses stored provider binaries when doctor checks resolve a CLI.
+    #[must_use]
+    pub fn with_settings(mut self, settings: Arc<dyn SettingsRepo>) -> Self {
+        self.settings = Some(settings);
+        self
     }
 
     /// Test helper: registry with only `fake`, launching `binary`.
@@ -71,7 +84,13 @@ impl AgentConnector for AcpConnector {
         if let Some(health) = crate::connector_catalog::planned_check(provider) {
             return health;
         }
-        self.registry.check_health(provider).await
+        let chosen = match &self.settings {
+            Some(settings) => settings.provider_binary(provider).await.ok().flatten(),
+            None => None,
+        };
+        self.registry
+            .check_health(provider, chosen.as_deref())
+            .await
     }
 
     crate::connector_catalog::impl_registry_connector_catalog!();

@@ -91,14 +91,17 @@ impl AgentService {
             .mcp
             .issue(id, agent.project_id(), toolset_for(agent.kind()))?;
         let sink = self.make_sink(id);
-        let spec = LaunchSpec {
+        let mut spec = LaunchSpec {
             agent_id: id,
             model: agent.model().clone(),
             permission_mode: agent.permission_mode(),
             cwd,
             resume_session,
             mcp: Some(endpoint),
+            binary_override: None,
+            extra_env: crate::ports::ProcessEnv::new(),
         };
+        self.deps.launch.prepare(&mut spec).await?;
         let session = self.deps.connector.start(spec, sink).await?;
         agent.set_session(session.session_id());
         agent.apply(AgentCommand::SessionReady)?;
