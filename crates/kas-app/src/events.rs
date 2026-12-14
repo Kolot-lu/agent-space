@@ -1,8 +1,9 @@
 //! In-process application event bus.
 
-use crate::ports::ProviderSetupStatus;
+use crate::ports::{InstallProgress, ProviderSetupStatus};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, Message, PermissionRequest, Project, ProjectId, Task, TaskId,
+    Agent, AgentEvent, AgentId, Message, PermissionRequest, Project, ProjectId, ProviderId, Task,
+    TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -55,10 +56,17 @@ pub enum AppEvent {
         /// Saved permission request.
         request: PermissionRequest,
     },
-    /// A provider's setup snapshot changed (binary choice or API key).
+    /// A provider's setup snapshot changed (binary choice, API key or install).
     ProviderStateChanged {
         /// Snapshot after the change. Never includes secret values.
         status: ProviderSetupStatus,
+    },
+    /// Byte / step progress for an in-flight app-managed install.
+    ProviderInstallProgress {
+        /// Provider being installed.
+        provider: ProviderId,
+        /// Latest progress sample (throttled by the setup service).
+        progress: InstallProgress,
     },
 }
 

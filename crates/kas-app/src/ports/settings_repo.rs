@@ -73,4 +73,10 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_provider_binary(&self, provider: &ProviderId, path: &Path) -> AppResult<()>;
+
+    /// Clears the chosen CLI path for `provider`. Missing rows succeed.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn clear_provider_binary(&self, provider: &ProviderId) -> AppResult<()>;
 }

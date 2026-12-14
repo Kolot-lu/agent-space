@@ -1,28 +1,46 @@
-//! Provider setup: install detection, chosen binary and API keys.
+//! Provider setup: install detection, chosen binary, API keys and app-managed installs.
 
 mod classify;
+mod install;
 
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{
-    AgentConnector, ProviderAvailability, ProviderSetup, ProviderSetupStatus, SecretStore,
-    SettingsRepo,
+    AgentConnector, ArtifactFetcher, InstallPlanner, ProviderAvailability, ProviderSetup,
+    ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo, SetupProblem,
 };
 use crate::{AppError, AppResult, provider_not_supported_yet};
+use install::ActiveInstall;
 use kas_domain::{ProviderId, SecretKey, SecretValue};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-/// Setup snapshots for available providers, persisted binary choice and API keys.
+/// Install planner, fetcher and the app-managed providers root.
+pub struct ProviderInstallPorts {
+    /// Resolves download plans for a provider.
+    pub planner: Arc<dyn InstallPlanner>,
+    /// Downloads and unpacks artifacts.
+    pub fetcher: Arc<dyn ArtifactFetcher>,
+    /// `<data>/providers` directory owned by the app.
+    pub providers_root: PathBuf,
+}
+
+/// Setup snapshots for available providers, persisted binary choice, API keys and installs.
 pub struct ProviderSetupService {
     connector: Arc<dyn AgentConnector>,
     setup: Arc<dyn ProviderSetup>,
     secrets: Arc<dyn SecretStore>,
     settings: Arc<dyn SettingsRepo>,
     bus: Arc<dyn EventBus>,
+    planner: Arc<dyn InstallPlanner>,
+    fetcher: Arc<dyn ArtifactFetcher>,
+    providers_root: PathBuf,
+    installs: Arc<Mutex<HashMap<String, ActiveInstall>>>,
+    last_problems: Arc<Mutex<HashMap<String, SetupProblem>>>,
 }
 
 impl ProviderSetupService {
-    /// Builds a service over the catalog connector, detection port, keychain and settings.
+    /// Builds a service over detection, keychain, settings and install adapters.
     #[must_use]
     pub fn new(
         connector: Arc<dyn AgentConnector>,
@@ -30,6 +48,7 @@ impl ProviderSetupService {
         secrets: Arc<dyn SecretStore>,
         settings: Arc<dyn SettingsRepo>,
         bus: Arc<dyn EventBus>,
+        install: ProviderInstallPorts,
     ) -> Self {
         Self {
             connector,
@@ -37,6 +56,11 @@ impl ProviderSetupService {
             secrets,
             settings,
             bus,
+            planner: install.planner,
+            fetcher: install.fetcher,
+            providers_root: install.providers_root,
+            installs: Arc::new(Mutex::new(HashMap::new())),
+            last_problems: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -64,7 +88,12 @@ impl ProviderSetupService {
     /// provider is not in the catalog, or storage/probe failures.
     pub async fn status(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
-        self.assemble(provider, None).await
+        if let Some(installing) = self.installing_overlay(provider) {
+            return Ok(installing);
+        }
+        let mut status = self.assemble(provider, None).await?;
+        self.apply_last_problem(provider, &mut status);
+        Ok(status)
     }
 
     /// Persists `path` as the binary for `provider` and returns the new status.
@@ -78,6 +107,7 @@ impl ProviderSetupService {
     ) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
         self.settings.save_provider_binary(provider, &path).await?;
+        self.clear_last_problem(provider);
         let status = self.assemble(provider, Some(path)).await?;
         self.publish(status.clone());
         Ok(status)
@@ -134,6 +164,7 @@ impl ProviderSetupService {
             &observed,
             chosen.as_deref(),
             has_api_key,
+            &self.providers_root,
         ))
     }
 
@@ -158,4 +189,33 @@ impl ProviderSetupService {
     fn publish(&self, status: ProviderSetupStatus) {
         self.bus.publish(AppEvent::ProviderStateChanged { status });
     }
+
+    fn clear_last_problem(&self, provider: &ProviderId) {
+        self.last_problems
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(provider.as_str());
+    }
+
+    fn apply_last_problem(&self, provider: &ProviderId, status: &mut ProviderSetupStatus) {
+        if status.state == ProviderSetupState::Ready
+            || status.state == ProviderSetupState::NeedsSignIn
+            || status.state == ProviderSetupState::Installing
+        {
+            return;
+        }
+        let problems = self
+            .last_problems
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(problem) = problems.get(provider.as_str()) {
+            status.state = ProviderSetupState::Problem;
+            status.problem = Some(problem.clone());
+        }
+    }
+}
+
+/// Shared path check used by classify.
+pub(crate) fn path_is_app_managed(path: &Path, providers_root: &Path) -> bool {
+    install::is_under_providers_root(path, providers_root)
 }

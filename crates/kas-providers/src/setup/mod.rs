@@ -2,12 +2,14 @@
 
 mod auth;
 mod detect;
+mod install;
 mod launch;
 mod port;
 mod probe;
 mod resolve;
 
 pub use detect::SearchRoots;
+pub use install::{ProviderInstallPlanner, extract_cursor_agent_url, host_platform};
 pub use launch::ProviderLaunchPrep;
 pub use port::ProfileProviderSetup;
 

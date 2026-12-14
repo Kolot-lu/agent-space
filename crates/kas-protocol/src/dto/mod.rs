@@ -18,8 +18,8 @@ pub use permission::{
 };
 pub use project::{Project, ProjectRepo};
 pub use provider_setup::{
-    AccountLabel, AuthMethod, BinarySource, ProviderBinary, ProviderSetupState,
-    ProviderSetupStatus, SetupProblem,
+    AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
+    ProviderSetupState, ProviderSetupStatus, SetupProblem,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

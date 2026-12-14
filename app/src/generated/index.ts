@@ -16,6 +16,8 @@ export * from "./CommandOutput";
 export * from "./DoctorReport";
 export * from "./ErrorCode";
 export * from "./Event";
+export * from "./InstallProgress";
+export * from "./InstallStep";
 export * from "./Message";
 export * from "./MessageId";
 export * from "./MessageKind";

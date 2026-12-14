@@ -183,4 +183,20 @@ key: SensitiveString, } | { "type": "provider_clear_api_key",
 /**
  * Provider id.
  */
+provider: string, } | { "type": "provider_install", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_cancel_install", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_update", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_remove", 
+/**
+ * Provider id.
+ */
 provider: string, };

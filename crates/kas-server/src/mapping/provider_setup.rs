@@ -2,11 +2,12 @@
 
 use kas_app::{
     AccountLabel as AppAccount, AuthMethod as AppAuth, BinarySource as AppSource,
-    ProviderSetupState as AppState, ProviderSetupStatus as AppStatus, SetupProblem as AppProblem,
+    InstallProgress as AppProgress, InstallStep as AppStep, ProviderSetupState as AppState,
+    ProviderSetupStatus as AppStatus, SetupProblem as AppProblem,
 };
 use kas_protocol::{
-    AccountLabel, AuthMethod, BinarySource, ProviderBinary, ProviderSetupState,
-    ProviderSetupStatus, SetupProblem,
+    AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
+    ProviderSetupState, ProviderSetupStatus, SetupProblem,
 };
 
 /// Maps a setup snapshot. Paths become strings. The API key is not part of the snapshot.
@@ -31,6 +32,17 @@ pub(crate) fn provider_setup_status(status: &AppStatus) -> ProviderSetupStatus {
         auth: status.auth.map(auth_method),
         account: status.account.as_ref().map(account_label),
         problem: status.problem.as_ref().map(setup_problem),
+        install: status.install.as_ref().map(install_progress),
+    }
+}
+
+/// Maps install progress onto the wire DTO.
+#[must_use]
+pub(crate) fn install_progress(progress: &AppProgress) -> InstallProgress {
+    InstallProgress {
+        step: install_step(progress.step),
+        done_bytes: progress.done_bytes,
+        total_bytes: progress.total_bytes,
     }
 }
 
@@ -38,9 +50,18 @@ fn setup_state(state: AppState) -> ProviderSetupState {
     match state {
         AppState::NotInstalled => ProviderSetupState::NotInstalled,
         AppState::Found => ProviderSetupState::Found,
+        AppState::Installing => ProviderSetupState::Installing,
         AppState::NeedsSignIn => ProviderSetupState::NeedsSignIn,
         AppState::Ready => ProviderSetupState::Ready,
         AppState::Problem => ProviderSetupState::Problem,
+    }
+}
+
+fn install_step(step: AppStep) -> InstallStep {
+    match step {
+        AppStep::Download => InstallStep::Download,
+        AppStep::Verify => InstallStep::Verify,
+        AppStep::Unpack => InstallStep::Unpack,
     }
 }
 

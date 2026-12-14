@@ -56,6 +56,38 @@ impl Handler {
         };
         one_status(self.setup.clear_api_key(&provider).await)
     }
+
+    pub(super) async fn provider_install(&self, provider: String) -> Outcome {
+        let provider = match parse_provider(&provider) {
+            Ok(provider) => provider,
+            Err(err) => return failure(kas_app::AppError::Domain(err)),
+        };
+        one_status(self.setup.install(&provider).await)
+    }
+
+    pub(super) async fn provider_cancel_install(&self, provider: String) -> Outcome {
+        let provider = match parse_provider(&provider) {
+            Ok(provider) => provider,
+            Err(err) => return failure(kas_app::AppError::Domain(err)),
+        };
+        one_status(self.setup.cancel_install(&provider).await)
+    }
+
+    pub(super) async fn provider_update(&self, provider: String) -> Outcome {
+        let provider = match parse_provider(&provider) {
+            Ok(provider) => provider,
+            Err(err) => return failure(kas_app::AppError::Domain(err)),
+        };
+        one_status(self.setup.update(&provider).await)
+    }
+
+    pub(super) async fn provider_remove(&self, provider: String) -> Outcome {
+        let provider = match parse_provider(&provider) {
+            Ok(provider) => provider,
+            Err(err) => return failure(kas_app::AppError::Domain(err)),
+        };
+        one_status(self.setup.remove(&provider).await)
+    }
 }
 
 fn one_status(result: Result<kas_app::ProviderSetupStatus, kas_app::AppError>) -> Outcome {

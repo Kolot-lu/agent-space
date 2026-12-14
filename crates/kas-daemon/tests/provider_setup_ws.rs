@@ -3,10 +3,13 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use kas_app::testing::{
-    FakeConnector, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, ScriptedProviderSetup,
-    memory_deps, write_bare_git_dir,
+    FakeArtifactFetcher, FakeConnector, FakeInstallPlanner, FakeSettingsRepo, FakeWorkspace,
+    InMemorySecretStore, ScriptedProviderSetup, memory_deps, write_bare_git_dir,
 };
-use kas_app::{BroadcastEventBus, EventBus, ProviderSetupService, SecretStore, SettingsRepo};
+use kas_app::{
+    BroadcastEventBus, EventBus, InstallPlanner, ProviderInstallPorts, ProviderSetupService,
+    SecretStore, SettingsRepo,
+};
 use kas_domain::ProviderId;
 use kas_protocol::{
     AgentKind, ClientMessage, Command, CommandOutput, Event, ModelChoice, NewAgent, Outcome,
@@ -18,6 +21,7 @@ use kas_server::testing::{
     send_request,
 };
 use kas_server::{UiHost, UiServer};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -43,16 +47,34 @@ async fn start_server() -> (WsStream, Arc<FakeConnector>) {
         .expect("planned");
     let secrets = Arc::new(InMemorySecretStore::new());
     let settings = Arc::new(FakeSettingsRepo::new());
+    let ws = bind_ui(
+        root.path(),
+        Arc::clone(&connector),
+        secrets,
+        settings,
+        Arc::new(FakeInstallPlanner::new()) as Arc<dyn InstallPlanner>,
+    )
+    .await;
+    (ws, connector)
+}
+
+async fn bind_ui(
+    root: &Path,
+    connector: Arc<FakeConnector>,
+    secrets: Arc<InMemorySecretStore>,
+    settings: Arc<FakeSettingsRepo>,
+    planner: Arc<dyn InstallPlanner>,
+) -> WsStream {
     let bus = Arc::new(BroadcastEventBus::new(64));
     let mut deps = memory_deps(
         Arc::clone(&bus) as Arc<dyn EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        Arc::new(FakeWorkspace::new(root.path().join("worktrees"))),
+        Arc::new(FakeWorkspace::new(root.join("worktrees"))),
     );
     deps.launch = Arc::new(ProviderLaunchPrep::new(
         Arc::clone(&settings) as Arc<dyn SettingsRepo>,
         Arc::clone(&secrets) as Arc<dyn SecretStore>,
-        SearchRoots::new(root.path().join("empty-home"), Vec::new()),
+        SearchRoots::new(root.join("empty-home"), Vec::new()),
     ));
     let setup = Arc::new(ProviderSetupService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
@@ -60,6 +82,11 @@ async fn start_server() -> (WsStream, Arc<FakeConnector>) {
         Arc::clone(&secrets) as Arc<dyn SecretStore>,
         Arc::clone(&settings) as Arc<dyn SettingsRepo>,
         Arc::clone(&deps.bus),
+        ProviderInstallPorts {
+            planner,
+            fetcher: Arc::new(FakeArtifactFetcher::new()) as Arc<dyn kas_app::ArtifactFetcher>,
+            providers_root: root.join("providers"),
+        },
     ));
     let (agents, mailbox, coordinator, settings_service) =
         kas_server::testing::test_agent_service(deps.clone()).await;
@@ -94,7 +121,7 @@ async fn start_server() -> (WsStream, Arc<FakeConnector>) {
     )
     .await;
     expect_welcome(&mut ws).await;
-    (ws, connector)
+    ws
 }
 
 async fn assert_available_providers(ws: &mut WsStream) {
@@ -155,6 +182,82 @@ async fn assert_key_is_not_on_the_wire(ws: &mut WsStream) {
     }
     assert!(saw_event, "provider_state_changed was not delivered");
     assert!(saw_response, "set api key response was not delivered");
+}
+
+#[tokio::test]
+async fn provider_install_emits_progress_then_state_changed() {
+    let root = tempfile::tempdir().expect("temp");
+    let connector = Arc::new(FakeConnector::new());
+    connector.register_provider(ProviderId::new("claude").expect("id"), true);
+    let planner = Arc::new(FakeInstallPlanner::new());
+    planner.set_plan(kas_app::testing::sample_plan(
+        ProviderId::new("claude").expect("id"),
+        "1.0.0",
+        "claude",
+    ));
+    let mut ws = bind_ui(
+        root.path(),
+        connector,
+        Arc::new(InMemorySecretStore::new()),
+        Arc::new(FakeSettingsRepo::new()),
+        Arc::clone(&planner) as Arc<dyn InstallPlanner>,
+    )
+    .await;
+    send_request(
+        &mut ws,
+        RequestId(1),
+        Command::ProviderInstall {
+            provider: "claude".into(),
+        },
+    )
+    .await;
+    expect_install_progress_and_ready(&mut ws).await;
+}
+
+async fn expect_install_progress_and_ready(ws: &mut WsStream) {
+    let mut saw_progress = false;
+    let mut saw_ready_state = false;
+    let mut saw_response = false;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+    while tokio::time::Instant::now() < deadline
+        && !(saw_progress && saw_ready_state && saw_response)
+    {
+        let Some(message) =
+            kas_server::testing::recv_server_timeout(ws, Duration::from_millis(500)).await
+        else {
+            break;
+        };
+        match message {
+            ServerMessage::Event {
+                event: Event::ProviderInstallProgress { .. },
+            } => saw_progress = true,
+            ServerMessage::Event {
+                event: Event::ProviderStateChanged { status },
+            } if status.state != kas_protocol::ProviderSetupState::Installing => {
+                saw_ready_state = true;
+            }
+            ServerMessage::Response { id, outcome } => {
+                assert_eq!(id, RequestId(1));
+                assert!(matches!(
+                    outcome,
+                    Outcome::Success {
+                        output: CommandOutput::ProviderStatus { .. }
+                    }
+                ));
+                saw_response = true;
+            }
+            ServerMessage::Event {
+                event: Event::ProviderStateChanged { .. },
+            } => {}
+            other => panic!("unexpected frame {other:?}"),
+        }
+    }
+    assert!(saw_progress, "expected provider_install_progress");
+    assert!(
+        saw_ready_state,
+        "expected provider_state_changed after install"
+    );
+    assert!(saw_response, "expected install response");
 }
 
 async fn spawn_claude(ws: &mut WsStream) {

@@ -4,21 +4,43 @@ use crate::AppResult;
 use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::path::PathBuf;
 
-/// Card state for a provider that does not need an install or sign-in flow in progress.
-///
-/// Later work adds `Installing` and `SigningIn`.
+/// Card state for a provider setup snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderSetupState {
     /// No binary was found on this computer.
     NotInstalled,
     /// One or more installs were found and the user has not chosen one yet.
     Found,
+    /// An app-managed install (download / verify / unpack) is in progress.
+    Installing,
     /// A binary is selected, but there is no subscription login and no API key.
     NeedsSignIn,
     /// A binary is selected and a subscription login or an API key is available.
     Ready,
-    /// The selected binary could not be probed.
+    /// The selected binary could not be probed, or the last install failed.
     Problem,
+}
+
+/// Stage of an app-managed install.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallStep {
+    /// Bytes are being downloaded.
+    Download,
+    /// Digests / signatures are being checked.
+    Verify,
+    /// The archive or executable is being placed on disk.
+    Unpack,
+}
+
+/// Progress of an in-flight install. Present only while [`ProviderSetupState::Installing`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallProgress {
+    /// Current stage.
+    pub step: InstallStep,
+    /// Bytes completed for the current download (or zero for non-download steps).
+    pub done_bytes: u64,
+    /// Total bytes when the server reported a size.
+    pub total_bytes: Option<u64>,
 }
 
 /// Where a provider binary came from.
@@ -78,6 +100,8 @@ pub struct ProviderSetupStatus {
     pub account: Option<AccountLabel>,
     /// Probe failure, when [`Self::state`] is [`ProviderSetupState::Problem`].
     pub problem: Option<SetupProblem>,
+    /// Install progress. [`Some`] only while [`Self::state`] is [`ProviderSetupState::Installing`].
+    pub install: Option<InstallProgress>,
 }
 
 /// Detects provider installs and probes a chosen binary.

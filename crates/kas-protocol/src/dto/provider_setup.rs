@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Card state for a provider that is not currently installing or signing in.
+/// Card state for a provider setup snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderSetupState {
@@ -11,12 +11,39 @@ pub enum ProviderSetupState {
     NotInstalled,
     /// Installs were found and the user has not chosen one yet.
     Found,
+    /// An app-managed install is in progress.
+    Installing,
     /// A binary is selected, but there is no login and no API key.
     NeedsSignIn,
     /// A binary is selected and a login or an API key is available.
     Ready,
-    /// The selected binary could not be probed.
+    /// The selected binary could not be probed, or the last install failed.
     Problem,
+}
+
+/// Stage of an app-managed install.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallStep {
+    /// Bytes are being downloaded.
+    Download,
+    /// Digests / signatures are being checked.
+    Verify,
+    /// The archive or executable is being placed on disk.
+    Unpack,
+}
+
+/// Progress of an in-flight install.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct InstallProgress {
+    /// Current stage.
+    pub step: InstallStep,
+    /// Bytes completed for the current download (or zero for non-download steps).
+    pub done_bytes: u64,
+    /// Total bytes when the server reported a size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub total_bytes: Option<u64>,
 }
 
 /// Where a provider binary came from.
@@ -103,4 +130,8 @@ pub struct ProviderSetupStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub problem: Option<SetupProblem>,
+    /// Install progress. Present only while `state` is `installing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub install: Option<InstallProgress>,
 }

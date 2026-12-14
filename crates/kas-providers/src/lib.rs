@@ -41,4 +41,7 @@ pub use profiles::{
     LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary, resolve_cursor_agent_binary,
 };
 pub use registry::ProviderRegistry;
-pub use setup::{ProfileProviderSetup, ProviderLaunchPrep, SearchRoots};
+pub use setup::{
+    ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep, SearchRoots,
+    extract_cursor_agent_url, host_platform,
+};

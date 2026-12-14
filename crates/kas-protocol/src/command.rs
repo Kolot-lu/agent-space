@@ -225,6 +225,30 @@ pub enum Command {
         /// Provider id.
         provider: String,
     },
+    /// Starts an app-managed install for `provider`.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderInstall {
+        /// Provider id.
+        provider: String,
+    },
+    /// Cancels an in-flight app-managed install.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderCancelInstall {
+        /// Provider id.
+        provider: String,
+    },
+    /// Installs the latest version, replacing any previous app-managed copy.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderUpdate {
+        /// Provider id.
+        provider: String,
+    },
+    /// Removes app-managed install directories for `provider`.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderRemove {
+        /// Provider id.
+        provider: String,
+    },
 }
 
 /// Parameters for spawning a new agent.

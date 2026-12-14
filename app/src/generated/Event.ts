@@ -2,6 +2,7 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { InstallProgress } from "./InstallProgress";
 import type { Message } from "./Message";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
@@ -53,4 +54,12 @@ request: PermissionRequest, } | { "type": "resync" } | { "type": "provider_state
 /**
  * Snapshot after the change.
  */
-status: ProviderSetupStatus, };
+status: ProviderSetupStatus, } | { "type": "provider_install_progress", 
+/**
+ * Provider being installed.
+ */
+provider: string, 
+/**
+ * Latest progress sample.
+ */
+progress: InstallProgress, };

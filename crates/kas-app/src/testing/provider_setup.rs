@@ -66,6 +66,7 @@ impl ScriptedProviderSetup {
             auth: script.logged_in.then_some(AuthMethod::Subscription),
             account: script.account.clone(),
             problem: script.problem.clone(),
+            install: None,
         }
     }
 }

@@ -119,7 +119,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     let deps = memory_deps(
         Arc::clone(&bus) as Arc<dyn EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        Arc::new(FakeWorkspace::new(workspace_root)),
+        Arc::new(FakeWorkspace::new(workspace_root.clone())),
     );
     let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
     let setup = Arc::new(ProviderSetupService::new(
@@ -128,6 +128,13 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
         Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
         Arc::clone(&deps.bus),
+        kas_app::ProviderInstallPorts {
+            planner: Arc::new(kas_app::testing::FakeInstallPlanner::new())
+                as Arc<dyn kas_app::InstallPlanner>,
+            fetcher: Arc::new(kas_app::testing::FakeArtifactFetcher::new())
+                as Arc<dyn kas_app::ArtifactFetcher>,
+            providers_root: workspace_root.join("providers"),
+        },
     ));
     let app = UiServer::new(
         deps,

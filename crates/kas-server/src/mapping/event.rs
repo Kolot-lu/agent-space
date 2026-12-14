@@ -44,6 +44,12 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ProviderStateChanged { status } => Event::ProviderStateChanged {
             status: super::provider_setup_status(&status),
         },
+        AppEvent::ProviderInstallProgress { provider, progress } => {
+            Event::ProviderInstallProgress {
+                provider: provider.as_str().to_owned(),
+                progress: super::install_progress(&progress),
+            }
+        }
     }
 }
 

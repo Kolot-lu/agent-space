@@ -5,15 +5,16 @@ use crate::doctor::collect_report;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ProviderSetupService, SecretStore,
-    SettingsRepo, SettingsService, build_agent_graph,
+    AgentService, CoordinatorService, Deps, MailboxService, ProviderInstallPorts,
+    ProviderSetupService, SecretStore, SettingsRepo, SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{
-    AcpConnector, ProfileProviderSetup, ProviderLaunchPrep, ProviderRegistry, SearchRoots,
+    AcpConnector, ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep,
+    ProviderRegistry, SearchRoots,
 };
-use kas_runtime::{GitWorkspace, KeyringSecretStore};
+use kas_runtime::{GitWorkspace, HttpArtifactFetcher, KeyringSecretStore};
 use kas_server::{DoctorRunner, UiHost, UiServer};
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -134,13 +135,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         "crash recovery: transitioned in-flight agents to Stopped"
     );
     let settings = load_settings(&store, Arc::clone(&deps.connector), fallback).await?;
-    let provider_setup = Arc::new(ProviderSetupService::new(
-        Arc::clone(&deps.connector),
-        Arc::new(ProfileProviderSetup::new(Arc::clone(&settings_repo), roots)),
-        secrets,
+    let provider_setup = build_provider_setup(
+        &deps,
         Arc::clone(&settings_repo),
-        Arc::clone(&deps.bus),
-    ));
+        secrets,
+        roots,
+        config.data_dir.join("providers"),
+    )?;
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -180,6 +181,33 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         server,
         mcp: mcp_surface,
     })
+}
+
+fn build_provider_setup(
+    deps: &Deps,
+    settings_repo: Arc<dyn SettingsRepo>,
+    secrets: Arc<dyn SecretStore>,
+    roots: SearchRoots,
+    providers_root: std::path::PathBuf,
+) -> anyhow::Result<Arc<ProviderSetupService>> {
+    let fetcher = Arc::new(
+        HttpArtifactFetcher::new().map_err(|err| anyhow::anyhow!("artifact fetcher: {err}"))?,
+    );
+    let planner = Arc::new(ProviderInstallPlanner::new(
+        Arc::clone(&fetcher) as Arc<dyn kas_app::ArtifactFetcher>
+    ));
+    Ok(Arc::new(ProviderSetupService::new(
+        Arc::clone(&deps.connector),
+        Arc::new(ProfileProviderSetup::new(settings_repo.clone(), roots)),
+        secrets,
+        settings_repo,
+        Arc::clone(&deps.bus),
+        ProviderInstallPorts {
+            planner,
+            fetcher,
+            providers_root,
+        },
+    )))
 }
 
 fn ui_server(

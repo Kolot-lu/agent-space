@@ -16,12 +16,13 @@ mod output;
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{
     AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Answerer, AuthMethod,
-    BinarySource, DoctorReport, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption,
-    ModelSettings, PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest,
-    PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectRepo, ProviderAvailability,
-    ProviderBinary, ProviderCheck, ProviderInfo, ProviderSetupState, ProviderSetupStatus,
-    Recipient, ResumeStatus, RoleModel, Sender, SetupProblem, StopReason, Task, TaskSpec,
-    TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
+    BinarySource, DoctorReport, InstallProgress, InstallStep, Message, MessageKind, ModelChoice,
+    ModelDefaults, ModelOption, ModelSettings, PermissionMode, PermissionOption,
+    PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
+    ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo,
+    ProviderSetupState, ProviderSetupStatus, Recipient, ResumeStatus, RoleModel, Sender,
+    SetupProblem, StopReason, Task, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck,
+    ToolKind,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

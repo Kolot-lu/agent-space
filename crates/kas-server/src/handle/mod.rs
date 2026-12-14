@@ -122,6 +122,12 @@ impl Handler {
             Command::ProviderClearApiKey { provider } => {
                 self.provider_clear_api_key(provider).await
             }
+            Command::ProviderInstall { provider } => self.provider_install(provider).await,
+            Command::ProviderCancelInstall { provider } => {
+                self.provider_cancel_install(provider).await
+            }
+            Command::ProviderUpdate { provider } => self.provider_update(provider).await,
+            Command::ProviderRemove { provider } => self.provider_remove(provider).await,
         }
     }
 

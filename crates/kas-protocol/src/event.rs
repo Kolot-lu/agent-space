@@ -1,7 +1,8 @@
 //! Server-pushed events on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, Message, PermissionRequest, Project, ProviderSetupStatus, Task,
+    Agent, AgentEvent, InstallProgress, Message, PermissionRequest, Project, ProviderSetupStatus,
+    Task,
 };
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -62,5 +63,12 @@ pub enum Event {
     ProviderStateChanged {
         /// Snapshot after the change.
         status: ProviderSetupStatus,
+    },
+    /// Progress of an in-flight app-managed install (throttled).
+    ProviderInstallProgress {
+        /// Provider being installed.
+        provider: String,
+        /// Latest progress sample.
+        progress: InstallProgress,
     },
 }

@@ -1,0 +1,186 @@
+//! `HttpArtifactFetcher` against a local axum server on 127.0.0.1.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::Path;
+use axum::http::StatusCode;
+use axum::routing::get;
+use kas_app::{
+    Artifact, ArtifactFetcher, CancelFlag, InstallProgress, InstallStep, Unpack, Verify,
+};
+use kas_runtime::HttpArtifactFetcher;
+use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+async fn spawn_fixture() -> SocketAddr {
+    let good = Bytes::from_static(b"hello-provider");
+    let app = Router::new()
+        .route("/good", get(move || async move { (StatusCode::OK, good) }))
+        .route(
+            "/wrong-sum",
+            get(|| async { (StatusCode::OK, Bytes::from_static(b"nope")) }),
+        )
+        .route(
+            "/wrong-size",
+            get(|| async { (StatusCode::OK, Bytes::from_static(b"tiny")) }),
+        )
+        .route(
+            "/slow",
+            get(|| async {
+                let mut out = Vec::new();
+                for _ in 0..40 {
+                    out.extend_from_slice(b"x");
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+                (StatusCode::OK, Bytes::from(out))
+            }),
+        )
+        .route(
+            "/text/{name}",
+            get(|Path(name): Path<String>| async move { format!("text-{name}") }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("serve");
+    });
+    addr
+}
+
+fn good_digest() -> String {
+    hex::encode(Sha256::digest(b"hello-provider"))
+}
+
+fn progress_log() -> (
+    Arc<Mutex<Vec<InstallProgress>>>,
+    impl Fn(InstallProgress) + Send + Sync + 'static,
+) {
+    let progress = Arc::new(Mutex::new(Vec::new()));
+    let progress_cb = {
+        let progress = Arc::clone(&progress);
+        move |sample: InstallProgress| {
+            progress.lock().unwrap().push(sample);
+        }
+    };
+    (progress, progress_cb)
+}
+
+#[tokio::test]
+async fn downloads_with_checksum_and_reports_progress() {
+    let addr = spawn_fixture().await;
+    let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+    let dir = tempfile::tempdir().expect("dir");
+    let (progress, progress_cb) = progress_log();
+    fetcher
+        .fetch(
+            &Artifact {
+                url: url(addr, "/good"),
+                size: Some(b"hello-provider".len() as u64),
+                verify: Verify::Sha256(good_digest()),
+                unpack: Unpack::Executable,
+                dest: "bin".into(),
+            },
+            dir.path(),
+            &progress_cb,
+            &CancelFlag::new(),
+        )
+        .await
+        .expect("good fetch");
+    assert!(dir.path().join("bin").is_file());
+    assert!(
+        progress
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|sample| sample.step == InstallStep::Download && sample.done_bytes > 0)
+    );
+}
+
+#[tokio::test]
+async fn rejects_wrong_checksum_and_size() {
+    let addr = spawn_fixture().await;
+    let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+    let dir = tempfile::tempdir().expect("dir");
+    let (_, progress_cb) = progress_log();
+    assert!(
+        fetcher
+            .fetch(
+                &Artifact {
+                    url: url(addr, "/wrong-sum"),
+                    size: None,
+                    verify: Verify::Sha256(good_digest()),
+                    unpack: Unpack::Executable,
+                    dest: "bad".into(),
+                },
+                dir.path(),
+                &progress_cb,
+                &CancelFlag::new(),
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        fetcher
+            .fetch(
+                &Artifact {
+                    url: url(addr, "/wrong-size"),
+                    size: Some(999),
+                    verify: Verify::HttpsOnly,
+                    unpack: Unpack::Executable,
+                    dest: "size".into(),
+                },
+                dir.path(),
+                &progress_cb,
+                &CancelFlag::new(),
+            )
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn cancel_aborts_slow_download_and_get_text_works() {
+    let addr = spawn_fixture().await;
+    let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+    let dir = tempfile::tempdir().expect("dir");
+    let cancel = CancelFlag::new();
+    let cancel_flag = cancel.clone();
+    let fetch = tokio::spawn({
+        let dir = dir.path().to_path_buf();
+        async move {
+            let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+            fetcher
+                .fetch(
+                    &Artifact {
+                        url: url(addr, "/slow"),
+                        size: None,
+                        verify: Verify::HttpsOnly,
+                        unpack: Unpack::Executable,
+                        dest: "slow".into(),
+                    },
+                    &dir,
+                    &(|_: InstallProgress| {}),
+                    &cancel_flag,
+                )
+                .await
+        }
+    });
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    cancel.cancel();
+    assert!(fetch.await.expect("join").is_err());
+    let text = fetcher
+        .get_text(&url(addr, "/text/hi"))
+        .await
+        .expect("text");
+    assert_eq!(text, "text-hi");
+}
+
+fn url(addr: SocketAddr, path: &str) -> String {
+    format!("http://{addr}{path}")
+}

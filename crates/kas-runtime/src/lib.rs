@@ -5,6 +5,7 @@
 //! provider protocol logic or SQL.
 
 mod error;
+pub mod fetch;
 pub mod git;
 pub mod process;
 pub mod secrets;
@@ -13,6 +14,7 @@ pub mod secrets;
 pub mod testing;
 
 pub use error::RuntimeError;
+pub use fetch::HttpArtifactFetcher;
 pub use git::GitWorkspace;
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
 pub use secrets::KeyringSecretStore;

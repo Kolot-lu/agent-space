@@ -16,7 +16,13 @@ testing = []
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 async-trait = { workspace = true }
+flate2 = { workspace = true }
+futures-util = { workspace = true }
+hex = { workspace = true }
 keyring = { workspace = true }
+reqwest = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = [
     "fs",
@@ -27,6 +33,7 @@ tokio = { workspace = true, features = [
     "sync",
     "time",
 ] }
+zip = { workspace = true }
 
 # Platform credential stores are opt-in in keyring 3; without these the default is the
 # in-memory mock and API keys would not survive a daemon restart.
@@ -44,12 +51,17 @@ keyring = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+axum = { workspace = true }
+hex = { workspace = true }
+sha2 = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }
 tokio = { workspace = true, features = [
     "fs",
     "io-util",
     "macros",
+    "net",
     "process",
     "rt",
     "rt-multi-thread",
@@ -65,6 +77,11 @@ required-features = ["testing"]
 [[test]]
 name = "process_runner"
 path = "tests/process_runner.rs"
+
+[[test]]
+name = "artifact_fetch"
+path = "tests/artifact_fetch.rs"
+required-features = ["testing"]
 
 [lints]
 workspace = true

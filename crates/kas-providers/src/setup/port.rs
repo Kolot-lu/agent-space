@@ -38,6 +38,7 @@ impl ProfileProviderSetup {
             auth: None,
             account: None,
             problem: None,
+            install: None,
         }
     }
 

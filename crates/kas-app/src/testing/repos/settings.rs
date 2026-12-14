@@ -135,4 +135,10 @@ impl SettingsRepo for FakeSettingsRepo {
             .insert(provider.clone(), path.to_path_buf());
         Ok(())
     }
+
+    async fn clear_provider_binary(&self, provider: &ProviderId) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state).provider_binaries.remove(provider);
+        Ok(())
+    }
 }

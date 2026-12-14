@@ -239,4 +239,16 @@ impl SettingsRepo for SqliteSettingsRepo {
         })
         .await
     }
+
+    async fn clear_provider_binary(&self, provider: &ProviderId) -> AppResult<()> {
+        let provider_id = provider.as_str().to_owned();
+        blocking(&self.db, move |conn| {
+            execute_unit(
+                conn,
+                "DELETE FROM settings_provider_binary WHERE provider = ?1",
+                params![provider_id],
+            )
+        })
+        .await
+    }
 }

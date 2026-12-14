@@ -1,5 +1,6 @@
 //! Maps a detection probe plus the stored choice and API key into a card state.
 
+use super::path_is_app_managed;
 use crate::ports::{AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus};
 use kas_domain::ProviderId;
 use std::path::Path;
@@ -9,6 +10,7 @@ pub(super) fn classify_setup(
     observed: &ProviderSetupStatus,
     chosen: Option<&Path>,
     has_api_key: bool,
+    providers_root: &Path,
 ) -> ProviderSetupStatus {
     let mut status = ProviderSetupStatus {
         provider,
@@ -19,11 +21,15 @@ pub(super) fn classify_setup(
         auth: None,
         account: None,
         problem: None,
+        install: None,
     };
     let Some(path) = chosen else {
         return unselected(status, observed, has_api_key);
     };
-    status.binary = Some((path.to_path_buf(), source_for(path, observed)));
+    status.binary = Some((
+        path.to_path_buf(),
+        source_for(path, observed, providers_root),
+    ));
     status.version.clone_from(&observed.version);
     status.account.clone_from(&observed.account);
     status.problem.clone_from(&observed.problem);
@@ -61,7 +67,10 @@ fn unselected(
     status
 }
 
-fn source_for(path: &Path, observed: &ProviderSetupStatus) -> BinarySource {
+fn source_for(path: &Path, observed: &ProviderSetupStatus, providers_root: &Path) -> BinarySource {
+    if path_is_app_managed(path, providers_root) {
+        return BinarySource::AppManaged;
+    }
     observed
         .found
         .iter()

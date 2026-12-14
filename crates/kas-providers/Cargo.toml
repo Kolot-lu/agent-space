@@ -19,6 +19,8 @@ kas-domain = { path = "../kas-domain", version = "0.0.0" }
 agent-client-protocol = { workspace = true, features = ["stdio"] }
 async-trait = { workspace = true }
 futures = { version = "0.3.32", default-features = false, features = ["std", "async-await"] }
+hex = { workspace = true }
+pgp = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -36,6 +38,8 @@ uuid = { workspace = true }
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 insta = { workspace = true, features = ["json"] }
+rand = "0.8"
+rand_chacha = "0.3"
 tempfile = { workspace = true }
 tokio = { workspace = true, features = [
     "io-util",
