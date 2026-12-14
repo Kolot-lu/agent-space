@@ -8,7 +8,6 @@ use kas_app::{
 };
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 
 /// Downloads provider artifacts over HTTPS with rustls.
@@ -152,8 +151,7 @@ impl ArtifactFetcher for HttpArtifactFetcher {
         });
         let unpack_result = match artifact.unpack {
             Unpack::Executable => {
-                let dest = version_dir.join(&artifact.dest);
-                place_executable(&temp_path, &dest).and_then(|()| maybe_codesign_claude(&dest))
+                place_verified_executable(&temp_path, &version_dir.join(&artifact.dest))
             }
             Unpack::TarGz => extract_tar_gz(&temp_path, version_dir),
             Unpack::Zip => extract_zip(&temp_path, version_dir),
@@ -247,31 +245,35 @@ fn cancelled() -> kas_app::AppError {
     kas_app::AppError::Validation("install cancelled".into())
 }
 
-fn maybe_codesign_claude(path: &Path) -> Result<(), RuntimeError> {
+/// Moves the downloaded executable into place; on macOS also verifies the `claude` code signature.
+fn place_verified_executable(temp: &Path, dest: &Path) -> Result<(), RuntimeError> {
+    place_executable(temp, dest)?;
     #[cfg(target_os = "macos")]
-    {
-        let name = path.file_name().and_then(|name| name.to_str());
-        if name != Some("claude") {
-            return Ok(());
-        }
-        let status = std::process::Command::new("codesign")
-            .args(["--verify", "--verbose=2"])
-            .arg(path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|source| RuntimeError::io(format!("codesign {}", path.display()), source))?;
-        if !status.success() {
-            return Err(RuntimeError::message(format!(
-                "codesign --verify failed for {}",
-                path.display()
-            )));
-        }
+    verify_claude_codesign(dest)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn verify_claude_codesign(path: &Path) -> Result<(), RuntimeError> {
+    use std::process::Stdio;
+
+    let name = path.file_name().and_then(|name| name.to_str());
+    if name != Some("claude") {
+        return Ok(());
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = path;
+    let status = std::process::Command::new("codesign")
+        .args(["--verify", "--verbose=2"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|source| RuntimeError::io(format!("codesign {}", path.display()), source))?;
+    if !status.success() {
+        return Err(RuntimeError::message(format!(
+            "codesign --verify failed for {}",
+            path.display()
+        )));
     }
     Ok(())
 }
