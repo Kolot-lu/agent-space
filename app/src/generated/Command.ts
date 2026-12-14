@@ -57,7 +57,47 @@ id: ProjectId,
 /**
  * Repository to commit.
  */
-repo: RepoId, } | { "type": "delete_project", 
+repo: RepoId, } | { "type": "update_project", 
+/**
+ * Project to update.
+ */
+id: ProjectId, 
+/**
+ * New display name.
+ */
+name?: string, 
+/**
+ * New description, or `null` to clear.
+ */
+description?: string | null, 
+/**
+ * New icon (monogram or emoji).
+ */
+icon?: ProjectIconInput, } | { "type": "set_project_icon_image", 
+/**
+ * Project to update.
+ */
+id: ProjectId, 
+/**
+ * Absolute path to a PNG or JPEG file (≤ 5 MB).
+ */
+path: string, } | { "type": "get_project_icon", 
+/**
+ * Project whose icon to read.
+ */
+id: ProjectId, } | { "type": "undo_project_identity", 
+/**
+ * Project to restore.
+ */
+id: ProjectId, } | { "type": "set_project_coordinator_edits", 
+/**
+ * Project to update.
+ */
+id: ProjectId, 
+/**
+ * Whether the coordinator may edit name, description and icon.
+ */
+enabled: boolean, } | { "type": "delete_project", 
 /**
  * Project to delete.
  */

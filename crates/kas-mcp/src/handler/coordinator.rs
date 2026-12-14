@@ -2,9 +2,10 @@
 
 use crate::format::{
     app_err, bad_args, format_agent, format_permission, format_task, map_app_list, map_app_result,
-    text_ok,
+    text_err, text_ok,
 };
 use crate::handler::McpHandler;
+use crate::handler::project_identity::{build_update_patch, format_project_detail};
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
     parse_agent_id, parse_agent_kind, parse_agent_name, parse_model, parse_permission_mode,
@@ -12,9 +13,9 @@ use crate::resolve::{
 };
 use crate::tools::args::{
     AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, SendInputArgs,
-    SpawnAgentArgs, UpdateTaskArgs,
+    SpawnAgentArgs, UpdateProjectArgs, UpdateTaskArgs,
 };
-use kas_app::AppError;
+use kas_app::{AppError, EditOrigin};
 use kas_domain::{Agent, AgentKind, Answerer, ModelChoice, Task, TaskSpec};
 use std::str::FromStr;
 
@@ -200,6 +201,51 @@ impl McpHandler {
                 .answer_permission(id, args.choice, Answerer::Coordinator)
                 .await,
             |request| text_ok(format!("answered {}", format_permission(&request))),
+        ))
+    }
+
+    /// Reads the caller's project identity fields.
+    #[tool(
+        description = "Get this project's name, description, icon, root, repos, isolation and coordinator edit switch"
+    )]
+    async fn get_project(
+        &self,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let project = match self.app.projects().get(caller.project_id).await {
+            Ok(project) => project,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        let scan = self
+            .app
+            .projects()
+            .inspect_folder(project.root())
+            .await
+            .ok();
+        Ok(text_ok(format_project_detail(&project, scan.as_ref())))
+    }
+
+    /// Updates the caller's project name, description or emoji icon. The user can undo this change.
+    #[tool(
+        description = "Update this project's name, description or emoji icon. The user can undo the change."
+    )]
+    async fn update_project(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<UpdateProjectArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let patch = match build_update_patch(&args) {
+            Ok(patch) => patch,
+            Err(err) => return Ok(text_err(err)),
+        };
+        Ok(map_app_result(
+            self.app
+                .projects()
+                .update(caller.project_id, patch, EditOrigin::Coordinator)
+                .await,
+            |project| text_ok(format!("updated name={} (user can undo)", project.name())),
         ))
     }
 }

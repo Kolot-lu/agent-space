@@ -13,8 +13,8 @@ mod repos;
 pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use repos::{
-    SqliteAgentRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
-    SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
+    SqliteAgentRepo, SqliteIdentityUndoRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
+    SqlitePermissionRepo, SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
 };
 
 use crate::db::Db;
@@ -56,6 +56,12 @@ impl Store {
     #[must_use]
     pub fn projects(&self) -> SqliteProjectRepo {
         SqliteProjectRepo::new(self.db.clone())
+    }
+
+    /// One-step identity undo repository.
+    #[must_use]
+    pub fn identity_undo(&self) -> SqliteIdentityUndoRepo {
+        SqliteIdentityUndoRepo::new(self.db.clone())
     }
 
     /// Agent repository handle sharing this store's connection.

@@ -20,6 +20,7 @@ const PROJECT: Project = {
   root: "/tmp/shop-api",
   icon: { kind: "monogram" },
   isolation: "in_place",
+  coordinator_can_edit_identity: true,
   repos: [],
 };
 

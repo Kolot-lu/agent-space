@@ -1,6 +1,7 @@
 //! SQLite implementations of repository ports.
 
 mod agent;
+mod identity_undo;
 mod message;
 mod model_catalog;
 mod permission;
@@ -9,6 +10,7 @@ mod settings;
 mod task;
 
 pub use agent::SqliteAgentRepo;
+pub use identity_undo::SqliteIdentityUndoRepo;
 pub use message::SqliteMessageRepo;
 pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;

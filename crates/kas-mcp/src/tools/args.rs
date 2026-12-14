@@ -136,3 +136,20 @@ pub(crate) struct AskCoordinatorArgs {
     #[serde(default)]
     pub blocking: bool,
 }
+
+/// `update_project` arguments (caller's own project; omitted fields unchanged).
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct UpdateProjectArgs {
+    /// New display name.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// New description; empty string clears it.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Emoji grapheme for an emoji icon (requires `icon_color`).
+    #[serde(default)]
+    pub icon_emoji: Option<String>,
+    /// Palette colour for an emoji icon (requires `icon_emoji`).
+    #[serde(default)]
+    pub icon_color: Option<String>,
+}

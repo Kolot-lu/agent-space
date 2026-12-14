@@ -8,6 +8,7 @@ mod error;
 pub mod fetch;
 pub mod git;
 pub mod process;
+mod project_assets;
 pub mod secrets;
 mod url_opener;
 
@@ -18,5 +19,6 @@ pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitWorkspace};
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
+pub use project_assets::FsProjectAssets;
 pub use secrets::KeyringSecretStore;
 pub use url_opener::SystemUrlOpener;

@@ -66,6 +66,7 @@ export const SAMPLE_WORKSPACE_PROJECT: Project = {
   root: "/Users/demo/shop-api",
   icon: { kind: "monogram" },
   isolation: "worktrees",
+  coordinator_can_edit_identity: true,
   repos: [
     {
       id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",

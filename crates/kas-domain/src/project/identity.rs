@@ -75,6 +75,67 @@ pub enum IconColor {
     Pink,
 }
 
+impl IconColor {
+    /// Stable on-disk / wire `snake_case` label.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Gray => "gray",
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Amber => "amber",
+            Self::Green => "green",
+            Self::Teal => "teal",
+            Self::Blue => "blue",
+            Self::Indigo => "indigo",
+            Self::Purple => "purple",
+            Self::Pink => "pink",
+        }
+    }
+
+    /// Parses a `snake_case` palette key.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when the value is not a known key.
+    pub fn parse(value: &str) -> Result<Self, DomainError> {
+        match value {
+            "gray" => Ok(Self::Gray),
+            "red" => Ok(Self::Red),
+            "orange" => Ok(Self::Orange),
+            "amber" => Ok(Self::Amber),
+            "green" => Ok(Self::Green),
+            "teal" => Ok(Self::Teal),
+            "blue" => Ok(Self::Blue),
+            "indigo" => Ok(Self::Indigo),
+            "purple" => Ok(Self::Purple),
+            "pink" => Ok(Self::Pink),
+            _ => Err(DomainError::Invalid {
+                field: "icon_color",
+                reason: "unknown value",
+            }),
+        }
+    }
+}
+
+impl std::str::FromStr for IconColor {
+    type Err = DomainError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
+    }
+}
+
+/// Snapshot of project name, description and icon for one-step undo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectIdentity {
+    /// Display name.
+    pub name: crate::ProjectName,
+    /// Optional short description.
+    pub description: Option<ProjectDescription>,
+    /// Visual identity.
+    pub icon: ProjectIcon,
+}
+
 /// Visual identity of a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -157,5 +218,12 @@ mod tests {
         assert!(ProjectIcon::emoji("👍🏻", IconColor::Green).is_ok());
         assert!(ProjectIcon::emoji("ab", IconColor::Red).is_err());
         assert!(ProjectIcon::emoji("", IconColor::Gray).is_err());
+    }
+
+    #[test]
+    fn icon_color_round_trip() {
+        assert_eq!(IconColor::parse("blue").unwrap(), IconColor::Blue);
+        assert_eq!(IconColor::Blue.as_str(), "blue");
+        assert!(IconColor::parse("nope").is_err());
     }
 }

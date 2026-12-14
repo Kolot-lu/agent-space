@@ -22,15 +22,17 @@ pub use ports::{
     FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep,
     LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo,
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
-    NoopLaunchPrep, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectRepo, PromptInput,
-    ProviderAuth, ProviderAvailability, ProviderHealth, ProviderInfo, ProviderSetup,
-    ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo, SetupProblem,
-    SignInProgress, SignInStart, StoredModelCatalog, StoredSettings, TaskRepo, Timestamp,
-    ToolHealth, Unpack, UrlOpener, Verify, Workspace, validate_version,
+    NoopLaunchPrep, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectAssets,
+    ProjectIdentityUndoRepo, ProjectRepo, PromptInput, ProviderAuth, ProviderAvailability,
+    ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
+    SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredModelCatalog,
+    StoredSettings, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace,
+    validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    AgentService, CoordinatorService, DeliveryPolicy, MailboxService, ModelCatalogService,
-    ModelCatalogView, NewProject, ProjectService, ProviderAuthPorts, ProviderInstallPorts,
-    ProviderSetupService, SettingsService, TaskService, build_agent_graph, resolve_model,
+    AgentService, CoordinatorService, DeliveryPolicy, EditOrigin, MailboxService,
+    ModelCatalogService, ModelCatalogView, NewProject, ProjectService, ProviderAuthPorts,
+    ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService, build_agent_graph,
+    resolve_model,
 };

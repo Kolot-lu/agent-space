@@ -175,3 +175,83 @@ async fn isolation_switch_and_first_commit_commands() {
         other => panic!("first commit: {other:?}"),
     }
 }
+
+#[tokio::test]
+async fn update_project_and_get_project_icon() {
+    let (mut ws, _harness) = connect_welcomed("secret").await;
+    let plain = tempfile::tempdir().expect("plain");
+    send_request(
+        &mut ws,
+        RequestId(1),
+        Command::CreateProject {
+            name: "Icon".into(),
+            path: plain.path().to_string_lossy().into_owned(),
+            description: Some("one line".into()),
+            icon: None,
+        },
+    )
+    .await;
+    let id = expect_project_response(&mut ws, RequestId(1)).await;
+
+    send_request(
+        &mut ws,
+        RequestId(2),
+        Command::UpdateProject {
+            id: id.clone(),
+            name: Some("Icon2".into()),
+            description: Some(None),
+            icon: Some(kas_protocol::ProjectIconInput::Emoji {
+                emoji: "🚀".into(),
+                color: kas_protocol::IconColor::Blue,
+            }),
+        },
+    )
+    .await;
+    match expect_success(&mut ws, RequestId(2)).await {
+        Outcome::Success {
+            output: CommandOutput::Project { project },
+        } => {
+            assert_eq!(project.name, "Icon2");
+            assert!(project.description.is_none());
+            assert!(project.coordinator_can_edit_identity);
+            assert!(matches!(
+                project.icon,
+                kas_protocol::ProjectIcon::Emoji { .. }
+            ));
+        }
+        other => panic!("update: {other:?}"),
+    }
+
+    let icon_path = plain.path().join("source.png");
+    // Minimal valid-ish bytes for FakeProjectAssets (no decode); real decode is in runtime tests.
+    std::fs::write(&icon_path, b"fake-png-bytes").expect("write");
+    send_request(
+        &mut ws,
+        RequestId(3),
+        Command::SetProjectIconImage {
+            id: id.clone(),
+            path: icon_path.to_string_lossy().into_owned(),
+        },
+    )
+    .await;
+    match expect_success(&mut ws, RequestId(3)).await {
+        Outcome::Success {
+            output: CommandOutput::Project { project },
+        } => assert!(matches!(
+            project.icon,
+            kas_protocol::ProjectIcon::Image { .. }
+        )),
+        other => panic!("set icon: {other:?}"),
+    }
+
+    send_request(&mut ws, RequestId(4), Command::GetProjectIcon { id }).await;
+    match expect_success(&mut ws, RequestId(4)).await {
+        Outcome::Success {
+            output: CommandOutput::ProjectIcon { mime, data_base64 },
+        } => {
+            assert_eq!(mime, "image/png");
+            assert_ne!(data_base64, "");
+        }
+        other => panic!("get icon: {other:?}"),
+    }
+}

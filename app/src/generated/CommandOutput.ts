@@ -29,7 +29,15 @@ project: Project, } | { "type": "folder_scan",
 /**
  * Scan result.
  */
-scan: FolderScan, } | { "type": "agents", 
+scan: FolderScan, } | { "type": "project_icon", 
+/**
+ * MIME type (`image/png`).
+ */
+mime: string, 
+/**
+ * Base64-encoded PNG bytes.
+ */
+data_base64: string, } | { "type": "agents", 
 /**
  * Agents.
  */

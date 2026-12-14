@@ -1,9 +1,9 @@
-//! Project list/create/inspect/rescan/delete command handlers.
+//! Project list/create/inspect/rescan/update/delete command handlers.
 
-use super::{Handler, done, failure, project_saved};
+use super::{Handler, domain_failure, done, failure, map_project};
 use crate::mapping;
-use kas_app::{AppError, NewProject};
-use kas_domain::{ProjectDescription, ProjectName};
+use kas_app::{EditOrigin, NewProject};
+use kas_domain::{ProjectDescription, ProjectName, ProjectPatch};
 use kas_protocol::{CommandOutput, Outcome};
 use std::path::PathBuf;
 
@@ -28,30 +28,15 @@ impl Handler {
     ) -> Outcome {
         let name = match ProjectName::new(name) {
             Ok(name) => name,
-            Err(err) => {
-                return Outcome::Failure {
-                    error: mapping::api_error(AppError::Domain(err)),
-                };
-            }
+            Err(err) => return domain_failure(err),
         };
-        let description = match description {
-            Some(text) => match ProjectDescription::new(text) {
-                Ok(description) => Some(description),
-                Err(err) => {
-                    return Outcome::Failure {
-                        error: mapping::api_error(AppError::Domain(err)),
-                    };
-                }
-            },
-            None => None,
+        let description = match parse_optional_description(description) {
+            Ok(description) => description,
+            Err(err) => return domain_failure(err),
         };
         let icon = match mapping::project_icon_in(icon.as_ref()) {
             Ok(icon) => icon,
-            Err(err) => {
-                return Outcome::Failure {
-                    error: mapping::api_error(AppError::Domain(err)),
-                };
-            }
+            Err(err) => return domain_failure(err),
         };
         let input = NewProject {
             name,
@@ -59,10 +44,7 @@ impl Handler {
             description,
             icon,
         };
-        match self.projects.create(input).await {
-            Ok(project) => project_saved(&project),
-            Err(err) => failure(err),
-        }
+        map_project(self.projects.create(input).await)
     }
 
     pub(super) async fn inspect_folder(&self, path: String) -> Outcome {
@@ -82,10 +64,7 @@ impl Handler {
 
     pub(super) async fn rescan_project(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
-            match self.projects.rescan(id).await {
-                Ok(project) => project_saved(&project),
-                Err(err) => failure(err),
-            }
+            map_project(self.projects.rescan(id).await)
         })
         .await
     }
@@ -96,14 +75,11 @@ impl Handler {
         isolation: kas_protocol::IsolationMode,
     ) -> Outcome {
         self.with_project_id(project, |id| async move {
-            match self
-                .projects
-                .set_isolation(id, mapping::isolation_mode_in(isolation))
-                .await
-            {
-                Ok(project) => project_saved(&project),
-                Err(err) => failure(err),
-            }
+            map_project(
+                self.projects
+                    .set_isolation(id, mapping::isolation_mode_in(isolation))
+                    .await,
+            )
         })
         .await
     }
@@ -118,10 +94,7 @@ impl Handler {
             Err(error) => return Outcome::Failure { error },
         };
         self.with_project_id(project, |id| async move {
-            match self.projects.create_first_commit(id, repo_id).await {
-                Ok(project) => project_saved(&project),
-                Err(err) => failure(err),
-            }
+            map_project(self.projects.create_first_commit(id, repo_id).await)
         })
         .await
     }
@@ -134,5 +107,107 @@ impl Handler {
             }
         })
         .await
+    }
+
+    #[allow(clippy::option_option)]
+    pub(super) async fn update_project(
+        &self,
+        project: kas_protocol::ProjectId,
+        name: Option<String>,
+        description: Option<Option<String>>,
+        icon: Option<kas_protocol::ProjectIconInput>,
+    ) -> Outcome {
+        let name = match name {
+            Some(text) => match ProjectName::new(text) {
+                Ok(name) => Some(name),
+                Err(err) => return domain_failure(err),
+            },
+            None => None,
+        };
+        let description = match description {
+            None => None,
+            Some(None) => Some(None),
+            Some(Some(text)) => match ProjectDescription::new(text) {
+                Ok(description) => Some(Some(description)),
+                Err(err) => return domain_failure(err),
+            },
+        };
+        let icon = match icon {
+            None => None,
+            Some(input) => match mapping::project_icon_in(Some(&input)) {
+                Ok(icon) => Some(icon),
+                Err(err) => return domain_failure(err),
+            },
+        };
+        let patch = ProjectPatch {
+            name,
+            description,
+            icon,
+        };
+        self.with_project_id(project, |id| async move {
+            map_project(self.projects.update(id, patch, EditOrigin::User).await)
+        })
+        .await
+    }
+
+    pub(super) async fn set_project_icon_image(
+        &self,
+        project: kas_protocol::ProjectId,
+        path: String,
+    ) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            map_project(
+                self.projects
+                    .set_icon_image(id, PathBuf::from(path).as_path())
+                    .await,
+            )
+        })
+        .await
+    }
+
+    pub(super) async fn get_project_icon(&self, project: kas_protocol::ProjectId) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self.projects.read_icon_image(id).await {
+                Ok(bytes) => Outcome::Success {
+                    output: CommandOutput::ProjectIcon {
+                        mime: "image/png".into(),
+                        data_base64: mapping::encode_base64(&bytes),
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    pub(super) async fn undo_project_identity(&self, project: kas_protocol::ProjectId) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            map_project(self.projects.undo_identity(id).await)
+        })
+        .await
+    }
+
+    pub(super) async fn set_project_coordinator_edits(
+        &self,
+        project: kas_protocol::ProjectId,
+        enabled: bool,
+    ) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            map_project(
+                self.projects
+                    .set_coordinator_can_edit_identity(id, enabled)
+                    .await,
+            )
+        })
+        .await
+    }
+}
+
+fn parse_optional_description(
+    description: Option<String>,
+) -> Result<Option<ProjectDescription>, kas_domain::DomainError> {
+    match description {
+        Some(text) => Ok(Some(ProjectDescription::new(text)?)),
+        None => Ok(None),
     }
 }

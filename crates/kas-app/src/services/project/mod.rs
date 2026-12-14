@@ -1,5 +1,6 @@
-//! Project create/list/get/delete/inspect/rescan use cases.
+//! Project create/list/get/delete/inspect/rescan/update use cases.
 
+mod identity;
 mod naming;
 
 use crate::ports::FolderScan;
@@ -10,6 +11,15 @@ use kas_domain::{
 use naming::{RepoNameSeed, unique_repo_name};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+
+/// Who initiated a project identity edit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditOrigin {
+    /// Edit from the UI / user commands.
+    User,
+    /// Edit from the coordinator MCP tools.
+    Coordinator,
+}
 
 /// Input for creating a project from any folder.
 #[derive(Debug, Clone)]
@@ -105,12 +115,14 @@ impl ProjectService {
             })
     }
 
-    /// Deletes a project by id.
+    /// Deletes a project by id, clearing assets and the identity undo record.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when missing, or storage failures.
     pub async fn delete(&self, id: ProjectId) -> AppResult<()> {
         self.deps.projects.delete(id).await?;
+        self.deps.project_assets.remove_project_assets(id).await?;
+        self.deps.identity_undo.clear(id).await?;
         self.deps.bus.publish(AppEvent::ProjectDeleted { id });
         Ok(())
     }

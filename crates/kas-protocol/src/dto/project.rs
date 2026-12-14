@@ -137,6 +137,8 @@ pub struct Project {
     pub icon: ProjectIcon,
     /// Agent isolation mode.
     pub isolation: IsolationMode,
+    /// Whether the coordinator may edit name, description and icon.
+    pub coordinator_can_edit_identity: bool,
     /// Repositories attached to the project (the first one is the primary).
     pub repos: Vec<ProjectRepo>,
 }

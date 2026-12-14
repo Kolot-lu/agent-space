@@ -116,11 +116,28 @@ async fn round_trip_identity_fields(
         };
         assert_eq!(loaded.icon(), &icon);
         assert_eq!(loaded.isolation(), isolation);
+        assert!(loaded.coordinator_can_edit_identity());
         assert_eq!(
             loaded.description().map(ProjectDescription::as_str),
             description
         );
         assert_eq!(loaded.root(), PathBuf::from("/tmp/identity").as_path());
         assert!(repo.delete(id).await.is_ok());
+    }
+
+    let id = ProjectId::from_uuid(ids.next_uuid());
+    let Some(name) = unwrap_ok(ProjectName::new("NoCoord")) else {
+        return;
+    };
+    let mut project = Project::new(id, name, clock.now());
+    assert!(project.set_root(PathBuf::from("/tmp/no-coord")).is_ok());
+    project.set_coordinator_can_edit_identity(false);
+    assert!(repo.save(&project).await.is_ok());
+    let Some(loaded) = unwrap_ok(repo.get(id).await) else {
+        return;
+    };
+    assert!(loaded.is_some());
+    if let Some(loaded) = loaded {
+        assert!(!loaded.coordinator_can_edit_identity());
     }
 }

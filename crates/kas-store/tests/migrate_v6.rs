@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
 use kas_app::{AgentRepo, ProjectRepo};
 use kas_domain::{AgentWorkspace, IsolationMode, ProjectIcon};
 use rusqlite::Connection;
@@ -12,7 +14,7 @@ const AGENT_ID: &str = "33333333-3333-4333-8333-333333333333";
 
 #[tokio::test]
 async fn v5_to_v6_backfills_project_and_agent() {
-    let dir = temp_dir("kas-v6-mig");
+    let dir = common::temp_dir("kas-v6-mig");
     let path = dir.join("migrate.db");
     write_v5_db(&path);
     let store = kas_store::open(&path).expect("migrate v5→v6");
@@ -26,7 +28,7 @@ async fn v5_to_v6_backfills_project_and_agent() {
     assert_eq!(project.isolation(), IsolationMode::Worktrees);
     assert!(matches!(project.icon(), ProjectIcon::Monogram));
     assert_eq!(project.repos().len(), 1);
-    assert_eq!(pragma_version(&path), 6);
+    assert_eq!(common::pragma_version(&path), 7);
     assert_eq!(workspace_kind(&path), "worktree");
     let agent = store
         .agents()
@@ -39,15 +41,6 @@ async fn v5_to_v6_backfills_project_and_agent() {
         Some(AgentWorkspace::Worktree { cwd, .. }) if cwd == PathBuf::from("/tmp/wt").as_path()
     ));
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-fn temp_dir(prefix: &str) -> PathBuf {
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("{prefix}-{stamp}"));
-    std::fs::create_dir_all(&dir).expect("temp");
-    dir
 }
 
 fn write_v5_db(path: &Path) {
@@ -93,13 +86,6 @@ fn write_v5_db(path: &Path) {
     )
     .expect("agent");
     conn.pragma_update(None, "user_version", 5u32).expect("v5");
-}
-
-fn pragma_version(path: &Path) -> u32 {
-    Connection::open(path)
-        .expect("reopen")
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .expect("version")
 }
 
 fn workspace_kind(path: &Path) -> String {

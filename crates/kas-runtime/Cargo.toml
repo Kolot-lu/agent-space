@@ -19,6 +19,7 @@ async-trait = { workspace = true }
 flate2 = { workspace = true }
 futures-util = { workspace = true }
 hex = { workspace = true }
+image = { workspace = true }
 keyring = { workspace = true }
 reqwest = { workspace = true }
 sha2 = { workspace = true }
@@ -54,6 +55,7 @@ keyring = { workspace = true, features = [
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 axum = { workspace = true }
 hex = { workspace = true }
+image = { workspace = true }
 sha2 = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
@@ -78,6 +80,11 @@ required-features = ["testing"]
 [[test]]
 name = "folder_scan"
 path = "tests/folder_scan.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "project_assets"
+path = "tests/project_assets.rs"
 required-features = ["testing"]
 
 [[test]]

@@ -27,6 +27,7 @@ struct Fixture {
     app: McpApp,
     agents: Arc<AgentService>,
     settings: Arc<SettingsService>,
+    bus: Arc<RecordingEventBus>,
     project_id: kas_domain::ProjectId,
     coord_id: AgentId,
     worker_id: AgentId,
@@ -47,7 +48,7 @@ async fn fixture() -> Fixture {
     let workspace_root = std::env::temp_dir().join("kas-mcp-http-wt");
     let workspace = Arc::new(FakeWorkspace::new(workspace_root));
     let deps = memory_deps(
-        bus,
+        Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         workspace as Arc<dyn kas_app::Workspace>,
     );
@@ -132,6 +133,7 @@ async fn fixture() -> Fixture {
         app,
         agents,
         settings,
+        bus,
         project_id: project.id(),
         coord_id: coord.id(),
         worker_id: worker.id(),
@@ -271,6 +273,43 @@ fn tool_text(response: &Value) -> String {
         .filter_map(|block| block.get("text")?.as_str())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[tokio::test]
+async fn get_and_update_project_identity() {
+    use kas_app::AppEvent;
+
+    let fx = fixture().await;
+    let router = router_for(&fx, ToolsetKind::Coordinator);
+    let get = r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_project","arguments":{}}}"#;
+    let got = post_ok(router.clone(), "tok-coord", get).await;
+    let text = tool_text(&got);
+    assert!(text.contains("name=Demo"), "{text}");
+    assert!(
+        text.contains("coordinator_can_edit_identity=true"),
+        "{text}"
+    );
+
+    let update = r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"update_project","arguments":{"name":"Renamed","description":"hi","icon_emoji":"🚀","icon_color":"blue"}}}"#;
+    let updated = post_ok(router.clone(), "tok-coord", update).await;
+    let text = tool_text(&updated);
+    assert!(text.contains("updated name=Renamed"), "{text}");
+    assert!(text.contains("user can undo"), "{text}");
+    assert!(
+        fx.bus
+            .published()
+            .iter()
+            .any(|e| matches!(e, AppEvent::ProjectIdentityChangedByCoordinator { .. }))
+    );
+
+    fx.app
+        .projects()
+        .set_coordinator_can_edit_identity(fx.project_id, false)
+        .await
+        .unwrap();
+    let blocked = post_ok(router, "tok-coord", update).await;
+    let text = tool_text(&blocked);
+    assert!(text.contains("coordinator editing is turned off"), "{text}");
 }
 
 #[tokio::test]

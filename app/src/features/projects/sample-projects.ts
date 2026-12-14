@@ -11,6 +11,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     root: "/Users/demo/shop-api",
     icon: { kind: "monogram" },
     isolation: "worktrees",
+    coordinator_can_edit_identity: true,
     repos: [
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -27,6 +28,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     root: "/Users/demo/landing",
     icon: { kind: "monogram" },
     isolation: "worktrees",
+    coordinator_can_edit_identity: true,
     repos: [
       {
         id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -43,6 +45,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     root: "/Users/demo/kas",
     icon: { kind: "monogram" },
     isolation: "worktrees",
+    coordinator_can_edit_identity: true,
     repos: [
       {
         id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",

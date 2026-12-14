@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 mod common;
 mod coordinator;
+mod project_identity;
 mod worker;
 
 /// Shared rmcp imports for `#[tool]` handler modules (avoids duplicated use-blocks).

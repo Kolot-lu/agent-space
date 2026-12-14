@@ -2,14 +2,16 @@
 
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
+use super::stubs::{RejectingConnector, RejectingWorkspace};
 use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
-    FakeFolderScanner, FakeMcpAccess, FixedClock, InMemoryAgentRepo, InMemoryEventLog,
-    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo,
-    SequentialIdGen,
+    FakeFolderScanner, FakeMcpAccess, FakeProjectAssets, FixedClock, InMemoryAgentRepo,
+    InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
+    InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
-use crate::{Deps, EventBus};
-use kas_domain::{ModelChoice, ModelId, ProviderId};
+use crate::{Deps, EventBus, NewProject};
+use kas_domain::{ModelChoice, ModelId, ProjectIcon, ProjectName, ProviderId};
+use std::path::PathBuf;
 use std::sync::Arc;
 use time::OffsetDateTime;
 
@@ -22,6 +24,27 @@ pub fn memory_deps(
     workspace: Arc<dyn Workspace>,
 ) -> Deps {
     memory_deps_with_mcp(bus, connector, workspace, Arc::new(FakeMcpAccess::new()))
+}
+
+/// In-memory [`Deps`] with rejecting connector/workspace (no real agent spawn).
+#[must_use]
+pub fn rejecting_memory_deps(bus: Arc<dyn EventBus>) -> Deps {
+    memory_deps(
+        bus,
+        Arc::new(RejectingConnector),
+        Arc::new(RejectingWorkspace),
+    )
+}
+
+/// Minimal [`NewProject`] with a monogram icon and no description.
+#[must_use]
+pub fn monogram_new_project(name: &str, root: PathBuf) -> NewProject {
+    NewProject {
+        name: ProjectName::new(name).expect("valid project name"),
+        root,
+        description: None,
+        icon: ProjectIcon::Monogram,
+    }
 }
 
 /// Builds a fully in-memory [`Deps`] with an explicit `mcp` double, for tests that need to
@@ -39,6 +62,8 @@ pub fn memory_deps_with_mcp(
         tasks: Arc::new(InMemoryTaskRepo::new()),
         messages: Arc::new(InMemoryMessageRepo::new()),
         permissions: Arc::new(InMemoryPermissionRepo::new()),
+        identity_undo: Arc::new(InMemoryIdentityUndoRepo::new()),
+        project_assets: Arc::new(FakeProjectAssets::new()),
         event_log: Arc::new(InMemoryEventLog::new()),
         connector,
         mcp,

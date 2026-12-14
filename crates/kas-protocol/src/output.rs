@@ -29,6 +29,13 @@ pub enum CommandOutput {
         /// Scan result.
         scan: FolderScan,
     },
+    /// Project icon image bytes (always PNG after processing).
+    ProjectIcon {
+        /// MIME type (`image/png`).
+        mime: String,
+        /// Base64-encoded PNG bytes.
+        data_base64: String,
+    },
     /// List of agents.
     Agents {
         /// Agents.

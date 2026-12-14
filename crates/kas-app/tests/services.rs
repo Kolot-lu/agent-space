@@ -4,33 +4,24 @@
 
 use kas_app::ports::{DetectedRepo, FolderScan};
 use kas_app::testing::{
-    FakeFolderScanner, RecordingEventBus, RejectingConnector, RejectingWorkspace, memory_deps,
+    FakeFolderScanner, RecordingEventBus, monogram_new_project, rejecting_memory_deps,
     write_bare_git_dir,
 };
-use kas_app::{AppError, AppEvent, Deps, NewProject, ProjectService, TaskService};
+use kas_app::{AppError, AppEvent, Deps, ProjectService, TaskService};
 use kas_domain::{
-    AgentId, IsolationMode, ProjectIcon, ProjectId, ProjectName, RepoId, RoleName, TaskCommand,
-    TaskSpec, TaskStatus, TaskTitle,
+    AgentId, IsolationMode, ProjectIcon, ProjectId, RepoId, RoleName, TaskCommand, TaskSpec,
+    TaskStatus, TaskTitle,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
 
 fn test_deps(bus: Arc<RecordingEventBus>) -> Deps {
-    memory_deps(
-        bus,
-        Arc::new(RejectingConnector),
-        Arc::new(RejectingWorkspace),
-    )
+    rejecting_memory_deps(bus)
 }
 
-fn new_project(name: &str, root: PathBuf) -> NewProject {
-    NewProject {
-        name: ProjectName::new(name).unwrap(),
-        root,
-        description: None,
-        icon: ProjectIcon::Monogram,
-    }
+fn new_project(name: &str, root: PathBuf) -> kas_app::NewProject {
+    monogram_new_project(name, root)
 }
 
 fn make_git_dir() -> tempfile::TempDir {

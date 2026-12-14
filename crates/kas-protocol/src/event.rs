@@ -22,6 +22,11 @@ pub enum Event {
         /// Deleted project id.
         id: ProjectId,
     },
+    /// The coordinator changed project name, description or icon (one-step undo available).
+    ProjectIdentityChangedByCoordinator {
+        /// Project after the coordinator edit.
+        project: Project,
+    },
     /// An agent was created or updated.
     AgentSaved {
         /// Saved agent.

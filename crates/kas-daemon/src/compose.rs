@@ -17,7 +17,8 @@ use kas_providers::{
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
 use kas_runtime::{
-    GitFolderScanner, GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SystemUrlOpener,
+    FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher, KeyringSecretStore,
+    SystemUrlOpener,
 };
 use kas_server::{DoctorRunner, UiHost, UiServer};
 use kas_store::Store;
@@ -122,11 +123,14 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&mcp_tokens),
         format!("http://{bound_addr}/mcp"),
     ));
+    let project_assets = FsProjectAssets::new(&config.data_dir)
+        .map_err(|err| anyhow::anyhow!("project assets: {err}"))?;
     let deps = app_deps(
         &store,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         mcp,
         workspace,
+        project_assets,
         Arc::clone(&settings_repo),
         Arc::clone(&secrets),
         roots.clone(),
@@ -271,11 +275,13 @@ fn ui_server(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn app_deps(
     store: &Store,
     connector: Arc<dyn kas_app::AgentConnector>,
     mcp: Arc<TokenMcpAccess>,
     workspace: GitWorkspace,
+    project_assets: FsProjectAssets,
     settings: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
@@ -286,6 +292,8 @@ fn app_deps(
         tasks: Arc::new(store.tasks()),
         messages: Arc::new(store.messages()),
         permissions: Arc::new(store.permissions()),
+        identity_undo: Arc::new(store.identity_undo()),
+        project_assets: Arc::new(project_assets),
         event_log: Arc::new(store.event_log()),
         connector,
         mcp,

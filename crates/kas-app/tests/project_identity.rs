@@ -1,0 +1,193 @@
+//! `ProjectService` identity update / undo / coordinator switch tests.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use kas_app::testing::{RecordingEventBus, monogram_new_project, rejecting_memory_deps};
+use kas_app::{AppError, AppEvent, EditOrigin, ProjectService};
+use kas_domain::{IconColor, Project, ProjectDescription, ProjectIcon, ProjectName, ProjectPatch};
+use std::sync::Arc;
+
+struct Fixture {
+    projects: ProjectService,
+    bus: Arc<RecordingEventBus>,
+    dir: tempfile::TempDir,
+    created: Project,
+}
+
+async fn fixture() -> Fixture {
+    let bus = Arc::new(RecordingEventBus::new());
+    let projects = ProjectService::new(rejecting_memory_deps(Arc::clone(&bus) as _));
+    let dir = tempfile::tempdir().unwrap();
+    let created = projects
+        .create(monogram_new_project("Demo", dir.path().to_path_buf()))
+        .await
+        .unwrap();
+    Fixture {
+        projects,
+        bus,
+        dir,
+        created,
+    }
+}
+
+async fn rename(
+    projects: &ProjectService,
+    id: kas_domain::ProjectId,
+    name: &str,
+    by: EditOrigin,
+) -> Project {
+    projects
+        .update(
+            id,
+            ProjectPatch {
+                name: Some(ProjectName::new(name).unwrap()),
+                ..ProjectPatch::default()
+            },
+            by,
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn update_patch_fields_and_clear_description() {
+    let fx = fixture().await;
+    let updated = fx
+        .projects
+        .update(
+            fx.created.id(),
+            ProjectPatch {
+                name: Some(ProjectName::new("Renamed").unwrap()),
+                description: Some(Some(ProjectDescription::new("hello").unwrap())),
+                icon: Some(ProjectIcon::emoji("🚀", IconColor::Blue).unwrap()),
+            },
+            EditOrigin::User,
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.name().as_str(), "Renamed");
+    assert_eq!(
+        updated.description().map(ProjectDescription::as_str),
+        Some("hello")
+    );
+    assert!(matches!(updated.icon(), ProjectIcon::Emoji { .. }));
+    let cleared = fx
+        .projects
+        .update(
+            fx.created.id(),
+            ProjectPatch {
+                description: Some(None),
+                ..ProjectPatch::default()
+            },
+            EditOrigin::User,
+        )
+        .await
+        .unwrap();
+    assert!(cleared.description().is_none());
+}
+
+#[tokio::test]
+async fn coordinator_edit_saves_undo_user_clears_it() {
+    let fx = fixture().await;
+    rename(
+        &fx.projects,
+        fx.created.id(),
+        "ByCoord",
+        EditOrigin::Coordinator,
+    )
+    .await;
+    assert!(
+        fx.bus
+            .published()
+            .iter()
+            .any(|e| matches!(e, AppEvent::ProjectIdentityChangedByCoordinator { .. }))
+    );
+    let restored = fx.projects.undo_identity(fx.created.id()).await.unwrap();
+    assert_eq!(restored.name().as_str(), "Demo");
+    let err = fx
+        .projects
+        .undo_identity(fx.created.id())
+        .await
+        .expect_err("no undo");
+    assert!(matches!(
+        err,
+        AppError::NotFound {
+            entity: "project_identity_undo",
+            ..
+        }
+    ));
+    rename(
+        &fx.projects,
+        fx.created.id(),
+        "ByCoord2",
+        EditOrigin::Coordinator,
+    )
+    .await;
+    rename(&fx.projects, fx.created.id(), "ByUser", EditOrigin::User).await;
+    let err = fx
+        .projects
+        .undo_identity(fx.created.id())
+        .await
+        .expect_err("cleared");
+    assert!(matches!(
+        err,
+        AppError::NotFound {
+            entity: "project_identity_undo",
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
+async fn coordinator_switch_off_blocks_coord_user_ok() {
+    let fx = fixture().await;
+    fx.projects
+        .set_coordinator_can_edit_identity(fx.created.id(), false)
+        .await
+        .unwrap();
+    let err = fx
+        .projects
+        .update(
+            fx.created.id(),
+            ProjectPatch {
+                name: Some(ProjectName::new("Nope").unwrap()),
+                ..ProjectPatch::default()
+            },
+            EditOrigin::Coordinator,
+        )
+        .await
+        .expect_err("blocked");
+    assert!(matches!(
+        err,
+        AppError::Validation(msg) if msg.contains("coordinator editing is turned off")
+    ));
+    let updated = rename(&fx.projects, fx.created.id(), "UserOk", EditOrigin::User).await;
+    assert_eq!(updated.name().as_str(), "UserOk");
+}
+
+#[tokio::test]
+async fn delete_clears_assets_and_undo() {
+    let fx = fixture().await;
+    rename(
+        &fx.projects,
+        fx.created.id(),
+        "ByCoord",
+        EditOrigin::Coordinator,
+    )
+    .await;
+    let source = fx.dir.path().join("icon.png");
+    std::fs::write(&source, b"png-bytes").unwrap();
+    fx.projects
+        .set_icon_image(fx.created.id(), &source)
+        .await
+        .unwrap();
+    fx.projects.delete(fx.created.id()).await.unwrap();
+    let err = fx.projects.get(fx.created.id()).await.expect_err("gone");
+    assert!(matches!(
+        err,
+        AppError::NotFound {
+            entity: "project",
+            ..
+        }
+    ));
+}

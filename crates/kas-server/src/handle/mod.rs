@@ -60,6 +60,7 @@ impl Handler {
     }
 
     /// Runs one command and returns a success or failure outcome.
+    #[allow(clippy::too_many_lines)]
     pub(crate) async fn handle(&self, command: Command) -> Outcome {
         match command {
             Command::ListProjects => self.list_projects().await,
@@ -75,6 +76,20 @@ impl Handler {
                 self.set_project_isolation(id, isolation).await
             }
             Command::CreateFirstCommit { id, repo } => self.create_first_commit(id, repo).await,
+            Command::UpdateProject {
+                id,
+                name,
+                description,
+                icon,
+            } => self.update_project(id, name, description, icon).await,
+            Command::SetProjectIconImage { id, path } => {
+                self.set_project_icon_image(id, path).await
+            }
+            Command::GetProjectIcon { id } => self.get_project_icon(id).await,
+            Command::UndoProjectIdentity { id } => self.undo_project_identity(id).await,
+            Command::SetProjectCoordinatorEdits { id, enabled } => {
+                self.set_project_coordinator_edits(id, enabled).await
+            }
             Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::ListAgents { project } => self.list_agents(project).await,
@@ -264,6 +279,19 @@ fn map_agent(result: AppResult<Agent>) -> Outcome {
     match result {
         Ok(agent) => agent_ok(&agent),
         Err(err) => failure(err),
+    }
+}
+
+pub(super) fn map_project(result: AppResult<kas_domain::Project>) -> Outcome {
+    match result {
+        Ok(project) => project_saved(&project),
+        Err(err) => failure(err),
+    }
+}
+
+pub(super) fn domain_failure(err: kas_domain::DomainError) -> Outcome {
+    Outcome::Failure {
+        error: mapping::api_error(AppError::Domain(err)),
     }
 }
 

@@ -138,7 +138,17 @@ ALTER TABLE agents ADD COLUMN workspace_kind TEXT;
 UPDATE agents SET workspace_kind = 'worktree';
 ";
 
-const LATEST: u32 = 6;
+/// Schema V7: coordinator identity-edit switch + one-step undo table.
+const V7: &str = r"
+ALTER TABLE projects ADD COLUMN coordinator_can_edit_identity INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE project_identity_undo (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    identity TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+";
+
+const LATEST: u32 = 7;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -165,6 +175,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 6 {
         run_version(conn, 6, V6)?;
+    }
+    if current < 7 {
+        run_version(conn, 7, V7)?;
     }
     Ok(())
 }

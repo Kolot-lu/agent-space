@@ -3,8 +3,30 @@
 use crate::AppResult;
 use kas_domain::{
     Agent, AgentId, AgentName, Message, MessageId, PermissionRequest, PermissionRequestId, Project,
-    ProjectId, Task, TaskId,
+    ProjectId, ProjectIdentity, Task, TaskId,
 };
+
+/// One-step undo store for coordinator identity edits.
+#[async_trait::async_trait]
+pub trait ProjectIdentityUndoRepo: Send + Sync {
+    /// Upserts the previous identity for a project (replaces any existing record).
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save(&self, project: ProjectId, previous: &ProjectIdentity) -> AppResult<()>;
+
+    /// Loads and deletes the undo record, if any.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn take(&self, project: ProjectId) -> AppResult<Option<ProjectIdentity>>;
+
+    /// Deletes the undo record without returning it (no-op when missing).
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn clear(&self, project: ProjectId) -> AppResult<()>;
+}
 
 /// CRUD store for [`Project`]s.
 #[async_trait::async_trait]

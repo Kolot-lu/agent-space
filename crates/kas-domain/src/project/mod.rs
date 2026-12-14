@@ -1,13 +1,19 @@
 //! Project aggregate root.
 
 mod identity;
+mod patch;
 
-pub use identity::{IconColor, IsolationMode, ProjectDescription, ProjectIcon};
+pub use identity::{IconColor, IsolationMode, ProjectDescription, ProjectIcon, ProjectIdentity};
+pub use patch::ProjectPatch;
 
 use crate::{DomainError, ProjectId, ProjectName, Repo};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
+
+fn default_coordinator_can_edit_identity() -> bool {
+    true
+}
 
 /// A project that groups agents, tasks and related configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +26,9 @@ pub struct Project {
     icon: ProjectIcon,
     isolation: IsolationMode,
     repos: Vec<Repo>,
+    /// When false, coordinator MCP identity edits are rejected.
+    #[serde(default = "default_coordinator_can_edit_identity")]
+    coordinator_can_edit_identity: bool,
 }
 
 impl Project {
@@ -38,6 +47,7 @@ impl Project {
             icon: ProjectIcon::Monogram,
             isolation: IsolationMode::InPlace,
             repos: Vec::new(),
+            coordinator_can_edit_identity: true,
         }
     }
 
@@ -122,6 +132,47 @@ impl Project {
     /// Replaces the project name.
     pub fn rename(&mut self, name: ProjectName) {
         self.name = name;
+    }
+
+    /// Whether the coordinator may edit name, description and icon.
+    #[must_use]
+    pub fn coordinator_can_edit_identity(&self) -> bool {
+        self.coordinator_can_edit_identity
+    }
+
+    /// Turns coordinator identity editing on or off.
+    pub fn set_coordinator_can_edit_identity(&mut self, enabled: bool) {
+        self.coordinator_can_edit_identity = enabled;
+    }
+
+    /// Applies a partial identity patch (`Some` fields replace; description `Some(None)` clears).
+    pub fn apply_patch(&mut self, patch: ProjectPatch) {
+        if let Some(name) = patch.name {
+            self.rename(name);
+        }
+        if let Some(description) = patch.description {
+            self.set_description(description);
+        }
+        if let Some(icon) = patch.icon {
+            self.set_icon(icon);
+        }
+    }
+
+    /// Snapshot of name, description and icon.
+    #[must_use]
+    pub fn identity(&self) -> ProjectIdentity {
+        ProjectIdentity {
+            name: self.name.clone(),
+            description: self.description.clone(),
+            icon: self.icon.clone(),
+        }
+    }
+
+    /// Restores name, description and icon from a snapshot.
+    pub fn restore_identity(&mut self, identity: ProjectIdentity) {
+        self.name = identity.name;
+        self.description = identity.description;
+        self.icon = identity.icon;
     }
 
     /// Replaces repos. Every repo must belong to this project; names must be unique.
@@ -234,5 +285,30 @@ mod tests {
         );
         project.set_root(PathBuf::from("/abs/root")).unwrap();
         assert_eq!(project.root(), Path::new("/abs/root"));
+    }
+
+    #[test]
+    fn apply_patch_sets_and_clears_description() {
+        let mut project = project();
+        assert!(project.coordinator_can_edit_identity());
+        let desc = ProjectDescription::new("hello").unwrap();
+        project.apply_patch(ProjectPatch {
+            name: Some(ProjectName::new("Renamed").unwrap()),
+            description: Some(Some(desc.clone())),
+            icon: Some(ProjectIcon::emoji("🚀", IconColor::Blue).unwrap()),
+        });
+        assert_eq!(project.name().as_str(), "Renamed");
+        assert_eq!(
+            project.description().map(ProjectDescription::as_str),
+            Some("hello")
+        );
+        assert!(matches!(project.icon(), ProjectIcon::Emoji { .. }));
+        project.apply_patch(ProjectPatch {
+            description: Some(None),
+            ..ProjectPatch::default()
+        });
+        assert!(project.description().is_none());
+        project.set_coordinator_can_edit_identity(false);
+        assert!(!project.coordinator_can_edit_identity());
     }
 }

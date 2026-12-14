@@ -40,6 +40,11 @@ path = "tests/services.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "project_identity"
+path = "tests/project_identity.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "mailbox"
 path = "tests/mailbox.rs"
 required-features = ["testing"]

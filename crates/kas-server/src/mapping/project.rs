@@ -19,6 +19,7 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         description: project.description().map(|d| d.as_str().to_owned()),
         icon: project_icon(project.id(), project.icon()),
         isolation: isolation_mode_out(project.isolation()),
+        coordinator_can_edit_identity: project.coordinator_can_edit_identity(),
         repos: project.repos().iter().map(project_repo).collect(),
     }
 }

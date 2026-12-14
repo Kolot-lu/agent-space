@@ -36,7 +36,10 @@ pub use names::{
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
-pub use project::{IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon};
+pub use project::{
+    IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectIdentity,
+    ProjectPatch,
+};
 pub use repo::Repo;
 pub use secret::{SecretKey, SecretValue};
 pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};

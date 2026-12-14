@@ -38,6 +38,10 @@ icon: ProjectIcon,
  */
 isolation: IsolationMode, 
 /**
+ * Whether the coordinator may edit name, description and icon.
+ */
+coordinator_can_edit_identity: boolean, 
+/**
  * Repositories attached to the project (the first one is the primary).
  */
 repos: Array<ProjectRepo>, };

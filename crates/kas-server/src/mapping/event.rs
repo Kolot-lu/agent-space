@@ -24,6 +24,11 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ProjectDeleted { id } => Event::ProjectDeleted {
             id: wire::ProjectId::new(id.to_string()),
         },
+        AppEvent::ProjectIdentityChangedByCoordinator { project: p } => {
+            Event::ProjectIdentityChangedByCoordinator {
+                project: project(&p),
+            }
+        }
         AppEvent::AgentSaved { agent: a } => Event::AgentSaved { agent: agent(&a) },
         AppEvent::AgentDeleted { id } => Event::AgentDeleted {
             id: wire::AgentId::new(id.to_string()),

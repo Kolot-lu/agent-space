@@ -142,6 +142,18 @@ pub(crate) fn format_project_overview(project: &Project) -> String {
     )
 }
 
+/// Short icon label for tool output.
+#[must_use]
+pub(crate) fn format_icon(icon: &kas_domain::ProjectIcon) -> String {
+    match icon {
+        kas_domain::ProjectIcon::Monogram => "monogram".into(),
+        kas_domain::ProjectIcon::Emoji { emoji, color } => {
+            format!("emoji {emoji} {}", color.as_str())
+        }
+        kas_domain::ProjectIcon::Image { file } => format!("image {file}"),
+    }
+}
+
 fn format_agent_status(status: &AgentStatus) -> String {
     match status {
         AgentStatus::Created => "created".into(),

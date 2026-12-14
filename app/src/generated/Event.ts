@@ -22,7 +22,11 @@ project: Project, } | { "type": "project_deleted",
 /**
  * Deleted project id.
  */
-id: ProjectId, } | { "type": "agent_saved", 
+id: ProjectId, } | { "type": "project_identity_changed_by_coordinator", 
+/**
+ * Project after the coordinator edit.
+ */
+project: Project, } | { "type": "agent_saved", 
 /**
  * Saved agent.
  */

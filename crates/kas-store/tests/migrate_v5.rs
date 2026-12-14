@@ -28,16 +28,18 @@ async fn v4_to_latest_preserves_binary_and_adds_catalog_table() {
     }
     {
         let conn = Connection::open(&path).expect("open");
-        // Roll back to a V4-shaped schema so reopen applies V5 and V6.
+        // Roll back to a V4-shaped schema so reopen applies V5–V7.
         conn.execute_batch(
             r"
             DROP TABLE IF EXISTS provider_model_catalog;
+            DROP TABLE IF EXISTS project_identity_undo;
             ALTER TABLE projects DROP COLUMN root;
             ALTER TABLE projects DROP COLUMN description;
             ALTER TABLE projects DROP COLUMN icon_kind;
             ALTER TABLE projects DROP COLUMN icon_value;
             ALTER TABLE projects DROP COLUMN icon_color;
             ALTER TABLE projects DROP COLUMN isolation;
+            ALTER TABLE projects DROP COLUMN coordinator_can_edit_identity;
             ALTER TABLE agents DROP COLUMN workspace_kind;
             ",
         )
@@ -53,7 +55,7 @@ async fn v4_to_latest_preserves_binary_and_adds_catalog_table() {
     let version: u32 = conn
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .expect("version");
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
     let exists: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='provider_model_catalog'",

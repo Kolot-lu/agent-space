@@ -85,6 +85,58 @@ pub enum Command {
         /// Repository to commit.
         repo: RepoId,
     },
+    /// Updates project name, description and/or icon.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    /// `description: null` clears the description; omitted fields are unchanged.
+    UpdateProject {
+        /// Project to update.
+        id: ProjectId,
+        /// New display name.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        name: Option<String>,
+        /// New description, or `null` to clear.
+        #[allow(clippy::option_option)]
+        #[serde(
+            default,
+            deserialize_with = "crate::serde_opt::deserialize_optional_nullable",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional, type = "string | null")]
+        description: Option<Option<String>>,
+        /// New icon (monogram or emoji).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        icon: Option<ProjectIconInput>,
+    },
+    /// Sets the project icon from a local PNG/JPEG path.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetProjectIconImage {
+        /// Project to update.
+        id: ProjectId,
+        /// Absolute path to a PNG or JPEG file (≤ 5 MB).
+        path: String,
+    },
+    /// Reads the project icon image as PNG bytes.
+    /// Returns [`CommandOutput::ProjectIcon`](crate::CommandOutput::ProjectIcon).
+    GetProjectIcon {
+        /// Project whose icon to read.
+        id: ProjectId,
+    },
+    /// Restores the last coordinator identity edit.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    UndoProjectIdentity {
+        /// Project to restore.
+        id: ProjectId,
+    },
+    /// Turns coordinator identity editing on or off.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetProjectCoordinatorEdits {
+        /// Project to update.
+        id: ProjectId,
+        /// Whether the coordinator may edit name, description and icon.
+        enabled: bool,
+    },
     /// Deletes a project. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
     DeleteProject {
         /// Project to delete.

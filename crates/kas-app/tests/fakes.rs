@@ -3,8 +3,8 @@
 use kas_app::testing::suites;
 use kas_app::testing::{
     FakeFolderScanner, FakeModelCatalogRepo, FakeSettingsRepo, InMemoryAgentRepo, InMemoryEventLog,
-    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemorySecretStore,
-    InMemoryTaskRepo,
+    InMemoryIdentityUndoRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
+    InMemorySecretStore, InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -55,4 +55,13 @@ fn secret_store_suite() {
 #[tokio::test]
 async fn folder_scanner_suite() {
     suites::folder_scanner::run(&FakeFolderScanner::new()).await;
+}
+
+#[tokio::test]
+async fn identity_undo_repo_suite() {
+    suites::identity_undo_repo::run(
+        &InMemoryProjectRepo::new(),
+        &InMemoryIdentityUndoRepo::new(),
+    )
+    .await;
 }

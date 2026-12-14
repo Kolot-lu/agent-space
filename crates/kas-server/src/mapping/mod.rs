@@ -1,6 +1,7 @@
 //! Domain / app ↔ protocol DTO mapping (only place this conversion is allowed).
 
 mod agent;
+mod base64;
 mod doctor;
 mod error;
 mod event;
@@ -14,6 +15,7 @@ mod task;
 mod time;
 
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
+pub(crate) use base64::encode as encode_base64;
 pub(crate) use doctor::doctor_report;
 pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};

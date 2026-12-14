@@ -12,6 +12,7 @@ mod event;
 mod export;
 mod ids;
 mod output;
+mod serde_opt;
 
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{

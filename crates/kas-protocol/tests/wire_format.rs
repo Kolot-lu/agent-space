@@ -184,6 +184,7 @@ fn project_includes_repos() {
         description: None,
         icon: ProjectIcon::Monogram,
         isolation: IsolationMode::InPlace,
+        coordinator_can_edit_identity: true,
         repos: vec![ProjectRepo {
             id: RepoId::new("r1"),
             name: "main".into(),
@@ -200,6 +201,7 @@ fn project_includes_repos() {
             "root": "/tmp/demo",
             "icon": { "kind": "monogram" },
             "isolation": "in_place",
+            "coordinator_can_edit_identity": true,
             "repos": [{
                 "id": "r1",
                 "name": "main",

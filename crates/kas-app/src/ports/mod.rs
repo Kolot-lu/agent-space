@@ -8,6 +8,7 @@ mod folder_scan;
 mod launch_prep;
 mod mcp_access;
 mod model_catalog;
+mod project_assets;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
@@ -29,6 +30,7 @@ pub use mcp_access::{McpAccess, McpToolset};
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };
+pub use project_assets::ProjectAssets;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
 pub use provider_install::{
     Artifact, ArtifactFetcher, CancelFlag, InstallPlan, InstallPlanner, Unpack, Verify,
@@ -38,7 +40,9 @@ pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderSetup,
     ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
 };
-pub use repos::{AgentRepo, MessageRepo, PermissionRepo, ProjectRepo, TaskRepo};
+pub use repos::{
+    AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
+};
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use system::{Clock, IdGen};
 pub use workspace::Workspace;
