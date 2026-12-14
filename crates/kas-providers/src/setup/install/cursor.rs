@@ -67,9 +67,7 @@ pub fn extract_cursor_agent_url(
         .ok_or_else(|| AppError::Provider("Cursor install script missing lab version id".into()))?
         .to_owned();
     if version.eq_ignore_ascii_case("grok") {
-        return Err(AppError::Provider(
-            "refusing Cursor grok channel (D40)".into(),
-        ));
+        return Err(AppError::Provider("refusing Cursor grok channel".into()));
     }
     validate_version(&version)?;
     let url = format!(

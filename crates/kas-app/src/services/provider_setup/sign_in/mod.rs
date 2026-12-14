@@ -116,7 +116,7 @@ impl ProviderSetupService {
         cancel_busy(self.installs.as_ref(), provider, BusyKind::SignIn)
     }
 
-    /// Forgets the API key KAS holds for `provider` (D41 "Sign out"). Never calls the CLI.
+    /// Forgets the API key KAS holds for `provider` ("Sign out"). Never calls the CLI.
     ///
     /// # Errors
     /// Returns the same errors as [`Self::clear_api_key`].
@@ -124,7 +124,7 @@ impl ProviderSetupService {
         self.clear_api_key(provider).await
     }
 
-    /// Runs the CLI logout then re-reads status (D41 "Sign out everywhere").
+    /// Runs the CLI logout then re-reads status ("Sign out everywhere").
     ///
     /// # Errors
     /// Returns validation when no binary is chosen, or provider/runtime failures from logout.
