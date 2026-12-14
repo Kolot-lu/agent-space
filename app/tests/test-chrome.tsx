@@ -13,7 +13,7 @@ function Chrome() {
         showBrand
         devMode
         showProjects={false}
-        onDoctor={() => {}}
+        onProviders={() => {}}
         onSettings={() => {}}
         onGallery={() => {}}
         onProjects={() => {}}

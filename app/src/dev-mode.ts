@@ -8,3 +8,16 @@ type DevEnv = {
 export function isDevMode(env: DevEnv = process.env): boolean {
   return env.KAS_DEV === "1";
 }
+
+/**
+ * Drops the `fake` provider outside developer mode. Use everywhere a provider list is shown.
+ */
+export function visibleProviders<T extends { readonly id: string }>(
+  list: readonly T[],
+  env: DevEnv = process.env,
+): T[] {
+  if (isDevMode(env)) {
+    return [...list];
+  }
+  return list.filter((item) => item.id !== "fake");
+}

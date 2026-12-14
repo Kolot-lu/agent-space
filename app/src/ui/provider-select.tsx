@@ -1,5 +1,6 @@
 import { Text, View, signal } from "nsh";
 import { Button as NshButton, Popover } from "nsh/base";
+import { visibleProviders } from "../dev-mode";
 import type { ProviderInfo } from "../generated";
 import { Icon } from "./icons";
 import {
@@ -38,9 +39,10 @@ export function ProviderSelect(props: ProviderSelectProps) {
     props.onOpenChange?.(next);
   };
   const testID = () => props.testID ?? "provider-select";
-  const available = () => availableProviders(props.providers);
-  const planned = () => plannedProviders(props.providers);
-  const name = () => displayNameOf(props.value, props.providers);
+  const catalog = () => visibleProviders(props.providers);
+  const available = () => availableProviders(catalog());
+  const planned = () => plannedProviders(catalog());
+  const name = () => displayNameOf(props.value, catalog());
   const plannedValue = () => isPlannedProvider(props.value, props.providers);
   const notSetUp = () => {
     if (plannedValue()) {
@@ -115,18 +117,20 @@ export function ProviderSelect(props: ProviderSelectProps) {
               />
             }
           >
-            <PopupList
-              testID={testID()}
-              label={props.label}
-              value={props.value}
-              available={available()}
-              planned={planned()}
-              highlight={highlight()}
-              isReady={props.isReady}
-              onHighlight={(index) => highlight.set(index)}
-              onPick={pick}
-              onKey={onPopupKey}
-            />
+            <If when={isOpen()}>
+              <PopupList
+                testID={testID()}
+                label={props.label}
+                value={props.value}
+                available={available()}
+                planned={planned()}
+                highlight={highlight()}
+                isReady={props.isReady}
+                onHighlight={(index) => highlight.set(index)}
+                onPick={pick}
+                onKey={onPopupKey}
+              />
+            </If>
           </Popover>
         </View>
         <If when={notSetUp()}>

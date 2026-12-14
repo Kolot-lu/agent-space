@@ -1,13 +1,19 @@
 //! Doctor unit tests (scripted health on [`kas_app::testing::FakeConnector`]).
 
-use crate::doctor::{collect_report, format_report};
-use kas_app::testing::FakeConnector;
+use crate::doctor::{collect_report, collect_report_with_setup, format_report};
+use kas_app::testing::{
+    FakeArtifactFetcher, FakeConnector, FakeInstallPlanner, FakeSettingsRepo, InMemorySecretStore,
+    RecordingEventBus, ScriptedProviderSetup,
+};
 use kas_app::{
-    AgentConnector, AgentSession, AppResult, DoctorReport, EventSink, LaunchSpec, ModelOption,
-    ProviderAvailability, ProviderHealth, ProviderInfo, ToolHealth,
+    AgentConnector, AgentSession, AppResult, ArtifactFetcher, BinarySource, DoctorReport, EventBus,
+    EventSink, InstallPlanner, LaunchSpec, ModelOption, ProviderAvailability, ProviderHealth,
+    ProviderInfo, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
+    ToolHealth,
 };
 use kas_domain::ProviderId;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 struct ScriptedConnector {
@@ -187,4 +193,51 @@ fn format_report_git_missing_is_not_ok() {
         tools: vec![git_tool(true)],
     };
     assert!(format_report(&with_git, |provider| provider.as_str() == "claude").1);
+}
+
+#[tokio::test]
+async fn collect_report_with_setup_fills_logged_in_and_version() {
+    let path = PathBuf::from("/opt/kas/claude");
+    let connector = Arc::new(ScriptedConnector::new(vec![(
+        listed("claude", true),
+        ProviderHealth {
+            provider: id("claude"),
+            installed: true,
+            version: Some("old".into()),
+            logged_in: None,
+            problems: Vec::new(),
+            fix_hint: None,
+        },
+    )]));
+    let setup_port = Arc::new(ScriptedProviderSetup::new());
+    setup_port.set_found(vec![(path.clone(), BinarySource::UserInstall)]);
+    setup_port.set_logged_in(true, None);
+    setup_port.set_version(Some("2.1.4".into()));
+    let settings = Arc::new(FakeSettingsRepo::new());
+    settings
+        .save_provider_binary(&id("claude"), &path)
+        .await
+        .expect("save binary");
+    let secrets = Arc::new(InMemorySecretStore::new());
+    let bus = Arc::new(RecordingEventBus::new());
+    let planner = Arc::new(FakeInstallPlanner::new());
+    let fetcher = Arc::new(FakeArtifactFetcher::new());
+    let temp = tempfile::tempdir().expect("temp");
+    let setup = ProviderSetupService::new(
+        Arc::clone(&connector) as Arc<dyn AgentConnector>,
+        Arc::clone(&setup_port) as Arc<dyn kas_app::ProviderSetup>,
+        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+        Arc::clone(&settings) as Arc<dyn SettingsRepo>,
+        Arc::clone(&bus) as Arc<dyn EventBus>,
+        ProviderInstallPorts {
+            planner: Arc::clone(&planner) as Arc<dyn InstallPlanner>,
+            fetcher: Arc::clone(&fetcher) as Arc<dyn ArtifactFetcher>,
+            providers_root: temp.path().join("providers"),
+        },
+    );
+    let report = collect_report_with_setup(connector.as_ref(), Some(&setup)).await;
+    assert_eq!(report.providers.len(), 1);
+    let health = &report.providers[0];
+    assert_eq!(health.logged_in, Some(true));
+    assert_eq!(health.version.as_deref(), Some("2.1.4"));
 }

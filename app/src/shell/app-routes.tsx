@@ -51,7 +51,8 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               project={project}
               client={client}
               onBack={session.goToProjects}
-              onDoctor={() => session.screen.set("doctor")}
+              onProviders={() => session.screen.set("doctor")}
+              onSettings={() => session.screen.set("settings")}
             />
           );
         }}

@@ -2,7 +2,8 @@
 
 use crate::compose::doctor_connector;
 use kas_app::{
-    AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, SettingsRepo, ToolHealth,
+    AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, ProviderSetupService,
+    ProviderSetupState, SettingsRepo, ToolHealth,
 };
 use kas_domain::ProviderId;
 use std::path::PathBuf;
@@ -20,12 +21,26 @@ pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorRe
 
 /// Collects structured provider/tool health using an already-built connector.
 pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorReport {
+    collect_report_with_setup(connector, None).await
+}
+
+/// Like [`collect_report`], filling `logged_in` / `version` from [`ProviderSetupService`] when given.
+///
+/// Compose should pass the shared setup service (no second probe beyond `status`).
+pub(crate) async fn collect_report_with_setup(
+    connector: &dyn AgentConnector,
+    setup: Option<&ProviderSetupService>,
+) -> DoctorReport {
     let mut providers = Vec::new();
     for info in connector.providers() {
         if info.availability != ProviderAvailability::Available {
             continue;
         }
-        providers.push(connector.check(&info.id).await);
+        let mut health = connector.check(&info.id).await;
+        if let Some(service) = setup {
+            enrich_from_setup(&mut health, service).await;
+        }
+        providers.push(health);
     }
 
     let tools = vec![match check_git() {
@@ -44,6 +59,23 @@ pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorRepo
     }];
 
     DoctorReport { providers, tools }
+}
+
+async fn enrich_from_setup(health: &mut ProviderHealth, setup: &ProviderSetupService) {
+    let Ok(status) = setup.status(&health.provider).await else {
+        return;
+    };
+    if let Some(version) = status.version {
+        health.version = Some(version);
+    }
+    health.logged_in = match status.state {
+        ProviderSetupState::Ready => Some(true),
+        ProviderSetupState::NeedsSignIn => Some(false),
+        ProviderSetupState::NotInstalled
+        | ProviderSetupState::Found
+        | ProviderSetupState::Installing
+        | ProviderSetupState::Problem => None,
+    };
 }
 
 /// Formats a report into CLI lines and an overall success flag.

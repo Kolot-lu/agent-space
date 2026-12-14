@@ -13,7 +13,7 @@ import {
   pendingForAgent,
   type AnswerPermissionFn,
 } from "../permissions";
-import { Badge, Button, EmptyState, ProviderModelChip, TextInput, displayNameOf } from "../../ui";
+import { Badge, Button, Composer, EmptyState, ProviderModelChip, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
@@ -217,36 +217,20 @@ export function AgentDetail(props: AgentDetailProps) {
                 answerError={props.answerError}
                 onAnswer={props.onAnswerPermission}
               />
-              <View class="flex-row items-center gap-2">
-                <TextInput
-                  testID="workspace-send-input"
-                  value={draft()}
-                  onChange={(value) => draft.set(value)}
-                  onSubmit={() => void submitSend(agentSig())}
-                  placeholder="Message the agent"
-                  accessibilityLabel="Message the agent"
-                  returnKeyType="send"
-                  disabled={
-                    !agentActionFlags(agentSig().status).canSend ||
-                    props.busy === true
-                  }
-                  class="flex-1 min-w-0"
-                />
-                <Button
-                  label="Send"
-                  variant="primary"
-                  testID="workspace-send"
-                  disabled={
-                    !agentActionFlags(agentSig().status).canSend ||
-                    props.busy === true
-                  }
-                  busy={
-                    props.busy === true &&
-                    agentActionFlags(agentSig().status).canSend
-                  }
-                  onPress={() => void submitSend(agentSig())}
-                />
-              </View>
+              <Composer
+                testID="workspace-send-input"
+                sendTestID="workspace-send"
+                value={draft()}
+                onChange={(value) => draft.set(value)}
+                onSend={() => void submitSend(agentSig())}
+                placeholder="Message the agent"
+                accessibilityLabel="Message the agent"
+                disabled={!agentActionFlags(agentSig().status).canSend}
+                sending={
+                  props.busy === true &&
+                  agentActionFlags(agentSig().status).canSend
+                }
+              />
             </View>
           </View>
         )}

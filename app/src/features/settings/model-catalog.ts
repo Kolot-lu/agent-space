@@ -7,6 +7,7 @@ import {
   listModels,
   listProviders,
 } from "../../api/settings";
+import { visibleProviders } from "../../dev-mode";
 import { isProviderReady } from "../doctor/status";
 import type {
   ModelChoice,
@@ -127,8 +128,8 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
 
   async function fetchProviders(): Promise<readonly ProviderInfo[]> {
     try {
-      const list = await listProviders(client);
-      providers.set([...list]);
+      const list = visibleProviders(await listProviders(client));
+      providers.set(list);
       return list;
     } catch (caught) {
       error.set(errorMessage(caught));

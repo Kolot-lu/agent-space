@@ -30,13 +30,19 @@ test("sidebar header shows the mark and product name", async () => {
   expect(app.accessibility("id:workspace-brand")?.label).toBe("Kolot Agent Space");
 });
 
-test("workspace top bar hides the product mark and title", async () => {
+test("project view has no top bar; sidebar footer has Projects, Settings, Providers", async () => {
   const app = await openHarness("./tests/test-workspace-chrome.tsx");
   expect(app.shows("id:app-title")).toBe(false);
   expect(app.shows("id:app-mark")).toBe(false);
+  expect(app.shows("id:nav-providers")).toBe(false);
   expect(app.shows("id:workspace-brand")).toBe(true);
   expect(app.shows("id:workspace-wordmark")).toBe(true);
   expect(screenTexts(app)).toContain("Kolot Agent Space");
+  expect(app.shows("id:workspace-nav-projects")).toBe(true);
+  expect(app.shows("id:workspace-nav-app-settings")).toBe(true);
+  expect(app.shows("id:workspace-nav-providers")).toBe(true);
+  expect(screenTexts(app)).toContain("Providers");
+  expect(screenTexts(app)).not.toContain("Doctor");
 });
 
 test("status pills render an icon and a label", async () => {

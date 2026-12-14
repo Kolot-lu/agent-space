@@ -75,8 +75,10 @@ pub(crate) fn finish_login_probe(
     }
 }
 
-/// Skip note when [`live_provider_check_allowed`] is false.
+/// Skip live login when [`live_provider_check_allowed`] is false.
+///
+/// Returns `logged_in: None` with no user-facing problems or hints.
 #[must_use]
-pub(crate) fn skip_live_login(message: String) -> (Option<bool>, Vec<String>, Option<String>) {
-    (None, vec![message], None)
+pub(crate) fn skip_live_login() -> (Option<bool>, Vec<String>, Option<String>) {
+    (None, Vec::new(), None)
 }

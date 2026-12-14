@@ -45,6 +45,8 @@ pub(crate) fn assert_live_check_env_unset() {
 }
 
 /// Asserts doctor health for an installed stub with skipped live login.
+///
+/// Live check off → `logged_in: None` and no user-facing `KAS_` env hints.
 pub(crate) fn assert_skipped_login_health(health: &ProviderHealth, expected_version: &str) {
     assert!(health.installed, "stub binary should count as installed");
     assert_eq!(health.version.as_deref(), Some(expected_version));
@@ -53,8 +55,16 @@ pub(crate) fn assert_skipped_login_health(health: &ProviderHealth, expected_vers
         health
             .problems
             .iter()
-            .any(|problem| problem.contains(LIVE_PROVIDER_CHECK_ENV)),
-        "expected skip note, got {:?}",
+            .all(|problem| !problem.contains("KAS_")),
+        "problems must not mention env vars, got {:?}",
         health.problems
+    );
+    assert!(
+        health
+            .fix_hint
+            .as_ref()
+            .is_none_or(|hint| !hint.contains("KAS_")),
+        "fix_hint must not mention env vars, got {:?}",
+        health.fix_hint
     );
 }

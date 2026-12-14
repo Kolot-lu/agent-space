@@ -10,6 +10,12 @@ export {
 } from "./provider-logo";
 export { ProviderModelChip, type ProviderModelChipProps } from "./provider-model-chip";
 export { ProviderSelect, type ProviderSelectProps } from "./provider-select";
+export { Composer, type ComposerProps } from "./composer";
+export {
+  composerKeyAction,
+  type ComposerKeyAction,
+  type ComposerKeyEvent,
+} from "./composer-keys";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons";
 export { AppIconTile, Mark, PRODUCT_NAME, type AppIconTileProps, type MarkProps } from "./mark";

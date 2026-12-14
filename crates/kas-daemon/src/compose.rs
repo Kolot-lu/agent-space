@@ -1,7 +1,7 @@
 //! Build [`Deps`] and the shared service graph, then mount `/ui` and `/mcp` on it.
 
 use crate::config::Config;
-use crate::doctor::collect_report;
+use crate::doctor::collect_report_with_setup;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
@@ -220,9 +220,13 @@ fn ui_server(
     token: String,
 ) -> UiServer {
     let doctor_connector = Arc::clone(&deps.connector);
+    let doctor_setup = Arc::clone(&provider_setup);
     let doctor: DoctorRunner = Arc::new(move || {
         let connector = Arc::clone(&doctor_connector);
-        Box::pin(async move { collect_report(connector.as_ref()).await })
+        let setup = Arc::clone(&doctor_setup);
+        Box::pin(async move {
+            collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
+        })
     });
     UiServer::new(
         deps,

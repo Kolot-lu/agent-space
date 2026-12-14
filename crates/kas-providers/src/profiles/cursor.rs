@@ -56,7 +56,7 @@ impl ProviderProfile {
                 "json".to_owned(),
             ],
         ))
-        .with_login_fix_hint("run `cursor-agent login` then retry Doctor")
+        .with_login_fix_hint("run `cursor-agent login` then check again")
         .with_supports_mcp(true)
         .with_supports_load(true)
         .with_fallback_models(cursor_fallback_models()?))
@@ -125,7 +125,7 @@ pub(crate) async fn check_cursor(
     let Some(resolved) = crate::setup::resolve_chosen_or_existing(chosen, existing) else {
         return missing_binary_health(
             provider.clone(),
-            format!("`{BINARY_NAME}` not found on PATH or `{OVERRIDE_ENV}`"),
+            format!("`{BINARY_NAME}` not found on PATH"),
             "install Cursor CLI so `cursor-agent` is on PATH, then run `cursor-agent login`"
                 .to_owned(),
         );
@@ -135,14 +135,11 @@ pub(crate) async fn check_cursor(
         finish_login_probe(
             probe_cursor_login(&resolved).await,
             "cursor-agent reports not authenticated",
-            "run `cursor-agent login` then retry Doctor",
+            "run `cursor-agent login` then check again",
             "run `cursor-agent status` / `cursor-agent login`",
         )
     } else {
-        skip_live_login(format!(
-            "live login check skipped (set `{}=1` to run `cursor-agent status`)",
-            crate::LIVE_PROVIDER_CHECK_ENV
-        ))
+        skip_live_login()
     };
     installed_health(provider.clone(), version, logged_in, problems, fix_hint)
 }

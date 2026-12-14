@@ -36,8 +36,6 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::LIVE_PROVIDER_CHECK_ENV;
-
 const BINARY_NAME: &str = "claude-agent-acp";
 const OVERRIDE_ENV: &str = "KAS_CLAUDE_ACP";
 const CLAUDE_CODE_EXECUTABLE_ENV: &str = "CLAUDE_CODE_EXECUTABLE";
@@ -73,7 +71,7 @@ impl ProviderProfile {
                     headless_cli,
                     vec!["auth".to_owned(), "status".to_owned()],
                 ))
-                .with_login_fix_hint("run `claude login` then retry Doctor")
+                .with_login_fix_hint("run `claude login` then check again")
                 .with_supports_mcp(true)
                 .with_supports_load(true)
                 .with_fallback_models(claude_fallback_models()?),
@@ -137,9 +135,7 @@ pub(crate) async fn check_claude(
     let Some(binary) = resolved else {
         return missing_binary_health(
             provider.clone(),
-            format!(
-                "`{BINARY_NAME}` not found on PATH, cwd `node_modules/.bin`, or `{OVERRIDE_ENV}`"
-            ),
+            format!("`{BINARY_NAME}` not found"),
             "install with `npm i -g @agentclientprotocol/claude-agent-acp` (or local npm i) \
              and ensure `claude` is logged in"
                 .to_owned(),
@@ -151,13 +147,11 @@ pub(crate) async fn check_claude(
         finish_login_probe(
             probe_claude_login(cli).await,
             "claude CLI reports not logged in",
-            "run `claude login` then retry Doctor",
+            "run `claude login` then check again",
             "run `claude auth status` / `claude login`",
         )
     } else {
-        skip_live_login(format!(
-            "live login check skipped (set `{LIVE_PROVIDER_CHECK_ENV}=1` to run `claude auth status`)"
-        ))
+        skip_live_login()
     };
     installed_health(provider.clone(), version, logged_in, problems, fix_hint)
 }

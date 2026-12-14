@@ -1,3 +1,4 @@
+import { visibleProviders } from "../../dev-mode";
 import type { DoctorReport, ProviderCheck, ToolCheck } from "../../generated";
 import type { StatusKind } from "../../ui";
 
@@ -25,7 +26,10 @@ export function doctorAllowsContinue(report: DoctorReport | null): boolean {
   if (report == null) {
     return false;
   }
-  const readyProviders = report.providers.filter((check) => isProviderReady(check)).length;
+  const listed = visibleProviders(
+    report.providers.map((check) => ({ id: check.provider, check })),
+  ).map((row) => row.check);
+  const readyProviders = listed.filter((check) => isProviderReady(check)).length;
   if (readyProviders === 0) {
     return false;
   }

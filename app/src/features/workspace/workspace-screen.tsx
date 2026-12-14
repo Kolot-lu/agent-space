@@ -35,7 +35,8 @@ export type WorkspaceScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
   readonly onBack?: () => void;
-  readonly onDoctor?: () => void;
+  readonly onProviders?: () => void;
+  readonly onSettings?: () => void;
 };
 
 /**
@@ -196,7 +197,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectSettings={() => clearAndSelect({ type: "settings" })}
         onSelect={selectAgent}
         onNewAgent={openNewAgent}
-        onSelectDoctor={props.onDoctor}
+        onSelectProjects={props.onBack}
+        onSelectAppSettings={props.onSettings}
+        onSelectProviders={props.onProviders}
         providers={catalog.providers() ?? []}
       />
       <WorkspacePanes
@@ -220,7 +223,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         messagesLoading={messagesLoading()}
         onSelectAgentById={selectAgentById}
         providers={catalog.providers() ?? []}
-        onSetupProvider={props.onDoctor}
+        onSetupProvider={props.onProviders}
       />
       <QuickSwitcher
         open={switcherOpen()}
@@ -239,7 +242,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         existingNames={existingNames()}
         onOpenChange={(open) => newAgentOpen.set(open)}
         onCreated={onAgentCreated}
-        onSetupProvider={props.onDoctor}
+        onSetupProvider={props.onProviders}
       />
     </View>
   );

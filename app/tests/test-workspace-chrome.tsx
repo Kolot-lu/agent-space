@@ -7,40 +7,29 @@ import {
   sortAgents,
   type WorkspaceSelection,
 } from "../src/features/workspace";
-import { TopBar } from "../src/shell/top-bar";
 
 /**
- * Workspace shell: top bar without brand (sidebar carries the mark and name).
+ * Project view: sidebar brand + footer links; no floating top bar.
  */
 function Harness() {
   const ordered = sortAgents(SAMPLE_AGENTS);
   const selection = signal<WorkspaceSelection>({ type: "feed" });
   const agentsExpanded = signal(true);
   return (
-    <View class="flex-1 bg-background">
-      <TopBar
-        screen="workspace"
-        status="open"
-        detail="daemon test"
-        showBrand={false}
-        devMode
-        showProjects={false}
-        onDoctor={() => {}}
-        onSettings={() => {}}
-        onGallery={() => {}}
-        onProjects={() => {}}
+    <View testID="workspace-chrome-root" class="flex-1 bg-background flex-row">
+      <AgentsSidebar
+        projectName={SAMPLE_WORKSPACE_PROJECT.name}
+        agents={ordered}
+        selection={selection()}
+        agentsExpanded={agentsExpanded()}
+        onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
+        onSelectFeed={() => selection.set({ type: "feed" })}
+        onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
+        onSelectProjects={() => {}}
+        onSelectAppSettings={() => {}}
+        onSelectProviders={() => {}}
       />
-      <View class="flex-1 flex-row">
-        <AgentsSidebar
-          projectName={SAMPLE_WORKSPACE_PROJECT.name}
-          agents={ordered}
-          selection={selection()}
-          agentsExpanded={agentsExpanded()}
-          onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
-          onSelectFeed={() => selection.set({ type: "feed" })}
-          onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
-        />
-      </View>
+      <View class="flex-1" />
     </View>
   );
 }

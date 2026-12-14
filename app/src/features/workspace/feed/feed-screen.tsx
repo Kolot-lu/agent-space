@@ -13,7 +13,7 @@ import {
   PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../../permissions";
-import { Button, EmptyState, TextInput } from "../../../ui";
+import { Composer, EmptyState } from "../../../ui";
 import { ActivityStream } from "../activity-stream";
 
 export type FeedScreenProps = {
@@ -144,25 +144,16 @@ export function FeedScreen(props: FeedScreenProps) {
           </Text>
         </If>
 
-        <View class="flex-row items-center gap-2 px-5 py-3 border-t border-border flex-none">
-          <TextInput
+        <View class="px-5 py-3 border-t border-border flex-none">
+          <Composer
             testID="feed-composer"
+            sendTestID="feed-send"
             value={draft()}
             onChange={(value) => draft.set(value)}
-            onSubmit={() => void submit()}
+            onSend={() => void submit()}
             placeholder="Tell the coordinator what to change…"
             accessibilityLabel="Message the coordinator"
-            returnKeyType="send"
-            disabled={isSending()}
-            class="flex-1 min-w-0"
-          />
-          <Button
-            label="Send"
-            variant="primary"
-            testID="feed-send"
-            disabled={isSending()}
-            busy={isSending()}
-            onPress={() => void submit()}
+            sending={isSending()}
           />
         </View>
       </View>

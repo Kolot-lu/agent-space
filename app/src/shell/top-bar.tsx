@@ -11,9 +11,9 @@ export type TopBarProps = {
   readonly showBrand: boolean;
   /** Gallery and daemon version text; off in a normal build. */
   readonly devMode: boolean;
-  /** Projects once Doctor has a usable provider and git. */
+  /** Projects once Providers has a usable provider and git. */
   readonly showProjects: boolean;
-  readonly onDoctor: () => void;
+  readonly onProviders: () => void;
   readonly onSettings: () => void;
   readonly onGallery: () => void;
   readonly onProjects: () => void;
@@ -73,11 +73,11 @@ export function TopBar(props: TopBarProps) {
       <If when={props.screen !== "doctor"}>
         <Button
           icon="doctor"
-          label="Doctor"
+          label="Providers"
           size="sm"
           variant="ghost"
-          testID="nav-doctor"
-          onPress={props.onDoctor}
+          testID="nav-providers"
+          onPress={props.onProviders}
         />
       </If>
       <If when={props.screen !== "settings"}>

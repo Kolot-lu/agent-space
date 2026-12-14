@@ -23,26 +23,61 @@ export function SidebarBrand() {
 }
 
 export type SidebarFooterProps = {
-  readonly onSelectDoctor?: () => void;
+  readonly onSelectProjects?: () => void;
+  readonly onSelectSettings?: () => void;
+  readonly onSelectProviders?: () => void;
 };
 
 /**
- * Bottom of the workspace sidebar: Doctor, matching the design.
+ * Bottom of the workspace sidebar: Projects, Settings, Providers.
  */
 export function SidebarFooter(props: SidebarFooterProps) {
+  const hasLinks =
+    props.onSelectProjects != null ||
+    props.onSelectSettings != null ||
+    props.onSelectProviders != null;
   return (
-    <If when={props.onSelectDoctor != null}>
-      <View class="flex-none px-1.5 pb-2 pt-1 border-t border-sidebar-border">
-        <Button
-          icon="doctor"
-          label="Doctor"
-          size="sm"
-          variant="ghost"
-          testID="workspace-nav-doctor"
-          accessibilityLabel="Doctor"
-          class="w-full justify-start"
-          onPress={props.onSelectDoctor}
-        />
+    <If when={hasLinks}>
+      <View
+        testID="workspace-sidebar-footer"
+        class="flex-none px-1.5 pb-2 pt-1 border-t border-sidebar-border gap-0.5"
+      >
+        <If when={props.onSelectProjects != null}>
+          <Button
+            icon="list"
+            label="Projects"
+            size="sm"
+            variant="ghost"
+            testID="workspace-nav-projects"
+            accessibilityLabel="Projects"
+            class="w-full justify-start"
+            onPress={props.onSelectProjects}
+          />
+        </If>
+        <If when={props.onSelectSettings != null}>
+          <Button
+            icon="sliders"
+            label="Settings"
+            size="sm"
+            variant="ghost"
+            testID="workspace-nav-app-settings"
+            accessibilityLabel="Settings"
+            class="w-full justify-start"
+            onPress={props.onSelectSettings}
+          />
+        </If>
+        <If when={props.onSelectProviders != null}>
+          <Button
+            icon="doctor"
+            label="Providers"
+            size="sm"
+            variant="ghost"
+            testID="workspace-nav-providers"
+            accessibilityLabel="Providers"
+            class="w-full justify-start"
+            onPress={props.onSelectProviders}
+          />
+        </If>
       </View>
     </If>
   );

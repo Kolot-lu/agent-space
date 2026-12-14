@@ -12,9 +12,13 @@ test("settings shows catalog display names and the Coming soon group", async () 
   });
   await app.waitFor("id:global-coordinator-effort");
   expect(app.texts().map((item) => String(item))).toContain("Claude Code");
+  expect(app.texts().map((item) => String(item))).not.toContain("AVAILABLE");
+  expect(app.texts().map((item) => String(item))).not.toContain("fake");
   await app.press("id:global-worker-provider");
   await app.waitFor("id:global-worker-provider-coming-soon");
+  expect(app.texts().map((item) => String(item))).toContain("AVAILABLE");
   expect(app.shows("id:global-worker-provider-option-codex")).toBe(true);
+  expect(app.shows("id:global-worker-provider-option-fake")).toBe(false);
   await app.press("id:global-worker-provider-option-codex");
   expect(app.shows("id:global-worker-provider-coming-soon")).toBe(true);
   expect(app.texts().map((item) => String(item))).toContain("Claude Code");

@@ -38,7 +38,7 @@ export function ModelPicker(props: ModelPickerProps) {
   function modelOptions() {
     return (props.models ?? []).map((model) => ({
       value: model.id,
-      label: model.id,
+      label: modelLabel(model.id),
     }));
   }
 
@@ -129,6 +129,13 @@ export function ModelPicker(props: ModelPickerProps) {
       </If>
     </View>
   );
+}
+
+function modelLabel(modelId: string): string {
+  if (modelId === "default") {
+    return "Default";
+  }
+  return modelId;
 }
 
 function effortLabel(effort: string): string {

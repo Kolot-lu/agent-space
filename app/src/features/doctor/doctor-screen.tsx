@@ -1,5 +1,6 @@
 import { Scroll, Text, View } from "nsh";
-import type { DoctorReport, ProviderInfo } from "../../generated";
+import { visibleProviders } from "../../dev-mode";
+import type { DoctorReport, ProviderCheck, ProviderInfo } from "../../generated";
 import { AppIconTile, Badge, Button, EmptyState, Panel, displayNameOf } from "../../ui";
 import { DoctorRow, providerRowProps, toolRowProps } from "./doctor-row";
 import { doctorAllowsContinue, isProviderReady, isToolReady } from "./status";
@@ -20,7 +21,7 @@ export type DoctorScreenProps = {
 };
 
 /**
- * First-run / Doctor screen: provider + tool checklist with copyable fixes.
+ * First-run / Providers screen: provider + tool checklist with copyable fixes.
  */
 export function DoctorScreen(props: DoctorScreenProps) {
   function errorText(): string | null {
@@ -36,15 +37,20 @@ export function DoctorScreen(props: DoctorScreenProps) {
   function report(): DoctorReport | null {
     return props.report;
   }
-  function readyProviders(): number {
+  function listedProviders(): ProviderCheck[] {
     const current = report();
     if (current == null) {
-      return 0;
+      return [];
     }
-    return current.providers.filter((check) => isProviderReady(check)).length;
+    return visibleProviders(
+      current.providers.map((check) => ({ id: check.provider, check })),
+    ).map((row) => row.check);
+  }
+  function readyProviders(): number {
+    return listedProviders().filter((check) => isProviderReady(check)).length;
   }
   function totalProviders(): number {
-    return report()?.providers.length ?? 0;
+    return listedProviders().length;
   }
   function gitReady(): boolean {
     const current = report();
@@ -107,7 +113,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
             <Panel testID="doctor-panel" class="overflow-hidden">
               <View class="flex-row items-center gap-2.5 px-3.5 py-3 border-b border-border">
                 <Text class="text-[15px] leading-[20px] font-semibold text-foreground flex-1">
-                  Doctor
+                  Providers
                 </Text>
                 <If when={loading()}>
                   <Text testID="doctor-loading" class="text-[12px] text-muted-foreground">
@@ -127,7 +133,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
               <If when={report() == null && loading()}>
                 <EmptyState
                   testID="doctor-loading-state"
-                  title="Running Doctor"
+                  title="Checking providers"
                   description="Asking the daemon for provider and git status."
                 />
               </If>
@@ -135,7 +141,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
               <If when={report() == null && !loading()}>
                 <EmptyState
                   testID="doctor-empty"
-                  title="No Doctor report yet"
+                  title="No providers report yet"
                   description="Press Re-check to probe providers and git on this machine."
                   action={
                     <Button
@@ -173,7 +179,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
                 testID="doctor-git-summary"
               />
               <Text class="text-[12px] text-fg-3 flex-1 min-w-[160px]">
-                Doctor stays available; re-run it any time.
+                Providers stays available; re-run it any time.
               </Text>
               <If when={canContinue()}>
                 <Button
@@ -196,6 +202,10 @@ function DoctorTable(props: {
   readonly providers: readonly ProviderInfo[];
   readonly writeClipboard?: DoctorScreenProps["writeClipboard"];
 }) {
+  const providerRows = (): ProviderCheck[] =>
+    visibleProviders(
+      props.report.providers.map((check) => ({ id: check.provider, check })),
+    ).map((row) => row.check);
   return (
     <>
       <View testID="doctor-table-header" class="flex-row items-center gap-3 px-3 py-2 border-b border-border">
@@ -215,7 +225,7 @@ function DoctorTable(props: {
           Fix
         </Text>
       </View>
-      <Each of={props.report.providers}>
+      <Each of={providerRows()}>
         {(check) => (
           <DoctorRow
             {...providerRowProps(
