@@ -1,4 +1,5 @@
 use super::*;
+use kas_server::testing::expect_project_response;
 
 #[tokio::test]
 async fn rejects_bad_token() {
@@ -93,5 +94,84 @@ async fn inspect_and_create_plain_folder() {
             assert_eq!(project.icon, kas_protocol::ProjectIcon::Monogram);
         }
         other => panic!("expected Project, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn isolation_switch_and_first_commit_commands() {
+    let (mut ws, _harness) = connect_welcomed("secret").await;
+
+    let born = tempfile::tempdir().expect("born");
+    write_bare_git_dir(born.path(), "main");
+    kas_app::testing::mark_bare_git_committed(born.path(), "main");
+    send_request(
+        &mut ws,
+        RequestId(10),
+        Command::CreateProject {
+            name: "Iso".into(),
+            path: born.path().to_string_lossy().into_owned(),
+            description: None,
+            icon: None,
+        },
+    )
+    .await;
+    let iso_id = expect_project_response(&mut ws, RequestId(10)).await;
+    send_request(
+        &mut ws,
+        RequestId(11),
+        Command::SetProjectIsolation {
+            id: iso_id,
+            isolation: kas_protocol::IsolationMode::Worktrees,
+        },
+    )
+    .await;
+    match expect_success(&mut ws, RequestId(11)).await {
+        Outcome::Success {
+            output: CommandOutput::Project { project },
+        } => assert_eq!(project.isolation, kas_protocol::IsolationMode::Worktrees),
+        other => panic!("set isolation: {other:?}"),
+    }
+
+    let unborn = make_git_dir();
+    send_request(
+        &mut ws,
+        RequestId(20),
+        Command::CreateProject {
+            name: "First".into(),
+            path: unborn.path().to_string_lossy().into_owned(),
+            description: None,
+            icon: None,
+        },
+    )
+    .await;
+    let first_id = expect_project_response(&mut ws, RequestId(20)).await;
+    send_request(&mut ws, RequestId(21), Command::ListProjects).await;
+    let repo = match expect_success(&mut ws, RequestId(21)).await {
+        Outcome::Success {
+            output: CommandOutput::Projects { projects },
+        } => projects
+            .into_iter()
+            .find(|project| project.id == first_id)
+            .expect("listed")
+            .repos
+            .into_iter()
+            .next()
+            .expect("repo"),
+        other => panic!("list: {other:?}"),
+    };
+    send_request(
+        &mut ws,
+        RequestId(22),
+        Command::CreateFirstCommit {
+            id: first_id,
+            repo: repo.id,
+        },
+    )
+    .await;
+    match expect_success(&mut ws, RequestId(22)).await {
+        Outcome::Success {
+            output: CommandOutput::Project { project },
+        } => assert_eq!(project.name, "First"),
+        other => panic!("first commit: {other:?}"),
     }
 }

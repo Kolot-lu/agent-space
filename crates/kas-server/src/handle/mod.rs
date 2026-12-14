@@ -71,6 +71,10 @@ impl Handler {
             } => self.create_project(name, path, description, icon).await,
             Command::InspectFolder { path } => self.inspect_folder(path).await,
             Command::RescanProject { id } => self.rescan_project(id).await,
+            Command::SetProjectIsolation { id, isolation } => {
+                self.set_project_isolation(id, isolation).await
+            }
+            Command::CreateFirstCommit { id, repo } => self.create_first_commit(id, repo).await,
             Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::ListAgents { project } => self.list_agents(project).await,

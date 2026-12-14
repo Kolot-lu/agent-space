@@ -90,6 +90,42 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn set_project_isolation(
+        &self,
+        project: kas_protocol::ProjectId,
+        isolation: kas_protocol::IsolationMode,
+    ) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self
+                .projects
+                .set_isolation(id, mapping::isolation_mode_in(isolation))
+                .await
+            {
+                Ok(project) => project_saved(&project),
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    pub(super) async fn create_first_commit(
+        &self,
+        project: kas_protocol::ProjectId,
+        repo: kas_protocol::RepoId,
+    ) -> Outcome {
+        let repo_id = match mapping::parse_repo_id(&repo) {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
+        self.with_project_id(project, |id| async move {
+            match self.projects.create_first_commit(id, repo_id).await {
+                Ok(project) => project_saved(&project),
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
     pub(super) async fn delete_project(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
             match self.projects.delete(id).await {

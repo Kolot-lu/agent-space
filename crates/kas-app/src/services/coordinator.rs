@@ -183,10 +183,54 @@ fn is_turn_in_flight(err: &AppError) -> bool {
 
 /// Bootstrap prompt: the coordinator system prompt plus a short project header.
 fn bootstrap_prompt(project: &Project) -> String {
+    let isolation_line = match project.isolation() {
+        kas_domain::IsolationMode::InPlace => {
+            "Agents share one folder: give each agent its own files or area, never two agents the same file."
+        }
+        kas_domain::IsolationMode::Worktrees => {
+            "Each agent works in its own git worktree and branch."
+        }
+    };
     format!(
-        "{}\n\nProject: {} ({})",
+        "{}\n\nProject: {} ({})\n{isolation_line}",
         crate::prompts::COORDINATOR,
         project.name().as_str(),
         project.id()
     )
+}
+
+#[cfg(test)]
+mod bootstrap_tests {
+    #![allow(clippy::expect_used)]
+
+    use super::bootstrap_prompt;
+    use kas_domain::{IsolationMode, Project, ProjectId, ProjectName};
+    use std::path::PathBuf;
+    use time::OffsetDateTime;
+    use uuid::Uuid;
+
+    fn project_with(mode: IsolationMode) -> Project {
+        let mut project = Project::new(
+            ProjectId::from_uuid(Uuid::from_u128(1)),
+            ProjectName::new("Demo").expect("name"),
+            OffsetDateTime::UNIX_EPOCH,
+        );
+        project.set_root(PathBuf::from("/tmp/demo")).expect("root");
+        project.set_isolation(mode);
+        project
+    }
+
+    #[test]
+    fn bootstrap_prompt_mentions_in_place_isolation() {
+        let prompt = bootstrap_prompt(&project_with(IsolationMode::InPlace));
+        assert!(prompt.contains(
+            "Agents share one folder: give each agent its own files or area, never two agents the same file."
+        ));
+    }
+
+    #[test]
+    fn bootstrap_prompt_mentions_worktrees_isolation() {
+        let prompt = bootstrap_prompt(&project_with(IsolationMode::Worktrees));
+        assert!(prompt.contains("Each agent works in its own git worktree and branch."));
+    }
 }

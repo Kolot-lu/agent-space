@@ -1,4 +1,6 @@
 use super::*;
+use kas_app::testing::sample_model;
+use kas_domain::{AgentWorkspace, IsolationMode};
 
 #[tokio::test]
 async fn spawn_reaches_idle() {
@@ -9,8 +11,91 @@ async fn spawn_reaches_idle() {
     assert!(agent.session_id().is_some());
     assert!(agent.workspace().is_some());
     let path = agent.workspace().unwrap().cwd();
-    assert!(path.starts_with(&fx.workspace_root));
+    assert_eq!(path, project.root());
+    assert!(matches!(
+        agent.workspace(),
+        Some(AgentWorkspace::InPlace { .. })
+    ));
     assert!(fx.connector.session(agent.id()).is_some());
+}
+
+#[tokio::test]
+async fn spawn_in_place_zero_repos_skips_worktree() {
+    let fx = fixture();
+    let plain = tempfile::tempdir().unwrap();
+    let project = ProjectService::new(fx.deps.clone())
+        .create(NewProject {
+            name: ProjectName::new("Docs").unwrap(),
+            root: plain.path().to_path_buf(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+        })
+        .await
+        .unwrap();
+    assert_eq!(project.repos().len(), 0);
+    let (_service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    assert_eq!(agent.workspace().unwrap().cwd(), project.root());
+    assert!(matches!(
+        agent.workspace(),
+        Some(AgentWorkspace::InPlace { .. })
+    ));
+    assert_eq!(fx.workspace.created().len(), 0);
+}
+
+#[tokio::test]
+async fn spawn_worktrees_unborn_repo_validates() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let mut stored = project.clone();
+    stored.set_isolation(IsolationMode::Worktrees);
+    fx.deps.projects.save(&stored).await.unwrap();
+    let err = agents(&fx)
+        .spawn(
+            project.id(),
+            AgentName::new("solo").unwrap(),
+            RoleName::new("qa").unwrap(),
+            AgentKind::Worker,
+            sample_model(),
+            PermissionMode::Auto,
+        )
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("repository has no commits yet"));
+    assert_eq!(fx.workspace.created().len(), 0);
+}
+
+#[tokio::test]
+async fn spawn_worktrees_uses_committed_repo() {
+    let fx = fixture();
+    let git = make_git_dir();
+    kas_app::testing::mark_bare_git_committed(git.path(), "main");
+    let projects = ProjectService::new(fx.deps.clone());
+    let project = projects
+        .create(NewProject {
+            name: ProjectName::new("Born").unwrap(),
+            root: git.path().to_path_buf(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+        })
+        .await
+        .unwrap();
+    let project = projects
+        .set_isolation(project.id(), IsolationMode::Worktrees)
+        .await
+        .unwrap();
+    let (_service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    assert!(matches!(
+        agent.workspace(),
+        Some(AgentWorkspace::Worktree { .. })
+    ));
+    assert_eq!(fx.workspace.created().len(), 1);
+    assert!(
+        agent
+            .workspace()
+            .unwrap()
+            .cwd()
+            .starts_with(&fx.workspace_root)
+    );
 }
 
 #[tokio::test]

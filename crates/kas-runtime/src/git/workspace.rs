@@ -1,9 +1,10 @@
 //! [`kas_app::Workspace`] adapter backed by `git worktree`.
 
-use super::cmd::git;
+use super::cmd::{git, git_with_env};
 use crate::RuntimeError;
 use kas_app::{AppError, AppResult, Workspace};
 use kas_domain::{AgentName, ProjectId};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Creates and removes agent worktrees under a configurable base directory.
@@ -60,6 +61,41 @@ impl Workspace for GitWorkspace {
             .await
             .map_err(AppError::from)
     }
+
+    async fn create_first_commit(&self, repo: &Path) -> AppResult<()> {
+        create_first_commit_inner(repo, &[]).await
+    }
+}
+
+async fn create_first_commit_inner(repo: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<()> {
+    ensure_git_work_tree(repo).map_err(AppError::from)?;
+    if git_with_env(repo, &["rev-parse", "--verify", "HEAD"], extra_env)
+        .await
+        .is_ok()
+    {
+        return Err(AppError::Validation(
+            "repository already has commits".into(),
+        ));
+    }
+    let has_name = git_with_env(repo, &["config", "--get", "user.name"], extra_env)
+        .await
+        .is_ok_and(|value| !value.trim().is_empty());
+    let has_email = git_with_env(repo, &["config", "--get", "user.email"], extra_env)
+        .await
+        .is_ok_and(|value| !value.trim().is_empty());
+    if !has_name || !has_email {
+        return Err(AppError::Validation(
+            "git user.name and user.email are not set; configure them before creating the first commit"
+                .into(),
+        ));
+    }
+    git_with_env(repo, &["add", "-A"], extra_env)
+        .await
+        .map_err(AppError::from)?;
+    git_with_env(repo, &["commit", "-m", "Initial commit"], extra_env)
+        .await
+        .map_err(AppError::from)?;
+    Ok(())
 }
 
 async fn create_worktree_inner(
@@ -159,4 +195,43 @@ async fn branch_exists(repo: &Path, branch: &str) -> bool {
     )
     .await
     .is_ok()
+}
+
+#[cfg(test)]
+mod first_commit_tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
+    use super::create_first_commit_inner;
+    use kas_app::AppError;
+    use std::ffi::OsStr;
+    use std::process::Command;
+    use tempfile::tempdir;
+
+    #[tokio::test]
+    async fn create_first_commit_requires_identity() {
+        let home = tempdir().expect("home");
+        let repo_dir = tempdir().expect("repo");
+        let init = Command::new("git")
+            .args(["init", "-b", "main"])
+            .current_dir(repo_dir.path())
+            .env("HOME", home.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .expect("git init");
+        assert!(init.success());
+        std::fs::write(repo_dir.path().join("file.txt"), "x\n").expect("write");
+        let env = [
+            ("HOME", home.path().as_os_str()),
+            ("GIT_CONFIG_GLOBAL", OsStr::new("/dev/null")),
+            ("GIT_CONFIG_NOSYSTEM", OsStr::new("1")),
+        ];
+        let err = create_first_commit_inner(repo_dir.path(), &env)
+            .await
+            .expect_err("no identity");
+        assert!(matches!(
+            err,
+            AppError::Validation(msg) if msg.contains("user.name")
+        ));
+    }
 }

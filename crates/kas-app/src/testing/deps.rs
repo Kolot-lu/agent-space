@@ -61,6 +61,17 @@ pub fn write_bare_git_dir(path: &std::path::Path, head_ref: &str) {
     .expect("write HEAD");
 }
 
+/// Plants a refs/heads tip so [`FakeFolderScanner`] treats the bare dir as having commits.
+pub fn mark_bare_git_committed(path: &std::path::Path, head_ref: &str) {
+    let heads = path.join(".git").join("refs").join("heads");
+    std::fs::create_dir_all(&heads).expect("refs/heads");
+    std::fs::write(
+        heads.join(head_ref),
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    )
+    .expect("write tip");
+}
+
 /// Sample Claude/opus model choice used by service unit tests.
 #[must_use]
 pub fn sample_model() -> ModelChoice {

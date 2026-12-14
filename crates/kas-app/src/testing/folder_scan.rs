@@ -72,7 +72,7 @@ impl FolderScanner for FakeFolderScanner {
             repos.push(crate::ports::DetectedRepo {
                 path: canonical.clone(),
                 default_branch: Some("main".into()),
-                has_commits: false,
+                has_commits: heads_ref_exists(&canonical),
                 remote: None,
             });
         }
@@ -83,4 +83,9 @@ impl FolderScanner for FakeFolderScanner {
             has_other_files: false,
         })
     }
+}
+
+fn heads_ref_exists(root: &Path) -> bool {
+    let heads = root.join(".git").join("refs").join("heads");
+    std::fs::read_dir(heads).is_ok_and(|mut entries| entries.any(|entry| entry.is_ok()))
 }

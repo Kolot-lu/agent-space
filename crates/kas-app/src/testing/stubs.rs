@@ -64,4 +64,8 @@ impl Workspace for RejectingWorkspace {
     async fn remove_worktree(&self, _worktree: &Path) -> AppResult<()> {
         Ok(())
     }
+
+    async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {
+        Err(AppError::Runtime("stub".into()))
+    }
 }

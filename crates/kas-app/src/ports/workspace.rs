@@ -23,4 +23,11 @@ pub trait Workspace: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Runtime`] when removal fails.
     async fn remove_worktree(&self, worktree: &Path) -> AppResult<()>;
+
+    /// Stages everything and creates the first commit "Initial commit" in a repo with an unborn HEAD.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when the repo already has commits or git has no
+    /// user identity, or [`crate::AppError::Runtime`] when git operations fail.
+    async fn create_first_commit(&self, repo: &Path) -> AppResult<()>;
 }

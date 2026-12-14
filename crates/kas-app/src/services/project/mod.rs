@@ -123,6 +123,51 @@ impl ProjectService {
         Ok(())
     }
 
+    /// Sets the project's isolation mode. Switching does not touch running agents.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when missing, [`AppError::Validation`] when
+    /// [`IsolationMode::Worktrees`] is requested without a repo that has commits, or
+    /// storage failures.
+    pub async fn set_isolation(&self, id: ProjectId, mode: IsolationMode) -> AppResult<Project> {
+        let mut project = self.get(id).await?;
+        if mode == IsolationMode::Worktrees {
+            let scan = self.deps.folder_scanner.scan(project.root()).await?;
+            let has_committed = scan.repos.iter().any(|repo| repo.has_commits);
+            if !has_committed {
+                return Err(AppError::Validation(
+                    "worktrees need a repository with commits. Create first commit".into(),
+                ));
+            }
+        }
+        project.set_isolation(mode);
+        self.deps.projects.save(&project).await?;
+        self.deps.bus.publish(AppEvent::ProjectSaved {
+            project: project.clone(),
+        });
+        Ok(project)
+    }
+
+    /// Creates the first commit in a project repo (user-initiated only).
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the project or repo is missing, validation
+    /// from the workspace port, or storage failures while rescanning.
+    pub async fn create_first_commit(&self, id: ProjectId, repo: RepoId) -> AppResult<Project> {
+        let project = self.get(id).await?;
+        let path = project
+            .repos()
+            .iter()
+            .find(|candidate| candidate.id() == repo)
+            .map(|candidate| candidate.path().to_path_buf())
+            .ok_or_else(|| AppError::NotFound {
+                entity: "repo",
+                id: repo.to_string(),
+            })?;
+        self.deps.workspace.create_first_commit(&path).await?;
+        self.rescan(id).await
+    }
+
     fn build_repos(
         &self,
         project_id: ProjectId,

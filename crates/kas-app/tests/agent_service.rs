@@ -25,6 +25,7 @@ pub(crate) struct Fixture {
     pub(crate) connector: Arc<FakeConnector>,
     pub(crate) mcp: Arc<FakeMcpAccess>,
     pub(crate) deliverer: Arc<RecordingDeliverer>,
+    pub(crate) workspace: Arc<FakeWorkspace>,
     pub(crate) workspace_root: PathBuf,
 }
 
@@ -43,7 +44,7 @@ pub(crate) fn fixture() -> Fixture {
     let deps = memory_deps_with_mcp(
         Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        workspace as Arc<dyn kas_app::Workspace>,
+        Arc::clone(&workspace) as Arc<dyn kas_app::Workspace>,
         Arc::clone(&mcp) as Arc<dyn kas_app::McpAccess>,
     );
     let deliverer = Arc::new(RecordingDeliverer::new());
@@ -53,6 +54,7 @@ pub(crate) fn fixture() -> Fixture {
         connector,
         mcp,
         deliverer,
+        workspace,
         workspace_root,
     }
 }

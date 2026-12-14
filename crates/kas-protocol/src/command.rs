@@ -1,7 +1,9 @@
 //! Client commands and spawn payload on the wire.
 
-use crate::dto::{AgentKind, ModelChoice, ModelDefaults, PermissionMode, ProjectIconInput};
-use crate::ids::{AgentId, PermissionRequestId, ProjectId, TaskId};
+use crate::dto::{
+    AgentKind, IsolationMode, ModelChoice, ModelDefaults, PermissionMode, ProjectIconInput,
+};
+use crate::ids::{AgentId, PermissionRequestId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use ts_rs::TS;
@@ -66,6 +68,22 @@ pub enum Command {
     RescanProject {
         /// Project to rescan.
         id: ProjectId,
+    },
+    /// Sets the project's isolation mode.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetProjectIsolation {
+        /// Project to update.
+        id: ProjectId,
+        /// New isolation mode.
+        isolation: IsolationMode,
+    },
+    /// Creates the first commit in a project repository.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    CreateFirstCommit {
+        /// Project that owns the repository.
+        id: ProjectId,
+        /// Repository to commit.
+        repo: RepoId,
     },
     /// Deletes a project. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
     DeleteProject {

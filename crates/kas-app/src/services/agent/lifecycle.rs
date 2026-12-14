@@ -5,16 +5,17 @@ use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, Provid
 use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{
     Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus,
-    AgentWorkspace, ModelChoice, PermissionMode, ProjectId, RoleName,
+    AgentWorkspace, IsolationMode, ModelChoice, PermissionMode, Project, ProjectId, RoleName,
 };
+use std::path::PathBuf;
 
 impl AgentService {
-    /// Creates an agent, worktree and live session, ending in [`AgentStatus::Idle`].
+    /// Creates an agent, workspace and live session, ending in [`AgentStatus::Idle`].
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] for a missing project, [`AppError::Domain`] on bad
-    /// transitions, [`AppError::Runtime`] when the project has no repo or worktree creation
-    /// fails, or provider failures from the connector.
+    /// transitions, [`AppError::Validation`] when worktrees mode has no committed repo,
+    /// [`AppError::Runtime`] when worktree creation fails, or provider failures.
     #[allow(clippy::too_many_arguments)]
     pub async fn spawn(
         &self,
@@ -36,37 +37,28 @@ impl AgentService {
             return Err(provider_not_supported_yet(&model.provider));
         }
         let project_entity = self.load_project(project).await?;
-        let repo = project_entity
-            .repos()
-            .first()
-            .ok_or_else(|| AppError::Runtime(format!("project `{project}` has no repositories")))?;
         let id = AgentId::from_uuid(self.deps.ids.next_uuid());
         let mut agent = Agent::new(id, project, name, role, kind, model, permission_mode);
-        let worktree = self
-            .deps
-            .workspace
-            .create_worktree(project, agent.name(), repo.path())
+        let (workspace, cwd) = self
+            .resolve_spawn_workspace(&project_entity, agent.name())
             .await?;
-        agent.set_workspace(AgentWorkspace::Worktree {
-            cwd: worktree.clone(),
-            repo: repo.id(),
-        });
+        agent.set_workspace(workspace);
         agent.apply(AgentCommand::Start)?;
-        self.attach_live_session(&mut agent, worktree, None).await?;
+        self.attach_live_session(&mut agent, cwd, None).await?;
         self.save_agent(agent).await
     }
 
     /// Restarts a previously [`AgentStatus::Stopped`] agent that still has a recorded session
-    /// id and worktree, issuing fresh MCP credentials and asking the connector to resume into
-    /// the existing provider session.
+    /// id and working directory, issuing fresh MCP credentials and asking the connector to
+    /// resume into the existing provider session.
     ///
     /// Used by [`crate::services::CoordinatorService`] to bring a stopped project coordinator
     /// back without creating a new agent row.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the agent is missing, [`AppError::Runtime`] when it
-    /// has no recorded session or worktree, [`AppError::Domain`] when it is not `Stopped`, or
-    /// provider failures.
+    /// has no recorded session or working directory, [`AppError::Domain`] when it is not
+    /// `Stopped`, or provider failures.
     pub async fn restart(&self, id: AgentId) -> AppResult<Agent> {
         let mut agent = self.load_agent(id).await?;
         let session_id = agent
@@ -77,12 +69,51 @@ impl AgentService {
             .workspace()
             .map(|workspace| workspace.cwd().to_path_buf())
             .ok_or_else(|| {
-                AppError::Runtime(format!("agent `{id}` has no worktree to resume into"))
+                AppError::Runtime(format!(
+                    "agent `{id}` has no working directory to resume into"
+                ))
             })?;
         agent.apply(AgentCommand::Start)?;
         self.attach_live_session(&mut agent, cwd, Some(session_id))
             .await?;
         self.save_agent(agent).await
+    }
+
+    async fn resolve_spawn_workspace(
+        &self,
+        project: &Project,
+        agent_name: &AgentName,
+    ) -> AppResult<(AgentWorkspace, PathBuf)> {
+        match project.isolation() {
+            IsolationMode::InPlace => {
+                let cwd = project.root().to_path_buf();
+                Ok((AgentWorkspace::InPlace { cwd: cwd.clone() }, cwd))
+            }
+            IsolationMode::Worktrees => {
+                let scan = self.deps.folder_scanner.scan(project.root()).await?;
+                let repo = project
+                    .repos()
+                    .iter()
+                    .find(|repo| {
+                        scan.repos.iter().any(|detected| {
+                            detected.path.as_path() == repo.path() && detected.has_commits
+                        })
+                    })
+                    .ok_or_else(|| AppError::Validation("repository has no commits yet".into()))?;
+                let cwd = self
+                    .deps
+                    .workspace
+                    .create_worktree(project.id(), agent_name, repo.path())
+                    .await?;
+                Ok((
+                    AgentWorkspace::Worktree {
+                        cwd: cwd.clone(),
+                        repo: repo.id(),
+                    },
+                    cwd,
+                ))
+            }
+        }
     }
 
     async fn attach_live_session(

@@ -29,6 +29,14 @@ pub(crate) fn parse_permission_request_id(
     parse_uuid_id(id.as_str(), "permission request")
 }
 
+/// Parses a wire repo id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_repo_id(id: &wire::RepoId) -> Result<domain::RepoId, ApiError> {
+    parse_uuid_id(id.as_str(), "repo")
+}
+
 fn parse_uuid_id<T: std::str::FromStr>(raw: &str, label: &str) -> Result<T, ApiError> {
     raw.parse().map_err(|_| ApiError {
         code: ErrorCode::BadRequest,

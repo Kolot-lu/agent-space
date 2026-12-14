@@ -9,8 +9,8 @@ use kas_app::testing::{
 };
 use kas_app::{AppError, AppEvent, Deps, NewProject, ProjectService, TaskService};
 use kas_domain::{
-    AgentId, IsolationMode, ProjectIcon, ProjectId, ProjectName, RoleName, TaskCommand, TaskSpec,
-    TaskStatus, TaskTitle,
+    AgentId, IsolationMode, ProjectIcon, ProjectId, ProjectName, RepoId, RoleName, TaskCommand,
+    TaskSpec, TaskStatus, TaskTitle,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -266,6 +266,41 @@ async fn task_create_assign_apply_complete() {
         .filter(|event| matches!(event, AppEvent::TaskSaved { .. }))
         .count();
     assert_eq!(saved_tasks, 4);
+}
+
+#[tokio::test]
+async fn set_isolation_worktrees_without_commits_mentions_fix() {
+    let projects = ProjectService::new(test_deps(Arc::new(RecordingEventBus::new())));
+    // Bare `.git` with no refs/heads → FakeFolderScanner reports has_commits=false.
+    let bare = make_git_dir();
+    let created = projects
+        .create(new_project("Empty", bare.path().to_path_buf()))
+        .await
+        .unwrap();
+    let err = projects
+        .set_isolation(created.id(), IsolationMode::Worktrees)
+        .await
+        .expect_err("no commits");
+    assert!(matches!(
+        err,
+        AppError::Validation(msg) if msg.ends_with("Create first commit")
+    ));
+}
+
+#[tokio::test]
+async fn create_first_commit_rejects_foreign_repo() {
+    let projects = ProjectService::new(test_deps(Arc::new(RecordingEventBus::new())));
+    let bare = make_git_dir();
+    let created = projects
+        .create(new_project("HasRepo", bare.path().to_path_buf()))
+        .await
+        .unwrap();
+    assert_eq!(created.repos().len(), 1);
+    let err = projects
+        .create_first_commit(created.id(), RepoId::from_uuid(Uuid::nil()))
+        .await
+        .expect_err("foreign");
+    assert!(matches!(err, AppError::NotFound { entity: "repo", .. }));
 }
 
 #[tokio::test]

@@ -46,4 +46,8 @@ impl Workspace for FakeWorkspace {
     async fn remove_worktree(&self, _worktree: &Path) -> AppResult<()> {
         Ok(())
     }
+
+    async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {
+        Ok(())
+    }
 }

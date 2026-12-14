@@ -17,10 +17,12 @@ pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in,
 pub(crate) use doctor::doctor_report;
 pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
-pub(crate) use ids::{parse_agent_id, parse_permission_request_id, parse_project_id};
+pub(crate) use ids::{
+    parse_agent_id, parse_permission_request_id, parse_project_id, parse_repo_id,
+};
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
-pub(crate) use project::{folder_scan, project, project_icon_in};
+pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,

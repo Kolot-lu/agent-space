@@ -18,11 +18,24 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         root: project.root().to_string_lossy().into_owned(),
         description: project.description().map(|d| d.as_str().to_owned()),
         icon: project_icon(project.id(), project.icon()),
-        isolation: match project.isolation() {
-            domain::IsolationMode::InPlace => IsolationMode::InPlace,
-            domain::IsolationMode::Worktrees => IsolationMode::Worktrees,
-        },
+        isolation: isolation_mode_out(project.isolation()),
         repos: project.repos().iter().map(project_repo).collect(),
+    }
+}
+
+/// Maps a wire isolation mode into the domain type.
+#[must_use]
+pub(crate) fn isolation_mode_in(mode: IsolationMode) -> domain::IsolationMode {
+    match mode {
+        IsolationMode::InPlace => domain::IsolationMode::InPlace,
+        IsolationMode::Worktrees => domain::IsolationMode::Worktrees,
+    }
+}
+
+fn isolation_mode_out(mode: domain::IsolationMode) -> IsolationMode {
+    match mode {
+        domain::IsolationMode::InPlace => IsolationMode::InPlace,
+        domain::IsolationMode::Worktrees => IsolationMode::Worktrees,
     }
 }
 

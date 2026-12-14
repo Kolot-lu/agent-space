@@ -19,7 +19,9 @@ mod util;
 
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
 pub use delivery::RecordingDeliverer;
-pub use deps::{memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_dir};
+pub use deps::{
+    mark_bare_git_committed, memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_dir,
+};
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};

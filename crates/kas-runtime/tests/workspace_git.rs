@@ -2,10 +2,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use kas_app::Workspace;
+use kas_app::{AppError, Workspace};
 use kas_domain::{AgentName, ProjectId};
 use kas_runtime::GitWorkspace;
-use kas_runtime::testing::init_git_repo;
+use kas_runtime::testing::{init_git_repo, init_unborn_git_repo};
 use std::path::Path;
 use std::process::Command;
 use tempfile::tempdir;
@@ -50,6 +50,36 @@ async fn workspace_add_remove() {
         "worktree still present after remove: {}",
         worktree.display()
     );
+}
+
+#[tokio::test]
+async fn create_first_commit_on_unborn_then_refuses_second() {
+    let repo_dir = tempdir().expect("repo tempdir");
+    init_unborn_git_repo(repo_dir.path());
+    std::fs::write(repo_dir.path().join("README.md"), "hello\n").expect("write");
+    let base = tempdir().expect("worktree base");
+    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+
+    workspace
+        .create_first_commit(repo_dir.path())
+        .await
+        .expect("first commit");
+    assert!(
+        Command::new("git")
+            .args(["rev-parse", "--verify", "HEAD"])
+            .current_dir(repo_dir.path())
+            .status()
+            .expect("status")
+            .success()
+    );
+    let tracked = git_output(repo_dir.path(), &["ls-files"]);
+    assert!(tracked.contains("README.md"));
+
+    let err = workspace
+        .create_first_commit(repo_dir.path())
+        .await
+        .expect_err("second");
+    assert!(matches!(err, AppError::Validation(msg) if msg.contains("already has commits")));
 }
 
 fn git_output(cwd: &Path, args: &[&str]) -> String {
