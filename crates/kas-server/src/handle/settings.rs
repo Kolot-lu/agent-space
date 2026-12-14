@@ -78,11 +78,7 @@ impl Handler {
         project: ProjectId,
         defaults: Option<ModelDefaults>,
     ) -> Outcome {
-        let domain = match defaults
-            .as_ref()
-            .map(mapping::model_defaults_in)
-            .transpose()
-        {
+        let domain = match map_optional(defaults.as_ref(), mapping::model_defaults_in) {
             Ok(value) => value,
             Err(error) => return Outcome::Failure { error },
         };
@@ -100,7 +96,7 @@ impl Handler {
             Ok(name) => name,
             Err(error) => return Outcome::Failure { error },
         };
-        let domain = match model.as_ref().map(mapping::model_choice_in).transpose() {
+        let domain = match map_optional(model.as_ref(), mapping::model_choice_in) {
             Ok(value) => value,
             Err(error) => return Outcome::Failure { error },
         };
@@ -149,6 +145,13 @@ impl Handler {
 
 fn parse_role(role: String) -> Result<RoleName, ApiError> {
     mapping::role_name_in(role)
+}
+
+fn map_optional<T, U, F>(value: Option<&T>, map: F) -> Result<Option<U>, ApiError>
+where
+    F: FnOnce(&T) -> Result<U, ApiError>,
+{
+    value.map(map).transpose()
 }
 
 fn settings_outcome(handler: &Handler, project: Option<kas_domain::ProjectId>) -> Outcome {

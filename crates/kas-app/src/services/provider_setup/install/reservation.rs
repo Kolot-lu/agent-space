@@ -88,6 +88,46 @@ impl BusyReservation {
     }
 }
 
+/// Reads a busy slot of `kind`, or returns the shared "not busy" validation error.
+pub(crate) fn with_busy_slot<R>(
+    installs: &Mutex<HashMap<String, ActiveInstall>>,
+    provider: &ProviderId,
+    kind: BusyKind,
+    f: impl FnOnce(&ActiveInstall) -> AppResult<R>,
+) -> AppResult<R> {
+    let map = installs
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(slot) = map.get(provider.as_str()) else {
+        return Err(not_busy_error(provider, kind));
+    };
+    if slot.kind != kind {
+        return Err(not_busy_error(provider, kind));
+    }
+    f(slot)
+}
+
+/// Cancels an in-flight busy slot of `kind` and returns its previous snapshot.
+pub(crate) fn cancel_busy(
+    installs: &Mutex<HashMap<String, ActiveInstall>>,
+    provider: &ProviderId,
+    kind: BusyKind,
+) -> AppResult<ProviderSetupStatus> {
+    with_busy_slot(installs, provider, kind, |slot| {
+        slot.cancel.cancel();
+        Ok(slot.previous.clone())
+    })
+}
+
+fn not_busy_error(provider: &ProviderId, kind: BusyKind) -> AppError {
+    let verb = match kind {
+        BusyKind::Install => "installing",
+        BusyKind::SignIn => "signing in",
+        BusyKind::Remove => "removing",
+    };
+    AppError::Validation(format!("provider `{provider}` is not {verb}"))
+}
+
 impl Drop for BusyReservation {
     fn drop(&mut self) {
         if !self.armed {

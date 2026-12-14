@@ -1,56 +1,42 @@
 //! Background poll until subscription login appears or sign-in times out / is cancelled.
 
+use super::super::busy_job::BusyJobPorts;
 use super::super::classify;
-use super::super::install::ActiveInstall;
 use crate::AppResult;
-use crate::ports::{
-    CancelFlag, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo,
-    SetupProblem,
-};
-use kas_domain::{ProviderId, SecretKey};
-use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use crate::ports::ProviderSetupState;
+use kas_domain::SecretKey;
 use std::time::{Duration, Instant};
 
 pub(super) struct SignInPollTask {
-    pub(super) provider: ProviderId,
-    pub(super) cancel: CancelFlag,
-    pub(super) previous: ProviderSetupStatus,
+    pub(super) ports: BusyJobPorts,
+    pub(super) previous: crate::ports::ProviderSetupStatus,
     pub(super) poll: Duration,
     pub(super) timeout: Duration,
-    pub(super) setup: Arc<dyn ProviderSetup>,
-    pub(super) secrets: Arc<dyn SecretStore>,
-    pub(super) settings: Arc<dyn SettingsRepo>,
-    pub(super) bus: Arc<dyn crate::events::EventBus>,
-    pub(super) installs: Arc<Mutex<HashMap<String, ActiveInstall>>>,
-    pub(super) last_problems: Arc<Mutex<HashMap<String, SetupProblem>>>,
-    pub(super) providers_root: PathBuf,
 }
 
 impl SignInPollTask {
     pub(super) async fn run(self) {
         let started = Instant::now();
         loop {
-            if self.cancel.is_cancelled() {
+            if self.ports.cancel.is_cancelled() {
                 self.finish_cancelled();
                 return;
             }
             if started.elapsed() >= self.timeout {
-                self.cancel.cancel();
+                self.ports.cancel.cancel();
                 self.finish_timeout();
                 return;
             }
             match self.probe_ready().await {
                 Ok(true) => {
                     if let Ok(status) = self.assemble_now().await {
-                        self.finish_ok(status);
+                        self.ports.finish_ok(status);
                         return;
                     }
                 }
                 Ok(false) => {}
                 Err(err) => {
-                    self.cancel.cancel();
+                    self.ports.cancel.cancel();
                     self.finish_failed(err.to_string());
                     return;
                 }
@@ -64,36 +50,33 @@ impl SignInPollTask {
         Ok(status.state == ProviderSetupState::Ready)
     }
 
-    async fn assemble_now(&self) -> AppResult<ProviderSetupStatus> {
-        let observed = self.setup.status(&self.provider).await?;
-        let chosen = self.settings.provider_binary(&self.provider).await?;
+    async fn assemble_now(&self) -> AppResult<crate::ports::ProviderSetupStatus> {
+        let observed = self.ports.setup.status(&self.ports.provider).await?;
+        let chosen = self
+            .ports
+            .settings
+            .provider_binary(&self.ports.provider)
+            .await?;
         let has_api_key = self
+            .ports
             .secrets
-            .get(&SecretKey::provider_api_key(&self.provider))?
+            .get(&SecretKey::provider_api_key(&self.ports.provider))?
             .is_some();
         Ok(classify::classify_setup(
-            self.provider.clone(),
+            self.ports.provider.clone(),
             &observed,
             chosen.as_deref(),
             has_api_key,
-            &self.providers_root,
+            &self.ports.providers_root,
         ))
     }
 
-    fn finish_ok(&self, status: ProviderSetupStatus) {
-        self.clear_slot();
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
-        self.bus
-            .publish(crate::events::AppEvent::ProviderStateChanged { status });
-    }
-
     fn finish_cancelled(&self) {
-        let previous = self.take_previous();
-        self.bus
-            .publish(crate::events::AppEvent::ProviderStateChanged { status: previous });
+        let previous = self
+            .ports
+            .take_previous()
+            .unwrap_or_else(|| self.previous.clone());
+        self.ports.publish_restored(previous);
     }
 
     fn finish_timeout(&self) {
@@ -101,35 +84,10 @@ impl SignInPollTask {
     }
 
     fn finish_failed(&self, message: String) {
-        let mut status = self.take_previous();
-        let problem = SetupProblem {
-            message,
-            fix_command: None,
-        };
-        status.state = ProviderSetupState::Problem;
-        status.problem = Some(problem.clone());
-        status.sign_in = None;
-        status.install = None;
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(self.provider.as_str().to_owned(), problem);
-        self.bus
-            .publish(crate::events::AppEvent::ProviderStateChanged { status });
-    }
-
-    fn take_previous(&self) -> ProviderSetupStatus {
-        self.installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str())
-            .map_or_else(|| self.previous.clone(), |slot| slot.previous)
-    }
-
-    fn clear_slot(&self) {
-        self.installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
+        let status = self
+            .ports
+            .take_previous()
+            .unwrap_or_else(|| self.previous.clone());
+        self.ports.finish_problem(status, message);
     }
 }

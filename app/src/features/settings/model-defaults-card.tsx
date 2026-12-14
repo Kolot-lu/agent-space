@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo } from "../../generated";
 import { Button, Panel } from "../../ui";
+import { FieldError } from "./field-error";
 import { choicesEqual } from "./model-catalog";
 import { ModelPicker } from "./model-picker";
 
@@ -28,8 +29,6 @@ export type ModelDefaultsCardProps = {
  */
 export function ModelDefaultsCard(props: ModelDefaultsCardProps) {
   const dirty = () => !choicesEqual(props.value, props.saved);
-  const modelsError = () => props.modelsError ?? null;
-  const error = () => props.error ?? null;
   return (
     <Panel class="p-4 gap-3">
       <View class="flex-row items-baseline gap-2">
@@ -49,22 +48,8 @@ export function ModelDefaultsCard(props: ModelDefaultsCardProps) {
         disabled={props.disabled === true || props.saving === true}
         testID={props.testID}
       />
-      <If when={modelsError() != null && modelsError() !== ""}>
-        <Text
-          testID={`${props.testID}-models-error`}
-          class="text-[12px] leading-[16px] text-destructive"
-        >
-          {modelsError()}
-        </Text>
-      </If>
-      <If when={error() != null && error() !== ""}>
-        <Text
-          testID={`${props.testID}-error`}
-          class="text-[12px] leading-[16px] text-destructive"
-        >
-          {error()}
-        </Text>
-      </If>
+      <FieldError testID={`${props.testID}-models-error`} message={props.modelsError} />
+      <FieldError testID={`${props.testID}-error`} message={props.error} />
       <Button
         label="Save"
         variant="primary"

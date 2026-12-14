@@ -1,4 +1,5 @@
-import { Canvas, Path2D, Text, View, token } from "nsh";
+import { Canvas, Text, View, token } from "nsh";
+import { cachedPath } from "../cached-path";
 import { logoMark, markFill } from "./logo-marks";
 import { monogramLetter } from "./provider-groups";
 
@@ -30,17 +31,6 @@ const MONO_PX: Record<ProviderLogoSize, number> = {
 };
 
 const GRID = 24;
-const pathCache = new Map<string, Path2D>();
-
-function cachedPath(d: string): Path2D {
-  const existing = pathCache.get(d);
-  if (existing != null) {
-    return existing;
-  }
-  const next = new Path2D(d);
-  pathCache.set(d, next);
-  return next;
-}
 
 /**
  * Neutral tile with a brand mark, or a monogram when none is vendored.

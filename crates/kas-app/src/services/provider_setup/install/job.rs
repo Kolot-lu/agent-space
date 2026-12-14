@@ -3,37 +3,28 @@
 use super::ActiveInstall;
 use crate::events::AppEvent;
 use crate::ports::{
-    ArtifactFetcher, BinarySource, CancelFlag, InstallPlan, InstallProgress, ProviderSetup,
-    ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo, SetupProblem,
+    ArtifactFetcher, BinarySource, InstallPlan, InstallProgress, ProviderSetupState,
+    ProviderSetupStatus,
 };
+use crate::services::provider_setup::busy_job::BusyJobPorts;
 use kas_domain::{ProviderId, SecretKey};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-type ProblemMap = HashMap<String, SetupProblem>;
-
 pub(super) struct InstallTask {
-    pub(super) provider: ProviderId,
+    pub(super) ports: BusyJobPorts,
     pub(super) plan: InstallPlan,
     pub(super) version_dir: PathBuf,
     pub(super) staging_dir: PathBuf,
-    pub(super) cancel: CancelFlag,
-    pub(super) providers_root: PathBuf,
     pub(super) fetcher: Arc<dyn ArtifactFetcher>,
-    pub(super) setup: Arc<dyn ProviderSetup>,
-    pub(super) secrets: Arc<dyn SecretStore>,
-    pub(super) settings: Arc<dyn SettingsRepo>,
-    pub(super) bus: Arc<dyn crate::events::EventBus>,
-    pub(super) installs: Arc<Mutex<HashMap<String, ActiveInstall>>>,
-    pub(super) last_problems: Arc<Mutex<ProblemMap>>,
 }
 
 impl InstallTask {
     pub(super) async fn run(self) {
         match self.execute().await {
-            Ok(status) => self.finish_ok(status),
+            Ok(status) => self.ports.finish_ok(status),
             Err(InstallFailure::Cancelled) => self.finish_cancelled(),
             Err(InstallFailure::Failed(message)) => self.finish_failed(message),
         }
@@ -41,52 +32,60 @@ impl InstallTask {
 
     async fn execute(&self) -> Result<ProviderSetupStatus, InstallFailure> {
         for artifact in &self.plan.artifacts {
-            if self.cancel.is_cancelled() {
+            if self.ports.cancel.is_cancelled() {
                 return Err(InstallFailure::Cancelled);
             }
-            let installs = Arc::clone(&self.installs);
-            let bus = Arc::clone(&self.bus);
-            let provider = self.provider.clone();
+            let installs = Arc::clone(&self.ports.installs);
+            let bus = Arc::clone(&self.ports.bus);
+            let provider = self.ports.provider.clone();
             let on_progress = move |progress: InstallProgress| {
                 emit_progress(&installs, &bus, &provider, progress);
             };
             self.fetcher
-                .fetch(artifact, &self.staging_dir, &on_progress, &self.cancel)
+                .fetch(
+                    artifact,
+                    &self.staging_dir,
+                    &on_progress,
+                    &self.ports.cancel,
+                )
                 .await
                 .map_err(|err| {
-                    if self.cancel.is_cancelled() {
+                    if self.ports.cancel.is_cancelled() {
                         InstallFailure::Cancelled
                     } else {
                         InstallFailure::Failed(err.to_string())
                     }
                 })?;
         }
-        if self.cancel.is_cancelled() {
+        if self.ports.cancel.is_cancelled() {
             return Err(InstallFailure::Cancelled);
         }
         self.promote_staging().await?;
         let entry = self.version_dir.join(&self.plan.entry);
-        self.settings
-            .save_provider_binary(&self.provider, &entry)
+        self.ports
+            .settings
+            .save_provider_binary(&self.ports.provider, &entry)
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
         self.delete_other_versions().await?;
         let observed = self
+            .ports
             .setup
-            .use_binary(&self.provider, entry.clone())
+            .use_binary(&self.ports.provider, entry.clone())
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
         let has_api_key = self
+            .ports
             .secrets
-            .get(&SecretKey::provider_api_key(&self.provider))
+            .get(&SecretKey::provider_api_key(&self.ports.provider))
             .map_err(|err| InstallFailure::Failed(err.to_string()))?
             .is_some();
         let mut status = super::super::classify::classify_setup(
-            self.provider.clone(),
+            self.ports.provider.clone(),
             &observed,
             Some(entry.as_path()),
             has_api_key,
-            &self.providers_root,
+            &self.ports.providers_root,
         );
         status.binary = Some((entry, BinarySource::AppManaged));
         Ok(status)
@@ -124,7 +123,7 @@ impl InstallTask {
     }
 
     async fn delete_other_versions(&self) -> Result<(), InstallFailure> {
-        let provider_dir = self.providers_root.join(self.provider.as_str());
+        let provider_dir = self.ports.providers_root.join(self.ports.provider.as_str());
         let mut entries = tokio::fs::read_dir(&provider_dir).await.map_err(|source| {
             InstallFailure::Failed(format!(
                 "list provider dir {}: {source}",
@@ -163,41 +162,19 @@ impl InstallTask {
         Ok(())
     }
 
-    fn finish_ok(&self, status: ProviderSetupStatus) {
-        self.installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
-        self.bus.publish(AppEvent::ProviderStateChanged { status });
-    }
-
     fn finish_cancelled(&self) {
-        let previous = self
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str())
-            .map(|slot| slot.previous);
+        let previous = self.ports.take_previous();
         let _ = std::fs::remove_dir_all(&self.staging_dir);
         if let Some(status) = previous {
-            self.bus.publish(AppEvent::ProviderStateChanged { status });
+            self.ports.publish_restored(status);
         }
     }
 
     fn finish_failed(&self, message: String) {
-        let previous = self
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str())
-            .map(|slot| slot.previous);
+        let previous = self.ports.take_previous();
         let _ = std::fs::remove_dir_all(&self.staging_dir);
-        let mut status = previous.unwrap_or_else(|| ProviderSetupStatus {
-            provider: self.provider.clone(),
+        let status = previous.unwrap_or_else(|| ProviderSetupStatus {
+            provider: self.ports.provider.clone(),
             state: ProviderSetupState::Problem,
             version: None,
             binary: None,
@@ -208,18 +185,7 @@ impl InstallTask {
             install: None,
             sign_in: None,
         });
-        status.state = ProviderSetupState::Problem;
-        let problem = SetupProblem {
-            message,
-            fix_command: None,
-        };
-        status.problem = Some(problem.clone());
-        status.install = None;
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(self.provider.as_str().to_owned(), problem);
-        self.bus.publish(AppEvent::ProviderStateChanged { status });
+        self.ports.finish_problem(status, message);
     }
 }
 

@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo, RoleModel } from "../../generated";
 import { Button, ProviderModelChip, displayNameOf } from "../../ui";
+import { FieldError } from "./field-error";
 import { ModelPicker } from "./model-picker";
 
 export type RoleRowProps = {
@@ -63,14 +64,7 @@ export function RoleRow(props: RoleRowProps) {
           disabled={props.busy}
           testID={`role-edit-model-${props.role.role}`}
         />
-        <If when={props.error != null && props.error !== ""}>
-          <Text
-            testID={`role-error-${props.role.role}`}
-            class="text-[12px] leading-[16px] text-destructive"
-          >
-            {props.error}
-          </Text>
-        </If>
+        <FieldError testID={`role-error-${props.role.role}`} message={props.error} />
         <View class="flex-row gap-2">
           <Button
             label="Save"

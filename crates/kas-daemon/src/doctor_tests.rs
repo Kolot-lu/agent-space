@@ -99,6 +99,14 @@ fn listed_with(
     }
 }
 
+fn provider_ids(report: &DoctorReport) -> Vec<String> {
+    report
+        .providers
+        .iter()
+        .map(|item| item.provider.as_str().to_owned())
+        .collect()
+}
+
 fn git_tool(installed: bool) -> ToolHealth {
     ToolHealth {
         name: "git".into(),
@@ -115,12 +123,7 @@ async fn collect_report_all_healthy_is_ok() {
         (listed("claude", true), snapshot("claude", true)),
     ]);
     let report = collect_report(&connector).await;
-    let ids: Vec<_> = report
-        .providers
-        .iter()
-        .map(|item| item.provider.as_str().to_owned())
-        .collect();
-    assert_eq!(ids, ["claude", "cursor"]);
+    assert_eq!(provider_ids(&report), ["claude", "cursor"]);
     let supports = |provider: &ProviderId| connector.supports_mcp(provider);
     let (_lines, ok) = format_report(&report, supports);
     assert!(ok, "all MCP providers healthy and git present");
@@ -136,12 +139,7 @@ async fn collect_report_skips_planned_providers() {
         ),
     ]);
     let report = collect_report(&connector).await;
-    let ids: Vec<_> = report
-        .providers
-        .iter()
-        .map(|item| item.provider.as_str().to_owned())
-        .collect();
-    assert_eq!(ids, ["claude"]);
+    assert_eq!(provider_ids(&report), ["claude"]);
 }
 
 #[tokio::test]

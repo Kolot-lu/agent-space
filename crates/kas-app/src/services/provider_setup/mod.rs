@@ -1,8 +1,10 @@
 //! Provider setup: install detection, chosen binary, API keys, installs and sign-in.
 
+mod busy_job;
 mod classify;
 mod install;
 mod sign_in;
+mod status_overlay;
 
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{
@@ -95,6 +97,20 @@ impl ProviderSetupService {
         self.sign_in_poll = poll;
         self.sign_in_timeout = timeout;
         self
+    }
+
+    fn busy_job_ports(&self, provider: ProviderId, cancel: CancelFlag) -> busy_job::BusyJobPorts {
+        busy_job::BusyJobPorts {
+            provider,
+            cancel,
+            providers_root: self.providers_root.clone(),
+            setup: Arc::clone(&self.setup),
+            secrets: Arc::clone(&self.secrets),
+            settings: Arc::clone(&self.settings),
+            bus: Arc::clone(&self.bus),
+            installs: Arc::clone(&self.installs),
+            last_problems: Arc::clone(&self.last_problems),
+        }
     }
 
     /// Status of every available provider, in catalog order.

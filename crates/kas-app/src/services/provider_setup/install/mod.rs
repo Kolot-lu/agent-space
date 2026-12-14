@@ -5,7 +5,8 @@ mod paths;
 mod reservation;
 
 use super::ProviderSetupService;
-use crate::ports::{InstallProgress, InstallStep, ProviderSetupState, ProviderSetupStatus};
+use super::status_overlay::{installing_status, placeholder_status};
+use crate::ports::ProviderSetupStatus;
 use crate::{AppError, AppResult};
 use job::InstallTask;
 use kas_domain::ProviderId;
@@ -13,7 +14,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) use paths::is_under_providers_root;
-pub(crate) use reservation::{ActiveInstall, BusyKind, BusyReservation};
+pub(crate) use reservation::{
+    ActiveInstall, BusyKind, BusyReservation, cancel_busy, with_busy_slot,
+};
 
 impl ProviderSetupService {
     /// Starts an app-managed install for `provider` and returns the Installing snapshot.
@@ -32,25 +35,7 @@ impl ProviderSetupService {
         // Kept async to match the other install commands on the wire.
         tokio::task::yield_now().await;
         self.ensure_available(provider)?;
-        let previous = {
-            let installs = self
-                .installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(slot) = installs.get(provider.as_str()) else {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not installing"
-                )));
-            };
-            if slot.kind != BusyKind::Install {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not installing"
-                )));
-            }
-            slot.cancel.cancel();
-            slot.previous.clone()
-        };
-        Ok(previous)
+        cancel_busy(self.installs.as_ref(), provider, BusyKind::Install)
     }
 
     /// Installs the latest version, replacing any previous app-managed copy.
@@ -149,19 +134,11 @@ impl ProviderSetupService {
         self.publish(installing.clone());
 
         let task = InstallTask {
-            provider: provider.clone(),
+            ports: self.busy_job_ports(provider.clone(), cancel),
             plan,
             version_dir,
             staging_dir,
-            cancel,
-            providers_root: self.providers_root.clone(),
             fetcher: Arc::clone(&self.fetcher),
-            setup: Arc::clone(&self.setup),
-            secrets: Arc::clone(&self.secrets),
-            settings: Arc::clone(&self.settings),
-            bus: Arc::clone(&self.bus),
-            installs: Arc::clone(&self.installs),
-            last_problems: Arc::clone(&self.last_problems),
         };
         // Slot stays until the background job finishes.
         reservation.disarm();
@@ -187,39 +164,5 @@ impl ProviderSetupService {
         let mut status = installing_status(provider, &slot.previous);
         status.install.clone_from(&slot.progress);
         Some(status)
-    }
-}
-
-fn placeholder_status(provider: &ProviderId) -> ProviderSetupStatus {
-    ProviderSetupStatus {
-        provider: provider.clone(),
-        state: ProviderSetupState::NotInstalled,
-        version: None,
-        binary: None,
-        found: Vec::new(),
-        auth: None,
-        account: None,
-        problem: None,
-        install: None,
-        sign_in: None,
-    }
-}
-
-fn installing_status(provider: &ProviderId, previous: &ProviderSetupStatus) -> ProviderSetupStatus {
-    ProviderSetupStatus {
-        provider: provider.clone(),
-        state: ProviderSetupState::Installing,
-        version: previous.version.clone(),
-        binary: previous.binary.clone(),
-        found: Vec::new(),
-        auth: previous.auth,
-        account: previous.account.clone(),
-        problem: None,
-        install: Some(InstallProgress {
-            step: InstallStep::Download,
-            done_bytes: 0,
-            total_bytes: None,
-        }),
-        sign_in: None,
     }
 }

@@ -1,4 +1,5 @@
-import { Canvas, Path2D, token, type CanvasRenderingContext2D, type Tokens } from "nsh";
+import { Canvas, token, type CanvasRenderingContext2D, type Tokens } from "nsh";
+import { cachedPath } from "../cached-path";
 import { ICON_PATHS, type IconName, type IconOp } from "./icon-paths";
 
 export type IconSize = 12 | 14 | 16;
@@ -18,17 +19,6 @@ export type IconProps = {
 );
 
 const GRID = 24;
-const pathCache = new Map<string, Path2D>();
-
-function cachedPath(d: string): Path2D {
-  const existing = pathCache.get(d);
-  if (existing != null) {
-    return existing;
-  }
-  const next = new Path2D(d);
-  pathCache.set(d, next);
-  return next;
-}
 
 function strokeOp(cx: CanvasRenderingContext2D, op: IconOp): void {
   if (op.kind === "path") {

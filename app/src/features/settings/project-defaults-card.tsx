@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { ModelChoice, ModelDefaults, ModelOption, ProviderInfo } from "../../generated";
 import { Button, Panel } from "../../ui";
+import { FieldError } from "./field-error";
 import { choicesEqual } from "./model-catalog";
 import { ModelPicker } from "./model-picker";
 
@@ -30,7 +31,6 @@ export type ProjectDefaultsCardProps = {
  */
 export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
   const showPickers = () => props.stored != null || props.overriding;
-  const error = () => props.error ?? null;
   const dirty = () => {
     const coordinator = props.coordinator;
     const worker = props.worker;
@@ -91,14 +91,7 @@ export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
           disabled={props.saving === true}
           testID="project-worker"
         />
-        <If when={error() != null && error() !== ""}>
-          <Text
-            testID="project-defaults-error"
-            class="text-[12px] leading-[16px] text-destructive"
-          >
-            {error()}
-          </Text>
-        </If>
+        <FieldError testID="project-defaults-error" message={props.error} />
         <View class="flex-row gap-2">
           <Button
             label="Save"

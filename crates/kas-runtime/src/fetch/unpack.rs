@@ -50,21 +50,7 @@ pub(super) fn extract_tar_gz(archive: &Path, dest_dir: &Path) -> Result<(), Runt
             RuntimeError::io(format!("write tar file {}", target.display()), source)
         })?;
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if entry.header().mode().unwrap_or(0) & 0o111 != 0 {
-                let mut perms =
-                    out.metadata()
-                        .map(|meta| meta.permissions())
-                        .map_err(|source| {
-                            RuntimeError::io(format!("stat {}", target.display()), source)
-                        })?;
-                perms.set_mode(0o755);
-                fs::set_permissions(&target, perms).map_err(|source| {
-                    RuntimeError::io(format!("chmod {}", target.display()), source)
-                })?;
-            }
-        }
+        chmod_if_executable(&target, entry.header().mode().unwrap_or(0))?;
     }
     Ok(())
 }
@@ -107,21 +93,23 @@ pub(super) fn extract_zip(archive: &Path, dest_dir: &Path) -> Result<(), Runtime
             RuntimeError::io(format!("write zip file {}", target.display()), source)
         })?;
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if file.unix_mode().unwrap_or(0) & 0o111 != 0 {
-                let mut perms = fs::metadata(&target)
-                    .map(|meta| meta.permissions())
-                    .map_err(|source| {
-                        RuntimeError::io(format!("stat {}", target.display()), source)
-                    })?;
-                perms.set_mode(0o755);
-                fs::set_permissions(&target, perms).map_err(|source| {
-                    RuntimeError::io(format!("chmod {}", target.display()), source)
-                })?;
-            }
-        }
+        chmod_if_executable(&target, file.unix_mode().unwrap_or(0))?;
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn chmod_if_executable(target: &Path, mode: u32) -> Result<(), RuntimeError> {
+    use std::os::unix::fs::PermissionsExt;
+    if mode & 0o111 == 0 {
+        return Ok(());
+    }
+    let mut perms = fs::metadata(target)
+        .map(|meta| meta.permissions())
+        .map_err(|source| RuntimeError::io(format!("stat {}", target.display()), source))?;
+    perms.set_mode(0o755);
+    fs::set_permissions(target, perms)
+        .map_err(|source| RuntimeError::io(format!("chmod {}", target.display()), source))?;
     Ok(())
 }
 

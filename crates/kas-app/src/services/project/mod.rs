@@ -61,11 +61,7 @@ impl ProjectService {
         project.set_isolation(IsolationMode::InPlace);
         let repos = self.build_repos(project_id, &scan, None)?;
         project.set_repos(repos)?;
-        self.deps.projects.save(&project).await?;
-        self.deps.bus.publish(AppEvent::ProjectSaved {
-            project: project.clone(),
-        });
-        Ok(project)
+        self.save_and_publish(project).await
     }
 
     /// Re-scans the project folder and refreshes `repos`, keeping ids when paths match.
@@ -83,11 +79,7 @@ impl ProjectService {
             .collect();
         let repos = self.build_repos(id, &scan, Some(&keep))?;
         project.set_repos(repos)?;
-        self.deps.projects.save(&project).await?;
-        self.deps.bus.publish(AppEvent::ProjectSaved {
-            project: project.clone(),
-        });
-        Ok(project)
+        self.save_and_publish(project).await
     }
 
     /// Lists all projects ordered by creation time.
@@ -141,6 +133,10 @@ impl ProjectService {
             }
         }
         project.set_isolation(mode);
+        self.save_and_publish(project).await
+    }
+
+    async fn save_and_publish(&self, project: Project) -> AppResult<Project> {
         self.deps.projects.save(&project).await?;
         self.deps.bus.publish(AppEvent::ProjectSaved {
             project: project.clone(),

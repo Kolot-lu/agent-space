@@ -4,7 +4,7 @@ use crate::AppError;
 use crate::ports::{AgentRepo, IdGen};
 use crate::testing::SequentialIdGen;
 use crate::testing::suites::helpers::{assert_not_found, unwrap_ok, worker_agent};
-use kas_domain::{AgentId, AgentName, ModelChoice, ModelId, ProjectId, ProviderId};
+use kas_domain::{Agent, AgentId, AgentName, ModelChoice, ModelId, ProjectId, ProviderId};
 
 /// Runs the generic [`AgentRepo`] checks against `repo`.
 ///
@@ -106,12 +106,7 @@ async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, proj
     in_place.set_workspace(AgentWorkspace::InPlace {
         cwd: PathBuf::from("/tmp/project"),
     });
-    assert!(repo.save(&in_place).await.is_ok());
-    let Some(loaded) = unwrap_ok(repo.get(id_in_place).await) else {
-        return;
-    };
-    assert!(loaded.is_some());
-    let Some(loaded) = loaded else {
+    let Some(loaded) = save_and_load(repo, &in_place, id_in_place).await else {
         return;
     };
     assert!(matches!(
@@ -127,12 +122,7 @@ async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, proj
         cwd: PathBuf::from("/tmp/wt"),
         repo: RepoId::from_uuid(Uuid::from_u128(42)),
     });
-    assert!(repo.save(&worktree).await.is_ok());
-    let Some(loaded) = unwrap_ok(repo.get(id_worktree).await) else {
-        return;
-    };
-    assert!(loaded.is_some());
-    let Some(loaded) = loaded else {
+    let Some(loaded) = save_and_load(repo, &worktree, id_worktree).await else {
         return;
     };
     assert!(matches!(
@@ -141,4 +131,11 @@ async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, proj
             if cwd == PathBuf::from("/tmp/wt").as_path()
                 && *repo == RepoId::from_uuid(Uuid::from_u128(42))
     ));
+}
+
+async fn save_and_load(repo: &dyn AgentRepo, agent: &Agent, id: AgentId) -> Option<Agent> {
+    assert!(repo.save(agent).await.is_ok());
+    let loaded = unwrap_ok(repo.get(id).await)?;
+    assert!(loaded.is_some());
+    loaded
 }

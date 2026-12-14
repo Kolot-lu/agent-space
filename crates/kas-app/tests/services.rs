@@ -39,6 +39,15 @@ fn make_git_dir() -> tempfile::TempDir {
     dir
 }
 
+fn detected_repo(path: PathBuf, has_commits: bool) -> DetectedRepo {
+    DetectedRepo {
+        path,
+        default_branch: Some("main".into()),
+        has_commits,
+        remote: None,
+    }
+}
+
 #[tokio::test]
 async fn create_plain_folder_inplace_no_repos_in_place() {
     let bus = Arc::new(RecordingEventBus::new());
@@ -73,12 +82,7 @@ async fn create_multi_repo_names_and_dedup() {
         root: root_path.clone(),
         root_is_repo: false,
         repos: vec![
-            DetectedRepo {
-                path: api,
-                default_branch: Some("main".into()),
-                has_commits: true,
-                remote: None,
-            },
+            detected_repo(api, true),
             DetectedRepo {
                 path: api2,
                 default_branch: None,
@@ -145,18 +149,8 @@ async fn rescan_keeps_ids_adds_and_drops() {
         root: root_path.clone(),
         root_is_repo: false,
         repos: vec![
-            DetectedRepo {
-                path: keep_path.clone(),
-                default_branch: Some("main".into()),
-                has_commits: true,
-                remote: None,
-            },
-            DetectedRepo {
-                path: drop_path.clone(),
-                default_branch: Some("main".into()),
-                has_commits: true,
-                remote: None,
-            },
+            detected_repo(keep_path.clone(), true),
+            detected_repo(drop_path.clone(), true),
         ],
         has_other_files: false,
     });
@@ -177,18 +171,8 @@ async fn rescan_keeps_ids_adds_and_drops() {
         root: root_path,
         root_is_repo: false,
         repos: vec![
-            DetectedRepo {
-                path: keep_path.clone(),
-                default_branch: Some("main".into()),
-                has_commits: true,
-                remote: None,
-            },
-            DetectedRepo {
-                path: add_path.clone(),
-                default_branch: Some("main".into()),
-                has_commits: true,
-                remote: None,
-            },
+            detected_repo(keep_path.clone(), true),
+            detected_repo(add_path.clone(), true),
         ],
         has_other_files: false,
     });

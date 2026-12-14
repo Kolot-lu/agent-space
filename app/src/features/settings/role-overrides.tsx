@@ -9,6 +9,7 @@ import type {
   RoleModel,
 } from "../../generated";
 import { Button, Panel, TextInput } from "../../ui";
+import { FieldError } from "./field-error";
 import { coordinatorProviders, type ModelCatalog } from "./model-catalog";
 import { ModelPicker } from "./model-picker";
 import { RoleRow } from "./role-row";
@@ -47,12 +48,16 @@ export function RoleOverrides(props: RoleOverridesProps) {
     void props.catalog.loadModels(props.fallback.provider);
   }
 
+  function loadModels(provider: string): void {
+    void props.catalog.loadModels(provider);
+  }
+
   function beginEdit(role: RoleModel): void {
     adding.set(false);
     editingRole.set(role.role);
     editDraft.set(role.model);
     roleError.set(null);
-    void props.catalog.loadModels(role.model.provider);
+    loadModels(role.model.provider);
   }
 
   async function saveAdd(): Promise<void> {
@@ -139,19 +144,13 @@ export function RoleOverrides(props: RoleOverridesProps) {
             providers={props.providers}
             models={props.catalog.modelsFor(addDraft()!.provider)}
             onChange={(value) => addDraft.set(value)}
-            onProviderChange={(provider) => {
-              void props.catalog.loadModels(provider);
-            }}
+            onProviderChange={loadModels}
             isReady={props.isReady}
             onSetup={props.onSetup}
             disabled={busy()}
             testID="role-add-model"
           />
-          <If when={roleError() != null && roleError() !== ""}>
-            <Text testID="role-add-error" class="text-[12px] leading-[16px] text-destructive">
-              {roleError()}
-            </Text>
-          </If>
+          <FieldError testID="role-add-error" message={roleError()} />
           <View class="flex-row gap-2">
             <Button
               label="Save"
@@ -197,9 +196,7 @@ export function RoleOverrides(props: RoleOverridesProps) {
               busy={busy()}
               onEdit={() => beginEdit(role())}
               onChange={(value) => editDraft.set(value)}
-              onProviderChange={(provider) => {
-                void props.catalog.loadModels(provider);
-              }}
+              onProviderChange={loadModels}
               isReady={props.isReady}
               onSetup={props.onSetup}
               onSave={() => {

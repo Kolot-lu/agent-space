@@ -4,14 +4,12 @@ mod poll;
 mod ports;
 
 use super::ProviderSetupService;
-use super::install::{BusyKind, BusyReservation};
-use crate::ports::{
-    CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
-};
+use super::install::{BusyKind, BusyReservation, cancel_busy, with_busy_slot};
+use super::status_overlay::signing_in_status;
+use crate::ports::{CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupProblem};
 use crate::{AppError, AppResult};
 use kas_domain::ProviderId;
 use poll::SignInPollTask;
-use std::sync::Arc;
 
 pub use ports::ProviderAuthPorts;
 pub(super) use ports::SignInTiming;
@@ -88,28 +86,15 @@ impl ProviderSetupService {
     pub async fn reopen_sign_in(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
         tokio::task::yield_now().await;
-        let (url, previous) = {
-            let installs = self
-                .installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(slot) = installs.get(provider.as_str()) else {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not signing in"
-                )));
-            };
-            if slot.kind != BusyKind::SignIn {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not signing in"
-                )));
-            }
-            let Some(url) = slot.login_url.clone() else {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` has no sign-in URL to reopen"
-                )));
-            };
-            (url, slot.previous.clone())
-        };
+        let (url, previous) =
+            with_busy_slot(self.installs.as_ref(), provider, BusyKind::SignIn, |slot| {
+                let Some(url) = slot.login_url.clone() else {
+                    return Err(AppError::Validation(format!(
+                        "provider `{provider}` has no sign-in URL to reopen"
+                    )));
+                };
+                Ok((url, slot.previous.clone()))
+            })?;
         if !self.auth.allows_sign_in_url(provider, &url) {
             return Ok(self.fail_sign_in(
                 provider,
@@ -128,25 +113,7 @@ impl ProviderSetupService {
     pub async fn cancel_sign_in(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
         tokio::task::yield_now().await;
-        let previous = {
-            let installs = self
-                .installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(slot) = installs.get(provider.as_str()) else {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not signing in"
-                )));
-            };
-            if slot.kind != BusyKind::SignIn {
-                return Err(AppError::Validation(format!(
-                    "provider `{provider}` is not signing in"
-                )));
-            }
-            slot.cancel.cancel();
-            slot.previous.clone()
-        };
-        Ok(previous)
+        cancel_busy(self.installs.as_ref(), provider, BusyKind::SignIn)
     }
 
     /// Forgets the API key KAS holds for `provider` (D41 "Sign out"). Never calls the CLI.
@@ -202,18 +169,10 @@ impl ProviderSetupService {
         previous: ProviderSetupStatus,
     ) {
         let task = SignInPollTask {
-            provider,
-            cancel,
+            ports: self.busy_job_ports(provider, cancel),
             previous,
             poll: self.sign_in_poll,
             timeout: self.sign_in_timeout,
-            setup: Arc::clone(&self.setup),
-            secrets: Arc::clone(&self.secrets),
-            settings: Arc::clone(&self.settings),
-            bus: Arc::clone(&self.bus),
-            installs: Arc::clone(&self.installs),
-            last_problems: Arc::clone(&self.last_problems),
-            providers_root: self.providers_root.clone(),
         };
         tokio::spawn(async move {
             task.run().await;
@@ -240,25 +199,6 @@ impl ProviderSetupService {
             .insert(provider.as_str().to_owned(), problem);
         self.publish(previous.clone());
         previous
-    }
-}
-
-fn signing_in_status(
-    provider: &ProviderId,
-    previous: &ProviderSetupStatus,
-    login_url: Option<String>,
-) -> ProviderSetupStatus {
-    ProviderSetupStatus {
-        provider: provider.clone(),
-        state: ProviderSetupState::SigningIn,
-        version: previous.version.clone(),
-        binary: previous.binary.clone(),
-        found: Vec::new(),
-        auth: previous.auth,
-        account: previous.account.clone(),
-        problem: None,
-        install: None,
-        sign_in: Some(SignInProgress { login_url }),
     }
 }
 

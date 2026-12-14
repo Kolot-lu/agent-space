@@ -107,21 +107,23 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn claude_launch_sets_executable_and_api_key() {
+    async fn prep_with_binary(
+        provider: &str,
+        cli_name: &str,
+    ) -> (tempfile::TempDir, PathBuf, ProviderLaunchPrep) {
         let root = tempfile::tempdir().expect("temp");
-        let cli = root.path().join("claude");
+        let cli = root.path().join(cli_name);
         fs::write(&cli, b"bin").expect("cli");
         let settings = Arc::new(FakeSettingsRepo::new());
         let secrets = Arc::new(InMemorySecretStore::new());
-        let provider = ProviderId::new("claude").expect("provider");
+        let provider_id = ProviderId::new(provider).expect("provider");
         settings
-            .save_provider_binary(&provider, &cli)
+            .save_provider_binary(&provider_id, &cli)
             .await
             .expect("save");
         secrets
             .set(
-                &SecretKey::provider_api_key(&provider),
+                &SecretKey::provider_api_key(&provider_id),
                 SecretValue::new("placeholder-api-key").expect("secret"),
             )
             .expect("set");
@@ -130,6 +132,12 @@ mod tests {
             secrets,
             SearchRoots::new(root.path().join("empty-home"), Vec::new()),
         );
+        (root, cli, prep)
+    }
+
+    #[tokio::test]
+    async fn claude_launch_sets_executable_and_api_key() {
+        let (_root, cli, prep) = prep_with_binary("claude", "claude").await;
         let mut spec = spec_for("claude");
         prep.prepare(&mut spec).await.expect("prepare");
         assert_eq!(
@@ -147,27 +155,7 @@ mod tests {
 
     #[tokio::test]
     async fn cursor_launch_overrides_binary_and_sets_api_key() {
-        let root = tempfile::tempdir().expect("temp");
-        let cli = root.path().join("cursor-agent");
-        fs::write(&cli, b"bin").expect("cli");
-        let settings = Arc::new(FakeSettingsRepo::new());
-        let secrets = Arc::new(InMemorySecretStore::new());
-        let provider = ProviderId::new("cursor").expect("provider");
-        settings
-            .save_provider_binary(&provider, &cli)
-            .await
-            .expect("save");
-        secrets
-            .set(
-                &SecretKey::provider_api_key(&provider),
-                SecretValue::new("placeholder-api-key").expect("secret"),
-            )
-            .expect("set");
-        let prep = ProviderLaunchPrep::new(
-            settings,
-            secrets,
-            SearchRoots::new(root.path().join("empty-home"), Vec::new()),
-        );
+        let (_root, cli, prep) = prep_with_binary("cursor", "cursor-agent").await;
         let mut spec = spec_for("cursor");
         prep.prepare(&mut spec).await.expect("prepare");
         assert_eq!(spec.binary_override.as_deref(), Some(cli.as_path()));
