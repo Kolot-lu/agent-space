@@ -7,8 +7,8 @@ async fn spawn_reaches_idle() {
     let (_service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
     assert_eq!(agent.status(), &AgentStatus::Idle);
     assert!(agent.session_id().is_some());
-    assert!(agent.worktree_path().is_some());
-    let path = agent.worktree_path().unwrap();
+    assert!(agent.workspace().is_some());
+    let path = agent.workspace().unwrap().cwd();
     assert!(path.starts_with(&fx.workspace_root));
     assert!(fx.connector.session(agent.id()).is_some());
 }

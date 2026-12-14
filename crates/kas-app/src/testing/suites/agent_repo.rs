@@ -90,4 +90,55 @@ pub async fn run(repo: &dyn AgentRepo) {
 
     assert!(repo.delete(id_alice).await.is_ok());
     assert!(matches!(repo.get(id_alice).await, Ok(None)));
+
+    round_trip_workspaces(repo, &ids, project_a).await;
+}
+
+async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, project: ProjectId) {
+    use kas_domain::{AgentWorkspace, RepoId};
+    use std::path::PathBuf;
+    use uuid::Uuid;
+
+    let id_in_place = AgentId::from_uuid(ids.next_uuid());
+    let Some(mut in_place) = worker_agent(id_in_place, project, "inplace") else {
+        return;
+    };
+    in_place.set_workspace(AgentWorkspace::InPlace {
+        cwd: PathBuf::from("/tmp/project"),
+    });
+    assert!(repo.save(&in_place).await.is_ok());
+    let Some(loaded) = unwrap_ok(repo.get(id_in_place).await) else {
+        return;
+    };
+    assert!(loaded.is_some());
+    let Some(loaded) = loaded else {
+        return;
+    };
+    assert!(matches!(
+        loaded.workspace(),
+        Some(AgentWorkspace::InPlace { cwd }) if cwd == PathBuf::from("/tmp/project").as_path()
+    ));
+
+    let id_worktree = AgentId::from_uuid(ids.next_uuid());
+    let Some(mut worktree) = worker_agent(id_worktree, project, "worktree") else {
+        return;
+    };
+    worktree.set_workspace(AgentWorkspace::Worktree {
+        cwd: PathBuf::from("/tmp/wt"),
+        repo: RepoId::from_uuid(Uuid::from_u128(42)),
+    });
+    assert!(repo.save(&worktree).await.is_ok());
+    let Some(loaded) = unwrap_ok(repo.get(id_worktree).await) else {
+        return;
+    };
+    assert!(loaded.is_some());
+    let Some(loaded) = loaded else {
+        return;
+    };
+    assert!(matches!(
+        loaded.workspace(),
+        Some(AgentWorkspace::Worktree { cwd, repo })
+            if cwd == PathBuf::from("/tmp/wt").as_path()
+                && *repo == RepoId::from_uuid(Uuid::from_u128(42))
+    ));
 }

@@ -3,7 +3,8 @@
 use kas_app::AppError;
 use kas_domain::{self as domain, DomainError};
 use kas_protocol::{
-    self as wire, Agent, AgentKind, AgentStatus, ApiError, ModelChoice, PermissionMode, TokenUsage,
+    self as wire, Agent, AgentKind, AgentStatus, AgentWorkspace, ApiError, ModelChoice,
+    PermissionMode, TokenUsage,
 };
 
 use super::error::api_error;
@@ -72,10 +73,19 @@ pub(crate) fn agent(agent: &domain::Agent) -> Agent {
         },
         status: agent_status(agent.status()),
         session_id: agent.session_id().map(|id| id.as_str().to_owned()),
-        worktree_path: agent
-            .worktree_path()
-            .map(|path| path.to_string_lossy().into_owned()),
+        workspace: agent.workspace().map(agent_workspace),
         token_usage: token_usage(agent.token_usage()),
+    }
+}
+
+fn agent_workspace(workspace: &domain::AgentWorkspace) -> AgentWorkspace {
+    match workspace {
+        domain::AgentWorkspace::InPlace { cwd } => AgentWorkspace::InPlace {
+            cwd: cwd.to_string_lossy().into_owned(),
+        },
+        domain::AgentWorkspace::Worktree { cwd, .. } => AgentWorkspace::Worktree {
+            cwd: cwd.to_string_lossy().into_owned(),
+        },
     }
 }
 

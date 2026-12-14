@@ -111,6 +111,8 @@ pub(crate) async fn create_project(
         Command::CreateProject {
             name: name.to_owned(),
             path,
+            description: None,
+            icon: None,
         },
     )
     .await;

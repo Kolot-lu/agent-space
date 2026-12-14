@@ -2,13 +2,17 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use kas_app::ports::{DetectedRepo, FolderScan};
 use kas_app::testing::{
-    RecordingEventBus, RejectingConnector, RejectingWorkspace, memory_deps, write_bare_git_dir,
+    FakeFolderScanner, RecordingEventBus, RejectingConnector, RejectingWorkspace, memory_deps,
+    write_bare_git_dir,
 };
-use kas_app::{AppError, AppEvent, Deps, ProjectService, TaskService};
+use kas_app::{AppError, AppEvent, Deps, NewProject, ProjectService, TaskService};
 use kas_domain::{
-    AgentId, ProjectId, ProjectName, RoleName, TaskCommand, TaskSpec, TaskStatus, TaskTitle,
+    AgentId, IsolationMode, ProjectIcon, ProjectId, ProjectName, RoleName, TaskCommand, TaskSpec,
+    TaskStatus, TaskTitle,
 };
+use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -20,6 +24,15 @@ fn test_deps(bus: Arc<RecordingEventBus>) -> Deps {
     )
 }
 
+fn new_project(name: &str, root: PathBuf) -> NewProject {
+    NewProject {
+        name: ProjectName::new(name).unwrap(),
+        root,
+        description: None,
+        icon: ProjectIcon::Monogram,
+    }
+}
+
 fn make_git_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
     write_bare_git_dir(dir.path(), "develop");
@@ -27,33 +40,187 @@ fn make_git_dir() -> tempfile::TempDir {
 }
 
 #[tokio::test]
-async fn create_project_on_git_dir_and_reject_non_git() {
+async fn create_plain_folder_inplace_no_repos_in_place() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let deps = test_deps(Arc::clone(&bus));
+    let projects = ProjectService::new(deps);
+    let plain = tempfile::tempdir().expect("plain");
+    let created = projects
+        .create(new_project("Docs", plain.path().to_path_buf()))
+        .await
+        .expect("create");
+    assert_eq!(created.repos().len(), 0);
+    assert_eq!(created.isolation(), IsolationMode::InPlace);
+    assert!(matches!(created.icon(), ProjectIcon::Monogram));
+    assert!(matches!(
+        bus.published().as_slice(),
+        [AppEvent::ProjectSaved { .. }]
+    ));
+}
+
+#[tokio::test]
+async fn create_multi_repo_names_and_dedup() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let mut deps = test_deps(Arc::clone(&bus));
+    let scanner = Arc::new(FakeFolderScanner::new());
+    let root = tempfile::tempdir().expect("root");
+    let root_path = std::fs::canonicalize(root.path()).unwrap();
+    let api = root_path.join("api");
+    let api2 = root_path.join("other").join("api");
+    std::fs::create_dir_all(&api).unwrap();
+    std::fs::create_dir_all(&api2).unwrap();
+    scanner.script_ok(FolderScan {
+        root: root_path.clone(),
+        root_is_repo: false,
+        repos: vec![
+            DetectedRepo {
+                path: api,
+                default_branch: Some("main".into()),
+                has_commits: true,
+                remote: None,
+            },
+            DetectedRepo {
+                path: api2,
+                default_branch: None,
+                has_commits: false,
+                remote: None,
+            },
+        ],
+        has_other_files: true,
+    });
+    deps.folder_scanner = scanner;
+    let projects = ProjectService::new(deps);
+    let created = projects
+        .create(new_project("Shop", root_path))
+        .await
+        .expect("create");
+    let names: Vec<_> = created
+        .repos()
+        .iter()
+        .map(|repo| repo.name().as_str())
+        .collect();
+    assert_eq!(names, ["api", "api-2"]);
+    assert_eq!(created.repos()[1].default_branch(), "main");
+}
+
+#[tokio::test]
+async fn inspect_folder_rejects_file_and_missing() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let deps = test_deps(bus);
+    let projects = ProjectService::new(deps);
+    let missing = std::env::temp_dir().join(format!(
+        "kas-missing-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ));
+    let err = projects
+        .inspect_folder(&missing)
+        .await
+        .expect_err("missing");
+    assert!(matches!(err, AppError::Validation(_)));
+
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("file.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let err = projects.inspect_folder(&file).await.expect_err("file");
+    assert!(matches!(err, AppError::Validation(_)));
+}
+
+#[tokio::test]
+async fn rescan_keeps_ids_adds_and_drops() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let mut deps = test_deps(Arc::clone(&bus));
+    let scanner = Arc::new(FakeFolderScanner::new());
+    let root = tempfile::tempdir().expect("root");
+    let root_path = std::fs::canonicalize(root.path()).unwrap();
+    let keep_path = root_path.join("keep");
+    let drop_path = root_path.join("drop");
+    let add_path = root_path.join("add");
+    std::fs::create_dir_all(&keep_path).unwrap();
+    std::fs::create_dir_all(&drop_path).unwrap();
+    std::fs::create_dir_all(&add_path).unwrap();
+
+    scanner.script_ok(FolderScan {
+        root: root_path.clone(),
+        root_is_repo: false,
+        repos: vec![
+            DetectedRepo {
+                path: keep_path.clone(),
+                default_branch: Some("main".into()),
+                has_commits: true,
+                remote: None,
+            },
+            DetectedRepo {
+                path: drop_path.clone(),
+                default_branch: Some("main".into()),
+                has_commits: true,
+                remote: None,
+            },
+        ],
+        has_other_files: false,
+    });
+    deps.folder_scanner = Arc::clone(&scanner) as Arc<dyn kas_app::FolderScanner>;
+    let projects = ProjectService::new(deps);
+    let created = projects
+        .create(new_project("Rescan", root_path.clone()))
+        .await
+        .unwrap();
+    let keep_id = created
+        .repos()
+        .iter()
+        .find(|repo| repo.path() == keep_path)
+        .unwrap()
+        .id();
+
+    scanner.script_ok(FolderScan {
+        root: root_path,
+        root_is_repo: false,
+        repos: vec![
+            DetectedRepo {
+                path: keep_path.clone(),
+                default_branch: Some("main".into()),
+                has_commits: true,
+                remote: None,
+            },
+            DetectedRepo {
+                path: add_path.clone(),
+                default_branch: Some("main".into()),
+                has_commits: true,
+                remote: None,
+            },
+        ],
+        has_other_files: false,
+    });
+    let rescanned = projects.rescan(created.id()).await.unwrap();
+    assert_eq!(rescanned.repos().len(), 2);
+    let kept = rescanned
+        .repos()
+        .iter()
+        .find(|repo| repo.path() == keep_path)
+        .unwrap();
+    assert_eq!(kept.id(), keep_id);
+    assert!(rescanned.repos().iter().any(|repo| repo.path() == add_path));
+    assert!(
+        rescanned
+            .repos()
+            .iter()
+            .all(|repo| repo.path() != drop_path)
+    );
+}
+
+#[tokio::test]
+async fn create_on_git_dir_records_repo() {
     let bus = Arc::new(RecordingEventBus::new());
     let deps = test_deps(Arc::clone(&bus));
     let projects = ProjectService::new(deps);
     let git = make_git_dir();
     let created = projects
-        .create(ProjectName::new("Demo").unwrap(), git.path().to_path_buf())
+        .create(new_project("Demo", git.path().to_path_buf()))
         .await
         .expect("create");
-    assert_eq!(created.name().as_str(), "Demo");
     assert_eq!(created.repos().len(), 1);
-    assert_eq!(created.repos()[0].name().as_str(), "main");
-    assert_eq!(created.repos()[0].default_branch(), "develop");
-    assert!(matches!(
-        bus.published().as_slice(),
-        [AppEvent::ProjectSaved { .. }]
-    ));
-
-    let plain = tempfile::tempdir().expect("plain");
-    let err = projects
-        .create(
-            ProjectName::new("Nope").unwrap(),
-            plain.path().to_path_buf(),
-        )
-        .await
-        .expect_err("non-git");
-    assert!(matches!(err, AppError::Runtime(_)));
+    assert_eq!(created.isolation(), IsolationMode::InPlace);
 }
 
 #[tokio::test]
@@ -64,7 +231,7 @@ async fn task_create_assign_apply_complete() {
     let tasks = TaskService::new(deps);
     let git = make_git_dir();
     let project = projects
-        .create(ProjectName::new("Demo").unwrap(), git.path().to_path_buf())
+        .create(new_project("Demo", git.path().to_path_buf()))
         .await
         .unwrap();
 

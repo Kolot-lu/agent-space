@@ -4,8 +4,9 @@
 
 use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
-    FakeMcpAccess, FixedClock, InMemoryAgentRepo, InMemoryEventLog, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
+    FakeFolderScanner, FakeMcpAccess, FixedClock, InMemoryAgentRepo, InMemoryEventLog,
+    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo,
+    SequentialIdGen,
 };
 use crate::{Deps, EventBus};
 use kas_domain::{ModelChoice, ModelId, ProviderId};
@@ -42,6 +43,7 @@ pub fn memory_deps_with_mcp(
         connector,
         mcp,
         workspace,
+        folder_scanner: Arc::new(FakeFolderScanner::new()),
         bus,
         clock: Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH)),
         ids: Arc::new(SequentialIdGen::new()),

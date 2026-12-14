@@ -97,10 +97,12 @@ pub(crate) async fn make_project(fx: &Fixture, name: &str) -> (tempfile::TempDir
     write_bare_git_dir(git.path(), "main");
     let projects = ProjectService::new(fx.deps.clone());
     let project = projects
-        .create(
-            ProjectName::new(name).expect("project name"),
-            git.path().to_path_buf(),
-        )
+        .create(kas_app::NewProject {
+            name: ProjectName::new(name).expect("project name"),
+            root: git.path().to_path_buf(),
+            description: None,
+            icon: kas_domain::ProjectIcon::Monogram,
+        })
         .await
         .expect("create project");
     (git, project)

@@ -1,5 +1,8 @@
-//! Git worktree lifecycle for agent sandboxes.
+//! Git worktree lifecycle and folder scanning for agent sandboxes.
 
+mod cmd;
+mod folder_scan;
 mod workspace;
 
+pub use folder_scan::GitFolderScanner;
 pub use workspace::GitWorkspace;

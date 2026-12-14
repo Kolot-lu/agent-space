@@ -16,7 +16,9 @@ use kas_providers::{
     AcpConnector, CliProviderAuth, ProfileProviderSetup, ProviderInstallPlanner,
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
-use kas_runtime::{GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SystemUrlOpener};
+use kas_runtime::{
+    GitFolderScanner, GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SystemUrlOpener,
+};
 use kas_server::{DoctorRunner, UiHost, UiServer};
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -288,6 +290,7 @@ fn app_deps(
         connector,
         mcp,
         workspace: Arc::new(workspace),
+        folder_scanner: Arc::new(GitFolderScanner::new()),
         bus: shared_bus(),
         clock: Arc::new(WallClock),
         ids: Arc::new(UuidV7IdGen),

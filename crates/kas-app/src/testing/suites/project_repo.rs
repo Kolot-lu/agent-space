@@ -2,8 +2,12 @@
 
 use crate::AppError;
 use crate::ports::{Clock, IdGen, ProjectRepo};
+use crate::testing::suites::helpers::unwrap_ok;
 use crate::testing::{FixedClock, SequentialIdGen};
-use kas_domain::{Project, ProjectId, ProjectName};
+use kas_domain::{
+    IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName,
+};
+use std::path::PathBuf;
 use std::time::Duration;
 use time::OffsetDateTime;
 
@@ -28,14 +32,10 @@ pub async fn run(repo: &dyn ProjectRepo) {
         })
     ));
 
-    let name_a = ProjectName::new("Alpha");
-    assert!(name_a.is_ok());
-    let Ok(name_a) = name_a else {
+    let Some(name_a) = unwrap_ok(ProjectName::new("Alpha")) else {
         return;
     };
-    let name_b = ProjectName::new("Beta");
-    assert!(name_b.is_ok());
-    let Ok(name_b) = name_b else {
+    let Some(name_b) = unwrap_ok(ProjectName::new("Beta")) else {
         return;
     };
 
@@ -43,9 +43,11 @@ pub async fn run(repo: &dyn ProjectRepo) {
     let id_earlier = ProjectId::from_uuid(ids.next_uuid());
 
     clock.advance(Duration::from_secs(10));
-    let later = Project::new(id_later, name_b.clone(), clock.now());
+    let mut later = Project::new(id_later, name_b.clone(), clock.now());
+    assert!(later.set_root(PathBuf::from("/tmp/later")).is_ok());
     clock.set(OffsetDateTime::UNIX_EPOCH);
-    let earlier = Project::new(id_earlier, name_a, clock.now());
+    let mut earlier = Project::new(id_earlier, name_a, clock.now());
+    assert!(earlier.set_root(PathBuf::from("/tmp/earlier")).is_ok());
 
     assert!(repo.save(&later).await.is_ok());
     assert!(repo.save(&earlier).await.is_ok());
@@ -66,4 +68,59 @@ pub async fn run(repo: &dyn ProjectRepo) {
 
     assert!(repo.delete(id_earlier).await.is_ok());
     assert!(matches!(repo.get(id_earlier).await, Ok(None)));
+
+    round_trip_identity_fields(repo, &ids, &clock).await;
+}
+
+async fn round_trip_identity_fields(
+    repo: &dyn ProjectRepo,
+    ids: &SequentialIdGen,
+    clock: &FixedClock,
+) {
+    let Some(emoji) = unwrap_ok(ProjectIcon::emoji("🚀", IconColor::Blue)) else {
+        return;
+    };
+    let cases: [(ProjectIcon, IsolationMode, Option<&str>); 3] = [
+        (ProjectIcon::Monogram, IsolationMode::InPlace, None),
+        (emoji, IsolationMode::Worktrees, Some("A short description")),
+        (
+            ProjectIcon::Image {
+                file: "icon.png".into(),
+            },
+            IsolationMode::InPlace,
+            Some("with image"),
+        ),
+    ];
+    for (icon, isolation, description) in cases {
+        let id = ProjectId::from_uuid(ids.next_uuid());
+        let Some(name) = unwrap_ok(ProjectName::new("Identity")) else {
+            return;
+        };
+        let mut project = Project::new(id, name, clock.now());
+        assert!(project.set_root(PathBuf::from("/tmp/identity")).is_ok());
+        project.set_icon(icon.clone());
+        project.set_isolation(isolation);
+        if let Some(text) = description {
+            let Some(desc) = unwrap_ok(ProjectDescription::new(text)) else {
+                return;
+            };
+            project.set_description(Some(desc));
+        }
+        assert!(repo.save(&project).await.is_ok());
+        let Some(loaded) = unwrap_ok(repo.get(id).await) else {
+            return;
+        };
+        assert!(loaded.is_some());
+        let Some(loaded) = loaded else {
+            return;
+        };
+        assert_eq!(loaded.icon(), &icon);
+        assert_eq!(loaded.isolation(), isolation);
+        assert_eq!(
+            loaded.description().map(ProjectDescription::as_str),
+            description
+        );
+        assert_eq!(loaded.root(), PathBuf::from("/tmp/identity").as_path());
+        assert!(repo.delete(id).await.is_ok());
+    }
 }

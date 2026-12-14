@@ -17,6 +17,9 @@ const PROJECT: Project = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "shop-api",
   created_at: 1_700_000_000_000,
+  root: "/tmp/shop-api",
+  icon: { kind: "monogram" },
+  isolation: "in_place",
   repos: [],
 };
 

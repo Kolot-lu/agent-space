@@ -2,6 +2,7 @@
 import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AgentStatus } from "./AgentStatus";
+import type { AgentWorkspace } from "./AgentWorkspace";
 import type { ModelChoice } from "./ModelChoice";
 import type { PermissionMode } from "./PermissionMode";
 import type { ProjectId } from "./ProjectId";
@@ -48,9 +49,9 @@ status: AgentStatus,
  */
 session_id?: string, 
 /**
- * Worktree path, if any.
+ * Working directory placement, if any.
  */
-worktree_path?: string, 
+workspace?: AgentWorkspace, 
 /**
  * Accumulated token usage.
  */

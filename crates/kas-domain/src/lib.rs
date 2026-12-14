@@ -20,7 +20,7 @@ mod secret;
 mod task;
 mod usage;
 
-pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, PermissionMode};
+pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use error::DomainError;
 pub use event::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
@@ -36,7 +36,7 @@ pub use names::{
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
-pub use project::Project;
+pub use project::{IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon};
 pub use repo::Repo;
 pub use secret::{SecretKey, SecretValue};
 pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};

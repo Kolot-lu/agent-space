@@ -407,6 +407,8 @@ async fn spawn_claude(ws: &mut WsStream) {
         Command::CreateProject {
             name: "Demo".into(),
             path: git.path().to_string_lossy().into_owned(),
+            description: None,
+            icon: None,
         },
     )
     .await;

@@ -189,6 +189,8 @@ pub async fn create_project_and_await_list(
         Command::CreateProject {
             name: name.to_owned(),
             path,
+            description: None,
+            icon: None,
         },
     )
     .await;
@@ -245,6 +247,8 @@ pub async fn create_spawn_and_list_idle(
         Command::CreateProject {
             name: "Demo".into(),
             path: project_path,
+            description: None,
+            icon: None,
         },
     )
     .await;

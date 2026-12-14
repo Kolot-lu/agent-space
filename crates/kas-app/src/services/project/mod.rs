@@ -1,0 +1,171 @@
+//! Project create/list/get/delete/inspect/rescan use cases.
+
+mod naming;
+
+use crate::ports::FolderScan;
+use crate::{AppError, AppEvent, AppResult, Deps};
+use kas_domain::{
+    IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName, Repo, RepoId,
+};
+use naming::{RepoNameSeed, unique_repo_name};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// Input for creating a project from any folder.
+#[derive(Debug, Clone)]
+pub struct NewProject {
+    /// Display name.
+    pub name: ProjectName,
+    /// Absolute folder path (any directory; git not required).
+    pub root: PathBuf,
+    /// Optional short description.
+    pub description: Option<ProjectDescription>,
+    /// Icon; defaults to monogram when created from the protocol without one.
+    pub icon: ProjectIcon,
+}
+
+/// Creates and manages projects, scanning folders for git repositories.
+pub struct ProjectService {
+    deps: Deps,
+}
+
+impl ProjectService {
+    /// Builds a service over the shared dependency bundle.
+    #[must_use]
+    pub fn new(deps: Deps) -> Self {
+        Self { deps }
+    }
+
+    /// Scans a folder for the new-project sheet without creating a project.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] when the path is missing or not a directory,
+    /// or scanner/runtime failures.
+    pub async fn inspect_folder(&self, path: &Path) -> AppResult<FolderScan> {
+        self.deps.folder_scanner.scan(path).await
+    }
+
+    /// Creates a project from any directory, recording detected repos.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] when the path is missing or not a directory,
+    /// [`AppError::Domain`] when names fail validation, or storage failures.
+    pub async fn create(&self, input: NewProject) -> AppResult<Project> {
+        let scan = self.deps.folder_scanner.scan(&input.root).await?;
+        let project_id = ProjectId::from_uuid(self.deps.ids.next_uuid());
+        let created_at = self.deps.clock.now();
+        let mut project = Project::new(project_id, input.name, created_at);
+        project.set_root(scan.root.clone())?;
+        project.set_description(input.description);
+        project.set_icon(input.icon);
+        project.set_isolation(IsolationMode::InPlace);
+        let repos = self.build_repos(project_id, &scan, None)?;
+        project.set_repos(repos)?;
+        self.deps.projects.save(&project).await?;
+        self.deps.bus.publish(AppEvent::ProjectSaved {
+            project: project.clone(),
+        });
+        Ok(project)
+    }
+
+    /// Re-scans the project folder and refreshes `repos`, keeping ids when paths match.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when missing, validation/domain errors, or storage failures.
+    pub async fn rescan(&self, id: ProjectId) -> AppResult<Project> {
+        let mut project = self.get(id).await?;
+        let scan = self.deps.folder_scanner.scan(project.root()).await?;
+        project.set_root(scan.root.clone())?;
+        let keep: HashMap<PathBuf, RepoId> = project
+            .repos()
+            .iter()
+            .map(|repo| (repo.path().to_path_buf(), repo.id()))
+            .collect();
+        let repos = self.build_repos(id, &scan, Some(&keep))?;
+        project.set_repos(repos)?;
+        self.deps.projects.save(&project).await?;
+        self.deps.bus.publish(AppEvent::ProjectSaved {
+            project: project.clone(),
+        });
+        Ok(project)
+    }
+
+    /// Lists all projects ordered by creation time.
+    ///
+    /// # Errors
+    /// Returns storage failures from the project repository.
+    pub async fn list(&self) -> AppResult<Vec<Project>> {
+        self.deps.projects.list().await
+    }
+
+    /// Loads a project by id.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when missing, or storage failures.
+    pub async fn get(&self, id: ProjectId) -> AppResult<Project> {
+        self.deps
+            .projects
+            .get(id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "project",
+                id: id.to_string(),
+            })
+    }
+
+    /// Deletes a project by id.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when missing, or storage failures.
+    pub async fn delete(&self, id: ProjectId) -> AppResult<()> {
+        self.deps.projects.delete(id).await?;
+        self.deps.bus.publish(AppEvent::ProjectDeleted { id });
+        Ok(())
+    }
+
+    fn build_repos(
+        &self,
+        project_id: ProjectId,
+        scan: &FolderScan,
+        keep: Option<&HashMap<PathBuf, RepoId>>,
+    ) -> AppResult<Vec<Repo>> {
+        let root_name = scan
+            .root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("project");
+        let mut used_names = HashSet::new();
+        let mut repos = Vec::with_capacity(scan.repos.len());
+        for detected in &scan.repos {
+            let seed = if detected.path == scan.root {
+                RepoNameSeed::Folder(root_name)
+            } else {
+                let folder = detected
+                    .path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("repo");
+                RepoNameSeed::Folder(folder)
+            };
+            let name = unique_repo_name(&seed, &mut used_names)?;
+            let id = keep
+                .and_then(|map| map.get(&detected.path).copied())
+                .unwrap_or_else(|| RepoId::from_uuid(self.deps.ids.next_uuid()));
+            let branch = detected
+                .default_branch
+                .clone()
+                .unwrap_or_else(|| "main".into());
+            let repo = Repo::new(
+                id,
+                project_id,
+                name,
+                detected.path.clone(),
+                branch,
+                detected.remote.clone(),
+                Vec::new(),
+            )?;
+            repos.push(repo);
+        }
+        Ok(repos)
+    }
+}

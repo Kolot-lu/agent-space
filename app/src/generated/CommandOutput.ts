@@ -2,6 +2,7 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { DoctorReport } from "./DoctorReport";
+import type { FolderScan } from "./FolderScan";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
@@ -24,7 +25,11 @@ projects: Array<Project>, } | { "type": "project",
 /**
  * Project.
  */
-project: Project, } | { "type": "agents", 
+project: Project, } | { "type": "folder_scan", 
+/**
+ * Scan result.
+ */
+scan: FolderScan, } | { "type": "agents", 
 /**
  * Agents.
  */

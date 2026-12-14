@@ -16,7 +16,7 @@ pub mod testing;
 
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
-pub use git::GitWorkspace;
+pub use git::{GitFolderScanner, GitWorkspace};
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
 pub use secrets::KeyringSecretStore;
 pub use url_opener::SystemUrlOpener;

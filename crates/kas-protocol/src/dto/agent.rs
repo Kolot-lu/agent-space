@@ -111,10 +111,26 @@ pub struct Agent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub session_id: Option<String>,
-    /// Worktree path, if any.
+    /// Working directory placement, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub worktree_path: Option<String>,
+    pub workspace: Option<AgentWorkspace>,
     /// Accumulated token usage.
     pub token_usage: TokenUsage,
+}
+
+/// Where an agent's working directory lives (wire form; no repo id).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AgentWorkspace {
+    /// Agent edits in the project folder.
+    InPlace {
+        /// Working directory.
+        cwd: String,
+    },
+    /// Agent edits in a git worktree.
+    Worktree {
+        /// Worktree path.
+        cwd: String,
+    },
 }

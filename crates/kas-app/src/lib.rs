@@ -18,18 +18,19 @@ pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AccountLabel, AgentConnector, AgentRepo, AgentSession, Artifact, ArtifactFetcher, AuthMethod,
-    BinarySource, CancelFlag, Clock, DoctorReport, EventLog, EventSink, IdGen, InstallPlan,
-    InstallPlanner, InstallProgress, InstallStep, LaunchPrep, LaunchSpec, McpAccess, McpEndpoint,
-    McpToolset, MessageDeliverer, MessageRepo, ModelCatalogRepo, ModelCatalogSource,
-    ModelDiscovery, ModelOption, NoopDeliverer, NoopLaunchPrep, PermissionPrompt, PermissionRepo,
-    ProcessEnv, ProjectRepo, PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth,
-    ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore,
-    SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredModelCatalog, StoredSettings,
-    TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace, validate_version,
+    BinarySource, CancelFlag, Clock, DetectedRepo, DoctorReport, EventLog, EventSink, FolderScan,
+    FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep,
+    LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo,
+    ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
+    NoopLaunchPrep, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectRepo, PromptInput,
+    ProviderAuth, ProviderAvailability, ProviderHealth, ProviderInfo, ProviderSetup,
+    ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo, SetupProblem,
+    SignInProgress, SignInStart, StoredModelCatalog, StoredSettings, TaskRepo, Timestamp,
+    ToolHealth, Unpack, UrlOpener, Verify, Workspace, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
     AgentService, CoordinatorService, DeliveryPolicy, MailboxService, ModelCatalogService,
-    ModelCatalogView, ProjectService, ProviderAuthPorts, ProviderInstallPorts,
+    ModelCatalogView, NewProject, ProjectService, ProviderAuthPorts, ProviderInstallPorts,
     ProviderSetupService, SettingsService, TaskService, build_agent_graph, resolve_model,
 };

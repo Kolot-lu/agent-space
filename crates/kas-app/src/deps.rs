@@ -2,8 +2,8 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, Clock, EventLog, IdGen, LaunchPrep, McpAccess, MessageRepo,
-    PermissionRepo, ProjectRepo, TaskRepo, Workspace,
+    AgentConnector, AgentRepo, Clock, EventLog, FolderScanner, IdGen, LaunchPrep, McpAccess,
+    MessageRepo, PermissionRepo, ProjectRepo, TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -28,6 +28,8 @@ pub struct Deps {
     pub mcp: Arc<dyn McpAccess>,
     /// Git worktree manager.
     pub workspace: Arc<dyn Workspace>,
+    /// Folder scanner for project create / inspect / rescan.
+    pub folder_scanner: Arc<dyn FolderScanner>,
     /// In-process application event bus.
     pub bus: Arc<dyn EventBus>,
     /// Clock for deterministic time.

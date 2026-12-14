@@ -1,6 +1,6 @@
 //! Client commands and spawn payload on the wire.
 
-use crate::dto::{AgentKind, ModelChoice, ModelDefaults, PermissionMode};
+use crate::dto::{AgentKind, ModelChoice, ModelDefaults, PermissionMode, ProjectIconInput};
 use crate::ids::{AgentId, PermissionRequestId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -46,6 +46,26 @@ pub enum Command {
         name: String,
         /// Filesystem path for the project root.
         path: String,
+        /// Optional short description.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        description: Option<String>,
+        /// Optional icon; defaults to monogram.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        icon: Option<ProjectIconInput>,
+    },
+    /// Scans a folder without creating a project.
+    /// Returns [`CommandOutput::FolderScan`](crate::CommandOutput::FolderScan).
+    InspectFolder {
+        /// Filesystem path to inspect.
+        path: String,
+    },
+    /// Re-scans an existing project's folder for repos.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    RescanProject {
+        /// Project to rescan.
+        id: ProjectId,
     },
     /// Deletes a project. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
     DeleteProject {

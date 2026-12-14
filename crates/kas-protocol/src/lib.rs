@@ -15,13 +15,14 @@ mod output;
 
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{
-    AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Answerer, AuthMethod,
-    BinarySource, DoctorReport, InstallProgress, InstallStep, Message, MessageKind, ModelChoice,
-    ModelDefaults, ModelOption, ModelSettings, PermissionMode, PermissionOption,
-    PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
-    ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo,
-    ProviderSetupState, ProviderSetupStatus, Recipient, ResumeStatus, RoleModel, Sender,
-    SetupProblem, SignInProgress, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
+    AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, AgentWorkspace,
+    Answerer, AuthMethod, BinarySource, DetectedRepo, DoctorReport, FolderScan, IconColor,
+    InstallProgress, InstallStep, IsolationMode, Message, MessageKind, ModelChoice, ModelDefaults,
+    ModelOption, ModelSettings, PermissionMode, PermissionOption, PermissionOptionKind,
+    PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectIcon,
+    ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck,
+    ProviderInfo, ProviderSetupState, ProviderSetupStatus, Recipient, ResumeStatus, RoleModel,
+    Sender, SetupProblem, SignInProgress, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
     ToolCallStatus, ToolCheck, ToolKind,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};

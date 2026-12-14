@@ -8,12 +8,13 @@ pub(crate) use kas_app::testing::{
     memory_deps_with_mcp, sample_model, write_bare_git_dir,
 };
 pub(crate) use kas_app::{
-    AgentService, AppEvent, AppResult, Deps, MailboxService, MessageDeliverer, ProjectService,
+    AgentService, AppEvent, AppResult, Deps, MailboxService, MessageDeliverer, NewProject,
+    ProjectService,
 };
 pub(crate) use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentStatus, Answerer, MessageKind,
     PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionRequestId,
-    PermissionStatus, ProjectName, Recipient, RoleName, Sender, SessionId,
+    PermissionStatus, ProjectIcon, ProjectName, Recipient, RoleName, Sender, SessionId,
 };
 pub(crate) use std::path::PathBuf;
 pub(crate) use std::sync::Arc;
@@ -73,7 +74,12 @@ pub(crate) async fn create_project(
     let git = make_git_dir();
     let projects = ProjectService::new(fx.deps.clone());
     let project = projects
-        .create(ProjectName::new("Demo").unwrap(), git.path().to_path_buf())
+        .create(NewProject {
+            name: ProjectName::new("Demo").unwrap(),
+            root: git.path().to_path_buf(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+        })
         .await?;
     Ok((git, project))
 }

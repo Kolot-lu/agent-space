@@ -20,7 +20,7 @@ pub(crate) use event::{agent_event, event};
 pub(crate) use ids::{parse_agent_id, parse_permission_request_id, parse_project_id};
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
-pub(crate) use project::project;
+pub(crate) use project::{folder_scan, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,

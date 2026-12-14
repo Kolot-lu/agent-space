@@ -60,7 +60,12 @@ async fn fixture() -> Fixture {
     write_bare_git_dir(git.path(), "main");
     let projects = ProjectService::new(deps.clone());
     let project = projects
-        .create(ProjectName::new("Demo").unwrap(), git.path().to_path_buf())
+        .create(kas_app::NewProject {
+            name: ProjectName::new("Demo").unwrap(),
+            root: git.path().to_path_buf(),
+            description: None,
+            icon: kas_domain::ProjectIcon::Monogram,
+        })
         .await
         .unwrap();
 

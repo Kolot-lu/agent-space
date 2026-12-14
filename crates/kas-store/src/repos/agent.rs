@@ -8,7 +8,7 @@ use crate::repos::{
     query_payloads,
 };
 use kas_app::{AgentRepo, AppError, AppResult};
-use kas_domain::{Agent, AgentId, AgentName, ProjectId};
+use kas_domain::{Agent, AgentId, AgentName, AgentWorkspace, ProjectId};
 use rusqlite::{OptionalExtension, params};
 
 /// SQLite-backed agent repository.
@@ -83,18 +83,22 @@ impl AgentRepo for SqliteAgentRepo {
                 });
             }
             let payload = to_json(&agent)?;
+            let workspace_kind = workspace_kind_column(agent.workspace());
             execute_unit(
                 conn,
-                "INSERT INTO agents (id, project_id, name, payload) VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO agents (id, project_id, name, payload, workspace_kind)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(id) DO UPDATE SET
                    project_id = excluded.project_id,
                    name = excluded.name,
-                   payload = excluded.payload",
+                   payload = excluded.payload,
+                   workspace_kind = excluded.workspace_kind",
                 params![
                     agent.id().to_string(),
                     agent.project_id().to_string(),
                     agent.name().as_str(),
-                    payload
+                    payload,
+                    workspace_kind
                 ],
             )
         })
@@ -106,5 +110,13 @@ impl AgentRepo for SqliteAgentRepo {
             delete_by_id(conn, "agents", "agent", &id.to_string())
         })
         .await
+    }
+}
+
+fn workspace_kind_column(workspace: Option<&AgentWorkspace>) -> Option<&'static str> {
+    match workspace {
+        Some(AgentWorkspace::InPlace { .. }) => Some("in_place"),
+        Some(AgentWorkspace::Worktree { .. }) => Some("worktree"),
+        None => None,
     }
 }

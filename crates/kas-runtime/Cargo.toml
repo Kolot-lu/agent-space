@@ -51,6 +51,7 @@ keyring = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 axum = { workspace = true }
 hex = { workspace = true }
 sha2 = { workspace = true }
@@ -72,6 +73,11 @@ tokio = { workspace = true, features = [
 [[test]]
 name = "workspace_git"
 path = "tests/workspace_git.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "folder_scan"
+path = "tests/folder_scan.rs"
 required-features = ["testing"]
 
 [[test]]

@@ -4,8 +4,8 @@ use super::AgentService;
 use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
 use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, ModelChoice,
-    PermissionMode, ProjectId, RoleName,
+    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus,
+    AgentWorkspace, ModelChoice, PermissionMode, ProjectId, RoleName,
 };
 
 impl AgentService {
@@ -47,7 +47,10 @@ impl AgentService {
             .workspace
             .create_worktree(project, agent.name(), repo.path())
             .await?;
-        agent.set_worktree(worktree.clone());
+        agent.set_workspace(AgentWorkspace::Worktree {
+            cwd: worktree.clone(),
+            repo: repo.id(),
+        });
         agent.apply(AgentCommand::Start)?;
         self.attach_live_session(&mut agent, worktree, None).await?;
         self.save_agent(agent).await
@@ -70,11 +73,14 @@ impl AgentService {
             .session_id()
             .cloned()
             .ok_or_else(|| AppError::Runtime(format!("agent `{id}` has no session to resume")))?;
-        let worktree = agent.worktree_path().cloned().ok_or_else(|| {
-            AppError::Runtime(format!("agent `{id}` has no worktree to resume into"))
-        })?;
+        let cwd = agent
+            .workspace()
+            .map(|workspace| workspace.cwd().to_path_buf())
+            .ok_or_else(|| {
+                AppError::Runtime(format!("agent `{id}` has no worktree to resume into"))
+            })?;
         agent.apply(AgentCommand::Start)?;
-        self.attach_live_session(&mut agent, worktree, Some(session_id))
+        self.attach_live_session(&mut agent, cwd, Some(session_id))
             .await?;
         self.save_agent(agent).await
     }

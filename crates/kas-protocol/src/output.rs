@@ -1,7 +1,7 @@
 //! Successful command payloads on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, DoctorReport, Message, ModelChoice, ModelOption, ModelSettings,
+    Agent, AgentEvent, DoctorReport, FolderScan, Message, ModelChoice, ModelOption, ModelSettings,
     PermissionRequest, Project, ProviderInfo, ProviderSetupStatus, Task,
 };
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,11 @@ pub enum CommandOutput {
     Project {
         /// Project.
         project: Project,
+    },
+    /// Folder scan for the new-project sheet.
+    FolderScan {
+        /// Scan result.
+        scan: FolderScan,
     },
     /// List of agents.
     Agents {

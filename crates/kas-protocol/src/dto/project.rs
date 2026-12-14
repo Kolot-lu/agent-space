@@ -17,6 +17,107 @@ pub struct ProjectRepo {
     pub default_branch: String,
 }
 
+/// Palette key for emoji project icons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum IconColor {
+    /// Neutral gray.
+    Gray,
+    /// Red.
+    Red,
+    /// Orange.
+    Orange,
+    /// Amber.
+    Amber,
+    /// Green.
+    Green,
+    /// Teal.
+    Teal,
+    /// Blue.
+    Blue,
+    /// Indigo.
+    Indigo,
+    /// Purple.
+    Purple,
+    /// Pink.
+    Pink,
+}
+
+/// Visual identity of a project on the wire.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ProjectIcon {
+    /// First letter of the name, drawn by the UI.
+    Monogram,
+    /// Single-grapheme emoji on a palette colour.
+    Emoji {
+        /// One grapheme.
+        emoji: String,
+        /// Background palette key.
+        color: IconColor,
+    },
+    /// Image served through the app data URL scheme.
+    Image {
+        /// `kas-data://projects/<id>/icon.<ext>`.
+        url: String,
+    },
+}
+
+/// Where agents edit files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum IsolationMode {
+    /// Agent cwd is the project root.
+    InPlace,
+    /// One git worktree per agent.
+    Worktrees,
+}
+
+/// A detected git repository from a folder scan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DetectedRepo {
+    /// Absolute path.
+    pub path: String,
+    /// Default branch when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub default_branch: Option<String>,
+    /// Whether `HEAD` resolves.
+    pub has_commits: bool,
+    /// Origin URL with credentials stripped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub remote: Option<String>,
+}
+
+/// Folder scan result for the new-project sheet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FolderScan {
+    /// Canonical absolute root path.
+    pub root: String,
+    /// Whether the root itself is a git repository.
+    pub root_is_repo: bool,
+    /// Detected repos (root first when applicable).
+    pub repos: Vec<DetectedRepo>,
+    /// Non-hidden files outside repos.
+    pub has_other_files: bool,
+}
+
+/// Optional icon on create/update commands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ProjectIconInput {
+    /// Monogram.
+    Monogram,
+    /// Emoji icon.
+    Emoji {
+        /// One grapheme.
+        emoji: String,
+        /// Palette colour.
+        color: IconColor,
+    },
+}
+
 /// Project as sent to and from the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Project {
@@ -26,6 +127,16 @@ pub struct Project {
     pub name: String,
     /// Creation time as Unix milliseconds.
     pub created_at: UnixMillis,
+    /// Absolute project folder.
+    pub root: String,
+    /// Optional short description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub description: Option<String>,
+    /// Visual identity.
+    pub icon: ProjectIcon,
+    /// Agent isolation mode.
+    pub isolation: IsolationMode,
     /// Repositories attached to the project (the first one is the primary).
     pub repos: Vec<ProjectRepo>,
 }

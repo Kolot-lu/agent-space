@@ -63,6 +63,9 @@ export const SAMPLE_WORKSPACE_PROJECT: Project = {
   id: PROJECT,
   name: "shop-api",
   created_at: 1_700_000_000_000,
+  root: "/Users/demo/shop-api",
+  icon: { kind: "monogram" },
+  isolation: "worktrees",
   repos: [
     {
       id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",

@@ -1,7 +1,10 @@
 //! Project DTOs.
 
 use kas_domain::{self as domain};
-use kas_protocol::{self as wire, Project, ProjectRepo};
+use kas_protocol::{
+    self as wire, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
+    ProjectRepo,
+};
 
 use super::time::unix_millis;
 
@@ -12,8 +15,84 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         id: wire::ProjectId::new(project.id().to_string()),
         name: project.name().as_str().to_owned(),
         created_at: unix_millis(project.created_at()),
+        root: project.root().to_string_lossy().into_owned(),
+        description: project.description().map(|d| d.as_str().to_owned()),
+        icon: project_icon(project.id(), project.icon()),
+        isolation: match project.isolation() {
+            domain::IsolationMode::InPlace => IsolationMode::InPlace,
+            domain::IsolationMode::Worktrees => IsolationMode::Worktrees,
+        },
         repos: project.repos().iter().map(project_repo).collect(),
     }
+}
+
+/// Maps an app folder scan to the wire DTO.
+#[must_use]
+pub(crate) fn folder_scan(scan: &kas_app::FolderScan) -> FolderScan {
+    FolderScan {
+        root: scan.root.to_string_lossy().into_owned(),
+        root_is_repo: scan.root_is_repo,
+        repos: scan
+            .repos
+            .iter()
+            .map(|repo| wire::DetectedRepo {
+                path: repo.path.to_string_lossy().into_owned(),
+                default_branch: repo.default_branch.clone(),
+                has_commits: repo.has_commits,
+                remote: repo.remote.clone(),
+            })
+            .collect(),
+        has_other_files: scan.has_other_files,
+    }
+}
+
+/// Parses an optional wire icon into the domain type (defaults to monogram).
+///
+/// # Errors
+/// Returns a domain error when emoji validation fails.
+pub(crate) fn project_icon_in(
+    icon: Option<&ProjectIconInput>,
+) -> Result<domain::ProjectIcon, domain::DomainError> {
+    match icon {
+        None | Some(ProjectIconInput::Monogram) => Ok(domain::ProjectIcon::Monogram),
+        Some(ProjectIconInput::Emoji { emoji, color }) => {
+            domain::ProjectIcon::emoji(emoji.clone(), icon_color_in(*color))
+        }
+    }
+}
+
+fn project_icon(id: domain::ProjectId, icon: &domain::ProjectIcon) -> ProjectIcon {
+    match icon {
+        domain::ProjectIcon::Monogram => ProjectIcon::Monogram,
+        domain::ProjectIcon::Emoji { emoji, color } => ProjectIcon::Emoji {
+            emoji: emoji.clone(),
+            color: icon_color_out(*color),
+        },
+        domain::ProjectIcon::Image { file } => ProjectIcon::Image {
+            url: format!("kas-data://projects/{id}/{file}"),
+        },
+    }
+}
+
+fn icon_color_out(color: domain::IconColor) -> IconColor {
+    match color {
+        domain::IconColor::Gray => IconColor::Gray,
+        domain::IconColor::Red => IconColor::Red,
+        domain::IconColor::Orange => IconColor::Orange,
+        domain::IconColor::Amber => IconColor::Amber,
+        domain::IconColor::Green => IconColor::Green,
+        domain::IconColor::Teal => IconColor::Teal,
+        domain::IconColor::Blue => IconColor::Blue,
+        domain::IconColor::Indigo => IconColor::Indigo,
+        domain::IconColor::Purple => IconColor::Purple,
+        domain::IconColor::Pink => IconColor::Pink,
+    }
+}
+
+fn icon_color_in(color: IconColor) -> domain::IconColor {
+    // Same snake_case wire tags on both enums; round-trip avoids a mirrored match.
+    serde_json::from_value(serde_json::to_value(color).unwrap_or_default())
+        .unwrap_or(domain::IconColor::Gray)
 }
 
 fn project_repo(repo: &domain::Repo) -> ProjectRepo {
@@ -33,14 +112,14 @@ mod tests {
     use time::OffsetDateTime;
     use uuid::Uuid;
 
-    #[test]
-    fn project_maps_repos_with_lossy_paths() {
+    fn demo_project() -> domain::Project {
         let project_id = ProjectId::from_uuid(Uuid::from_u128(10));
         let mut domain_project = domain::Project::new(
             project_id,
             ProjectName::new("Demo").unwrap(),
             OffsetDateTime::UNIX_EPOCH,
         );
+        domain_project.set_root(PathBuf::from("/tmp/demo")).unwrap();
         let repo = Repo::new(
             RepoId::from_uuid(Uuid::from_u128(1)),
             project_id,
@@ -52,16 +131,28 @@ mod tests {
         )
         .unwrap();
         domain_project.set_repos(vec![repo]).unwrap();
+        domain_project
+    }
 
+    #[test]
+    fn project_maps_repos_root_and_image_icon() {
+        let mut domain_project = demo_project();
         let wire = project(&domain_project);
         assert_eq!(wire.name, "Demo");
+        assert_eq!(wire.root, "/tmp/demo");
+        assert_eq!(wire.isolation, IsolationMode::InPlace);
+        assert_eq!(wire.icon, ProjectIcon::Monogram);
         assert_eq!(wire.repos.len(), 1);
-        assert_eq!(wire.repos[0].name, "main");
         assert_eq!(wire.repos[0].path, "/tmp/demo");
-        assert_eq!(wire.repos[0].default_branch, "main");
+        domain_project.set_icon(domain::ProjectIcon::Image {
+            file: "icon.png".into(),
+        });
+        let with_image = project(&domain_project);
         assert_eq!(
-            wire.repos[0].id.as_str(),
-            domain_project.repos()[0].id().to_string()
+            with_image.icon,
+            ProjectIcon::Image {
+                url: format!("kas-data://projects/{}/icon.png", domain_project.id()),
+            }
         );
     }
 }

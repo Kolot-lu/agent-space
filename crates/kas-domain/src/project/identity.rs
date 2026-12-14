@@ -1,0 +1,161 @@
+//! Project description, icon and isolation mode.
+
+use crate::DomainError;
+use serde::{Deserialize, Serialize};
+
+/// Trimmed project description: 1..=140 characters, no control characters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectDescription(String);
+
+impl ProjectDescription {
+    /// Validates and wraps a description string.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when empty after trim, longer than 140 chars, or
+    /// containing control characters.
+    pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
+        let value = value.into();
+        let trimmed = value.trim();
+        let len = trimmed.chars().count();
+        if len == 0 {
+            return Err(DomainError::Invalid {
+                field: "description",
+                reason: "must not be empty",
+            });
+        }
+        if len > 140 {
+            return Err(DomainError::Invalid {
+                field: "description",
+                reason: "too long",
+            });
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err(DomainError::Invalid {
+                field: "description",
+                reason: "must not contain control characters",
+            });
+        }
+        if trimmed.len() == value.len() {
+            Ok(Self(value))
+        } else {
+            Ok(Self(trimmed.to_owned()))
+        }
+    }
+
+    /// Returns the inner string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Palette key for emoji project icons; the UI maps keys to tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IconColor {
+    /// Neutral gray.
+    Gray,
+    /// Red.
+    Red,
+    /// Orange.
+    Orange,
+    /// Amber.
+    Amber,
+    /// Green.
+    Green,
+    /// Teal.
+    Teal,
+    /// Blue.
+    Blue,
+    /// Indigo.
+    Indigo,
+    /// Purple.
+    Purple,
+    /// Pink.
+    Pink,
+}
+
+/// Visual identity of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ProjectIcon {
+    /// First letter of the name, drawn by the UI.
+    Monogram,
+    /// Single-grapheme emoji on a palette colour.
+    Emoji {
+        /// One grapheme (base emoji plus optional modifiers).
+        emoji: String,
+        /// Background palette key.
+        color: IconColor,
+    },
+    /// Image file name inside the project's app data directory.
+    Image {
+        /// File name only (for example `icon.png`).
+        file: String,
+    },
+}
+
+impl ProjectIcon {
+    /// Builds an emoji icon after validating a single grapheme.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when `emoji` is not exactly one grapheme.
+    pub fn emoji(emoji: impl Into<String>, color: IconColor) -> Result<Self, DomainError> {
+        let emoji = emoji.into();
+        if !is_one_grapheme(&emoji) {
+            return Err(DomainError::Invalid {
+                field: "emoji",
+                reason: "must be exactly one grapheme",
+            });
+        }
+        Ok(Self::Emoji { emoji, color })
+    }
+}
+
+/// Where agents edit files for this project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IsolationMode {
+    /// Agent cwd is the project root; edits land in the user's folder.
+    InPlace,
+    /// One git worktree per agent in the primary repo.
+    Worktrees,
+}
+
+/// Counts grapheme bases: characters that are not variation selectors, ZWJ, or skin-tone modifiers.
+fn is_one_grapheme(value: &str) -> bool {
+    let bases = value
+        .chars()
+        .filter(|ch| !is_grapheme_modifier(*ch))
+        .count();
+    bases == 1
+}
+
+fn is_grapheme_modifier(ch: char) -> bool {
+    matches!(ch, '\u{FE0E}' | '\u{FE0F}' | '\u{200D}') || ('\u{1F3FB}'..='\u{1F3FF}').contains(&ch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn description_bounds() {
+        assert!(ProjectDescription::new("").is_err());
+        assert!(ProjectDescription::new("a".repeat(140)).is_ok());
+        assert!(ProjectDescription::new("a".repeat(141)).is_err());
+        assert!(ProjectDescription::new("bad\nline").is_err());
+        assert_eq!(
+            ProjectDescription::new("  hello  ").unwrap().as_str(),
+            "hello"
+        );
+    }
+
+    #[test]
+    fn emoji_one_grapheme() {
+        assert!(ProjectIcon::emoji("🚀", IconColor::Blue).is_ok());
+        assert!(ProjectIcon::emoji("👍🏻", IconColor::Green).is_ok());
+        assert!(ProjectIcon::emoji("ab", IconColor::Red).is_err());
+        assert!(ProjectIcon::emoji("", IconColor::Gray).is_err());
+    }
+}

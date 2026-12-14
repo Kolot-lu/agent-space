@@ -123,7 +123,22 @@ CREATE TABLE provider_model_catalog (
 );
 ";
 
-const LATEST: u32 = 5;
+/// Schema V6: project is a folder (root, description, icon, isolation) + agent `workspace_kind`.
+const V6: &str = r"
+ALTER TABLE projects ADD COLUMN root TEXT NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN description TEXT;
+ALTER TABLE projects ADD COLUMN icon_kind TEXT NOT NULL DEFAULT 'monogram';
+ALTER TABLE projects ADD COLUMN icon_value TEXT;
+ALTER TABLE projects ADD COLUMN icon_color TEXT;
+ALTER TABLE projects ADD COLUMN isolation TEXT NOT NULL DEFAULT 'worktrees';
+UPDATE projects
+SET root = COALESCE(json_extract(repos_json, '$[0].path'), root)
+WHERE root = '' OR root IS NULL;
+ALTER TABLE agents ADD COLUMN workspace_kind TEXT;
+UPDATE agents SET workspace_kind = 'worktree';
+";
+
+const LATEST: u32 = 6;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -147,6 +162,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 5 {
         run_version(conn, 5, V5)?;
+    }
+    if current < 6 {
+        run_version(conn, 6, V6)?;
     }
     Ok(())
 }

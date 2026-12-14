@@ -84,6 +84,8 @@ pub(crate) async fn create_project(ws: &mut WsStream) -> kas_protocol::ProjectId
         Command::CreateProject {
             name: "Demo".into(),
             path,
+            description: None,
+            icon: None,
         },
     )
     .await;

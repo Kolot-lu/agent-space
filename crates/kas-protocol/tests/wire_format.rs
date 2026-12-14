@@ -4,8 +4,8 @@
 
 use kas_protocol::{
     Agent, AgentId, AgentKind, AgentStatus, ApiError, ClientMessage, Command, CommandOutput,
-    ErrorCode, Event, ModelChoice, Outcome, PermissionMode, Project, ProjectId, ProjectRepo,
-    RepoId, RequestId, ServerMessage, TokenUsage, UnixMillis,
+    ErrorCode, Event, IsolationMode, ModelChoice, Outcome, PermissionMode, Project, ProjectIcon,
+    ProjectId, ProjectRepo, RepoId, RequestId, ServerMessage, TokenUsage, UnixMillis,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -121,7 +121,7 @@ fn event_agent_status_shape() {
             resets_at: None,
         },
         session_id: None,
-        worktree_path: None,
+        workspace: None,
         token_usage: TokenUsage::default(),
     };
     let msg = ServerMessage::Event {
@@ -180,6 +180,10 @@ fn project_includes_repos() {
         id: ProjectId::new("p1"),
         name: "Demo".into(),
         created_at: UnixMillis(1_700_000_000_000),
+        root: "/tmp/demo".into(),
+        description: None,
+        icon: ProjectIcon::Monogram,
+        isolation: IsolationMode::InPlace,
         repos: vec![ProjectRepo {
             id: RepoId::new("r1"),
             name: "main".into(),
@@ -193,6 +197,9 @@ fn project_includes_repos() {
             "id": "p1",
             "name": "Demo",
             "created_at": 1_700_000_000_000_i64,
+            "root": "/tmp/demo",
+            "icon": { "kind": "monogram" },
+            "isolation": "in_place",
             "repos": [{
                 "id": "r1",
                 "name": "main",

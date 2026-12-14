@@ -4,6 +4,7 @@ mod agent;
 mod delivery;
 mod doctor;
 mod event_log;
+mod folder_scan;
 mod launch_prep;
 mod mcp_access;
 mod model_catalog;
@@ -22,6 +23,7 @@ pub use agent::{
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
+pub use folder_scan::{DetectedRepo, FolderScan, FolderScanner};
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use mcp_access::{McpAccess, McpToolset};
 pub use model_catalog::{

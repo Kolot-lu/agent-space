@@ -1,7 +1,12 @@
 //! Project aggregate root.
 
+mod identity;
+
+pub use identity::{IconColor, IsolationMode, ProjectDescription, ProjectIcon};
+
 use crate::{DomainError, ProjectId, ProjectName, Repo};
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 
 /// A project that groups agents, tasks and related configuration.
@@ -10,17 +15,28 @@ pub struct Project {
     id: ProjectId,
     name: ProjectName,
     created_at: OffsetDateTime,
+    root: PathBuf,
+    description: Option<ProjectDescription>,
+    icon: ProjectIcon,
+    isolation: IsolationMode,
     repos: Vec<Repo>,
 }
 
 impl Project {
     /// Creates a project with the given identity and creation time and no repos.
+    ///
+    /// Defaults: empty root (set via [`Self::set_root`]), no description, monogram icon,
+    /// [`IsolationMode::InPlace`].
     #[must_use]
     pub fn new(id: ProjectId, name: ProjectName, created_at: OffsetDateTime) -> Self {
         Self {
             id,
             name,
             created_at,
+            root: PathBuf::new(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+            isolation: IsolationMode::InPlace,
             repos: Vec::new(),
         }
     }
@@ -41,6 +57,60 @@ impl Project {
     #[must_use]
     pub fn created_at(&self) -> OffsetDateTime {
         self.created_at
+    }
+
+    /// Absolute project folder.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Sets the absolute project root folder.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when `root` is not absolute.
+    pub fn set_root(&mut self, root: PathBuf) -> Result<(), DomainError> {
+        if !root.is_absolute() {
+            return Err(DomainError::Invalid {
+                field: "root",
+                reason: "must be an absolute path",
+            });
+        }
+        self.root = root;
+        Ok(())
+    }
+
+    /// Optional short description.
+    #[must_use]
+    pub fn description(&self) -> Option<&ProjectDescription> {
+        self.description.as_ref()
+    }
+
+    /// Replaces or clears the description.
+    pub fn set_description(&mut self, description: Option<ProjectDescription>) {
+        self.description = description;
+    }
+
+    /// Project icon.
+    #[must_use]
+    pub fn icon(&self) -> &ProjectIcon {
+        &self.icon
+    }
+
+    /// Replaces the icon.
+    pub fn set_icon(&mut self, icon: ProjectIcon) {
+        self.icon = icon;
+    }
+
+    /// Isolation mode for agents.
+    #[must_use]
+    pub fn isolation(&self) -> IsolationMode {
+        self.isolation
+    }
+
+    /// Sets the isolation mode.
+    pub fn set_isolation(&mut self, mode: IsolationMode) {
+        self.isolation = mode;
     }
 
     /// Git repositories attached to this project.
@@ -87,7 +157,6 @@ impl Project {
 mod tests {
     use super::*;
     use crate::{RepoId, RepoName};
-    use std::path::PathBuf;
     use uuid::Uuid;
 
     fn project() -> Project {
@@ -150,5 +219,20 @@ mod tests {
         project.set_repos(vec![repo(id, "main")]).unwrap();
         assert_eq!(project.repos().len(), 1);
         assert_eq!(project.repos()[0].name().as_str(), "main");
+    }
+
+    #[test]
+    fn set_root_rejects_relative() {
+        let mut project = project();
+        let err = project.set_root(PathBuf::from("relative")).unwrap_err();
+        assert_eq!(
+            err,
+            DomainError::Invalid {
+                field: "root",
+                reason: "must be an absolute path",
+            }
+        );
+        project.set_root(PathBuf::from("/abs/root")).unwrap();
+        assert_eq!(project.root(), Path::new("/abs/root"));
     }
 }

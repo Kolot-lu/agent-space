@@ -10,13 +10,18 @@ mod settings;
 mod task;
 mod timeline;
 
-pub use agent::{Agent, AgentKind, AgentStatus, ModelChoice, PermissionMode, TokenUsage};
+pub use agent::{
+    Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
+};
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
-pub use project::{Project, ProjectRepo};
+pub use project::{
+    DetectedRepo, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
+    ProjectRepo,
+};
 pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
     ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,

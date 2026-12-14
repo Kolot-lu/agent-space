@@ -1,13 +1,19 @@
 //! Agent aggregate and related enums.
 
 mod status;
+mod workspace;
 
 pub use status::{AgentCommand, AgentStatus};
+pub use workspace::AgentWorkspace;
 
 use crate::{
-    AgentId, AgentName, DomainError, ModelChoice, ProjectId, RoleName, SessionId, TokenUsage,
+    AgentId, AgentName, DomainError, ModelChoice, ProjectId, RepoId, RoleName, SessionId,
+    TokenUsage,
 };
-use serde::{Deserialize, Serialize};
+use serde::de::{self, MapAccess, Visitor};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::fmt;
 use std::path::PathBuf;
 
 /// Whether the agent coordinates work or executes it.
@@ -33,7 +39,7 @@ pub enum PermissionMode {
 }
 
 /// An agent bound to a project, model and lifecycle status.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     id: AgentId,
     project_id: ProjectId,
@@ -44,7 +50,7 @@ pub struct Agent {
     permission_mode: PermissionMode,
     status: AgentStatus,
     session_id: Option<SessionId>,
-    worktree_path: Option<PathBuf>,
+    workspace: Option<AgentWorkspace>,
     token_usage: TokenUsage,
 }
 
@@ -70,7 +76,7 @@ impl Agent {
             permission_mode,
             status: AgentStatus::Created,
             session_id: None,
-            worktree_path: None,
+            workspace: None,
             token_usage: TokenUsage::default(),
         }
     }
@@ -129,10 +135,10 @@ impl Agent {
         self.session_id.as_ref()
     }
 
-    /// Worktree path, if assigned.
+    /// Workspace, if assigned.
     #[must_use]
-    pub fn worktree_path(&self) -> Option<&PathBuf> {
-        self.worktree_path.as_ref()
+    pub fn workspace(&self) -> Option<&AgentWorkspace> {
+        self.workspace.as_ref()
     }
 
     /// Accumulated token usage.
@@ -155,9 +161,9 @@ impl Agent {
         self.session_id = Some(session_id);
     }
 
-    /// Sets the worktree path.
-    pub fn set_worktree(&mut self, path: PathBuf) {
-        self.worktree_path = Some(path);
+    /// Sets the agent workspace.
+    pub fn set_workspace(&mut self, workspace: AgentWorkspace) {
+        self.workspace = Some(workspace);
     }
 
     /// Adds usage with saturating field-wise addition.
@@ -176,10 +182,137 @@ impl Agent {
     }
 }
 
+impl Serialize for Agent {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut state = serializer.serialize_struct("Agent", 11)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("project_id", &self.project_id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("role", &self.role)?;
+        state.serialize_field("kind", &self.kind)?;
+        state.serialize_field("model", &self.model)?;
+        state.serialize_field("permission_mode", &self.permission_mode)?;
+        state.serialize_field("status", &self.status)?;
+        state.serialize_field("session_id", &self.session_id)?;
+        state.serialize_field("workspace", &self.workspace)?;
+        state.serialize_field("token_usage", &self.token_usage)?;
+        state.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Agent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(field_identifier, rename_all = "snake_case")]
+        enum Field {
+            Id,
+            ProjectId,
+            Name,
+            Role,
+            Kind,
+            Model,
+            PermissionMode,
+            Status,
+            SessionId,
+            Workspace,
+            WorktreePath,
+            TokenUsage,
+        }
+
+        struct AgentVisitor;
+
+        impl<'de> Visitor<'de> for AgentVisitor {
+            type Value = Agent;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("struct Agent")
+            }
+
+            fn visit_map<V>(self, mut map: V) -> Result<Agent, V::Error>
+            where
+                V: MapAccess<'de>,
+            {
+                let mut id = None;
+                let mut project_id = None;
+                let mut name = None;
+                let mut role = None;
+                let mut kind = None;
+                let mut model = None;
+                let mut permission_mode = None;
+                let mut status = None;
+                let mut session_id = None;
+                let mut workspace: Option<Option<AgentWorkspace>> = None;
+                let mut worktree_path: Option<Option<PathBuf>> = None;
+                let mut token_usage = None;
+                while let Some(key) = map.next_key()? {
+                    match key {
+                        Field::Id => id = Some(map.next_value()?),
+                        Field::ProjectId => project_id = Some(map.next_value()?),
+                        Field::Name => name = Some(map.next_value()?),
+                        Field::Role => role = Some(map.next_value()?),
+                        Field::Kind => kind = Some(map.next_value()?),
+                        Field::Model => model = Some(map.next_value()?),
+                        Field::PermissionMode => permission_mode = Some(map.next_value()?),
+                        Field::Status => status = Some(map.next_value()?),
+                        Field::SessionId => session_id = Some(map.next_value()?),
+                        Field::Workspace => workspace = Some(map.next_value()?),
+                        Field::WorktreePath => worktree_path = Some(map.next_value()?),
+                        Field::TokenUsage => token_usage = Some(map.next_value()?),
+                    }
+                }
+                let workspace = workspace.flatten().or_else(|| {
+                    worktree_path.flatten().map(|cwd| AgentWorkspace::Worktree {
+                        cwd,
+                        repo: RepoId::from_uuid(uuid::Uuid::nil()),
+                    })
+                });
+                Ok(Agent {
+                    id: id.ok_or_else(|| de::Error::missing_field("id"))?,
+                    project_id: project_id.ok_or_else(|| de::Error::missing_field("project_id"))?,
+                    name: name.ok_or_else(|| de::Error::missing_field("name"))?,
+                    role: role.ok_or_else(|| de::Error::missing_field("role"))?,
+                    kind: kind.ok_or_else(|| de::Error::missing_field("kind"))?,
+                    model: model.ok_or_else(|| de::Error::missing_field("model"))?,
+                    permission_mode: permission_mode
+                        .ok_or_else(|| de::Error::missing_field("permission_mode"))?,
+                    status: status.ok_or_else(|| de::Error::missing_field("status"))?,
+                    session_id: session_id.flatten(),
+                    workspace,
+                    token_usage: token_usage
+                        .ok_or_else(|| de::Error::missing_field("token_usage"))?,
+                })
+            }
+        }
+
+        const FIELDS: &[&str] = &[
+            "id",
+            "project_id",
+            "name",
+            "role",
+            "kind",
+            "model",
+            "permission_mode",
+            "status",
+            "session_id",
+            "workspace",
+            "worktree_path",
+            "token_usage",
+        ];
+        deserializer.deserialize_struct("Agent", FIELDS, AgentVisitor)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{AgentName, ModelId, ProjectId, ProviderId, RoleName};
+    use std::path::Path;
     use uuid::Uuid;
 
     fn sample_agent(mode: PermissionMode) -> Agent {
@@ -214,5 +347,25 @@ mod tests {
         assert_eq!(agent.permission_mode(), PermissionMode::Auto);
         agent.set_permission_mode(PermissionMode::AcceptEdits);
         assert_eq!(agent.permission_mode(), PermissionMode::AcceptEdits);
+    }
+
+    #[test]
+    fn deserializes_legacy_worktree_path() {
+        let mut agent = sample_agent(PermissionMode::Manual);
+        agent.set_workspace(AgentWorkspace::Worktree {
+            cwd: PathBuf::from("/old"),
+            repo: RepoId::from_uuid(Uuid::from_u128(1)),
+        });
+        let mut value = serde_json::to_value(&agent).unwrap();
+        let obj = value.as_object_mut().unwrap();
+        obj.remove("workspace");
+        obj.insert(
+            "worktree_path".into(),
+            serde_json::Value::String("/legacy".into()),
+        );
+        let loaded: Agent = serde_json::from_value(value).unwrap();
+        let workspace = loaded.workspace().unwrap();
+        assert_eq!(workspace.cwd(), Path::new("/legacy"));
+        assert!(matches!(workspace, AgentWorkspace::Worktree { .. }));
     }
 }

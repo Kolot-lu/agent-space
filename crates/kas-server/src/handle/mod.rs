@@ -1,6 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod projects;
 mod provider_setup;
 mod settings;
 
@@ -11,10 +12,9 @@ use kas_app::{
     AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService,
     ModelCatalogService, ProjectService, ProviderSetupService, SettingsService, TaskService,
 };
-use kas_domain::{Agent, AgentId, ProjectName};
+use kas_domain::{Agent, AgentId};
 use kas_protocol::{Command, CommandOutput, Outcome, PermissionMode};
 use std::future::Future;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Cap for [`Command::TailEvents`] / [`Command::ListMessages`] `limit` fields.
@@ -63,7 +63,14 @@ impl Handler {
     pub(crate) async fn handle(&self, command: Command) -> Outcome {
         match command {
             Command::ListProjects => self.list_projects().await,
-            Command::CreateProject { name, path } => self.create_project(name, path).await,
+            Command::CreateProject {
+                name,
+                path,
+                description,
+                icon,
+            } => self.create_project(name, path, description, icon).await,
+            Command::InspectFolder { path } => self.inspect_folder(path).await,
+            Command::RescanProject { id } => self.rescan_project(id).await,
             Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::ListAgents { project } => self.list_agents(project).await,
@@ -145,46 +152,6 @@ impl Handler {
         }
     }
 
-    async fn list_projects(&self) -> Outcome {
-        match self.projects.list().await {
-            Ok(projects) => Outcome::Success {
-                output: CommandOutput::Projects {
-                    projects: projects.iter().map(mapping::project).collect(),
-                },
-            },
-            Err(err) => failure(err),
-        }
-    }
-
-    async fn create_project(&self, name: String, path: String) -> Outcome {
-        let name = match ProjectName::new(name) {
-            Ok(name) => name,
-            Err(err) => {
-                return Outcome::Failure {
-                    error: mapping::api_error(AppError::Domain(err)),
-                };
-            }
-        };
-        match self.projects.create(name, PathBuf::from(path)).await {
-            Ok(project) => Outcome::Success {
-                output: CommandOutput::Project {
-                    project: mapping::project(&project),
-                },
-            },
-            Err(err) => failure(err),
-        }
-    }
-
-    async fn delete_project(&self, project: kas_protocol::ProjectId) -> Outcome {
-        self.with_project_id(project, |id| async move {
-            match self.projects.delete(id).await {
-                Ok(()) => done(),
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
     async fn list_tasks(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
             match self.tasks.list(id).await {
@@ -243,7 +210,11 @@ impl Handler {
     }
 
     /// Parses `project`, ensures it exists, then runs `f`.
-    async fn with_project_id<F, Fut>(&self, project: kas_protocol::ProjectId, f: F) -> Outcome
+    pub(super) async fn with_project_id<F, Fut>(
+        &self,
+        project: kas_protocol::ProjectId,
+        f: F,
+    ) -> Outcome
     where
         F: FnOnce(kas_domain::ProjectId) -> Fut,
         Fut: Future<Output = Outcome>,
@@ -279,7 +250,7 @@ impl Handler {
     }
 }
 
-fn capped_limit(limit: u32) -> usize {
+pub(super) fn capped_limit(limit: u32) -> usize {
     usize::try_from(limit)
         .unwrap_or(MAX_LIST_LIMIT)
         .min(MAX_LIST_LIMIT)
@@ -292,7 +263,7 @@ fn map_agent(result: AppResult<Agent>) -> Outcome {
     }
 }
 
-fn agent_ok(agent: &Agent) -> Outcome {
+pub(super) fn agent_ok(agent: &Agent) -> Outcome {
     Outcome::Success {
         output: CommandOutput::Agent {
             agent: mapping::agent(agent),
@@ -300,13 +271,21 @@ fn agent_ok(agent: &Agent) -> Outcome {
     }
 }
 
-fn done() -> Outcome {
+pub(super) fn done() -> Outcome {
     Outcome::Success {
         output: CommandOutput::Done,
     }
 }
 
-fn failure(err: AppError) -> Outcome {
+pub(super) fn project_saved(project: &kas_domain::Project) -> Outcome {
+    Outcome::Success {
+        output: CommandOutput::Project {
+            project: mapping::project(project),
+        },
+    }
+}
+
+pub(super) fn failure(err: AppError) -> Outcome {
     Outcome::Failure {
         error: mapping::api_error(err),
     }

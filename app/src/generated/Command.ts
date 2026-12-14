@@ -6,6 +6,7 @@ import type { ModelDefaults } from "./ModelDefaults";
 import type { NewAgent } from "./NewAgent";
 import type { PermissionMode } from "./PermissionMode";
 import type { PermissionRequestId } from "./PermissionRequestId";
+import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { SensitiveString } from "./SensitiveString";
 
@@ -22,7 +23,23 @@ name: string,
 /**
  * Filesystem path for the project root.
  */
-path: string, } | { "type": "delete_project", 
+path: string, 
+/**
+ * Optional short description.
+ */
+description?: string, 
+/**
+ * Optional icon; defaults to monogram.
+ */
+icon?: ProjectIconInput, } | { "type": "inspect_folder", 
+/**
+ * Filesystem path to inspect.
+ */
+path: string, } | { "type": "rescan_project", 
+/**
+ * Project to rescan.
+ */
+id: ProjectId, } | { "type": "delete_project", 
 /**
  * Project to delete.
  */
