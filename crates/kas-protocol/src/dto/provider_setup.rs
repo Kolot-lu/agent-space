@@ -13,12 +13,23 @@ pub enum ProviderSetupState {
     Found,
     /// An app-managed install is in progress.
     Installing,
+    /// The provider's login CLI is running and a browser sign-in may be open.
+    SigningIn,
     /// A binary is selected, but there is no login and no API key.
     NeedsSignIn,
     /// A binary is selected and a login or an API key is available.
     Ready,
     /// The selected binary could not be probed, or the last install failed.
     Problem,
+}
+
+/// In-flight browser sign-in. Present only while [`ProviderSetupState::SigningIn`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SignInProgress {
+    /// Login URL extracted from the CLI, when known. Never includes codes or tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub login_url: Option<String>,
 }
 
 /// Stage of an app-managed install.
@@ -134,4 +145,8 @@ pub struct ProviderSetupStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub install: Option<InstallProgress>,
+    /// Sign-in progress. Present only while `state` is `signing_in`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sign_in: Option<SignInProgress>,
 }

@@ -9,6 +9,7 @@ pub mod fetch;
 pub mod git;
 pub mod process;
 pub mod secrets;
+mod url_opener;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -18,3 +19,4 @@ pub use fetch::HttpArtifactFetcher;
 pub use git::GitWorkspace;
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
 pub use secrets::KeyringSecretStore;
+pub use url_opener::SystemUrlOpener;

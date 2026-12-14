@@ -199,4 +199,24 @@ provider: string, } | { "type": "provider_remove",
 /**
  * Provider id.
  */
+provider: string, } | { "type": "provider_sign_in", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_sign_in_reopen", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_sign_in_cancel", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_sign_out", 
+/**
+ * Provider id.
+ */
+provider: string, } | { "type": "provider_sign_out_everywhere", 
+/**
+ * Provider id.
+ */
 provider: string, };

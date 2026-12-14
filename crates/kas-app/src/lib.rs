@@ -21,14 +21,14 @@ pub use ports::{
     BinarySource, CancelFlag, Clock, DoctorReport, EventLog, EventSink, IdGen, InstallPlan,
     InstallPlanner, InstallProgress, InstallStep, LaunchPrep, LaunchSpec, McpAccess, McpEndpoint,
     McpToolset, MessageDeliverer, MessageRepo, ModelOption, NoopDeliverer, NoopLaunchPrep,
-    PermissionPrompt, PermissionRepo, ProcessEnv, ProjectRepo, PromptInput, ProviderAvailability,
-    ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
-    SecretStore, SettingsRepo, SetupProblem, StoredSettings, TaskRepo, ToolHealth, Unpack, Verify,
-    Workspace, validate_version,
+    PermissionPrompt, PermissionRepo, ProcessEnv, ProjectRepo, PromptInput, ProviderAuth,
+    ProviderAvailability, ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState,
+    ProviderSetupStatus, SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart,
+    StoredSettings, TaskRepo, ToolHealth, Unpack, UrlOpener, Verify, Workspace, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
     AgentService, CoordinatorService, DeliveryPolicy, MailboxService, ProjectService,
-    ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService, build_agent_graph,
-    resolve_model,
+    ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService,
+    build_agent_graph, resolve_model,
 };

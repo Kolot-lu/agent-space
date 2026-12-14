@@ -8,6 +8,8 @@ mod port;
 mod probe;
 mod resolve;
 
+pub use auth::CliProviderAuth;
+pub use auth::{allows_sign_in_url, extract_https_url};
 pub use detect::SearchRoots;
 pub use install::{ProviderInstallPlanner, extract_cursor_agent_url, host_platform};
 pub use launch::ProviderLaunchPrep;

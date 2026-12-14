@@ -3,11 +3,11 @@
 use kas_app::{
     AccountLabel as AppAccount, AuthMethod as AppAuth, BinarySource as AppSource,
     InstallProgress as AppProgress, InstallStep as AppStep, ProviderSetupState as AppState,
-    ProviderSetupStatus as AppStatus, SetupProblem as AppProblem,
+    ProviderSetupStatus as AppStatus, SetupProblem as AppProblem, SignInProgress as AppSignIn,
 };
 use kas_protocol::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
-    ProviderSetupState, ProviderSetupStatus, SetupProblem,
+    ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
 };
 
 /// Maps a setup snapshot. Paths become strings. The API key is not part of the snapshot.
@@ -33,6 +33,7 @@ pub(crate) fn provider_setup_status(status: &AppStatus) -> ProviderSetupStatus {
         account: status.account.as_ref().map(account_label),
         problem: status.problem.as_ref().map(setup_problem),
         install: status.install.as_ref().map(install_progress),
+        sign_in: status.sign_in.as_ref().map(sign_in_progress),
     }
 }
 
@@ -46,11 +47,18 @@ pub(crate) fn install_progress(progress: &AppProgress) -> InstallProgress {
     }
 }
 
+fn sign_in_progress(progress: &AppSignIn) -> SignInProgress {
+    SignInProgress {
+        login_url: progress.login_url.clone(),
+    }
+}
+
 fn setup_state(state: AppState) -> ProviderSetupState {
     match state {
         AppState::NotInstalled => ProviderSetupState::NotInstalled,
         AppState::Found => ProviderSetupState::Found,
         AppState::Installing => ProviderSetupState::Installing,
+        AppState::SigningIn => ProviderSetupState::SigningIn,
         AppState::NeedsSignIn => ProviderSetupState::NeedsSignIn,
         AppState::Ready => ProviderSetupState::Ready,
         AppState::Problem => ProviderSetupState::Problem,

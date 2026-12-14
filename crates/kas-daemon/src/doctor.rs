@@ -74,6 +74,7 @@ async fn enrich_from_setup(health: &mut ProviderHealth, setup: &ProviderSetupSer
         ProviderSetupState::NotInstalled
         | ProviderSetupState::Found
         | ProviderSetupState::Installing
+        | ProviderSetupState::SigningIn
         | ProviderSetupState::Problem => None,
     };
 }

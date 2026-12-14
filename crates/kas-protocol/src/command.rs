@@ -249,6 +249,36 @@ pub enum Command {
         /// Provider id.
         provider: String,
     },
+    /// Starts a browser sign-in for `provider`.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSignIn {
+        /// Provider id.
+        provider: String,
+    },
+    /// Re-opens the login URL for an in-flight sign-in.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSignInReopen {
+        /// Provider id.
+        provider: String,
+    },
+    /// Cancels an in-flight sign-in.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSignInCancel {
+        /// Provider id.
+        provider: String,
+    },
+    /// Forgets credentials KAS holds for `provider` (API key). Does not run CLI logout.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSignOut {
+        /// Provider id.
+        provider: String,
+    },
+    /// Runs the provider CLI logout, then re-reads status.
+    /// Returns [`CommandOutput::ProviderStatus`](crate::CommandOutput::ProviderStatus).
+    ProviderSignOutEverywhere {
+        /// Provider id.
+        provider: String,
+    },
 }
 
 /// Parameters for spawning a new agent.

@@ -42,6 +42,6 @@ pub use profiles::{
 };
 pub use registry::ProviderRegistry;
 pub use setup::{
-    ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep, SearchRoots,
-    extract_cursor_agent_url, host_platform,
+    CliProviderAuth, ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep, SearchRoots,
+    allows_sign_in_url, extract_cursor_agent_url, extract_https_url, host_platform,
 };

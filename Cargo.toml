@@ -46,6 +46,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4"
 rand = "0.8"
 rand_chacha = "0.3"
+url = "2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -5,16 +5,17 @@ use crate::doctor::collect_report_with_setup;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ProviderInstallPorts,
-    ProviderSetupService, SecretStore, SettingsRepo, SettingsService, build_agent_graph,
+    AgentService, CoordinatorService, Deps, MailboxService, ProviderAuthPorts,
+    ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo, SettingsService,
+    build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{
-    AcpConnector, ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep,
-    ProviderRegistry, SearchRoots,
+    AcpConnector, CliProviderAuth, ProfileProviderSetup, ProviderInstallPlanner,
+    ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
-use kas_runtime::{GitWorkspace, HttpArtifactFetcher, KeyringSecretStore};
+use kas_runtime::{GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SystemUrlOpener};
 use kas_server::{DoctorRunner, UiHost, UiServer};
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -196,18 +197,24 @@ fn build_provider_setup(
     let planner = Arc::new(ProviderInstallPlanner::new(
         Arc::clone(&fetcher) as Arc<dyn kas_app::ArtifactFetcher>
     ));
-    Ok(Arc::new(ProviderSetupService::new(
-        Arc::clone(&deps.connector),
-        Arc::new(ProfileProviderSetup::new(settings_repo.clone(), roots)),
-        secrets,
-        settings_repo,
-        Arc::clone(&deps.bus),
-        ProviderInstallPorts {
-            planner,
-            fetcher,
-            providers_root,
-        },
-    )))
+    Ok(Arc::new(
+        ProviderSetupService::new(
+            Arc::clone(&deps.connector),
+            Arc::new(ProfileProviderSetup::new(settings_repo.clone(), roots)),
+            secrets,
+            settings_repo,
+            Arc::clone(&deps.bus),
+            ProviderInstallPorts {
+                planner,
+                fetcher,
+                providers_root,
+            },
+        )
+        .with_auth(ProviderAuthPorts::new(
+            Arc::new(CliProviderAuth::new()),
+            Arc::new(SystemUrlOpener::new()),
+        )),
+    ))
 }
 
 fn ui_server(

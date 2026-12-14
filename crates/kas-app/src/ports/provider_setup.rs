@@ -13,12 +13,21 @@ pub enum ProviderSetupState {
     Found,
     /// An app-managed install (download / verify / unpack) is in progress.
     Installing,
+    /// The provider's login CLI is running and a browser sign-in may be open.
+    SigningIn,
     /// A binary is selected, but there is no subscription login and no API key.
     NeedsSignIn,
     /// A binary is selected and a subscription login or an API key is available.
     Ready,
     /// The selected binary could not be probed, or the last install failed.
     Problem,
+}
+
+/// In-flight browser sign-in. Present only while [`ProviderSetupState::SigningIn`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignInProgress {
+    /// Login URL extracted from the CLI, when known. Never includes codes or tokens.
+    pub login_url: Option<String>,
 }
 
 /// Stage of an app-managed install.
@@ -102,6 +111,8 @@ pub struct ProviderSetupStatus {
     pub problem: Option<SetupProblem>,
     /// Install progress. [`Some`] only while [`Self::state`] is [`ProviderSetupState::Installing`].
     pub install: Option<InstallProgress>,
+    /// Sign-in progress. [`Some`] only while [`Self::state`] is [`ProviderSetupState::SigningIn`].
+    pub sign_in: Option<SignInProgress>,
 }
 
 /// Detects provider installs and probes a chosen binary.

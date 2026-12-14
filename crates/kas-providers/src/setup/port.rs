@@ -39,6 +39,7 @@ impl ProfileProviderSetup {
             account: None,
             problem: None,
             install: None,
+            sign_in: None,
         }
     }
 

@@ -5,6 +5,7 @@ mod delivery;
 mod deps;
 mod event_log;
 mod mcp_access;
+mod provider_auth;
 mod provider_install;
 mod provider_setup;
 mod repos;
@@ -19,6 +20,7 @@ pub use delivery::RecordingDeliverer;
 pub use deps::{memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_dir};
 pub use event_log::InMemoryEventLog;
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};
+pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{

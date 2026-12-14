@@ -206,6 +206,7 @@ impl InstallTask {
             account: None,
             problem: None,
             install: None,
+            sign_in: None,
         });
         status.state = ProviderSetupState::Problem;
         let problem = SetupProblem {

@@ -22,6 +22,7 @@ pub(super) fn classify_setup(
         account: None,
         problem: None,
         install: None,
+        sign_in: None,
     };
     let Some(path) = chosen else {
         return unselected(status, observed, has_api_key);

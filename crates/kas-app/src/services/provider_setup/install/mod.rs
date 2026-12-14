@@ -9,12 +9,11 @@ use crate::ports::{InstallProgress, InstallStep, ProviderSetupState, ProviderSet
 use crate::{AppError, AppResult};
 use job::InstallTask;
 use kas_domain::ProviderId;
-use reservation::{BusyKind, BusyReservation};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) use paths::is_under_providers_root;
-pub(crate) use reservation::ActiveInstall;
+pub(crate) use reservation::{ActiveInstall, BusyKind, BusyReservation};
 
 impl ProviderSetupService {
     /// Starts an app-managed install for `provider` and returns the Installing snapshot.
@@ -202,6 +201,7 @@ fn placeholder_status(provider: &ProviderId) -> ProviderSetupStatus {
         account: None,
         problem: None,
         install: None,
+        sign_in: None,
     }
 }
 
@@ -220,5 +220,6 @@ fn installing_status(provider: &ProviderId, previous: &ProviderSetupStatus) -> P
             done_bytes: 0,
             total_bytes: None,
         }),
+        sign_in: None,
     }
 }

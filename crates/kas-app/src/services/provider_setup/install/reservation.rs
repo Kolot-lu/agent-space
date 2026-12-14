@@ -1,4 +1,4 @@
-//! Atomic busy-slot reservation for install / update / remove.
+//! Atomic busy-slot reservation for install / update / remove / sign-in.
 
 use crate::ports::{CancelFlag, InstallProgress, ProviderSetupStatus};
 use crate::{AppError, AppResult};
@@ -9,28 +9,32 @@ use std::time::Instant;
 
 /// Why a provider currently holds the busy slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum BusyKind {
+pub(crate) enum BusyKind {
     /// Install or update (planning or running).
     Install,
     /// `remove` in progress.
     Remove,
+    /// Browser sign-in in progress.
+    SignIn,
 }
 
-/// In-flight install / remove tracked per provider.
+/// In-flight install / remove / sign-in tracked per provider.
 pub(crate) struct ActiveInstall {
-    pub(super) kind: BusyKind,
-    pub(super) cancel: CancelFlag,
-    pub(super) progress: Option<InstallProgress>,
-    pub(super) previous: ProviderSetupStatus,
-    pub(super) last_progress_emit: Option<Instant>,
+    pub(crate) kind: BusyKind,
+    pub(crate) cancel: CancelFlag,
+    pub(crate) progress: Option<InstallProgress>,
+    pub(crate) login_url: Option<String>,
+    pub(crate) previous: ProviderSetupStatus,
+    pub(crate) last_progress_emit: Option<Instant>,
 }
 
 impl ActiveInstall {
-    pub(super) fn new(kind: BusyKind, cancel: CancelFlag, previous: ProviderSetupStatus) -> Self {
+    pub(crate) fn new(kind: BusyKind, cancel: CancelFlag, previous: ProviderSetupStatus) -> Self {
         Self {
             kind,
             cancel,
             progress: None,
+            login_url: None,
             previous,
             last_progress_emit: None,
         }
@@ -38,14 +42,14 @@ impl ActiveInstall {
 }
 
 /// Removes the reserved busy slot on drop unless [`Self::disarm`] was called.
-pub(super) struct BusyReservation {
+pub(crate) struct BusyReservation {
     installs: Arc<Mutex<HashMap<String, ActiveInstall>>>,
     provider: String,
     armed: bool,
 }
 
 impl BusyReservation {
-    pub(super) fn try_begin(
+    pub(crate) fn try_begin(
         installs: &Arc<Mutex<HashMap<String, ActiveInstall>>>,
         provider: &ProviderId,
         kind: BusyKind,
@@ -56,16 +60,12 @@ impl BusyReservation {
             let mut map = installs
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if map.contains_key(provider.as_str()) {
-                let message = match kind {
-                    BusyKind::Install => {
-                        format!("provider `{provider}` is already installing")
-                    }
-                    BusyKind::Remove => {
-                        format!("provider `{provider}` is installing; cancel first")
-                    }
-                };
-                return Err(AppError::Validation(message));
+            if let Some(existing) = map.get(provider.as_str()) {
+                return Err(AppError::Validation(busy_message(
+                    provider,
+                    existing.kind,
+                    kind,
+                )));
             }
             map.insert(
                 provider.as_str().to_owned(),
@@ -83,7 +83,7 @@ impl BusyReservation {
     }
 
     /// Keeps the slot for the background job (or until `remove` finishes explicitly).
-    pub(super) fn disarm(mut self) {
+    pub(crate) fn disarm(mut self) {
         self.armed = false;
     }
 }
@@ -97,5 +97,20 @@ impl Drop for BusyReservation {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&self.provider);
+    }
+}
+
+fn busy_message(provider: &ProviderId, existing: BusyKind, requested: BusyKind) -> String {
+    match existing {
+        BusyKind::Install => format!("provider `{provider}` is already installing"),
+        BusyKind::SignIn if requested == BusyKind::SignIn => {
+            format!("provider `{provider}` is already signing in")
+        }
+        BusyKind::SignIn => {
+            format!("provider `{provider}` is signing in; cancel first")
+        }
+        BusyKind::Remove => {
+            format!("provider `{provider}` is removing; try again shortly")
+        }
     }
 }

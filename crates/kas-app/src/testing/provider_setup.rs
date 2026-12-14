@@ -67,6 +67,7 @@ impl ScriptedProviderSetup {
             account: script.account.clone(),
             problem: script.problem.clone(),
             install: None,
+            sign_in: None,
         }
     }
 }

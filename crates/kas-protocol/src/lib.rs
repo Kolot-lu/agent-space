@@ -21,8 +21,8 @@ pub use dto::{
     PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
     ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo,
     ProviderSetupState, ProviderSetupStatus, Recipient, ResumeStatus, RoleModel, Sender,
-    SetupProblem, StopReason, Task, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck,
-    ToolKind,
+    SetupProblem, SignInProgress, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
+    ToolCallStatus, ToolCheck, ToolKind,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

@@ -3,4 +3,4 @@
 /**
  * Card state for a provider setup snapshot.
  */
-export type ProviderSetupState = "not_installed" | "found" | "installing" | "needs_sign_in" | "ready" | "problem";
+export type ProviderSetupState = "not_installed" | "found" | "installing" | "signing_in" | "needs_sign_in" | "ready" | "problem";

@@ -5,6 +5,7 @@ import type { InstallProgress } from "./InstallProgress";
 import type { ProviderBinary } from "./ProviderBinary";
 import type { ProviderSetupState } from "./ProviderSetupState";
 import type { SetupProblem } from "./SetupProblem";
+import type { SignInProgress } from "./SignInProgress";
 
 /**
  * Setup snapshot for one provider.
@@ -45,4 +46,8 @@ problem?: SetupProblem,
 /**
  * Install progress. Present only while `state` is `installing`.
  */
-install?: InstallProgress, };
+install?: InstallProgress, 
+/**
+ * Sign-in progress. Present only while `state` is `signing_in`.
+ */
+sign_in?: SignInProgress, };

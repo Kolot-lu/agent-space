@@ -54,6 +54,7 @@ export * from "./Sender";
 export * from "./SensitiveString";
 export * from "./ServerMessage";
 export * from "./SetupProblem";
+export * from "./SignInProgress";
 export * from "./StopReason";
 export * from "./Task";
 export * from "./TaskId";

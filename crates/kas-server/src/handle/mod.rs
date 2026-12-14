@@ -128,6 +128,17 @@ impl Handler {
             }
             Command::ProviderUpdate { provider } => self.provider_update(provider).await,
             Command::ProviderRemove { provider } => self.provider_remove(provider).await,
+            Command::ProviderSignIn { provider } => self.provider_sign_in(provider).await,
+            Command::ProviderSignInReopen { provider } => {
+                self.provider_sign_in_reopen(provider).await
+            }
+            Command::ProviderSignInCancel { provider } => {
+                self.provider_sign_in_cancel(provider).await
+            }
+            Command::ProviderSignOut { provider } => self.provider_sign_out(provider).await,
+            Command::ProviderSignOutEverywhere { provider } => {
+                self.provider_sign_out_everywhere(provider).await
+            }
         }
     }
 

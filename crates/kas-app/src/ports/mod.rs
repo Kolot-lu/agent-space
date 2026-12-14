@@ -6,6 +6,7 @@ mod doctor;
 mod event_log;
 mod launch_prep;
 mod mcp_access;
+mod provider_auth;
 mod provider_install;
 mod provider_setup;
 mod repos;
@@ -22,13 +23,14 @@ pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use mcp_access::{McpAccess, McpToolset};
+pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
 pub use provider_install::{
     Artifact, ArtifactFetcher, CancelFlag, InstallPlan, InstallPlanner, Unpack, Verify,
     validate_version,
 };
 pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderSetup,
-    ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem,
+    ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
 };
 pub use repos::{AgentRepo, MessageRepo, PermissionRepo, ProjectRepo, TaskRepo};
 pub use settings_repo::{SettingsRepo, StoredSettings};
