@@ -6,12 +6,15 @@ import { FakeWebSocket } from "../src/api/fake-socket";
 import type { ClientMessage, CommandOutput, ModelSettings, Project, ServerMessage } from "../src/generated";
 import { ModelsSettingsScreen, ProjectAgentsSettings } from "../src/features/settings";
 import {
+  SAMPLE_CATALOG_PROVIDERS,
   SAMPLE_MODELS,
-  SAMPLE_PROVIDERS,
   sampleModelSettings,
 } from "../src/features/settings/sample-models";
-import { SAMPLE_CURSOR_NOT_READY_REPORT } from "../src/features/doctor";
 import { Button } from "../src/ui";
+
+function providerIsReady(provider: string): boolean {
+  return provider === "claude";
+}
 
 const PROJECT: Project = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -70,11 +73,7 @@ function Harness() {
     const { id, command } = message;
     lastCommand.set(JSON.stringify(command));
     if (command.type === "list_providers") {
-      replyOk(id, { type: "providers", providers: [...SAMPLE_PROVIDERS] });
-      return;
-    }
-    if (command.type === "doctor") {
-      replyOk(id, { type: "doctor", report: SAMPLE_CURSOR_NOT_READY_REPORT });
+      replyOk(id, { type: "providers", providers: [...SAMPLE_CATALOG_PROVIDERS] });
       return;
     }
     if (command.type === "list_models") {
@@ -182,12 +181,16 @@ function Harness() {
       </View>
       <If when={ready() && page() === "global"}>
         <View class="flex-1 min-h-0">
-          <ModelsSettingsScreen client={client} />
+          <ModelsSettingsScreen client={client} isReady={providerIsReady} />
         </View>
       </If>
       <If when={ready() && page() === "project"}>
         <View class="flex-1 min-h-0">
-          <ProjectAgentsSettings client={client} project={PROJECT} />
+          <ProjectAgentsSettings
+            client={client}
+            project={PROJECT}
+            isReady={providerIsReady}
+          />
         </View>
       </If>
     </View>

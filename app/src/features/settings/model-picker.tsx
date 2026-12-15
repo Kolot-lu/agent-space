@@ -1,7 +1,12 @@
 import { Text, View, effect } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo } from "../../generated";
 import { ProviderSelect, SegmentedControl, SelectField } from "../../ui";
-import { choicesEqual, copyChoice, normalizeChoice } from "./model-catalog";
+import {
+  choicesEqual,
+  copyChoice,
+  modelOptionLabels,
+  normalizeChoice,
+} from "./model-catalog";
 
 export type ModelPickerProps = {
   readonly value: ModelChoice;
@@ -36,10 +41,16 @@ export function ModelPicker(props: ModelPickerProps) {
   });
 
   function modelOptions() {
-    return (props.models ?? []).map((model) => ({
-      value: model.id,
-      label: modelLabel(model.id),
-    }));
+    const models = props.models ?? [];
+    const labels = modelOptionLabels(models);
+    return models.map((model) => {
+      const label = labels.get(model.id) ?? { title: model.id };
+      return {
+        value: model.id,
+        label: label.title,
+        detail: label.detail,
+      };
+    });
   }
 
   function currentEfforts(): readonly string[] {
@@ -129,13 +140,6 @@ export function ModelPicker(props: ModelPickerProps) {
       </If>
     </View>
   );
-}
-
-function modelLabel(modelId: string): string {
-  if (modelId === "default") {
-    return "Default";
-  }
-  return modelId;
 }
 
 function effortLabel(effort: string): string {

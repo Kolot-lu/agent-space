@@ -19,7 +19,6 @@ import type {
   CommandOutput,
   ServerMessage,
 } from "../src/generated";
-import { SAMPLE_CURSOR_NOT_READY_REPORT } from "../src/features/doctor";
 import { Button } from "../src/ui";
 
 const NEW_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
@@ -89,10 +88,6 @@ function Harness() {
     }
     if (command.type === "list_providers") {
       replyOk(id, { type: "providers", providers: [...SAMPLE_PROVIDERS] });
-      return;
-    }
-    if (command.type === "doctor") {
-      replyOk(id, { type: "doctor", report: SAMPLE_CURSOR_NOT_READY_REPORT });
       return;
     }
     if (command.type === "list_models") {

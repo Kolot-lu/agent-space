@@ -51,6 +51,7 @@ export type WorkspacePanesProps = {
   readonly onSelectAgentById: (id: AgentId) => void;
   readonly providers?: readonly ProviderInfo[];
   readonly onSetupProvider?: () => void;
+  readonly isReady?: (provider: string) => boolean;
 };
 
 /**
@@ -123,6 +124,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           project={props.project}
           onSetupProvider={props.onSetupProvider}
+          isReady={props.isReady}
         />
       </If>
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>

@@ -130,3 +130,10 @@ export function providersAllowContinue(
 export function readyProviderCount(statuses: readonly ProviderSetupStatus[]): number {
   return statuses.filter((status) => status.state === "ready").length;
 }
+
+/** True when setup reports `ready` (Models / New agent “Not set up” chip). */
+export function setupProviderIsReady(
+  status: ProviderSetupStatus | null | undefined,
+): boolean {
+  return status?.state === "ready";
+}

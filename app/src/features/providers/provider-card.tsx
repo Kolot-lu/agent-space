@@ -33,10 +33,14 @@ export function ProviderCard(props: ProviderCardProps) {
     <Panel
       testID={testID}
       elevated
-      class={["p-3.5 gap-3", soon ? "opacity-70" : "", border].join(" ")}
+      class={[
+        "p-3.5 gap-3",
+        soon ? "opacity-70 h-full justify-start" : "",
+        border,
+      ].join(" ")}
       style={soon ? undefined : { minHeight: 300 }}
     >
-      <View class="gap-1.5">
+      <View class="gap-1.5 items-start">
         <View class="flex-row items-start gap-2.5">
           <ProviderLogo
             provider={id}

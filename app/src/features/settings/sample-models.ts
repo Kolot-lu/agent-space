@@ -43,6 +43,17 @@ export const SAMPLE_MODELS: Readonly<Record<string, readonly ModelOption[]>> = {
   ],
   cursor: [
     { id: "gpt-5", reasoning_efforts: [] },
+    { id: "default[]", display_name: "Auto", reasoning_efforts: [] },
+    {
+      id: "grok-4.7[context=256k,reasoning_effort=high,fast=true]",
+      display_name: "Grok 4.7",
+      reasoning_efforts: ["high"],
+    },
+    {
+      id: "grok-4.7[context=256k,reasoning_effort=high,fast=false]",
+      display_name: "Grok 4.7",
+      reasoning_efforts: ["high"],
+    },
     { id: "composer", reasoning_efforts: ["low", "high"] },
   ],
   codex: [{ id: "gpt-5-codex", reasoning_efforts: ["medium", "high"] }],

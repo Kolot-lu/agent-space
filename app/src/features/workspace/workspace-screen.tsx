@@ -37,6 +37,8 @@ export type WorkspaceScreenProps = {
   readonly onBack?: () => void;
   readonly onProviders?: () => void;
   readonly onSettings?: () => void;
+  /** From the provider setup store for Models / New agent chips. */
+  readonly isReady?: (provider: string) => boolean;
 };
 
 /**
@@ -224,6 +226,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectAgentById={selectAgentById}
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}
+        isReady={props.isReady}
       />
       <QuickSwitcher
         open={switcherOpen()}
@@ -243,6 +246,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onOpenChange={(open) => newAgentOpen.set(open)}
         onCreated={onAgentCreated}
         onSetupProvider={props.onProviders}
+        isReady={props.isReady}
       />
     </View>
   );

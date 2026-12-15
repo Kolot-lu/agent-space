@@ -1,15 +1,24 @@
-import { Text, View, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { Button as NshButton, Popover } from "nsh/base";
 import { visibleProviders } from "../dev-mode";
 import type { ProviderInfo } from "../generated";
-import { Icon } from "./icons";
 import {
-  ProviderLogo,
+  PROVIDER_SELECT_MAX_HEIGHT,
+  ProviderSelectPopupList,
+  ProviderSelectTrigger,
+  estimateProviderListHeight,
+} from "./provider-select-popup";
+import {
   availableProviders,
   displayNameOf,
   isPlannedProvider,
   plannedProviders,
 } from "./provider-logo";
+
+export {
+  PROVIDER_SELECT_MAX_HEIGHT,
+  estimateProviderListHeight,
+} from "./provider-select-popup";
 
 export type ProviderSelectProps = {
   readonly value: string;
@@ -22,15 +31,19 @@ export type ProviderSelectProps = {
   readonly disabled?: boolean;
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
+  /** Initial scroll offset of the open list (screenshots / tests). */
+  readonly listOffsetY?: number;
   readonly testID?: string;
 };
 
 /**
  * Custom provider picker: logo + display name, Available then Coming soon.
+ * List grows up to {@link PROVIDER_SELECT_MAX_HEIGHT} and scrolls inside.
  */
 export function ProviderSelect(props: ProviderSelectProps) {
   const localOpen = signal(false);
   const highlight = signal(0);
+  const roomCap = signal(PROVIDER_SELECT_MAX_HEIGHT);
   const isOpen = () => props.open ?? localOpen();
   const setOpen = (next: boolean): void => {
     if (props.open === undefined) {
@@ -44,246 +57,234 @@ export function ProviderSelect(props: ProviderSelectProps) {
   const planned = () => plannedProviders(catalog());
   const name = () => displayNameOf(props.value, catalog());
   const plannedValue = () => isPlannedProvider(props.value, props.providers);
-  const notSetUp = () => {
-    if (plannedValue()) {
-      return false;
-    }
-    if (props.isReady == null) {
-      return false;
-    }
-    return !props.isReady(props.value);
-  };
-
-  function pick(id: string): void {
-    props.onChange(id);
-    setOpen(false);
-  }
-
-  function onPopupKey(key: string): void {
-    const ids = available().map((provider) => provider.id);
-    if (ids.length === 0) {
-      return;
-    }
-    let index = highlight();
-    if (key === "ArrowDown") {
-      index = Math.min(ids.length - 1, index + 1);
-    } else if (key === "ArrowUp") {
-      index = Math.max(0, index - 1);
-    } else if (key === "Home") {
-      index = 0;
-    } else if (key === "End") {
-      index = ids.length - 1;
-    } else if (key === "Enter") {
-      const id = ids[index];
-      if (id != null) {
-        pick(id);
-      }
-      return;
-    } else {
-      return;
-    }
-    highlight.set(index);
-  }
-
+  const notSetUp = () => isNotSetUp(props, plannedValue());
   return (
     <View class="flex-1 min-w-0 gap-1">
       <Text class="text-[12px] leading-[16px] text-muted-foreground">{props.label}</Text>
       <View class="flex-row items-center gap-2">
         <View class="flex-1 min-w-0">
-          <Popover
-            open={isOpen()}
-            onOpenChange={(event) => {
-              if (props.disabled === true) {
-                return;
-              }
-              setOpen(event.open);
-            }}
-            placement="bottom"
-            align="start"
-            offset={4}
-            popupClass="min-w-[260px] max-h-[360px] rounded-(--radius) border border-border bg-popover p-1 shadow-sm transition-opacity duration-150 ease-out"
-            popupStartingClass="opacity-0"
-            popupEndingClass="opacity-0"
-            trigger={
-              <Trigger
-                testID={testID()}
-                label={props.label}
-                name={name()}
-                provider={props.value}
-                planned={plannedValue()}
-                notSetUp={notSetUp()}
-                disabled={props.disabled === true}
-                expanded={isOpen()}
-              />
-            }
-          >
-            <If when={isOpen()}>
-              <PopupList
-                testID={testID()}
-                label={props.label}
-                value={props.value}
-                available={available()}
-                planned={planned()}
-                highlight={highlight()}
-                isReady={props.isReady}
-                onHighlight={(index) => highlight.set(index)}
-                onPick={pick}
-                onKey={onPopupKey}
-              />
-            </If>
-          </Popover>
+          <ProviderSelectPopover
+            props={props}
+            testID={testID()}
+            isOpen={isOpen()}
+            setOpen={setOpen}
+            roomCap={roomCap}
+            highlight={highlight}
+            available={available()}
+            planned={planned()}
+            name={name()}
+            plannedValue={plannedValue()}
+            notSetUp={notSetUp()}
+          />
         </View>
         <If when={notSetUp()}>
-          <NshButton
-            testID={`${testID()}-setup`}
-            accessibilityLabel={`Set up ${name()}`}
-            class="h-(--control-h-sm) px-1 rounded-(--radius-sm) hover:bg-surface-2"
-            onPress={() => props.onSetup?.(props.value)}
-          >
-            <Text class="text-[13px] text-accent">Set up</Text>
-          </NshButton>
+          <SetupLink
+            testID={testID()}
+            name={name()}
+            provider={props.value}
+            onSetup={props.onSetup}
+          />
         </If>
       </View>
     </View>
   );
 }
 
-function Trigger(props: {
+function isNotSetUp(props: ProviderSelectProps, planned: boolean): boolean {
+  if (planned || props.isReady == null) {
+    return false;
+  }
+  return !props.isReady(props.value);
+}
+
+function SetupLink(props: {
   readonly testID: string;
-  readonly label: string;
   readonly name: string;
   readonly provider: string;
-  readonly planned: boolean;
-  readonly notSetUp: boolean;
-  readonly disabled: boolean;
-  readonly expanded: boolean;
+  readonly onSetup?: (provider: string) => void;
 }) {
-  const hint = props.notSetUp ? ", not set up" : props.planned ? ", coming soon" : "";
   return (
-    <View
-      testID={props.testID}
-      accessibilityLabel={`${props.label}: ${props.name}${hint}`}
-      class={[
-        "h-(--control-h) w-full flex-row items-center gap-2 px-2.5 rounded-(--radius) border border-input bg-card",
-        props.disabled ? "opacity-50" : "hover:bg-surface-2",
-        props.planned ? "opacity-80" : "",
-      ].join(" ")}
+    <NshButton
+      testID={`${props.testID}-setup`}
+      accessibilityLabel={`Set up ${props.name}`}
+      class="h-(--control-h-sm) px-1 rounded-(--radius-sm) hover:bg-surface-2"
+      onPress={() => props.onSetup?.(props.provider)}
     >
-      <ProviderLogo provider={props.provider} size={16} displayName={props.name} />
-      <Text class="flex-1 min-w-0 text-[13px] text-foreground truncate">{props.name}</Text>
-      <If when={props.notSetUp}>
-        <NotSetUpChip testID={`${props.testID}-not-set-up`} />
-      </If>
-      <If when={props.planned}>
-        <SoonChip />
-      </If>
-      <Icon name="chev-down" size={12} color="fg-3" decorative />
-    </View>
+      <Text class="text-[13px] text-accent">Set up</Text>
+    </NshButton>
   );
 }
 
-function PopupList(props: {
+type CapSignal = { (): number; set: (value: number) => void };
+type HighlightSignal = { (): number; set: (value: number) => void };
+
+type ProviderSelectPopoverProps = {
+  readonly props: ProviderSelectProps;
   readonly testID: string;
-  readonly label: string;
-  readonly value: string;
+  readonly isOpen: boolean;
+  readonly setOpen: (open: boolean) => void;
+  readonly roomCap: CapSignal;
+  readonly highlight: HighlightSignal;
   readonly available: readonly ProviderInfo[];
   readonly planned: readonly ProviderInfo[];
-  readonly highlight: number;
-  readonly isReady?: (provider: string) => boolean;
-  readonly onHighlight: (index: number) => void;
-  readonly onPick: (id: string) => void;
-  readonly onKey: (key: string) => void;
-}) {
+  readonly name: string;
+  readonly plannedValue: boolean;
+  readonly notSetUp: boolean;
+};
+
+function ProviderSelectPopover(props: ProviderSelectPopoverProps) {
+  const outer = props.props;
+  const pick = (id: string): void => {
+    outer.onChange(id);
+    props.setOpen(false);
+  };
   return (
-    <View
-      focusable
-      captureKeys={["ArrowDown", "ArrowUp", "Enter", "Home", "End"]}
-      accessibilityLabel={props.label}
-      class="gap-0.5"
-      onKeyDown={(event) => props.onKey(event.key)}
+    <Popover
+      open={props.isOpen}
+      onOpenChange={(event) => {
+        if (outer.disabled !== true) {
+          props.setOpen(event.open);
+        }
+      }}
+      onPosition={({ available: room }) => applyRoomCap(props.roomCap, room.height)}
+      placement="bottom"
+      align="start"
+      offset={4}
+      margin={8}
+      popupClass="min-w-[260px] rounded-(--radius) border border-border bg-popover p-1 shadow-sm transition-opacity duration-150 ease-out"
+      popupStyle={{ maxHeight: PROVIDER_SELECT_MAX_HEIGHT }}
+      popupStartingClass="opacity-0"
+      popupEndingClass="opacity-0"
+      trigger={popoverTrigger(props, outer)}
     >
-      <Text class="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-        Available
-      </Text>
-      <Each of={props.available}>
-        {(provider, index) => {
-          const row = provider();
-          const selected = row.id === props.value;
-          const ready = props.isReady == null ? true : props.isReady(row.id);
-          return (
-            <NshButton
-              testID={`${props.testID}-option-${row.id}`}
-              selected={selected}
-              accessibilityLabel={row.display_name}
-              class={[
-                "h-[30px] w-full flex-row items-center gap-2 px-2 rounded-(--radius-sm)",
-                selected ? "bg-accent-soft" : "",
-                index() === props.highlight ? "bg-surface-2" : "",
-                "hover:bg-surface-2",
-              ].join(" ")}
-              onPress={() => props.onPick(row.id)}
-              onMouseEnter={() => props.onHighlight(index())}
-            >
-              <ProviderLogo provider={row.id} size={16} displayName={row.display_name} />
-              <Text class="flex-1 min-w-0 text-[13px] text-popover-foreground truncate">
-                {row.display_name}
-              </Text>
-              <Text class={`text-[12px] ${ready ? "text-fg-3" : "text-s-wait"}`}>
-                {ready ? "Ready" : "Not set up"}
-              </Text>
-              <If when={selected}>
-                <Icon name="check-circle" size={12} color="accent" decorative />
-              </If>
-            </NshButton>
-          );
-        }}
-      </Each>
-      <If when={props.planned.length > 0}>
-        <View class="h-px bg-border mx-1.5 my-1" />
-        <Text
-          testID={`${props.testID}-coming-soon`}
-          class="px-2 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3"
-        >
-          Coming soon
-        </Text>
-        <Each of={props.planned}>
-          {(provider) => {
-            const row = provider();
-            return (
-              <NshButton
-                testID={`${props.testID}-option-${row.id}`}
-                accessibilityLabel={`${row.display_name}, coming soon`}
-                class="h-[28px] w-full flex-row items-center gap-2 px-2 opacity-75"
-                onPress={() => undefined}
-              >
-                <ProviderLogo provider={row.id} size={16} displayName={row.display_name} />
-                <Text class="flex-1 min-w-0 text-[13px] text-fg-3 truncate">{row.display_name}</Text>
-                <SoonChip />
-              </NshButton>
-            );
-          }}
-        </Each>
+      <If when={props.isOpen}>
+        <OpenProviderList
+          testID={props.testID}
+          outer={outer}
+          available={props.available}
+          planned={props.planned}
+          roomCap={props.roomCap()}
+          highlight={props.highlight}
+          onPick={pick}
+        />
       </If>
-    </View>
+    </Popover>
   );
 }
 
-function NotSetUpChip(props: { readonly testID?: string }) {
+function popoverTrigger(
+  props: ProviderSelectPopoverProps,
+  outer: ProviderSelectProps,
+) {
   return (
-    <View
+    <ProviderSelectTrigger
       testID={props.testID}
-      class="h-[18px] flex-row items-center gap-1 px-1.5 rounded-[5px] bg-s-wait-bg"
-    >
-      <Icon name="hourglass" size={12} color="s-wait" decorative />
-      <Text class="text-[10.5px] text-s-wait">Not set up</Text>
-    </View>
+      label={outer.label}
+      name={props.name}
+      provider={outer.value}
+      planned={props.plannedValue}
+      notSetUp={props.notSetUp}
+      disabled={outer.disabled === true}
+      expanded={props.isOpen}
+    />
   );
 }
 
-function SoonChip() {
-  return (
-    <View class="h-[17px] px-1.5 rounded-[5px] border-[0.5px] border-border bg-surface-2">
-      <Text class="text-[10.5px] leading-[16px] text-fg-2">Coming soon</Text>
-    </View>
+function OpenProviderList(props: {
+  readonly testID: string;
+  readonly outer: ProviderSelectProps;
+  readonly available: readonly ProviderInfo[];
+  readonly planned: readonly ProviderInfo[];
+  readonly roomCap: number;
+  readonly highlight: HighlightSignal;
+  readonly onPick: (id: string) => void;
+}) {
+  const listOffset =
+    props.outer.listOffsetY != null && props.outer.listOffsetY > 0
+      ? { y: props.outer.listOffsetY }
+      : undefined;
+  const listHeight = Math.min(
+    estimateProviderListHeight(props.available.length, props.planned.length),
+    props.roomCap,
   );
+  return (
+    <Scroll
+      testID={`${props.testID}-list-scroll`}
+      style={{ height: listHeight }}
+      class="w-full"
+      contentOffset={listOffset}
+    >
+      <ProviderSelectPopupList
+        testID={props.testID}
+        label={props.outer.label}
+        value={props.outer.value}
+        available={props.available}
+        planned={props.planned}
+        highlight={props.highlight()}
+        isReady={props.outer.isReady}
+        onHighlight={(index) => props.highlight.set(index)}
+        onPick={props.onPick}
+        onKey={(key) =>
+          handlePopupKey(key, props.available, props.highlight, props.onPick)
+        }
+      />
+    </Scroll>
+  );
+}
+
+function applyRoomCap(roomCap: CapSignal, roomHeight: number): void {
+  const next = Math.min(
+    PROVIDER_SELECT_MAX_HEIGHT,
+    Math.max(80, Math.floor(roomHeight) - 8),
+  );
+  if (next !== roomCap()) {
+    roomCap.set(next);
+  }
+}
+
+function handlePopupKey(
+  key: string,
+  available: readonly ProviderInfo[],
+  highlight: HighlightSignal,
+  pick: (id: string) => void,
+): void {
+  const ids = available.map((provider) => provider.id);
+  if (ids.length === 0) {
+    return;
+  }
+  const next = nextHighlightIndex(key, highlight(), ids.length);
+  if (next == null) {
+    return;
+  }
+  if (typeof next === "string") {
+    const id = ids[highlight()];
+    if (id != null) {
+      pick(id);
+    }
+    return;
+  }
+  highlight.set(next);
+}
+
+function nextHighlightIndex(
+  key: string,
+  current: number,
+  length: number,
+): number | "enter" | null {
+  if (key === "ArrowDown") {
+    return Math.min(length - 1, current + 1);
+  }
+  if (key === "ArrowUp") {
+    return Math.max(0, current - 1);
+  }
+  if (key === "Home") {
+    return 0;
+  }
+  if (key === "End") {
+    return length - 1;
+  }
+  if (key === "Enter") {
+    return "enter";
+  }
+  return null;
 }

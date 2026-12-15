@@ -34,25 +34,44 @@ const GRID = 24;
 
 /**
  * Neutral tile with a brand mark, or a monogram when none is vendored.
+ * Reads `provider` inside JSX so the mark follows the selected value.
  */
 export function ProviderLogo(props: ProviderLogoProps) {
-  const mark = logoMark(props.provider);
-  const radius = TILE_RADIUS[props.size];
-  const label = props.displayName;
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={label}
+      accessibilityLabel={props.displayName}
       role="image"
       class="items-center justify-center flex-none border-[0.5px] border-border bg-surface-3"
       style={{
         width: props.size,
         height: props.size,
-        borderRadius: radius,
+        borderRadius: TILE_RADIUS[props.size],
       }}
     >
+      <Each of={[props.provider]}>
+        {(provider) => (
+          <LogoGlyph
+            provider={provider()}
+            size={props.size}
+            displayName={props.displayName}
+          />
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function LogoGlyph(props: {
+  readonly provider: string;
+  readonly size: ProviderLogoSize;
+  readonly displayName: string;
+}) {
+  const mark = logoMark(props.provider);
+  return (
+    <View class="items-center justify-center">
       <If when={mark == null}>
-        <Monogram size={props.size} letter={monogramLetter(label)} />
+        <Monogram size={props.size} letter={monogramLetter(props.displayName)} />
       </If>
       <If when={mark != null}>
         <BrandGlyph

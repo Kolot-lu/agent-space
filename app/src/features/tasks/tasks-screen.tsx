@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import type { Agent, AgentId, Task } from "../../generated";
-import { EmptyState } from "../../ui";
+import { EmptyState, LoadingIndicator } from "../../ui";
 import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
 import { TaskCard } from "./task-card";
 
@@ -31,11 +31,9 @@ export function TasksScreen(props: TasksScreenProps) {
       </View>
 
       <If when={props.tasks == null && props.loading === true}>
-        <EmptyState
-          testID="tasks-loading"
-          title="Loading tasks"
-          description="Asking the daemon for this project's plan."
-        />
+        <View testID="tasks-loading" class="px-5 py-8">
+          <LoadingIndicator label="Loading tasks" />
+        </View>
       </If>
 
       <If when={empty}>

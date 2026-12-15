@@ -1,18 +1,17 @@
-import { Text, effect, signal } from "nsh";
+import { effect, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import { setGlobalModels } from "../../api/settings";
 import type { ModelChoice, ModelSettings } from "../../generated";
-import { Button, EmptyState } from "../../ui";
-import {
-  coordinatorProviders,
-  createModelCatalog,
-} from "./model-catalog";
+import { Button, EmptyState, LoadingIndicator } from "../../ui";
+import { createModelCatalog } from "./model-catalog";
 import { ModelDefaultsCard } from "./model-defaults-card";
 import { SettingsPage, finishWhenMounted } from "./settings-page";
 
 export type ModelsSettingsScreenProps = {
   readonly client: DaemonClient;
   readonly onSetupProvider?: () => void;
+  /** From the provider setup store; when omitted, every provider looks ready. */
+  readonly isReady?: (provider: string) => boolean;
 };
 
 /**
@@ -32,15 +31,17 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
   effect(() => {
     finishWhenMounted(loading, loadError, async (isAlive) => {
       try {
-        await catalog.loadProviders();
-        await catalog.loadReadiness();
-        const next = await catalog.loadSettings(null);
+        const [, next] = await Promise.all([
+          catalog.loadProviders(),
+          catalog.loadSettings(null),
+        ]);
         if (!isAlive()) {
           return;
         }
         applySettings(next, true);
-        await catalog.loadModels(next.global.coordinator.provider);
-        await catalog.loadModels(next.global.worker.provider);
+        // Model catalogs load in the background; the picker shows its own placeholder.
+        void catalog.loadModels(next.global.coordinator.provider);
+        void catalog.loadModels(next.global.worker.provider);
       } catch (caught) {
         if (isAlive()) {
           loadError.set(errorMessage(caught));
@@ -104,14 +105,11 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
   function reload(): void {
     loading.set(true);
     loadError.set(null);
-    void catalog
-      .loadProviders()
-      .then(() => catalog.loadReadiness())
-      .then(() => catalog.loadSettings(null))
-      .then(async (next) => {
+    void Promise.all([catalog.loadProviders(), catalog.loadSettings(null)])
+      .then(([, next]) => {
         applySettings(next, true);
-        await catalog.loadModels(next.global.coordinator.provider);
-        await catalog.loadModels(next.global.worker.provider);
+        void catalog.loadModels(next.global.coordinator.provider);
+        void catalog.loadModels(next.global.worker.provider);
         loading.set(false);
       })
       .catch((caught: unknown) => {
@@ -141,12 +139,10 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
       subtitle="Defaults for new projects. Each project and role can override them."
     >
       <If when={loading()}>
-        <Text
+        <LoadingIndicator
           testID="models-settings-loading"
-          class="text-[13px] leading-[18px] text-muted-foreground"
-        >
-          Loading model settings
-        </Text>
+          label="Loading model settings"
+        />
       </If>
       <If when={!loading() && loadError() != null && loadError() !== ""}>
         <EmptyState
@@ -165,14 +161,14 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           testID="global-coordinator"
           value={coordinator()!}
           saved={settings()!.global.coordinator}
-          providers={coordinatorProviders(catalog.providers() ?? [])}
+          providers={catalog.providers() ?? []}
           models={catalog.modelsFor(coordinator()!.provider)}
           modelsError={catalog.modelsError(coordinator()!.provider)}
           error={coordinatorError()}
           saving={saving() === "coordinator"}
           onChange={(value) => accept(coordinator, coordinatorError, value)}
           onProviderChange={rememberProvider}
-          isReady={catalog.isReady}
+          isReady={props.isReady}
           onSetup={props.onSetupProvider}
           onSave={() => {
             void saveCoordinator();
@@ -191,7 +187,7 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           saving={saving() === "worker"}
           onChange={(value) => accept(worker, workerError, value)}
           onProviderChange={rememberProvider}
-          isReady={catalog.isReady}
+          isReady={props.isReady}
           onSetup={props.onSetupProvider}
           onSave={() => {
             void saveWorker();
@@ -202,6 +198,12 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
   );
 
   function ready(): boolean {
-    return !loading() && settings() != null && coordinator() != null && worker() != null && (loadError() == null || loadError() === "");
+    return (
+      !loading() &&
+      settings() != null &&
+      coordinator() != null &&
+      worker() != null &&
+      (loadError() == null || loadError() === "")
+    );
   }
 }

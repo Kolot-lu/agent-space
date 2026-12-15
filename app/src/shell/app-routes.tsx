@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { ProvidersScreen } from "../features/providers";
+import { ProvidersScreen, setupProviderIsReady } from "../features/providers";
 import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
 import { ModelsSettingsScreen } from "../features/settings";
@@ -55,6 +55,9 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               onBack={session.goToProjects}
               onProviders={() => session.screen.set("doctor")}
               onSettings={() => session.screen.set("settings")}
+              isReady={(provider) =>
+                setupProviderIsReady(session.providerSetup.statusOf(provider))
+              }
             />
           );
         }}
@@ -77,6 +80,9 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           return (
             <ModelsSettingsScreen
               client={client}
+              isReady={(provider) =>
+                setupProviderIsReady(session.providerSetup.statusOf(provider))
+              }
               onSetupProvider={() => session.screen.set("doctor")}
             />
           );

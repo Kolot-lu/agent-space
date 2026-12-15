@@ -7,6 +7,7 @@ export {
   setupBadgeLabel,
   setupBadgeStatus,
   setupCardBorderClass,
+  setupProviderIsReady,
 } from "./card-state";
 export { ApiKeySheet, type ApiKeySheetProps } from "./api-key-sheet";
 export { GitToolRow, type GitToolRowProps } from "./git-tool-row";

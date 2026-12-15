@@ -25,7 +25,7 @@ test("settings shows catalog display names and the Coming soon group", async () 
   expect(app.texts().map((item) => String(item))).not.toContain("Codex CLI ·");
 });
 
-test("Not set up appears for a provider Doctor marks as not ready", async () => {
+test("Not set up appears for a provider the setup store marks as not ready", async () => {
   const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
@@ -40,7 +40,7 @@ test("Not set up appears for a provider Doctor marks as not ready", async () => 
   expect(app.shows("id:global-coordinator-provider-setup")).toBe(true);
 });
 
-test("coordinator picker hides the provider without MCP", async () => {
+test("coordinator picker shows Available then Coming soon like Workers", async () => {
   const app = await open("./tests/test-settings.tsx", {
     platform: "macos",
     width: 1100,
@@ -48,10 +48,48 @@ test("coordinator picker hides the provider without MCP", async () => {
   });
   await app.waitFor("id:global-coordinator-effort");
   await app.press("id:global-coordinator-provider");
-  await app.waitFor("id:global-coordinator-provider-option-cursor");
+  await app.waitFor("id:global-coordinator-provider-coming-soon");
   expect(app.shows("id:global-coordinator-provider-option-claude")).toBe(true);
   expect(app.shows("id:global-coordinator-provider-option-cursor")).toBe(true);
-  expect(app.shows("id:global-coordinator-provider-option-codex")).toBe(false);
+  expect(app.shows("id:global-coordinator-provider-option-codex")).toBe(true);
+  expect(app.shows("id:global-coordinator-provider-option-copilot")).toBe(true);
+});
+
+test("switching provider updates the closed select logo", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:global-worker-provider-logo-claude");
+  await app.press("id:global-worker-provider");
+  await app.waitFor("id:global-worker-provider-option-cursor");
+  await app.press("id:global-worker-provider-option-cursor");
+  await app.waitFor("id:global-worker-provider-logo-cursor");
+  expect(app.shows("id:global-worker-provider-logo-claude")).toBe(false);
+  expect(app.shows("id:global-worker-provider-logo-cursor")).toBe(true);
+});
+
+test("model select shows display names instead of raw Cursor ids", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:global-coordinator-effort");
+  await app.press("id:global-worker-provider");
+  await app.waitFor("id:global-worker-provider-option-cursor");
+  await app.press("id:global-worker-provider-option-cursor");
+  await app.waitUntil(() =>
+    app.texts().map((item) => String(item)).includes("gpt-5"),
+  );
+  await app.press("id:global-worker-model");
+  await app.waitFor("id:global-worker-model-option-default[]");
+  const texts = app.texts().map((item) => String(item));
+  expect(texts).toContain("Auto");
+  expect(texts).toContain("Grok 4.7");
+  expect(texts.some((item) => item.includes("default[]"))).toBe(false);
+  expect(texts.some((item) => item.includes("fast=true"))).toBe(true);
 });
 
 test("changing the provider resets the model and shows or hides effort", async () => {

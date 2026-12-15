@@ -207,10 +207,10 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                   Visible so you know what's next; not available yet.
                 </Text>
               </View>
-              <View class="flex-row flex-wrap gap-2">
+              <View class="flex-row flex-wrap gap-2 items-stretch">
                 <Each of={[...COMING_SOON_PROVIDER_IDS]}>
                   {(id) => (
-                    <View class="w-[18%] min-w-[168px] grow">
+                    <View class="w-[18%] min-w-[168px] grow self-stretch">
                       <ProviderCard
                         status={{ provider: id(), state: "not_installed", found: [] }}
                         displayName={nameOf(id())}

@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import type { Project, ProjectId } from "../../generated";
-import { Badge, Button, EmptyState, ListItem, Panel } from "../../ui";
+import { Badge, Button, EmptyState, ListItem, LoadingIndicator, Panel } from "../../ui";
 import { primaryRepoPath } from "./project-paths";
 import type { ProjectsScreenProps } from "./project-types";
 
@@ -88,11 +88,9 @@ export function ProjectsList(props: ProjectsListProps) {
       <If when={props.error == null || props.error === ""}>
         <Panel testID="projects-panel" class="overflow-hidden min-h-[220px]">
           <If when={props.projects == null && props.loading === true}>
-            <EmptyState
-              testID="projects-loading-state"
-              title="Loading projects"
-              description="Asking the daemon for the project list."
-            />
+            <View testID="projects-loading-state" class="px-3.5 py-8">
+              <LoadingIndicator label="Loading projects" />
+            </View>
           </If>
 
           <If when={props.projects != null && props.projects.length === 0 && props.loading !== true}>

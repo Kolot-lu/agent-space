@@ -1,6 +1,5 @@
 import { signal } from "nsh";
 import type { DaemonClient } from "../../api/client";
-import { getDoctorReport } from "../../api/doctor";
 import { errorMessage } from "../../api/errors";
 import {
   getModelSettings,
@@ -8,7 +7,6 @@ import {
   listProviders,
 } from "../../api/settings";
 import { visibleProviders } from "../../dev-mode";
-import { isProviderReady } from "../doctor/status";
 import type {
   ModelChoice,
   ModelDefaults,
@@ -20,11 +18,82 @@ import type {
 
 /**
  * Providers that can host the coordinator (MCP required).
+ * Prefer the full catalog in provider selects (Available + Coming soon);
+ * use this only when a list must be MCP-capable outside a select.
  */
 export function coordinatorProviders(
   providers: readonly ProviderInfo[],
 ): ProviderInfo[] {
   return providers.filter((provider) => provider.supports_mcp);
+}
+
+export type ModelOptionLabel = {
+  readonly title: string;
+  readonly detail?: string;
+};
+
+/**
+ * Splits a Cursor-style `name[k=v,…]` id. Empty `[]` yields no params (never shown).
+ */
+export function splitModelId(id: string): {
+  readonly base: string;
+  readonly params: string | null;
+} {
+  const start = id.indexOf("[");
+  const end = id.lastIndexOf("]");
+  if (start < 0 || end <= start) {
+    return { base: id, params: null };
+  }
+  const base = id.slice(0, start);
+  const inner = id.slice(start + 1, end).trim();
+  if (inner === "") {
+    return { base, params: null };
+  }
+  return { base, params: inner };
+}
+
+/**
+ * Human title for one model: `display_name` when set, else the id without brackets.
+ * Never includes `[]`. `default` without a display name becomes "Default".
+ */
+export function modelPrimaryTitle(model: ModelOption): string {
+  const named = model.display_name?.trim();
+  if (named != null && named !== "") {
+    return named;
+  }
+  const { base } = splitModelId(model.id);
+  if (base === "default") {
+    return "Default";
+  }
+  return base === "" ? model.id : base;
+}
+
+/**
+ * Labels for a model list: shared titles get a muted params detail (or short suffix).
+ * The select value stays the model id.
+ */
+export function modelOptionLabels(
+  models: readonly ModelOption[],
+): ReadonlyMap<string, ModelOptionLabel> {
+  const titles = models.map((model) => ({
+    id: model.id,
+    title: modelPrimaryTitle(model),
+    params: splitModelId(model.id).params,
+  }));
+  const counts = new Map<string, number>();
+  for (const row of titles) {
+    counts.set(row.title, (counts.get(row.title) ?? 0) + 1);
+  }
+  const out = new Map<string, ModelOptionLabel>();
+  for (const row of titles) {
+    const shared = (counts.get(row.title) ?? 0) > 1;
+    if (shared && row.params != null) {
+      out.set(row.id, { title: row.title, detail: row.params });
+    } else {
+      out.set(row.id, { title: row.title });
+    }
+  }
+  return out;
 }
 
 /**
@@ -87,15 +156,14 @@ export type ModelCatalog = {
   readonly error: () => string | null;
   readonly modelsFor: (provider: string) => readonly ModelOption[] | null;
   readonly modelsError: (provider: string) => string | null;
-  readonly isReady: (provider: string) => boolean;
   readonly loadProviders: () => Promise<readonly ProviderInfo[]>;
   readonly loadModels: (provider: string) => Promise<readonly ModelOption[]>;
   readonly loadSettings: (project: ProjectId | null) => Promise<ModelSettings>;
-  readonly loadReadiness: () => Promise<void>;
 };
 
 /**
  * Per-screen cache of providers and models. Call once from the screen that owns it.
+ * Provider readiness comes from the setup store, not from this catalog.
  */
 export function createModelCatalog(client: DaemonClient): ModelCatalog {
   const providers = signal<ProviderInfo[] | null>(null);
@@ -103,7 +171,6 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
   const error = signal<string | null>(null);
   const models = signal<Readonly<Record<string, ModelOption[]>>>({});
   const modelErrors = signal<Readonly<Record<string, string>>>({});
-  const readyIds = signal<ReadonlySet<string> | null>(null);
   let providersInflight: Promise<readonly ProviderInfo[]> | null = null;
   const modelsInflight = new Map<string, Promise<readonly ModelOption[]>>();
 
@@ -173,40 +240,15 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
     return getModelSettings(client, project);
   }
 
-  async function loadReadiness(): Promise<void> {
-    try {
-      const report = await getDoctorReport(client);
-      readyIds.set(
-        new Set(
-          report.providers
-            .filter((check) => isProviderReady(check))
-            .map((check) => check.provider),
-        ),
-      );
-    } catch {
-      readyIds.set(null);
-    }
-  }
-
-  function isReady(provider: string): boolean {
-    const ready = readyIds();
-    if (ready == null) {
-      return true;
-    }
-    return ready.has(provider);
-  }
-
   return {
     providers,
     loading,
     error,
     modelsFor: (provider) => models()[provider] ?? null,
     modelsError: (provider) => modelErrors()[provider] ?? null,
-    isReady,
     loadProviders,
     loadModels,
     loadSettings,
-    loadReadiness,
   };
 }
 

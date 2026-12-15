@@ -1,6 +1,6 @@
 import { Scroll, Text, View, signal } from "nsh";
 import type { Agent, AgentId, Message } from "../../generated";
-import { EmptyState, Panel, SegmentedControl } from "../../ui";
+import { EmptyState, LoadingIndicator, Panel, SegmentedControl } from "../../ui";
 import { MessageRow } from "./message-row";
 import { filterMessagesByAgent } from "./upsert-message";
 
@@ -74,11 +74,9 @@ export function MessagesScreen(props: MessagesScreenProps) {
       </View>
 
       <If when={props.messages == null && props.loading === true}>
-        <EmptyState
-          testID="messages-loading"
-          title="Loading messages"
-          description="Asking the daemon for this project's mailbox."
-        />
+        <View testID="messages-loading" class="px-5 py-8">
+          <LoadingIndicator label="Loading messages" />
+        </View>
       </If>
 
       <If when={isEmptyList()}>

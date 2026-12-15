@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadingIndicator,
   PRODUCT_NAME,
   Panel,
   displayNameOf,
@@ -124,9 +125,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
                   Providers
                 </Text>
                 <If when={loading()}>
-                  <Text testID="doctor-loading" class="text-[12px] text-muted-foreground">
-                    Checking…
-                  </Text>
+                  <LoadingIndicator testID="doctor-loading" label="Checking…" />
                 </If>
                 <Button
                   label="Re-check"
@@ -139,11 +138,9 @@ export function DoctorScreen(props: DoctorScreenProps) {
               </View>
 
               <If when={report() == null && loading()}>
-                <EmptyState
-                  testID="doctor-loading-state"
-                  title="Checking providers"
-                  description="Asking the daemon for provider and git status."
-                />
+                <View testID="doctor-loading-state" class="px-3.5 py-8">
+                  <LoadingIndicator label="Checking providers" />
+                </View>
               </If>
 
               <If when={report() == null && !loading()}>

@@ -10,7 +10,7 @@ import type {
 } from "../../generated";
 import { Button, Panel, TextInput } from "../../ui";
 import { FieldError } from "./field-error";
-import { coordinatorProviders, type ModelCatalog } from "./model-catalog";
+import { type ModelCatalog } from "./model-catalog";
 import { ModelPicker } from "./model-picker";
 import { RoleRow } from "./role-row";
 
@@ -187,7 +187,7 @@ export function RoleOverrides(props: RoleOverridesProps) {
               role={role()}
               editing={editingRole() === role().role}
               draft={editDraft()}
-              providers={providersFor(props.providers, role().role)}
+              providers={props.providers}
               models={props.catalog.modelsFor(
                 (editingRole() === role().role ? editDraft() : role().model)?.provider ??
                   role().model.provider,
@@ -213,12 +213,3 @@ export function RoleOverrides(props: RoleOverridesProps) {
   );
 }
 
-function providersFor(
-  providers: readonly ProviderInfo[],
-  role: string,
-): readonly ProviderInfo[] {
-  if (role === "coordinator") {
-    return coordinatorProviders(providers);
-  }
-  return providers;
-}

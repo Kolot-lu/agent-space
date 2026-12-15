@@ -9,7 +9,12 @@ export {
   type ProviderLogoSize,
 } from "./provider-logo";
 export { ProviderModelChip, type ProviderModelChipProps } from "./provider-model-chip";
-export { ProviderSelect, type ProviderSelectProps } from "./provider-select";
+export {
+  PROVIDER_SELECT_MAX_HEIGHT,
+  ProviderSelect,
+  estimateProviderListHeight,
+  type ProviderSelectProps,
+} from "./provider-select";
 export { Composer, type ComposerProps } from "./composer";
 export {
   composerKeyAction,
@@ -26,6 +31,11 @@ export {
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { ListItem, type ListItemProps } from "./list-item";
+export {
+  LoadingIndicator,
+  type LoadingIndicatorProps,
+  type LoadingIndicatorVariant,
+} from "./loading-indicator";
 export { LogView, type LogLine, type LogViewProps } from "./log-view";
 export { Panel, type PanelProps } from "./panel";
 export {

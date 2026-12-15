@@ -1,12 +1,9 @@
-import { Text, effect, signal } from "nsh";
+import { effect, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import { setProjectModels } from "../../api/settings";
 import type { ModelChoice, ModelSettings, Project } from "../../generated";
-import { Button, EmptyState } from "../../ui";
-import {
-  coordinatorProviders,
-  createModelCatalog,
-} from "./model-catalog";
+import { Button, EmptyState, LoadingIndicator } from "../../ui";
+import { createModelCatalog } from "./model-catalog";
 import { ProjectDefaultsCard } from "./project-defaults-card";
 import { RoleOverrides } from "./role-overrides";
 import { SettingsPage, finishWhenMounted } from "./settings-page";
@@ -15,6 +12,8 @@ export type ProjectAgentsSettingsProps = {
   readonly client: DaemonClient;
   readonly project: Project;
   readonly onSetupProvider?: () => void;
+  /** From the provider setup store; when omitted, every provider looks ready. */
+  readonly isReady?: (provider: string) => boolean;
 };
 
 /**
@@ -35,14 +34,15 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
     const projectId = props.project.id;
     finishWhenMounted(loading, loadError, async (isAlive) => {
       try {
-        await catalog.loadProviders();
-        await catalog.loadReadiness();
-        const next = await catalog.loadSettings(projectId);
+        const [, next] = await Promise.all([
+          catalog.loadProviders(),
+          catalog.loadSettings(projectId),
+        ]);
         if (!isAlive()) {
           return;
         }
         applySettings(next);
-        await warmModels(next);
+        void warmModels(next);
       } catch (caught) {
         if (isAlive()) {
           loadError.set(errorMessage(caught));
@@ -144,12 +144,10 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
       subtitle={`${props.project.name} · one agent per role, each in its own worktree`}
     >
       <If when={loading()}>
-        <Text
+        <LoadingIndicator
           testID="project-agents-loading"
-          class="text-[13px] leading-[18px] text-muted-foreground"
-        >
-          Loading agents and roles
-        </Text>
+          label="Loading agents and roles"
+        />
       </If>
       <If when={!loading() && loadError() != null && loadError() !== ""}>
         <EmptyState
@@ -183,7 +181,7 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           overriding={overriding()}
           coordinator={coordinator()}
           worker={worker()}
-          coordinatorProviders={coordinatorProviders(catalog.providers() ?? [])}
+          coordinatorProviders={catalog.providers() ?? []}
           workerProviders={catalog.providers() ?? []}
           coordinatorModels={catalog.modelsFor(coordinator()!.provider)}
           workerModels={catalog.modelsFor(worker()!.provider)}
@@ -193,7 +191,7 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           onCoordinatorChange={(value) => accept(coordinator, value)}
           onWorkerChange={(value) => accept(worker, value)}
           onProviderChange={rememberProvider}
-          isReady={catalog.isReady}
+          isReady={props.isReady}
           onSetup={props.onSetupProvider}
           onSave={() => {
             void saveDefaults();
@@ -209,7 +207,7 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           providers={catalog.providers() ?? []}
           catalog={catalog}
           fallback={settings()!.global.worker}
-          isReady={catalog.isReady}
+          isReady={props.isReady}
           onSetup={props.onSetupProvider}
           onApplied={(next) => settings.set(next)}
         />

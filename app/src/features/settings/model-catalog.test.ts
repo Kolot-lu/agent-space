@@ -1,7 +1,18 @@
 import { expect, test } from "nsh/test";
 import type { ModelOption } from "../../generated";
-import { coordinatorProviders, normalizeChoice } from "./model-catalog";
-import { SAMPLE_MODELS, SAMPLE_PROVIDERS } from "./sample-models";
+import {
+  PROVIDER_SELECT_MAX_HEIGHT,
+  estimateProviderListHeight,
+} from "../../ui/provider-select";
+import {
+  coordinatorProviders,
+  modelOptionLabels,
+  modelPrimaryTitle,
+  normalizeChoice,
+  splitModelId,
+} from "./model-catalog";
+import { SAMPLE_CATALOG_PROVIDERS, SAMPLE_MODELS, SAMPLE_PROVIDERS } from "./sample-models";
+import { availableProviders, plannedProviders } from "../../ui/provider-logo";
 
 const CLAUDE: readonly ModelOption[] = SAMPLE_MODELS.claude ?? [];
 const CURSOR: readonly ModelOption[] = SAMPLE_MODELS.cursor ?? [];
@@ -12,6 +23,30 @@ test("coordinatorProviders keeps only providers that support MCP", () => {
     "cursor",
   ]);
   expect(coordinatorProviders([]).map((provider) => provider.id)).toEqual([]);
+});
+
+test("splitModelId never surfaces empty brackets", () => {
+  expect(splitModelId("default[]")).toEqual({ base: "default", params: null });
+  expect(
+    splitModelId("grok-4.7[context=256k,reasoning_effort=high,fast=true]"),
+  ).toEqual({
+    base: "grok-4.7",
+    params: "context=256k,reasoning_effort=high,fast=true",
+  });
+});
+
+test("model labels prefer display_name and disambiguate with params", () => {
+  expect(modelPrimaryTitle({ id: "default[]", display_name: "Auto", reasoning_efforts: [] })).toBe(
+    "Auto",
+  );
+  expect(modelPrimaryTitle({ id: "opus", reasoning_efforts: [] })).toBe("opus");
+  const labels = modelOptionLabels(CURSOR);
+  expect(labels.get("default[]")).toEqual({ title: "Auto" });
+  expect(labels.get("grok-4.7[context=256k,reasoning_effort=high,fast=true]")).toEqual({
+    title: "Grok 4.7",
+    detail: "context=256k,reasoning_effort=high,fast=true",
+  });
+  expect(labels.get("composer")).toEqual({ title: "composer" });
 });
 
 test("normalizeChoice drops a reasoning effort the model does not support", () => {
@@ -53,4 +88,12 @@ test("normalizeChoice keeps an effort the replacement model supports", () => {
 test("normalizeChoice leaves the choice when the catalog is empty", () => {
   const choice = { provider: "claude", model: "opus", reasoning_effort: "high" };
   expect(normalizeChoice(choice, [])).toEqual(choice);
+});
+
+test("provider select list height hits the design max with the full catalog", () => {
+  const available = availableProviders(SAMPLE_CATALOG_PROVIDERS).length;
+  const planned = plannedProviders(SAMPLE_CATALOG_PROVIDERS).length;
+  expect(planned).toBe(10);
+  expect(estimateProviderListHeight(available, planned)).toBe(PROVIDER_SELECT_MAX_HEIGHT);
+  expect(estimateProviderListHeight(2, 1)).toBeLessThan(PROVIDER_SELECT_MAX_HEIGHT);
 });
