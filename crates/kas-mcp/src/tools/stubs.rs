@@ -2,10 +2,10 @@
 
 use crate::handler::McpHandler;
 use rmcp::{
+    handler::server::common::schema_for_empty_input,
     handler::server::router::tool::{ToolRoute, ToolRouter},
     model::{CallToolResult, ContentBlock, Tool},
 };
-use std::sync::Arc;
 
 const COORDINATOR_STUBS: &[&str] = &[
     "get_plan_overview",
@@ -85,13 +85,15 @@ pub(crate) fn worker_stubs() -> ToolRouter<McpHandler> {
 
 fn stub_router(names: &[&'static str]) -> ToolRouter<McpHandler> {
     let mut router = ToolRouter::new();
+    // Empty `{}` schemas break Claude's tools/list (MCP requires root `"type":"object"`).
+    let empty_object = schema_for_empty_input();
     for name in names {
         let tool_name = *name;
         router.add_route(ToolRoute::new_dyn(
             Tool::new(
                 tool_name,
                 format!("Not implemented yet: {tool_name}"),
-                Arc::new(serde_json::Map::new()),
+                empty_object.clone(),
             ),
             move |_ctx| {
                 Box::pin(async move {

@@ -17,6 +17,7 @@ use kas_domain::{
 use kas_mcp::{McpApp, McpCaller, McpSurface, TokenRegistry, ToolsetKind};
 use rmcp::transport::StreamableHttpServerConfig;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::Arc;
 use tower::ServiceExt;
 
@@ -154,6 +155,12 @@ fn router_for(fx: &Fixture, kind: ToolsetKind) -> axum::Router {
         .into_router_for(kind)
 }
 
+fn combined_router(fx: &Fixture) -> axum::Router {
+    McpSurface::new(Arc::clone(&fx.tokens), fx.app.clone())
+        .with_config(json_config())
+        .into_router()
+}
+
 async fn post_ok(router: axum::Router, token: &str, body: &str) -> Value {
     let (status, value) = post_json(router, Some(token), body).await;
     assert_eq!(status, StatusCode::OK, "{value}");
@@ -264,6 +271,47 @@ fn tool_names(response: &Value) -> Vec<String> {
         })
 }
 
+fn tools_array(response: &Value) -> &[Value] {
+    response
+        .pointer("/result/tools")
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Every tool must have a unique name and an object-root `inputSchema` (Claude rejects `{}`).
+fn assert_toolset_shape(tools: &[Value]) {
+    assert!(
+        !tools.is_empty(),
+        "tools/list must return at least one tool"
+    );
+    let mut names = HashSet::new();
+    for tool in tools {
+        let name = tool.get("name").and_then(Value::as_str).expect("tool name");
+        assert!(
+            names.insert(name.to_owned()),
+            "duplicate tool name `{name}`"
+        );
+        assert!(
+            tool.get("inputSchema").is_some(),
+            "tool `{name}` missing inputSchema"
+        );
+        let schema = tool.get("inputSchema").expect("inputSchema present");
+        assert_eq!(
+            schema.get("type"),
+            Some(&Value::String("object".into())),
+            "tool `{name}` inputSchema root must be type object, got {schema}"
+        );
+        assert!(
+            schema.get("$ref").is_none(),
+            "tool `{name}` inputSchema must not use a root $ref: {schema}"
+        );
+        assert!(
+            schema.get("oneOf").is_none() && schema.get("anyOf").is_none(),
+            "tool `{name}` inputSchema must not use root oneOf/anyOf: {schema}"
+        );
+    }
+}
+
 fn tool_text(response: &Value) -> String {
     response
         .pointer("/result/content")
@@ -310,6 +358,32 @@ async fn get_and_update_project_identity() {
     let blocked = post_ok(router, "tok-coord", update).await;
     let text = tool_text(&blocked);
     assert!(text.contains("coordinator editing is turned off"), "{text}");
+}
+
+const LIST_BODY: &str = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
+
+async fn assert_tools_list_shape(router: axum::Router, token: &str) {
+    let _ = post_ok(router.clone(), token, INIT_BODY).await;
+    let listed = post_ok(router, token, LIST_BODY).await;
+    assert_toolset_shape(tools_array(&listed));
+}
+
+#[tokio::test]
+async fn coordinator_tools_list_has_unique_object_schemas() {
+    let fx = fixture().await;
+    assert_tools_list_shape(router_for(&fx, ToolsetKind::Coordinator), "tok-coord").await;
+}
+
+#[tokio::test]
+async fn worker_tools_list_has_unique_object_schemas() {
+    let fx = fixture().await;
+    assert_tools_list_shape(router_for(&fx, ToolsetKind::Worker), "tok-worker").await;
+}
+
+#[tokio::test]
+async fn combined_tools_list_has_unique_object_schemas() {
+    let fx = fixture().await;
+    assert_tools_list_shape(combined_router(&fx), "tok-coord").await;
 }
 
 #[tokio::test]
