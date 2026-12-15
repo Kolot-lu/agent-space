@@ -59,9 +59,20 @@ impl ProjectService {
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the path is missing or not a directory,
+    /// [`AppError::AlreadyExists`] when another project already uses the same (canonical) root,
     /// [`AppError::Domain`] when names fail validation, or storage failures.
     pub async fn create(&self, input: NewProject) -> AppResult<Project> {
         let scan = self.deps.folder_scanner.scan(&input.root).await?;
+        if let Some(existing) = self.find_by_root(&scan.root).await? {
+            return Err(AppError::AlreadyExists {
+                entity: "project",
+                id: format!(
+                    "{} ({})",
+                    existing.name().as_str(),
+                    existing.root().display()
+                ),
+            });
+        }
         let project_id = ProjectId::from_uuid(self.deps.ids.next_uuid());
         let created_at = self.deps.clock.now();
         let mut project = Project::new(project_id, input.name, created_at);
@@ -146,6 +157,12 @@ impl ProjectService {
         }
         project.set_isolation(mode);
         self.save_and_publish(project).await
+    }
+
+    /// Finds an existing project whose stored root equals `root` (already normalised by the scanner).
+    async fn find_by_root(&self, root: &Path) -> AppResult<Option<Project>> {
+        let projects = self.deps.projects.list().await?;
+        Ok(projects.into_iter().find(|project| project.root() == root))
     }
 
     async fn save_and_publish(&self, project: Project) -> AppResult<Project> {

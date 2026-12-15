@@ -199,6 +199,49 @@ async fn create_on_git_dir_records_repo() {
 }
 
 #[tokio::test]
+async fn create_rejects_duplicate_root_and_symlink() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let deps = test_deps(Arc::clone(&bus));
+    let projects = ProjectService::new(deps);
+    let git = make_git_dir();
+    let first = projects
+        .create(new_project("Alpha", git.path().to_path_buf()))
+        .await
+        .expect("first create");
+    let err = projects
+        .create(new_project("Beta", git.path().to_path_buf()))
+        .await
+        .expect_err("duplicate root");
+    assert!(
+        matches!(
+            err,
+            AppError::AlreadyExists { entity: "project", ref id }
+                if id.contains("Alpha")
+        ),
+        "unexpected error: {err:?}"
+    );
+    assert_eq!(first.name().as_str(), "Alpha");
+
+    let link_parent = tempfile::tempdir().expect("link parent");
+    let link = link_parent.path().join("alias");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(git.path(), &link).expect("symlink");
+        let via_link = projects
+            .create(new_project("Gamma", link))
+            .await
+            .expect_err("symlink to existing root");
+        assert!(matches!(
+            via_link,
+            AppError::AlreadyExists {
+                entity: "project",
+                ..
+            }
+        ));
+    }
+}
+
+#[tokio::test]
 async fn task_create_assign_apply_complete() {
     let bus = Arc::new(RecordingEventBus::new());
     let deps = test_deps(Arc::clone(&bus));
