@@ -31,7 +31,7 @@ use tokio::net::TcpListener;
 const DEFAULT_FAKE_SCRIPT: &str = "{\n  \"session_id\": \"fake-default\",\n  \"turns\": []\n}\n";
 
 /// Inputs for wiring the daemon stack (tests pass a temp `data_dir`).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ComposeOptions {
     /// Config (paths, token, provider).
     pub config: Config,
@@ -40,6 +40,9 @@ pub struct ComposeOptions {
     /// Optional override for the fake agent JSON script (`FAKE_ACP_SCRIPT`).
     /// When unset, a default script is written under `data_dir`.
     pub fake_script: Option<PathBuf>,
+    /// Optional secret store. Tests inject [`kas_app::testing::InMemorySecretStore`];
+    /// production leaves this `None` and uses the OS keychain.
+    pub secrets: Option<Arc<dyn SecretStore>>,
 }
 
 /// Wired dependency bundle and services, ready to mount and serve.
@@ -99,6 +102,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config,
         fake_binary,
         fake_script,
+        secrets: secrets_override,
     } = options;
     std::fs::create_dir_all(&config.data_dir).map_err(|source| {
         anyhow::anyhow!("create data dir {}: {source}", config.data_dir.display())
@@ -111,7 +115,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .map_err(|err| anyhow::anyhow!("resolve bound address: {err}"))?;
     let store = Store::open(&config.db_path()).map_err(|err| anyhow::anyhow!("{err}"))?;
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
-    let secrets: Arc<dyn SecretStore> = Arc::new(KeyringSecretStore::new("agent-space"));
+    let secrets: Arc<dyn SecretStore> =
+        secrets_override.unwrap_or_else(|| Arc::new(KeyringSecretStore::new("agent-space")));
     let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;

@@ -7,47 +7,33 @@ mod common;
 
 use axum::http::StatusCode;
 use kas_protocol::{
-    AgentEventKind, AgentId, AgentKind, AgentStatus, Command, CommandOutput, Event, Outcome,
-    RequestId, ServerMessage,
+    AgentEventKind, AgentId, AgentKind, AgentStatus, Command, CommandOutput, Event, RequestId,
+    ServerMessage,
 };
-use kas_server::testing::{expect_agent_response, recv_server, send_request};
 use std::collections::VecDeque;
 
-/// Lists agents and returns the project's coordinator.
+/// Lists agents and returns the project's coordinator, parking events on `backlog`.
 async fn find_coordinator(
     ws: &mut kas_server::testing::WsStream,
     project: &kas_protocol::ProjectId,
     request_id: RequestId,
+    backlog: &mut VecDeque<ServerMessage>,
 ) -> kas_protocol::Agent {
-    send_request(
+    let output = common::request_output(
         ws,
         request_id,
         Command::ListAgents {
             project: project.clone(),
         },
+        backlog,
     )
     .await;
-    loop {
-        match recv_server(ws).await {
-            ServerMessage::Response {
-                id,
-                outcome:
-                    Outcome::Success {
-                        output: CommandOutput::Agents { agents },
-                    },
-            } if id == request_id => {
-                return agents
-                    .into_iter()
-                    .find(|agent| agent.kind == AgentKind::Coordinator)
-                    .expect("coordinator agent listed");
-            }
-            ServerMessage::Response {
-                outcome: Outcome::Failure { error },
-                ..
-            } => panic!("ListAgents failed: {error:?}"),
-            ServerMessage::Event { .. } => {}
-            other => panic!("expected ListAgents response, got {other:?}"),
-        }
+    match output {
+        CommandOutput::Agents { agents } => agents
+            .into_iter()
+            .find(|agent| agent.kind == AgentKind::Coordinator)
+            .expect("coordinator agent listed"),
+        other => panic!("expected ListAgents response, got {other:?}"),
     }
 }
 
@@ -112,7 +98,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     )
     .await;
 
-    let coordinator = find_coordinator(&mut ws, &project_id, RequestId(3)).await;
+    let coordinator = find_coordinator(&mut ws, &project_id, RequestId(3), &mut backlog).await;
     assert!(
         !coord_token.is_empty(),
         "bootstrap prompt must have been received: fake agent echoes the session MCP token"
@@ -127,16 +113,20 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         "SendToCoordinator must have started a bootstrap turn (AgentSaved or timeline event)"
     );
 
-    send_request(
+    let worker = match common::request_output(
         &mut ws,
         RequestId(4),
         Command::SpawnAgent {
             project: project_id.clone(),
             agent: common::relay_agent("worker", AgentKind::Worker),
         },
+        &mut backlog,
     )
-    .await;
-    let worker = expect_agent_response(&mut ws, RequestId(4)).await;
+    .await
+    {
+        CommandOutput::Agent { agent } => agent,
+        other => panic!("expected SpawnAgent response, got {other:?}"),
+    };
 
     let worker_token = common::send_and_capture_echo(
         &mut ws,

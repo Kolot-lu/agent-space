@@ -1,5 +1,6 @@
 //! Relay daemon bootstrap helpers for `kas-daemon` integration tests.
 
+use kas_app::testing::InMemorySecretStore;
 use kas_daemon::{ComposeOptions, Config, compose};
 use kas_protocol::{
     AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
@@ -15,16 +16,18 @@ use std::sync::Arc;
 
 pub(crate) fn fake_binary() -> PathBuf {
     let name = format!("fake-acp-agent{}", std::env::consts::EXE_SUFFIX);
+    // Prefer CARGO_TARGET_DIR so a Linux Docker run does not pick up a host
+    // binary from the bind-mounted default `target/debug`.
+    if let Ok(target) = std::env::var("CARGO_TARGET_DIR") {
+        let from_target = PathBuf::from(&target).join("debug").join(&name);
+        if from_target.is_file() {
+            return from_target;
+        }
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let candidate = manifest.join("../../target/debug").join(&name);
     if candidate.is_file() {
         return candidate;
-    }
-    if let Ok(target) = std::env::var("CARGO_TARGET_DIR") {
-        let from_target = PathBuf::from(target).join("debug").join(&name);
-        if from_target.is_file() {
-            return from_target;
-        }
     }
     PathBuf::from(name)
 }
@@ -53,6 +56,7 @@ pub(crate) fn compose_options_with_script(
         ),
         fake_binary: Some(fake_binary()),
         fake_script,
+        secrets: Some(Arc::new(InMemorySecretStore::new())),
     }
 }
 

@@ -63,36 +63,26 @@ async fn ignores_node_modules_hidden_and_depth4() {
     assert_eq!(result.repos.len(), 0);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn symlink_loop_does_not_hang() {
     let dir = tempfile::tempdir().unwrap();
     let loop_path = dir.path().join("loop");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(dir.path(), &loop_path).expect("symlink");
-    #[cfg(not(unix))]
-    {
-        let _ = loop_path;
-        return;
-    }
     fs::write(dir.path().join("file.txt"), "x").unwrap();
     let result = scan(dir.path()).await;
     assert!(result.has_other_files);
     assert_eq!(result.repos.len(), 0);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn symlink_root_resolves_to_canonical_target() {
     let target = tempfile::tempdir().unwrap();
     init_git_repo(target.path());
     let link_parent = tempfile::tempdir().unwrap();
     let link = link_parent.path().join("project-link");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(target.path(), &link).expect("symlink root");
-    #[cfg(not(unix))]
-    {
-        let _ = (link, target);
-        return;
-    }
     let result = scan(&link).await;
     let canonical = fs::canonicalize(target.path()).unwrap();
     assert_eq!(result.root, canonical);

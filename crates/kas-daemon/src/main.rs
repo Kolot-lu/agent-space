@@ -99,6 +99,7 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         config,
         fake_binary: None,
         fake_script: None,
+        secrets: None,
     })
     .await?;
     let shutdown = composed.shutdown.clone();
