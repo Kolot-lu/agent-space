@@ -19,6 +19,29 @@ impl InMemoryAgentRepo {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Agent ids belonging to `project`.
+    #[must_use]
+    pub fn ids_by_project(&self, project: ProjectId) -> Vec<AgentId> {
+        lock(&self.table)
+            .values()
+            .filter(|agent| agent.project_id() == project)
+            .map(Agent::id)
+            .collect()
+    }
+
+    /// Removes every agent for `project`.
+    pub fn delete_by_project(&self, project: ProjectId) {
+        let mut table = lock(&self.table);
+        let ids: Vec<AgentId> = table
+            .values()
+            .filter(|agent| agent.project_id() == project)
+            .map(Agent::id)
+            .collect();
+        for id in ids {
+            table.remove(&id);
+        }
+    }
 }
 
 #[async_trait::async_trait]

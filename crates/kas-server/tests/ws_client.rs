@@ -14,8 +14,9 @@ pub(crate) use kas_protocol::{
     ServerMessage,
 };
 pub(crate) use kas_server::testing::{
-    UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle, expect_success,
-    expect_welcome, hello_message, recv_server, send_client, send_request, serve_ui,
+    UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle,
+    expect_project_response, expect_success, expect_welcome, hello_message, recv_server,
+    send_client, send_request, serve_ui,
 };
 pub(crate) use std::sync::Arc;
 

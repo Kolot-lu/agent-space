@@ -27,7 +27,7 @@ pub use ports::{
     ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
     SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredModelCatalog,
     StoredSettings, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace,
-    validate_version,
+    WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{

@@ -56,15 +56,28 @@ pub fn memory_deps_with_mcp(
     workspace: Arc<dyn Workspace>,
     mcp: Arc<dyn McpAccess>,
 ) -> Deps {
+    let projects = Arc::new(InMemoryProjectRepo::new());
+    let agents = Arc::new(InMemoryAgentRepo::new());
+    let tasks = Arc::new(InMemoryTaskRepo::new());
+    let messages = Arc::new(InMemoryMessageRepo::new());
+    let permissions = Arc::new(InMemoryPermissionRepo::new());
+    let event_log = Arc::new(InMemoryEventLog::new());
+    projects.attach_data(crate::testing::InMemoryProjectDataLinks {
+        agents: Arc::clone(&agents),
+        tasks: Arc::clone(&tasks),
+        messages: Arc::clone(&messages),
+        permissions: Arc::clone(&permissions),
+        event_log: Arc::clone(&event_log),
+    });
     Deps {
-        projects: Arc::new(InMemoryProjectRepo::new()),
-        agents: Arc::new(InMemoryAgentRepo::new()),
-        tasks: Arc::new(InMemoryTaskRepo::new()),
-        messages: Arc::new(InMemoryMessageRepo::new()),
-        permissions: Arc::new(InMemoryPermissionRepo::new()),
+        projects,
+        agents,
+        tasks,
+        messages,
+        permissions,
         identity_undo: Arc::new(InMemoryIdentityUndoRepo::new()),
         project_assets: Arc::new(FakeProjectAssets::new()),
-        event_log: Arc::new(InMemoryEventLog::new()),
+        event_log,
         connector,
         mcp,
         workspace,

@@ -19,6 +19,19 @@ impl InMemoryMessageRepo {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Removes every message for `project`.
+    pub fn delete_by_project(&self, project: ProjectId) {
+        let mut table = lock(&self.table);
+        let ids: Vec<MessageId> = table
+            .values()
+            .filter(|message| message.project_id() == project)
+            .map(Message::id)
+            .collect();
+        for id in ids {
+            table.remove(&id);
+        }
+    }
 }
 
 #[async_trait::async_trait]

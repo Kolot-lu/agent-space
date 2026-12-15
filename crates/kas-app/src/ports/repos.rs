@@ -54,6 +54,14 @@ pub trait ProjectRepo: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] when the id is missing, or storage failures.
     async fn delete(&self, id: ProjectId) -> AppResult<()>;
+
+    /// Deletes agent events, permission requests, agents, tasks, and messages for the project,
+    /// then the project row (settings and identity-undo cascade with it). Prefer this over
+    /// looping single-row deletes when removing a project.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] when the project is missing, or storage failures.
+    async fn delete_data(&self, id: ProjectId) -> AppResult<()>;
 }
 
 /// CRUD store for [`Agent`]s.

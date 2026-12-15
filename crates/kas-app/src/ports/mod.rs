@@ -45,4 +45,4 @@ pub use repos::{
 };
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use system::{Clock, IdGen};
-pub use workspace::Workspace;
+pub use workspace::{Workspace, WorktreeRemoval};

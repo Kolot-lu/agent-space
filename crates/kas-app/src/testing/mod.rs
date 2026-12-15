@@ -34,7 +34,7 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
     FakeSettingsRepo, InMemoryAgentRepo, InMemoryIdentityUndoRepo, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo,
+    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use stubs::{RejectingConnector, RejectingWorkspace};

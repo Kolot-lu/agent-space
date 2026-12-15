@@ -101,7 +101,7 @@ impl Handler {
 
     pub(super) async fn delete_project(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
-            match self.projects.delete(id).await {
+            match self.coordinator.remove_project(id).await {
                 Ok(()) => done(),
                 Err(err) => failure(err),
             }

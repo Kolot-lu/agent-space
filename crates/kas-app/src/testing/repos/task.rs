@@ -19,6 +19,19 @@ impl InMemoryTaskRepo {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Removes every task for `project`.
+    pub fn delete_by_project(&self, project: ProjectId) {
+        let mut table = lock(&self.table);
+        let ids: Vec<TaskId> = table
+            .values()
+            .filter(|task| task.project_id() == project)
+            .map(Task::id)
+            .collect();
+        for id in ids {
+            table.remove(&id);
+        }
+    }
 }
 
 #[async_trait::async_trait]

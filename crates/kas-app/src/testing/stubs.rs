@@ -61,8 +61,8 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
-    async fn remove_worktree(&self, _worktree: &Path) -> AppResult<()> {
-        Ok(())
+    async fn remove_worktree(&self, _worktree: &Path) -> AppResult<crate::ports::WorktreeRemoval> {
+        Ok(crate::ports::WorktreeRemoval::Removed)
     }
 
     async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {

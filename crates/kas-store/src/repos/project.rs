@@ -125,6 +125,47 @@ impl ProjectRepo for SqliteProjectRepo {
         })
         .await
     }
+
+    async fn delete_data(&self, id: ProjectId) -> AppResult<()> {
+        const STATEMENTS: &[&str] = &[
+            "DELETE FROM agent_events WHERE agent_id IN (
+                SELECT id FROM agents WHERE project_id = ?1
+             )",
+            "DELETE FROM permission_requests WHERE agent_id IN (
+                SELECT id FROM agents WHERE project_id = ?1
+             )",
+            "DELETE FROM agents WHERE project_id = ?1",
+            "DELETE FROM tasks WHERE project_id = ?1",
+            "DELETE FROM messages WHERE project_id = ?1",
+            "DELETE FROM projects WHERE id = ?1",
+        ];
+        let project_id = id.to_string();
+        blocking(&self.db, move |conn| {
+            let tx = conn.transaction().map_err(StoreError::from)?;
+            let exists: bool = tx
+                .query_row(
+                    "SELECT 1 FROM projects WHERE id = ?1",
+                    params![project_id.as_str()],
+                    |_| Ok(true),
+                )
+                .optional()
+                .map_err(StoreError::from)?
+                .unwrap_or(false);
+            if !exists {
+                return Err(AppError::NotFound {
+                    entity: "project",
+                    id: project_id,
+                });
+            }
+            for sql in STATEMENTS {
+                tx.execute(sql, params![project_id.as_str()])
+                    .map_err(StoreError::from)?;
+            }
+            tx.commit().map_err(StoreError::from)?;
+            Ok(())
+        })
+        .await
+    }
 }
 
 fn icon_columns(icon: &ProjectIcon) -> (&'static str, Option<String>, Option<String>) {

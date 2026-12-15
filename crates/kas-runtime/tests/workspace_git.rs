@@ -48,14 +48,25 @@ async fn workspace_add_remove() {
         format!("kas/{short}/worker")
     );
 
-    workspace
+    let outcome = workspace
         .remove_worktree(&worktree)
         .await
         .expect("remove_worktree");
+    assert_eq!(outcome, kas_app::WorktreeRemoval::Removed);
     assert!(
         !worktree.exists(),
         "worktree still present after remove: {}",
         worktree.display()
+    );
+    let branch = format!("kas/{short}/worker");
+    assert!(
+        Command::new("git")
+            .args(["rev-parse", "--verify", &format!("refs/heads/{branch}")])
+            .current_dir(repo_dir.path())
+            .status()
+            .expect("branch check")
+            .success(),
+        "branch must remain after worktree remove"
     );
 }
 
@@ -115,6 +126,68 @@ async fn create_first_commit_on_unborn_then_refuses_second() {
         .await
         .expect_err("second");
     assert!(matches!(err, AppError::Validation(msg) if msg.contains("already has commits")));
+}
+
+#[tokio::test]
+async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
+    let repo_dir = tempdir().expect("repo tempdir");
+    init_git_repo(repo_dir.path());
+    let marker = repo_dir.path().join("KEEP_ME.txt");
+    std::fs::write(&marker, "main\n").expect("main file");
+
+    let base = tempdir().expect("worktree base");
+    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    let project = ProjectId::from_uuid(Uuid::from_u128(99));
+    let agent = AgentName::new("worker").expect("agent name");
+    let worktree = workspace
+        .create_worktree(project, &agent, repo_dir.path())
+        .await
+        .expect("create_worktree");
+    let dirty = worktree.join("dirty.txt");
+    std::fs::write(&dirty, "local change\n").expect("dirty file");
+
+    // Dirtiness uses `git status --porcelain` (locale-independent), not stderr text.
+    let porcelain = Command::new("git")
+        .args(["status", "--porcelain", "--untracked-files=normal"])
+        .current_dir(&worktree)
+        .env("LANG", "de_DE.UTF-8")
+        .env("LC_ALL", "de_DE.UTF-8")
+        .output()
+        .expect("git status");
+    assert!(porcelain.status.success());
+    assert_ne!(String::from_utf8_lossy(&porcelain.stdout).trim(), "");
+
+    let outcome = workspace
+        .remove_worktree(&worktree)
+        .await
+        .expect("remove_worktree");
+    assert_eq!(outcome, kas_app::WorktreeRemoval::KeptWithChanges);
+    assert!(worktree.exists(), "dirty worktree must stay");
+    assert_eq!(
+        std::fs::read_to_string(&dirty).expect("read dirty"),
+        "local change\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&marker).expect("read main"),
+        "main\n"
+    );
+    assert!(
+        repo_dir.path().join(".git").exists(),
+        "main repo must stay intact"
+    );
+}
+
+#[tokio::test]
+async fn remove_refuses_path_outside_worktrees_base() {
+    let repo_dir = tempdir().expect("repo tempdir");
+    init_git_repo(repo_dir.path());
+    let base = tempdir().expect("worktree base");
+    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    let err = workspace
+        .remove_worktree(repo_dir.path())
+        .await
+        .expect_err("outside base");
+    assert!(matches!(err, AppError::Validation(msg) if msg.contains("outside")));
 }
 
 fn git_output(cwd: &Path, args: &[&str]) -> String {

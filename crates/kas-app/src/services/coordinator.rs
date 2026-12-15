@@ -1,10 +1,11 @@
 //! Starts, resumes and relays user text to one project's coordinator agent.
 
+use crate::ports::WorktreeRemoval;
 use crate::services::{AgentService, MailboxService, SettingsService};
-use crate::{AppError, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
-    Agent, AgentKind, AgentName, AgentStatus, MessageKind, PermissionMode, Project, ProjectId,
-    Recipient, RoleName, Sender,
+    Agent, AgentKind, AgentName, AgentStatus, AgentWorkspace, MessageKind, PermissionMode, Project,
+    ProjectId, Recipient, RoleName, Sender,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -94,6 +95,66 @@ impl CoordinatorService {
         let agent = outcome.agent();
         self.agents.record_user_message(agent.id(), &text).await?;
         self.route_to_live(agent, text).await
+    }
+
+    /// Removes a project from Kolot Agent Space without touching the project's own files.
+    ///
+    /// Holds the per-project coordinator lock for the whole operation so no coordinator can be
+    /// spawned while removal runs. Stops live agents, safely removes their worktrees (never
+    /// `--force`; dirty trees are kept), deletes stored project data, then publishes
+    /// [`AppEvent::ProjectDeleted`].
+    ///
+    /// Lives here (not on [`crate::ProjectService`]) because removal needs both the lock and
+    /// [`AgentService`].
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the project is missing, or stop/workspace/storage
+    /// failures.
+    pub async fn remove_project(&self, id: ProjectId) -> AppResult<()> {
+        let project_lock = self.lock_for(id);
+        let _guard = project_lock.lock().await;
+        self.deps
+            .projects
+            .get(id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "project",
+                id: id.to_string(),
+            })?;
+        let agents = self.deps.agents.list_by_project(id).await?;
+        for agent in &agents {
+            if !agent.status().is_terminal() {
+                self.agents.stop(agent.id()).await?;
+            }
+        }
+        for agent in &agents {
+            let Some(AgentWorkspace::Worktree { cwd, .. }) = agent.workspace() else {
+                continue;
+            };
+            match self.deps.workspace.remove_worktree(cwd).await {
+                Ok(WorktreeRemoval::Removed) => {}
+                Ok(WorktreeRemoval::KeptWithChanges) => {
+                    tracing::warn!(
+                        path = %cwd.display(),
+                        "kept dirty agent worktree during project removal"
+                    );
+                }
+                Err(err) => {
+                    tracing::warn!(
+                        path = %cwd.display(),
+                        %err,
+                        "kept agent worktree after removal failure"
+                    );
+                }
+            }
+        }
+        // Assets and undo before the project row so a mid-failure retry can finish.
+        self.deps.project_assets.remove_project_assets(id).await?;
+        self.deps.identity_undo.clear(id).await?;
+        self.deps.projects.delete_data(id).await?;
+        self.drop_lock_entry(id);
+        self.deps.bus.publish(AppEvent::ProjectDeleted { id });
+        Ok(())
     }
 
     /// Shared body of [`Self::ensure_started`] / [`Self::send`] (caller holds the project lock).
@@ -221,6 +282,14 @@ impl CoordinatorService {
             map.entry(project)
                 .or_insert_with(|| Arc::new(AsyncMutex::new(()))),
         )
+    }
+
+    /// Drops the per-project lock entry after a successful removal (caller still holds the guard).
+    fn drop_lock_entry(&self, project: ProjectId) {
+        self.locks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&project);
     }
 }
 

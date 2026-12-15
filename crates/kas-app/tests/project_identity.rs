@@ -3,12 +3,13 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::testing::{RecordingEventBus, monogram_new_project, rejecting_memory_deps};
-use kas_app::{AppError, AppEvent, EditOrigin, ProjectService};
+use kas_app::{AppError, AppEvent, Deps, EditOrigin, ProjectService};
 use kas_domain::{IconColor, Project, ProjectDescription, ProjectIcon, ProjectName, ProjectPatch};
 use std::sync::Arc;
 
 struct Fixture {
     projects: ProjectService,
+    deps: Deps,
     bus: Arc<RecordingEventBus>,
     dir: tempfile::TempDir,
     created: Project,
@@ -16,7 +17,8 @@ struct Fixture {
 
 async fn fixture() -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
-    let projects = ProjectService::new(rejecting_memory_deps(Arc::clone(&bus) as _));
+    let deps = rejecting_memory_deps(Arc::clone(&bus) as _);
+    let projects = ProjectService::new(deps.clone());
     let dir = tempfile::tempdir().unwrap();
     let created = projects
         .create(monogram_new_project("Demo", dir.path().to_path_buf()))
@@ -24,6 +26,7 @@ async fn fixture() -> Fixture {
         .unwrap();
     Fixture {
         projects,
+        deps,
         bus,
         dir,
         created,
@@ -181,8 +184,15 @@ async fn delete_clears_assets_and_undo() {
         .set_icon_image(fx.created.id(), &source)
         .await
         .unwrap();
-    fx.projects.delete(fx.created.id()).await.unwrap();
-    let err = fx.projects.get(fx.created.id()).await.expect_err("gone");
+    let id = fx.created.id();
+    fx.deps
+        .project_assets
+        .remove_project_assets(id)
+        .await
+        .unwrap();
+    fx.deps.identity_undo.clear(id).await.unwrap();
+    fx.deps.projects.delete_data(id).await.unwrap();
+    let err = fx.projects.get(id).await.expect_err("gone");
     assert!(matches!(
         err,
         AppError::NotFound {

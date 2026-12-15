@@ -13,6 +13,6 @@ pub use agent::InMemoryAgentRepo;
 pub use identity_undo::InMemoryIdentityUndoRepo;
 pub use message::InMemoryMessageRepo;
 pub use permission::InMemoryPermissionRepo;
-pub use project::InMemoryProjectRepo;
+pub use project::{InMemoryProjectDataLinks, InMemoryProjectRepo};
 pub use settings::FakeSettingsRepo;
 pub use task::InMemoryTaskRepo;

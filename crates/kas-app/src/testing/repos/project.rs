@@ -1,16 +1,37 @@
 //! In-memory [`ProjectRepo`].
 
+use super::agent::InMemoryAgentRepo;
+use super::message::InMemoryMessageRepo;
+use super::permission::InMemoryPermissionRepo;
 use super::table::{Table, not_found};
+use super::task::InMemoryTaskRepo;
 use crate::AppResult;
 use crate::ports::ProjectRepo;
+use crate::testing::event_log::InMemoryEventLog;
 use crate::testing::util::{lock, sort_by_created_then_id};
 use kas_domain::{Project, ProjectId};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Sibling in-memory stores used by [`ProjectRepo::delete_data`].
+#[derive(Clone)]
+pub struct InMemoryProjectDataLinks {
+    /// Agent rows.
+    pub agents: Arc<InMemoryAgentRepo>,
+    /// Task rows.
+    pub tasks: Arc<InMemoryTaskRepo>,
+    /// Mailbox rows.
+    pub messages: Arc<InMemoryMessageRepo>,
+    /// Permission-request rows.
+    pub permissions: Arc<InMemoryPermissionRepo>,
+    /// Per-agent event timelines.
+    pub event_log: Arc<InMemoryEventLog>,
+}
 
 /// In-memory [`ProjectRepo`].
 #[derive(Default)]
 pub struct InMemoryProjectRepo {
     table: Mutex<Table<ProjectId, Project>>,
+    data: OnceLock<InMemoryProjectDataLinks>,
 }
 
 impl InMemoryProjectRepo {
@@ -18,6 +39,18 @@ impl InMemoryProjectRepo {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Wires sibling stores so [`ProjectRepo::delete_data`] can clear related rows.
+    ///
+    /// # Panics
+    /// Panics when called more than once.
+    #[allow(clippy::panic)]
+    pub fn attach_data(&self, links: InMemoryProjectDataLinks) {
+        assert!(
+            self.data.set(links).is_ok(),
+            "project data links already attached"
+        );
     }
 }
 
@@ -40,6 +73,24 @@ impl ProjectRepo for InMemoryProjectRepo {
     }
 
     async fn delete(&self, id: ProjectId) -> AppResult<()> {
+        lock(&self.table)
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| not_found("project", &id))
+    }
+
+    async fn delete_data(&self, id: ProjectId) -> AppResult<()> {
+        if lock(&self.table).get(&id).is_none() {
+            return Err(not_found("project", &id));
+        }
+        if let Some(links) = self.data.get() {
+            let agent_ids = links.agents.ids_by_project(id);
+            links.event_log.delete_agents(&agent_ids);
+            links.permissions.delete_for_agents(&agent_ids);
+            links.agents.delete_by_project(id);
+            links.tasks.delete_by_project(id);
+            links.messages.delete_by_project(id);
+        }
         lock(&self.table)
             .remove(&id)
             .map(|_| ())

@@ -26,6 +26,14 @@ impl InMemoryEventLog {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Drops timelines for the given agents.
+    pub fn delete_agents(&self, agents: &[AgentId]) {
+        let mut map = lock(&self.agents);
+        for agent in agents {
+            map.remove(agent);
+        }
+    }
 }
 
 #[async_trait::async_trait]

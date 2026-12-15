@@ -19,6 +19,19 @@ impl InMemoryPermissionRepo {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Removes permission requests whose agent is in `agents`.
+    pub fn delete_for_agents(&self, agents: &[AgentId]) {
+        let mut table = lock(&self.table);
+        let ids: Vec<PermissionRequestId> = table
+            .values()
+            .filter(|request| agents.contains(&request.agent_id()))
+            .map(PermissionRequest::id)
+            .collect();
+        for id in ids {
+            table.remove(&id);
+        }
+    }
 }
 
 #[async_trait::async_trait]

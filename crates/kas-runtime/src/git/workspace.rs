@@ -2,7 +2,7 @@
 
 use super::cmd::{git, git_with_env};
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, Workspace};
+use kas_app::{AppError, AppResult, Workspace, WorktreeRemoval};
 use kas_domain::{AgentName, ProjectId};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -57,10 +57,12 @@ impl Workspace for GitWorkspace {
         }
     }
 
-    async fn remove_worktree(&self, worktree: &Path) -> AppResult<()> {
-        remove_worktree_inner(worktree)
-            .await
-            .map_err(AppError::from)
+    async fn remove_worktree(&self, worktree: &Path) -> AppResult<WorktreeRemoval> {
+        if !tokio::fs::try_exists(worktree).await.unwrap_or(false) {
+            return Ok(WorktreeRemoval::Removed);
+        }
+        ensure_under_base(&self.base, worktree).await?;
+        remove_worktree_inner(worktree, &[]).await
     }
 
     async fn create_first_commit(&self, repo: &Path) -> AppResult<()> {
@@ -239,33 +241,63 @@ mod branch_name_tests {
     }
 }
 
-async fn remove_worktree_inner(worktree: &Path) -> Result<(), RuntimeError> {
-    let path_str = worktree.to_string_lossy();
-    if let Ok(common) = git(worktree, &["rev-parse", "--git-common-dir"]).await {
-        let common = common.trim();
-        let git_dir = if Path::new(common).is_absolute() {
-            PathBuf::from(common)
-        } else {
-            worktree.join(common)
-        };
-        if git(
-            &git_dir,
-            &["worktree", "remove", "--force", path_str.as_ref()],
-        )
-        .await
-        .is_ok()
-        {
-            return Ok(());
-        }
-    }
-    if worktree.exists() {
-        tokio::fs::remove_dir_all(worktree)
-            .await
-            .map_err(|source| {
-                RuntimeError::io(format!("remove worktree {}", worktree.display()), source)
-            })?;
+async fn ensure_under_base(base: &Path, worktree: &Path) -> AppResult<()> {
+    let base = tokio::fs::canonicalize(base).await.map_err(|source| {
+        AppError::from(RuntimeError::io(
+            format!("canonicalize workspace base {}", base.display()),
+            source,
+        ))
+    })?;
+    let candidate = tokio::fs::canonicalize(worktree).await.map_err(|source| {
+        AppError::from(RuntimeError::io(
+            format!("canonicalize worktree {}", worktree.display()),
+            source,
+        ))
+    })?;
+    if !candidate.starts_with(&base) {
+        return Err(AppError::Validation(format!(
+            "refusing to remove worktree outside {}: {}",
+            base.display(),
+            worktree.display()
+        )));
     }
     Ok(())
+}
+
+/// Safe worktree removal: porcelain status first (locale-independent), then `git worktree remove`
+/// without `--force`.
+async fn remove_worktree_inner(
+    worktree: &Path,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<WorktreeRemoval> {
+    let status = git_with_env(
+        worktree,
+        &["status", "--porcelain", "--untracked-files=normal"],
+        extra_env,
+    )
+    .await
+    .map_err(AppError::from)?;
+    if !status.trim().is_empty() {
+        return Ok(WorktreeRemoval::KeptWithChanges);
+    }
+    let path_str = worktree.to_string_lossy();
+    let common = git_with_env(worktree, &["rev-parse", "--git-common-dir"], extra_env)
+        .await
+        .map_err(AppError::from)?;
+    let common = common.trim();
+    let git_dir = if Path::new(common).is_absolute() {
+        PathBuf::from(common)
+    } else {
+        worktree.join(common)
+    };
+    git_with_env(
+        &git_dir,
+        &["worktree", "remove", path_str.as_ref()],
+        extra_env,
+    )
+    .await
+    .map_err(AppError::from)?;
+    Ok(WorktreeRemoval::Removed)
 }
 
 fn ensure_git_work_tree(repo: &Path) -> Result<(), RuntimeError> {

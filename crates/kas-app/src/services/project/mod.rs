@@ -126,18 +126,6 @@ impl ProjectService {
             })
     }
 
-    /// Deletes a project by id, clearing assets and the identity undo record.
-    ///
-    /// # Errors
-    /// Returns [`AppError::NotFound`] when missing, or storage failures.
-    pub async fn delete(&self, id: ProjectId) -> AppResult<()> {
-        self.deps.projects.delete(id).await?;
-        self.deps.project_assets.remove_project_assets(id).await?;
-        self.deps.identity_undo.clear(id).await?;
-        self.deps.bus.publish(AppEvent::ProjectDeleted { id });
-        Ok(())
-    }
-
     /// Sets the project's isolation mode. Switching does not touch running agents.
     ///
     /// # Errors

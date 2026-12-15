@@ -4,10 +4,10 @@
 
 pub(crate) use kas_app::testing::{
     FakeConnector, FakeMcpAccess, FakeSettingsRepo, FakeWorkspace, RecordingEventBus,
-    memory_deps_with_mcp, write_bare_git_dir,
+    mark_bare_git_committed, memory_deps_with_mcp, write_bare_git_dir,
 };
 pub(crate) use kas_app::{
-    AppError, CoordinatorService, Deps, MailboxService, ProjectService, SettingsService,
+    AppError, AppEvent, CoordinatorService, Deps, MailboxService, ProjectService, SettingsService,
 };
 pub(crate) use kas_domain::{
     AgentKind, ModelChoice, ModelDefaults, ModelId, PermissionMode, Project, ProjectName,
@@ -17,7 +17,9 @@ pub(crate) use std::sync::Arc;
 
 pub(crate) struct Fixture {
     pub(crate) deps: Deps,
+    pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) connector: Arc<FakeConnector>,
+    pub(crate) workspace: Arc<FakeWorkspace>,
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) agents: Arc<kas_app::AgentService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
@@ -46,9 +48,9 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
     let workspace_root = std::env::temp_dir().join("kas-app-coordinator-service-wt");
     let workspace = Arc::new(FakeWorkspace::new(workspace_root));
     let deps = memory_deps_with_mcp(
-        bus,
+        Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        workspace as Arc<dyn kas_app::Workspace>,
+        Arc::clone(&workspace) as Arc<dyn kas_app::Workspace>,
         mcp as Arc<dyn kas_app::McpAccess>,
     );
     let (agents, mailbox) = kas_app::build_agent_graph(deps.clone());
@@ -72,7 +74,9 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
     ));
     Fixture {
         deps,
+        bus,
         connector,
+        workspace,
         settings,
         agents,
         coordinator,
@@ -112,5 +116,7 @@ pub(crate) async fn make_project(fx: &Fixture, name: &str) -> (tempfile::TempDir
 
 #[path = "coordinator_service/ensure.rs"]
 mod ensure;
+#[path = "coordinator_service/remove.rs"]
+mod remove;
 #[path = "coordinator_service/send.rs"]
 mod send;

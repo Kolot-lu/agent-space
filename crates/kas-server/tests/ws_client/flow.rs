@@ -1,6 +1,73 @@
 use super::*;
 
 #[tokio::test]
+async fn delete_project_returns_done_and_project_deleted_event() {
+    let (mut ws, _harness) = connect_welcomed("secret").await;
+    let git = make_git_dir();
+    let path = git.path().to_string_lossy().into_owned();
+    send_request(
+        &mut ws,
+        RequestId(1),
+        Command::CreateProject {
+            name: "Gone".into(),
+            path,
+            description: None,
+            icon: None,
+        },
+    )
+    .await;
+    let project_id = expect_project_response(&mut ws, RequestId(1)).await;
+
+    send_request(
+        &mut ws,
+        RequestId(2),
+        Command::DeleteProject {
+            project: project_id.clone(),
+        },
+    )
+    .await;
+
+    let mut saw_done = false;
+    let mut saw_deleted = false;
+    for _ in 0..20 {
+        match recv_server(&mut ws).await {
+            ServerMessage::Response {
+                id: RequestId(2),
+                outcome:
+                    Outcome::Success {
+                        output: CommandOutput::Done,
+                    },
+            } => saw_done = true,
+            ServerMessage::Event {
+                event: kas_protocol::Event::ProjectDeleted { id },
+            } if id == project_id => {
+                saw_deleted = true;
+            }
+            ServerMessage::Event { .. } => {}
+            other => panic!("unexpected frame: {other:?}"),
+        }
+        if saw_done && saw_deleted {
+            break;
+        }
+    }
+    assert!(saw_done, "expected Done");
+    assert!(saw_deleted, "expected project_deleted event");
+
+    send_request(&mut ws, RequestId(3), Command::ListProjects).await;
+    match expect_success(&mut ws, RequestId(3)).await {
+        Outcome::Success {
+            output: CommandOutput::Projects { projects },
+        } => {
+            assert!(
+                projects.iter().all(|project| project.id != project_id),
+                "deleted project must not appear in list"
+            );
+        }
+        other => panic!("expected Projects list, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn hello_create_project_spawn_agent_reaches_idle() {
     let (mut ws, _harness) = connect_welcomed("secret").await;
     let git = make_git_dir();
