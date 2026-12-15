@@ -5,6 +5,7 @@
 mod common;
 
 use kas_app::{ProjectIdentityUndoRepo, ProjectRepo};
+use kas_domain::test_support::abs_path;
 use kas_domain::{ProjectIcon, ProjectIdentity, ProjectName};
 use rusqlite::Connection;
 use std::path::Path;
@@ -65,6 +66,7 @@ fn write_v6_db(path: &Path) {
         ",
     )
     .expect("v6 tables");
+    let root = abs_path("old-project");
     conn.execute(
         "INSERT INTO projects (id, name, created_at_nanos, repos_json, root, isolation)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -73,7 +75,7 @@ fn write_v6_db(path: &Path) {
             "Legacy",
             0i64,
             "[]",
-            "/tmp/old-project",
+            root.to_string_lossy().as_ref(),
             "in_place"
         ],
     )

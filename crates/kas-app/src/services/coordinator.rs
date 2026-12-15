@@ -204,8 +204,8 @@ mod bootstrap_tests {
     #![allow(clippy::expect_used)]
 
     use super::bootstrap_prompt;
+    use kas_domain::test_support::abs_path;
     use kas_domain::{IsolationMode, Project, ProjectId, ProjectName};
-    use std::path::PathBuf;
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -215,7 +215,7 @@ mod bootstrap_tests {
             ProjectName::new("Demo").expect("name"),
             OffsetDateTime::UNIX_EPOCH,
         );
-        project.set_root(PathBuf::from("/tmp/demo")).expect("root");
+        project.set_root(abs_path("demo")).expect("root");
         project.set_isolation(mode);
         project
     }

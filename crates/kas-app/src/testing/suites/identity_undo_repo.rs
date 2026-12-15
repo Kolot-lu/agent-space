@@ -3,10 +3,10 @@
 use crate::ports::{Clock, IdGen, ProjectIdentityUndoRepo, ProjectRepo};
 use crate::testing::suites::helpers::unwrap_ok;
 use crate::testing::{FixedClock, SequentialIdGen};
+use kas_domain::test_support::abs_path;
 use kas_domain::{
     IconColor, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectIdentity, ProjectName,
 };
-use std::path::PathBuf;
 use time::OffsetDateTime;
 
 /// Runs the generic undo-repo checks against `repo`.
@@ -23,7 +23,7 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn ProjectIdentityUndoRepo)
         return;
     };
     let mut parent = Project::new(project, name.clone(), clock.now());
-    assert!(parent.set_root(PathBuf::from("/tmp/undo")).is_ok());
+    assert!(parent.set_root(abs_path("undo")).is_ok());
     assert!(projects.save(&parent).await.is_ok());
 
     assert!(matches!(unwrap_ok(repo.take(project).await), Some(None)));

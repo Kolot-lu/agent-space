@@ -4,10 +4,10 @@ use crate::AppError;
 use crate::ports::{Clock, IdGen, ProjectRepo};
 use crate::testing::suites::helpers::unwrap_ok;
 use crate::testing::{FixedClock, SequentialIdGen};
+use kas_domain::test_support::abs_path;
 use kas_domain::{
     IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName,
 };
-use std::path::PathBuf;
 use std::time::Duration;
 use time::OffsetDateTime;
 
@@ -44,10 +44,10 @@ pub async fn run(repo: &dyn ProjectRepo) {
 
     clock.advance(Duration::from_secs(10));
     let mut later = Project::new(id_later, name_b.clone(), clock.now());
-    assert!(later.set_root(PathBuf::from("/tmp/later")).is_ok());
+    assert!(later.set_root(abs_path("later")).is_ok());
     clock.set(OffsetDateTime::UNIX_EPOCH);
     let mut earlier = Project::new(id_earlier, name_a, clock.now());
-    assert!(earlier.set_root(PathBuf::from("/tmp/earlier")).is_ok());
+    assert!(earlier.set_root(abs_path("earlier")).is_ok());
 
     assert!(repo.save(&later).await.is_ok());
     assert!(repo.save(&earlier).await.is_ok());
@@ -96,8 +96,9 @@ async fn round_trip_identity_fields(
         let Some(name) = unwrap_ok(ProjectName::new("Identity")) else {
             return;
         };
+        let identity_root = abs_path("identity");
         let mut project = Project::new(id, name, clock.now());
-        assert!(project.set_root(PathBuf::from("/tmp/identity")).is_ok());
+        assert!(project.set_root(identity_root.clone()).is_ok());
         project.set_icon(icon.clone());
         project.set_isolation(isolation);
         if let Some(text) = description {
@@ -121,7 +122,7 @@ async fn round_trip_identity_fields(
             loaded.description().map(ProjectDescription::as_str),
             description
         );
-        assert_eq!(loaded.root(), PathBuf::from("/tmp/identity").as_path());
+        assert_eq!(loaded.root(), identity_root.as_path());
         assert!(repo.delete(id).await.is_ok());
     }
 
@@ -130,7 +131,7 @@ async fn round_trip_identity_fields(
         return;
     };
     let mut project = Project::new(id, name, clock.now());
-    assert!(project.set_root(PathBuf::from("/tmp/no-coord")).is_ok());
+    assert!(project.set_root(abs_path("no-coord")).is_ok());
     project.set_coordinator_can_edit_identity(false);
     assert!(repo.save(&project).await.is_ok());
     let Some(loaded) = unwrap_ok(repo.get(id).await) else {

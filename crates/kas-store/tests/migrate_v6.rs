@@ -5,18 +5,21 @@
 mod common;
 
 use kas_app::{AgentRepo, ProjectRepo};
+use kas_domain::test_support::abs_path;
 use kas_domain::{AgentWorkspace, IsolationMode, ProjectIcon};
 use rusqlite::Connection;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const PROJECT_ID: &str = "22222222-2222-4222-8222-222222222222";
 const AGENT_ID: &str = "33333333-3333-4333-8333-333333333333";
 
 #[tokio::test]
 async fn v5_to_v6_backfills_project_and_agent() {
+    let root = abs_path("old-project");
+    let worktree = abs_path("wt");
     let dir = common::temp_dir("kas-v6-mig");
     let path = dir.join("migrate.db");
-    write_v5_db(&path);
+    write_v5_db(&path, &root, &worktree);
     let store = kas_store::open(&path).expect("migrate v5→v6");
     let project = store
         .projects()
@@ -24,7 +27,7 @@ async fn v5_to_v6_backfills_project_and_agent() {
         .await
         .expect("get")
         .expect("present");
-    assert_eq!(project.root(), PathBuf::from("/tmp/old-project").as_path());
+    assert_eq!(project.root(), root.as_path());
     assert_eq!(project.isolation(), IsolationMode::Worktrees);
     assert!(matches!(project.icon(), ProjectIcon::Monogram));
     assert_eq!(project.repos().len(), 1);
@@ -38,12 +41,12 @@ async fn v5_to_v6_backfills_project_and_agent() {
         .expect("agent present");
     assert!(matches!(
         agent.workspace(),
-        Some(AgentWorkspace::Worktree { cwd, .. }) if cwd == PathBuf::from("/tmp/wt").as_path()
+        Some(AgentWorkspace::Worktree { cwd, .. }) if cwd == worktree.as_path()
     ));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn write_v5_db(path: &Path) {
+fn write_v5_db(path: &Path, root: &Path, worktree: &Path) {
     let conn = Connection::open(path).expect("create");
     conn.execute_batch(
         r"
@@ -69,8 +72,10 @@ fn write_v5_db(path: &Path) {
         ",
     )
     .expect("v5 tables");
+    let root_json = json_path(root);
+    let worktree_json = json_path(worktree);
     let repos_json = format!(
-        r#"[{{"id":"11111111-1111-4111-8111-111111111111","project_id":"{PROJECT_ID}","name":"main","path":"/tmp/old-project","default_branch":"main","remote":null,"roles":[]}}]"#
+        r#"[{{"id":"11111111-1111-4111-8111-111111111111","project_id":"{PROJECT_ID}","name":"main","path":{root_json},"default_branch":"main","remote":null,"roles":[]}}]"#
     );
     conn.execute(
         "INSERT INTO projects (id, name, created_at_nanos, repos_json) VALUES (?1, ?2, ?3, ?4)",
@@ -78,7 +83,7 @@ fn write_v5_db(path: &Path) {
     )
     .expect("project");
     let payload = format!(
-        r#"{{"id":"{AGENT_ID}","project_id":"{PROJECT_ID}","name":"worker","role":"core","kind":"worker","model":{{"provider":"claude","model":"opus"}},"permission_mode":"manual","status":{{"type":"created"}},"session_id":null,"worktree_path":"/tmp/wt","token_usage":{{"input":0,"output":0,"cache_read":0,"cache_write":0}}}}"#
+        r#"{{"id":"{AGENT_ID}","project_id":"{PROJECT_ID}","name":"worker","role":"core","kind":"worker","model":{{"provider":"claude","model":"opus"}},"permission_mode":"manual","status":{{"type":"created"}},"session_id":null,"worktree_path":{worktree_json},"token_usage":{{"input":0,"output":0,"cache_read":0,"cache_write":0}}}}"#
     );
     conn.execute(
         "INSERT INTO agents (id, project_id, name, payload) VALUES (?1, ?2, ?3, ?4)",
@@ -86,6 +91,10 @@ fn write_v5_db(path: &Path) {
     )
     .expect("agent");
     conn.pragma_update(None, "user_version", 5u32).expect("v5");
+}
+
+fn json_path(path: &Path) -> String {
+    serde_json::to_string(&path.to_string_lossy()).expect("path json")
 }
 
 fn workspace_kind(path: &Path) -> String {

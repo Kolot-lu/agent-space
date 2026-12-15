@@ -283,8 +283,9 @@ mod tests {
                 reason: "must be an absolute path",
             }
         );
-        project.set_root(PathBuf::from("/abs/root")).unwrap();
-        assert_eq!(project.root(), Path::new("/abs/root"));
+        let absolute = crate::test_support::abs_path("abs-root");
+        project.set_root(absolute.clone()).unwrap();
+        assert_eq!(project.root(), absolute.as_path());
     }
 
     #[test]

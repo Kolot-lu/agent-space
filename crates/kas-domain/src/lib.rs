@@ -20,6 +20,10 @@ mod secret;
 mod task;
 mod usage;
 
+/// Test-only path helpers shared across workspace crates.
+#[doc(hidden)]
+pub mod test_support;
+
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use error::DomainError;
 pub use event::{

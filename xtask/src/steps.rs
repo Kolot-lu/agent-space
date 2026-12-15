@@ -82,7 +82,13 @@ fn step_test(opts: CiOptions) -> Vec<Command> {
     if run::tool_is_available("cargo-nextest") {
         vec![
             run::cargo_with_jobs(
-                ["nextest", "run", "--workspace", "--all-features"],
+                [
+                    "nextest",
+                    "run",
+                    "--workspace",
+                    "--all-features",
+                    "--no-fail-fast",
+                ],
                 opts.jobs,
             ),
             run::cargo_with_jobs(

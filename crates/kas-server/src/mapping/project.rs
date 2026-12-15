@@ -121,8 +121,8 @@ fn project_repo(repo: &domain::Repo) -> ProjectRepo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kas_domain::test_support::abs_path;
     use kas_domain::{ProjectId, ProjectName, Repo, RepoId, RepoName};
-    use std::path::PathBuf;
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -133,12 +133,13 @@ mod tests {
             ProjectName::new("Demo").unwrap(),
             OffsetDateTime::UNIX_EPOCH,
         );
-        domain_project.set_root(PathBuf::from("/tmp/demo")).unwrap();
+        let root = abs_path("demo");
+        domain_project.set_root(root.clone()).unwrap();
         let repo = Repo::new(
             RepoId::from_uuid(Uuid::from_u128(1)),
             project_id,
             RepoName::new("main").unwrap(),
-            PathBuf::from("/tmp/demo"),
+            root,
             "main".into(),
             None,
             Vec::new(),
@@ -151,13 +152,14 @@ mod tests {
     #[test]
     fn project_maps_repos_root_and_image_icon() {
         let mut domain_project = demo_project();
+        let expected_root = domain_project.root().to_string_lossy().into_owned();
         let wire = project(&domain_project);
         assert_eq!(wire.name, "Demo");
-        assert_eq!(wire.root, "/tmp/demo");
+        assert_eq!(wire.root, expected_root);
         assert_eq!(wire.isolation, IsolationMode::InPlace);
         assert_eq!(wire.icon, ProjectIcon::Monogram);
         assert_eq!(wire.repos.len(), 1);
-        assert_eq!(wire.repos[0].path, "/tmp/demo");
+        assert_eq!(wire.repos[0].path, expected_root);
         domain_project.set_icon(domain::ProjectIcon::Image {
             file: "icon.png".into(),
         });
