@@ -22,6 +22,8 @@ export type ProjectSettingsShellProps = {
   readonly pickImage?: PickProjectIconFn;
   /** Initial section. Defaults to General. */
   readonly initialSection?: ProjectSettingsSection;
+  /** After removing the project from Kolot Agent Space. */
+  readonly onProjectRemoved?: () => void;
 };
 
 /**
@@ -48,6 +50,7 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             project={props.project}
             iconCache={props.iconCache}
             pickImage={pickImage}
+            onRemoved={props.onProjectRemoved}
           />
         </If>
         <If when={section() === "agents"}>

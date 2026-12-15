@@ -49,6 +49,10 @@ export function createProjectIconCache(client: DaemonClient): ProjectIconCache {
         event.type === "project_identity_changed_by_coordinator"
       ) {
         invalidate(event.project.id);
+        return;
+      }
+      if (event.type === "project_deleted") {
+        invalidate(event.id);
       }
     });
   }

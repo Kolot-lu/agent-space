@@ -230,6 +230,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}
         isReady={props.isReady}
+        onProjectRemoved={props.onBack}
       />
       <QuickSwitcher
         open={switcherOpen()}

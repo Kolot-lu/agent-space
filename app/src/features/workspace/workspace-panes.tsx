@@ -54,6 +54,7 @@ export type WorkspacePanesProps = {
   readonly onSetupProvider?: () => void;
   readonly isReady?: (provider: string) => boolean;
   readonly iconCache?: ProjectIconCache;
+  readonly onProjectRemoved?: () => void;
 };
 
 /**
@@ -128,6 +129,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           iconCache={props.iconCache}
           onSetupProvider={props.onSetupProvider}
           isReady={props.isReady}
+          onProjectRemoved={props.onProjectRemoved}
         />
       </If>
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>

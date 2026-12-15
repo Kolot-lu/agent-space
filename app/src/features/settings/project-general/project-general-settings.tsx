@@ -11,6 +11,8 @@ import {
   defaultPickProjectIcon,
   type PickProjectIconFn,
 } from "./pick-project-icon";
+import { createRemoveProjectController } from "./remove-project-controller";
+import { RemoveProjectSection } from "./remove-project-section";
 
 export type { PickProjectIconFn };
 
@@ -24,10 +26,13 @@ export type ProjectGeneralSettingsProps = {
    */
   readonly imageData?: string | null;
   readonly pickImage?: PickProjectIconFn;
+  /** After a successful remove: leave the project (Projects screen). */
+  readonly onRemoved?: () => void;
 };
 
 /**
- * Project settings → General: icon, name, description, coordinator edit switch.
+ * Project settings → General: icon, name, description, coordinator edit switch,
+ * and remove project.
  */
 export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
   const pickImage = props.pickImage ?? defaultPickProjectIcon;
@@ -40,6 +45,11 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
     getPropsProject: () => props.project,
   });
   const mark = () => editor.marks();
+  const remove = createRemoveProjectController({
+    client: props.client,
+    getProject: () => props.project,
+    onRemoved: () => props.onRemoved?.(),
+  });
 
   return (
     <SettingsPage
@@ -122,6 +132,11 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
         onChange={(enabled) => {
           void editor.onCoordinatorSwitch(enabled);
         }}
+      />
+      <RemoveProjectSection
+        name={editor.project().name}
+        root={editor.project().root}
+        controller={remove}
       />
     </SettingsPage>
   );

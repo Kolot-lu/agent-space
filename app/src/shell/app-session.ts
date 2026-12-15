@@ -8,6 +8,7 @@ import {
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
+import { applyProjectSessionEvent } from "./project-session-events";
 import { connectDaemon } from "./session-connect";
 import { loadDoctor, loadProjects } from "./session-loads";
 
@@ -32,6 +33,7 @@ export function createAppSession() {
   const clientRef = signal<DaemonClient | null>(null);
   const iconCache = signal<ProjectIconCache | null>(null);
   let unbindIconCache: (() => void) | null = null;
+  let unbindProjectEvents: (() => void) | null = null;
   const providerSetup = createProviderSetupStore();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
@@ -131,9 +133,17 @@ export function createAppSession() {
         clientRef,
         onClientReady: (client) => {
           unbindIconCache?.();
+          unbindProjectEvents?.();
           const cache = createProjectIconCache(client);
           unbindIconCache = cache.bindEvents(client);
           iconCache.set(cache);
+          unbindProjectEvents = client.subscribe((event) => {
+            applyProjectSessionEvent(event, {
+              projects,
+              currentProjectId,
+              onLeaveDeletedProject: goToProjects,
+            });
+          });
           void providerSetup.load(client);
         },
       }),

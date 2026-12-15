@@ -138,3 +138,19 @@ test("coordinator event marks fields and Undo sends undo_project_identity", asyn
   );
   await app.waitFor("id:project-general-restored");
 });
+
+test("Remove project opens a confirmation sheet and Cancel closes it", async () => {
+  const app = await openGeneral();
+  expect(app.shows("id:remove-project-section")).toBe(true);
+  await app.press("id:remove-project-open");
+  await app.waitFor("id:remove-project-sheet");
+  const texts = app.texts().map(String);
+  expect(texts.some((item) => item.includes("Remove “shop-api”?"))).toBe(true);
+  expect(
+    texts.some((item) =>
+      item.includes("Nothing in") && item.includes("is changed or deleted"),
+    ),
+  ).toBe(true);
+  await app.press("id:remove-project-cancel");
+  await app.waitUntil(() => app.shows("id:remove-project-sheet") === false);
+});
