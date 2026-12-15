@@ -1,19 +1,28 @@
 import {
-  errorMessage,
   getProjectIcon,
   setProjectIconImage,
   updateProject,
   type ProjectIconCache,
 } from "../../../api";
-import type { Project } from "../../../generated";
+import type { IconColor, Project } from "../../../generated";
 import { firstGrapheme, modeFromIcon } from "./identity-diff";
 import type { IconEditorMode } from "./identity-icon-editor";
 import type {
   IdentityEditorPorts,
   IdentityEditorSignals,
 } from "./identity-editor-signals";
+import {
+  runIdentitySave,
+  type IdentitySaveStatus,
+} from "./identity-save-status";
 
-type IconCtx = IdentityEditorSignals & IdentityEditorPorts;
+/** Real default when switching to emoji mode with an empty field (not only a placeholder). */
+export const DEFAULT_EMOJI = "📁";
+
+type IconCtx = IdentityEditorSignals &
+  IdentityEditorPorts & {
+    readonly saveStatus: IdentitySaveStatus;
+  };
 
 /**
  * Upload / emoji / monogram saves and image byte loading for the identity form.
@@ -91,10 +100,23 @@ export function createIconActions(ctx: IconCtx) {
     }
   }
 
+  async function persistIcon(
+    icon: { kind: "monogram" } | { kind: "emoji"; emoji: string; color: IconColor },
+  ): Promise<void> {
+    await runIdentitySave(ctx.saveStatus, ctx.iconError, async () => {
+      ctx.applyProject(
+        await updateProject(ctx.client, { id: ctx.project().id, icon }),
+        false,
+      );
+      ctx.clearMark("icon");
+    });
+  }
+
   async function saveEmojiIcon(): Promise<void> {
-    const emoji = firstGrapheme(ctx.emojiDraft());
+    let emoji = firstGrapheme(ctx.emojiDraft());
     if (emoji === "") {
-      return;
+      emoji = DEFAULT_EMOJI;
+      ctx.emojiDraft.set(DEFAULT_EMOJI);
     }
     const color = ctx.colorDraft();
     const current = ctx.project().icon;
@@ -105,19 +127,7 @@ export function createIconActions(ctx: IconCtx) {
     ) {
       return;
     }
-    ctx.iconError.set(null);
-    try {
-      ctx.applyProject(
-        await updateProject(ctx.client, {
-          id: ctx.project().id,
-          icon: { kind: "emoji", emoji, color },
-        }),
-        false,
-      );
-      ctx.clearMark("icon");
-    } catch (caught) {
-      ctx.iconError.set(errorMessage(caught));
-    }
+    await persistIcon({ kind: "emoji", emoji, color });
   }
 
   async function saveMonogram(): Promise<void> {
@@ -125,29 +135,16 @@ export function createIconActions(ctx: IconCtx) {
       ctx.mode.set("monogram");
       return;
     }
-    ctx.iconError.set(null);
-    try {
-      ctx.applyProject(
-        await updateProject(ctx.client, {
-          id: ctx.project().id,
-          icon: { kind: "monogram" },
-        }),
-        false,
-      );
-      ctx.clearMark("icon");
-    } catch (caught) {
-      ctx.iconError.set(errorMessage(caught));
-    }
+    await persistIcon({ kind: "monogram" });
   }
 
   async function uploadImage(): Promise<void> {
-    ctx.iconError.set(null);
-    try {
-      const path = await ctx.pickImage("Choose a project icon");
-      if (path == null || path === "") {
-        ctx.mode.set(modeFromIcon(ctx.project()));
-        return;
-      }
+    const path = await ctx.pickImage("Choose a project icon");
+    if (path == null || path === "") {
+      ctx.mode.set(modeFromIcon(ctx.project()));
+      return;
+    }
+    const ok = await runIdentitySave(ctx.saveStatus, ctx.iconError, async () => {
       const saved = await setProjectIconImage(
         ctx.client,
         ctx.project().id,
@@ -157,8 +154,8 @@ export function createIconActions(ctx: IconCtx) {
       ctx.clearMark("icon");
       ctx.getIconCache()?.invalidate(ctx.project().id);
       await loadImage(saved, ctx.getIconCache());
-    } catch (caught) {
-      ctx.iconError.set(errorMessage(caught));
+    });
+    if (!ok) {
       ctx.mode.set(modeFromIcon(ctx.project()));
     }
   }
@@ -173,8 +170,8 @@ export function createIconActions(ctx: IconCtx) {
       void saveMonogram();
       return;
     }
-    if (ctx.emojiDraft() === "") {
-      ctx.emojiDraft.set("📁");
+    if (firstGrapheme(ctx.emojiDraft()) === "") {
+      ctx.emojiDraft.set(DEFAULT_EMOJI);
     }
     void saveEmojiIcon();
   }

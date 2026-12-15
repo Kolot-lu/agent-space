@@ -12,6 +12,7 @@ import type {
   EditorSignal,
   IdentityEditorSignals,
 } from "./identity-editor-signals";
+import type { IdentitySaveStatus } from "./identity-save-status";
 
 const RESTORED_MS = 2500;
 
@@ -49,6 +50,7 @@ type CoordinatorCtx = {
     current: Project,
     cache: ProjectIconCache | undefined,
   ) => Promise<void>;
+  readonly saveStatus: IdentitySaveStatus;
 };
 
 /**
@@ -57,15 +59,18 @@ type CoordinatorCtx = {
 export function createCoordinatorActions(ctx: CoordinatorCtx) {
   async function onCoordinatorSwitch(enabled: boolean): Promise<void> {
     ctx.switchError.set(null);
+    ctx.saveStatus.clearError();
     try {
-      ctx.applyProject(
-        await setProjectCoordinatorEdits(
-          ctx.client,
-          ctx.project().id,
-          enabled,
-        ),
-        false,
-      );
+      await ctx.saveStatus.runSave(async () => {
+        ctx.applyProject(
+          await setProjectCoordinatorEdits(
+            ctx.client,
+            ctx.project().id,
+            enabled,
+          ),
+          false,
+        );
+      });
     } catch (caught) {
       ctx.switchError.set(errorMessage(caught));
     }
@@ -75,14 +80,17 @@ export function createCoordinatorActions(ctx: CoordinatorCtx) {
     ctx.iconError.set(null);
     ctx.nameError.set(null);
     ctx.descError.set(null);
+    ctx.saveStatus.clearError();
     try {
-      const saved = await undoProjectIdentity(ctx.client, ctx.project().id);
-      ctx.applyProject(saved, false);
-      ctx.marks.set(null);
-      ctx.getIconCache()?.invalidate(ctx.project().id);
-      await ctx.loadImage(saved, ctx.getIconCache());
-      ctx.restored.set(true);
-      setTimeout(() => ctx.restored.set(false), RESTORED_MS);
+      await ctx.saveStatus.runSave(async () => {
+        const saved = await undoProjectIdentity(ctx.client, ctx.project().id);
+        ctx.applyProject(saved, false);
+        ctx.marks.set(null);
+        ctx.getIconCache()?.invalidate(ctx.project().id);
+        await ctx.loadImage(saved, ctx.getIconCache());
+        ctx.restored.set(true);
+        setTimeout(() => ctx.restored.set(false), RESTORED_MS);
+      });
     } catch (caught) {
       ctx.nameError.set(errorMessage(caught));
     }

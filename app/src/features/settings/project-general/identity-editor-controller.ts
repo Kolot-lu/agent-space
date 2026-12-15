@@ -1,6 +1,6 @@
 import { effect, signal, untracked } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../../api";
-import type { IconColor, Project } from "../../../generated";
+import type { IconColor, Project, ProjectIcon } from "../../../generated";
 import {
   createClearMark,
   createCoordinatorActions,
@@ -8,12 +8,17 @@ import {
 import {
   colorFromProject,
   emojiFromProject,
+  firstGrapheme,
   iconEqual,
   modeFromIcon,
   type IdentityFieldMarks,
 } from "./identity-diff";
-import { createIconActions } from "./identity-icon-actions";
+import { createIconActions, DEFAULT_EMOJI } from "./identity-icon-actions";
 import type { IdentityEditorSignals } from "./identity-editor-signals";
+import {
+  createDebouncedSave,
+  createIdentitySaveStatus,
+} from "./identity-save-status";
 import { createTextActions } from "./identity-text-actions";
 import type { PickProjectIconFn } from "./pick-project-icon";
 
@@ -35,20 +40,67 @@ export type CreateIdentityEditorOptions = {
  */
 export function createIdentityEditor(options: CreateIdentityEditorOptions) {
   const signals = createSignals(options.initial, options.initialImageData);
+  const saveStatus = createIdentitySaveStatus();
   const applyProject = makeApplyProject(signals);
   const clearMark = createClearMark(signals.marks);
-  const actions = wireActions(options, signals, applyProject, clearMark);
+  const actions = wireActions(options, signals, applyProject, clearMark, saveStatus);
+  const nameDebounce = createDebouncedSave(actions.saveName);
+  const descDebounce = createDebouncedSave(actions.saveDescription);
+  const emojiDebounce = createDebouncedSave(actions.saveEmojiIcon);
   bindEffects(options, signals, actions.loadImage, actions.bindIdentityEvents);
   return {
     DESC_MAX,
     ...pickSignals(signals),
+    saveStatus: saveStatus.status,
+    previewIcon: () => previewIcon(signals),
     saveName: actions.saveName,
     saveDescription: actions.saveDescription,
     saveEmojiIcon: actions.saveEmojiIcon,
     onModeChange: actions.onModeChange,
     onCoordinatorSwitch: actions.onCoordinatorSwitch,
     undoCoordinator: actions.undoCoordinator,
+    onNameChange: (value: string) => {
+      signals.nameDraft.set(value);
+      signals.nameError.set(null);
+      saveStatus.clearError();
+      nameDebounce.schedule();
+    },
+    onNameCommit: () => {
+      nameDebounce.flush();
+    },
+    onDescChange: (value: string) => {
+      signals.descDraft.set(value.slice(0, DESC_MAX));
+      signals.descError.set(null);
+      saveStatus.clearError();
+      descDebounce.schedule();
+    },
+    onDescCommit: () => {
+      descDebounce.flush();
+    },
+    onEmojiChange: (value: string) => {
+      signals.emojiDraft.set(value);
+      signals.iconError.set(null);
+      saveStatus.clearError();
+      emojiDebounce.schedule();
+    },
+    onEmojiCommit: () => {
+      emojiDebounce.flush();
+    },
+    onColorChange: (color: IconColor) => {
+      signals.colorDraft.set(color);
+      saveStatus.clearError();
+      emojiDebounce.cancel();
+      void actions.saveEmojiIcon();
+    },
   };
+}
+
+function previewIcon(signals: IdentityEditorSignals): ProjectIcon {
+  if (signals.mode() !== "emoji") {
+    return signals.project().icon;
+  }
+  const emoji = firstGrapheme(signals.emojiDraft()) || DEFAULT_EMOJI;
+  return { kind: "emoji", emoji, color: signals.colorDraft() };
 }
 
 function wireActions(
@@ -56,6 +108,7 @@ function wireActions(
   signals: IdentityEditorSignals,
   applyProject: (next: Project, fromCoordinator: boolean) => void,
   clearMark: (field: "icon" | "name" | "description") => void,
+  saveStatus: ReturnType<typeof createIdentitySaveStatus>,
 ) {
   const icons = createIconActions({
     ...signals,
@@ -65,6 +118,7 @@ function wireActions(
     initialImageData: options.initialImageData,
     applyProject,
     clearMark,
+    saveStatus,
   });
   const text = createTextActions({
     project: signals.project,
@@ -75,6 +129,7 @@ function wireActions(
     client: options.client,
     applyProject,
     clearMark,
+    saveStatus,
   });
   const coordinator = createCoordinatorActions({
     project: signals.project,
@@ -89,6 +144,7 @@ function wireActions(
     getIconCache: options.getIconCache,
     applyProject,
     loadImage: icons.loadImage,
+    saveStatus,
   });
   return {
     loadImage: icons.loadImage,
@@ -157,14 +213,18 @@ function createSignals(
   };
 }
 
+function syncDrafts(signals: IdentityEditorSignals, next: Project): void {
+  signals.project.set(next);
+  signals.nameDraft.set(next.name);
+  signals.descDraft.set(next.description ?? "");
+  signals.emojiDraft.set(emojiFromProject(next));
+  signals.colorDraft.set(colorFromProject(next));
+  signals.mode.set(modeFromIcon(next));
+}
+
 function makeApplyProject(signals: IdentityEditorSignals) {
   return (next: Project, fromCoordinator: boolean): void => {
-    signals.project.set(next);
-    signals.nameDraft.set(next.name);
-    signals.descDraft.set(next.description ?? "");
-    signals.emojiDraft.set(emojiFromProject(next));
-    signals.colorDraft.set(colorFromProject(next));
-    signals.mode.set(modeFromIcon(next));
+    syncDrafts(signals, next);
     if (!fromCoordinator) {
       signals.baseline.set(next);
     }
@@ -181,12 +241,7 @@ function bindPropSync(
     if (sameIdentity(prev, next)) {
       return;
     }
-    signals.project.set(next);
-    signals.nameDraft.set(next.name);
-    signals.descDraft.set(next.description ?? "");
-    signals.emojiDraft.set(emojiFromProject(next));
-    signals.colorDraft.set(colorFromProject(next));
-    signals.mode.set(modeFromIcon(next));
+    syncDrafts(signals, next);
     if (next.id !== prev.id) {
       signals.marks.set(null);
       signals.baseline.set(next);

@@ -24,12 +24,15 @@ export type PressableProps = {
   readonly children?: JSX.Element;
 };
 
+/** Solid fills (primary, danger): shadow, brightness on hover/press (never opacity), focus ring. */
+const SOLID_STATES =
+  "shadow-sm hover:brightness-110 active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+
 const LABEL_VARIANT_CLASS: Record<ButtonVariant, string> = {
   default:
     "border border-border bg-card text-foreground hover:bg-surface-2 active:bg-surface-3 shadow-sm",
-  primary: "border border-transparent bg-primary text-primary-foreground active:bg-primary/90",
-  danger:
-    "border border-transparent bg-destructive-solid text-destructive-foreground active:opacity-90",
+  primary: `border border-transparent bg-primary text-primary-foreground ${SOLID_STATES}`,
+  danger: `border border-transparent bg-destructive-solid text-destructive-foreground ${SOLID_STATES}`,
   dangerOutline: "border border-border bg-card text-destructive hover:bg-destructive-soft",
   ghost:
     "border border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-surface-3 hover:text-foreground",
@@ -37,8 +40,8 @@ const LABEL_VARIANT_CLASS: Record<ButtonVariant, string> = {
 
 const ICON_VARIANT_CLASS: Record<ButtonVariant, string> = {
   default: "border border-border bg-card hover:bg-surface-2 active:bg-surface-3 shadow-sm",
-  primary: "border border-transparent bg-primary active:bg-primary/90",
-  danger: "border border-transparent bg-destructive-solid active:opacity-90",
+  primary: `border border-transparent bg-primary ${SOLID_STATES}`,
+  danger: `border border-transparent bg-destructive-solid ${SOLID_STATES}`,
   dangerOutline: "border border-border bg-card hover:bg-destructive-soft",
   ghost: "border border-transparent bg-transparent shadow-none hover:bg-surface-3",
 };
@@ -81,12 +84,12 @@ export function pressableClass(
       : "flex-row items-center justify-center gap-1.5 self-start";
   const sizeClass = kind === "icon" ? ICON_SIZE_CLASS[size] : LABEL_SIZE_CLASS[size];
   const variantClass = kind === "icon" ? ICON_VARIANT_CLASS[variant] : LABEL_VARIANT_CLASS[variant];
-  // Disabled: muted fill (not faded primary) so dark theme still reads as inactive.
+  // Disabled: muted fill + no brightness/opacity wash so it cannot be confused with enabled primary.
   return [
     layout,
     sizeClass,
     variantClass,
-    "disabled:bg-muted disabled:border-border disabled:opacity-100 disabled:shadow-none",
+    "disabled:bg-muted disabled:border-border disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none disabled:brightness-100 disabled:hover:brightness-100 disabled:active:brightness-100",
     extraClass,
   ].join(" ");
 }

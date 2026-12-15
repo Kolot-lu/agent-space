@@ -70,14 +70,37 @@ export function GalleryScreen() {
       </View>
       <Scroll class="flex-1" contentClass="p-4 gap-6">
         <Section title="Button">
-          <View class="flex-row flex-wrap gap-2 items-center">
-            <Button label="Default" testID="gallery-btn-default" onPress={() => undefined} />
-            <Button label="Primary" variant="primary" onPress={() => undefined} />
-            <Button label="Danger" variant="danger" onPress={() => undefined} />
-            <Button label="Danger outline" variant="dangerOutline" onPress={() => undefined} />
-            <Button label="Ghost" variant="ghost" onPress={() => undefined} />
-            <Button label="Small" size="sm" variant="primary" onPress={() => undefined} />
-            <Button label="Disabled" variant="primary" disabled onPress={() => undefined} />
+          <View class="gap-3">
+            <View class="flex-row flex-wrap gap-2 items-center">
+              <Button label="Default" testID="gallery-btn-default" onPress={() => undefined} />
+              <Button
+                label="Primary"
+                variant="primary"
+                testID="gallery-btn-primary"
+                onPress={() => undefined}
+              />
+              <Button label="Danger" variant="danger" testID="gallery-btn-danger" onPress={() => undefined} />
+              <Button
+                label="Danger outline"
+                variant="dangerOutline"
+                onPress={() => undefined}
+              />
+              <Button label="Ghost" variant="ghost" onPress={() => undefined} />
+              <Button label="Small" size="sm" variant="primary" onPress={() => undefined} />
+            </View>
+            <View class="flex-row flex-wrap gap-2 items-center">
+              <Button label="Default" disabled onPress={() => undefined} />
+              <Button
+                label="Primary"
+                variant="primary"
+                disabled
+                testID="gallery-btn-primary-disabled"
+                onPress={() => undefined}
+              />
+              <Button label="Danger" variant="danger" disabled onPress={() => undefined} />
+              <Button label="Danger outline" variant="dangerOutline" disabled onPress={() => undefined} />
+              <Button label="Ghost" variant="ghost" disabled onPress={() => undefined} />
+            </View>
           </View>
         </Section>
 

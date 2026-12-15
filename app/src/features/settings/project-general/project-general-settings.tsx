@@ -1,4 +1,4 @@
-import { View } from "nsh";
+import { Text, View } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../../api";
 import type { Project } from "../../../generated";
 import { Panel } from "../../../ui";
@@ -48,9 +48,39 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
       titleTestID="project-general-title"
       subtitle={`How ${editor.project().name} appears in the sidebar, the project switcher and the Projects list. Changes save automatically.`}
     >
+      <View
+        testID="project-general-save-status"
+        class="min-h-[18px] items-end justify-center -mt-2"
+        accessibilityLiveRegion="polite"
+      >
+        <If when={editor.saveStatus().kind === "saving"}>
+          <Text
+            testID="project-general-save-saving"
+            class="text-[12px] leading-[16px] text-muted-foreground"
+          >
+            Saving…
+          </Text>
+        </If>
+        <If when={editor.saveStatus().kind === "saved"}>
+          <Text
+            testID="project-general-save-saved"
+            class="text-[12px] leading-[16px] text-muted-foreground"
+          >
+            Saved
+          </Text>
+        </If>
+        <If when={editor.saveStatus().kind === "error"}>
+          <Text
+            testID="project-general-save-error"
+            class="text-[12px] leading-[16px] text-destructive text-right max-w-[360px]"
+          >
+            {editor.saveStatus().message ?? "Could not save"}
+          </Text>
+        </If>
+      </View>
       <Panel testID="project-general-identity" class="p-4 gap-4">
         <IdentityIconEditor
-          icon={editor.project().icon}
+          icon={editor.previewIcon()}
           name={editor.project().name}
           imageData={editor.imageData()}
           mode={editor.mode()}
@@ -59,17 +89,9 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
           error={editor.iconError()}
           coordinatorAtMs={mark()?.icon === true ? mark()!.atMs : null}
           onModeChange={editor.onModeChange}
-          onEmojiChange={(value) => {
-            editor.emojiDraft.set(value);
-            editor.iconError.set(null);
-          }}
-          onEmojiCommit={() => {
-            void editor.saveEmojiIcon();
-          }}
-          onColorChange={(color) => {
-            editor.colorDraft.set(color);
-            void editor.saveEmojiIcon();
-          }}
+          onEmojiChange={editor.onEmojiChange}
+          onEmojiCommit={editor.onEmojiCommit}
+          onColorChange={editor.onColorChange}
           onUndoCoordinator={() => {
             void editor.undoCoordinator();
           }}
@@ -85,20 +107,10 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
           descMarkedAt={mark()?.description === true ? mark()!.atMs : null}
           restored={editor.restored()}
           descMax={editor.DESC_MAX}
-          onNameChange={(value) => {
-            editor.nameDraft.set(value);
-            editor.nameError.set(null);
-          }}
-          onNameCommit={() => {
-            void editor.saveName();
-          }}
-          onDescChange={(value) => {
-            editor.descDraft.set(value.slice(0, editor.DESC_MAX));
-            editor.descError.set(null);
-          }}
-          onDescCommit={() => {
-            void editor.saveDescription();
-          }}
+          onNameChange={editor.onNameChange}
+          onNameCommit={editor.onNameCommit}
+          onDescChange={editor.onDescChange}
+          onDescCommit={editor.onDescCommit}
           onUndoCoordinator={() => {
             void editor.undoCoordinator();
           }}

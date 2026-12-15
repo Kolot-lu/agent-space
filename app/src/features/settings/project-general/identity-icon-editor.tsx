@@ -70,6 +70,7 @@ export function IdentityIconEditor(props: IdentityIconEditorProps) {
               testID="project-general-emoji"
               accessibilityLabel="Emoji"
               value={props.emojiDraft}
+              placeholder="📁"
               autoCorrect={false}
               autoCapitalize="none"
               class="max-w-[120px]"

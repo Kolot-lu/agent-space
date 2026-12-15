@@ -50,6 +50,14 @@ test("saving the name sends update_project", async () => {
   );
 });
 
+test("autosave shows Saved after a name change", async () => {
+  const app = await openGeneral();
+  await app.clear("id:project-general-name");
+  await app.type("id:project-general-name", "shop");
+  await app.waitFor("id:project-general-save-saved");
+  expect(app.texts().map(String)).toContain("Saved");
+});
+
 test("a daemon name error shows inline", async () => {
   const app = await openGeneral();
   await app.press("id:general-fail-next");
@@ -58,6 +66,7 @@ test("a daemon name error shows inline", async () => {
   await app.keyboard.press("tab");
   await app.waitFor("id:project-general-name-error");
   expect(app.texts().map(String)).toContain("name is invalid");
+  await app.waitFor("id:project-general-save-error");
 });
 
 test("description save clears with null and counts characters", async () => {
