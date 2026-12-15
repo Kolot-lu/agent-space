@@ -375,6 +375,12 @@ pub enum Command {
         /// Provider id.
         provider: String,
     },
+    /// Asks the daemon to shut down gracefully after the response is sent.
+    ///
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done) when accepted.
+    /// Fails with [`ErrorCode::Busy`](crate::ErrorCode::Busy) when any agent is
+    /// actively working (starting, running a turn, waiting on permission/limit, or pausing).
+    Shutdown,
 }
 
 /// Parameters for spawning a new agent.

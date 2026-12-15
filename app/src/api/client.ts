@@ -31,7 +31,11 @@ export type DaemonClientOptions = {
   onStatus?: (status: ConnStatus) => void;
   onEvent?: (event: Event) => void;
   onError?: (error: DaemonError) => void;
-  onWelcome?: (info: { protocolVersion: number; daemonVersion: string }) => void;
+  onWelcome?: (info: {
+    protocolVersion: number;
+    daemonVersion: string;
+    buildId?: string;
+  }) => void;
 };
 
 /**
@@ -100,6 +104,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
         options.onWelcome?.({
           protocolVersion: message.protocol_version,
           daemonVersion: message.daemon_version,
+          buildId: message.build_id,
         });
         break;
       case "rejected": {

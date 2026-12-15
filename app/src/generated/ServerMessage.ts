@@ -13,9 +13,13 @@ export type ServerMessage = { "type": "welcome",
  */
 protocol_version: number, 
 /**
- * Daemon package version string.
+ * Daemon package version string (`CARGO_PKG_VERSION`).
  */
-daemon_version: string, } | { "type": "rejected", 
+daemon_version: string, 
+/**
+ * Compile-time build identity (git hash or fallback). Absent on older daemons.
+ */
+build_id?: string, } | { "type": "rejected", 
 /**
  * Rejection error.
  */

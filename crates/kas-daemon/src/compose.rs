@@ -20,7 +20,7 @@ use kas_runtime::{
     FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher, KeyringSecretStore,
     SystemUrlOpener,
 };
-use kas_server::{DoctorRunner, UiHost, UiServer};
+use kas_server::{DaemonIdentity, DoctorRunner, ShutdownHandle, UiHost, UiServer};
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
@@ -63,6 +63,8 @@ pub struct Composed {
     /// every `McpEndpoint` issued through `deps.mcp` (see [`compose`] for why binding happens
     /// here rather than after this call returns).
     pub listener: TcpListener,
+    /// Cloneable signal for UI-triggered graceful shutdown; await [`ShutdownHandle::wait`].
+    pub shutdown: ShutdownHandle,
     server: UiServer,
     mcp: McpSurface,
 }
@@ -161,6 +163,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     ));
     let mcp_surface =
         build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &agents, &mailbox, &settings);
+    let shutdown = ShutdownHandle::new();
     let server = ui_server(
         deps.clone(),
         Arc::clone(&agents),
@@ -170,6 +173,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&provider_setup),
         Arc::clone(&model_catalog),
         config.ui_token,
+        shutdown.clone(),
     );
     Ok(Composed {
         deps,
@@ -180,6 +184,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         model_catalog,
         mcp_tokens,
         listener,
+        shutdown,
         server,
         mcp: mcp_surface,
     })
@@ -250,6 +255,7 @@ fn ui_server(
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     token: String,
+    shutdown: ShutdownHandle,
 ) -> UiServer {
     let doctor_connector = Arc::clone(&deps.connector);
     let doctor_setup = Arc::clone(&provider_setup);
@@ -270,6 +276,11 @@ fn ui_server(
             setup: provider_setup,
             model_catalog,
             doctor,
+            identity: DaemonIdentity {
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+                build_id: crate::process_identity(),
+            },
+            shutdown,
         },
         token,
     )

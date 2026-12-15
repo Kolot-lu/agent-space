@@ -298,4 +298,4 @@ provider: string, } | { "type": "provider_sign_out_everywhere",
 /**
  * Provider id.
  */
-provider: string, };
+provider: string, } | { "type": "shutdown" };

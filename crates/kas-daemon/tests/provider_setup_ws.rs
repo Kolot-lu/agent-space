@@ -154,6 +154,8 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
             setup,
             model_catalog,
             doctor: kas_server::testing::fake_doctor_runner(),
+            identity: kas_server::DaemonIdentity::for_tests(),
+            shutdown: kas_server::ShutdownHandle::new(),
         },
         "test-token".into(),
     )

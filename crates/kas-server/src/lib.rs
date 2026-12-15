@@ -9,6 +9,7 @@ mod doctor;
 mod error;
 mod handle;
 mod mapping;
+mod shutdown;
 mod ui_ws;
 
 #[cfg(feature = "testing")]
@@ -16,6 +17,7 @@ pub mod testing;
 
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
+pub use shutdown::ShutdownHandle;
 
 use kas_app::{
     AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
@@ -23,6 +25,26 @@ use kas_app::{
 };
 use std::sync::Arc;
 use ui_ws::UiState;
+
+/// Identity strings shown in the UI handshake and diagnostics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DaemonIdentity {
+    /// Package version (`CARGO_PKG_VERSION`).
+    pub version: String,
+    /// Full process identity (`<git>+<mtime>:<size>`), compared by the UI to detect stale daemons.
+    pub build_id: String,
+}
+
+impl DaemonIdentity {
+    /// Builds identity strings for tests and local harnesses.
+    #[must_use]
+    pub fn for_tests() -> Self {
+        Self {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            build_id: "test-build".to_owned(),
+        }
+    }
+}
 
 /// Daemon-injected pieces the UI socket needs besides the shared services.
 pub struct UiHost {
@@ -32,6 +54,10 @@ pub struct UiHost {
     pub model_catalog: Arc<ModelCatalogService>,
     /// Health report runner, so this crate never depends on the daemon.
     pub doctor: DoctorRunner,
+    /// Process identity for the welcome frame.
+    pub identity: DaemonIdentity,
+    /// Signals graceful process shutdown when the UI asks.
+    pub shutdown: ShutdownHandle,
 }
 
 /// Axum UI WebSocket server bound by the caller.
@@ -44,6 +70,8 @@ pub struct UiServer {
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
+    identity: DaemonIdentity,
+    shutdown: ShutdownHandle,
     token: Arc<str>,
 }
 
@@ -53,7 +81,8 @@ impl UiServer {
     /// `agents`, `mailbox`, `coordinator` and `settings` are the process-wide services (shared live
     /// sessions, coordinator lifecycle and model defaults), built once at the composition root and
     /// shared with every other surface (MCP) that needs the same sessions. `host` carries the
-    /// setup service and the doctor runner so this crate never depends on kas-daemon types.
+    /// setup service, doctor runner, build identity and shutdown handle so this crate never
+    /// depends on kas-daemon types.
     #[must_use]
     pub fn new(
         deps: Deps,
@@ -73,6 +102,8 @@ impl UiServer {
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
+            identity: host.identity,
+            shutdown: host.shutdown,
             token: Arc::from(token),
         }
     }
@@ -88,6 +119,8 @@ impl UiServer {
             setup: self.setup,
             model_catalog: self.model_catalog,
             doctor: self.doctor,
+            identity: self.identity,
+            shutdown: self.shutdown,
             token: self.token,
         })
     }

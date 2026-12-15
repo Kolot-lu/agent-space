@@ -2,18 +2,24 @@
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use kas_daemon::{
     ComposeOptions, Config, compose, default_bind_addr, default_data_dir, init_tracing,
-    migrate_legacy_data_dir, run_doctor_cli,
+    migrate_legacy_data_dir, run_doctor_cli, version_string,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::OnceLock;
 use uuid::Uuid;
 
+fn version_static() -> &'static str {
+    static VERSION: OnceLock<String> = OnceLock::new();
+    VERSION.get_or_init(version_string).as_str()
+}
+
 #[derive(Debug, Parser)]
-#[command(name = "kas", version, about = "Kolot Agent Space daemon")]
+#[command(name = "kas", about = "Kolot Agent Space daemon")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -49,7 +55,12 @@ async fn main() -> ExitCode {
         // Subscriber may already be set in tests; keep going for the binary.
         eprintln!("tracing: {err}");
     }
-    let cli = Cli::parse();
+    // Version includes runtime exe mtime/size; clap needs a `'static` string.
+    let matches = Cli::command().version(version_static()).get_matches();
+    let cli = match Cli::from_arg_matches(&matches) {
+        Ok(cli) => cli,
+        Err(err) => err.exit(),
+    };
     match cli.command {
         Commands::Serve(args) => match serve(args).await {
             Ok(()) => ExitCode::SUCCESS,
@@ -90,13 +101,21 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         fake_script: None,
     })
     .await?;
+    let shutdown = composed.shutdown.clone();
     let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
     println!("UI WebSocket: ws://{bound}/ui");
     println!("MCP:          http://{bound}/mcp");
     axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            tokio::select! {
+                () = shutdown_signal() => {},
+                () = shutdown.wait() => {
+                    tracing::info!("shutdown requested via UI command");
+                },
+            }
+        })
         .await?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 //! Axum WebSocket upgrade and authenticated connection loop for `/ui`.
 
+use crate::DaemonIdentity;
+use crate::ShutdownHandle;
 use crate::auth;
 use crate::doctor::DoctorRunner;
 use crate::handle::Handler;
@@ -29,6 +31,8 @@ pub(crate) struct UiState {
     pub(crate) setup: Arc<ProviderSetupService>,
     pub(crate) model_catalog: Arc<ModelCatalogService>,
     pub(crate) doctor: DoctorRunner,
+    pub(crate) identity: DaemonIdentity,
+    pub(crate) shutdown: ShutdownHandle,
     pub(crate) token: Arc<str>,
 }
 
@@ -45,7 +49,14 @@ async fn upgrade_ui(ws: WebSocketUpgrade, State(state): State<UiState>) -> impl 
 
 async fn handle_connection(socket: WebSocket, state: UiState) {
     let (mut sender, mut receiver) = socket.split();
-    if !authenticate(&mut sender, &mut receiver, state.token.as_ref()).await {
+    if !authenticate(
+        &mut sender,
+        &mut receiver,
+        state.token.as_ref(),
+        &state.identity,
+    )
+    .await
+    {
         return;
     }
     let handler = Handler::new(
@@ -58,6 +69,8 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             setup: Arc::clone(&state.setup),
             model_catalog: Arc::clone(&state.model_catalog),
             doctor: Arc::clone(&state.doctor),
+            identity: state.identity.clone(),
+            shutdown: state.shutdown.clone(),
         },
     );
     let mut events = Some(state.deps.bus.subscribe());
@@ -68,6 +81,7 @@ async fn authenticate(
     sender: &mut SplitSink<WebSocket, Message>,
     receiver: &mut SplitStream<WebSocket>,
     expected_token: &str,
+    identity: &DaemonIdentity,
 ) -> bool {
     let Some(first) = receiver.next().await else {
         return false;
@@ -110,7 +124,8 @@ async fn authenticate(
         sender,
         &ServerMessage::Welcome {
             protocol_version: PROTOCOL_VERSION,
-            daemon_version: env!("CARGO_PKG_VERSION").to_owned(),
+            daemon_version: identity.version.clone(),
+            build_id: Some(identity.build_id.clone()),
         },
     )
     .await

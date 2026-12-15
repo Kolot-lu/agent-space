@@ -38,8 +38,12 @@ pub enum ServerMessage {
     Welcome {
         /// Protocol version the daemon speaks.
         protocol_version: u32,
-        /// Daemon package version string.
+        /// Daemon package version string (`CARGO_PKG_VERSION`).
         daemon_version: String,
+        /// Compile-time build identity (git hash or fallback). Absent on older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        build_id: Option<String>,
     },
     /// Handshake failed; connection will close.
     Rejected {

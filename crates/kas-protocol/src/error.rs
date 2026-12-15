@@ -30,6 +30,8 @@ pub enum ErrorCode {
     InvalidTransition,
     /// Selected provider cannot be used right now.
     ProviderUnavailable,
+    /// Daemon refused the request because agents are actively working.
+    Busy,
     /// Unexpected daemon failure.
     Internal,
 }

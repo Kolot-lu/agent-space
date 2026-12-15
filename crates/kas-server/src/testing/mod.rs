@@ -10,7 +10,9 @@
 
 mod ws;
 
+use crate::DaemonIdentity;
 use crate::DoctorRunner;
+use crate::ShutdownHandle;
 use crate::UiServer;
 use kas_app::testing::{
     FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery, FakeSettingsRepo, FakeWorkspace,
@@ -97,6 +99,10 @@ pub fn fake_doctor_runner() -> DoctorRunner {
 pub struct UiHarness {
     /// WebSocket URL (`ws://127.0.0.1:<port>/ui`).
     pub url: String,
+    /// Bound TCP address (for port-free checks after shutdown).
+    pub addr: std::net::SocketAddr,
+    /// Shared application ports (tests may seed busy agents via the agent repo).
+    pub deps: Deps,
     /// Connector double shared with the server.
     pub connector: Arc<FakeConnector>,
     /// Mailbox service shared with the server.
@@ -109,6 +115,8 @@ pub struct UiHarness {
     pub settings_repo: Arc<FakeSettingsRepo>,
     /// Secret store (API keys for Ready).
     pub secrets: Arc<InMemorySecretStore>,
+    /// Shutdown handle wired into graceful serve.
+    pub shutdown: ShutdownHandle,
 }
 
 /// Spawns a [`UiServer`] on a random localhost port with the given connector and token.
@@ -156,8 +164,9 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::clone(&deps.clock),
         Arc::clone(&deps.bus),
     ));
+    let shutdown = ShutdownHandle::new();
     let app = UiServer::new(
-        deps,
+        deps.clone(),
         agents,
         Arc::clone(&mailbox),
         coordinator,
@@ -166,23 +175,34 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),
+            identity: DaemonIdentity::for_tests(),
+            shutdown: shutdown.clone(),
         },
         token.to_owned(),
     )
     .router();
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
+    let shutdown_wait = shutdown.clone();
     tokio::spawn(async move {
-        axum::serve(listener, app).await.expect("serve");
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                shutdown_wait.wait().await;
+            })
+            .await
+            .expect("serve");
     });
     UiHarness {
         url: format!("ws://{addr}/ui"),
+        addr,
+        deps,
         connector,
         mailbox,
         discovery,
         setup_probe,
         settings_repo,
         secrets,
+        shutdown,
     }
 }
 

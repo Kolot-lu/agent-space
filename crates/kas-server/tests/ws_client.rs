@@ -122,3 +122,5 @@ mod handshake;
 mod messages;
 #[path = "ws_client/permissions.rs"]
 mod permissions;
+#[path = "ws_client/shutdown.rs"]
+mod shutdown;

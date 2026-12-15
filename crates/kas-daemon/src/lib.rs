@@ -11,6 +11,7 @@ mod doctor;
 #[cfg(test)]
 mod doctor_tests;
 mod fake_binary;
+mod identity;
 mod migrate;
 mod model_catalog_jobs;
 mod system;
@@ -20,5 +21,9 @@ pub use compose::{ComposeOptions, Composed, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
 pub use doctor::{format_report, run_doctor, run_doctor_cli};
 pub use fake_binary::resolve_fake_binary;
+pub use identity::{
+    ExeMeta, current_exe_meta, exe_meta_from_path, format_build_identity, git_label,
+    process_identity, version_string,
+};
 pub use migrate::migrate_legacy_data_dir;
 pub use tracing_init::init_tracing;

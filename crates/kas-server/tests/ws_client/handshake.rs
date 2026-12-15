@@ -26,9 +26,11 @@ async fn hello_create_list_and_event_push() {
         ServerMessage::Welcome {
             protocol_version,
             daemon_version,
+            build_id,
         } => {
             assert_eq!(protocol_version, PROTOCOL_VERSION);
             assert_ne!(daemon_version, "");
+            assert_eq!(build_id.as_deref(), Some("test-build"));
         }
         other => panic!("expected welcome, got {other:?}"),
     }
