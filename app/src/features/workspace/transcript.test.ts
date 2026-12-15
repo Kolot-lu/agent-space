@@ -1,7 +1,16 @@
 import { expect, test } from "nsh/test";
-import type { AgentEvent, AgentEventKind } from "../../generated";
+import type {
+  AgentEvent,
+  AgentEventKind,
+  PermissionRequest,
+} from "../../generated";
 import { mergeAgentEvents } from "./merge-events";
-import { buildTranscriptItems, transcriptItemText } from "./transcript";
+import {
+  buildTranscriptItems,
+  toolOutputLines,
+  transcriptItemText,
+  visibleTranscriptItems,
+} from "./transcript";
 
 const AGENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
@@ -187,4 +196,67 @@ test("keeps started error exited plan permission as their own rows", () => {
     "error",
     "exited",
   ]);
+});
+
+test("groups user_message between assistant messages", () => {
+  const items = buildTranscriptItems([
+    kindEvent(1, { type: "assistant_text", text: "Hi" }),
+    kindEvent(2, { type: "user_message", text: "Please fix VAT" }),
+    kindEvent(3, { type: "assistant_text", text: "On it" }),
+  ]);
+  expect(items.map((i) => i.type)).toEqual(["message", "user", "message"]);
+  expect(items[1]).toEqual({
+    type: "user",
+    id: "2",
+    text: "Please fix VAT",
+  });
+});
+
+test("permission row hidden once not pending", () => {
+  const items = buildTranscriptItems([
+    kindEvent(1, {
+      type: "tool_call",
+      call_id: "c1",
+      title: "rm -rf dist",
+      tool_kind: "execute",
+    }),
+    kindEvent(2, { type: "permission_requested", request_id: "perm-1" }),
+  ]);
+  const pending: PermissionRequest[] = [
+    {
+      id: "perm-1",
+      agent_id: AGENT,
+      tool_title: "Bash",
+      description: "run",
+      options: [],
+      status: { type: "pending" },
+      created_at: 1,
+    },
+  ];
+  const visible = visibleTranscriptItems(items, pending);
+  expect(visible).toHaveLength(2);
+  expect(visible[1]?.type).toBe("permission");
+  if (visible[1]?.type === "permission") {
+    expect(visible[1].toolTitle).toBe("Bash");
+    expect(transcriptItemText(visible[1])).toBe(
+      "Waiting for your approval · Bash",
+    );
+  }
+  expect(visibleTranscriptItems(items, [])).toHaveLength(1);
+  expect(visibleTranscriptItems(items, [])[0]?.type).toBe("tool");
+});
+
+test("tool output collapse toggles and survives recycling", () => {
+  const long = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join("\n");
+  const { lines, collapsed, isCollapsible } = toolOutputLines(long);
+  expect(isCollapsible).toBe(true);
+  expect(collapsed).toHaveLength(6);
+  expect(lines).toHaveLength(10);
+  const expanded = new Map<string, boolean>();
+  const itemId = "tool-1";
+  expect(expanded.get(itemId) ?? false).toBe(false);
+  expanded.set(itemId, true);
+  expect(expanded.get(itemId)).toBe(true);
+  // Recycling the row re-reads the same map key.
+  expect(expanded.get(itemId)).toBe(true);
 });

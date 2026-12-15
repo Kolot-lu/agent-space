@@ -1,5 +1,6 @@
 import type {
   AgentEvent,
+  PermissionRequest,
   PlanEntry,
   ToolCallStatus,
   ToolKind,
@@ -11,6 +12,7 @@ import type {
  * message keeps its list key while chunks append.
  */
 export type TranscriptItem =
+  | { readonly type: "user"; readonly id: string; readonly text: string }
   | { readonly type: "message"; readonly id: string; readonly text: string }
   | { readonly type: "thought"; readonly id: string; readonly text: string }
   | {
@@ -39,7 +41,12 @@ export type TranscriptItem =
       readonly type: "permission";
       readonly id: string;
       readonly requestId: string;
+      /** Tool title when known from the pending store or a paired tool row. */
+      readonly toolTitle?: string;
     };
+
+/** Max lines shown for tool output before the "Show all" toggle. */
+export const TOOL_OUTPUT_COLLAPSE_LINES = 6;
 
 /**
  * Groups sorted agent events into transcript items: consecutive assistant /
@@ -57,6 +64,11 @@ export function buildTranscriptItems(
   while (index < events.length) {
     const event = events[index]!;
     const kind = event.kind;
+    if (kind.type === "user_message") {
+      items.push({ type: "user", id: String(event.seq), text: kind.text });
+      index += 1;
+      continue;
+    }
     if (kind.type === "assistant_text") {
       const { text, nextIndex, id } = joinTextRun(events, index, "assistant_text");
       items.push({ type: "message", id, text });
@@ -125,6 +137,7 @@ export function buildTranscriptItems(
         type: "permission",
         id: String(event.seq),
         requestId: kind.request_id,
+        toolTitle: previousToolTitle(items),
       });
       index += 1;
       continue;
@@ -136,10 +149,42 @@ export function buildTranscriptItems(
 }
 
 /**
+ * Keeps only still-pending permission rows and fills titles from the pending store.
+ */
+export function visibleTranscriptItems(
+  items: readonly TranscriptItem[],
+  pending: readonly PermissionRequest[],
+): TranscriptItem[] {
+  const pendingById = new Map(pending.map((request) => [request.id, request]));
+  const result: TranscriptItem[] = [];
+  for (const item of items) {
+    if (item.type !== "permission") {
+      result.push(item);
+      continue;
+    }
+    const request = pendingById.get(item.requestId);
+    if (request == null) {
+      continue;
+    }
+    const toolTitle =
+      request.tool_title !== ""
+        ? request.tool_title
+        : item.toolTitle;
+    result.push(
+      toolTitle != null && toolTitle !== ""
+        ? { ...item, toolTitle }
+        : item,
+    );
+  }
+  return result;
+}
+
+/**
  * Plain-text summary of a transcript item for tests / snapshots.
  */
 export function transcriptItemText(item: TranscriptItem): string {
   switch (item.type) {
+    case "user":
     case "message":
     case "thought":
       return item.text;
@@ -158,8 +203,12 @@ export function transcriptItemText(item: TranscriptItem): string {
       return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";
     case "plan":
       return `Plan\n${item.entries.map((e) => `[${e.status}] ${e.content}`).join("\n")}`;
-    case "permission":
-      return `Permission · ${item.requestId}`;
+    case "permission": {
+      const title = item.toolTitle != null && item.toolTitle !== ""
+        ? item.toolTitle
+        : "tool";
+      return `Waiting for your approval · ${title}`;
+    }
     default: {
       const _exhaustive: never = item;
       return _exhaustive;
@@ -185,6 +234,23 @@ export function toolStatusLabel(status: ToolCallStatus): string {
       return _exhaustive;
     }
   }
+}
+
+/**
+ * Splits tool output into lines and reports whether it should collapse.
+ */
+export function toolOutputLines(output: string): {
+  readonly lines: readonly string[];
+  readonly collapsed: readonly string[];
+  readonly isCollapsible: boolean;
+} {
+  const lines = output.split("\n");
+  const isCollapsible = lines.length > TOOL_OUTPUT_COLLAPSE_LINES;
+  return {
+    lines,
+    collapsed: isCollapsible ? lines.slice(0, TOOL_OUTPUT_COLLAPSE_LINES) : lines,
+    isCollapsible,
+  };
 }
 
 function collectToolResults(
@@ -255,4 +321,14 @@ function joinTextRun(
     nextIndex: index,
     id: String(first.seq),
   };
+}
+
+function previousToolTitle(items: readonly TranscriptItem[]): string | undefined {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i]!;
+    if (item.type === "tool") {
+      return item.title;
+    }
+  }
+  return undefined;
 }

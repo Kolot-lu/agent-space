@@ -1,14 +1,25 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
 import { errorMessage, tailEvents, type DaemonClient } from "../../api";
-import type { AgentEvent, AgentId, Event } from "../../generated";
+import type {
+  AgentEvent,
+  AgentId,
+  Event,
+  PermissionRequest,
+} from "../../generated";
 import { LogView } from "../../ui";
 import { ActivityRow } from "./activity-row";
 import { appendLiveEvent, mergeAgentEvents } from "./merge-events";
-import { buildTranscriptItems, type TranscriptItem } from "./transcript";
+import {
+  buildTranscriptItems,
+  visibleTranscriptItems,
+  type TranscriptItem,
+} from "./transcript";
 
 export type ActivityStreamProps = {
   readonly agentId: AgentId;
   readonly client: DaemonClient;
+  /** Pending permission requests (answered ones hide their timeline row). */
+  readonly pending?: readonly PermissionRequest[];
   /** Called when a turn finishes (e.g. refresh unread). */
   readonly onTurnFinished?: () => void;
 };
@@ -23,6 +34,7 @@ export function ActivityStream(props: ActivityStreamProps) {
   const liveBuffer = signal<AgentEvent[]>([]);
   const historyReady = signal(false);
   const loadError = signal<string | null>(null);
+  const expandedOutputIds = signal<ReadonlySet<string>>(new Set());
 
   effect(() => {
     const agentId = props.agentId;
@@ -30,6 +42,7 @@ export function ActivityStream(props: ActivityStreamProps) {
     liveBuffer.set([]);
     historyReady.set(false);
     loadError.set(null);
+    expandedOutputIds.set(new Set());
 
     let cancelled = false;
     void (async () => {
@@ -74,7 +87,22 @@ export function ActivityStream(props: ActivityStreamProps) {
     });
   });
 
-  const rows = (): TranscriptItem[] => buildTranscriptItems(events());
+  const rows = (): TranscriptItem[] =>
+    visibleTranscriptItems(buildTranscriptItems(events()), props.pending ?? []);
+
+  function isOutputExpanded(itemId: string): boolean {
+    return expandedOutputIds().has(itemId);
+  }
+
+  function toggleOutput(itemId: string): void {
+    const next = new Set(expandedOutputIds());
+    if (next.has(itemId)) {
+      next.delete(itemId);
+    } else {
+      next.add(itemId);
+    }
+    expandedOutputIds.set(next);
+  }
 
   return (
     <View testID="workspace-activity" class="flex-1 min-h-0 px-5 py-3 gap-2">
@@ -94,7 +122,13 @@ export function ActivityStream(props: ActivityStreamProps) {
           estimatedItemSize={28}
           followEnd
         >
-          {(item) => <ActivityRow item={item as () => TranscriptItem} />}
+          {(item) => (
+            <ActivityRow
+              item={item as () => TranscriptItem}
+              isOutputExpanded={isOutputExpanded}
+              onToggleOutput={toggleOutput}
+            />
+          )}
         </LogView>
       </If>
       <If when={!historyReady()}>

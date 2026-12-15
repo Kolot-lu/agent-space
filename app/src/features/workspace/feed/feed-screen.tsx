@@ -121,7 +121,11 @@ export function FeedScreen(props: FeedScreenProps) {
         >
           {(coord) => (
             <View class="flex-1 min-h-0">
-              <ActivityStream agentId={coord().id} client={props.client} />
+              <ActivityStream
+                agentId={coord().id}
+                client={props.client}
+                pending={props.pending}
+              />
             </View>
           )}
         </If>

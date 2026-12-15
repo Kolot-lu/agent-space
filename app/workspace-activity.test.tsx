@@ -57,13 +57,14 @@ test("every AgentEventKind renders identifiable content", async () => {
   await app.waitFor("id:kinds-log");
   const texts = screenTexts(app);
   expect(texts).toContain("Started");
+  expect(texts.some((t) => t.includes("Please fix the checkout total"))).toBe(true);
   expect(texts.some((t) => t.includes("Hello world"))).toBe(true);
   expect(texts.some((t) => t.includes("thinking"))).toBe(true);
   expect(texts.some((t) => t.includes("Read file"))).toBe(true);
   expect(texts.some((t) => t.includes("ok body") || t === "ok")).toBe(true);
   expect(texts.some((t) => t.includes("Ship UI"))).toBe(true);
-  expect(texts).toContain("Permission");
-  expect(texts.some((t) => t.includes("perm-1"))).toBe(true);
+  expect(texts.some((t) => t.includes("Waiting for your approval"))).toBe(true);
+  expect(texts.some((t) => t.includes("perm-1"))).toBe(false);
   expect(texts.some((t) => t.includes("usage"))).toBe(false);
   expect(texts.some((t) => t.includes("Turn finished"))).toBe(false);
   expect(texts.some((t) => t.includes("Hello world long text wraps here and continues"))).toBe(

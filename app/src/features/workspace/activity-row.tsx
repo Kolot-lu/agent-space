@@ -1,19 +1,42 @@
 import { Text, View } from "nsh";
 import type { ToolCallStatus } from "../../generated";
 import { Badge, type StatusKind } from "../../ui";
-import { toolStatusLabel, type TranscriptItem } from "./transcript";
+import {
+  toolOutputLines,
+  toolStatusLabel,
+  type TranscriptItem,
+} from "./transcript";
+
+export type ActivityRowProps = {
+  readonly item: () => TranscriptItem;
+  /** Whether a collapsible tool output is expanded (keyed outside the row). */
+  readonly isOutputExpanded?: (itemId: string) => boolean;
+  readonly onToggleOutput?: (itemId: string) => void;
+};
 
 /**
  * One activity timeline row. Reads `item()` on every paint so List recycling
  * never shows another row's content, and streaming text / tool status update
  * in place.
  */
-export function ActivityRow(props: { readonly item: () => TranscriptItem }) {
+export function ActivityRow(props: ActivityRowProps) {
   return (
     <View
       testID={`activity-row-${props.item().id}`}
       class="py-0.5 gap-1 min-w-0"
     >
+      <If when={props.item().type === "user"}>
+        <View class="items-end pl-10">
+          <View class="max-w-full rounded-[10px] border border-border bg-surface-2 px-3 py-2.5">
+            <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+              {() => {
+                const item = props.item();
+                return item.type === "user" ? item.text : "";
+              }}
+            </Text>
+          </View>
+        </View>
+      </If>
       <If when={props.item().type === "message"}>
         <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
           {() => {
@@ -31,7 +54,11 @@ export function ActivityRow(props: { readonly item: () => TranscriptItem }) {
         </Text>
       </If>
       <If when={props.item().type === "tool"}>
-        <ToolRow item={props.item} />
+        <ToolRow
+          item={props.item}
+          isOutputExpanded={props.isOutputExpanded}
+          onToggleOutput={props.onToggleOutput}
+        />
       </If>
       <If when={props.item().type === "started"}>
         <DimText text="Started" />
@@ -59,12 +86,21 @@ export function ActivityRow(props: { readonly item: () => TranscriptItem }) {
         <PlanRow item={props.item} />
       </If>
       <If when={props.item().type === "permission"}>
-        <View class="py-1 px-1.5 rounded-(--radius) bg-s-perm-bg flex-row items-center gap-2">
-          <Badge status="permission" label="Permission" />
+        <View
+          testID={`activity-permission-${props.item().id}`}
+          class="py-1 px-1.5 rounded-(--radius) bg-s-perm-bg"
+        >
           <Text class="font-mono text-[12px] leading-[18px] text-s-perm">
             {() => {
               const item = props.item();
-              return item.type === "permission" ? item.requestId : "";
+              if (item.type !== "permission") {
+                return "";
+              }
+              const title =
+                item.toolTitle != null && item.toolTitle !== ""
+                  ? item.toolTitle
+                  : "tool";
+              return `Waiting for your approval · ${title}`;
             }}
           </Text>
         </View>
@@ -73,7 +109,11 @@ export function ActivityRow(props: { readonly item: () => TranscriptItem }) {
   );
 }
 
-function ToolRow(props: { readonly item: () => TranscriptItem }) {
+function ToolRow(props: {
+  readonly item: () => TranscriptItem;
+  readonly isOutputExpanded?: (itemId: string) => boolean;
+  readonly onToggleOutput?: (itemId: string) => void;
+}) {
   return (
     <View class="gap-1 min-w-0">
       <View class="flex-row items-center gap-2 flex-wrap">
@@ -113,12 +153,73 @@ function ToolRow(props: { readonly item: () => TranscriptItem }) {
           return item.type === "tool" && item.output != null && item.output !== "";
         })()}
       >
-        <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
-          {() => {
-            const item = props.item();
-            return item.type === "tool" ? (item.output ?? "") : "";
+        <ToolOutput
+          item={props.item}
+          isOutputExpanded={props.isOutputExpanded}
+          onToggleOutput={props.onToggleOutput}
+        />
+      </If>
+    </View>
+  );
+}
+
+function ToolOutput(props: {
+  readonly item: () => TranscriptItem;
+  readonly isOutputExpanded?: (itemId: string) => boolean;
+  readonly onToggleOutput?: (itemId: string) => void;
+}) {
+  function toolItem(): Extract<TranscriptItem, { type: "tool" }> | null {
+    const item = props.item();
+    return item.type === "tool" ? item : null;
+  }
+  const initialId = toolItem()?.id ?? "tool";
+  return (
+    <View class="gap-0.5 min-w-0" testID={`activity-tool-output-${initialId}`}>
+      <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
+        {() => {
+          const item = toolItem();
+          if (item?.output == null || item.output === "") {
+            return "";
+          }
+          const { lines, collapsed, isCollapsible } = toolOutputLines(item.output);
+          const expanded = props.isOutputExpanded?.(item.id) ?? false;
+          return (expanded || !isCollapsible ? lines : collapsed).join("\n");
+        }}
+      </Text>
+      <If
+        when={(() => {
+          const item = toolItem();
+          if (item?.output == null || item.output === "") {
+            return false;
+          }
+          return toolOutputLines(item.output).isCollapsible;
+        })()}
+      >
+        <View
+          testID={`activity-tool-output-toggle-${initialId}`}
+          role="button"
+          class="self-start"
+          onPress={() => {
+            const item = toolItem();
+            if (item != null) {
+              props.onToggleOutput?.(item.id);
+            }
           }}
-        </Text>
+        >
+          <Text class="font-mono text-[11px] leading-[16px] text-accent">
+            {() => {
+              const item = toolItem();
+              if (item?.output == null) {
+                return "";
+              }
+              const { lines } = toolOutputLines(item.output);
+              const expanded = props.isOutputExpanded?.(item.id) ?? false;
+              return expanded
+                ? "Show less"
+                : `Show all (${lines.length} lines)`;
+            }}
+          </Text>
+        </View>
       </If>
     </View>
   );

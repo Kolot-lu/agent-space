@@ -195,6 +195,7 @@ export function AgentDetail(props: AgentDetailProps) {
                 <ActivityStream
                   agentId={agentSig().id}
                   client={clientSig()}
+                  pending={props.pending}
                   onTurnFinished={props.onTurnFinished}
                 />
               )}

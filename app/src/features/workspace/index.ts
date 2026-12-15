@@ -10,8 +10,11 @@ export { FeedScreen, type FeedScreenProps } from "./feed";
 export { ActivityRow } from "./activity-row";
 export {
   buildTranscriptItems,
+  visibleTranscriptItems,
   transcriptItemText,
   toolStatusLabel,
+  toolOutputLines,
+  TOOL_OUTPUT_COLLAPSE_LINES,
   type TranscriptItem,
 } from "./transcript";
 export { mergeAgentEvents, appendLiveEvent } from "./merge-events";
