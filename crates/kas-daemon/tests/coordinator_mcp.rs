@@ -64,13 +64,12 @@ fn saw_bootstrap_turn(frames: &VecDeque<ServerMessage>, coordinator: &AgentId) -
 
 /// `SendToCoordinator` over `/ui` starts the project coordinator through the
 /// real composed daemon (real `AcpConnector` + scripted `fake-acp-agent`). Its fake session gets
-/// the bootstrap prompt, then the user's text (via the mailbox once the bootstrap turn ends,
-/// exactly like mailbox delivery to any live agent). Both bearer tokens used below come from what each fake provider
-/// process actually received in its own `session/new` call (see `UpdateScript::EchoMcpToken`),
-/// not from the daemon's token registry, so the test proves the real `LaunchSpec.mcp` wiring.
-/// The coordinator's token really authenticates at `/mcp` as the coordinator toolset: a
-/// coordinator-only tool succeeds for it, and a separately-spawned worker's own token is
-/// refused for the same tool.
+/// one first prompt with bootstrap plus the user's text. Both bearer tokens used below come from
+/// what each fake provider process actually received in its own `session/new` call (see
+/// `UpdateScript::EchoMcpToken`), not from the daemon's token registry, so the test proves the
+/// real `LaunchSpec.mcp` wiring. The coordinator's token really authenticates at `/mcp` as the
+/// coordinator toolset: a coordinator-only tool succeeds for it, and a separately-spawned
+/// worker's own token is refused for the same tool.
 #[tokio::test]
 async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     let token = "ui-token";
@@ -166,6 +165,6 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         "a worker token must be refused the coordinator-only tool: {refused}"
     );
 
-    // Mailbox delivers the queued user text as the next prompt after bootstrap ends.
+    // First prompt includes the user text; the script acks the marker on that same turn.
     common::assert_marker_delivered(&mut ws, &coordinator, user_marker, &mut backlog).await;
 }

@@ -124,7 +124,7 @@ pub(crate) async fn assert_marker_delivered(
     }
     assert!(
         delivered,
-        "agent's live session should receive the mailbox digest as a new prompt once its turn finished"
+        "agent's live session should echo the marker (first prompt or mailbox digest)"
     );
 }
 

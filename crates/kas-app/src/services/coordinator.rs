@@ -58,35 +58,20 @@ impl CoordinatorService {
     ) -> AppResult<Agent> {
         let project_lock = self.lock_for(project);
         let _guard = project_lock.lock().await;
-        let existing = self
-            .deps
-            .agents
-            .list_by_project(project)
+        Ok(self
+            .ensure_started_locked(project, initial_mode, None)
             .await?
-            .into_iter()
-            .find(|agent| agent.kind() == AgentKind::Coordinator);
-        match existing {
-            Some(agent) if !agent.status().is_terminal() => Ok(agent),
-            Some(agent)
-                if matches!(agent.status(), AgentStatus::Stopped)
-                    && agent.session_id().is_some() =>
-            {
-                self.agents.restart(agent.id()).await
-            }
-            Some(agent) => Err(AppError::Runtime(format!(
-                "project `{project}` coordinator `{}` is `{}` with no session to resume",
-                agent.id(),
-                agent.status().name()
-            ))),
-            None => self.spawn_new(project, initial_mode).await,
-        }
+            .agent())
     }
 
     /// Ensures a coordinator is running, then delivers `text` to it: as a prompt now if it is
     /// idle, or as a mailbox message (delivered once its current turn ends) if it is busy.
     ///
-    /// `initial_mode` is passed to [`Self::ensure_started`] as
-    /// `initial_mode.unwrap_or(PermissionMode::Manual)` when this message starts a new coordinator.
+    /// When no coordinator exists yet, spawns one and puts `text` in the same first prompt as
+    /// the bootstrap (no mailbox note).
+    ///
+    /// `initial_mode` is passed as `initial_mode.unwrap_or(PermissionMode::Manual)` when this
+    /// message starts a new coordinator.
     ///
     /// # Errors
     /// Returns whatever [`Self::ensure_started`] or the delivery path returns.
@@ -97,7 +82,66 @@ impl CoordinatorService {
         initial_mode: Option<PermissionMode>,
     ) -> AppResult<()> {
         let mode = initial_mode.unwrap_or(PermissionMode::Manual);
-        let agent = self.ensure_started(project, mode).await?;
+        let project_lock = self.lock_for(project);
+        let _guard = project_lock.lock().await;
+        let outcome = self
+            .ensure_started_locked(project, mode, Some(text.clone()))
+            .await?;
+        if outcome.included_first_message() {
+            return Ok(());
+        }
+        self.route_to_live(outcome.agent(), text).await
+    }
+
+    /// Shared body of [`Self::ensure_started`] / [`Self::send`] (caller holds the project lock).
+    ///
+    /// When `first_message` is `Some` and a new coordinator is spawned, that text is appended to
+    /// the bootstrap prompt and must not also be mailbox-routed by the caller.
+    async fn ensure_started_locked(
+        &self,
+        project: ProjectId,
+        initial_mode: PermissionMode,
+        first_message: Option<String>,
+    ) -> AppResult<EnsureOutcome> {
+        let existing = self.find_coordinator(project).await?;
+        match existing {
+            Some(agent) if !agent.status().is_terminal() => Ok(EnsureOutcome::Existing(agent)),
+            Some(agent)
+                if matches!(agent.status(), AgentStatus::Stopped)
+                    && agent.session_id().is_some() =>
+            {
+                Ok(EnsureOutcome::Existing(
+                    self.agents.restart(agent.id()).await?,
+                ))
+            }
+            Some(agent) => Err(AppError::Runtime(format!(
+                "project `{project}` coordinator `{}` is `{}` with no session to resume",
+                agent.id(),
+                agent.status().name()
+            ))),
+            None => {
+                let agent = self
+                    .spawn_new(project, initial_mode, first_message.as_deref())
+                    .await?;
+                Ok(EnsureOutcome::SpawnedWithMessage {
+                    agent,
+                    included_first_message: first_message.is_some(),
+                })
+            }
+        }
+    }
+
+    async fn find_coordinator(&self, project: ProjectId) -> AppResult<Option<Agent>> {
+        Ok(self
+            .deps
+            .agents
+            .list_by_project(project)
+            .await?
+            .into_iter()
+            .find(|agent| agent.kind() == AgentKind::Coordinator))
+    }
+
+    async fn route_to_live(&self, agent: Agent, text: String) -> AppResult<()> {
         if matches!(agent.status(), AgentStatus::Idle) {
             match self.agents.send_input(agent.id(), text.clone()).await {
                 Ok(()) => return Ok(()),
@@ -110,7 +154,7 @@ impl CoordinatorService {
         }
         self.mailbox
             .send(
-                project,
+                agent.project_id(),
                 Sender::User,
                 Recipient::Agent { id: agent.id() },
                 MessageKind::Note,
@@ -126,6 +170,7 @@ impl CoordinatorService {
         &self,
         project: ProjectId,
         initial_mode: PermissionMode,
+        first_message: Option<&str>,
     ) -> AppResult<Agent> {
         let project_entity =
             self.deps
@@ -156,9 +201,8 @@ impl CoordinatorService {
                 initial_mode,
             )
             .await?;
-        self.agents
-            .send_input(agent.id(), bootstrap_prompt(&project_entity))
-            .await?;
+        let prompt = first_prompt(&project_entity, first_message);
+        self.agents.send_input(agent.id(), prompt).await?;
         self.agents.get(agent.id()).await
     }
 
@@ -170,6 +214,33 @@ impl CoordinatorService {
         Arc::clone(
             map.entry(project)
                 .or_insert_with(|| Arc::new(AsyncMutex::new(()))),
+        )
+    }
+}
+
+/// Result of ensuring a coordinator exists (under the project lock).
+enum EnsureOutcome {
+    Existing(Agent),
+    SpawnedWithMessage {
+        agent: Agent,
+        included_first_message: bool,
+    },
+}
+
+impl EnsureOutcome {
+    fn agent(self) -> Agent {
+        match self {
+            Self::Existing(agent) | Self::SpawnedWithMessage { agent, .. } => agent,
+        }
+    }
+
+    fn included_first_message(&self) -> bool {
+        matches!(
+            self,
+            Self::SpawnedWithMessage {
+                included_first_message: true,
+                ..
+            }
         )
     }
 }
@@ -199,11 +270,20 @@ fn bootstrap_prompt(project: &Project) -> String {
     )
 }
 
+/// First prompt for a newly spawned coordinator, optionally including the user's first message.
+fn first_prompt(project: &Project, first_message: Option<&str>) -> String {
+    let bootstrap = bootstrap_prompt(project);
+    match first_message {
+        Some(text) => format!("{bootstrap}\n\n---\n\nThe user's first message:\n{text}"),
+        None => bootstrap,
+    }
+}
+
 #[cfg(test)]
 mod bootstrap_tests {
     #![allow(clippy::expect_used)]
 
-    use super::bootstrap_prompt;
+    use super::{bootstrap_prompt, first_prompt};
     use kas_domain::test_support::abs_path;
     use kas_domain::{IsolationMode, Project, ProjectId, ProjectName};
     use time::OffsetDateTime;
@@ -232,5 +312,15 @@ mod bootstrap_tests {
     fn bootstrap_prompt_mentions_worktrees_isolation() {
         let prompt = bootstrap_prompt(&project_with(IsolationMode::Worktrees));
         assert!(prompt.contains("Each agent works in its own git worktree and branch."));
+    }
+
+    #[test]
+    fn first_prompt_appends_user_message() {
+        let prompt = first_prompt(
+            &project_with(IsolationMode::InPlace),
+            Some("set up the repo"),
+        );
+        assert!(prompt.contains("The user's first message:\nset up the repo"));
+        assert!(prompt.contains("---"));
     }
 }

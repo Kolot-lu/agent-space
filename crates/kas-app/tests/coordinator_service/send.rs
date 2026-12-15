@@ -1,5 +1,67 @@
 use super::*;
 
+#[tokio::test]
+async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "first-msg").await;
+    fx.coordinator
+        .send(project.id(), "set up the project".to_owned(), None)
+        .await
+        .expect("send");
+    let agent = coordinator_on(&fx, project.id()).await;
+    let session = fx
+        .connector
+        .session(agent.id())
+        .expect("fake session for spawned coordinator");
+    let prompts = session.record().prompts;
+    assert_eq!(
+        prompts.len(),
+        1,
+        "new coordinator must get exactly one prompt: {prompts:?}"
+    );
+    assert!(
+        prompts[0].contains("You coordinate coding agents"),
+        "prompt must include bootstrap: {}",
+        prompts[0]
+    );
+    assert!(
+        prompts[0].contains("The user's first message:\nset up the project"),
+        "prompt must include the user text: {}",
+        prompts[0]
+    );
+    let inbox = fx.mailbox.inbox(agent.id(), false).await.expect("inbox");
+    assert_eq!(
+        inbox.len(),
+        0,
+        "first message must not go to the mailbox: {inbox:?}"
+    );
+}
+
+#[tokio::test]
+async fn send_to_busy_coordinator_queues_mailbox_note() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "busy-note").await;
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    // Bootstrap turn still running → status is Running / busy.
+    fx.coordinator
+        .send(project.id(), "follow-up while busy".to_owned(), None)
+        .await
+        .expect("send");
+    let inbox = fx
+        .mailbox
+        .inbox(agent.id(), true)
+        .await
+        .expect("inbox")
+        .into_iter()
+        .map(|message| message.body().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(inbox, vec!["follow-up while busy".to_owned()]);
+}
+
 /// `send` checks the coordinator's cached `Idle` status before calling `send_input`, so it can
 /// lose a race against the agent becoming busy again between the check and the actual prompt.
 #[tokio::test]

@@ -29,22 +29,22 @@ pub(crate) fn echo_mcp_token_updates() -> serde_json::Value {
     ])
 }
 
-/// Script for `SendToCoordinator`: bootstrap + worker token probe + mailbox marker.
+/// Script for `SendToCoordinator`: bootstrap (with first user text) + worker token probe.
 pub(crate) fn write_coordinator_mcp_script(path: &Path, user_marker: &str) {
     let script = serde_json::json!({
         "session_id": "fake-default",
         "turns": [
             {
                 "on_prompt_contains": "You coordinate coding agents",
-                "updates": echo_mcp_token_updates(),
+                "updates": [
+                    {"type": "echo_mcp_token"},
+                    {"type": "assistant_text", "text": format!("ack {user_marker}")},
+                    {"type": "turn_finished", "stop_reason": "end_turn"},
+                ],
             },
             {
                 "on_prompt_contains": "echo-mcp-token",
                 "updates": echo_mcp_token_updates(),
-            },
-            {
-                "on_prompt_contains": user_marker,
-                "updates": ack_marker_updates(user_marker),
             },
         ],
     });
@@ -60,14 +60,8 @@ pub(crate) fn write_flow_script(path: &Path) {
                 "on_prompt_contains": "You coordinate coding agents",
                 "updates": [
                     {"type": "echo_mcp_token"},
-                    {"type": "turn_finished", "stop_reason": "end_turn", "delay_ms": 50},
-                ],
-            },
-            {
-                "on_prompt_contains": USER_TEXT,
-                "updates": [
                     {"type": "assistant_text", "text": "planning work"},
-                    {"type": "turn_finished", "stop_reason": "end_turn"},
+                    {"type": "turn_finished", "stop_reason": "end_turn", "delay_ms": 50},
                 ],
             },
             {
