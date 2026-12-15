@@ -34,7 +34,9 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           currentProjectId={session.currentProjectId()}
           onRefresh={session.refreshProjects}
           onOpen={session.openProject}
-          onCreate={session.createProject}
+          client={session.clientRef()}
+          onCreated={session.onProjectCreated}
+          iconCache={session.iconCache() ?? undefined}
         />
       </If>
       <If when={session.screen() === "workspace"}>
@@ -49,16 +51,34 @@ export function AppRoutes(props: { readonly session: AppSession }) {
             );
           }
           return (
-            <WorkspaceScreen
-              project={project}
-              client={client}
-              onBack={session.goToProjects}
-              onProviders={() => session.screen.set("doctor")}
-              onSettings={() => session.screen.set("settings")}
-              isReady={(provider) =>
-                setupProviderIsReady(session.providerSetup.statusOf(provider))
-              }
-            />
+            <View class="flex-1">
+              <If
+                when={
+                  session.createFollowUpError() != null &&
+                  session.createFollowUpError() !== ""
+                }
+              >
+                <View
+                  testID="create-followup-error"
+                  class="border-b border-destructive/30 bg-destructive/10 px-4 py-2"
+                >
+                  <Text class="text-[13px] leading-[18px] text-destructive">
+                    {session.createFollowUpError()}
+                  </Text>
+                </View>
+              </If>
+              <WorkspaceScreen
+                project={project}
+                client={client}
+                iconCache={session.iconCache() ?? undefined}
+                onBack={session.goToProjects}
+                onProviders={() => session.screen.set("doctor")}
+                onSettings={() => session.screen.set("settings")}
+                isReady={(provider) =>
+                  setupProviderIsReady(session.providerSetup.statusOf(provider))
+                }
+              />
+            </View>
           );
         }}
       </If>

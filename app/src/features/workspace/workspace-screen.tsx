@@ -1,5 +1,5 @@
 import { View, cleanup, effect, signal } from "nsh";
-import type { DaemonClient } from "../../api";
+import type { DaemonClient, ProjectIconCache } from "../../api";
 import type {
   Agent,
   AgentId,
@@ -34,6 +34,7 @@ import { WorkspacePanes } from "./workspace-panes";
 export type WorkspaceScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
+  readonly iconCache?: ProjectIconCache;
   readonly onBack?: () => void;
   readonly onProviders?: () => void;
   readonly onSettings?: () => void;
@@ -180,7 +181,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   return (
     <View testID="workspace-root" class="flex-1 flex-row bg-background">
       <AgentsSidebar
-        projectName={props.project.name}
+        project={props.project}
+        iconCache={props.iconCache}
         agents={agents()}
         selection={selection()}
         unreadByAgent={unreadByAgent}
@@ -220,6 +222,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         answerError={answerError()}
         busy={busy()}
         error={error()}
+        iconCache={props.iconCache}
         loading={loading()}
         tasksLoading={tasksLoading()}
         messagesLoading={messagesLoading()}

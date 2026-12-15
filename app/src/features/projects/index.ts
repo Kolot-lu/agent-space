@@ -1,7 +1,13 @@
 export {
   ProjectsScreen,
-  type CreateProjectInput,
+  type OnProjectCreated,
   type PickFolderFn,
+  type ProjectCreatedOptions,
   type ProjectsScreenProps,
 } from "./projects-screen";
-export { SAMPLE_PROJECTS } from "./sample-projects";
+export {
+  SAMPLE_PROJECTS,
+  SAMPLE_IMAGE_DATA_BY_ID,
+  SAMPLE_ICON_PNG_DATA_URL,
+} from "./sample-projects";
+export { ResolvedProjectIcon } from "./resolved-project-icon";

@@ -14,3 +14,17 @@ export {
   ProjectAgentsSettings,
   type ProjectAgentsSettingsProps,
 } from "./project-agents-settings";
+export {
+  ProjectSettingsShell,
+  type ProjectSettingsShellProps,
+} from "./project-settings-shell";
+export {
+  ProjectSettingsNav,
+  type ProjectSettingsNavProps,
+  type ProjectSettingsSection,
+} from "./project-settings-nav";
+export {
+  ProjectGeneralSettings,
+  type PickProjectIconFn,
+  type ProjectGeneralSettingsProps,
+} from "./project-general";

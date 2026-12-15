@@ -2,11 +2,11 @@
 //! TSX imports `FolderPicker` from `folder-picker`.
 
 use nsh_core::{
-    file_dialog::OpenDialog,
+    file_dialog::{FileFilter, OpenDialog},
     prelude::*,
 };
 
-/// Native folder dialog for project create/open.
+/// Native folder and image-file dialogs for Kolot Agent Space.
 #[module]
 pub struct FolderPicker;
 
@@ -19,6 +19,15 @@ impl FolderPicker {
     /// Uses [`pick_paths`] with [`OpenDialog::folders`]. Dialog errors reject the Promise.
     pub async fn pick_folder(title: Option<String>) -> Result<Option<String>, String> {
         pick_folder_path(title).await
+    }
+
+    /// Opens a native file dialog for PNG/JPEG icons; returns the path or `null` when cancelled.
+    ///
+    /// # Rust
+    ///
+    /// Uses [`pick_paths`] with [`OpenDialog::files`] and a PNG/JPG filter.
+    pub async fn pick_image_file(title: Option<String>) -> Result<Option<String>, String> {
+        pick_image_path(title).await
     }
 }
 
@@ -33,6 +42,18 @@ async fn pick_folder_path(title: Option<String>) -> Result<Option<String>, Strin
     if let Some(title) = title {
         dialog = dialog.title(title);
     }
+    first_picked_path(dialog).await
+}
+
+async fn pick_image_path(title: Option<String>) -> Result<Option<String>, String> {
+    let mut dialog = OpenDialog::files().filter(FileFilter::new("PNG or JPG", ["png", "jpg", "jpeg"]));
+    if let Some(title) = title {
+        dialog = dialog.title(title);
+    }
+    first_picked_path(dialog).await
+}
+
+async fn first_picked_path(dialog: OpenDialog) -> Result<Option<String>, String> {
     match pick_paths(dialog).await {
         Ok(Some(paths)) => Ok(paths
             .into_iter()

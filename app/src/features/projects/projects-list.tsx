@@ -1,20 +1,45 @@
-import { Text, View } from "nsh";
-import type { Project, ProjectId } from "../../generated";
-import { Badge, Button, EmptyState, ListItem, LoadingIndicator, Panel } from "../../ui";
-import { primaryRepoPath } from "./project-paths";
+import { Text, View, signal } from "nsh";
+import {
+  Button,
+  EmptyState,
+  LoadingIndicator,
+  Panel,
+  SegmentedControl,
+} from "../../ui";
 import type { ProjectsScreenProps } from "./project-types";
+import type { ProjectsViewProps } from "./project-view-props";
+import { ProjectsGrid, ProjectsTable } from "./projects-views";
+
+type ProjectsLayout = "table" | "grid";
 
 type ProjectsListProps = Pick<
   ProjectsScreenProps,
-  "projects" | "error" | "loading" | "currentProjectId" | "onRefresh" | "onOpen"
+  | "projects"
+  | "error"
+  | "loading"
+  | "currentProjectId"
+  | "onRefresh"
+  | "onOpen"
+  | "iconCache"
+  | "imageDataById"
 > & {
   readonly onOpenSheet: () => void;
 };
 
 /**
- * Header, current-project chip, error/empty/list panel.
+ * Header, layout toggle, error/empty/list panel.
  */
 export function ProjectsList(props: ProjectsListProps) {
+  const layout = signal<ProjectsLayout>("table");
+  const hasProjects = () =>
+    props.projects != null && props.projects.length > 0;
+  const showLoading = () =>
+    props.projects == null && props.loading === true;
+  const showEmpty = () =>
+    props.projects != null &&
+    props.projects.length === 0 &&
+    props.loading !== true;
+
   function countLabel(): string {
     const list = props.projects;
     if (list == null) {
@@ -23,20 +48,25 @@ export function ProjectsList(props: ProjectsListProps) {
     return `${list.length} project${list.length === 1 ? "" : "s"}`;
   }
 
-  function currentName(): string {
-    const id = props.currentProjectId;
-    if (id == null) {
-      return "";
+  function panelClass(): string {
+    if (hasProjects()) {
+      return "overflow-hidden";
     }
-    return props.projects?.find((p) => p.id === id)?.name ?? id;
+    return "overflow-hidden min-h-[220px]";
   }
 
-  function isSelected(id: ProjectId): boolean {
-    return props.currentProjectId != null && props.currentProjectId === id;
+  function viewProps(): ProjectsViewProps {
+    return {
+      projects: props.projects ?? [],
+      currentProjectId: props.currentProjectId,
+      onOpen: props.onOpen,
+      iconCache: props.iconCache,
+      imageDataById: props.imageDataById,
+    };
   }
 
   return (
-    <View class="w-full max-w-[860px] gap-5">
+    <View class="w-full max-w-[960px] gap-5">
       <View class="flex-row items-center gap-3 flex-wrap">
         <View class="flex-1 gap-1 min-w-[200px]">
           <Text
@@ -49,6 +79,16 @@ export function ProjectsList(props: ProjectsListProps) {
             {countLabel()}
           </Text>
         </View>
+        <SegmentedControl
+          testID="projects-layout"
+          accessibilityLabel="Layout"
+          value={layout()}
+          onChange={(value) => layout.set(value)}
+          options={[
+            { value: "table", label: "Table" },
+            { value: "grid", label: "Grid" },
+          ]}
+        />
         <Button
           label="Refresh"
           size="sm"
@@ -59,13 +99,6 @@ export function ProjectsList(props: ProjectsListProps) {
         />
         <Button label="New project" variant="primary" testID="projects-new" onPress={props.onOpenSheet} />
       </View>
-
-      <If when={props.currentProjectId != null}>
-        <View testID="projects-current" class="flex-row items-center gap-2">
-          <Badge status="running" label="Open" />
-          <Text class="text-[13px] text-muted-foreground">{currentName()}</Text>
-        </View>
-      </If>
 
       <If when={props.error != null && props.error !== ""}>
         <Panel class="min-h-[220px]">
@@ -86,14 +119,14 @@ export function ProjectsList(props: ProjectsListProps) {
       </If>
 
       <If when={props.error == null || props.error === ""}>
-        <Panel testID="projects-panel" class="overflow-hidden min-h-[220px]">
-          <If when={props.projects == null && props.loading === true}>
+        <Panel testID="projects-panel" class={panelClass()}>
+          <If when={showLoading()}>
             <View testID="projects-loading-state" class="px-3.5 py-8">
               <LoadingIndicator label="Loading projects" />
             </View>
           </If>
 
-          <If when={props.projects != null && props.projects.length === 0 && props.loading !== true}>
+          <If when={showEmpty()}>
             <EmptyState
               testID="projects-empty"
               title="No projects yet"
@@ -109,21 +142,12 @@ export function ProjectsList(props: ProjectsListProps) {
             />
           </If>
 
-          <If when={props.projects != null && props.projects.length > 0}>
-            <Each of={props.projects ?? []} key={(p: Project) => p.id}>
-              {(project) => (
-                <ListItem
-                  testID={`projects-row-${project().id}`}
-                  title={project().name}
-                  subtitle={primaryRepoPath(project())}
-                  selected={isSelected(project().id)}
-                  onPress={() => props.onOpen?.(project())}
-                  trailing={
-                    isSelected(project().id) ? <Badge status="running" label="Open" /> : undefined
-                  }
-                />
-              )}
-            </Each>
+          <If when={hasProjects() && layout() === "table"}>
+            <ProjectsTable {...viewProps()} />
+          </If>
+
+          <If when={hasProjects() && layout() === "grid"}>
+            <ProjectsGrid {...viewProps()} />
           </If>
         </Panel>
       </If>

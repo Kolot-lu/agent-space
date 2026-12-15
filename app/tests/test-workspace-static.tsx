@@ -30,7 +30,7 @@ function Harness() {
   return (
     <View class="flex-1 flex-row">
       <AgentsSidebar
-        projectName={SAMPLE_WORKSPACE_PROJECT.name}
+        project={SAMPLE_WORKSPACE_PROJECT}
         agents={ordered}
         selection={selection()}
         agentsExpanded={agentsExpanded()}

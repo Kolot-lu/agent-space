@@ -1,10 +1,15 @@
 import { signal } from "nsh";
-import type { ConnStatus, DaemonClient } from "../api";
+import {
+  createProjectIconCache,
+  type ConnStatus,
+  type DaemonClient,
+  type ProjectIconCache,
+} from "../api";
 import { createProviderSetupStore } from "../features/providers";
-import type { CreateProjectInput } from "../features/projects";
+import type { ProjectCreatedOptions } from "../features/projects";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 import { connectDaemon } from "./session-connect";
-import { loadDoctor, loadProjects, submitCreateProject } from "./session-loads";
+import { loadDoctor, loadProjects } from "./session-loads";
 
 export type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings";
 
@@ -23,7 +28,10 @@ export function createAppSession() {
   const projectsError = signal<string | null>(null);
   const projectsLoading = signal(false);
   const currentProjectId = signal<ProjectId | null>(null);
+  const createFollowUpError = signal<string | null>(null);
   const clientRef = signal<DaemonClient | null>(null);
+  const iconCache = signal<ProjectIconCache | null>(null);
+  let unbindIconCache: (() => void) | null = null;
   const providerSetup = createProviderSetupStore();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
@@ -57,11 +65,13 @@ export function createAppSession() {
   }
 
   function goToProjects(): void {
+    createFollowUpError.set(null);
     screen.set("projects");
     refreshProjects();
   }
 
   function openProject(project: Project): void {
+    createFollowUpError.set(null);
     currentProjectId.set(project.id);
     screen.set("workspace");
   }
@@ -74,13 +84,19 @@ export function createAppSession() {
     return projects()?.find((p) => p.id === id) ?? null;
   }
 
-  async function createProject(input: CreateProjectInput): Promise<void> {
-    const client = requireOpenClient();
-    if (client == null) {
-      throw new Error("daemon unreachable");
-    }
-    await submitCreateProject(projectsState, client, input);
+  async function onProjectCreated(
+    project: Project,
+    options: ProjectCreatedOptions,
+  ): Promise<void> {
+    const existing = projects() ?? [];
+    projects.set([...existing.filter((p) => p.id !== project.id), project]);
+    currentProjectId.set(project.id);
+    createFollowUpError.set(options.followUpError ?? null);
     screen.set("workspace");
+    const client = requireOpenClient();
+    if (client != null) {
+      void loadProjects(projectsState, client);
+    }
   }
 
   return {
@@ -96,13 +112,15 @@ export function createAppSession() {
     projectsError,
     projectsLoading,
     currentProjectId,
+    createFollowUpError,
     clientRef,
+    iconCache,
     recheckDoctor,
     refreshProjects,
     goToProjects,
     openProject,
     currentProject,
-    createProject,
+    onProjectCreated,
     connectDaemon: () =>
       connectDaemon({
         ...doctorState,
@@ -112,6 +130,10 @@ export function createAppSession() {
         projectsLoading,
         clientRef,
         onClientReady: (client) => {
+          unbindIconCache?.();
+          const cache = createProjectIconCache(client);
+          unbindIconCache = cache.bindEvents(client);
+          iconCache.set(cache);
           void providerSetup.load(client);
         },
       }),

@@ -1,0 +1,205 @@
+import { effect, signal, untracked } from "nsh";
+import type { DaemonClient, ProjectIconCache } from "../../../api";
+import type { IconColor, Project } from "../../../generated";
+import {
+  createClearMark,
+  createCoordinatorActions,
+} from "./identity-coordinator-actions";
+import {
+  colorFromProject,
+  emojiFromProject,
+  iconEqual,
+  modeFromIcon,
+  type IdentityFieldMarks,
+} from "./identity-diff";
+import { createIconActions } from "./identity-icon-actions";
+import type { IdentityEditorSignals } from "./identity-editor-signals";
+import { createTextActions } from "./identity-text-actions";
+import type { PickProjectIconFn } from "./pick-project-icon";
+
+const DESC_MAX = 140;
+
+export type IdentityEditorController = ReturnType<typeof createIdentityEditor>;
+
+export type CreateIdentityEditorOptions = {
+  readonly client: DaemonClient;
+  readonly initial: Project;
+  readonly getIconCache: () => ProjectIconCache | undefined;
+  readonly initialImageData?: string | null;
+  readonly pickImage: PickProjectIconFn;
+  readonly getPropsProject: () => Project;
+};
+
+/**
+ * Composes identity editor signals with icon, text and coordinator actions.
+ */
+export function createIdentityEditor(options: CreateIdentityEditorOptions) {
+  const signals = createSignals(options.initial, options.initialImageData);
+  const applyProject = makeApplyProject(signals);
+  const clearMark = createClearMark(signals.marks);
+  const actions = wireActions(options, signals, applyProject, clearMark);
+  bindEffects(options, signals, actions.loadImage, actions.bindIdentityEvents);
+  return {
+    DESC_MAX,
+    ...pickSignals(signals),
+    saveName: actions.saveName,
+    saveDescription: actions.saveDescription,
+    saveEmojiIcon: actions.saveEmojiIcon,
+    onModeChange: actions.onModeChange,
+    onCoordinatorSwitch: actions.onCoordinatorSwitch,
+    undoCoordinator: actions.undoCoordinator,
+  };
+}
+
+function wireActions(
+  options: CreateIdentityEditorOptions,
+  signals: IdentityEditorSignals,
+  applyProject: (next: Project, fromCoordinator: boolean) => void,
+  clearMark: (field: "icon" | "name" | "description") => void,
+) {
+  const icons = createIconActions({
+    ...signals,
+    client: options.client,
+    pickImage: options.pickImage,
+    getIconCache: options.getIconCache,
+    initialImageData: options.initialImageData,
+    applyProject,
+    clearMark,
+  });
+  const text = createTextActions({
+    project: signals.project,
+    nameDraft: signals.nameDraft,
+    descDraft: signals.descDraft,
+    nameError: signals.nameError,
+    descError: signals.descError,
+    client: options.client,
+    applyProject,
+    clearMark,
+  });
+  const coordinator = createCoordinatorActions({
+    project: signals.project,
+    nameError: signals.nameError,
+    descError: signals.descError,
+    iconError: signals.iconError,
+    switchError: signals.switchError,
+    marks: signals.marks,
+    restored: signals.restored,
+    baseline: signals.baseline,
+    client: options.client,
+    getIconCache: options.getIconCache,
+    applyProject,
+    loadImage: icons.loadImage,
+  });
+  return {
+    loadImage: icons.loadImage,
+    saveEmojiIcon: icons.saveEmojiIcon,
+    onModeChange: icons.onModeChange,
+    saveName: text.saveName,
+    saveDescription: text.saveDescription,
+    onCoordinatorSwitch: coordinator.onCoordinatorSwitch,
+    undoCoordinator: coordinator.undoCoordinator,
+    bindIdentityEvents: coordinator.bindIdentityEvents,
+  };
+}
+
+function bindEffects(
+  options: CreateIdentityEditorOptions,
+  signals: IdentityEditorSignals,
+  loadImage: ReturnType<typeof createIconActions>["loadImage"],
+  bindIdentityEvents: () => void,
+): void {
+  bindPropSync(options.getPropsProject, signals);
+  effect(() => {
+    void loadImage(signals.project(), options.getIconCache());
+  });
+  effect(() => {
+    bindIdentityEvents();
+  });
+}
+
+function pickSignals(signals: IdentityEditorSignals) {
+  return {
+    project: signals.project,
+    nameDraft: signals.nameDraft,
+    descDraft: signals.descDraft,
+    emojiDraft: signals.emojiDraft,
+    colorDraft: signals.colorDraft,
+    mode: signals.mode,
+    imageData: signals.imageData,
+    nameError: signals.nameError,
+    descError: signals.descError,
+    iconError: signals.iconError,
+    switchError: signals.switchError,
+    marks: signals.marks,
+    restored: signals.restored,
+  };
+}
+
+function createSignals(
+  initial: Project,
+  initialImageData: string | null | undefined,
+): IdentityEditorSignals {
+  return {
+    project: signal(initial),
+    nameDraft: signal(initial.name),
+    descDraft: signal(initial.description ?? ""),
+    emojiDraft: signal(emojiFromProject(initial)),
+    colorDraft: signal<IconColor>(colorFromProject(initial)),
+    mode: signal(modeFromIcon(initial)),
+    imageData: signal<string | null>(initialImageData ?? null),
+    nameError: signal<string | null>(null),
+    descError: signal<string | null>(null),
+    iconError: signal<string | null>(null),
+    switchError: signal<string | null>(null),
+    marks: signal<IdentityFieldMarks | null>(null),
+    restored: signal(false),
+    baseline: signal(initial),
+  };
+}
+
+function makeApplyProject(signals: IdentityEditorSignals) {
+  return (next: Project, fromCoordinator: boolean): void => {
+    signals.project.set(next);
+    signals.nameDraft.set(next.name);
+    signals.descDraft.set(next.description ?? "");
+    signals.emojiDraft.set(emojiFromProject(next));
+    signals.colorDraft.set(colorFromProject(next));
+    signals.mode.set(modeFromIcon(next));
+    if (!fromCoordinator) {
+      signals.baseline.set(next);
+    }
+  };
+}
+
+function bindPropSync(
+  getPropsProject: () => Project,
+  signals: IdentityEditorSignals,
+): void {
+  effect(() => {
+    const next = getPropsProject();
+    const prev = untracked(() => signals.project());
+    if (sameIdentity(prev, next)) {
+      return;
+    }
+    signals.project.set(next);
+    signals.nameDraft.set(next.name);
+    signals.descDraft.set(next.description ?? "");
+    signals.emojiDraft.set(emojiFromProject(next));
+    signals.colorDraft.set(colorFromProject(next));
+    signals.mode.set(modeFromIcon(next));
+    if (next.id !== prev.id) {
+      signals.marks.set(null);
+      signals.baseline.set(next);
+    }
+  });
+}
+
+function sameIdentity(prev: Project, next: Project): boolean {
+  return (
+    next.id === prev.id &&
+    next.name === prev.name &&
+    (next.description ?? "") === (prev.description ?? "") &&
+    next.coordinator_can_edit_identity === prev.coordinator_can_edit_identity &&
+    iconEqual(next.icon, prev.icon)
+  );
+}

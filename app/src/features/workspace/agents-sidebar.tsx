@@ -1,7 +1,9 @@
 import { Text, View } from "nsh";
-import { Button as NshButton, Collapsible } from "nsh/base";
-import type { Agent, AgentId, ProviderInfo } from "../../generated";
+import { Button as NshButton, Collapsible, Tooltip } from "nsh/base";
+import type { ProjectIconCache } from "../../api";
+import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
 import { Button, Icon, IconButton } from "../../ui";
+import { ResolvedProjectIcon } from "../projects";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { AgentsGroupBody } from "./agents-sidebar-group";
 import { sortAgents } from "./sort-agents";
@@ -14,7 +16,8 @@ export type WorkspaceSelection =
   | { readonly type: "agent"; readonly id: AgentId };
 
 export type AgentsSidebarProps = {
-  readonly projectName: string;
+  readonly project: Project;
+  readonly iconCache?: ProjectIconCache;
   readonly agents: readonly Agent[] | null;
   readonly selection: WorkspaceSelection;
   /** Accessor for unread counts; call inside each row for live updates. */
@@ -75,12 +78,35 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           testID="workspace-back"
           onPress={props.onBack}
         />
-        <Text
-          testID="workspace-project-name"
-          class="flex-1 min-w-0 text-[13px] leading-[18px] font-semibold text-sidebar-foreground truncate"
+        <View
+          class="flex-1 min-w-0 flex-row items-center gap-2"
+          testID="workspace-project-row"
+          tooltip={
+            props.project.description != null && props.project.description !== "" ? (
+              <Tooltip
+                placement="bottom"
+                class="rounded-(--radius-sm) bg-popover px-2 py-1 border border-border shadow-sm max-w-[280px]"
+              >
+                <Text class="text-[12px] text-popover-foreground">
+                  {props.project.description}
+                </Text>
+              </Tooltip>
+            ) : undefined
+          }
         >
-          {props.projectName}
-        </Text>
+          <ResolvedProjectIcon
+            project={props.project}
+            size={16}
+            iconCache={props.iconCache}
+            testID="workspace-project-icon"
+          />
+          <Text
+            testID="workspace-project-name"
+            class="flex-1 min-w-0 text-[13px] leading-[18px] font-semibold text-sidebar-foreground truncate"
+          >
+            {props.project.name}
+          </Text>
+        </View>
       </View>
 
       <View class="px-1.5 pt-2 gap-0.5 flex-none">

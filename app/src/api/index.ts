@@ -66,3 +66,23 @@ export {
 } from "./providers";
 export { getDoctorReport } from "./doctor";
 export { listTasks } from "./tasks";
+export {
+  listProjects,
+  createProject,
+  inspectFolder,
+  rescanProject,
+  setProjectIsolation,
+  createFirstCommit,
+  updateProject,
+  setProjectIconImage,
+  getProjectIcon,
+  undoProjectIdentity,
+  setProjectCoordinatorEdits,
+  deleteProject,
+  type CreateProjectParams,
+  type UpdateProjectParams,
+} from "./projects";
+export {
+  createProjectIconCache,
+  type ProjectIconCache,
+} from "./project-icon-cache";

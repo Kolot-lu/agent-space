@@ -1,7 +1,8 @@
 import { expect } from "nsh/test";
-import type { Command, Outcome } from "../generated";
+import type { Command, ErrorCode, Outcome } from "../generated";
 import { createDaemonClient, type DaemonClient } from "./client";
 import { PROTOCOL_VERSION } from "./constants";
+import { DaemonError } from "./errors";
 import { FakeWebSocket } from "./fake-socket";
 
 function wait(ms: number): Promise<void> {
@@ -54,4 +55,26 @@ export async function exchange(
   );
   await pending;
   return request.command;
+}
+
+/**
+ * Completes `pending` with a failure outcome and asserts a {@link DaemonError}.
+ */
+export async function expectDaemonFailure(
+  socket: FakeWebSocket,
+  pending: Promise<unknown>,
+  message: string,
+  code: ErrorCode = "internal",
+): Promise<void> {
+  await exchange(socket, pending.catch(() => undefined), {
+    status: "failure",
+    error: { code, message },
+  });
+  try {
+    await pending;
+    expect(false).toBe(true);
+  } catch (err) {
+    expect(err instanceof DaemonError).toBe(true);
+    expect((err as DaemonError).message).toBe(message);
+  }
 }

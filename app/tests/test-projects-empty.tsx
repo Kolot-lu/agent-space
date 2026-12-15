@@ -5,6 +5,6 @@ import { ProjectsScreen } from "../src/features/projects";
 /** Headless empty Projects list. */
 mount(() => (
   <Window id="main">
-    <ProjectsScreen projects={[]} pickFolder={async () => null} />
+    <ProjectsScreen projects={[]} pickFolder={async () => null} onCreated={async () => undefined} />
   </Window>
 ));

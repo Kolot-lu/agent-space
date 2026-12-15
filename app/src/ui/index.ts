@@ -61,3 +61,14 @@ export {
   type StatusKind,
   type StatusToken,
 } from "./tokens";
+export {
+  ICON_COLOR_TINTS,
+  iconColorTint,
+  type IconColorTint,
+} from "./icon-colors";
+export {
+  ProjectIcon,
+  projectMonogramLetter,
+  type ProjectIconProps,
+  type ProjectIconSize,
+} from "./project-icon";

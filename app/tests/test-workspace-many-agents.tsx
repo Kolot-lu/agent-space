@@ -33,7 +33,7 @@ mount(() => (
   <Window id="main">
     <View class="flex-1 flex-row" style={{ height: 320 }}>
       <AgentsSidebar
-        projectName={SAMPLE_WORKSPACE_PROJECT.name}
+        project={SAMPLE_WORKSPACE_PROJECT}
         agents={MANY_AGENTS}
         selection={{ type: "feed" }}
       />

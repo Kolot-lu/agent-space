@@ -1,7 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { ModelSettings, Outcome } from "../generated";
-import { DaemonError } from "./errors";
-import { exchange, openedClient } from "./fake-client";
+import { exchange, expectDaemonFailure, openedClient } from "./fake-client";
 import {
   getModelSettings,
   listModels,
@@ -102,17 +101,7 @@ test("setGlobalModels sends defaults and returns fresh settings", async () => {
 test("setGlobalModels surfaces a daemon validation error", async () => {
   const { client, socket } = await openedClient();
   const pending = setGlobalModels(client, SETTINGS.global);
-  await exchange(socket, pending.catch(() => undefined), {
-    status: "failure",
-    error: { code: "bad_request", message: "model is not available" },
-  });
-  try {
-    await pending;
-    expect(false).toBe(true);
-  } catch (err) {
-    expect(err instanceof DaemonError).toBe(true);
-    expect((err as DaemonError).message).toBe("model is not available");
-  }
+  await expectDaemonFailure(socket, pending, "model is not available", "bad_request");
   client.dispose();
 });
 

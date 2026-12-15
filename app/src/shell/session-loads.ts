@@ -1,5 +1,4 @@
-import { errorMessage, type DaemonClient } from "../api";
-import type { CreateProjectInput } from "../features/projects";
+import { errorMessage, listProjects, type DaemonClient } from "../api";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 
 type Sig<T> = {
@@ -68,18 +67,8 @@ export async function loadProjects(state: ProjectsLoadState, client: DaemonClien
   state.projectsLoading.set(true);
   state.projectsError.set(null);
   try {
-    const outcome = await client.request({ type: "list_projects" });
-    if (outcome.status === "failure") {
-      state.projects.set(null);
-      state.projectsError.set(outcome.error.message);
-      return;
-    }
-    if (outcome.output.type !== "projects") {
-      state.projects.set(null);
-      state.projectsError.set(`unexpected projects outcome: ${outcome.output.type}`);
-      return;
-    }
-    state.projects.set(outcome.output.projects);
+    const projects = await listProjects(client);
+    state.projects.set(projects);
     state.projectsError.set(null);
   } catch (error) {
     state.projects.set(null);
@@ -87,27 +76,4 @@ export async function loadProjects(state: ProjectsLoadState, client: DaemonClien
   } finally {
     state.projectsLoading.set(false);
   }
-}
-
-export async function submitCreateProject(
-  state: ProjectsLoadState,
-  client: DaemonClient,
-  input: CreateProjectInput,
-): Promise<void> {
-  const outcome = await client.request({
-    type: "create_project",
-    name: input.name,
-    path: input.path,
-  });
-  if (outcome.status === "failure") {
-    throw new Error(outcome.error.message);
-  }
-  if (outcome.output.type !== "project") {
-    throw new Error(`unexpected create outcome: ${outcome.output.type}`);
-  }
-  const created = outcome.output.project;
-  const existing = state.projects() ?? [];
-  state.projects.set([...existing.filter((p) => p.id !== created.id), created]);
-  state.currentProjectId.set(created.id);
-  await loadProjects(state, client);
 }

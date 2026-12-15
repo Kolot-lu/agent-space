@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
 
-test("projects list renders mocked names, paths and open state", async () => {
+test("projects table shows name and description", async () => {
   const app = await open("./tests/test-projects.tsx", {
     platform: "macos",
     width: 1100,
@@ -9,16 +9,35 @@ test("projects list renders mocked names, paths and open state", async () => {
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("Projects");
   expect(texts).toContain("shop-api");
-  expect(texts).toContain("/Users/demo/shop-api");
+  expect(texts).toContain("Orders, payments and inventory API for the web shop.");
   expect(texts).toContain("landing");
-  expect(texts).toContain("/Users/demo/landing");
-  expect(texts).toContain("kas");
-  expect(texts).toContain("/Users/demo/kas");
+  expect(texts).toContain("agent-space");
+  expect(texts).toContain("/Users/demo/shop-api");
   expect(texts.some((t) => t.includes("3 project"))).toBe(true);
   expect(texts).toContain("Open");
+  expect(texts).toContain("Worktrees");
+  expect(texts).toContain("In place");
 
   await app.press("id:projects-row-22222222-2222-4222-8222-222222222222");
   expect(app.texts().map((t) => String(t))).toContain("landing");
+});
+
+test("projects layout toggle switches table to grid with the same projects", async () => {
+  const app = await open("./tests/test-projects.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+  });
+  expect(app.shows("id:projects-table")).toBe(true);
+  await app.press("id:projects-layout-grid");
+  expect(app.shows("id:projects-grid")).toBe(true);
+  const texts = app.texts().map((t) => String(t));
+  expect(texts).toContain("shop-api");
+  expect(texts).toContain("landing");
+  expect(texts).toContain("agent-space");
+  expect(texts).toContain("Orders, payments and inventory API for the web shop.");
+  await app.press("id:projects-layout-table");
+  expect(app.shows("id:projects-table")).toBe(true);
 });
 
 test("projects empty state offers new project", async () => {
@@ -32,33 +51,18 @@ test("projects empty state offers new project", async () => {
   expect(texts).toContain("0 projects");
 });
 
-test("create calls picker then CreateProject", async () => {
-  const app = await open("./tests/test-projects-create.tsx", {
+test("ProjectIcon renders monogram, emoji and image fallback", async () => {
+  const app = await open("./tests/test-project-icon.tsx", {
     platform: "macos",
-    width: 1100,
-    height: 720,
+    width: 480,
+    height: 320,
   });
-  await app.press("id:projects-new");
-  expect(app.texts().map((t) => String(t))).toContain("New project");
-
-  await app.press("id:projects-create-browse");
-  // Input values are not always in texts(); pick-log proves the injected picker ran.
-  expect(app.texts().map((t) => String(t))).toContain("1");
-
-  await app.press("id:projects-create-submit");
-  expect(app.texts().map((t) => String(t))).toContain("demo-project|/tmp/demo-project");
-});
-
-test("cancel picker does not create", async () => {
-  const app = await open("./tests/test-projects-cancel.tsx", {
-    platform: "macos",
-    width: 1100,
-    height: 720,
-  });
-  await app.press("id:projects-new");
-  await app.press("id:projects-create-browse");
-  await app.press("id:projects-create-submit");
+  expect(app.shows("id:icon-monogram")).toBe(true);
+  expect(app.shows("id:icon-emoji")).toBe(true);
+  expect(app.shows("id:icon-image-fallback")).toBe(true);
+  expect(app.shows("id:icon-image")).toBe(true);
   const texts = app.texts().map((t) => String(t));
-  expect(texts).toContain("Name and folder are required.");
-  expect(texts).toContain("0");
+  expect(texts).toContain("A");
+  expect(texts).toContain("🛒");
+  expect(texts).toContain("L");
 });

@@ -1,11 +1,19 @@
+import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { Project, ProjectId } from "../../generated";
 
 export type PickFolderFn = (title?: string) => Promise<string | null>;
 
-export type CreateProjectInput = {
-  readonly name: string;
-  readonly path: string;
+/** Options passed with a newly created project back to the shell. */
+export type ProjectCreatedOptions = {
+  readonly openFeed: boolean;
+  readonly followUpError?: string;
 };
+
+/** Shell callback after the sheet finishes create (and optional follow-ups). */
+export type OnProjectCreated = (
+  project: Project,
+  options: ProjectCreatedOptions,
+) => void | Promise<void>;
 
 export type ProjectsScreenProps = {
   /** Live or mocked projects; null while the first load has no data yet. */
@@ -18,8 +26,14 @@ export type ProjectsScreenProps = {
   readonly currentProjectId?: ProjectId | null;
   readonly onRefresh?: () => void;
   readonly onOpen?: (project: Project) => void;
-  /** Submits create_project; resolve on success, reject/throw with a message on failure. */
-  readonly onCreate?: (input: CreateProjectInput) => void | Promise<void>;
+  /** Daemon client for inspect / create / follow-ups inside the sheet. */
+  readonly client?: DaemonClient | null;
+  /** Opens the project (and Feed) after create; surfaces follow-up errors. */
+  readonly onCreated?: OnProjectCreated;
   /** Injected for tests; defaults to FolderPicker.pickFolder. */
   readonly pickFolder?: PickFolderFn;
+  /** Session icon cache for `kind: "image"` tiles. */
+  readonly iconCache?: ProjectIconCache;
+  /** Pre-resolved data URLs keyed by project id (tests / screenshots). */
+  readonly imageDataById?: Readonly<Record<string, string>>;
 };

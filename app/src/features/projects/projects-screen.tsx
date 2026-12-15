@@ -4,14 +4,20 @@ import { CreateProjectSheet } from "./create-project-sheet";
 import { ProjectsList } from "./projects-list";
 import type { ProjectsScreenProps } from "./project-types";
 
-export type { CreateProjectInput, PickFolderFn, ProjectsScreenProps } from "./project-types";
+export type {
+  OnProjectCreated,
+  PickFolderFn,
+  ProjectCreatedOptions,
+  ProjectsScreenProps,
+} from "./project-types";
 
 /**
  * Projects list / create / open. Styling via ui primitives.
  */
 export function ProjectsScreen(props: ProjectsScreenProps) {
   const sheet = createProjectSheetState({
-    onCreate: props.onCreate,
+    client: props.client,
+    onCreated: props.onCreated,
     pickFolder: props.pickFolder,
   });
 
@@ -26,6 +32,8 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
           onRefresh={props.onRefresh}
           onOpen={props.onOpen}
           onOpenSheet={sheet.openSheet}
+          iconCache={props.iconCache}
+          imageDataById={props.imageDataById}
         />
       </Scroll>
       <CreateProjectSheet sheet={sheet} />

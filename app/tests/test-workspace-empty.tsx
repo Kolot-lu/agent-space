@@ -6,7 +6,7 @@ import { AgentsSidebar, SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspa
 mount(() => (
   <Window id="main">
     <AgentsSidebar
-      projectName={SAMPLE_WORKSPACE_PROJECT.name}
+      project={SAMPLE_WORKSPACE_PROJECT}
       agents={[]}
       selection={{ type: "feed" }}
     />

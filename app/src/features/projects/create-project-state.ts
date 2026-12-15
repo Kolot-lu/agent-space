@@ -1,21 +1,60 @@
 import { signal } from "nsh";
 import { FolderPicker } from "folder-picker";
-import { errorMessage } from "../../api";
-import { folderBaseName } from "./project-paths";
-import type { CreateProjectInput, PickFolderFn } from "./project-types";
+import {
+  errorMessage,
+  inspectFolder,
+  type DaemonClient,
+} from "../../api";
+import type { FolderScan } from "../../generated";
+import type {
+  OnProjectCreated,
+  PickFolderFn,
+} from "./project-types";
+import { DESCRIPTION_MAX, FOLDER_PICK_TITLE } from "./new-project/constants";
+import {
+  apisFromClient,
+  runCreateSequence,
+  type CreateProjectApis,
+} from "./new-project/create-sequence";
+import {
+  autoNameFromPath,
+  shouldPrefillName,
+} from "./new-project/name-prefill";
+import {
+  defaultBranchOf,
+  scanKindOf,
+  type ScanKind,
+} from "./new-project/scan-kind";
 
-const FOLDER_PICK_TITLE = "Open project";
+export type SheetPhase =
+  | { readonly kind: "choose" }
+  | { readonly kind: "loading"; readonly path: string }
+  | { readonly kind: "error"; readonly path: string; readonly message: string }
+  | {
+      readonly kind: "ready";
+      readonly path: string;
+      readonly scan: FolderScan;
+      readonly scanKind: ScanKind;
+    };
 
 /**
  * Signals and actions for the New project sheet.
  */
 export function createProjectSheetState(options: {
-  onCreate?: (input: CreateProjectInput) => void | Promise<void>;
+  client?: DaemonClient | null;
+  onCreated?: OnProjectCreated;
   pickFolder?: PickFolderFn;
+  /** Test injection; defaults to API wrappers around `client`. */
+  apis?: CreateProjectApis;
+  inspectFolder?: (path: string) => Promise<FolderScan>;
 }) {
   const sheetOpen = signal(false);
+  const phase = signal<SheetPhase>({ kind: "choose" });
   const draftName = signal("");
-  const draftPath = signal("");
+  const draftDescription = signal("");
+  const autoName = signal<string | null>(null);
+  const coordinatorSetup = signal(true);
+  const createFirstCommitChosen = signal(false);
   const createBusy = signal(false);
   const createError = signal<string | null>(null);
   const pickBusy = signal(false);
@@ -24,8 +63,42 @@ export function createProjectSheetState(options: {
     return options.pickFolder ?? ((title) => FolderPicker.pickFolder(title ?? null));
   }
 
-  function openSheet(): void {
+  function resolveInspect(): (path: string) => Promise<FolderScan> {
+    if (options.inspectFolder != null) {
+      return options.inspectFolder;
+    }
+    return (path) => {
+      const client = options.client;
+      if (client == null) {
+        return Promise.reject(new Error("Daemon unavailable."));
+      }
+      return inspectFolder(client, path);
+    };
+  }
+
+  function resolveApis(): CreateProjectApis | null {
+    if (options.apis != null) {
+      return options.apis;
+    }
+    const client = options.client;
+    if (client == null) {
+      return null;
+    }
+    return apisFromClient(client);
+  }
+
+  function resetDrafts(): void {
+    draftName.set("");
+    draftDescription.set("");
+    autoName.set(null);
+    coordinatorSetup.set(true);
+    createFirstCommitChosen.set(false);
     createError.set(null);
+    phase.set({ kind: "choose" });
+  }
+
+  function openSheet(): void {
+    resetDrafts();
     sheetOpen.set(true);
   }
 
@@ -37,6 +110,66 @@ export function createProjectSheetState(options: {
     createError.set(null);
   }
 
+  function setName(value: string): void {
+    draftName.set(value);
+  }
+
+  function setDescription(value: string): void {
+    draftDescription.set(value.slice(0, DESCRIPTION_MAX));
+  }
+
+  function setCoordinatorSetup(value: boolean): void {
+    coordinatorSetup.set(value);
+  }
+
+  function chooseCreateFirstCommit(): void {
+    createFirstCommitChosen.set(true);
+  }
+
+  function undoCreateFirstCommit(): void {
+    createFirstCommitChosen.set(false);
+  }
+
+  function prefillFromPath(path: string): void {
+    const nextAuto = autoNameFromPath(path);
+    if (shouldPrefillName(draftName(), autoName()) && nextAuto !== "") {
+      draftName.set(nextAuto);
+      autoName.set(nextAuto);
+    }
+  }
+
+  function showReady(path: string, scan: FolderScan): void {
+    createFirstCommitChosen.set(false);
+    createError.set(null);
+    phase.set({
+      kind: "ready",
+      path: scan.root !== "" ? scan.root : path,
+      scan,
+      scanKind: scanKindOf(scan),
+    });
+  }
+
+  /**
+   * Seeds a successful scan without calling the daemon (tests / screenshots).
+   */
+  function seedReady(path: string, scan: FolderScan): void {
+    prefillFromPath(path);
+    showReady(path, scan);
+  }
+
+  async function applyFolder(path: string): Promise<void> {
+    prefillFromPath(path);
+    createFirstCommitChosen.set(false);
+    createError.set(null);
+    phase.set({ kind: "loading", path });
+    try {
+      const scan = await resolveInspect()(path);
+      showReady(path, scan);
+    } catch (err) {
+      phase.set({ kind: "error", path, message: errorMessage(err) });
+    }
+  }
+
   async function browseFolder(): Promise<void> {
     pickBusy.set(true);
     createError.set(null);
@@ -45,13 +178,12 @@ export function createProjectSheetState(options: {
       if (chosen == null) {
         return;
       }
-      draftPath.set(chosen);
-      if (draftName().trim() === "") {
-        const base = folderBaseName(chosen);
-        if (base !== "") {
-          draftName.set(base);
-        }
-      }
+      // Inspect before leaving the choose phase so the Browse press
+      // continuation is not dropped when ChooseFolder unmounts.
+      prefillFromPath(chosen);
+      createFirstCommitChosen.set(false);
+      const scan = await resolveInspect()(chosen);
+      showReady(chosen, scan);
     } catch (err) {
       createError.set(errorMessage(err));
     } finally {
@@ -59,24 +191,69 @@ export function createProjectSheetState(options: {
     }
   }
 
-  async function submitCreate(): Promise<void> {
-    const name = draftName().trim();
-    const path = draftPath().trim();
-    if (name === "" || path === "") {
-      createError.set("Name and folder are required.");
+  function changeFolder(): void {
+    if (createBusy()) {
       return;
     }
-    if (options.onCreate == null) {
+    phase.set({ kind: "choose" });
+    createFirstCommitChosen.set(false);
+    createError.set(null);
+  }
+
+  function primaryLabel(): string {
+    if (phase().kind !== "ready" || !coordinatorSetup()) {
+      return "Create project";
+    }
+    return "Create and open Feed";
+  }
+
+  function canSubmit(): boolean {
+    const current = phase();
+    if (current.kind !== "ready") {
+      return false;
+    }
+    if (draftName().trim() === "") {
+      return false;
+    }
+    if (createBusy() || pickBusy()) {
+      return false;
+    }
+    return true;
+  }
+
+  async function submitCreate(): Promise<void> {
+    const current = phase();
+    if (current.kind !== "ready") {
+      createError.set("Choose a folder first.");
+      return;
+    }
+    const name = draftName().trim();
+    if (name === "") {
+      createError.set("Name is required.");
+      return;
+    }
+    const apis = resolveApis();
+    if (apis == null || options.onCreated == null) {
       createError.set("Create is unavailable.");
       return;
     }
     createBusy.set(true);
     createError.set(null);
     try {
-      await options.onCreate({ name, path });
-      draftName.set("");
-      draftPath.set("");
+      const result = await runCreateSequence(apis, {
+        name,
+        path: current.path,
+        description: draftDescription(),
+        scan: current.scan,
+        createFirstCommitChosen: createFirstCommitChosen(),
+        openFeed: coordinatorSetup(),
+      });
       sheetOpen.set(false);
+      resetDrafts();
+      await options.onCreated(result.project, {
+        openFeed: result.openFeed,
+        followUpError: result.followUpError,
+      });
     } catch (err) {
       createError.set(errorMessage(err));
     } finally {
@@ -84,17 +261,39 @@ export function createProjectSheetState(options: {
     }
   }
 
+  function firstCommitBranch(): string {
+    const current = phase();
+    if (current.kind !== "ready") {
+      return "main";
+    }
+    return defaultBranchOf(current.scan);
+  }
+
   return {
     sheetOpen,
+    phase,
     draftName,
-    draftPath,
+    draftDescription,
+    coordinatorSetup,
+    createFirstCommitChosen,
     createBusy,
     createError,
     pickBusy,
     openSheet,
     closeSheet,
+    setName,
+    setDescription,
+    setCoordinatorSetup,
+    chooseCreateFirstCommit,
+    undoCreateFirstCommit,
     browseFolder,
+    changeFolder,
+    applyFolder,
+    seedReady,
     submitCreate,
+    canSubmit,
+    primaryLabel,
+    firstCommitBranch,
   };
 }
 

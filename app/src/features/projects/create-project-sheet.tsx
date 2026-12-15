@@ -1,10 +1,13 @@
-import { Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Dialog } from "nsh/base";
-import { Button, TextInput } from "../../ui";
+import { Button } from "../../ui";
 import type { ProjectSheetState } from "./create-project-state";
+import { ChooseFolder } from "./new-project/choose-folder";
+import { IdentityFields } from "./new-project/identity-fields";
+import { ScanPanel } from "./new-project/scan-panel";
 
 /**
- * New project dialog: folder picker + name.
+ * New project dialog: choose a folder, review the scan, create.
  */
 export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState }) {
   const sheet = props.sheet;
@@ -19,53 +22,80 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
         }
       }}
       backdropClass="bg-foreground/40"
-      class="m-auto w-[560px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
+      class="m-auto w-[600px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
-      <View testID="projects-create-sheet" class="gap-3 p-4">
-        <Text class="text-[15px] leading-[20px] font-semibold text-foreground">New project</Text>
-        <Text class="text-[13px] leading-[18px] text-muted-foreground">
-          A project is a git folder. Agents work in their own worktrees and branches.
-        </Text>
-
-        <View class="gap-1.5">
-          <Text class="text-[12px] font-medium text-muted-foreground">Folder</Text>
-          <View class="flex-row gap-2 items-center">
-            <TextInput
-              testID="projects-create-path"
-              value={sheet.draftPath()}
-              onChange={(value) => sheet.draftPath.set(value)}
-              placeholder="Choose a git folder"
-              class="flex-1 min-w-0"
-              accessibilityLabel="Folder path"
-            />
-            <Button
-              label="Browse"
-              testID="projects-create-browse"
-              onPress={() => void sheet.browseFolder()}
-              disabled={sheet.createBusy() || sheet.pickBusy()}
-              busy={sheet.pickBusy()}
-            />
+      <View testID="projects-create-sheet">
+        <Scroll class="max-h-[640px]" contentClass="gap-3 p-4 pb-2">
+          <View class="gap-1">
+            <Text class="text-[15px] leading-[20px] font-semibold text-foreground">
+              New project
+            </Text>
+            <Text class="text-[13px] leading-[18px] text-muted-foreground">
+              Choose the folder with your code, or an empty folder for something new.
+              Nothing is changed until you create the project.
+            </Text>
           </View>
-        </View>
 
-        <View class="gap-1.5">
-          <Text class="text-[12px] font-medium text-muted-foreground">Name</Text>
-          <TextInput
-            testID="projects-create-name"
-            value={sheet.draftName()}
-            onChange={(value) => sheet.draftName.set(value)}
-            placeholder="Project name"
-            accessibilityLabel="Project name"
-          />
-        </View>
+          <If when={sheet.phase().kind === "choose"}>
+            <ChooseFolder
+              busy={sheet.pickBusy()}
+              onBrowse={() => {
+                void sheet.browseFolder();
+              }}
+            />
+          </If>
 
-        <If when={sheet.createError() != null && sheet.createError() !== ""}>
-          <Text testID="projects-create-error" class="text-[13px] text-destructive">
-            {sheet.createError()}
-          </Text>
-        </If>
+          <If when={sheet.phase().kind !== "choose"}>
+            {() => {
+              const current = sheet.phase();
+              const path =
+                current.kind === "loading" ||
+                current.kind === "error" ||
+                current.kind === "ready"
+                  ? current.path
+                  : "";
+              const scan = current.kind === "ready" ? current.scan : null;
+              const scanKind = current.kind === "ready" ? current.scanKind : null;
+              const error = current.kind === "error" ? current.message : null;
+              return (
+                <View class="gap-3">
+                  <ScanPanel
+                    path={path}
+                    scan={scan}
+                    scanKind={scanKind}
+                    loading={current.kind === "loading"}
+                    error={error}
+                    createFirstCommitChosen={sheet.createFirstCommitChosen()}
+                    firstCommitBranch={sheet.firstCommitBranch()}
+                    disabled={sheet.createBusy() || sheet.pickBusy()}
+                    onChangeFolder={sheet.changeFolder}
+                    onCreateFirstCommit={sheet.chooseCreateFirstCommit}
+                    onUndoFirstCommit={sheet.undoCreateFirstCommit}
+                  />
+                  <If when={current.kind === "ready"}>
+                    <IdentityFields
+                      name={sheet.draftName()}
+                      description={sheet.draftDescription()}
+                      coordinatorSetup={sheet.coordinatorSetup()}
+                      disabled={sheet.createBusy()}
+                      onNameChange={sheet.setName}
+                      onDescriptionChange={sheet.setDescription}
+                      onCoordinatorChange={sheet.setCoordinatorSetup}
+                    />
+                  </If>
+                </View>
+              );
+            }}
+          </If>
 
-        <View class="flex-row justify-end gap-2 pt-1">
+          <If when={sheet.createError() != null && sheet.createError() !== ""}>
+            <Text testID="projects-create-error" class="text-[13px] text-destructive">
+              {sheet.createError()}
+            </Text>
+          </If>
+        </Scroll>
+
+        <View class="flex-row justify-end gap-2 border-t border-border px-4 py-3">
           <Button
             label="Cancel"
             testID="projects-create-cancel"
@@ -73,11 +103,13 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
             disabled={sheet.createBusy()}
           />
           <Button
-            label="Create project"
+            label={sheet.primaryLabel()}
             variant="primary"
             testID="projects-create-submit"
-            onPress={() => void sheet.submitCreate()}
-            disabled={sheet.createBusy() || sheet.pickBusy()}
+            onPress={() => {
+              void sheet.submitCreate();
+            }}
+            disabled={!sheet.canSubmit()}
             busy={sheet.createBusy()}
           />
         </View>

@@ -1,41 +1,22 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
 import {
-  ProjectsScreen,
-  type CreateProjectInput,
-} from "../src/features/projects";
+  FIXTURE_GIT,
+  mountCreateSheetHarness,
+} from "../src/features/projects/new-project/sheet-harness";
 
 /**
- * Headless create flow: Browse uses injected picker; Create records the payload.
+ * Headless create flow: sheet opens on a scanned git folder; Create runs the sequence.
  */
-function Harness() {
-  const lastCreate = signal("none");
-  const pickCalls = signal(0);
-
-  async function pickFolder(): Promise<string | null> {
-    pickCalls.update((n) => n + 1);
-    return "/tmp/demo-project";
-  }
-
-  async function onCreate(input: CreateProjectInput): Promise<void> {
-    lastCreate.set(`${input.name}|${input.path}`);
-  }
-
-  return (
-    <View class="flex-1">
-      <Text testID="create-log">{lastCreate()}</Text>
-      <Text testID="pick-log">{String(pickCalls())}</Text>
-      <ProjectsScreen
-        projects={[]}
-        onCreate={onCreate}
-        pickFolder={pickFolder}
-      />
-    </View>
-  );
-}
-
-mount(() => (
-  <Window id="main">
-    <Harness />
-  </Window>
-));
+mountCreateSheetHarness({
+  folderPath: "/tmp/demo-project",
+  scan: {
+    ...FIXTURE_GIT,
+    root: "/tmp/demo-project",
+    repos: [
+      {
+        path: "/tmp/demo-project",
+        has_commits: true,
+        default_branch: "main",
+      },
+    ],
+  },
+});

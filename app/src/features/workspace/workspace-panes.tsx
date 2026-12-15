@@ -11,7 +11,8 @@ import type {
   Task,
 } from "../../generated";
 import { MessagesScreen } from "../messages";
-import { ProjectAgentsSettings } from "../settings";
+import type { ProjectIconCache } from "../../api";
+import { ProjectSettingsShell } from "../settings";
 import { TasksScreen } from "../tasks";
 import { AgentDetail } from "./agent-detail";
 import type { WorkspaceSelection } from "./agents-sidebar";
@@ -52,6 +53,7 @@ export type WorkspacePanesProps = {
   readonly providers?: readonly ProviderInfo[];
   readonly onSetupProvider?: () => void;
   readonly isReady?: (provider: string) => boolean;
+  readonly iconCache?: ProjectIconCache;
 };
 
 /**
@@ -120,9 +122,10 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
         />
       </If>
       <If when={props.selection.type === "settings"}>
-        <ProjectAgentsSettings
+        <ProjectSettingsShell
           client={props.client}
           project={props.project}
+          iconCache={props.iconCache}
           onSetupProvider={props.onSetupProvider}
           isReady={props.isReady}
         />

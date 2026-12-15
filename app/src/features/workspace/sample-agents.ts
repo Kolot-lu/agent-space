@@ -64,7 +64,8 @@ export const SAMPLE_WORKSPACE_PROJECT: Project = {
   name: "shop-api",
   created_at: 1_700_000_000_000,
   root: "/Users/demo/shop-api",
-  icon: { kind: "monogram" },
+  description: "Orders, payments and inventory API for the web shop.",
+  icon: { kind: "emoji", emoji: "🛒", color: "green" },
   isolation: "worktrees",
   coordinator_can_edit_identity: true,
   repos: [
