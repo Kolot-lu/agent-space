@@ -8,6 +8,10 @@ use kas_server::testing::{recv_server_timeout, send_request};
 use std::collections::VecDeque;
 use std::time::Duration;
 
+/// Upper bound for one agent round trip: spawning the fake agent is slow on CI runners
+/// (Windows especially); waits return as soon as the frame arrives.
+const AGENT_ROUND_TRIP: Duration = Duration::from_secs(20);
+
 enum FrameHit<T> {
     Found(T),
     Keep(Box<ServerMessage>),
@@ -31,7 +35,7 @@ async fn wait_frame<T>(
         }
     }
     *backlog = kept;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + AGENT_ROUND_TRIP;
     while tokio::time::Instant::now() < deadline {
         let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
             continue;
@@ -58,7 +62,7 @@ pub(crate) async fn send_and_capture_echo(
     send_request(ws, request_id, command).await;
     let mut done = false;
     let mut echoed = None;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + AGENT_ROUND_TRIP;
     while (!done || echoed.is_none()) && tokio::time::Instant::now() < deadline {
         let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
             continue;
@@ -105,7 +109,7 @@ pub(crate) async fn assert_marker_delivered(
     inbox_marker: &str,
     backlog: &mut VecDeque<ServerMessage>,
 ) {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + AGENT_ROUND_TRIP;
     let mut delivered = false;
     while !delivered {
         let message = if let Some(message) = backlog.pop_front() {
