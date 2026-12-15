@@ -19,6 +19,8 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
     client: props.client,
     onCreated: props.onCreated,
     pickFolder: props.pickFolder,
+    existingProjects: () => props.projects ?? [],
+    onOpenExisting: props.onOpen,
   });
 
   return (

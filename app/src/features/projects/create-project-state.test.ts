@@ -116,6 +116,25 @@ test("submitCreate runs the sequence and calls onCreated with openFeed", async (
   ]);
 });
 
+test("duplicate folder shows existing project and disables create", async () => {
+  const opened: string[] = [];
+  const sheet = createProjectSheetState({
+    inspectFolder: async () => GIT_SCAN,
+    existingProjects: () => [PROJECT],
+    onOpenExisting: (project) => {
+      opened.push(project.name);
+    },
+  });
+  sheet.openSheet();
+  await sheet.applyFolder("/tmp/demo/");
+  expect(sheet.phase().kind).toBe("duplicate");
+  expect(sheet.canSubmit()).toBe(false);
+  expect(sheet.isDuplicate()).toBe(true);
+  sheet.openExisting();
+  expect(opened).toEqual(["demo"]);
+  expect(sheet.sheetOpen()).toBe(false);
+});
+
 test("follow-up failure still closes and passes followUpError", async () => {
   let followUpError: string | undefined;
   const apis: CreateProjectApis = {

@@ -5,7 +5,7 @@ import {
   inspectFolder,
   type DaemonClient,
 } from "../../api";
-import type { FolderScan } from "../../generated";
+import type { FolderScan, Project } from "../../generated";
 import type {
   OnProjectCreated,
   PickFolderFn,
@@ -16,6 +16,7 @@ import {
   runCreateSequence,
   type CreateProjectApis,
 } from "./new-project/create-sequence";
+import { findProjectByRoot } from "./new-project/duplicate-folder";
 import {
   autoNameFromPath,
   shouldPrefillName,
@@ -35,6 +36,11 @@ export type SheetPhase =
       readonly path: string;
       readonly scan: FolderScan;
       readonly scanKind: ScanKind;
+    }
+  | {
+      readonly kind: "duplicate";
+      readonly path: string;
+      readonly project: Project;
     };
 
 /**
@@ -47,6 +53,10 @@ export function createProjectSheetState(options: {
   /** Test injection; defaults to API wrappers around `client`. */
   apis?: CreateProjectApis;
   inspectFolder?: (path: string) => Promise<FolderScan>;
+  /** Existing projects for duplicate-folder detection (live getter). */
+  existingProjects?: () => readonly Project[];
+  /** Opens an already-registered project from the duplicate state. */
+  onOpenExisting?: (project: Project) => void;
 }) {
   const sheetOpen = signal(false);
   const phase = signal<SheetPhase>({ kind: "choose" });
@@ -138,15 +148,40 @@ export function createProjectSheetState(options: {
     }
   }
 
+  function resolveExisting(path: string): Project | null {
+    const list = options.existingProjects?.() ?? [];
+    return findProjectByRoot(list, path);
+  }
+
   function showReady(path: string, scan: FolderScan): void {
     createFirstCommitChosen.set(false);
     createError.set(null);
+    const resolvedPath = scan.root !== "" ? scan.root : path;
+    const existing = resolveExisting(resolvedPath);
+    if (existing != null) {
+      phase.set({
+        kind: "duplicate",
+        path: resolvedPath,
+        project: existing,
+      });
+      return;
+    }
     phase.set({
       kind: "ready",
-      path: scan.root !== "" ? scan.root : path,
+      path: resolvedPath,
       scan,
       scanKind: scanKindOf(scan),
     });
+  }
+
+  function openExisting(): void {
+    const current = phase();
+    if (current.kind !== "duplicate") {
+      return;
+    }
+    options.onOpenExisting?.(current.project);
+    sheetOpen.set(false);
+    resetDrafts();
   }
 
   /**
@@ -221,6 +256,10 @@ export function createProjectSheetState(options: {
     return true;
   }
 
+  function isDuplicate(): boolean {
+    return phase().kind === "duplicate";
+  }
+
   async function submitCreate(): Promise<void> {
     const current = phase();
     if (current.kind !== "ready") {
@@ -292,6 +331,8 @@ export function createProjectSheetState(options: {
     seedReady,
     submitCreate,
     canSubmit,
+    isDuplicate,
+    openExisting,
     primaryLabel,
     firstCommitBranch,
   };

@@ -27,6 +27,9 @@ export type SheetHarnessOptions = {
   readonly open?: boolean;
   readonly apis?: CreateProjectApis;
   readonly onLog?: (line: string) => void;
+  /** Existing projects for duplicate-folder detection. */
+  readonly existingProjects?: readonly Project[];
+  readonly onOpenExisting?: (project: Project) => void;
 };
 
 /**
@@ -66,6 +69,11 @@ export function mountCreateSheetHarness(options: SheetHarnessOptions = {}): void
         return { ...options.scan, root: path };
       },
       pickFolder: async () => folderPath,
+      existingProjects: () => options.existingProjects ?? [],
+      onOpenExisting: (project) => {
+        options.onOpenExisting?.(project);
+        log.set(`open:${project.name}`);
+      },
       onCreated: async (project, created) => {
         log.set(
           `created:${project.name}|feed:${created.openFeed}|err:${created.followUpError ?? ""}`,

@@ -45,7 +45,49 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
             />
           </If>
 
-          <If when={sheet.phase().kind !== "choose"}>
+          <If when={sheet.phase().kind === "duplicate"}>
+            {() => {
+              const current = sheet.phase();
+              if (current.kind !== "duplicate") {
+                return null;
+              }
+              return (
+                <View testID="projects-create-duplicate" class="gap-3">
+                  <View class="gap-1 rounded-(--radius-panel) border border-border bg-muted/40 px-3 py-2.5">
+                    <Text class="text-[13px] leading-[18px] text-foreground">
+                      {`This folder is already the project ${current.project.name}`}
+                    </Text>
+                    <Text
+                      testID="projects-create-path"
+                      class="font-mono text-[12px] leading-[16px] text-muted-foreground"
+                    >
+                      {current.path}
+                    </Text>
+                  </View>
+                  <Button
+                    label="Open project"
+                    variant="primary"
+                    testID="projects-create-open-existing"
+                    class="self-start"
+                    onPress={sheet.openExisting}
+                  />
+                  <Button
+                    label="Choose another folder"
+                    variant="ghost"
+                    testID="projects-create-change"
+                    class="self-start"
+                    onPress={sheet.changeFolder}
+                  />
+                </View>
+              );
+            }}
+          </If>
+
+          <If
+            when={
+              sheet.phase().kind !== "choose" && sheet.phase().kind !== "duplicate"
+            }
+          >
             {() => {
               const current = sheet.phase();
               const path =
