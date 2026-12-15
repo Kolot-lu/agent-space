@@ -1,0 +1,214 @@
+import { signal } from "nsh";
+import {
+  errorMessage,
+  onProviderInstallProgress,
+  onProviderStateChanged,
+  providerCancelInstall,
+  providerInstall,
+  providerSetApiKey,
+  providerSignIn,
+  providerSignInCancel,
+  providerSignInReopen,
+  providerStatuses,
+  providerUseBinary,
+  type DaemonClient,
+} from "../../api";
+import type { InstallProgress, ProviderSetupStatus } from "../../generated";
+
+export type ProviderAction =
+  | "install"
+  | "cancel_install"
+  | "use_binary"
+  | "sign_in"
+  | "sign_in_reopen"
+  | "sign_in_cancel"
+  | "set_api_key";
+
+type Sig<T> = {
+  (): T;
+  set: (value: T) => void;
+};
+
+/**
+ * Loads `provider_statuses` once, then applies push events. One action in flight per provider.
+ */
+export function createProviderSetupStore() {
+  const statuses = signal<ProviderSetupStatus[] | null>(null);
+  const loading = signal(true);
+  const error = signal<string | null>(null);
+  const busy = signal<Record<string, ProviderAction | undefined>>({});
+  const actionError = signal<Record<string, string | undefined>>({});
+  let unsubState: (() => void) | null = null;
+  let unsubProgress: (() => void) | null = null;
+  let clientRef: DaemonClient | null = null;
+
+  function setBusy(provider: string, action: ProviderAction | undefined): void {
+    busy.set({ ...busy(), [provider]: action });
+  }
+
+  function setActionError(provider: string, message: string | undefined): void {
+    actionError.set({ ...actionError(), [provider]: message });
+  }
+
+  function upsertStatus(next: ProviderSetupStatus): void {
+    const current = statuses() ?? [];
+    const index = current.findIndex((row) => row.provider === next.provider);
+    if (index < 0) {
+      statuses.set([...current, next]);
+      return;
+    }
+    const copy = current.slice();
+    copy[index] = next;
+    statuses.set(copy);
+  }
+
+  function applyInstallProgress(provider: string, progress: InstallProgress): void {
+    const current = statuses() ?? [];
+    const index = current.findIndex((row) => row.provider === provider);
+    if (index < 0) {
+      return;
+    }
+    const row = current[index]!;
+    const copy = current.slice();
+    copy[index] = { ...row, state: "installing", install: progress };
+    statuses.set(copy);
+  }
+
+  function detach(): void {
+    unsubState?.();
+    unsubProgress?.();
+    unsubState = null;
+    unsubProgress = null;
+    clientRef = null;
+  }
+
+  function attach(client: DaemonClient): void {
+    detach();
+    clientRef = client;
+    unsubState = onProviderStateChanged(client, (status) => {
+      upsertStatus(status);
+      setBusy(status.provider, undefined);
+    });
+    unsubProgress = onProviderInstallProgress(client, (provider, progress) => {
+      applyInstallProgress(provider, progress);
+    });
+  }
+
+  async function load(client: DaemonClient): Promise<void> {
+    attach(client);
+    loading.set(true);
+    error.set(null);
+    try {
+      const next = await providerStatuses(client);
+      statuses.set(next);
+      error.set(null);
+    } catch (err) {
+      statuses.set(null);
+      error.set(errorMessage(err));
+    } finally {
+      loading.set(false);
+    }
+  }
+
+  async function runAction(
+    provider: string,
+    action: ProviderAction,
+    work: (client: DaemonClient) => Promise<ProviderSetupStatus>,
+  ): Promise<ProviderSetupStatus | null> {
+    const client = clientRef;
+    if (client == null) {
+      setActionError(provider, "daemon unreachable");
+      return null;
+    }
+    if (busy()[provider] != null) {
+      return null;
+    }
+    setBusy(provider, action);
+    setActionError(provider, undefined);
+    try {
+      const status = await work(client);
+      upsertStatus(status);
+      return status;
+    } catch (err) {
+      setActionError(provider, errorMessage(err));
+      return null;
+    } finally {
+      setBusy(provider, undefined);
+    }
+  }
+
+  function install(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "install", (client) => providerInstall(client, provider));
+  }
+
+  function cancelInstall(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "cancel_install", (client) =>
+      providerCancelInstall(client, provider),
+    );
+  }
+
+  function useBinary(provider: string, path: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "use_binary", (client) =>
+      providerUseBinary(client, provider, path),
+    );
+  }
+
+  function signIn(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "sign_in", (client) => providerSignIn(client, provider));
+  }
+
+  function signInReopen(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "sign_in_reopen", (client) =>
+      providerSignInReopen(client, provider),
+    );
+  }
+
+  function signInCancel(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "sign_in_cancel", (client) =>
+      providerSignInCancel(client, provider),
+    );
+  }
+
+  function setApiKey(
+    provider: string,
+    key: string,
+  ): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "set_api_key", (client) =>
+      providerSetApiKey(client, provider, key),
+    );
+  }
+
+  function statusOf(provider: string): ProviderSetupStatus | null {
+    return statuses()?.find((row) => row.provider === provider) ?? null;
+  }
+
+  /** Seed statuses without a daemon (gallery / harness). */
+  function seed(next: ProviderSetupStatus[]): void {
+    statuses.set(next);
+    loading.set(false);
+    error.set(null);
+  }
+
+  return {
+    statuses: statuses as Sig<ProviderSetupStatus[] | null>,
+    loading: loading as Sig<boolean>,
+    error: error as Sig<string | null>,
+    busy: busy as Sig<Record<string, ProviderAction | undefined>>,
+    actionError: actionError as Sig<Record<string, string | undefined>>,
+    load,
+    detach,
+    install,
+    cancelInstall,
+    useBinary,
+    signIn,
+    signInReopen,
+    signInCancel,
+    setApiKey,
+    statusOf,
+    seed,
+    upsertStatus,
+    applyInstallProgress,
+  };
+}
+
+export type ProviderSetupStore = ReturnType<typeof createProviderSetupStore>;

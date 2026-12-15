@@ -4,7 +4,7 @@ import { AppShell } from "./src/shell/app-shell";
 import { createAppSession } from "./src/shell/app-session";
 
 /**
- * Shell: daemon client + Doctor first-run → Projects; gallery stays a dev escape hatch.
+ * Shell: daemon client + provider first-run → Projects; gallery stays a dev escape hatch.
  */
 function App() {
   const session = createAppSession();

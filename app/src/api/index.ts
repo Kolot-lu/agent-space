@@ -44,5 +44,25 @@ export {
   setRoleModel,
   resolveModel,
 } from "./settings";
+export {
+  providerStatuses,
+  providerStatus,
+  providerUseBinary,
+  providerSetApiKey,
+  providerClearApiKey,
+  providerInstall,
+  providerCancelInstall,
+  providerUpdate,
+  providerRemove,
+  providerSignIn,
+  providerSignInReopen,
+  providerSignInCancel,
+  providerSignOut,
+  providerSignOutEverywhere,
+  onProviderStateChanged,
+  onProviderInstallProgress,
+  type ProviderStateChangedHandler,
+  type ProviderInstallProgressHandler,
+} from "./providers";
 export { getDoctorReport } from "./doctor";
 export { listTasks } from "./tasks";

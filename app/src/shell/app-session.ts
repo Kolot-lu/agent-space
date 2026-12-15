@@ -1,5 +1,6 @@
 import { signal } from "nsh";
 import type { ConnStatus, DaemonClient } from "../api";
+import { createProviderSetupStore } from "../features/providers";
 import type { CreateProjectInput } from "../features/projects";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 import { connectDaemon } from "./session-connect";
@@ -8,7 +9,7 @@ import { loadDoctor, loadProjects, submitCreateProject } from "./session-loads";
 export type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings";
 
 /**
- * Connection, Doctor/Projects loads, and which screen is shown.
+ * Connection, provider setup / Doctor / Projects loads, and which screen is shown.
  */
 export function createAppSession() {
   const status = signal<ConnStatus>("idle");
@@ -23,6 +24,7 @@ export function createAppSession() {
   const projectsLoading = signal(false);
   const currentProjectId = signal<ProjectId | null>(null);
   const clientRef = signal<DaemonClient | null>(null);
+  const providerSetup = createProviderSetupStore();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
 
@@ -42,6 +44,7 @@ export function createAppSession() {
       return;
     }
     void loadDoctor(doctorState, client);
+    void providerSetup.load(client);
   }
 
   function refreshProjects(): void {
@@ -88,6 +91,7 @@ export function createAppSession() {
     doctorError,
     doctorLoading,
     providers,
+    providerSetup,
     projects,
     projectsError,
     projectsLoading,
@@ -107,6 +111,9 @@ export function createAppSession() {
         projectsError,
         projectsLoading,
         clientRef,
+        onClientReady: (client) => {
+          void providerSetup.load(client);
+        },
       }),
   };
 }

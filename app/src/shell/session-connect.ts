@@ -17,10 +17,11 @@ type ConnectState = DoctorLoadState & {
   readonly doctorLoading: { set: (value: boolean) => void };
   readonly projectsLoading: { set: (value: boolean) => void };
   readonly clientRef: { set: (value: DaemonClient | null) => void };
+  readonly onClientReady?: (client: DaemonClient) => void;
 };
 
 /**
- * Ensure the daemon is up, open a client, and load Doctor on welcome.
+ * Ensure the daemon is up, open a client, and load Doctor + provider setup on welcome.
  */
 export function connectDaemon(state: ConnectState): void {
   state.doctorLoading.set(true);
@@ -47,6 +48,7 @@ export function connectDaemon(state: ConnectState): void {
         onWelcome: (info) => {
           state.detail.set(`daemon ${info.daemonVersion}`);
           void loadDoctor(state, client);
+          state.onClientReady?.(client);
         },
       });
       state.clientRef.set(client);

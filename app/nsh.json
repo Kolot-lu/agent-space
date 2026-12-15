@@ -32,6 +32,11 @@
     "process": {
       "execute": [
         "kas"
+      ],
+      "env": [
+        "KAS_SCREENSHOT_DIR",
+        "KAS_DEV",
+        "KAS_BINARY"
       ]
     },
     "fs": {

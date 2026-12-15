@@ -7,7 +7,7 @@ test("top bar shows Providers on Settings and navigates back", async () => {
   expect(app.shows("id:nav-projects")).toBe(true);
   expect(app.shows("id:nav-settings")).toBe(false);
   await app.press("id:nav-providers");
-  await app.waitFor("id:doctor-root");
+  await app.waitFor("id:providers-root");
   expect(app.shows("id:nav-providers")).toBe(false);
   expect(app.shows("id:nav-settings")).toBe(true);
 });
@@ -16,8 +16,8 @@ test("top bar shows Providers on Gallery and navigates back", async () => {
   const app = await openHarness("./tests/test-shell-gallery.tsx");
   expect(app.shows("id:nav-providers")).toBe(true);
   await app.press("id:nav-providers");
-  await app.waitFor("id:doctor-root");
-  expect(app.shows("id:doctor-root")).toBe(true);
+  await app.waitFor("id:providers-root");
+  expect(app.shows("id:providers-root")).toBe(true);
 });
 
 test("Gallery button and status text are hidden when not in dev mode", async () => {

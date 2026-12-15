@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { doctorAllowsContinue } from "../features/doctor";
+import { providersAllowContinue } from "../features/providers";
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
@@ -19,7 +19,7 @@ export function AppShell(props: { readonly session: AppSession }) {
           detail={session.detail()}
           showBrand
           devMode={isDevMode()}
-          showProjects={doctorAllowsContinue(session.report())}
+          showProjects={providersAllowContinue(session.providerSetup.statuses())}
           onProviders={() => session.screen.set("doctor")}
           onSettings={() => session.screen.set("settings")}
           onGallery={() => session.screen.set("gallery")}

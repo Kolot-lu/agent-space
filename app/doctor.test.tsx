@@ -28,6 +28,8 @@ test("doctor report renders after start without pressing Re-check", async () => 
     width: 1100,
     height: 720,
   });
+  await app.waitFor("id:providers-root");
+  await app.press("id:providers-developer-details");
   await app.waitFor("id:doctor-table-header");
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("claude");

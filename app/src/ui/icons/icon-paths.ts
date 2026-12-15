@@ -33,10 +33,12 @@ export const ICON_NAMES = [
   "chev-right",
   "circle",
   "doctor",
+  "external",
   "eye",
   "feed",
   "hourglass",
   "kanban",
+  "key",
   "kill",
   "list",
   "message",
@@ -46,6 +48,7 @@ export const ICON_NAMES = [
   "shield",
   "sliders",
   "square",
+  "warn",
   "x",
   "x-circle",
 ] as const;
@@ -74,6 +77,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   "chev-right": [path("m9 18 6-6-6-6")],
   circle: [circle(12, 12, 9)],
   doctor: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("m9 12 2 2 4-4")],
+  external: [
+    path("M15 3h6v6"),
+    path("M10 14 21 3"),
+    path("M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"),
+  ],
   eye: [path("M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"), circle(12, 12, 3)],
   feed: [path("M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"), circle(5, 19, 1)],
   hourglass: [
@@ -82,6 +90,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     ),
   ],
   kanban: [rect(3, 3, 18, 18, 2), path("M8 7v7M12 7v4M16 7v9")],
+  key: [
+    path("m15.5 7.5 2.3 2.3a1 1 0 0 1 0 1.4L15 14l-1.5-1.5"),
+    path("M11 13a5 5 0 1 1-2-2l6-6 3 3-6 6"),
+    circle(7.5, 15.5, 1.5),
+  ],
   kill: [circle(12, 12, 10), path("M4.9 4.9l14.2 14.2")],
   list: [path("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01")],
   message: [path("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")],
@@ -91,6 +104,10 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
   sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
   square: [rect(5, 5, 14, 14, 2)],
+  warn: [
+    path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
+    path("M12 9v4M12 17h.01"),
+  ],
   x: [path("M18 6 6 18M6 6l12 12")],
   "x-circle": [circle(12, 12, 10), path("m15 9-6 6M9 9l6 6")],
 };

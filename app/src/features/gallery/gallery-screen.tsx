@@ -1,5 +1,6 @@
 import { Scroll, Text, View, signal, type JSX } from "nsh";
 import { SAMPLE_CATALOG_PROVIDERS } from "../settings/sample-models";
+import { ProviderCard, SAMPLE_SETUP_STATUSES } from "../providers";
 import {
   Badge,
   Button,
@@ -11,6 +12,7 @@ import {
   LogView,
   Mark,
   Panel,
+  ProgressBar,
   ProviderLogo,
   ProviderSelect,
   STATUS_KINDS,
@@ -18,6 +20,16 @@ import {
   TextInput,
   type LogLine,
 } from "../../ui";
+
+const GALLERY_CARD_STATES = [
+  "not_installed",
+  "installing",
+  "found",
+  "needs_sign_in",
+  "signing_in",
+  "ready",
+  "problem",
+] as const;
 
 const SAMPLE_LOG: readonly LogLine[] = [
   { id: "1", text: "$ cargo test -p orders", dim: true },
@@ -176,6 +188,45 @@ export function GalleryScreen() {
               Hairline border, radius-panel, card surface
             </Text>
           </Panel>
+        </Section>
+
+        <Section title="ProgressBar">
+          <View class="gap-2 max-w-[320px]">
+            <ProgressBar value={42} thick testID="gallery-progress" accessibilityLabel="Sample" />
+            <ProgressBar value={88} tone="ok" />
+          </View>
+        </Section>
+
+        <Section title="ProviderCard states">
+          <View class="flex-row flex-wrap gap-3">
+            <Each of={[...GALLERY_CARD_STATES]}>
+              {(state) => (
+                <View class="w-[300px]">
+                  <ProviderCard
+                    status={SAMPLE_SETUP_STATUSES[state()]!}
+                    models={state() === "ready" ? ["opus", "sonnet"] : undefined}
+                    testID={`gallery-card-${state()}`}
+                    onInstall={() => undefined}
+                    onCancelInstall={() => undefined}
+                    onUseBinary={() => undefined}
+                    onSignIn={() => undefined}
+                    onApiKey={() => undefined}
+                    onReopen={() => undefined}
+                    onCancelSignIn={() => undefined}
+                    onManage={() => undefined}
+                    onFix={() => undefined}
+                  />
+                </View>
+              )}
+            </Each>
+            <View class="w-[180px]">
+              <ProviderCard
+                status={{ provider: "codex", state: "not_installed", found: [] }}
+                comingSoon
+                testID="gallery-card-coming-soon"
+              />
+            </View>
+          </View>
         </Section>
 
         <Section title="ListItem">

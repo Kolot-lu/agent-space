@@ -1,7 +1,15 @@
 import { Scroll, Text, View } from "nsh";
 import { visibleProviders } from "../../dev-mode";
 import type { DoctorReport, ProviderCheck, ProviderInfo } from "../../generated";
-import { AppIconTile, Badge, Button, EmptyState, Panel, displayNameOf } from "../../ui";
+import {
+  AppIconTile,
+  Badge,
+  Button,
+  EmptyState,
+  PRODUCT_NAME,
+  Panel,
+  displayNameOf,
+} from "../../ui";
 import { DoctorRow, providerRowProps, toolRowProps } from "./doctor-row";
 import { doctorAllowsContinue, isProviderReady, isToolReady } from "./status";
 
@@ -21,7 +29,7 @@ export type DoctorScreenProps = {
 };
 
 /**
- * First-run / Providers screen: provider + tool checklist with copyable fixes.
+ * Diagnostics table (Settings › Diagnostics / Developer details): provider + tool checklist.
  */
 export function DoctorScreen(props: DoctorScreenProps) {
   function errorText(): string | null {
@@ -80,7 +88,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
                 testID="doctor-title"
                 class="text-[20px] leading-[26px] font-semibold text-foreground"
               >
-                Welcome to Kolot Agent Space
+                {`Welcome to ${PRODUCT_NAME}`}
               </Text>
               <Text
                 testID="doctor-subtitle"
@@ -181,7 +189,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
               <Text class="text-[12px] text-fg-3 flex-1 min-w-[160px]">
                 Providers stays available; re-run it any time.
               </Text>
-              <If when={canContinue()}>
+              <If when={canContinue() && props.onContinue != null}>
                 <Button
                   label="Continue"
                   variant="primary"

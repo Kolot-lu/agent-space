@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { DoctorScreen } from "../features/doctor";
+import { ProvidersScreen } from "../features/providers";
 import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
 import { ModelsSettingsScreen } from "../features/settings";
@@ -15,13 +15,15 @@ export function AppRoutes(props: { readonly session: AppSession }) {
   return (
     <View class="flex-1">
       <If when={session.screen() === "doctor"}>
-        <DoctorScreen
-          report={session.report()}
-          providers={session.providers() ?? undefined}
-          error={session.doctorError()}
-          loading={session.doctorLoading()}
-          onRecheck={session.recheckDoctor}
+        <ProvidersScreen
+          store={session.providerSetup}
+          catalog={session.providers() ?? undefined}
+          doctorReport={session.report()}
+          doctorError={session.doctorError()}
+          doctorLoading={session.doctorLoading()}
+          onRecheckDoctor={session.recheckDoctor}
           onContinue={session.goToProjects}
+          onManage={() => session.screen.set("settings")}
         />
       </If>
       <If when={session.screen() === "projects"}>

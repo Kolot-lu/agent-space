@@ -81,7 +81,14 @@ export function pressableClass(
       : "flex-row items-center justify-center gap-1.5 self-start";
   const sizeClass = kind === "icon" ? ICON_SIZE_CLASS[size] : LABEL_SIZE_CLASS[size];
   const variantClass = kind === "icon" ? ICON_VARIANT_CLASS[variant] : LABEL_VARIANT_CLASS[variant];
-  return [layout, sizeClass, variantClass, "disabled:opacity-50", extraClass].join(" ");
+  // Disabled: muted fill (not faded primary) so dark theme still reads as inactive.
+  return [
+    layout,
+    sizeClass,
+    variantClass,
+    "disabled:bg-muted disabled:border-border disabled:opacity-100 disabled:shadow-none",
+    extraClass,
+  ].join(" ");
 }
 
 /**

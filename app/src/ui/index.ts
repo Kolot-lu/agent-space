@@ -28,6 +28,11 @@ export { IconButton, type IconButtonProps } from "./icon-button";
 export { ListItem, type ListItemProps } from "./list-item";
 export { LogView, type LogLine, type LogViewProps } from "./log-view";
 export { Panel, type PanelProps } from "./panel";
+export {
+  ProgressBar,
+  type ProgressBarProps,
+  type ProgressBarTone,
+} from "./progress-bar";
 export { SelectField, type SelectFieldOption, type SelectFieldProps } from "./select-field";
 export {
   SegmentedControl,

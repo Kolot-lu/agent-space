@@ -83,5 +83,6 @@ test("every monochrome mark resolves to the foreground token", () => {
   );
   expect(monochrome.length).toBeGreaterThan(0);
   expect(markFill(LOGO_MARKS.claude)).toBe(LOGO_MARKS.claude.fill);
-  expect(markFill(LOGO_MARKS.codex)).toBe(LOGO_MARKS.codex.fill);
+  expect(logoMark("codex")).toBe(null);
+  expect(monogramLetter("Codex CLI")).toBe("C");
 });

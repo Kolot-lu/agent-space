@@ -34,6 +34,9 @@ const LABEL_CLASS: Record<ButtonVariant, string> = {
 export function Button(props: ButtonProps) {
   const variant = props.variant ?? "default";
   const size = props.size ?? "default";
+  const disabled = props.disabled === true;
+  const labelClass = disabled ? "text-muted-foreground" : LABEL_CLASS[variant];
+  const iconColor = disabled ? "muted-foreground" : BUTTON_ICON_COLOR[variant];
   return (
     <Pressable
       kind="label"
@@ -46,12 +49,12 @@ export function Button(props: ButtonProps) {
           <Icon
             name={iconName()}
             size={pressableIconSize(size)}
-            color={BUTTON_ICON_COLOR[variant]}
+            color={iconColor}
             decorative
           />
         )}
       </If>
-      <Text class={`text-[13px] font-normal ${LABEL_CLASS[variant]}`}>{props.label}</Text>
+      <Text class={`text-[13px] font-normal ${labelClass}`}>{props.label}</Text>
     </Pressable>
   );
 }
