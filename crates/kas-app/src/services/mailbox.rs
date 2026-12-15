@@ -185,6 +185,10 @@ impl MailboxService {
         }
         let digest = format_digest(&unread);
         self.deliverer.deliver_inbox_prompt(agent, digest).await?;
+        // Mark only after a successful deliver so a failed attempt retries next turn.
+        for message in &unread {
+            self.mark_read(message.id()).await?;
+        }
         self.record_delivery(agent, now);
         Ok(())
     }

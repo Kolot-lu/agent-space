@@ -1,15 +1,17 @@
 //! Recording [`MessageDeliverer`] for tests.
 
-use crate::AppResult;
 use crate::ports::MessageDeliverer;
 use crate::testing::util::lock;
+use crate::{AppError, AppResult};
 use kas_domain::AgentId;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Records every `(agent, body)` passed to [`MessageDeliverer::deliver_inbox_prompt`].
 #[derive(Default)]
 pub struct RecordingDeliverer {
     calls: Mutex<Vec<(AgentId, String)>>,
+    fail_next: AtomicBool,
 }
 
 impl RecordingDeliverer {
@@ -24,11 +26,21 @@ impl RecordingDeliverer {
     pub fn recorded(&self) -> Vec<(AgentId, String)> {
         lock(&self.calls).clone()
     }
+
+    /// Makes the next [`MessageDeliverer::deliver_inbox_prompt`] call fail once.
+    pub fn fail_next(&self) {
+        self.fail_next.store(true, Ordering::SeqCst);
+    }
 }
 
 #[async_trait::async_trait]
 impl MessageDeliverer for RecordingDeliverer {
     async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
+        if self.fail_next.swap(false, Ordering::SeqCst) {
+            return Err(AppError::Runtime(
+                "recording deliverer failed on purpose".to_owned(),
+            ));
+        }
         lock(&self.calls).push((agent, body));
         Ok(())
     }

@@ -192,6 +192,56 @@ async fn loop_guard_trips() {
 }
 
 #[tokio::test]
+async fn delivered_messages_are_marked_read_once() {
+    let fx = fixture();
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
+    let service = mailbox(&fx);
+    post_note(&service, &fx, agent.id(), "once", "deliver me").await;
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    service.on_turn_finished(agent.id()).await.unwrap();
+    service.on_turn_finished(agent.id()).await.unwrap();
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_eq!(fx.deliverer.recorded().len(), 1);
+    assert_eq!(service.inbox(agent.id(), true).await.unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn each_turn_delivers_only_new_unread_notes() {
+    let fx = fixture();
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
+    let service = mailbox(&fx);
+    post_note(&service, &fx, agent.id(), "first", "note-a").await;
+    service.on_turn_finished(agent.id()).await.unwrap();
+    post_note(&service, &fx, agent.id(), "second", "note-b").await;
+    service.on_turn_finished(agent.id()).await.unwrap();
+    let recorded = fx.deliverer.recorded();
+    assert_eq!(recorded.len(), 2);
+    assert!(recorded[0].1.contains("note-a"));
+    assert!(!recorded[0].1.contains("note-b"));
+    assert!(recorded[1].1.contains("note-b"));
+    assert!(!recorded[1].1.contains("note-a"));
+}
+
+#[tokio::test]
+async fn failed_delivery_leaves_message_unread_for_retry() {
+    let fx = fixture();
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
+    let service = mailbox(&fx);
+    post_note(&service, &fx, agent.id(), "retry", "keep unread").await;
+    fx.deliverer.fail_next();
+    let err = service
+        .on_turn_finished(agent.id())
+        .await
+        .expect_err("delivery must fail");
+    assert!(matches!(err, kas_app::AppError::Runtime(_)));
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    assert_eq!(service.inbox(agent.id(), true).await.unwrap().len(), 1);
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_eq!(fx.deliverer.recorded().len(), 1);
+    assert_eq!(service.inbox(agent.id(), true).await.unwrap().len(), 0);
+}
+
+#[tokio::test]
 async fn broadcast_fans_out() {
     let fx = fixture();
     let a = save_agent(&fx.deps, fx.project, "alpha", "core", &idle_commands()).await;
@@ -216,7 +266,8 @@ async fn broadcast_fans_out() {
         .into_iter()
         .filter(|event| matches!(event, AppEvent::MessageSaved { .. }))
         .count();
-    assert_eq!(saved, 2);
+    // One save per fan-out row, plus one mark_read save per successful auto-delivery.
+    assert_eq!(saved, 4);
     let ids: Vec<AgentId> = messages
         .iter()
         .filter_map(|message| match message.to() {
