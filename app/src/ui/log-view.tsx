@@ -25,6 +25,8 @@ export type LogViewProps = {
 
 /**
  * Virtualized terminal-style log (`List` recycling). Dark surface in both themes.
+ * Opens at the end when `followEnd` is on; stays there while the user is near
+ * the bottom, and keeps visible content stable when they scroll up.
  */
 export function LogView(props: LogViewProps) {
   const estimated = props.estimatedItemSize ?? 18;
@@ -62,15 +64,14 @@ export function LogView(props: LogViewProps) {
 }
 
 function defaultLogRow(item: () => LogItem): JSX.Element {
-  const line = item() as LogLine;
   return (
     <Text
       class={[
         "font-mono text-[12px] leading-[18px]",
-        line.dim ? "text-term-dim" : "text-term-fg",
+        (item() as LogLine).dim ? "text-term-dim" : "text-term-fg",
       ].join(" ")}
     >
-      {line.text ?? ""}
+      {() => (item() as LogLine).text ?? ""}
     </Text>
   );
 }

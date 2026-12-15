@@ -1,0 +1,258 @@
+import type {
+  AgentEvent,
+  PlanEntry,
+  ToolCallStatus,
+  ToolKind,
+} from "../../generated";
+
+/**
+ * One feed / activity row after grouping raw {@link AgentEvent}s.
+ * Ids stay stable across re-grouping (first event `seq`) so a streaming
+ * message keeps its list key while chunks append.
+ */
+export type TranscriptItem =
+  | { readonly type: "message"; readonly id: string; readonly text: string }
+  | { readonly type: "thought"; readonly id: string; readonly text: string }
+  | {
+      readonly type: "tool";
+      readonly id: string;
+      readonly callId: string;
+      readonly title: string;
+      readonly toolKind: ToolKind;
+      /** Absent when the turn ended with no result (no badge). */
+      readonly status?: ToolCallStatus;
+      readonly output?: string;
+    }
+  | { readonly type: "started"; readonly id: string }
+  | { readonly type: "error"; readonly id: string; readonly message: string }
+  | {
+      readonly type: "exited";
+      readonly id: string;
+      readonly exitCode?: number;
+    }
+  | {
+      readonly type: "plan";
+      readonly id: string;
+      readonly entries: readonly PlanEntry[];
+    }
+  | {
+      readonly type: "permission";
+      readonly id: string;
+      readonly requestId: string;
+    };
+
+/**
+ * Groups sorted agent events into transcript items: consecutive assistant /
+ * thought chunks become one message, tool_call + tool_result fold by call_id,
+ * usage and turn_finished are not rows.
+ *
+ * Callers must pass events already ordered by `seq` ({@link mergeAgentEvents}).
+ */
+export function buildTranscriptItems(
+  events: readonly AgentEvent[],
+): TranscriptItem[] {
+  const resultByCall = collectToolResults(events);
+  const items: TranscriptItem[] = [];
+  let index = 0;
+  while (index < events.length) {
+    const event = events[index]!;
+    const kind = event.kind;
+    if (kind.type === "assistant_text") {
+      const { text, nextIndex, id } = joinTextRun(events, index, "assistant_text");
+      items.push({ type: "message", id, text });
+      index = nextIndex;
+      continue;
+    }
+    if (kind.type === "thought") {
+      const { text, nextIndex, id } = joinTextRun(events, index, "thought");
+      items.push({ type: "thought", id, text });
+      index = nextIndex;
+      continue;
+    }
+    if (kind.type === "tool_call") {
+      const result = resultByCall.get(kind.call_id);
+      const status = resolveToolStatus(events, index, result?.status);
+      items.push({
+        type: "tool",
+        id: String(event.seq),
+        callId: kind.call_id,
+        title: kind.title,
+        toolKind: kind.tool_kind,
+        ...(status != null ? { status } : {}),
+        output: result?.output,
+      });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "tool_result" || kind.type === "usage" || kind.type === "turn_finished") {
+      index += 1;
+      continue;
+    }
+    if (kind.type === "started") {
+      items.push({ type: "started", id: String(event.seq) });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "error") {
+      items.push({
+        type: "error",
+        id: String(event.seq),
+        message: kind.message,
+      });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "exited") {
+      items.push({
+        type: "exited",
+        id: String(event.seq),
+        exitCode: kind.exit_code,
+      });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "plan") {
+      items.push({
+        type: "plan",
+        id: String(event.seq),
+        entries: kind.entries,
+      });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "permission_requested") {
+      items.push({
+        type: "permission",
+        id: String(event.seq),
+        requestId: kind.request_id,
+      });
+      index += 1;
+      continue;
+    }
+    const _exhaustive: never = kind;
+    return _exhaustive;
+  }
+  return items;
+}
+
+/**
+ * Plain-text summary of a transcript item for tests / snapshots.
+ */
+export function transcriptItemText(item: TranscriptItem): string {
+  switch (item.type) {
+    case "message":
+    case "thought":
+      return item.text;
+    case "tool": {
+      const statusPart =
+        item.status != null ? ` · ${toolStatusLabel(item.status)}` : "";
+      const outputPart =
+        item.output != null && item.output !== "" ? `\n${item.output}` : "";
+      return `${item.title} · ${item.toolKind}${statusPart}${outputPart}`;
+    }
+    case "started":
+      return "Started";
+    case "error":
+      return item.message;
+    case "exited":
+      return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";
+    case "plan":
+      return `Plan\n${item.entries.map((e) => `[${e.status}] ${e.content}`).join("\n")}`;
+    case "permission":
+      return `Permission · ${item.requestId}`;
+    default: {
+      const _exhaustive: never = item;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
+ * Label shown on a tool row for a {@link ToolCallStatus}.
+ */
+export function toolStatusLabel(status: ToolCallStatus): string {
+  switch (status) {
+    case "pending":
+      return "pending";
+    case "in_progress":
+      return "running";
+    case "completed":
+      return "ok";
+    case "failed":
+      return "failed";
+    default: {
+      const _exhaustive: never = status;
+      return _exhaustive;
+    }
+  }
+}
+
+function collectToolResults(
+  events: readonly AgentEvent[],
+): Map<string, { status: ToolCallStatus; output?: string }> {
+  const resultByCall = new Map<string, { status: ToolCallStatus; output?: string }>();
+  for (const event of events) {
+    if (event.kind.type === "tool_result") {
+      resultByCall.set(event.kind.call_id, {
+        status: event.kind.status,
+        output: event.kind.output,
+      });
+    }
+  }
+  return resultByCall;
+}
+
+/**
+ * Result status when present; `in_progress` while the turn is still open;
+ * `undefined` (no badge) once turn_finished / exited / error closed the turn
+ * without a result.
+ */
+function resolveToolStatus(
+  events: readonly AgentEvent[],
+  callIndex: number,
+  resultStatus: ToolCallStatus | undefined,
+): ToolCallStatus | undefined {
+  if (resultStatus != null) {
+    return resultStatus;
+  }
+  if (turnClosedAfter(events, callIndex)) {
+    return undefined;
+  }
+  return "in_progress";
+}
+
+function turnClosedAfter(
+  events: readonly AgentEvent[],
+  callIndex: number,
+): boolean {
+  for (let i = callIndex + 1; i < events.length; i += 1) {
+    const type = events[i]!.kind.type;
+    if (type === "turn_finished" || type === "exited" || type === "error") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function joinTextRun(
+  events: readonly AgentEvent[],
+  start: number,
+  type: "assistant_text" | "thought",
+): { text: string; nextIndex: number; id: string } {
+  const first = events[start]!;
+  const parts: string[] = [];
+  let index = start;
+  while (index < events.length) {
+    const kind = events[index]!.kind;
+    if (kind.type !== type) {
+      break;
+    }
+    parts.push(kind.text);
+    index += 1;
+  }
+  return {
+    text: parts.join(""),
+    nextIndex: index,
+    id: String(first.seq),
+  };
+}

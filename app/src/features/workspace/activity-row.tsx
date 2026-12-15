@@ -1,217 +1,193 @@
 import { Text, View } from "nsh";
-import type { AgentEvent, AgentEventKind, ToolCallStatus } from "../../generated";
+import type { ToolCallStatus } from "../../generated";
 import { Badge, type StatusKind } from "../../ui";
-
-export type ActivityRowModel = {
-  readonly id: string;
-  readonly event: AgentEvent;
-  /** Status from a paired `tool_result` when this row is a `tool_call`. */
-  readonly toolStatus?: ToolCallStatus;
-  /** Output text from a paired `tool_result`. */
-  readonly toolOutput?: string;
-};
+import { toolStatusLabel, type TranscriptItem } from "./transcript";
 
 /**
- * One activity timeline row. Exhaustive over {@link AgentEventKind}.
+ * One activity timeline row. Reads `item()` on every paint so List recycling
+ * never shows another row's content, and streaming text / tool status update
+ * in place.
  */
-export function ActivityRow(props: { readonly item: ActivityRowModel }) {
-  const { event, toolStatus, toolOutput } = props.item;
-  const kind = event.kind;
-  switch (kind.type) {
-    case "started":
-      return row("Started", "dim");
-    case "assistant_text":
-      return (
-        <View testID={`activity-row-${event.seq}`} class="py-0.5">
-          <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
-            {kind.text}
-          </Text>
-        </View>
-      );
-    case "thought":
-      return (
-        <View testID={`activity-row-${event.seq}`} class="py-0.5">
-          <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
-            {kind.text}
-          </Text>
-        </View>
-      );
-    case "tool_call":
-      return (
-        <View
-          testID={`activity-row-${event.seq}`}
-          class="py-0.5 gap-1"
-        >
-          <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
-              {kind.title}
-            </Text>
-            <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
-              {kind.tool_kind}
-            </Text>
-            <Badge
-              status={toolStatusKind(toolStatus ?? "pending")}
-              label={toolStatusLabel(toolStatus ?? "pending")}
-              testID={`activity-tool-status-${kind.call_id}`}
-            />
-          </View>
-          <If when={toolOutput != null && toolOutput !== ""}>
-            <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
-              {toolOutput}
-            </Text>
-          </If>
-        </View>
-      );
-    case "tool_result":
-      return (
-        <View testID={`activity-row-${event.seq}`} class="py-0.5">
-          <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
-            result · {kind.call_id} · {kind.status}
-            {kind.output != null && kind.output !== "" ? `\n${kind.output}` : ""}
-          </Text>
-        </View>
-      );
-    case "plan":
-      return (
-        <View testID={`activity-row-${event.seq}`} class="py-0.5 gap-0.5">
-          <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Plan</Text>
-          <Each of={kind.entries}>
-            {(entry) => (
-              <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
-                [{entry().status}] {entry().content}
-              </Text>
-            )}
-          </Each>
-        </View>
-      );
-    case "permission_requested":
-      return (
-        <View
-          testID={`activity-row-${event.seq}`}
-          class="py-1 px-1.5 rounded-(--radius) bg-s-perm-bg flex-row items-center gap-2"
-        >
+export function ActivityRow(props: { readonly item: () => TranscriptItem }) {
+  return (
+    <View
+      testID={`activity-row-${props.item().id}`}
+      class="py-0.5 gap-1 min-w-0"
+    >
+      <If when={props.item().type === "message"}>
+        <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+          {() => {
+            const item = props.item();
+            return item.type === "message" ? item.text : "";
+          }}
+        </Text>
+      </If>
+      <If when={props.item().type === "thought"}>
+        <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
+          {() => {
+            const item = props.item();
+            return item.type === "thought" ? item.text : "";
+          }}
+        </Text>
+      </If>
+      <If when={props.item().type === "tool"}>
+        <ToolRow item={props.item} />
+      </If>
+      <If when={props.item().type === "started"}>
+        <DimText text="Started" />
+      </If>
+      <If when={props.item().type === "error"}>
+        <Text class="font-mono text-[12px] leading-[18px] text-s-fail">
+          {() => {
+            const item = props.item();
+            return item.type === "error" ? item.message : "";
+          }}
+        </Text>
+      </If>
+      <If when={props.item().type === "exited"}>
+        <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
+          {() => {
+            const item = props.item();
+            if (item.type !== "exited") {
+              return "";
+            }
+            return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";
+          }}
+        </Text>
+      </If>
+      <If when={props.item().type === "plan"}>
+        <PlanRow item={props.item} />
+      </If>
+      <If when={props.item().type === "permission"}>
+        <View class="py-1 px-1.5 rounded-(--radius) bg-s-perm-bg flex-row items-center gap-2">
           <Badge status="permission" label="Permission" />
           <Text class="font-mono text-[12px] leading-[18px] text-s-perm">
-            {kind.request_id}
+            {() => {
+              const item = props.item();
+              return item.type === "permission" ? item.requestId : "";
+            }}
           </Text>
         </View>
-      );
-    case "usage":
-      return row(
-        `usage in=${kind.usage.input} out=${kind.usage.output}`,
-        "dim",
-        event.seq,
-      );
-    case "turn_finished":
-      return row(`Turn finished · ${kind.stop_reason}`, "dim", event.seq);
-    case "error":
-      return (
-        <View testID={`activity-row-${event.seq}`} class="py-0.5">
-          <Text class="font-mono text-[12px] leading-[18px] text-s-fail">
-            {kind.message}
-          </Text>
-        </View>
-      );
-    case "exited":
-      return row(
-        kind.exit_code != null ? `Exited · ${kind.exit_code}` : "Exited",
-        "dim",
-        event.seq,
-      );
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
-
-/**
- * Plain-text summary of an event kind for tests / snapshots.
- */
-export function activityRowText(
-  kind: AgentEventKind,
-  toolStatus?: ToolCallStatus,
-): string {
-  switch (kind.type) {
-    case "started":
-      return "Started";
-    case "assistant_text":
-      return kind.text;
-    case "thought":
-      return kind.text;
-    case "tool_call":
-      return `${kind.title} · ${kind.tool_kind} · ${toolStatusLabel(toolStatus ?? "pending")}`;
-    case "tool_result":
-      return `result · ${kind.call_id} · ${kind.status}${kind.output ? `\n${kind.output}` : ""}`;
-    case "plan":
-      return `Plan\n${kind.entries.map((e) => `[${e.status}] ${e.content}`).join("\n")}`;
-    case "permission_requested":
-      return `Permission · ${kind.request_id}`;
-    case "usage":
-      return `usage in=${kind.usage.input} out=${kind.usage.output}`;
-    case "turn_finished":
-      return `Turn finished · ${kind.stop_reason}`;
-    case "error":
-      return kind.message;
-    case "exited":
-      return kind.exit_code != null ? `Exited · ${kind.exit_code}` : "Exited";
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
-
-/**
- * Pairs tool_call rows with later tool_result by `call_id`.
- * Matched results are folded into the call row (status + output); unpaired
- * results still appear on their own.
- */
-export function buildActivityRows(events: readonly AgentEvent[]): ActivityRowModel[] {
-  const resultByCall = new Map<string, Extract<AgentEventKind, { type: "tool_result" }>>();
-  const pairedCalls = new Set<string>();
-  for (const event of events) {
-    if (event.kind.type === "tool_result") {
-      resultByCall.set(event.kind.call_id, event.kind);
-    }
-  }
-  for (const event of events) {
-    if (event.kind.type === "tool_call" && resultByCall.has(event.kind.call_id)) {
-      pairedCalls.add(event.kind.call_id);
-    }
-  }
-  const rows: ActivityRowModel[] = [];
-  for (const event of events) {
-    if (event.kind.type === "tool_result" && pairedCalls.has(event.kind.call_id)) {
-      continue;
-    }
-    if (event.kind.type === "tool_call") {
-      const result = resultByCall.get(event.kind.call_id);
-      rows.push({
-        id: String(event.seq),
-        event,
-        toolStatus: result?.status,
-        toolOutput: result?.output,
-      });
-      continue;
-    }
-    rows.push({ id: String(event.seq), event });
-  }
-  return rows;
-}
-
-function row(text: string, tone: "fg" | "dim", seq?: number) {
-  return (
-    <View testID={seq != null ? `activity-row-${seq}` : undefined} class="py-0.5">
-      <Text
-        class={[
-          "font-mono text-[12px] leading-[18px]",
-          tone === "dim" ? "text-term-dim" : "text-term-fg",
-        ].join(" ")}
-      >
-        {text}
-      </Text>
+      </If>
     </View>
+  );
+}
+
+function ToolRow(props: { readonly item: () => TranscriptItem }) {
+  return (
+    <View class="gap-1 min-w-0">
+      <View class="flex-row items-center gap-2 flex-wrap">
+        <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+          {() => {
+            const item = props.item();
+            return item.type === "tool" ? item.title : "";
+          }}
+        </Text>
+        <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
+          {() => {
+            const item = props.item();
+            return item.type === "tool" ? item.toolKind : "";
+          }}
+        </Text>
+        <If
+          when={(() => {
+            const item = props.item();
+            return item.type === "tool" && item.status != null;
+          })()}
+        >
+          <ToolStatusBadge
+            status={() => {
+              const item = props.item();
+              return item.type === "tool" ? (item.status ?? "pending") : "pending";
+            }}
+            callId={() => {
+              const item = props.item();
+              return item.type === "tool" ? item.callId : "";
+            }}
+          />
+        </If>
+      </View>
+      <If
+        when={(() => {
+          const item = props.item();
+          return item.type === "tool" && item.output != null && item.output !== "";
+        })()}
+      >
+        <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
+          {() => {
+            const item = props.item();
+            return item.type === "tool" ? (item.output ?? "") : "";
+          }}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function PlanRow(props: { readonly item: () => TranscriptItem }) {
+  return (
+    <View class="gap-0.5">
+      <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Plan</Text>
+      <Each
+        of={(() => {
+          const item = props.item();
+          return item.type === "plan" ? item.entries : [];
+        })()}
+      >
+        {(entry) => (
+          <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+            [{entry().status}] {entry().content}
+          </Text>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+/**
+ * Badge remounts when status changes (Badge reads props once at create).
+ */
+function ToolStatusBadge(props: {
+  readonly status: () => ToolCallStatus;
+  readonly callId: () => string;
+}) {
+  return (
+    <>
+      <If when={props.status() === "pending"}>
+        <Badge
+          status={toolStatusKind("pending")}
+          label={toolStatusLabel("pending")}
+          testID={`activity-tool-status-${props.callId()}`}
+        />
+      </If>
+      <If when={props.status() === "in_progress"}>
+        <Badge
+          status={toolStatusKind("in_progress")}
+          label={toolStatusLabel("in_progress")}
+          testID={`activity-tool-status-${props.callId()}`}
+        />
+      </If>
+      <If when={props.status() === "completed"}>
+        <Badge
+          status={toolStatusKind("completed")}
+          label={toolStatusLabel("completed")}
+          testID={`activity-tool-status-${props.callId()}`}
+        />
+      </If>
+      <If when={props.status() === "failed"}>
+        <Badge
+          status={toolStatusKind("failed")}
+          label={toolStatusLabel("failed")}
+          testID={`activity-tool-status-${props.callId()}`}
+        />
+      </If>
+    </>
+  );
+}
+
+function DimText(props: { readonly text: string }) {
+  return (
+    <Text class="font-mono text-[12px] leading-[18px] text-term-dim">{props.text}</Text>
   );
 }
 
@@ -223,23 +199,6 @@ function toolStatusKind(status: ToolCallStatus): StatusKind {
       return "running";
     case "completed":
       return "done";
-    case "failed":
-      return "failed";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
-function toolStatusLabel(status: ToolCallStatus): string {
-  switch (status) {
-    case "pending":
-      return "pending";
-    case "in_progress":
-      return "running";
-    case "completed":
-      return "ok";
     case "failed":
       return "failed";
     default: {

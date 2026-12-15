@@ -7,12 +7,13 @@ export {
 export { AgentDetail, type AgentDetailProps } from "./agent-detail";
 export { ActivityStream, type ActivityStreamProps } from "./activity-stream";
 export { FeedScreen, type FeedScreenProps } from "./feed";
+export { ActivityRow } from "./activity-row";
 export {
-  ActivityRow,
-  activityRowText,
-  buildActivityRows,
-  type ActivityRowModel,
-} from "./activity-row";
+  buildTranscriptItems,
+  transcriptItemText,
+  toolStatusLabel,
+  type TranscriptItem,
+} from "./transcript";
 export { mergeAgentEvents, appendLiveEvent } from "./merge-events";
 export { countUnreadForAgent, unreadCountsByAgent } from "./unread";
 export {

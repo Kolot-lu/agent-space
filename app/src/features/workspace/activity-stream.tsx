@@ -2,8 +2,9 @@ import { Text, View, cleanup, effect, signal, untracked } from "nsh";
 import { errorMessage, tailEvents, type DaemonClient } from "../../api";
 import type { AgentEvent, AgentId, Event } from "../../generated";
 import { LogView } from "../../ui";
-import { ActivityRow, buildActivityRows } from "./activity-row";
+import { ActivityRow } from "./activity-row";
 import { appendLiveEvent, mergeAgentEvents } from "./merge-events";
+import { buildTranscriptItems, type TranscriptItem } from "./transcript";
 
 export type ActivityStreamProps = {
   readonly agentId: AgentId;
@@ -15,6 +16,7 @@ export type ActivityStreamProps = {
 /**
  * Agent activity timeline: history via `tail_events`, live via subscribe.
  * Live events that arrive before history loads are kept and merged by seq.
+ * The list mounts after history is ready so it opens scrolled to the latest item.
  */
 export function ActivityStream(props: ActivityStreamProps) {
   const events = signal<AgentEvent[]>([]);
@@ -72,7 +74,7 @@ export function ActivityStream(props: ActivityStreamProps) {
     });
   });
 
-  const rows = () => buildActivityRows(events());
+  const rows = (): TranscriptItem[] => buildTranscriptItems(events());
 
   return (
     <View testID="workspace-activity" class="flex-1 min-h-0 px-5 py-3 gap-2">
@@ -84,15 +86,25 @@ export function ActivityStream(props: ActivityStreamProps) {
           {loadError()}
         </Text>
       </If>
-      <LogView
-        testID="workspace-activity-log"
-        class="flex-1 min-h-0"
-        lines={rows()}
-        estimatedItemSize={28}
-        followEnd
-      >
-        {(item) => <ActivityRow item={item() as ReturnType<typeof rows>[number]} />}
-      </LogView>
+      <If when={historyReady()}>
+        <LogView
+          testID="workspace-activity-log"
+          class="flex-1 min-h-0"
+          lines={rows()}
+          estimatedItemSize={28}
+          followEnd
+        >
+          {(item) => <ActivityRow item={item as () => TranscriptItem} />}
+        </LogView>
+      </If>
+      <If when={!historyReady()}>
+        <View
+          testID="workspace-activity-loading"
+          class="flex-1 min-h-0 bg-term-bg rounded-(--radius) px-3 py-2.5"
+        >
+          <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Loading…</Text>
+        </View>
+      </If>
     </View>
   );
 }

@@ -5,17 +5,22 @@ test("history and live merge keep order without duplicates", async () => {
   const app = await openHarness("./tests/test-workspace-activity.tsx");
   await app.waitFor("id:activity-push-early");
   await app.press("id:activity-push-early");
-  await app.waitUntil(() => {
-    const texts = screenTexts(app);
-    return texts.includes("history-two") && texts.includes("live-before-history");
-  });
+  await app.waitUntil(() =>
+    screenTexts(app).some(
+      (t) => t.includes("history-two") && t.includes("live-before-history"),
+    ),
+  );
   const texts = screenTexts(app);
-  const historyAt = texts.indexOf("history-two");
-  const liveAt = texts.indexOf("live-before-history");
-  expect(historyAt).toBeGreaterThan(-1);
-  expect(liveAt).toBeGreaterThan(historyAt);
-  expect(texts.filter((t) => t === "history-two")).toHaveLength(1);
-  expect(texts.filter((t) => t === "live-before-history")).toHaveLength(1);
+  const joined = texts.find(
+    (t) => t.includes("history-two") && t.includes("live-before-history"),
+  );
+  expect(joined).toBeTruthy();
+  expect(joined!.indexOf("history-two")).toBeLessThan(
+    joined!.indexOf("live-before-history"),
+  );
+  expect(
+    texts.filter((t) => t.includes("history-two") && t.includes("live-before-history")),
+  ).toHaveLength(1);
 
   await app.press("id:activity-push-after");
   await app.waitUntil(() => screenTexts(app).some((t) => t.includes("Read src")));
@@ -26,7 +31,11 @@ test("history and live merge keep order without duplicates", async () => {
 
   await app.press("id:activity-push-dup");
   await app.waitUntil(() => true);
-  expect(screenTexts(app).filter((t) => t === "history-two")).toHaveLength(1);
+  expect(
+    screenTexts(app).filter(
+      (t) => t.includes("history-two") && t.includes("live-before-history"),
+    ),
+  ).toHaveLength(1);
 });
 
 test("unread badge shows count for recipient agent", async () => {
@@ -55,8 +64,11 @@ test("every AgentEventKind renders identifiable content", async () => {
   expect(texts.some((t) => t.includes("Ship UI"))).toBe(true);
   expect(texts).toContain("Permission");
   expect(texts.some((t) => t.includes("perm-1"))).toBe(true);
-  expect(texts.some((t) => t.includes("usage"))).toBe(true);
-  expect(texts.some((t) => t.includes("Turn finished"))).toBe(true);
+  expect(texts.some((t) => t.includes("usage"))).toBe(false);
+  expect(texts.some((t) => t.includes("Turn finished"))).toBe(false);
+  expect(texts.some((t) => t.includes("Hello world long text wraps here and continues"))).toBe(
+    true,
+  );
   expect(texts).toContain("boom");
   expect(texts.some((t) => t.includes("Exited"))).toBe(true);
 });
