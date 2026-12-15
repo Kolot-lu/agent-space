@@ -222,10 +222,10 @@ async fn create_rejects_duplicate_root_and_symlink() {
     );
     assert_eq!(first.name().as_str(), "Alpha");
 
-    let link_parent = tempfile::tempdir().expect("link parent");
-    let link = link_parent.path().join("alias");
     #[cfg(unix)]
     {
+        let link_parent = tempfile::tempdir().expect("link parent");
+        let link = link_parent.path().join("alias");
         std::os::unix::fs::symlink(git.path(), &link).expect("symlink");
         let via_link = projects
             .create(new_project("Gamma", link))
