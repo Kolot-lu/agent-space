@@ -1,5 +1,6 @@
 //! [`CliProviderAuth`](kas_providers::CliProviderAuth) against fixture login scripts (no real login).
-
+//! The fixtures are shell scripts, so these tests run on unix only.
+#![cfg(unix)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::{AppError, CancelFlag, ProviderAuth};
