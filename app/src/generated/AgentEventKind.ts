@@ -9,7 +9,11 @@ import type { ToolKind } from "./ToolKind";
 /**
  * Payload variants for an agent timeline event.
  */
-export type AgentEventKind = { "type": "started" } | { "type": "assistant_text", 
+export type AgentEventKind = { "type": "started" } | { "type": "user_message", 
+/**
+ * Message text as typed.
+ */
+text: string, } | { "type": "assistant_text", 
 /**
  * Text content.
  */

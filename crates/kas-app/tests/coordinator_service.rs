@@ -19,6 +19,7 @@ pub(crate) struct Fixture {
     pub(crate) deps: Deps,
     pub(crate) connector: Arc<FakeConnector>,
     pub(crate) settings: Arc<SettingsService>,
+    pub(crate) agents: Arc<kas_app::AgentService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
     pub(crate) mailbox: Arc<MailboxService>,
 }
@@ -65,7 +66,7 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
     );
     let coordinator = Arc::new(CoordinatorService::new(
         deps.clone(),
-        agents,
+        Arc::clone(&agents),
         Arc::clone(&mailbox),
         Arc::clone(&settings),
     ));
@@ -73,6 +74,7 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
         deps,
         connector,
         settings,
+        agents,
         coordinator,
         mailbox,
     }

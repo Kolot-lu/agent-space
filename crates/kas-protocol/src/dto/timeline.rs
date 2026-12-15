@@ -86,6 +86,12 @@ pub struct PlanEntry {
 pub enum AgentEventKind {
     /// Session/agent started.
     Started,
+    /// A message the human user sent to this agent (Feed or agent chat). Recorded when sent, before
+    /// the agent reads it, so it shows even while the agent is busy.
+    UserMessage {
+        /// Message text as typed.
+        text: String,
+    },
     /// Assistant-visible text chunk.
     AssistantText {
         /// Text content.

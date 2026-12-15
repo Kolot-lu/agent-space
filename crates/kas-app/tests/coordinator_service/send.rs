@@ -1,4 +1,19 @@
 use super::*;
+use kas_domain::AgentEventKind;
+
+async fn user_message_texts(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String> {
+    fx.deps
+        .event_log
+        .tail(agent_id, 0, 500)
+        .await
+        .expect("tail")
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            AgentEventKind::UserMessage { text } => Some(text),
+            _ => None,
+        })
+        .collect()
+}
 
 #[tokio::test]
 async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
@@ -35,6 +50,11 @@ async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
         0,
         "first message must not go to the mailbox: {inbox:?}"
     );
+    assert_eq!(
+        user_message_texts(&fx, agent.id()).await,
+        vec!["set up the project".to_owned()],
+        "exactly one UserMessage before delivery"
+    );
 }
 
 #[tokio::test]
@@ -60,6 +80,78 @@ async fn send_to_busy_coordinator_queues_mailbox_note() {
         .map(|message| message.body().to_owned())
         .collect::<Vec<_>>();
     assert_eq!(inbox, vec!["follow-up while busy".to_owned()]);
+    assert_eq!(
+        user_message_texts(&fx, agent.id()).await,
+        vec!["follow-up while busy".to_owned()],
+        "busy path records exactly one UserMessage before mailbox delivery"
+    );
+}
+
+#[tokio::test]
+async fn send_to_idle_coordinator_records_one_user_message() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "idle-note").await;
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    fx.connector
+        .session(agent.id())
+        .expect("session")
+        .emit_turn_finished()
+        .await;
+    assert!(
+        user_message_texts(&fx, agent.id()).await.is_empty(),
+        "bootstrap alone must not record UserMessage"
+    );
+    fx.coordinator
+        .send(project.id(), "hello while idle".to_owned(), None)
+        .await
+        .expect("send");
+    assert_eq!(
+        user_message_texts(&fx, agent.id()).await,
+        vec!["hello while idle".to_owned()]
+    );
+}
+
+#[tokio::test]
+async fn ensure_started_bootstrap_records_no_user_message() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "boot-only").await;
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    assert_eq!(
+        user_message_texts(&fx, agent.id()).await,
+        Vec::<String>::new()
+    );
+}
+
+#[tokio::test]
+async fn direct_send_input_does_not_record_user_message() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "digest").await;
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    fx.connector
+        .session(agent.id())
+        .expect("session")
+        .emit_turn_finished()
+        .await;
+    fx.agents
+        .send_input(agent.id(), "mailbox digest body".to_owned())
+        .await
+        .expect("digest prompt");
+    assert!(
+        user_message_texts(&fx, agent.id()).await.is_empty(),
+        "bootstrap/digest prompts via AgentService::send_input must not record UserMessage"
+    );
 }
 
 /// `send` checks the coordinator's cached `Idle` status before calling `send_input`, so it can

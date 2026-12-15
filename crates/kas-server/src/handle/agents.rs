@@ -64,6 +64,9 @@ impl Handler {
 
     pub(super) async fn send_input(&self, agent: kas_protocol::AgentId, text: String) -> Outcome {
         self.with_agent_id(agent, |id| async move {
+            if let Err(err) = self.agents.record_user_message(id, &text).await {
+                return failure(err);
+            }
             match self.agents.send_input(id, text).await {
                 Ok(()) => done(),
                 Err(err) => failure(err),

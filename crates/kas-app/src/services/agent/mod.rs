@@ -3,6 +3,7 @@
 mod delivery;
 mod lifecycle;
 mod permissions;
+mod user_message;
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
 use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};

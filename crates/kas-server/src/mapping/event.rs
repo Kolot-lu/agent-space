@@ -75,6 +75,9 @@ pub(crate) fn agent_event(event: &domain::AgentEvent) -> AgentEvent {
 fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
     match kind {
         domain::AgentEventKind::Started => AgentEventKind::Started,
+        domain::AgentEventKind::UserMessage { text } => {
+            AgentEventKind::UserMessage { text: text.clone() }
+        }
         domain::AgentEventKind::AssistantText { text } => {
             AgentEventKind::AssistantText { text: text.clone() }
         }
@@ -156,5 +159,33 @@ fn tool_call_status(status: domain::ToolCallStatus) -> ToolCallStatus {
         domain::ToolCallStatus::InProgress => ToolCallStatus::InProgress,
         domain::ToolCallStatus::Completed => ToolCallStatus::Completed,
         domain::ToolCallStatus::Failed => ToolCallStatus::Failed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used)]
+
+    use super::*;
+    use kas_domain::{AgentEvent as DomainAgentEvent, AgentId};
+    use time::OffsetDateTime;
+    use uuid::Uuid;
+
+    #[test]
+    fn user_message_maps_to_wire() {
+        let domain = DomainAgentEvent {
+            agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
+            seq: 3,
+            at: OffsetDateTime::UNIX_EPOCH,
+            kind: domain::AgentEventKind::UserMessage {
+                text: "hello from me".into(),
+            },
+        };
+        let wire = agent_event(&domain);
+        assert_eq!(wire.seq, 3);
+        match wire.kind {
+            AgentEventKind::UserMessage { text } => assert_eq!(text, "hello from me"),
+            other => panic!("expected UserMessage, got {other:?}"),
+        }
     }
 }

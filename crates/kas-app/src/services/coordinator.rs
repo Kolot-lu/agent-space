@@ -88,9 +88,12 @@ impl CoordinatorService {
             .ensure_started_locked(project, mode, Some(text.clone()))
             .await?;
         if outcome.included_first_message() {
+            // UserMessage was recorded in `spawn_new` right after spawn.
             return Ok(());
         }
-        self.route_to_live(outcome.agent(), text).await
+        let agent = outcome.agent();
+        self.agents.record_user_message(agent.id(), &text).await?;
+        self.route_to_live(agent, text).await
     }
 
     /// Shared body of [`Self::ensure_started`] / [`Self::send`] (caller holds the project lock).
@@ -201,6 +204,9 @@ impl CoordinatorService {
                 initial_mode,
             )
             .await?;
+        if let Some(message) = first_message {
+            self.agents.record_user_message(agent.id(), message).await?;
+        }
         let prompt = first_prompt(&project_entity, first_message);
         self.agents.send_input(agent.id(), prompt).await?;
         self.agents.get(agent.id()).await
