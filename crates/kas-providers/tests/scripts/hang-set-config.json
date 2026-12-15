@@ -1,0 +1,21 @@
+{
+  "session_id": "sess-hang-config",
+  "hang_on_set_config_option": true,
+  "turns": [
+    {
+      "on_prompt_contains": "edit",
+      "permission": {
+        "tool_title": "Edit",
+        "description": "Write file",
+        "options": [
+          { "id": "allow-once", "label": "Allow once", "kind": "allow_once" },
+          { "id": "reject-once", "label": "Reject", "kind": "reject_once" }
+        ]
+      },
+      "after_permission": [
+        { "type": "assistant_text", "text": "done" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}

@@ -10,8 +10,15 @@ use kas_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
 use kas_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::process::Child;
 use tokio::sync::{Mutex, mpsc, oneshot};
+
+/// Bound for ACP `session/set_config_option` when applying a live permission mode.
+///
+/// The session actor must not await this inline: the provider may already be blocked on a
+/// permission answer and will never confirm the config change, which would deadlock the loop.
+const APPLY_LIVE_MODE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Commands sent from [`AcpSession`] into the connection task.
 pub(super) enum SessionCommand {
@@ -181,9 +188,13 @@ pub(super) async fn session_command_loop(
                         let _ = reply.send(result);
                     }
                     SessionCommand::SetPermissionMode { mode, reply } => {
-                        let result =
-                            apply_live_mode(&cx, &acp_session_id, &provider_name, mode).await;
-                        let _ = reply.send(result);
+                        spawn_apply_live_mode(
+                            cx.clone(),
+                            acp_session_id.clone(),
+                            provider_name.clone(),
+                            mode,
+                        );
+                        let _ = reply.send(Ok(()));
                     }
                     SessionCommand::Close { reply } => {
                         for (_, tx) in pending.lock().await.drain() {
@@ -234,6 +245,34 @@ async fn deliver_permission_answer(
             id: request.to_string(),
         }),
     }
+}
+
+/// Spawns a bounded live-mode update so the session actor never awaits the provider inline.
+fn spawn_apply_live_mode(
+    cx: agent_client_protocol::v1::ConnectionTo<Agent>,
+    session_id: agent_client_protocol::v1::schema::SessionId,
+    provider_name: String,
+    mode: PermissionMode,
+) {
+    tokio::spawn(async move {
+        match tokio::time::timeout(
+            APPLY_LIVE_MODE_TIMEOUT,
+            apply_live_mode(&cx, &session_id, &provider_name, mode),
+        )
+        .await
+        {
+            Ok(Ok(())) => {}
+            Ok(Err(err)) => {
+                tracing::warn!(
+                    error = %err,
+                    "ACP session/set_config_option for permission mode failed"
+                );
+            }
+            Err(_) => {
+                tracing::warn!("ACP session/set_config_option for permission mode timed out");
+            }
+        }
+    });
 }
 
 async fn apply_live_mode(

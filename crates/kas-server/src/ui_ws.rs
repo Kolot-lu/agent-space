@@ -19,6 +19,7 @@ use kas_app::{
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
+use tokio::sync::mpsc;
 
 /// Shared state for the UI WebSocket route.
 #[derive(Clone)]
@@ -59,7 +60,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
     {
         return;
     }
-    let handler = Handler::new(
+    let handler = Arc::new(Handler::new(
         state.deps.clone(),
         Arc::clone(&state.agents),
         Arc::clone(&state.mailbox),
@@ -72,9 +73,9 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             identity: state.identity.clone(),
             shutdown: state.shutdown.clone(),
         },
-    );
+    ));
     let mut events = Some(state.deps.bus.subscribe());
-    serve_authenticated(&mut sender, &mut receiver, &handler, &mut events).await;
+    serve_authenticated(&mut sender, &mut receiver, handler, &mut events).await;
 }
 
 async fn authenticate(
@@ -135,17 +136,18 @@ async fn authenticate(
 async fn serve_authenticated(
     sender: &mut SplitSink<WebSocket, Message>,
     receiver: &mut SplitStream<WebSocket>,
-    handler: &Handler,
+    handler: Arc<Handler>,
     events: &mut Option<Box<dyn kas_app::EventStream>>,
 ) {
+    // Serialize all outbound frames on this task, but run request handlers concurrently so one
+    // slow provider call (for example set_permission_mode) never stalls list_agents / tail.
+    let (out_tx, mut out_rx) = mpsc::unbounded_channel::<ServerMessage>();
     loop {
         tokio::select! {
             incoming = receiver.next() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
-                        if handle_text(sender, handler, &text).await.is_err() {
-                            break;
-                        }
+                        dispatch_text(Arc::clone(&handler), out_tx.clone(), &text);
                     }
                     Some(Ok(Message::Ping(payload))) => {
                         if sender.send(Message::Pong(payload)).await.is_err() {
@@ -156,13 +158,21 @@ async fn serve_authenticated(
                     Some(Ok(_)) => {}
                 }
             }
+            outgoing = out_rx.recv() => {
+                let Some(message) = outgoing else {
+                    break;
+                };
+                if send_json(sender, &message).await.is_err() {
+                    break;
+                }
+            }
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
                         let message = ServerMessage::Event {
                             event: mapping::event(app_event),
                         };
-                        if send_json(sender, &message).await.is_err() {
+                        if out_tx.send(message).is_err() {
                             break;
                         }
                     }
@@ -185,19 +195,17 @@ async fn next_bus_event(
     }
 }
 
-async fn handle_text(
-    sender: &mut SplitSink<WebSocket, Message>,
-    handler: &Handler,
-    text: &str,
-) -> Result<(), ()> {
+fn dispatch_text(handler: Arc<Handler>, out_tx: mpsc::UnboundedSender<ServerMessage>, text: &str) {
     let Ok(message) = serde_json::from_str::<ClientMessage>(text) else {
-        return Ok(());
+        return;
     };
     match message {
-        ClientMessage::Hello { .. } => Ok(()),
+        ClientMessage::Hello { .. } => {}
         ClientMessage::Request { id, command } => {
-            let outcome = handler.handle(command).await;
-            send_json(sender, &ServerMessage::Response { id, outcome }).await
+            tokio::spawn(async move {
+                let outcome = handler.handle(command).await;
+                let _ = out_tx.send(ServerMessage::Response { id, outcome });
+            });
         }
     }
 }

@@ -121,11 +121,31 @@ pub(crate) fn map_permission_prompt(request: &RequestPermissionRequest) -> Permi
             kind: map_option_kind(option.kind),
         })
         .collect();
+    let mcp_server = request
+        .tool_call
+        .fields
+        .name
+        .as_deref()
+        .and_then(mcp_server_from_tool_name);
     PermissionPrompt {
         tool_title,
         description,
         options,
+        mcp_server,
     }
+}
+
+/// Extracts the MCP server id from a structured tool name such as `mcp__kas__list_agents`.
+///
+/// Returns `None` when the name is not an MCP tool identity (never uses the display title).
+#[must_use]
+pub(crate) fn mcp_server_from_tool_name(name: &str) -> Option<String> {
+    let rest = name.strip_prefix("mcp__")?;
+    let (server, tool) = rest.split_once("__")?;
+    if server.is_empty() || tool.is_empty() {
+        return None;
+    }
+    Some(server.to_owned())
 }
 
 fn text_from_block(block: &ContentBlock) -> Option<String> {
@@ -216,5 +236,20 @@ mod tests {
             StopReason::Cancelled
         );
         assert_eq!(map_stop_reason(AcpStopReason::EndTurn), StopReason::EndTurn);
+    }
+
+    #[test]
+    fn mcp_server_from_structured_tool_name() {
+        assert_eq!(
+            mcp_server_from_tool_name("mcp__kas__list_agents").as_deref(),
+            Some("kas")
+        );
+        assert_eq!(
+            mcp_server_from_tool_name("mcp__github__list_issues").as_deref(),
+            Some("github")
+        );
+        assert_eq!(mcp_server_from_tool_name("Write"), None);
+        assert_eq!(mcp_server_from_tool_name("mcp__kas"), None);
+        assert_eq!(mcp_server_from_tool_name("kas: list_agents"), None);
     }
 }

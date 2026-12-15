@@ -15,12 +15,13 @@ use agent_client_protocol::v1::schema::{
     SelectedPermissionOutcome, SessionNotification, SetSessionConfigOptionRequest,
 };
 use agent_client_protocol::{Agent, Client};
-use kas_app::{AgentSession, EventSink, LaunchSpec};
+use kas_app::{AgentSession, EventSink, LaunchSpec, OWN_MCP_SERVER};
 use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc, oneshot};
+use uuid::Uuid;
 
 pub(super) async fn start_session(
     registry: &ProviderRegistry,
@@ -114,19 +115,7 @@ async fn run_connection(
         )
         .on_receive_request(
             async move |request: RequestPermissionRequest, responder, _cx| {
-                let prompt = map::map_permission_prompt(&request);
-                let request_id = sink_p.request_permission(prompt).await;
-                let (tx, rx) = oneshot::channel();
-                pending_p.lock().await.insert(request_id, tx);
-                let response = match rx.await {
-                    Ok(option_id) => {
-                        RequestPermissionResponse::new(RequestPermissionOutcome::Selected(
-                            SelectedPermissionOutcome::new(PermissionOptionId::new(option_id)),
-                        ))
-                    }
-                    Err(_) => RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled),
-                };
-                responder.respond(response)
+                handle_permission_request(request, responder, &sink_p, &pending_p).await
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -140,12 +129,12 @@ async fn run_connection(
                 let mut new_session = NewSessionRequest::new(cwd);
                 if let Some(endpoint) = mcp {
                     let server =
-                        McpServer::Http(McpServerHttp::new("kas", endpoint.url).headers(vec![
-                            HttpHeader::new(
+                        McpServer::Http(McpServerHttp::new(OWN_MCP_SERVER, endpoint.url).headers(
+                            vec![HttpHeader::new(
                                 "Authorization",
                                 format!("Bearer {}", endpoint.bearer_token),
-                            ),
-                        ]));
+                            )],
+                        ));
                     new_session = new_session.mcp_servers(vec![server]);
                 }
                 let created = cx.send_request(new_session).block_task().await?;
@@ -187,6 +176,54 @@ async fn run_connection(
         )
         .await;
     outcome.map_err(ProviderError::from)
+}
+
+fn first_allow_option_id(request: &RequestPermissionRequest) -> Option<String> {
+    use agent_client_protocol::v1::schema::PermissionOptionKind as AcpOptionKind;
+    request.options.iter().find_map(|option| {
+        matches!(
+            option.kind,
+            AcpOptionKind::AllowOnce | AcpOptionKind::AllowAlways
+        )
+        .then(|| option.option_id.0.to_string())
+    })
+}
+
+fn selected_permission_response(option_id: String) -> RequestPermissionResponse {
+    RequestPermissionResponse::new(RequestPermissionOutcome::Selected(
+        SelectedPermissionOutcome::new(PermissionOptionId::new(option_id)),
+    ))
+}
+
+async fn handle_permission_request(
+    request: RequestPermissionRequest,
+    responder: agent_client_protocol::v1::Responder<RequestPermissionResponse>,
+    sink: &Arc<dyn EventSink>,
+    pending: &Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+) -> Result<(), agent_client_protocol::Error> {
+    let prompt = map::map_permission_prompt(&request);
+    // Own MCP tools must never wait on the user, nor show up in Needs you: answer at the wire.
+    if prompt.is_own_mcp_tool()
+        && let Some(option_id) = first_allow_option_id(&request)
+    {
+        return responder.respond(selected_permission_response(option_id));
+    }
+    // Wait on the id before announcing it: the policy may answer before the sink returns.
+    let request_id = PermissionRequestId::from_uuid(Uuid::now_v7());
+    let (tx, rx) = oneshot::channel();
+    pending.lock().await.insert(request_id, tx);
+    if let Err(err) = sink.request_permission(request_id, prompt).await {
+        tracing::warn!(%err, "could not record a permission request; cancelling it");
+        pending.lock().await.remove(&request_id);
+        return responder.respond(RequestPermissionResponse::new(
+            RequestPermissionOutcome::Cancelled,
+        ));
+    }
+    let response = match rx.await {
+        Ok(option_id) => selected_permission_response(option_id),
+        Err(_) => RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled),
+    };
+    responder.respond(response)
 }
 
 async fn apply_provider_session_config(

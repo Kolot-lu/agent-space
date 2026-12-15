@@ -3,7 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 pub(crate) use kas_app::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, PermissionPrompt, PromptInput,
+    AgentConnector, AgentSession, AppResult, EventSink, LaunchSpec, PermissionPrompt, PromptInput,
 };
 pub(crate) use kas_domain::{
     AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode, PermissionRequestId, ProviderId,
@@ -20,16 +20,18 @@ pub(crate) use uuid::Uuid;
 pub(crate) struct RecordingSink {
     events: Mutex<Vec<AgentEventKind>>,
     permissions: Mutex<VecDeque<(PermissionRequestId, PermissionPrompt)>>,
-    next_perm: Mutex<u128>,
 }
 
 impl RecordingSink {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
+    pub(crate) fn new() -> Arc<Self> {
+        Arc::new(Self::empty())
+    }
+
+    pub(crate) fn empty() -> Self {
+        Self {
             events: Mutex::new(Vec::new()),
             permissions: Mutex::new(VecDeque::new()),
-            next_perm: Mutex::new(1),
-        })
+        }
     }
 
     async fn events(&self) -> Vec<AgentEventKind> {
@@ -74,12 +76,13 @@ impl EventSink for RecordingSink {
         self.events.lock().await.push(kind);
     }
 
-    async fn request_permission(&self, prompt: PermissionPrompt) -> PermissionRequestId {
-        let mut next = self.next_perm.lock().await;
-        let id = PermissionRequestId::from_uuid(Uuid::from_u128(*next));
-        *next += 1;
+    async fn request_permission(
+        &self,
+        id: PermissionRequestId,
+        prompt: PermissionPrompt,
+    ) -> AppResult<()> {
         self.permissions.lock().await.push_back((id, prompt));
-        id
+        Ok(())
     }
 }
 
@@ -161,7 +164,11 @@ pub(crate) async fn wait_for_text_and_end_turn(
     .await
 }
 
+#[path = "fake_session/instant_answer.rs"]
+mod instant_answer;
 #[path = "fake_session/mode.rs"]
 mod mode;
+#[path = "fake_session/mode_hang.rs"]
+mod mode_hang;
 #[path = "fake_session/turns.rs"]
 mod turns;

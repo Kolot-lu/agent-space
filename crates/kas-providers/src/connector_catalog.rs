@@ -230,9 +230,10 @@ mod tests {
 
         async fn request_permission(
             &self,
+            _id: kas_domain::PermissionRequestId,
             _prompt: kas_app::PermissionPrompt,
-        ) -> kas_domain::PermissionRequestId {
-            kas_domain::PermissionRequestId::from_uuid(Uuid::from_u128(1))
+        ) -> kas_app::AppResult<()> {
+            Ok(())
         }
     }
 }

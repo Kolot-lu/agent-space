@@ -155,6 +155,7 @@ impl AgentConnector for FakeConnector {
             record: Mutex::new(FakeSessionRecord::default()),
             fail_next_prompt: Mutex::new(false),
             fail_next_set_permission_mode: Mutex::new(false),
+            delay_next_set_permission_mode: Mutex::new(None),
         });
         let agent_id = spec.agent_id;
         lock(&self.launches).push(spec);

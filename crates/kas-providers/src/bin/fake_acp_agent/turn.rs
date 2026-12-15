@@ -100,12 +100,15 @@ fn build_permission_request(
     session_id: SessionId,
     permission: &PermissionScript,
 ) -> RequestPermissionRequest {
-    let fields = ToolCallUpdateFields::new()
+    let mut fields = ToolCallUpdateFields::new()
         .title(Some(permission.tool_title.clone()))
         .kind(Some(ToolKind::Edit))
         .raw_input(Some(serde_json::json!({
             "description": permission.description,
         })));
+    if let Some(name) = &permission.tool_name {
+        fields = fields.name(Some(name.clone()));
+    }
     let tool_call = ToolCallUpdate::new("fake-tool-1", fields);
     let options = permission
         .options

@@ -22,7 +22,7 @@ pub use ports::{
     FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep,
     LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo,
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
-    NoopLaunchPrep, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectAssets,
+    NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectAssets,
     ProjectIdentityUndoRepo, ProjectRepo, PromptInput, ProviderAuth, ProviderAvailability,
     ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
     SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredModelCatalog,

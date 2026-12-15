@@ -56,7 +56,7 @@ async fn set_permission_mode_non_live_stores_without_session_call() {
 }
 
 #[tokio::test]
-async fn set_permission_mode_session_error_leaves_stored_mode() {
+async fn set_permission_mode_session_error_still_stores_mode() {
     let fx = fixture();
     let (_git, project) = create_project(&fx).await.unwrap();
     let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
@@ -64,14 +64,14 @@ async fn set_permission_mode_session_error_leaves_stored_mode() {
         .session(agent.id())
         .unwrap()
         .fail_next_set_permission_mode();
-    let err = service
+    let updated = service
         .set_permission_mode(agent.id(), PermissionMode::Auto)
         .await
-        .expect_err("session failure");
-    assert!(matches!(err, kas_app::AppError::Provider(_)));
+        .expect("stored mode wins over live session failure");
+    assert_eq!(updated.permission_mode(), PermissionMode::Auto);
     assert_eq!(
         service.get(agent.id()).await.unwrap().permission_mode(),
-        PermissionMode::Manual
+        PermissionMode::Auto
     );
 }
 

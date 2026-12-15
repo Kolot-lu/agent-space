@@ -38,22 +38,28 @@ impl AgentService {
         resolve_permission(&self.deps, &self.sessions, request, option_id, by).await
     }
 
-    /// Changes an agent's permission mode; applies it to the live session first when there is one.
+    /// Changes an agent's permission mode: stores it and re-applies policy to pending requests
+    /// first, then best-effort notifies the live session.
     ///
+    /// Pending cards must resolve as soon as the user picks Full auto, even if the provider is
+    /// still blocked on a permission answer and cannot confirm `session/set_config_option`.
     /// Without a live session the stored mode is used at the next launch (`spawn` / `restart`
     /// already pass [`Agent::permission_mode`] into [`crate::ports::LaunchSpec`]).
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the agent is missing, or provider failures when a live
-    /// session rejects the change (stored mode is left unchanged).
+    /// Returns [`AppError::NotFound`] when the agent is missing, or storage / domain failures
+    /// while saving or answering pending requests. Live-session update failures are logged and
+    /// do not roll back the stored mode.
     pub async fn set_permission_mode(&self, id: AgentId, mode: PermissionMode) -> AppResult<Agent> {
         let mut agent = self.load_agent(id).await?;
-        if let Some(session) = session_from_map(&self.sessions, id) {
-            session.set_permission_mode(mode).await?;
-        }
         agent.set_permission_mode(mode);
         self.save_agent(agent).await?;
         apply_policy_to_pending(&self.deps, &self.sessions, id, mode).await?;
+        if let Some(session) = session_from_map(&self.sessions, id)
+            && let Err(err) = session.set_permission_mode(mode).await
+        {
+            tracing::warn!(%id, error = %err, "live permission mode update failed");
+        }
         // Answering pending requests may have moved the agent out of WaitingPermission.
         self.load_agent(id).await
     }
@@ -117,15 +123,22 @@ fn prompt_from_request(request: &PermissionRequest) -> PermissionPrompt {
         tool_title: request.tool_title().to_owned(),
         description: request.description().to_owned(),
         options: request.options().to_vec(),
+        // Pending rows do not store MCP identity; only live prompts carry it.
+        mcp_server: None,
     }
 }
 
 /// Picks an allow option when the agent's mode auto-answers this prompt; `None` leaves it pending.
+///
+/// Own MCP tools ([`PermissionPrompt::is_own_mcp_tool`]) are always allowed in every mode.
 pub(super) fn policy_auto_option(
     mode: PermissionMode,
     prompt: &PermissionPrompt,
 ) -> Option<String> {
     let allow = first_allow_option(prompt)?;
+    if prompt.is_own_mcp_tool() {
+        return Some(allow);
+    }
     match mode {
         PermissionMode::Manual => None,
         PermissionMode::Auto => Some(allow),
@@ -139,6 +152,8 @@ pub(super) fn policy_auto_option(
     }
 }
 
+/// First allow-once / allow-always option id, if any.
+#[must_use]
 fn first_allow_option(prompt: &PermissionPrompt) -> Option<String> {
     prompt.options.iter().find_map(|option| {
         matches!(

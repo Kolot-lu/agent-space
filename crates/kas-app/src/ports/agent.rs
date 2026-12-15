@@ -107,6 +107,21 @@ pub struct PermissionPrompt {
     pub description: String,
     /// Selectable options offered to the answerer.
     pub options: Vec<PermissionOption>,
+    /// MCP server name when the tool is from an MCP server (for example `"kas"`), parsed from the
+    /// structured tool identity — never from the display title.
+    pub mcp_server: Option<String>,
+}
+
+/// MCP server name under which Kolot Agent Space exposes its own tools to agents.
+pub const OWN_MCP_SERVER: &str = "kas";
+
+impl PermissionPrompt {
+    /// Whether the prompt is for one of Kolot Agent Space's own MCP tools (structured identity
+    /// only, never the display title). Those are always allowed.
+    #[must_use]
+    pub fn is_own_mcp_tool(&self) -> bool {
+        self.mcp_server.as_deref() == Some(OWN_MCP_SERVER)
+    }
 }
 
 /// Whether a known provider can be used yet.
@@ -165,9 +180,19 @@ pub trait EventSink: Send + Sync {
     /// Records an agent timeline event.
     async fn emit(&self, kind: AgentEventKind);
 
-    /// Registers a permission request coming from the agent and returns its id; the provider later
-    /// receives the decision through `AgentSession::answer_permission`.
-    async fn request_permission(&self, prompt: PermissionPrompt) -> PermissionRequestId;
+    /// Registers a permission request the agent raised under `id`.
+    ///
+    /// The provider allocates `id` and starts waiting on it before calling this, so a decision
+    /// made right away (for example by the permission policy) and delivered through
+    /// `AgentSession::answer_permission` always finds its waiter.
+    ///
+    /// # Errors
+    /// Returns an error when the request could not be recorded; the provider then cancels it.
+    async fn request_permission(
+        &self,
+        id: PermissionRequestId,
+        prompt: PermissionPrompt,
+    ) -> AppResult<()>;
 }
 
 /// Starts agent sessions for any registered provider (routing by `spec.model.provider` is the

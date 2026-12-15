@@ -112,6 +112,8 @@ async fn doctor_returns_fake_provider_report() {
     );
 }
 
+#[path = "ws_client/concurrency.rs"]
+mod concurrency;
 #[path = "ws_client/events.rs"]
 mod events;
 #[path = "ws_client/flow.rs"]

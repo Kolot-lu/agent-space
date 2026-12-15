@@ -84,24 +84,22 @@ impl EventSink for AgentEventSink {
                 let _ =
                     apply_command(&self.deps, self.agent_id, AgentCommand::Fail { reason }).await;
             }
-            _ => {}
+            AgentEventKind::UserMessage { .. }
+            | AgentEventKind::Started
+            | AgentEventKind::AssistantText { .. }
+            | AgentEventKind::Thought { .. }
+            | AgentEventKind::ToolCall { .. }
+            | AgentEventKind::ToolResult { .. }
+            | AgentEventKind::Plan { .. }
+            | AgentEventKind::Usage { .. } => {}
         }
     }
 
-    async fn request_permission(&self, prompt: PermissionPrompt) -> PermissionRequestId {
-        match self.request_permission_inner(prompt).await {
-            Ok(id) => id,
-            Err(_) => PermissionRequestId::from_uuid(self.deps.ids.next_uuid()),
-        }
-    }
-}
-
-impl AgentEventSink {
-    async fn request_permission_inner(
+    async fn request_permission(
         &self,
+        id: PermissionRequestId,
         prompt: PermissionPrompt,
-    ) -> AppResult<PermissionRequestId> {
-        let id = PermissionRequestId::from_uuid(self.deps.ids.next_uuid());
+    ) -> AppResult<()> {
         let request = PermissionRequest::new(
             id,
             self.agent_id,
@@ -136,7 +134,7 @@ impl AgentEventSink {
         if let Some(option_id) = policy_auto_option(mode, &prompt) {
             resolve_permission(&self.deps, &self.sessions, id, option_id, Answerer::Policy).await?;
         }
-        Ok(id)
+        Ok(())
     }
 }
 

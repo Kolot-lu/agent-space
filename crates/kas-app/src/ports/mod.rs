@@ -18,7 +18,7 @@ mod system;
 mod workspace;
 
 pub use agent::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption,
+    AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
     PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};

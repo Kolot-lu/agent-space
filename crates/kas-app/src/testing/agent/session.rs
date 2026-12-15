@@ -28,6 +28,7 @@ pub struct FakeSession {
     pub(super) record: Mutex<FakeSessionRecord>,
     pub(super) fail_next_prompt: Mutex<bool>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
+    pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
 }
 
 impl FakeSession {
@@ -49,6 +50,11 @@ impl FakeSession {
         *lock(&self.fail_next_set_permission_mode) = true;
     }
 
+    /// Makes the next [`AgentSession::set_permission_mode`] call sleep for `delay` before returning.
+    pub fn delay_next_set_permission_mode(&self, delay: std::time::Duration) {
+        *lock(&self.delay_next_set_permission_mode) = Some(delay);
+    }
+
     /// Emits an arbitrary timeline event through the session sink.
     pub async fn emit(&self, kind: kas_domain::AgentEventKind) {
         self.sink.emit(kind).await;
@@ -63,12 +69,17 @@ impl FakeSession {
         .await;
     }
 
-    /// Forwards a permission prompt to the session sink and returns the request id.
+    /// Raises a permission prompt through the session sink under a fresh id and returns that id.
+    ///
+    /// # Errors
+    /// Returns the sink's error when it could not record the request.
     pub async fn request_permission(
         &self,
         prompt: PermissionPrompt,
-    ) -> kas_domain::PermissionRequestId {
-        self.sink.request_permission(prompt).await
+    ) -> AppResult<kas_domain::PermissionRequestId> {
+        let id = kas_domain::PermissionRequestId::from_uuid(uuid::Uuid::now_v7());
+        self.sink.request_permission(id, prompt).await?;
+        Ok(id)
     }
 }
 
@@ -112,14 +123,19 @@ impl AgentSession for FakeSession {
     }
 
     async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
-        let mut fail = lock(&self.fail_next_set_permission_mode);
-        if *fail {
-            *fail = false;
-            return Err(AppError::Provider(
-                "fake session rejected permission mode change".to_owned(),
-            ));
+        {
+            let mut fail = lock(&self.fail_next_set_permission_mode);
+            if *fail {
+                *fail = false;
+                return Err(AppError::Provider(
+                    "fake session rejected permission mode change".to_owned(),
+                ));
+            }
         }
-        drop(fail);
+        let delay = lock(&self.delay_next_set_permission_mode).take();
+        if let Some(delay) = delay {
+            tokio::time::sleep(delay).await;
+        }
         lock(&self.record).permission_modes.push(mode);
         Ok(())
     }

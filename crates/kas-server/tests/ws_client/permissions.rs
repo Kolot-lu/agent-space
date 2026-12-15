@@ -31,8 +31,10 @@ async fn list_pending_permissions_then_gone_after_answer() {
             tool_title: "Bash".into(),
             description: "run ls".into(),
             options: allow_options(),
+            mcp_server: None,
         })
-        .await;
+        .await
+        .expect("permission recorded");
 
     send_request(
         &mut ws,

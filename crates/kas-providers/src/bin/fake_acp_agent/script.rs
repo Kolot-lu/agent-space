@@ -42,6 +42,9 @@ pub(crate) struct Script {
     /// When true, `session/new` never responds (discovery timeout tests).
     #[serde(default)]
     pub(crate) hang_on_session_new: bool,
+    /// When true, `session/set_config_option` never responds (mode-switch hang tests).
+    #[serde(default)]
+    pub(crate) hang_on_set_config_option: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -60,6 +63,9 @@ pub(crate) struct PermissionScript {
     pub(crate) tool_title: String,
     pub(crate) description: String,
     pub(crate) options: Vec<OptionScript>,
+    /// Structured tool name (for example `mcp__kas__list_agents`); optional.
+    #[serde(default)]
+    pub(crate) tool_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

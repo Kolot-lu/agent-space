@@ -80,18 +80,7 @@ async fn main() -> Result<()> {
         )
         .on_receive_request(
             async move |request: SetSessionConfigOptionRequest, responder, _cx| {
-                let config_id = request.config_id.0.to_string();
-                let value = request
-                    .value
-                    .as_value_id()
-                    .map_or_default(|id| id.0.to_string());
-                state_config
-                    .config_options
-                    .lock()
-                    .await
-                    .push((config_id.clone(), value.clone()));
-                append_config_log(&config_id, &value);
-                responder.respond(SetSessionConfigOptionResponse::new(Vec::new()))
+                handle_set_config(Arc::clone(&state_config), request, responder).await
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -119,6 +108,35 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+async fn handle_set_config(
+    state: Arc<AgentState>,
+    request: SetSessionConfigOptionRequest,
+    responder: agent_client_protocol::v1::Responder<SetSessionConfigOptionResponse>,
+) -> Result<()> {
+    // Allow the session-start model+mode pair to complete; hang only on later updates.
+    // Forget the responder so the client waits forever without blocking this agent's
+    // receive loop (a `pending().await` here would starve permission answers).
+    if state.script.hang_on_set_config_option {
+        let prior = state.config_options.lock().await.len();
+        if prior >= 2 {
+            std::mem::forget(responder);
+            return Ok(());
+        }
+    }
+    let config_id = request.config_id.0.to_string();
+    let value = request
+        .value
+        .as_value_id()
+        .map_or_default(|id| id.0.to_string());
+    state
+        .config_options
+        .lock()
+        .await
+        .push((config_id.clone(), value.clone()));
+    append_config_log(&config_id, &value);
+    responder.respond(SetSessionConfigOptionResponse::new(Vec::new()))
 }
 
 /// When `FAKE_ACP_CONFIG_LOG` is set, appends one JSON line per `session/set_config_option`.
