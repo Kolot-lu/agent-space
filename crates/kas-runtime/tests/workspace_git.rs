@@ -36,9 +36,16 @@ async fn workspace_add_remove() {
         git_output(worktree.as_path(), &["rev-parse", "--is-inside-work-tree"]).trim(),
         "true"
     );
+    let short: String = project
+        .as_uuid()
+        .as_simple()
+        .to_string()
+        .chars()
+        .take(8)
+        .collect();
     assert_eq!(
         git_output(worktree.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
-        "as/worker"
+        format!("kas/{short}/worker")
     );
 
     workspace
@@ -50,6 +57,34 @@ async fn workspace_add_remove() {
         "worktree still present after remove: {}",
         worktree.display()
     );
+}
+
+#[tokio::test]
+async fn two_projects_get_distinct_worktree_branches() {
+    let repo_dir = tempdir().expect("repo tempdir");
+    init_git_repo(repo_dir.path());
+    let base = tempdir().expect("worktree base");
+    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    let agent = AgentName::new("worker").expect("agent name");
+    let project_a =
+        ProjectId::from_uuid(Uuid::from_u128(0x1111_0000_0000_0000_0000_0000_0000_0001));
+    let project_b =
+        ProjectId::from_uuid(Uuid::from_u128(0x2222_0000_0000_0000_0000_0000_0000_0002));
+
+    let wt_a = workspace
+        .create_worktree(project_a, &agent, repo_dir.path())
+        .await
+        .expect("worktree a");
+    let wt_b = workspace
+        .create_worktree(project_b, &agent, repo_dir.path())
+        .await
+        .expect("worktree b");
+    let branch_a = git_output(wt_a.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let branch_b = git_output(wt_b.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    assert_ne!(branch_a.trim(), branch_b.trim());
+    assert!(branch_a.trim().starts_with("kas/"));
+    assert!(branch_b.trim().starts_with("kas/"));
+    assert!(branch_a.trim().ends_with("/worker"));
 }
 
 #[tokio::test]

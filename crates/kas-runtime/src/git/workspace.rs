@@ -51,9 +51,10 @@ impl Workspace for GitWorkspace {
         agent: &AgentName,
         repo: &Path,
     ) -> AppResult<PathBuf> {
-        create_worktree_inner(self, project, agent, repo)
-            .await
-            .map_err(AppError::from)
+        match create_worktree_inner(self, project, agent, repo).await {
+            Ok(path) => Ok(path),
+            Err(err) => Err(map_create_worktree_error(err)),
+        }
     }
 
     async fn remove_worktree(&self, worktree: &Path) -> AppResult<()> {
@@ -111,7 +112,7 @@ async fn create_worktree_inner(
             .await
             .map_err(|source| RuntimeError::io(format!("create {}", parent.display()), source))?;
     }
-    let branch = format!("as/{}", agent.as_str());
+    let branch = worktree_branch_name(project, agent);
     let path_str = path.to_string_lossy();
 
     // Drop a stale registration / leftover directory so add can succeed.
@@ -122,11 +123,18 @@ async fn create_worktree_inner(
     let _ = git(repo, &["worktree", "prune"]).await;
 
     if branch_exists(repo, &branch).await {
+        if let Some(other) = branch_checkout_path(repo, &branch).await {
+            return Err(RuntimeError::message(format!(
+                "branch `{branch}` is already checked out at {}",
+                other.display()
+            )));
+        }
         git(
             repo,
             &["worktree", "add", path_str.as_ref(), branch.as_str()],
         )
-        .await?;
+        .await
+        .map_err(map_worktree_add_error)?;
     } else {
         git(
             repo,
@@ -139,9 +147,96 @@ async fn create_worktree_inner(
                 "HEAD",
             ],
         )
-        .await?;
+        .await
+        .map_err(map_worktree_add_error)?;
     }
     Ok(path)
+}
+
+/// Stable short id: first 8 hex chars of the project UUID (no hyphens).
+fn project_short_id(project: ProjectId) -> String {
+    project
+        .as_uuid()
+        .as_simple()
+        .to_string()
+        .chars()
+        .take(8)
+        .collect()
+}
+
+/// Worktree branch: `kas/<project-short-id>/<agent-name>`.
+fn worktree_branch_name(project: ProjectId, agent: &AgentName) -> String {
+    format!("kas/{}/{}", project_short_id(project), agent.as_str())
+}
+
+/// Path where `branch` is currently checked out, if any (from `git worktree list --porcelain`).
+async fn branch_checkout_path(repo: &Path, branch: &str) -> Option<PathBuf> {
+    let output = git(repo, &["worktree", "list", "--porcelain"]).await.ok()?;
+    let expected = format!("branch refs/heads/{branch}");
+    let mut current_path: Option<PathBuf> = None;
+    for line in output.lines() {
+        if let Some(path) = line.strip_prefix("worktree ") {
+            current_path = Some(PathBuf::from(path));
+        } else if line == expected {
+            return current_path;
+        } else if line.is_empty() {
+            current_path = None;
+        }
+    }
+    None
+}
+
+fn map_worktree_add_error(err: RuntimeError) -> RuntimeError {
+    let message = err.to_string();
+    if message.contains("already used by worktree") || message.contains("is already checked out") {
+        RuntimeError::message(message)
+    } else {
+        err
+    }
+}
+
+fn map_create_worktree_error(err: RuntimeError) -> AppError {
+    let message = err.to_string();
+    if message.contains("already checked out") || message.contains("already used by worktree") {
+        // Surface a clear validation message instead of raw git stderr.
+        AppError::Validation(message)
+    } else {
+        AppError::from(err)
+    }
+}
+
+#[cfg(test)]
+mod branch_name_tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
+    use super::{project_short_id, worktree_branch_name};
+    use kas_domain::{AgentName, ProjectId};
+    use uuid::Uuid;
+
+    #[test]
+    fn branch_uses_kas_prefix_and_short_project_id() {
+        let project =
+            ProjectId::from_uuid(Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef));
+        let agent = AgentName::new("worker").expect("agent");
+        let short = project_short_id(project);
+        assert_eq!(short.len(), 8);
+        assert_eq!(
+            worktree_branch_name(project, &agent),
+            format!("kas/{short}/worker")
+        );
+        assert!(short.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn different_projects_get_different_branches() {
+        let a = ProjectId::from_uuid(Uuid::from_u128(0x1111_0000_0000_0000_0000_0000_0000_0001));
+        let b = ProjectId::from_uuid(Uuid::from_u128(0x2222_0000_0000_0000_0000_0000_0000_0002));
+        let agent = AgentName::new("worker").expect("agent");
+        assert_ne!(
+            worktree_branch_name(a, &agent),
+            worktree_branch_name(b, &agent)
+        );
+    }
 }
 
 async fn remove_worktree_inner(worktree: &Path) -> Result<(), RuntimeError> {
