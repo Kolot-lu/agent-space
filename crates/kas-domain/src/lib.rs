@@ -6,6 +6,7 @@
 //! redefine them.
 
 mod agent;
+pub mod command;
 mod error;
 mod event;
 mod ids;
@@ -25,11 +26,17 @@ mod usage;
 pub mod test_support;
 
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
+pub use command::{
+    CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
+    QueueReason, WaitMode, classify_command,
+};
 pub use error::DomainError;
 pub use event::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
 };
-pub use ids::{AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId};
+pub use ids::{
+    AgentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId,
+};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;
 pub use model_defaults::ModelDefaults;

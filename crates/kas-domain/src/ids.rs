@@ -78,6 +78,10 @@ define_id!(
     /// Identifies a [`Repo`](crate::Repo).
     RepoId
 );
+define_id!(
+    /// Identifier of one command run.
+    CommandId
+);
 
 #[cfg(test)]
 mod tests {

@@ -1,6 +1,7 @@
 //! Application ports: traits that adapters implement.
 
 mod agent;
+mod commands;
 mod delivery;
 mod doctor;
 mod event_log;
@@ -20,6 +21,9 @@ mod workspace;
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
     PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
+};
+pub use commands::{
+    CommandRunner, ProgressParser, ProgressParsers, RunningProcess, SystemLoad, SystemMonitor,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};

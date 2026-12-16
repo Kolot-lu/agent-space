@@ -14,7 +14,7 @@ pub enum DomainError {
     /// A state machine rejected a command in the current state.
     #[error("{machine} cannot apply `{command}` in state `{from}`")]
     InvalidTransition {
-        /// Machine name (`"agent"` or `"task"`).
+        /// Machine name (`"agent"`, `"task"`, or `"command"`).
         machine: &'static str,
         /// Current state name from `name()`.
         from: &'static str,

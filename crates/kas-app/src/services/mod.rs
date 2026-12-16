@@ -1,6 +1,7 @@
 //! Application services (one per aggregate).
 
 mod agent;
+mod commands;
 mod coordinator;
 mod mailbox;
 mod model_catalog;
@@ -10,6 +11,7 @@ mod settings;
 mod task;
 
 pub use agent::{AgentService, build_agent_graph};
+pub use commands::{CommandLimits, admit};
 pub use coordinator::CoordinatorService;
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};

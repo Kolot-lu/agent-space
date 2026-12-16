@@ -1,6 +1,7 @@
 //! In-memory fakes and generic port suites (feature `testing`).
 
 mod agent;
+mod commands;
 mod delivery;
 mod deps;
 mod event_log;
@@ -19,6 +20,10 @@ mod system;
 mod util;
 
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
+pub use commands::{
+    FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
+    FakeSystemMonitor,
+};
 pub use delivery::RecordingDeliverer;
 pub use deps::{
     mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,

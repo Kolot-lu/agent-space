@@ -18,21 +18,22 @@ pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AccountLabel, AgentConnector, AgentRepo, AgentSession, Artifact, ArtifactFetcher, AuthMethod,
-    BinarySource, CancelFlag, Clock, DetectedRepo, DoctorReport, EventLog, EventSink, FolderScan,
-    FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep,
-    LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer, MessageRepo,
-    ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
-    NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt, PermissionRepo, ProcessEnv, ProjectAssets,
-    ProjectIdentityUndoRepo, ProjectRepo, PromptInput, ProviderAuth, ProviderAvailability,
-    ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
-    SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredModelCatalog,
-    StoredSettings, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace,
+    BinarySource, CancelFlag, Clock, CommandRunner, DetectedRepo, DoctorReport, EventLog,
+    EventSink, FolderScan, FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress,
+    InstallStep, LaunchPrep, LaunchSpec, McpAccess, McpEndpoint, McpToolset, MessageDeliverer,
+    MessageRepo, ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
+    NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt, PermissionRepo, ProcessEnv, ProgressParser,
+    ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, PromptInput,
+    ProviderAuth, ProviderAvailability, ProviderHealth, ProviderInfo, ProviderSetup,
+    ProviderSetupState, ProviderSetupStatus, RunningProcess, SecretStore, SettingsRepo,
+    SetupProblem, SignInProgress, SignInStart, StoredModelCatalog, StoredSettings, SystemLoad,
+    SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace,
     WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    AgentService, CoordinatorService, DeliveryPolicy, EditOrigin, MailboxService,
+    AgentService, CommandLimits, CoordinatorService, DeliveryPolicy, EditOrigin, MailboxService,
     ModelCatalogService, ModelCatalogView, NewProject, ProjectService, ProviderAuthPorts,
-    ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService, build_agent_graph,
-    resolve_model,
+    ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService, admit,
+    build_agent_graph, resolve_model,
 };
