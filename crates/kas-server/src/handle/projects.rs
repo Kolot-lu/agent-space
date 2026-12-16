@@ -182,7 +182,7 @@ impl Handler {
 
     pub(super) async fn undo_project_identity(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
-            map_project(self.projects.undo_identity(id).await)
+            map_project(self.projects.undo_identity(id, EditOrigin::User).await)
         })
         .await
     }
