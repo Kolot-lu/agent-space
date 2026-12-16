@@ -2,6 +2,7 @@
 
 mod agent;
 mod base64;
+mod command;
 mod doctor;
 mod error;
 mod event;

@@ -62,6 +62,10 @@ wire_id!(
     /// Opaque permission-request id string on the wire.
     PermissionRequestId
 );
+wire_id!(
+    /// Opaque command-run id string on the wire.
+    CommandId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

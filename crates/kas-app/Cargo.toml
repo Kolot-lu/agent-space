@@ -14,7 +14,7 @@ kas-domain = { path = "../kas-domain", version = "0.0.0" }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
-tokio = { workspace = true, features = ["fs", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
 
@@ -37,6 +37,11 @@ required-features = ["testing"]
 [[test]]
 name = "commands"
 path = "tests/commands.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "commands_service"
+path = "tests/commands_service/main.rs"
 required-features = ["testing"]
 
 [[test]]

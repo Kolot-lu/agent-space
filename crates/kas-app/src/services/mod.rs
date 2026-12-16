@@ -11,7 +11,10 @@ mod settings;
 mod task;
 
 pub use agent::{AgentService, build_agent_graph};
-pub use commands::{CommandLimits, admit};
+pub use commands::{
+    CommandDeps, CommandFilter, CommandLimits, CommandService, RunCommandRequest, admit,
+    result_prompt,
+};
 pub use coordinator::CoordinatorService;
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};

@@ -1,9 +1,9 @@
 //! In-process application event bus.
 
-use crate::ports::{InstallProgress, ProviderSetupStatus};
+use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, Message, PermissionRequest, Project, ProjectId, ProviderId, Task,
-    TaskId,
+    Agent, AgentEvent, AgentId, CommandRun, Message, PermissionRequest, Project, ProjectId,
+    ProviderId, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -83,6 +83,20 @@ pub enum AppEvent {
     ModelSettingsChanged {
         /// Project whose settings changed, or `None` for global defaults.
         project: Option<ProjectId>,
+    },
+    /// A command run was created or its status/progress changed.
+    CommandSaved {
+        /// Command run snapshot after the change.
+        run: CommandRun,
+    },
+    /// System load sample while commands are queued/running (and once after empty).
+    SystemLoadSampled {
+        /// Latest load sample.
+        load: SystemLoad,
+        /// Currently running heavy commands.
+        running_heavy: u32,
+        /// Active admission limits.
+        limits: CommandLimits,
     },
 }
 

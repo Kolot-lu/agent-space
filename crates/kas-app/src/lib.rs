@@ -32,8 +32,9 @@ pub use ports::{
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    AgentService, CommandLimits, CoordinatorService, DeliveryPolicy, EditOrigin, MailboxService,
-    ModelCatalogService, ModelCatalogView, NewProject, ProjectService, ProviderAuthPorts,
-    ProviderInstallPorts, ProviderSetupService, SettingsService, TaskService, admit,
-    build_agent_graph, resolve_model,
+    AgentService, CommandDeps, CommandFilter, CommandLimits, CommandService, CoordinatorService,
+    DeliveryPolicy, EditOrigin, MailboxService, ModelCatalogService, ModelCatalogView, NewProject,
+    ProjectService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
+    RunCommandRequest, SettingsService, TaskService, admit, build_agent_graph, resolve_model,
+    result_prompt,
 };

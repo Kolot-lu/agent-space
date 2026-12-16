@@ -1,0 +1,191 @@
+//! [`CommandService`]: heavy queue, output, progress, kill and notify.
+
+use super::cwd::{load_agent_opt, resolve_cwd};
+use super::queue::{next_admitted, publish_load, requeue_waiting};
+use super::run_task::{deliver_kill_notify, deliver_result_notify, start_process};
+use super::state::{LiveProcess, State};
+use super::types::{CommandDeps, RunCommandRequest};
+use crate::ports::CommandLimits;
+use crate::{AppError, AppEvent, AppResult};
+use kas_domain::{CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, classify_command};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::time::Duration;
+
+/// Per-device command queue: admit heavy runs, stream output, kill and notify.
+pub struct CommandService {
+    pub(super) deps: CommandDeps,
+    state: Mutex<State>,
+    self_weak: Weak<Self>,
+}
+
+impl CommandService {
+    /// Creates a shared service with the given ports and admission limits.
+    #[must_use]
+    pub fn new(deps: CommandDeps, limits: CommandLimits) -> Arc<Self> {
+        Arc::new_cyclic(|weak| Self {
+            deps,
+            state: Mutex::new(State::new(limits)),
+            self_weak: weak.clone(),
+        })
+    }
+
+    /// Spawns a background ticker that calls [`Self::tick`] every `period`.
+    pub fn spawn_ticker(self: &Arc<Self>, period: Duration) {
+        let service = Arc::clone(self);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(period);
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                interval.tick().await;
+                service.tick().await;
+            }
+        });
+    }
+
+    /// One load-sample / RSS / admission pass (also driven by the ticker).
+    pub async fn tick(&self) {
+        let load = self.deps.monitor.sample();
+        let now = self.deps.clock.now();
+        let processes = {
+            let state = self.lock_state();
+            state
+                .processes
+                .iter()
+                .map(|(id, process)| (*id, Arc::clone(process)))
+                .collect::<Vec<_>>()
+        };
+        let rss_updates = sample_rss_outside_lock(&processes);
+        {
+            let mut state = self.lock_state();
+            for (id, bytes) in rss_updates {
+                let Some(run) = state.runs.get_mut(&id) else {
+                    continue;
+                };
+                if !matches!(run.status(), CommandStatus::Running { .. }) {
+                    continue;
+                }
+                run.record_rss(bytes);
+                let snapshot = run.clone();
+                self.deps
+                    .bus
+                    .publish(AppEvent::CommandSaved { run: snapshot });
+            }
+            let busy = state.is_busy();
+            if busy || state.was_busy {
+                publish_load(
+                    self.deps.bus.as_ref(),
+                    load.clone(),
+                    state.running_heavy(),
+                    state.limits.clone(),
+                );
+            }
+            state.was_busy = busy;
+            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+        }
+        self.drain_queue().await;
+    }
+
+    /// Enqueues or starts a command; returns the run in `Queued` or `Running`.
+    ///
+    /// # Errors
+    /// Validation (cwd/argv), missing project/agent, or storage failures.
+    pub async fn run(&self, req: RunCommandRequest) -> AppResult<CommandRun> {
+        let project = self
+            .deps
+            .projects
+            .get(req.project)
+            .await?
+            .ok_or(AppError::NotFound {
+                entity: "project",
+                id: req.project.to_string(),
+            })?;
+        let agent = load_agent_opt(self.deps.agents.as_ref(), req.agent).await?;
+        let cwd = resolve_cwd(&project, agent.as_ref(), req.cwd)?;
+        let class = req.class.unwrap_or_else(|| classify_command(&req.argv));
+        let now = self.deps.clock.now();
+        let id = CommandId::from_uuid(self.deps.ids.next_uuid());
+        let run = CommandRun::new(
+            id,
+            req.project,
+            req.agent,
+            CommandOrigin::RunCommand,
+            req.argv,
+            cwd,
+            class,
+            req.wait,
+            now,
+        )?;
+        let created = {
+            let mut state = self.lock_state();
+            state.envs.insert(id, req.env);
+            state.runs.insert(id, run.clone());
+            state.outputs.insert(id, std::collections::VecDeque::new());
+            if class.is_heavy() {
+                state.queue.push_back(id);
+            }
+            run
+        };
+        self.deps.bus.publish(AppEvent::CommandSaved {
+            run: created.clone(),
+        });
+        if class.is_heavy() {
+            let load = self.deps.monitor.sample();
+            let now = self.deps.clock.now();
+            {
+                let mut state = self.lock_state();
+                requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            }
+            self.drain_queue().await;
+        } else if let Some(arc) = self.upgrade() {
+            start_process(arc, id).await;
+        }
+        self.get(id)
+    }
+
+    pub(super) async fn on_run_finished(&self, run: CommandRun, kill: Option<(Killer, String)>) {
+        if let Some((by, reason)) = kill {
+            deliver_kill_notify(self, &run, &by, &reason).await;
+        }
+        deliver_result_notify(self, &run).await;
+        self.drain_queue().await;
+    }
+
+    pub(super) async fn drain_queue(&self) {
+        loop {
+            let load = self.deps.monitor.sample();
+            let now = self.deps.clock.now();
+            let next = {
+                let mut state = self.lock_state();
+                requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+                next_admitted(&mut state, &load)
+            };
+            let Some(id) = next else {
+                break;
+            };
+            let Some(arc) = self.upgrade() else {
+                break;
+            };
+            start_process(arc, id).await;
+        }
+    }
+
+    pub(super) fn lock_state(&self) -> MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(super) fn upgrade(&self) -> Option<Arc<Self>> {
+        self.self_weak.upgrade()
+    }
+}
+
+fn sample_rss_outside_lock(processes: &[(CommandId, LiveProcess)]) -> Vec<(CommandId, u64)> {
+    let mut updates = Vec::new();
+    for (id, process) in processes {
+        if let Some(bytes) = process.tree_rss_bytes() {
+            updates.push((*id, bytes));
+        }
+    }
+    updates
+}

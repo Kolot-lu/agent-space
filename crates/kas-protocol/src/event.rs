@@ -1,8 +1,8 @@
 //! Server-pushed events on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, InstallProgress, Message, PermissionRequest, Project, ProviderSetupStatus,
-    Task,
+    Agent, AgentEvent, CommandLimits, CommandRun, InstallProgress, Message, PermissionRequest,
+    Project, ProviderSetupStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -88,5 +88,19 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         project: Option<ProjectId>,
+    },
+    /// A command run was created or its status/progress changed.
+    CommandSaved {
+        /// Command run snapshot after the change.
+        run: CommandRun,
+    },
+    /// System load sample while commands are queued/running.
+    SystemLoad {
+        /// Latest load sample.
+        load: SystemLoad,
+        /// Currently running heavy commands.
+        running_heavy: u32,
+        /// Active admission limits.
+        limits: CommandLimits,
     },
 }

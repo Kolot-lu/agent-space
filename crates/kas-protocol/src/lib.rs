@@ -17,22 +17,23 @@ mod serde_opt;
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{
     AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, AgentWorkspace,
-    Answerer, AuthMethod, BinarySource, DetectedRepo, DoctorReport, FolderScan, IconColor,
-    InstallProgress, InstallStep, IsolationMode, Message, MessageKind, ModelChoice, ModelDefaults,
-    ModelOption, ModelSettings, PermissionMode, PermissionOption, PermissionOptionKind,
-    PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectIcon,
-    ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck,
-    ProviderInfo, ProviderSetupState, ProviderSetupStatus, Recipient, ResumeStatus, RoleModel,
-    Sender, SetupProblem, SignInProgress, StopReason, Task, TaskSpec, TaskStatus, TokenUsage,
-    ToolCallStatus, ToolCheck, ToolKind,
+    Answerer, AuthMethod, BinarySource, CommandClass, CommandLimits, CommandOrigin,
+    CommandProgress, CommandRun, CommandStatus, DetectedRepo, DoctorReport, FolderScan, IconColor,
+    InstallProgress, InstallStep, IsolationMode, Killer, Message, MessageKind, ModelChoice,
+    ModelDefaults, ModelOption, ModelSettings, PermissionMode, PermissionOption,
+    PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
+    ProjectIcon, ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary,
+    ProviderCheck, ProviderInfo, ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient,
+    ResumeStatus, RoleModel, Sender, SetupProblem, SignInProgress, StopReason, SystemLoad, Task,
+    TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, RequestId, TaskId,
-    UnixMillis,
+    AgentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, RequestId,
+    TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 

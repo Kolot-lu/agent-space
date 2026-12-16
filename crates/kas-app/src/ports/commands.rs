@@ -5,6 +5,27 @@ use kas_domain::CommandProgress;
 use std::path::Path;
 use time::OffsetDateTime;
 
+/// Per-device admission settings (Settings › Commands later).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandLimits {
+    /// Max concurrent heavy commands (default 2).
+    pub heavy_cap: u32,
+    /// Start heavy only if available RAM percent is at least this (default 15).
+    pub min_ram_available_percent: u8,
+    /// Start heavy only if CPU percent is at most this (default 90).
+    pub max_cpu_percent: u8,
+}
+
+impl Default for CommandLimits {
+    fn default() -> Self {
+        Self {
+            heavy_cap: 2,
+            min_ram_available_percent: 15,
+            max_cpu_percent: 90,
+        }
+    }
+}
+
 /// Machine load sample. Percentages are 0–100.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemLoad {

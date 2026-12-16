@@ -1,6 +1,7 @@
 //! Re-exports of wire DTOs mirrored from the domain shape.
 
 mod agent;
+mod command;
 mod doctor;
 mod message;
 mod permission;
@@ -12,6 +13,10 @@ mod timeline;
 
 pub use agent::{
     Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
+};
+pub use command::{
+    CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,
+    QueueReason, SystemLoad, WaitMode,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use message::{Message, MessageKind, Recipient, Sender};

@@ -1,0 +1,207 @@
+//! Shared fixture and helpers for [`CommandService`] tests.
+
+use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::testing::{
+    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSystemMonitor, FixedClock,
+    RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen,
+    memory_deps, sample_model, write_bare_git_dir,
+};
+use kas_app::{
+    CommandDeps, CommandLimits, CommandService, NewProject, ProjectService, RunCommandRequest,
+};
+use kas_domain::{
+    Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentWorkspace, CommandClass, CommandId,
+    CommandRun, CommandStatus, PermissionMode, ProjectIcon, ProjectName, RoleName, WaitMode,
+};
+use std::sync::Arc;
+use std::time::Duration;
+use time::OffsetDateTime;
+
+pub(crate) struct Fixture {
+    pub(crate) service: Arc<CommandService>,
+    pub(crate) runner: Arc<FakeCommandRunner>,
+    pub(crate) monitor: Arc<FakeSystemMonitor>,
+    pub(crate) deliverer: Arc<RecordingDeliverer>,
+    pub(crate) bus: Arc<RecordingEventBus>,
+    pub(crate) clock: Arc<FixedClock>,
+    pub(crate) deps: kas_app::Deps,
+    pub(crate) root: tempfile::TempDir,
+    pub(crate) project_id: kas_domain::ProjectId,
+}
+
+pub(crate) fn healthy_load() -> SystemLoad {
+    SystemLoad {
+        ram_used_percent: 40,
+        ram_total_bytes: 16 << 30,
+        ram_available_bytes: 10 << 30,
+        swap_used_percent: 0,
+        cpu_percent: 20,
+        sampled_at: OffsetDateTime::UNIX_EPOCH,
+    }
+}
+
+pub(crate) fn low_ram_load() -> SystemLoad {
+    SystemLoad {
+        ram_used_percent: 90,
+        ram_total_bytes: 16 << 30,
+        ram_available_bytes: 1 << 30,
+        swap_used_percent: 0,
+        cpu_percent: 20,
+        sampled_at: OffsetDateTime::UNIX_EPOCH,
+    }
+}
+
+pub(crate) async fn fixture() -> Fixture {
+    fixture_with_limits(CommandLimits::default()).await
+}
+
+pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
+    let root = tempfile::tempdir().unwrap();
+    write_bare_git_dir(root.path(), "main");
+    let bus = Arc::new(RecordingEventBus::new());
+    let clock = Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH));
+    let ids = Arc::new(SequentialIdGen::new());
+    let mut deps = memory_deps(
+        Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
+        Arc::new(RejectingConnector),
+        Arc::new(RejectingWorkspace),
+    );
+    deps.clock = Arc::clone(&clock) as Arc<dyn kas_app::Clock>;
+    deps.ids = Arc::clone(&ids) as Arc<dyn kas_app::IdGen>;
+    let projects = ProjectService::new(deps.clone());
+    let project = projects
+        .create(NewProject {
+            name: ProjectName::new("demo").unwrap(),
+            root: root.path().to_path_buf(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+        })
+        .await
+        .unwrap();
+    let runner = Arc::new(FakeCommandRunner::new());
+    let monitor = Arc::new(FakeSystemMonitor::new());
+    monitor.set_load(healthy_load());
+    let deliverer = Arc::new(RecordingDeliverer::new());
+    let cmd_deps = CommandDeps {
+        runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
+        monitor: Arc::clone(&monitor) as Arc<dyn SystemMonitor>,
+        parsers: Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>,
+        clock: Arc::clone(&clock) as Arc<dyn kas_app::Clock>,
+        ids: Arc::clone(&ids) as Arc<dyn kas_app::IdGen>,
+        bus: Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
+        deliverer: Arc::clone(&deliverer) as Arc<dyn kas_app::MessageDeliverer>,
+        agents: Arc::clone(&deps.agents),
+        projects: Arc::clone(&deps.projects),
+    };
+    let service = CommandService::new(cmd_deps, limits);
+    Fixture {
+        service,
+        runner,
+        monitor,
+        deliverer,
+        bus,
+        clock,
+        deps,
+        root,
+        project_id: project.id(),
+    }
+}
+
+pub(crate) async fn seed_idle_agent(fx: &Fixture, name: &str) -> Agent {
+    let id = AgentId::from_uuid(fx.deps.ids.next_uuid());
+    let mut agent = Agent::new(
+        id,
+        fx.project_id,
+        AgentName::new(name).unwrap(),
+        RoleName::new("core").unwrap(),
+        AgentKind::Worker,
+        sample_model(),
+        PermissionMode::Manual,
+    );
+    agent.apply(AgentCommand::Start).unwrap();
+    agent.apply(AgentCommand::SessionReady).unwrap();
+    agent.set_workspace(AgentWorkspace::InPlace {
+        cwd: fx.root.path().to_path_buf(),
+    });
+    fx.deps.agents.save(&agent).await.unwrap();
+    agent
+}
+
+pub(crate) fn long_script(pid: u32) -> FakeProcessScript {
+    FakeProcessScript {
+        lines: Vec::new(),
+        exit_code: 0,
+        delay: Some(Duration::from_secs(60)),
+        rss_bytes: Some(1024),
+        pid: Some(pid),
+    }
+}
+
+pub(crate) fn quick_script(lines: Vec<&str>, code: i32) -> FakeProcessScript {
+    FakeProcessScript {
+        lines: lines.into_iter().map(str::to_owned).collect(),
+        exit_code: code,
+        delay: None,
+        rss_bytes: Some(512),
+        pid: Some(1),
+    }
+}
+
+pub(crate) fn heavy_req(fx: &Fixture, agent: Option<AgentId>, wait: WaitMode) -> RunCommandRequest {
+    RunCommandRequest {
+        project: fx.project_id,
+        agent,
+        argv: vec!["cargo".into(), "test".into()],
+        cwd: None,
+        class: Some(CommandClass::Test),
+        wait,
+        env: Vec::new(),
+    }
+}
+
+pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
+    RunCommandRequest {
+        project: fx.project_id,
+        agent: None,
+        argv,
+        cwd: None,
+        class: Some(CommandClass::Other),
+        wait: WaitMode::Detached,
+        env: Vec::new(),
+    }
+}
+
+pub(crate) async fn run_heavy(fx: &Fixture, agent: Option<AgentId>, wait: WaitMode) -> CommandRun {
+    fx.service.run(heavy_req(fx, agent, wait)).await.unwrap()
+}
+
+pub(crate) async fn await_status(
+    service: &CommandService,
+    id: CommandId,
+    pred: impl Fn(&CommandStatus) -> bool,
+) -> CommandRun {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        let run = service.get(id).unwrap();
+        if pred(run.status()) {
+            return run;
+        }
+        assert!(
+            tokio::time::Instant::now() <= deadline,
+            "timed out waiting for status, last={:?}",
+            run.status()
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+pub(crate) async fn await_deliveries(fx: &Fixture, count: usize) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    loop {
+        if fx.deliverer.recorded().len() >= count {
+            return;
+        }
+        assert!(tokio::time::Instant::now() <= deadline);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}

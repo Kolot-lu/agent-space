@@ -2,12 +2,15 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { CommandLimits } from "./CommandLimits";
+import type { CommandRun } from "./CommandRun";
 import type { InstallProgress } from "./InstallProgress";
 import type { Message } from "./Message";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { SystemLoad } from "./SystemLoad";
 import type { Task } from "./Task";
 import type { TaskId } from "./TaskId";
 
@@ -74,4 +77,20 @@ provider: string, } | { "type": "model_settings_changed",
 /**
  * Project whose settings changed, or omitted for global defaults.
  */
-project?: ProjectId, };
+project?: ProjectId, } | { "type": "command_saved", 
+/**
+ * Command run snapshot after the change.
+ */
+run: CommandRun, } | { "type": "system_load", 
+/**
+ * Latest load sample.
+ */
+load: SystemLoad, 
+/**
+ * Currently running heavy commands.
+ */
+running_heavy: number, 
+/**
+ * Active admission limits.
+ */
+limits: CommandLimits, };

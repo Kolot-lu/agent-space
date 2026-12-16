@@ -1,0 +1,204 @@
+//! Query, kill, cancel and limits methods for [`super::CommandService`].
+
+use super::CommandService;
+use super::queue::requeue_waiting;
+use super::types::CommandFilter;
+use crate::ports::{CommandLimits, SystemLoad};
+use crate::{AppError, AppEvent, AppResult};
+use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, Killer};
+
+impl CommandService {
+    /// Returns a snapshot of one run.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when the id is unknown.
+    pub fn get(&self, id: CommandId) -> AppResult<CommandRun> {
+        self.lock_state().get_run(id).cloned()
+    }
+
+    /// Lists active (and optionally finished) runs matching `filter`.
+    pub fn list(&self, filter: CommandFilter) -> Vec<CommandRun> {
+        let state = self.lock_state();
+        let mut out: Vec<CommandRun> = state
+            .runs
+            .values()
+            .filter(|run| {
+                if let Some(project) = filter.project
+                    && run.project() != project
+                {
+                    return false;
+                }
+                if let Some(agent) = filter.agent
+                    && run.agent() != Some(agent)
+                {
+                    return false;
+                }
+                if run.status().is_finished() {
+                    return filter.include_finished && state.finished.contains(&run.id());
+                }
+                true
+            })
+            .cloned()
+            .collect();
+        out.sort_by_key(CommandRun::queued_at);
+        out
+    }
+
+    /// Last `tail` output lines (ring buffer, max 2000 kept).
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when the id is unknown.
+    pub fn output(&self, id: CommandId, tail: usize) -> AppResult<Vec<String>> {
+        let state = self.lock_state();
+        let _ = state.get_run(id)?;
+        Ok(state.output_tail(id, tail))
+    }
+
+    /// Kills a running command tree. Finished runs are returned unchanged.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] or kill failures from the process port.
+    pub async fn kill(&self, id: CommandId, by: Killer, reason: String) -> AppResult<CommandRun> {
+        let process = {
+            let state = self.lock_state();
+            let run = state.get_run(id)?;
+            if run.status().is_finished() {
+                return Ok(run.clone());
+            }
+            if !matches!(run.status(), CommandStatus::Running { .. }) {
+                return Err(AppError::Validation(
+                    "only a running command can be killed; cancel it while queued".to_owned(),
+                ));
+            }
+            state.processes.get(&id).cloned()
+        };
+        if let Some(process) = process {
+            process.kill_tree().await?;
+        }
+        let now = self.deps.clock.now();
+        let run = {
+            let mut state = self.lock_state();
+            state.processes.remove(&id);
+            let snapshot = state.finish(
+                id,
+                CommandStep::Kill {
+                    by: by.clone(),
+                    reason: reason.clone(),
+                },
+                now,
+            )?;
+            match snapshot {
+                Some(snapshot) => snapshot,
+                None => return state.get_run(id).cloned(),
+            }
+        };
+        self.deps
+            .bus
+            .publish(AppEvent::CommandSaved { run: run.clone() });
+        self.on_run_finished(run.clone(), Some((by, reason))).await;
+        Ok(run)
+    }
+
+    /// Cancels a queued command.
+    ///
+    /// # Errors
+    /// Validation when not queued, or [`AppError::NotFound`].
+    pub fn cancel(&self, id: CommandId, by: Killer) -> AppResult<CommandRun> {
+        let now = self.deps.clock.now();
+        let run = {
+            let mut state = self.lock_state();
+            {
+                let run = state.get_run(id)?;
+                if !matches!(run.status(), CommandStatus::Queued { .. }) {
+                    return Err(AppError::Validation(
+                        "only a queued command can be cancelled".to_owned(),
+                    ));
+                }
+            }
+            state.queue.retain(|queued| *queued != id);
+            state.envs.remove(&id);
+            let snapshot =
+                state
+                    .finish(id, CommandStep::Cancel { by }, now)?
+                    .ok_or(AppError::NotFound {
+                        entity: "command",
+                        id: id.to_string(),
+                    })?;
+            let load = self.deps.monitor.sample();
+            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            snapshot
+        };
+        self.deps
+            .bus
+            .publish(AppEvent::CommandSaved { run: run.clone() });
+        if let Some(service) = self.upgrade() {
+            let finished = run.clone();
+            tokio::spawn(async move {
+                service.on_run_finished(finished, None).await;
+            });
+        }
+        Ok(run)
+    }
+
+    /// Moves a queued command to the front of the heavy queue.
+    ///
+    /// # Errors
+    /// Validation when not queued, or [`AppError::NotFound`].
+    pub fn move_to_front(&self, id: CommandId) -> AppResult<()> {
+        let now = self.deps.clock.now();
+        let mut state = self.lock_state();
+        let run = state.get_run(id)?;
+        if !matches!(run.status(), CommandStatus::Queued { .. }) {
+            return Err(AppError::Validation(
+                "only a queued command can be moved to the front".to_owned(),
+            ));
+        }
+        state.queue.retain(|queued| *queued != id);
+        state.queue.push_front(id);
+        let load = self.deps.monitor.sample();
+        requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+        Ok(())
+    }
+
+    /// Current load sample, running heavy count and limits.
+    #[must_use]
+    pub fn load(&self) -> (SystemLoad, u32, CommandLimits) {
+        let load = self.deps.monitor.sample();
+        let state = self.lock_state();
+        (load, state.running_heavy(), state.limits.clone())
+    }
+
+    /// Replaces admission limits and re-runs admission.
+    pub fn set_limits(&self, limits: CommandLimits) {
+        let now = self.deps.clock.now();
+        let load = self.deps.monitor.sample();
+        {
+            let mut state = self.lock_state();
+            state.limits = limits;
+            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+        }
+        if let Some(service) = self.upgrade() {
+            tokio::spawn(async move {
+                service.drain_queue().await;
+            });
+        }
+    }
+
+    /// Kills every running process tree (daemon shutdown).
+    pub async fn shutdown(&self) {
+        let running: Vec<CommandId> = {
+            let state = self.lock_state();
+            state
+                .runs
+                .iter()
+                .filter(|(_, run)| matches!(run.status(), CommandStatus::Running { .. }))
+                .map(|(id, _)| *id)
+                .collect()
+        };
+        for id in running {
+            let _ = self
+                .kill(id, Killer::Guard, "daemon shutting down".to_owned())
+                .await;
+        }
+    }
+}

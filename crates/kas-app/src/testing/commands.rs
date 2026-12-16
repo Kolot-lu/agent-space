@@ -8,6 +8,7 @@ use crate::{AppError, AppResult};
 use kas_domain::CommandProgress;
 use std::collections::VecDeque;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -175,6 +176,10 @@ impl RunningProcess for FakeProcess {
 pub struct FakeCommandRunner {
     scripts: Mutex<VecDeque<FakeProcessScript>>,
     spawned: Mutex<Vec<Arc<FakeProcess>>>,
+    /// When set, each spawn waits for a notification before continuing.
+    spawn_gate: Mutex<Option<Arc<Notify>>>,
+    /// How many times [`CommandRunner::spawn`] was entered (including gated waits).
+    spawn_entries: AtomicUsize,
 }
 
 impl FakeCommandRunner {
@@ -194,6 +199,22 @@ impl FakeCommandRunner {
     pub fn spawned(&self) -> Vec<Arc<FakeProcess>> {
         lock(&self.spawned).clone()
     }
+
+    /// Holds every spawn until `gate` is notified (for admission race tests).
+    pub fn set_spawn_gate(&self, gate: Arc<Notify>) {
+        *lock(&self.spawn_gate) = Some(gate);
+    }
+
+    /// Clears a previously set spawn gate.
+    pub fn clear_spawn_gate(&self) {
+        *lock(&self.spawn_gate) = None;
+    }
+
+    /// Number of times spawn was entered (increments before waiting on a gate).
+    #[must_use]
+    pub fn spawn_entries(&self) -> usize {
+        self.spawn_entries.load(Ordering::SeqCst)
+    }
 }
 
 #[async_trait::async_trait]
@@ -204,6 +225,11 @@ impl CommandRunner for FakeCommandRunner {
         _cwd: &Path,
         _env: &[(String, String)],
     ) -> AppResult<Box<dyn RunningProcess>> {
+        self.spawn_entries.fetch_add(1, Ordering::SeqCst);
+        let gate = lock(&self.spawn_gate).clone();
+        if let Some(gate) = gate {
+            gate.notified().await;
+        }
         let script = lock(&self.scripts).pop_front().ok_or_else(|| {
             AppError::Runtime("fake command runner has no script queued".to_owned())
         })?;

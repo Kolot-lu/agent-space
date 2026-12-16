@@ -1,5 +1,17 @@
-//! Command queue service (admission first; full service follows).
+//! Command queue service: admission, output, progress, kill and notify.
 
 mod admission;
+mod cwd;
+mod notify;
+mod ops;
+mod queue;
+mod run_task;
+mod service;
+mod state;
+mod types;
 
-pub use admission::{CommandLimits, admit};
+pub use crate::ports::CommandLimits;
+pub use admission::admit;
+pub use notify::result_prompt;
+pub use service::CommandService;
+pub use types::{CommandDeps, CommandFilter, RunCommandRequest};

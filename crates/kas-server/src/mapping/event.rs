@@ -8,6 +8,7 @@ use kas_protocol::{
 };
 
 use super::agent::{agent, token_usage};
+use super::command::{command_limits, command_run, system_load};
 use super::message::message;
 use super::permission::permission_request;
 use super::project::project;
@@ -60,6 +61,18 @@ pub(crate) fn event(event: AppEvent) -> Event {
         },
         AppEvent::ModelSettingsChanged { project } => Event::ModelSettingsChanged {
             project: project.map(|id| wire::ProjectId::new(id.to_string())),
+        },
+        AppEvent::CommandSaved { run } => Event::CommandSaved {
+            run: command_run(&run),
+        },
+        AppEvent::SystemLoadSampled {
+            load,
+            running_heavy,
+            limits,
+        } => Event::SystemLoad {
+            load: system_load(&load),
+            running_heavy,
+            limits: command_limits(&limits),
         },
     }
 }

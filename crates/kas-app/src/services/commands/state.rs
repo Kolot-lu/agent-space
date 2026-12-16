@@ -1,0 +1,144 @@
+//! In-memory command queue state (never held across `.await`).
+
+use crate::ports::CommandLimits;
+use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, DomainError};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+use std::time::Instant;
+use time::OffsetDateTime;
+
+/// Max lines kept per run in the output ring buffer.
+pub(super) const OUTPUT_RING: usize = 2_000;
+/// Finished runs retained for phase-1 listing.
+pub(super) const FINISHED_KEEP: usize = 20;
+
+/// Shared handle to a live process (kill + line reader).
+pub(super) type LiveProcess = Arc<dyn crate::ports::RunningProcess>;
+
+/// Mutable service state guarded by one mutex.
+pub(super) struct State {
+    pub(super) limits: CommandLimits,
+    /// Heavy commands waiting to start (FIFO).
+    pub(super) queue: VecDeque<CommandId>,
+    /// Heavy ids popped for start but not yet `Running` (counts toward the cap).
+    pub(super) starting: HashSet<CommandId>,
+    pub(super) runs: HashMap<CommandId, CommandRun>,
+    pub(super) outputs: HashMap<CommandId, VecDeque<String>>,
+    pub(super) processes: HashMap<CommandId, LiveProcess>,
+    /// Env captured at `run` time (consumed when the process starts).
+    pub(super) envs: HashMap<CommandId, Vec<(String, String)>>,
+    /// Finished ids in completion order (capped).
+    pub(super) finished: VecDeque<CommandId>,
+    pub(super) result_notified: HashSet<CommandId>,
+    pub(super) kill_notified: HashSet<CommandId>,
+    /// Last progress publish time per running id (throttle ≤ 1/s).
+    pub(super) last_progress_at: HashMap<CommandId, Instant>,
+    /// True after a tick while busy; used to emit one load sample after empty.
+    pub(super) was_busy: bool,
+}
+
+impl State {
+    pub(super) fn new(limits: CommandLimits) -> Self {
+        Self {
+            limits,
+            queue: VecDeque::new(),
+            starting: HashSet::new(),
+            runs: HashMap::new(),
+            outputs: HashMap::new(),
+            processes: HashMap::new(),
+            envs: HashMap::new(),
+            finished: VecDeque::new(),
+            result_notified: HashSet::new(),
+            kill_notified: HashSet::new(),
+            last_progress_at: HashMap::new(),
+            was_busy: false,
+        }
+    }
+
+    /// Running heavy processes plus heavy ids still between admit-pop and `Start`.
+    pub(super) fn running_heavy(&self) -> u32 {
+        let running = self
+            .runs
+            .values()
+            .filter(|run| {
+                matches!(run.status(), CommandStatus::Running { .. }) && run.class().is_heavy()
+            })
+            .count();
+        let starting = self.starting.len();
+        u32::try_from(running.saturating_add(starting)).unwrap_or(u32::MAX)
+    }
+
+    pub(super) fn is_busy(&self) -> bool {
+        !self.queue.is_empty()
+            || !self.starting.is_empty()
+            || self
+                .runs
+                .values()
+                .any(|run| matches!(run.status(), CommandStatus::Running { .. }))
+    }
+
+    pub(super) fn push_output_line(&mut self, id: CommandId, line: String) {
+        let buf = self.outputs.entry(id).or_default();
+        if buf.len() >= OUTPUT_RING {
+            buf.pop_front();
+        }
+        buf.push_back(line);
+    }
+
+    pub(super) fn output_tail(&self, id: CommandId, tail: usize) -> Vec<String> {
+        let Some(buf) = self.outputs.get(&id) else {
+            return Vec::new();
+        };
+        buf.iter().rev().take(tail).cloned().rev().collect()
+    }
+
+    /// Applies a terminal step, records the finished id, and returns a snapshot.
+    ///
+    /// Returns `Ok(None)` when the id is missing or already finished.
+    pub(super) fn finish(
+        &mut self,
+        id: CommandId,
+        step: CommandStep,
+        now: OffsetDateTime,
+    ) -> Result<Option<CommandRun>, DomainError> {
+        let Some(run) = self.runs.get_mut(&id) else {
+            return Ok(None);
+        };
+        if run.status().is_finished() {
+            return Ok(None);
+        }
+        run.apply(step, now)?;
+        let snapshot = run.clone();
+        self.remember_finished(id);
+        Ok(Some(snapshot))
+    }
+
+    /// Records a finished id and drops the oldest when over [`FINISHED_KEEP`].
+    pub(super) fn remember_finished(&mut self, id: CommandId) {
+        self.finished.push_back(id);
+        while self.finished.len() > FINISHED_KEEP {
+            if let Some(old) = self.finished.pop_front() {
+                self.forget_run(old);
+            }
+        }
+    }
+
+    /// Removes all per-run maps/sets for an evicted finished id.
+    pub(super) fn forget_run(&mut self, id: CommandId) {
+        self.runs.remove(&id);
+        self.outputs.remove(&id);
+        self.processes.remove(&id);
+        self.envs.remove(&id);
+        self.starting.remove(&id);
+        self.result_notified.remove(&id);
+        self.kill_notified.remove(&id);
+        self.last_progress_at.remove(&id);
+    }
+
+    pub(super) fn get_run(&self, id: CommandId) -> Result<&CommandRun, crate::AppError> {
+        self.runs.get(&id).ok_or(crate::AppError::NotFound {
+            entity: "command",
+            id: id.to_string(),
+        })
+    }
+}

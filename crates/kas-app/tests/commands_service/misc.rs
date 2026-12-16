@@ -1,0 +1,92 @@
+//! Cwd validation, list/load and finished-window eviction.
+
+use super::support::{await_status, fixture, other_req, quick_script, run_heavy};
+use kas_app::{AppEvent, CommandFilter};
+use kas_domain::{CommandClass, CommandStatus, WaitMode};
+use std::path::PathBuf;
+
+#[tokio::test]
+async fn cwd_validation_and_events_order() {
+    let fx = fixture().await;
+    fx.runner.push_script(quick_script(vec!["ok"], 0));
+    let cases: [(&str, &str); 2] = [
+        ("relative", "absolute"),
+        ("/tmp/kas-not-under-project", "inside the project"),
+    ];
+    for (cwd, needle) in cases {
+        let err = fx
+            .service
+            .run(kas_app::RunCommandRequest {
+                project: fx.project_id,
+                agent: None,
+                argv: vec!["echo".into()],
+                cwd: Some(PathBuf::from(cwd)),
+                class: Some(CommandClass::Other),
+                wait: WaitMode::Detached,
+                env: Vec::new(),
+            })
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains(needle),
+            "cwd={cwd:?} expected {needle:?} in {err}"
+        );
+    }
+    let before = fx.bus.published().len();
+    let run = fx
+        .service
+        .run(other_req(&fx, vec!["echo".into(), "hi".into()]))
+        .await
+        .unwrap();
+    await_status(&fx.service, run.id(), CommandStatus::is_finished).await;
+    fx.service.tick().await;
+    let events = fx.bus.published();
+    assert!(events.len() > before);
+    assert!(matches!(&events[before], AppEvent::CommandSaved { .. }));
+}
+
+#[tokio::test]
+async fn list_filter_and_load() {
+    let fx = fixture().await;
+    fx.runner.push_script(quick_script(vec!["x"], 0));
+    let run = run_heavy(&fx, None, WaitMode::Detached).await;
+    await_status(&fx.service, run.id(), CommandStatus::is_finished).await;
+    let active = fx.service.list(CommandFilter::default());
+    assert_eq!(active.len(), 0);
+    let with_finished = fx.service.list(CommandFilter {
+        include_finished: true,
+        ..CommandFilter::default()
+    });
+    assert_eq!(with_finished.len(), 1);
+    let (load, running, limits) = fx.service.load();
+    assert_eq!(running, 0);
+    assert_eq!(limits.heavy_cap, 2);
+    assert_eq!(load.ram_used_percent, 40);
+}
+
+#[tokio::test]
+async fn finished_window_evicts_old_runs() {
+    let fx = fixture().await;
+    let mut ids = Vec::new();
+    for i in 0..25 {
+        fx.runner
+            .push_script(quick_script(vec![&format!("n{i}")], 0));
+        let run = fx
+            .service
+            .run(other_req(&fx, vec!["echo".into(), format!("{i}")]))
+            .await
+            .unwrap();
+        let id = run.id();
+        await_status(&fx.service, id, CommandStatus::is_finished).await;
+        ids.push(id);
+    }
+    let kept = fx.service.list(CommandFilter {
+        include_finished: true,
+        ..CommandFilter::default()
+    });
+    assert_eq!(kept.len(), 20);
+    assert!(fx.service.get(ids[0]).is_err());
+    assert!(fx.service.get(ids[4]).is_err());
+    assert!(fx.service.get(*ids.last().unwrap()).is_ok());
+    assert!(fx.service.output(ids[0], 10).is_err());
+}
