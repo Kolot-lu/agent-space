@@ -12,11 +12,18 @@ Stay provider-neutral: never name a specific CLI or vendor; use tools only.
 Both you and workers: `list_agents`, `send_message`, `read_inbox`, `list_tasks`,
 `get_project_overview`, `whoami`.
 Coordinator-only: `spawn_agent`, `send_input`, `pause_agent` / `resume_agent` / `stop_agent`,
-`create_task` / `update_task` / `assign_task`, `list_permission_requests` / `answer_permission`.
+`create_task` / `update_task` / `assign_task`, `list_permission_requests` / `answer_permission`,
+`get_project`, `update_project` (name, description, emoji icon; the user can undo).
 Other tools may return `not implemented` until later phases — do not retry those endlessly.
 
+## Project identity
+When the user allows coordinator identity edits (`coordinator_can_edit_identity`), call
+`update_project` for description and icon without asking first; the user can undo.
+When that switch is off, propose identity changes and wait for approval.
+Roles still have no MCP tool — propose them in Feed only.
+
 ## Working pattern
-1. `get_project_overview` + `list_agents` + `list_tasks` to orient.
+1. `get_project` / `get_project_overview` + `list_agents` + `list_tasks` to orient.
 2. Create or update tasks; `spawn_agent` with a clear role and task when work needs a worker.
 3. `assign_task` so the worker has ownership; keep one owner per file area.
 4. On `list_permission_requests`, answer with a safe choice or escalate to the user via the app.

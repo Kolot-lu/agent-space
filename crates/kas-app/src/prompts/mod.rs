@@ -17,6 +17,11 @@ mod tests {
         let lower = COORDINATOR.to_ascii_lowercase();
         assert!(!lower.contains("claude-agent"));
         assert!(!lower.contains("cursor-agent"));
+        assert!(lower.contains("update_project"));
+        assert!(
+            lower.contains("without asking first"),
+            "when identity edit is allowed, the prompt must not force asking first"
+        );
     }
 
     #[test]
