@@ -196,11 +196,11 @@ pub async fn create_project_and_await_list(
     .await;
     let mut listed = false;
     let mut saw_project_saved = false;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
-    while tokio::time::Instant::now() < deadline
-        && !(listed && (!require_saved || saw_project_saved))
-    {
-        let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
+    // Generous: creating a project scans the folder, which is slow on shared CI runners.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !(listed && (!require_saved || saw_project_saved)) {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let Some(message) = recv_server_timeout(ws, remaining).await else {
             break;
         };
         match message {
