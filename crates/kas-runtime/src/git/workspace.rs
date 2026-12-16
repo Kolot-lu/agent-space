@@ -135,8 +135,7 @@ async fn create_worktree_inner(
             repo,
             &["worktree", "add", path_str.as_ref(), branch.as_str()],
         )
-        .await
-        .map_err(map_worktree_add_error)?;
+        .await?;
     } else {
         git(
             repo,
@@ -149,8 +148,7 @@ async fn create_worktree_inner(
                 "HEAD",
             ],
         )
-        .await
-        .map_err(map_worktree_add_error)?;
+        .await?;
     }
     Ok(path)
 }
@@ -188,20 +186,19 @@ async fn branch_checkout_path(repo: &Path, branch: &str) -> Option<PathBuf> {
     None
 }
 
-fn map_worktree_add_error(err: RuntimeError) -> RuntimeError {
-    let message = err.to_string();
-    if message.contains("already used by worktree") || message.contains("is already checked out") {
-        RuntimeError::message(message)
-    } else {
-        err
-    }
+/// Plain user-facing copy when a branch is already checked out elsewhere.
+const BRANCH_IN_USE_MESSAGE: &str =
+    "Couldn't prepare the agent's working copy: the branch is in use by another worktree.";
+
+fn is_branch_in_use_message(message: &str) -> bool {
+    message.contains("already used by worktree") || message.contains("already checked out")
 }
 
 fn map_create_worktree_error(err: RuntimeError) -> AppError {
     let message = err.to_string();
-    if message.contains("already checked out") || message.contains("already used by worktree") {
-        // Surface a clear validation message instead of raw git stderr.
-        AppError::Validation(message)
+    if is_branch_in_use_message(&message) {
+        tracing::warn!(raw = %message, "worktree create failed: branch already in use");
+        AppError::Validation(BRANCH_IN_USE_MESSAGE.into())
     } else {
         AppError::from(err)
     }
@@ -211,9 +208,29 @@ fn map_create_worktree_error(err: RuntimeError) -> AppError {
 mod branch_name_tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use super::{project_short_id, worktree_branch_name};
+    use super::{
+        BRANCH_IN_USE_MESSAGE, map_create_worktree_error, project_short_id, worktree_branch_name,
+    };
+    use crate::RuntimeError;
+    use kas_app::AppError;
     use kas_domain::{AgentName, ProjectId};
     use uuid::Uuid;
+
+    #[test]
+    fn branch_in_use_maps_to_plain_validation_message() {
+        let raw = RuntimeError::message(
+            "git worktree add failed: fatal: 'kas/deadbeef/worker' is already used by worktree at /tmp/other",
+        );
+        let mapped = map_create_worktree_error(raw);
+        match mapped {
+            AppError::Validation(message) => {
+                assert_eq!(message, BRANCH_IN_USE_MESSAGE);
+                assert!(!message.contains("fatal:"));
+                assert!(!message.contains("/tmp/"));
+            }
+            other => panic!("expected Validation, got {other:?}"),
+        }
+    }
 
     #[test]
     fn branch_uses_kas_prefix_and_short_project_id() {
