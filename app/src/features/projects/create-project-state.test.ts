@@ -2,7 +2,7 @@ import { expect, test } from "nsh/test";
 import type { FolderScan, Project } from "../../generated";
 import { createProjectSheetState } from "./create-project-state";
 import type { CreateProjectApis } from "./new-project/create-sequence";
-import { COORDINATOR_SETUP_MESSAGE } from "./new-project/constants";
+import { COORDINATOR_SETUP_MESSAGE_EDIT } from "./new-project/constants";
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const REPO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -112,7 +112,7 @@ test("submitCreate runs the sequence and calls onCreated with openFeed", async (
   expect(calls).toEqual([
     "createProject",
     "setProjectIsolation",
-    `send:${COORDINATOR_SETUP_MESSAGE}`,
+    `send:${COORDINATOR_SETUP_MESSAGE_EDIT}`,
   ]);
 });
 

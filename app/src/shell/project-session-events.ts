@@ -13,14 +13,18 @@ export type ProjectSessionEventState = {
 
 /**
  * Applies project list events once at session level (not per screen).
- * `project_saved` updates the row in place (or appends a new one); `project_deleted` drops the row
- * and, if that project is open, leaves to Projects. Icons are invalidated by the icon cache itself.
+ * `project_saved` and coordinator identity edits update the row in place (or append);
+ * `project_deleted` drops the row and, if that project is open, leaves to Projects.
+ * Icons are invalidated by the icon cache itself.
  */
 export function applyProjectSessionEvent(
   event: Event,
   state: ProjectSessionEventState,
 ): void {
-  if (event.type === "project_saved") {
+  if (
+    event.type === "project_saved" ||
+    event.type === "project_identity_changed_by_coordinator"
+  ) {
     upsertProject(state.projects, event.project);
     return;
   }

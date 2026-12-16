@@ -1,8 +1,24 @@
 /** Max length for the optional project description. */
 export const DESCRIPTION_MAX = 140;
 
-/** Coordinator setup prompt sent when "Create and open Feed" is used. */
-export const COORDINATOR_SETUP_MESSAGE =
+/**
+ * Setup prompt when the coordinator may edit identity: set description and icon
+ * immediately; roles and plan stay proposals in Feed.
+ */
+export const COORDINATOR_SETUP_MESSAGE_EDIT =
+  "Set up this project: read the folder, then set a description and an icon with update_project (the user can undo). Propose roles and a first plan in Feed.";
+
+/**
+ * Setup prompt when the coordinator must not edit identity: propose and ask first.
+ */
+export const COORDINATOR_SETUP_MESSAGE_ASK =
   "Set up this project: read the folder, then propose a description, an icon, roles and a first plan. Ask before each change.";
+
+/** Chooses the create-time coordinator setup prompt from the identity-edit flag. */
+export function coordinatorSetupMessage(canEditIdentity: boolean): string {
+  return canEditIdentity
+    ? COORDINATOR_SETUP_MESSAGE_EDIT
+    : COORDINATOR_SETUP_MESSAGE_ASK;
+}
 
 export const FOLDER_PICK_TITLE = "Open project";

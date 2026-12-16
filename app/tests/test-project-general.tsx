@@ -227,6 +227,9 @@ function Harness() {
               icon: { kind: "emoji", emoji: "🚀", color: "blue" },
             };
             stored.project = next;
+            // Same order as the daemon: project_saved, then coordinator identity.
+            pushEvent({ type: "project_saved", project: next });
+            project.set(next);
             pushEvent({
               type: "project_identity_changed_by_coordinator",
               project: next,

@@ -94,3 +94,24 @@ test("project_saved appends a new project", () => {
   applySaved(projects, PROJECT_B);
   expect(projects()).toEqual([PROJECT_A, PROJECT_B]);
 });
+
+test("project_identity_changed_by_coordinator upserts like project_saved", () => {
+  const projects = box<Project[] | null>([PROJECT_A, PROJECT_B]);
+  const updated = {
+    ...PROJECT_A,
+    description: "Set by coordinator",
+    icon: { kind: "emoji" as const, emoji: "🚀", color: "blue" as const },
+  };
+  applyProjectSessionEvent(
+    {
+      type: "project_identity_changed_by_coordinator",
+      project: updated,
+    } satisfies Event,
+    {
+      projects,
+      currentProjectId: box<ProjectId | null>(PROJECT_A.id),
+      onLeaveDeletedProject: () => undefined,
+    },
+  );
+  expect(projects()).toEqual([updated, PROJECT_B]);
+});

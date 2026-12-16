@@ -6,7 +6,7 @@ import {
   setProjectIsolation,
 } from "../../../api";
 import type { FolderScan, Project, ProjectId, RepoId } from "../../../generated";
-import { COORDINATOR_SETUP_MESSAGE } from "./constants";
+import { coordinatorSetupMessage } from "./constants";
 import { scanHasCommits } from "./scan-kind";
 
 /** Injectable ports for the create sequence (real client or fakes in tests). */
@@ -110,7 +110,10 @@ export async function runCreateSequence(
 
   if (input.openFeed) {
     try {
-      await apis.sendToCoordinator(current.id, COORDINATOR_SETUP_MESSAGE);
+      const setup = coordinatorSetupMessage(
+        current.coordinator_can_edit_identity,
+      );
+      await apis.sendToCoordinator(current.id, setup);
       calls.push("sendToCoordinator");
     } catch (err) {
       return {

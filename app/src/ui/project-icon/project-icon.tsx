@@ -41,23 +41,40 @@ const EMOJI_PX: Record<ProjectIconSize, number> = {
 
 /**
  * Square project identity tile: monogram, emoji on a color tint, or cropped image.
+ *
+ * Kind / image / name are read in bindings so a live `project_saved` (or draft
+ * preview) swaps the glyph without remounting the tile.
  */
 export function ProjectIcon(props: ProjectIconProps) {
-  const radius = Math.round(props.size * RADIUS_RATIO);
-  const letter = projectMonogramLetter(props.name);
-  const showImage =
-    props.icon.kind === "image" &&
-    props.imageData != null &&
-    props.imageData !== "";
-  const showEmoji = props.icon.kind === "emoji" && !showImage;
-  const showMonogram = !showImage && !showEmoji;
-  const emojiBg =
-    props.icon.kind === "emoji"
-      ? iconColorTint(
-          props.icon.color,
-          colorScheme() === "dark" ? "dark" : "light",
-        )
-      : undefined;
+  function showImage(): boolean {
+    return (
+      props.icon.kind === "image" &&
+      props.imageData != null &&
+      props.imageData !== ""
+    );
+  }
+
+  function showEmoji(): boolean {
+    return props.icon.kind === "emoji" && !showImage();
+  }
+
+  function showMonogram(): boolean {
+    return !showImage() && !showEmoji();
+  }
+
+  function emojiBackground(): string | undefined {
+    if (props.icon.kind !== "emoji") {
+      return undefined;
+    }
+    return iconColorTint(
+      props.icon.color,
+      colorScheme() === "dark" ? "dark" : "light",
+    );
+  }
+
+  function glyphTestId(kind: "emoji" | "monogram" | "image"): string | undefined {
+    return props.testID != null ? `${props.testID}-${kind}` : undefined;
+  }
 
   return (
     <View
@@ -66,18 +83,19 @@ export function ProjectIcon(props: ProjectIconProps) {
       role="image"
       class={[
         "items-center justify-center flex-none overflow-hidden",
-        showMonogram ? "bg-surface-3 border-[0.5px] border-line-2" : "",
-        showImage ? "border-[0.5px] border-border" : "",
+        showMonogram() ? "bg-surface-3 border-[0.5px] border-line-2" : "",
+        showImage() ? "border-[0.5px] border-border" : "",
       ].join(" ")}
       style={{
         width: props.size,
         height: props.size,
-        borderRadius: radius,
-        backgroundColor: showEmoji ? emojiBg : undefined,
+        borderRadius: Math.round(props.size * RADIUS_RATIO),
+        backgroundColor: showEmoji() ? emojiBackground() : undefined,
       }}
     >
-      <If when={showImage}>
+      <If when={showImage()}>
         <Image
+          testID={glyphTestId("image")}
           src={props.imageData ?? ""}
           style={{
             width: props.size,
@@ -86,20 +104,22 @@ export function ProjectIcon(props: ProjectIconProps) {
           }}
         />
       </If>
-      <If when={showEmoji}>
+      <If when={showEmoji()}>
         <Text
+          testID={glyphTestId("emoji")}
           class="leading-none text-center"
           style={{ fontSize: EMOJI_PX[props.size] }}
         >
           {props.icon.kind === "emoji" ? props.icon.emoji : ""}
         </Text>
       </If>
-      <If when={showMonogram}>
+      <If when={showMonogram()}>
         <Text
+          testID={glyphTestId("monogram")}
           class="font-semibold text-muted-foreground leading-none text-center"
           style={{ fontSize: MONO_PX[props.size] }}
         >
-          {letter}
+          {projectMonogramLetter(props.name)}
         </Text>
       </If>
     </View>

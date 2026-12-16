@@ -9,6 +9,9 @@ import type { AppSession } from "./app-session";
 
 /**
  * Screen body under the top bar.
+ *
+ * Project identity must stay live: read `currentProject()` through `<If when>`
+ * accessors so `project_saved` updates the header and settings without remounting.
  */
 export function AppRoutes(props: { readonly session: AppSession }) {
   const session = props.session;
@@ -40,74 +43,81 @@ export function AppRoutes(props: { readonly session: AppSession }) {
         />
       </If>
       <If when={session.screen() === "workspace"}>
-        {() => {
-          const project = session.currentProject();
-          const client = session.clientRef();
-          if (project == null || client == null) {
-            return (
-              <View testID="workspace-missing" class="flex-1 items-center justify-center">
-                <Text class="text-[13px] text-muted-foreground">No project open</Text>
-              </View>
-            );
-          }
-          return (
-            <View class="flex-1">
-              <If
-                when={
-                  session.createFollowUpError() != null &&
-                  session.createFollowUpError() !== ""
-                }
-              >
-                <View
-                  testID="create-followup-error"
-                  class="border-b border-destructive/30 bg-destructive/10 px-4 py-2"
-                >
-                  <Text class="text-[13px] leading-[18px] text-destructive">
-                    {session.createFollowUpError()}
-                  </Text>
-                </View>
-              </If>
-              <WorkspaceScreen
-                project={project}
-                client={client}
-                iconCache={session.iconCache() ?? undefined}
-                onBack={session.goToProjects}
-                onProviders={() => session.screen.set("doctor")}
-                onSettings={() => session.screen.set("settings")}
-                isReady={(provider) =>
-                  setupProviderIsReady(session.providerSetup.statusOf(provider))
-                }
-              />
+        <View class="flex-1">
+          <If
+            when={
+              session.createFollowUpError() != null &&
+              session.createFollowUpError() !== ""
+            }
+          >
+            <View
+              testID="create-followup-error"
+              class="border-b border-destructive/30 bg-destructive/10 px-4 py-2"
+            >
+              <Text class="text-[13px] leading-[18px] text-destructive">
+                {session.createFollowUpError()}
+              </Text>
             </View>
-          );
-        }}
+          </If>
+          <If when={session.currentProject()} else={<WorkspaceMissing />}>
+            {(project) => (
+              <If when={session.clientRef()} else={<WorkspaceMissing />}>
+                {(client) => (
+                  <WorkspaceScreen
+                    project={project()}
+                    client={client()}
+                    iconCache={session.iconCache() ?? undefined}
+                    onBack={session.goToProjects}
+                    onProviders={() => session.screen.set("doctor")}
+                    onSettings={() => session.screen.set("settings")}
+                    isReady={(provider) =>
+                      setupProviderIsReady(
+                        session.providerSetup.statusOf(provider),
+                      )
+                    }
+                  />
+                )}
+              </If>
+            )}
+          </If>
+        </View>
       </If>
       <If when={session.screen() === "gallery"}>
         <GalleryScreen />
       </If>
       <If when={session.screen() === "settings"}>
-        {() => {
-          const client = session.clientRef();
-          if (client == null) {
-            return (
-              <EmptyState
-                testID="settings-unavailable"
-                title="Daemon unreachable"
-                description="Model settings open once the daemon is connected."
-              />
-            );
+        <If
+          when={session.clientRef()}
+          else={
+            <EmptyState
+              testID="settings-unavailable"
+              title="Daemon unreachable"
+              description="Model settings open once the daemon is connected."
+            />
           }
-          return (
+        >
+          {(client) => (
             <ModelsSettingsScreen
-              client={client}
+              client={client()}
               isReady={(provider) =>
                 setupProviderIsReady(session.providerSetup.statusOf(provider))
               }
               onSetupProvider={() => session.screen.set("doctor")}
             />
-          );
-        }}
+          )}
+        </If>
       </If>
+    </View>
+  );
+}
+
+function WorkspaceMissing() {
+  return (
+    <View
+      testID="workspace-missing"
+      class="flex-1 items-center justify-center"
+    >
+      <Text class="text-[13px] text-muted-foreground">No project open</Text>
     </View>
   );
 }

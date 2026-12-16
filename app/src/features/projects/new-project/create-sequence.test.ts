@@ -4,7 +4,10 @@ import {
   runCreateSequence,
   type CreateProjectApis,
 } from "./create-sequence";
-import { COORDINATOR_SETUP_MESSAGE } from "./constants";
+import {
+  COORDINATOR_SETUP_MESSAGE_ASK,
+  COORDINATOR_SETUP_MESSAGE_EDIT,
+} from "./constants";
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const REPO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -109,12 +112,35 @@ test("git create sets worktrees and sends the setup message when openFeed", asyn
   expect(calls).toEqual([
     "createProject:demo:Orders API",
     `setProjectIsolation:${PROJECT_ID}:worktrees`,
-    `sendToCoordinator:${PROJECT_ID}:${COORDINATOR_SETUP_MESSAGE}`,
+    `sendToCoordinator:${PROJECT_ID}:${COORDINATOR_SETUP_MESSAGE_EDIT}`,
   ]);
   expect(result.calls).toEqual([
     "createProject",
     "setProjectIsolation",
     "sendToCoordinator",
+  ]);
+});
+
+test("openFeed with identity edit off sends the ask-before-change setup", async () => {
+  const { apis, calls } = recordingApis({
+    createProject: async (input) =>
+      baseProject({
+        name: input.name,
+        description: input.description,
+        coordinator_can_edit_identity: false,
+      }),
+  });
+  await runCreateSequence(apis, {
+    name: "demo",
+    path: "/tmp/demo",
+    description: "",
+    scan: plainScan(),
+    createFirstCommitChosen: false,
+    openFeed: true,
+  });
+  expect(calls).toEqual([
+    "createProject:demo:",
+    `sendToCoordinator:${PROJECT_ID}:${COORDINATOR_SETUP_MESSAGE_ASK}`,
   ]);
 });
 

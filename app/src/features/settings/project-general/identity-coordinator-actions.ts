@@ -98,13 +98,9 @@ export function createCoordinatorActions(ctx: CoordinatorCtx) {
 
   function bindIdentityEvents(): void {
     const unsub = ctx.client.subscribe((event: Event) => {
-      if (
-        event.type === "project_saved" &&
-        event.project.id === ctx.project().id
-      ) {
-        ctx.applyProject(event.project, false);
-        return;
-      }
+      // Data sync for `project_saved` is session → props → bindPropSync.
+      // Handling it here would reset the undo baseline before the coordinator
+      // identity event arrives (both are published for one MCP update).
       if (
         event.type === "project_identity_changed_by_coordinator" &&
         event.project.id === ctx.project().id
