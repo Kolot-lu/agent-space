@@ -3,6 +3,10 @@ import { providersAllowContinue } from "../features/providers";
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
+import {
+  OutdatedDaemonBanner,
+  OutdatedDaemonConfirmSheet,
+} from "./outdated-daemon";
 import { TopBar } from "./top-bar";
 
 /**
@@ -26,7 +30,9 @@ export function AppShell(props: { readonly session: AppSession }) {
           onProjects={session.goToProjects}
         />
       </If>
+      <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <AppRoutes session={session} />
+      <OutdatedDaemonConfirmSheet controller={session.outdatedDaemon} />
     </View>
   );
 }

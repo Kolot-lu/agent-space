@@ -8,6 +8,7 @@ import {
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
+import { createOutdatedDaemonController } from "./outdated-daemon";
 import { applyProjectSessionEvent } from "./project-session-events";
 import { connectDaemon } from "./session-connect";
 import { loadDoctor, loadProjects } from "./session-loads";
@@ -37,6 +38,10 @@ export function createAppSession() {
   const providerSetup = createProviderSetupStore();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
+  const outdatedDaemon = createOutdatedDaemonController({
+    reconnect: () => connectSession(),
+    getClient: () => clientRef(),
+  });
 
   function requireOpenClient(): DaemonClient | null {
     const client = clientRef();
@@ -101,6 +106,42 @@ export function createAppSession() {
     }
   }
 
+  function connectSession(): Promise<void> {
+    return connectDaemon({
+      ...doctorState,
+      status,
+      detail,
+      projectsError,
+      projectsLoading,
+      clientRef,
+      onEnsureResult: (result) => {
+        outdatedDaemon.applyEnsureResult(result);
+      },
+      onConnectFailed: (message) => {
+        outdatedDaemon.applyConnectFailed(message);
+      },
+      onClientReady: (client) => {
+        unbindIconCache?.();
+        unbindProjectEvents?.();
+        const cache = createProjectIconCache(client);
+        unbindIconCache = cache.bindEvents(client);
+        iconCache.set(cache);
+        unbindProjectEvents = client.subscribe((event) => {
+          applyProjectSessionEvent(event, {
+            projects,
+            currentProjectId,
+            onLeaveDeletedProject: goToProjects,
+          });
+        });
+        outdatedDaemon.bindClient(client);
+        void providerSetup.load(client);
+        if (screen() === "projects" || screen() === "workspace") {
+          void loadProjects(projectsState, client);
+        }
+      },
+    });
+  }
+
   return {
     status,
     detail,
@@ -117,36 +158,14 @@ export function createAppSession() {
     createFollowUpError,
     clientRef,
     iconCache,
+    outdatedDaemon,
     recheckDoctor,
     refreshProjects,
     goToProjects,
     openProject,
     currentProject,
     onProjectCreated,
-    connectDaemon: () =>
-      connectDaemon({
-        ...doctorState,
-        status,
-        detail,
-        projectsError,
-        projectsLoading,
-        clientRef,
-        onClientReady: (client) => {
-          unbindIconCache?.();
-          unbindProjectEvents?.();
-          const cache = createProjectIconCache(client);
-          unbindIconCache = cache.bindEvents(client);
-          iconCache.set(cache);
-          unbindProjectEvents = client.subscribe((event) => {
-            applyProjectSessionEvent(event, {
-              projects,
-              currentProjectId,
-              onLeaveDeletedProject: goToProjects,
-            });
-          });
-          void providerSetup.load(client);
-        },
-      }),
+    connectDaemon: connectSession,
   };
 }
 

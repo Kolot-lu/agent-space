@@ -6,6 +6,7 @@ import {
   loadOrCreateUiToken,
   type ConnStatus,
   type DaemonClient,
+  type EnsureDaemonResult,
 } from "../api";
 import { loadDoctor, type DoctorLoadState } from "./session-loads";
 
@@ -16,21 +17,31 @@ type ConnectState = DoctorLoadState & {
   readonly doctorError: { set: (value: string | null) => void; (): string | null };
   readonly doctorLoading: { set: (value: boolean) => void };
   readonly projectsLoading: { set: (value: boolean) => void };
-  readonly clientRef: { set: (value: DaemonClient | null) => void };
+  readonly clientRef: {
+    set: (value: DaemonClient | null) => void;
+    (): DaemonClient | null;
+  };
+  readonly onEnsureResult?: (result: EnsureDaemonResult) => void;
+  /** Spawn/connect failed before a client was opened. */
+  readonly onConnectFailed?: (message: string) => void;
   readonly onClientReady?: (client: DaemonClient) => void;
 };
 
 /**
  * Ensure the daemon is up, open a client, and load Doctor + provider setup on welcome.
+ * Resolves after ensure + client start (or after a connect failure is reported).
  */
-export function connectDaemon(state: ConnectState): void {
+export function connectDaemon(state: ConnectState): Promise<void> {
   state.doctorLoading.set(true);
-  void (async () => {
+  return (async () => {
     try {
       const dataDir = defaultDaemonDataDir();
       const token = await loadOrCreateUiToken(dataDir);
       state.detail.set("ensuring daemon");
-      await ensureDaemonRunning({ dataDir, token });
+      const ensureResult = await ensureDaemonRunning({ dataDir, token });
+      state.onEnsureResult?.(ensureResult);
+      const previous = state.clientRef();
+      previous?.dispose();
       const client = createDaemonClient({
         token,
         onStatus: (next) => {
@@ -61,6 +72,7 @@ export function connectDaemon(state: ConnectState): void {
       state.projectsError.set(message);
       state.doctorLoading.set(false);
       state.projectsLoading.set(false);
+      state.onConnectFailed?.(message);
     }
   })();
 }

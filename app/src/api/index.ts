@@ -19,6 +19,7 @@ export {
   type EnsureDaemonOptions,
   type EnsureDaemonResult,
 } from "./daemon";
+export { isBusyAgentStatus } from "./agent-busy";
 export { expectOutput } from "./expect-output";
 export {
   listAgents,
