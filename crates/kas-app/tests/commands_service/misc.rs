@@ -9,9 +9,15 @@ use std::path::PathBuf;
 async fn cwd_validation_and_events_order() {
     let fx = fixture().await;
     fx.runner.push_script(quick_script(vec!["ok"], 0));
-    let cases: [(&str, &str); 2] = [
-        ("relative", "absolute"),
-        ("/tmp/kas-not-under-project", "inside the project"),
+    let outside = fx
+        .root
+        .path()
+        .parent()
+        .unwrap()
+        .join("kas-not-under-project");
+    let cases: [(PathBuf, &str); 2] = [
+        (PathBuf::from("relative"), "absolute"),
+        (outside, "inside the project"),
     ];
     for (cwd, needle) in cases {
         let err = fx
@@ -20,7 +26,7 @@ async fn cwd_validation_and_events_order() {
                 project: fx.project_id,
                 agent: None,
                 argv: vec!["echo".into()],
-                cwd: Some(PathBuf::from(cwd)),
+                cwd: Some(cwd.clone()),
                 class: Some(CommandClass::Other),
                 wait: WaitMode::Detached,
                 env: Vec::new(),
