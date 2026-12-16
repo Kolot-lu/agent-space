@@ -1,9 +1,15 @@
 //! Shared `/mcp` JSON-RPC helpers for the `kas-daemon` integration tests.
 
+use super::server::RelayServer;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use http_body_util::BodyExt;
+use kas_domain::{AgentId, ProjectId};
+use kas_mcp::{McpCaller, ToolsetKind};
+use kas_protocol::{Event, ServerMessage};
 use serde_json::Value;
+use std::str::FromStr;
+use std::time::Duration;
 use tower::ServiceExt;
 
 struct McpHttpResponse {
@@ -187,4 +193,47 @@ pub(crate) async fn call_tool_ok(
         "{name} tool error: {response}"
     );
     tool_text(&response)
+}
+
+/// Registers a coordinator MCP bearer for `project_id` under `token`.
+pub(crate) fn insert_coordinator_token(
+    relay: &RelayServer,
+    token: &str,
+    project_id: &kas_protocol::ProjectId,
+    agent_id: &str,
+) {
+    let domain_project = ProjectId::from_str(project_id.as_str()).expect("project id");
+    relay
+        .mcp_tokens
+        .insert(
+            token,
+            McpCaller {
+                agent_id: AgentId::from_str(agent_id).expect("agent id"),
+                project_id: domain_project,
+                toolset: ToolsetKind::Coordinator,
+            },
+        )
+        .expect("insert mcp token");
+}
+
+/// Polls `/ui` until `predicate` matches an event, or `timeout` elapses.
+pub(crate) async fn await_event(
+    ws: &mut kas_server::testing::WsStream,
+    timeout: Duration,
+    mut predicate: impl FnMut(&Event) -> bool,
+) -> bool {
+    let deadline = tokio::time::Instant::now() + timeout;
+    while tokio::time::Instant::now() < deadline {
+        let Some(message) =
+            kas_server::testing::recv_server_timeout(ws, Duration::from_millis(500)).await
+        else {
+            break;
+        };
+        match message {
+            ServerMessage::Event { event } if predicate(&event) => return true,
+            ServerMessage::Event { .. } | ServerMessage::Response { .. } => {}
+            other => panic!("unexpected frame while waiting for event: {other:?}"),
+        }
+    }
+    false
 }

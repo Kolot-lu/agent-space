@@ -53,6 +53,7 @@ pub async fn test_agent_service(
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
             Arc::clone(&deps.connector),
+            Arc::clone(&deps.bus),
             ModelDefaults {
                 coordinator: model.clone(),
                 worker: model,

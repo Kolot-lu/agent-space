@@ -22,7 +22,8 @@ pub(crate) use flow_finish::{
 };
 pub(crate) use lists::{agent_named, list_agents, list_pending_permissions, list_tasks};
 pub(crate) use mcp::{
-    call_tool, call_tool_ok, field_after, initialize_session, list_tools, tool_text,
+    await_event, call_tool, call_tool_ok, field_after, initialize_session,
+    insert_coordinator_token, list_tools, tool_text,
 };
 pub(crate) use script::{
     ack_marker_updates, write_coordinator_mcp_script, write_flow_script, write_script,

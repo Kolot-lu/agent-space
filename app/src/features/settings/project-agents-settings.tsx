@@ -3,10 +3,16 @@ import { errorMessage, type DaemonClient } from "../../api";
 import { setProjectModels } from "../../api/settings";
 import type { ModelChoice, ModelSettings, Project } from "../../generated";
 import { Button, EmptyState, LoadingIndicator } from "../../ui";
-import { createModelCatalog } from "./model-catalog";
+import { choicesEqual, createModelCatalog } from "./model-catalog";
 import { ProjectDefaultsCard } from "./project-defaults-card";
 import { RoleOverrides } from "./role-overrides";
-import { SettingsPage, finishWhenMounted } from "./settings-page";
+import {
+  SettingsPage,
+  finishWhenMounted,
+  refetchOnModelSettingsChange,
+  setLoadErrorIfAlive,
+  settingsScreenReady,
+} from "./settings-page";
 
 export type ProjectAgentsSettingsProps = {
   readonly client: DaemonClient;
@@ -44,11 +50,21 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
         applySettings(next);
         void warmModels(next);
       } catch (caught) {
-        if (isAlive()) {
-          loadError.set(errorMessage(caught));
-        }
+        setLoadErrorIfAlive(isAlive, loadError, caught);
       }
     });
+  });
+
+  effect(() => {
+    refetchOnModelSettingsChange(
+      props.client,
+      props.project.id,
+      catalog.loadSettings,
+      (next) => {
+        applyRemoteSettings(next);
+        void warmModels(next);
+      },
+    );
   });
 
   function applySettings(next: ModelSettings): void {
@@ -59,6 +75,36 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
     if (next.project == null) {
       overriding.set(false);
     }
+  }
+
+  /** Refreshes roles always; keeps unsaved project-default drafts. */
+  function applyRemoteSettings(next: ModelSettings): void {
+    const keepDrafts = defaultsDraftDirty();
+    settings.set(next);
+    if (keepDrafts) {
+      return;
+    }
+    const defaults = next.project ?? next.global;
+    coordinator.set(defaults.coordinator);
+    worker.set(defaults.worker);
+    overriding.set(next.project != null);
+  }
+
+  function defaultsDraftDirty(): boolean {
+    const current = settings();
+    const coordDraft = coordinator();
+    const workDraft = worker();
+    if (current == null || coordDraft == null || workDraft == null) {
+      return false;
+    }
+    if (overriding() && current.project == null) {
+      return true;
+    }
+    const baseline = current.project ?? current.global;
+    return (
+      !choicesEqual(coordDraft, baseline.coordinator) ||
+      !choicesEqual(workDraft, baseline.worker)
+    );
   }
 
   async function warmModels(next: ModelSettings): Promise<void> {
@@ -216,12 +262,12 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
   );
 
   function ready(): boolean {
-    return (
-      !loading() &&
-      settings() != null &&
-      coordinator() != null &&
-      worker() != null &&
-      (loadError() == null || loadError() === "")
-    );
+    return settingsScreenReady({
+      loading: loading(),
+      settings: settings(),
+      coordinator: coordinator(),
+      worker: worker(),
+      loadError: loadError(),
+    });
   }
 }

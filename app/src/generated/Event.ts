@@ -70,4 +70,8 @@ progress: InstallProgress, } | { "type": "provider_models_changed",
 /**
  * Provider whose catalog was refreshed.
  */
-provider: string, };
+provider: string, } | { "type": "model_settings_changed", 
+/**
+ * Project whose settings changed, or omitted for global defaults.
+ */
+project?: ProjectId, };

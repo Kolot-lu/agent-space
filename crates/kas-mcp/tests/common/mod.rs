@@ -193,6 +193,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
             Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+            Arc::clone(&bus) as Arc<dyn EventBus>,
             ModelDefaults {
                 coordinator: settings_model("claude", "opus"),
                 worker: settings_model("fake", "resolved-worker"),

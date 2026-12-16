@@ -6,6 +6,7 @@ pub use resolve::resolve_model;
 
 use crate::AppResult;
 use crate::error::AppError;
+use crate::events::{AppEvent, EventBus};
 use crate::ports::{AgentConnector, ModelOption, ProviderAvailability, ProviderInfo, SettingsRepo};
 use crate::provider_not_supported_yet;
 use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 pub struct SettingsService {
     repo: Arc<dyn SettingsRepo>,
     connector: Arc<dyn AgentConnector>,
+    bus: Arc<dyn EventBus>,
     inner: Mutex<SettingsState>,
 }
 
@@ -38,12 +40,14 @@ impl SettingsService {
     pub async fn load(
         repo: Arc<dyn SettingsRepo>,
         connector: Arc<dyn AgentConnector>,
+        bus: Arc<dyn EventBus>,
         fallback_global: ModelDefaults,
     ) -> AppResult<Self> {
         let stored = repo.load().await?;
         Ok(Self {
             repo,
             connector,
+            bus,
             inner: Mutex::new(SettingsState {
                 global: stored.global.unwrap_or(fallback_global),
                 project: stored.projects.into_iter().collect(),
@@ -71,6 +75,7 @@ impl SettingsService {
         self.validate_defaults(&defaults)?;
         self.repo.save_global(&defaults).await?;
         lock(&self.inner).global = defaults;
+        self.publish_changed(None);
         Ok(())
     }
 
@@ -102,6 +107,8 @@ impl SettingsService {
                 state.project.remove(&project);
             }
         }
+        drop(state);
+        self.publish_changed(Some(project));
         Ok(())
     }
 
@@ -151,12 +158,14 @@ impl SettingsService {
                 state.role.remove(&(project, role));
             }
         }
+        drop(state);
+        self.publish_changed(Some(project));
         Ok(())
     }
 
     /// Persists then remembers the last model used for a project (UI prefill).
     ///
-    /// Does not validate — records what was actually spawned.
+    /// Does not validate — records what was actually spawned. Does not publish settings events.
     ///
     /// # Errors
     /// Returns storage failures; the in-memory cache is unchanged on failure.
@@ -193,6 +202,10 @@ impl SettingsService {
             project_defaults,
             &state.global,
         )
+    }
+
+    fn publish_changed(&self, project: Option<ProjectId>) {
+        self.bus.publish(AppEvent::ModelSettingsChanged { project });
     }
 
     fn validate_defaults(&self, defaults: &ModelDefaults) -> AppResult<()> {

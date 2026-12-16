@@ -207,3 +207,18 @@ test("adding a role override then removing it", async () => {
     );
   });
 });
+
+test("Agents and roles shows a new role after model_settings_changed", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:settings-open-project");
+  await app.press("id:settings-open-project");
+  await app.waitFor("id:role-overrides-empty");
+  expect(app.shows("id:role-row-live-role")).toBe(false);
+  await app.press("id:settings-push-role-event");
+  await app.waitFor("id:role-row-live-role");
+  expect(app.shows("id:role-row-live-role")).toBe(true);
+});

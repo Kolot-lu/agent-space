@@ -4,9 +4,9 @@
 
 mod common;
 
-use common::{catalog_connector, choice, load, project_id, role, sample_global};
-use kas_app::testing::FakeSettingsRepo;
-use kas_app::{AppError, SettingsRepo, SettingsService, resolve_model};
+use common::{choice, load, load_with_bus, project_id, role, sample_global};
+use kas_app::testing::{FakeSettingsRepo, RecordingEventBus};
+use kas_app::{AppError, AppEvent, SettingsRepo, resolve_model};
 use kas_domain::ModelDefaults;
 use std::sync::Arc;
 
@@ -34,7 +34,8 @@ fn falls_through_to_global_worker() {
 #[tokio::test]
 async fn failed_write_leaves_cache_unchanged() {
     let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let bus = Arc::new(RecordingEventBus::new());
+    let service = load_with_bus(Arc::clone(&repo), sample_global(), Arc::clone(&bus)).await;
     let project = project_id(1);
     repo.set_fail_writes(true);
     let err = service
@@ -56,6 +57,57 @@ async fn failed_write_leaves_cache_unchanged() {
         .await;
     assert!(matches!(err, Err(AppError::Storage(_))));
     assert_eq!(service.project_defaults(project), None);
+    assert!(bus.published().is_empty(), "failed writes must not publish");
+}
+
+#[tokio::test]
+async fn successful_writes_publish_model_settings_changed_once() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let service = load_with_bus(
+        Arc::new(FakeSettingsRepo::new()),
+        sample_global(),
+        Arc::clone(&bus),
+    )
+    .await;
+    let project = project_id(10);
+    service
+        .set_global_defaults(ModelDefaults {
+            coordinator: choice("claude", "opus"),
+            worker: choice("claude", "haiku"),
+        })
+        .await
+        .expect("global write");
+    service
+        .set_project_defaults(
+            project,
+            Some(ModelDefaults {
+                coordinator: choice("claude", "project-coord"),
+                worker: choice("claude", "project-worker"),
+            }),
+        )
+        .await
+        .expect("project write");
+    service
+        .set_role_override(
+            project,
+            role("frontend"),
+            Some(choice("cursor", "role-model")),
+        )
+        .await
+        .expect("role write");
+    service
+        .record_last_used(project, choice("fake", "agent-model"))
+        .await
+        .expect("last-used write");
+    let scopes: Vec<_> = bus
+        .published()
+        .into_iter()
+        .filter_map(|event| match event {
+            AppEvent::ModelSettingsChanged { project: scope } => Some(scope),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(scopes.as_slice(), &[None, Some(project), Some(project)]);
 }
 
 #[tokio::test]
@@ -115,9 +167,7 @@ async fn resolve_uses_loaded_data() {
     repo.save_role(project, &role("frontend"), Some(&choice("claude", "role")))
         .await
         .expect("role");
-    let service = SettingsService::load(repo, catalog_connector(), sample_global())
-        .await
-        .expect("load");
+    let service = load(repo, sample_global()).await;
     assert_eq!(
         service.resolve(false, project, &role("frontend"), None),
         choice("claude", "role")

@@ -58,6 +58,7 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
             Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+            Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
             ModelDefaults {
                 coordinator: model(global_provider),
                 worker: model(global_provider),

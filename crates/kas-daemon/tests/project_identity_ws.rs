@@ -4,12 +4,8 @@
 
 mod common;
 
-use axum::http::StatusCode;
-use kas_domain::{AgentId, ProjectId};
-use kas_mcp::{McpCaller, ToolsetKind};
 use kas_protocol::{Event, ServerMessage};
 use serde_json::json;
-use std::str::FromStr;
 use std::time::Duration;
 
 #[tokio::test]
@@ -21,22 +17,15 @@ async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
     let (relay, mut ws) =
         common::connect_relay(data.path().to_path_buf(), "ui-token", script).await;
     let (_git, project_id) = common::create_project(&mut ws, "LiveIdentity").await;
-
-    let domain_project = ProjectId::from_str(project_id.as_str()).expect("project id");
     let token = "coord-identity-token";
-    relay
-        .mcp_tokens
-        .insert(
-            token,
-            McpCaller {
-                agent_id: AgentId::from_str("00000000-0000-0000-0000-0000000000aa").unwrap(),
-                project_id: domain_project,
-                toolset: ToolsetKind::Coordinator,
-            },
-        )
-        .unwrap();
+    common::insert_coordinator_token(
+        &relay,
+        token,
+        &project_id,
+        "00000000-0000-0000-0000-0000000000aa",
+    );
 
-    let (status, body) = common::call_tool(
+    let text = common::call_tool_ok(
         relay.mcp_router.clone(),
         token,
         "update_project",
@@ -47,8 +36,6 @@ async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
         }),
     )
     .await;
-    assert_eq!(status, StatusCode::OK, "update_project: {body}");
-    let text = common::tool_text(&body);
     assert!(
         text.contains("user can undo"),
         "update_project should mention undo: {text}"

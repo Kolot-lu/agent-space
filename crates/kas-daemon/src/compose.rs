@@ -151,7 +151,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         count = recovered.len(),
         "crash recovery: transitioned in-flight agents to Stopped"
     );
-    let settings = load_settings(&store, Arc::clone(&deps.connector), fallback).await?;
+    let settings = load_settings(
+        &store,
+        Arc::clone(&deps.connector),
+        Arc::clone(&deps.bus),
+        fallback,
+    )
+    .await?;
     let provider_setup = build_provider_setup(
         &deps,
         Arc::clone(&settings_repo),
@@ -350,9 +356,10 @@ fn app_deps(
 async fn load_settings(
     store: &Store,
     connector: Arc<dyn kas_app::AgentConnector>,
+    bus: Arc<dyn kas_app::EventBus>,
     fallback: ModelDefaults,
 ) -> anyhow::Result<Arc<SettingsService>> {
-    SettingsService::load(Arc::new(store.settings()), connector, fallback)
+    SettingsService::load(Arc::new(store.settings()), connector, bus, fallback)
         .await
         .map(Arc::new)
         .map_err(|err| anyhow::anyhow!("load settings: {err}"))

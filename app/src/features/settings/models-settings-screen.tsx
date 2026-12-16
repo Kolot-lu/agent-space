@@ -3,9 +3,15 @@ import { errorMessage, type DaemonClient } from "../../api";
 import { setGlobalModels } from "../../api/settings";
 import type { ModelChoice, ModelSettings } from "../../generated";
 import { Button, EmptyState, LoadingIndicator } from "../../ui";
-import { createModelCatalog } from "./model-catalog";
+import { choicesEqual, createModelCatalog } from "./model-catalog";
 import { ModelDefaultsCard } from "./model-defaults-card";
-import { SettingsPage, finishWhenMounted } from "./settings-page";
+import {
+  SettingsPage,
+  finishWhenMounted,
+  refetchOnModelSettingsChange,
+  setLoadErrorIfAlive,
+  settingsScreenReady,
+} from "./settings-page";
 
 export type ModelsSettingsScreenProps = {
   readonly client: DaemonClient;
@@ -43,17 +49,50 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
         void catalog.loadModels(next.global.coordinator.provider);
         void catalog.loadModels(next.global.worker.provider);
       } catch (caught) {
-        if (isAlive()) {
-          loadError.set(errorMessage(caught));
-        }
+        setLoadErrorIfAlive(isAlive, loadError, caught);
       }
     });
+  });
+
+  effect(() => {
+    refetchOnModelSettingsChange(
+      props.client,
+      null,
+      catalog.loadSettings,
+      (next) => {
+        applyRemoteSettings(next);
+        void catalog.loadModels(next.global.coordinator.provider);
+        void catalog.loadModels(next.global.worker.provider);
+      },
+    );
   });
 
   function applySettings(next: ModelSettings, resetDrafts: boolean): void {
     settings.set(next);
     if (resetDrafts) {
       coordinator.set(next.global.coordinator);
+      worker.set(next.global.worker);
+    }
+  }
+
+  /** Keeps unsaved picker drafts; always refreshes the stored baseline. */
+  function applyRemoteSettings(next: ModelSettings): void {
+    const current = settings();
+    const coordDraft = coordinator();
+    const workDraft = worker();
+    const resetCoord =
+      current == null ||
+      coordDraft == null ||
+      choicesEqual(coordDraft, current.global.coordinator);
+    const resetWorker =
+      current == null ||
+      workDraft == null ||
+      choicesEqual(workDraft, current.global.worker);
+    settings.set(next);
+    if (resetCoord) {
+      coordinator.set(next.global.coordinator);
+    }
+    if (resetWorker) {
       worker.set(next.global.worker);
     }
   }
@@ -198,12 +237,12 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
   );
 
   function ready(): boolean {
-    return (
-      !loading() &&
-      settings() != null &&
-      coordinator() != null &&
-      worker() != null &&
-      (loadError() == null || loadError() === "")
-    );
+    return settingsScreenReady({
+      loading: loading(),
+      settings: settings(),
+      coordinator: coordinator(),
+      worker: worker(),
+      loadError: loadError(),
+    });
   }
 }

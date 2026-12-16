@@ -81,4 +81,12 @@ pub enum Event {
         /// Provider whose catalog was refreshed.
         provider: String,
     },
+    /// Model defaults or role overrides changed. `None`: global defaults; `Some`: that project's
+    /// defaults or role overrides. Clients refetch with `GetModelSettings`.
+    ModelSettingsChanged {
+        /// Project whose settings changed, or omitted for global defaults.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+    },
 }

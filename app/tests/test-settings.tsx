@@ -39,6 +39,16 @@ function Harness() {
   const failNextGlobal = signal(false);
   const stored = { settings: sampleModelSettings() };
 
+  function pushModelSettingsChanged(project?: string): void {
+    reply({
+      type: "event",
+      event:
+        project == null
+          ? { type: "model_settings_changed" }
+          : { type: "model_settings_changed", project },
+    });
+  }
+
   const client = createDaemonClient({
     token: "test-token",
     autoReconnect: false,
@@ -174,6 +184,23 @@ function Harness() {
           size="sm"
           testID="settings-fail-next"
           onPress={() => failNextGlobal.set(true)}
+        />
+        <Button
+          label="Push role event"
+          size="sm"
+          testID="settings-push-role-event"
+          onPress={() => {
+            const next = snapshot();
+            next.roles = [
+              ...next.roles.filter((row) => row.role !== "live-role"),
+              {
+                role: "live-role",
+                model: { provider: "claude", model: "sonnet" },
+              },
+            ];
+            stored.settings = next;
+            pushModelSettingsChanged(PROJECT.id);
+          }}
         />
         <Text testID="settings-last-command" class="text-[12px] text-muted-foreground flex-1">
           {lastCommand()}

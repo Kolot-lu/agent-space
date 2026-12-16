@@ -1,5 +1,7 @@
 import type { JSX } from "nsh";
 import { Scroll, Text, View, cleanup } from "nsh";
+import { errorMessage, type DaemonClient } from "../../api";
+import type { ModelChoice, ModelSettings, ProjectId } from "../../generated";
 
 type Flag<T> = {
   set: (value: T) => void;
@@ -25,6 +27,56 @@ export function finishWhenMounted(
   cleanup(() => {
     alive = false;
   });
+}
+
+/** Records a load failure only while the screen effect is still mounted. */
+export function setLoadErrorIfAlive(
+  isAlive: () => boolean,
+  error: Flag<string | null>,
+  caught: unknown,
+): void {
+  if (isAlive()) {
+    error.set(errorMessage(caught));
+  }
+}
+
+/**
+ * Refetches model settings whenever the daemon reports a change for `project` (`null`: global
+ * defaults). Call inside an effect; unsubscribes on cleanup. A failed refetch keeps what is shown.
+ */
+export function refetchOnModelSettingsChange(
+  client: DaemonClient,
+  project: ProjectId | null,
+  load: (project: ProjectId | null) => Promise<ModelSettings>,
+  apply: (next: ModelSettings) => void,
+): void {
+  const unsubscribe = client.subscribe((event) => {
+    if (
+      event.type !== "model_settings_changed" ||
+      (event.project ?? null) !== project
+    ) {
+      return;
+    }
+    load(project).then(apply, () => undefined);
+  });
+  cleanup(unsubscribe);
+}
+
+/** True when settings finished loading with coordinator and worker drafts ready. */
+export function settingsScreenReady(input: {
+  readonly loading: boolean;
+  readonly settings: ModelSettings | null;
+  readonly coordinator: ModelChoice | null;
+  readonly worker: ModelChoice | null;
+  readonly loadError: string | null;
+}): boolean {
+  return (
+    !input.loading &&
+    input.settings != null &&
+    input.coordinator != null &&
+    input.worker != null &&
+    (input.loadError == null || input.loadError === "")
+  );
 }
 
 export type SettingsPageProps = {

@@ -8,8 +8,8 @@ use common::{
     catalog_connector, choice, choice_with_effort, load, loaded_empty, project_id, role,
     sample_global,
 };
-use kas_app::testing::FakeSettingsRepo;
-use kas_app::{AppError, SettingsRepo, SettingsService};
+use kas_app::testing::{FakeSettingsRepo, RecordingEventBus};
+use kas_app::{AppError, EventBus, SettingsRepo, SettingsService};
 use kas_domain::ModelDefaults;
 use std::sync::Arc;
 
@@ -77,13 +77,7 @@ async fn rejects_coordinator_without_mcp_without_persisting() {
 #[tokio::test]
 async fn valid_global_defaults_persist() {
     let repo = Arc::new(FakeSettingsRepo::new());
-    let service = SettingsService::load(
-        Arc::clone(&repo) as Arc<dyn SettingsRepo>,
-        catalog_connector() as Arc<dyn kas_app::AgentConnector>,
-        sample_global(),
-    )
-    .await
-    .expect("load");
+    let service = load(Arc::clone(&repo), sample_global()).await;
     let defaults = ModelDefaults {
         coordinator: choice_with_effort("fake", "reasoner", "high"),
         worker: choice("claude", "haiku"),
@@ -107,10 +101,11 @@ async fn rejects_planned_provider_without_persisting() {
     let service = SettingsService::load(
         Arc::clone(&repo) as Arc<dyn SettingsRepo>,
         connector as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(RecordingEventBus::new()) as Arc<dyn EventBus>,
         sample_global(),
     )
     .await
-    .expect("load");
+    .expect("load planned");
     let err = service
         .set_global_defaults(ModelDefaults {
             coordinator: choice("codex", "gpt-5"),
@@ -132,12 +127,6 @@ async fn load_keeps_stored_planned_provider() {
         worker: choice("claude", "sonnet"),
     };
     repo.save_global(&stored).await.expect("save");
-    let service = SettingsService::load(
-        repo,
-        catalog_connector() as Arc<dyn kas_app::AgentConnector>,
-        sample_global(),
-    )
-    .await
-    .expect("load");
+    let service = load(repo, sample_global()).await;
     assert_eq!(service.global_defaults(), stored);
 }

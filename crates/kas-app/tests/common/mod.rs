@@ -3,7 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
 use kas_app::SettingsService;
-use kas_app::testing::{FakeConnector, FakeSettingsRepo};
+use kas_app::testing::{FakeConnector, FakeSettingsRepo, RecordingEventBus};
 use kas_domain::{
     ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, ReasoningEffort, RoleName,
 };
@@ -75,9 +75,22 @@ pub(crate) fn catalog_connector() -> Arc<FakeConnector> {
 }
 
 pub(crate) async fn load(repo: Arc<FakeSettingsRepo>, global: ModelDefaults) -> SettingsService {
-    SettingsService::load(repo, catalog_connector(), global)
-        .await
-        .expect("load")
+    load_with_bus(repo, global, Arc::new(RecordingEventBus::new())).await
+}
+
+pub(crate) async fn load_with_bus(
+    repo: Arc<FakeSettingsRepo>,
+    global: ModelDefaults,
+    bus: Arc<RecordingEventBus>,
+) -> SettingsService {
+    SettingsService::load(
+        repo,
+        catalog_connector(),
+        bus as Arc<dyn kas_app::EventBus>,
+        global,
+    )
+    .await
+    .expect("load")
 }
 
 pub(crate) async fn loaded_empty() -> (Arc<FakeSettingsRepo>, SettingsService) {
