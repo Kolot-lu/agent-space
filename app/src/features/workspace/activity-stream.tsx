@@ -1,5 +1,5 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import { errorMessage, tailEvents, type DaemonClient } from "../../api";
+import { errorMessage, tailAllEvents, type DaemonClient } from "../../api";
 import type {
   AgentEvent,
   AgentId,
@@ -25,7 +25,7 @@ export type ActivityStreamProps = {
 };
 
 /**
- * Agent activity timeline: history via `tail_events`, live via subscribe.
+ * Agent activity timeline: history via paged `tail_events`, live via subscribe.
  * Live events that arrive before history loads are kept and merged by seq.
  * The list mounts after history is ready so it opens scrolled to the latest item.
  */
@@ -38,6 +38,8 @@ export function ActivityStream(props: ActivityStreamProps) {
 
   effect(() => {
     const agentId = props.agentId;
+    const client = untracked(() => props.client);
+    const onTurnFinished = untracked(() => props.onTurnFinished);
     events.set([]);
     liveBuffer.set([]);
     historyReady.set(false);
@@ -47,7 +49,7 @@ export function ActivityStream(props: ActivityStreamProps) {
     let cancelled = false;
     void (async () => {
       try {
-        const history = await tailEvents(props.client, agentId, 0);
+        const history = await tailAllEvents(client, agentId);
         if (cancelled) {
           return;
         }
@@ -64,7 +66,7 @@ export function ActivityStream(props: ActivityStreamProps) {
       }
     })();
 
-    const unsubscribe = props.client.subscribe((event: Event) => {
+    const unsubscribe = client.subscribe((event: Event) => {
       if (event.type !== "agent_event_appended") {
         return;
       }
@@ -77,7 +79,7 @@ export function ActivityStream(props: ActivityStreamProps) {
       }
       events.set(appendLiveEvent(untracked(() => events()), event.event));
       if (event.event.kind.type === "turn_finished") {
-        props.onTurnFinished?.();
+        onTurnFinished?.();
       }
     });
 

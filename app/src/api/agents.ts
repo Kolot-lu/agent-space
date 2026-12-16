@@ -99,6 +99,34 @@ export async function tailEvents(
 }
 
 /**
+ * Loads the full agent timeline by paging `tail_events` until a page is
+ * shorter than `limit` (oldest first, newest last).
+ */
+export async function tailAllEvents(
+  client: DaemonClient,
+  agent: AgentId,
+  limit: number = DEFAULT_TAIL_EVENTS_LIMIT,
+): Promise<AgentEvent[]> {
+  const all: AgentEvent[] = [];
+  let afterSeq = 0;
+  for (;;) {
+    const page = await tailEvents(client, agent, afterSeq, limit);
+    if (page.length === 0) {
+      return all;
+    }
+    all.push(...page);
+    if (page.length < limit) {
+      return all;
+    }
+    const last = page[page.length - 1];
+    if (last == null) {
+      return all;
+    }
+    afterSeq = last.seq;
+  }
+}
+
+/**
  * Sends text to the project's coordinator (`send_to_coordinator`).
  * The daemon may start the coordinator on the first message.
  * Pass `permissionMode` only when starting or overriding the first-message mode.

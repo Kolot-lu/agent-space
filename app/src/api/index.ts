@@ -33,6 +33,7 @@ export {
   listPendingPermissions,
   answerPermission,
   tailEvents,
+  tailAllEvents,
   DEFAULT_TAIL_EVENTS_LIMIT,
 } from "./agents";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
