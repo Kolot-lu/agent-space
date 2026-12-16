@@ -16,8 +16,10 @@ test("Feed with coordinator shows its activity stream", async () => {
   const app = await openHarness("./tests/test-feed.tsx");
   await app.waitFor("id:feed-harness-load-coord");
   await app.press("id:feed-harness-load-coord");
-  await app.waitUntil(() => screenTexts(app).includes("coord-stream-hello"));
-  expect(screenTexts(app)).toContain("coord-stream-hello");
+  await app.waitUntil(() =>
+    screenTexts(app).some((t) => t.includes("coord-stream-hello")),
+  );
+  expect(screenTexts(app).some((t) => t.includes("coord-stream-hello"))).toBe(true);
 });
 
 test("Feed without coordinator sends Full auto as permission_mode", async () => {

@@ -95,6 +95,7 @@ mount(() => (
         lines={rows}
         estimatedItemSize={28}
         followEnd={false}
+        selectable
       >
         {(item) => <ActivityRow item={item as () => (typeof rows)[number]} />}
       </LogView>

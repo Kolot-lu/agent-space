@@ -14,10 +14,12 @@ test("feed transcript groups chunks and opens at the latest message", async () =
   expect(texts.some((t) => t.includes("design ok") || t === "ok")).toBe(true);
   expect(texts.some((t) => t.includes("usage"))).toBe(false);
   expect(texts.some((t) => t.includes("Turn finished"))).toBe(false);
-  const joined = texts.find((t) => t.includes("Here is the plan"));
-  expect(joined).toBeTruthy();
-  expect(joined).toContain("| Col | Val |");
-  expect(joined).toContain("- first");
+  const joined = texts.join("\n");
+  expect(joined.includes("Here is the plan")).toBe(true);
+  expect(joined.includes("Col")).toBe(true);
+  expect(joined.includes("Val")).toBe(true);
+  expect(joined.includes("first")).toBe(true);
+  expect(joined.includes("| Col | Val |")).toBe(false);
   const secondAt = texts.findIndex((t) => t.includes("Second turn"));
   const firstAt = texts.findIndex((t) => t.includes("Here is the plan"));
   expect(secondAt).toBeGreaterThan(firstAt);

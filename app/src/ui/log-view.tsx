@@ -19,6 +19,11 @@ export type LogViewProps = {
   readonly estimatedItemSize?: number;
   /** Follow the end while new lines append (streaming logs). */
   readonly followEnd?: boolean;
+  /**
+   * Texts in rows select together across the list (Feed / activity). Off for
+   * plain logs that should not steal selection gestures.
+   */
+  readonly selectable?: boolean;
   /** Custom row renderer; defaults to mono `LogLine` text. */
   readonly children?: (item: () => LogItem) => JSX.Element;
 };
@@ -34,6 +39,7 @@ export function LogView(props: LogViewProps) {
   return (
     <View
       testID={props.testID}
+      selectable={props.selectable === true}
       class={[
         "bg-term-bg rounded-(--radius) overflow-hidden min-h-[80px]",
         props.class ?? "",

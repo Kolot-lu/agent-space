@@ -123,6 +123,7 @@ export function ActivityStream(props: ActivityStreamProps) {
           lines={rows()}
           estimatedItemSize={28}
           followEnd
+          selectable
         >
           {(item) => (
             <ActivityRow

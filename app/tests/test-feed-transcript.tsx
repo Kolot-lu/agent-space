@@ -126,6 +126,7 @@ function Harness() {
         lines={rows()}
         estimatedItemSize={48}
         followEnd
+        selectable
       >
         {(item) => <ActivityRow item={item as () => ReturnType<typeof rows>[number]} />}
       </LogView>

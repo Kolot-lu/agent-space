@@ -53,6 +53,9 @@
     },
     "homeDir": true,
     "windows": true,
-    "clipboard": true
+    "clipboard": true,
+    "openUrl": {
+      "schemes": ["https", "http", "mailto"]
+    }
   }
 }

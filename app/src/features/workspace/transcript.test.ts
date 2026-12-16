@@ -50,6 +50,7 @@ test("groups 40 assistant chunks plus usage into one message", () => {
     );
     expect(items[0].text).toBe(expected);
     expect(items[0].id).toBe("1");
+    expect(items[0].streaming).toBe(false);
   }
   expect(items.every((item) => !transcriptItemText(item).includes("usage"))).toBe(true);
 });
@@ -157,8 +158,43 @@ test("message id stays stable when a chunk is appended", () => {
   ]);
   expect(first[0]?.id).toBe("5");
   expect(second[0]?.id).toBe("5");
+  if (first[0]?.type === "message") {
+    expect(first[0].streaming).toBe(true);
+  }
   if (second[0]?.type === "message") {
     expect(second[0].text).toBe("Hello world");
+    expect(second[0].streaming).toBe(true);
+  }
+});
+
+test("assistant reply streaming ends after turn_finished", () => {
+  const open = buildTranscriptItems([
+    kindEvent(1, { type: "assistant_text", text: "## Draft" }),
+  ]);
+  expect(open[0]?.type).toBe("message");
+  if (open[0]?.type === "message") {
+    expect(open[0].streaming).toBe(true);
+  }
+  const closed = buildTranscriptItems([
+    kindEvent(1, { type: "assistant_text", text: "## Draft" }),
+    kindEvent(2, { type: "turn_finished", stop_reason: "end_turn" }),
+  ]);
+  expect(closed[0]?.type).toBe("message");
+  if (closed[0]?.type === "message") {
+    expect(closed[0].streaming).toBe(false);
+  }
+  const beforeTool = buildTranscriptItems([
+    kindEvent(1, { type: "assistant_text", text: "Hi" }),
+    kindEvent(2, {
+      type: "tool_call",
+      call_id: "c1",
+      title: "Read",
+      tool_kind: "read",
+    }),
+  ]);
+  expect(beforeTool[0]?.type).toBe("message");
+  if (beforeTool[0]?.type === "message") {
+    expect(beforeTool[0].streaming).toBe(false);
   }
 });
 

@@ -108,6 +108,7 @@ function Harness() {
         lines={rows()}
         estimatedItemSize={48}
         followEnd={false}
+        selectable
       >
         {(item) => (
           <ActivityRow

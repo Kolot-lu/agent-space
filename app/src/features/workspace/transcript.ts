@@ -13,7 +13,13 @@ import type {
  */
 export type TranscriptItem =
   | { readonly type: "user"; readonly id: string; readonly text: string }
-  | { readonly type: "message"; readonly id: string; readonly text: string }
+  | {
+      readonly type: "message";
+      readonly id: string;
+      readonly text: string;
+      /** True while no turn-ending event has followed this reply's chunks. */
+      readonly streaming: boolean;
+    }
   | { readonly type: "thought"; readonly id: string; readonly text: string }
   | {
       readonly type: "tool";
@@ -71,7 +77,12 @@ export function buildTranscriptItems(
     }
     if (kind.type === "assistant_text") {
       const { text, nextIndex, id } = joinTextRun(events, index, "assistant_text");
-      items.push({ type: "message", id, text });
+      items.push({
+        type: "message",
+        id,
+        text,
+        streaming: isAssistantReplyStreaming(events, nextIndex),
+      });
       index = nextIndex;
       continue;
     }
@@ -321,6 +332,25 @@ function joinTextRun(
     nextIndex: index,
     id: String(first.seq),
   };
+}
+
+/**
+ * A reply is still streaming when nothing after its last chunk has closed the
+ * turn or started another row (tool, thought, user message, …). Trailing
+ * `usage` alone does not end streaming; `turn_finished` / error / exited do.
+ */
+function isAssistantReplyStreaming(
+  events: readonly AgentEvent[],
+  afterIndex: number,
+): boolean {
+  for (let i = afterIndex; i < events.length; i += 1) {
+    const type = events[i]!.kind.type;
+    if (type === "usage") {
+      continue;
+    }
+    return false;
+  }
+  return true;
 }
 
 function previousToolTitle(items: readonly TranscriptItem[]): string | undefined {

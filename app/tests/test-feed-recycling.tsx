@@ -8,6 +8,7 @@ function makeItems(count: number): TranscriptItem[] {
     type: "message" as const,
     id: String(i + 1),
     text: `row-${i + 1}-body`,
+    streaming: false,
   }));
 }
 
@@ -54,6 +55,7 @@ function Harness() {
         lines={items()}
         estimatedItemSize={22}
         followEnd
+        selectable
       >
         {(item) => <ActivityRow item={item as () => TranscriptItem} />}
       </LogView>

@@ -8,6 +8,15 @@ export { AgentDetail, type AgentDetailProps } from "./agent-detail";
 export { ActivityStream, type ActivityStreamProps } from "./activity-stream";
 export { FeedScreen, type FeedScreenProps } from "./feed";
 export { ActivityRow } from "./activity-row";
+export { AssistantReply, type AssistantReplyProps } from "./assistant-reply";
+export {
+  ActivitySelectable,
+  type ActivitySelectableProps,
+} from "./activity-selectable";
+export {
+  copyableMessageText,
+  popupActivityContextMenu,
+} from "./activity-copy";
 export {
   buildTranscriptItems,
   visibleTranscriptItems,
