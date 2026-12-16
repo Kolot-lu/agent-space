@@ -1,5 +1,10 @@
 import { Text, View, signal } from "nsh";
-import { errorMessage, type DaemonClient } from "../../../api";
+import {
+  errorMessage,
+  isBusyAgentStatus,
+  pauseAgent,
+  type DaemonClient,
+} from "../../../api";
 import type {
   Agent,
   PermissionMode,
@@ -15,6 +20,7 @@ import {
 } from "../../permissions";
 import { Composer, EmptyState } from "../../../ui";
 import { ActivityStream } from "../activity-stream";
+import { agentActionFlags } from "../agent-actions";
 
 export type FeedScreenProps = {
   readonly project: Project;
@@ -83,6 +89,28 @@ export function FeedScreen(props: FeedScreenProps) {
 
   const errorText = () => localError() ?? props.sendError ?? null;
   const isSending = () => optimistic() || props.sending === true;
+  const coordinatorWorking = (): boolean => {
+    const coord = props.coordinator;
+    if (coord == null) {
+      return false;
+    }
+    return (
+      isBusyAgentStatus(coord.status) &&
+      agentActionFlags(coord.status).canPause
+    );
+  };
+
+  async function stopCoordinator(): Promise<void> {
+    const coord = props.coordinator;
+    if (coord == null) {
+      return;
+    }
+    try {
+      await pauseAgent(props.client, coord.id);
+    } catch (err) {
+      localError.set(errorMessage(err));
+    }
+  }
 
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
@@ -152,12 +180,16 @@ export function FeedScreen(props: FeedScreenProps) {
           <Composer
             testID="feed-composer"
             sendTestID="feed-send"
+            stopTestID="feed-composer-stop"
             value={draft()}
             onChange={(value) => draft.set(value)}
             onSend={() => void submit()}
             placeholder="Tell the coordinator what to change…"
             accessibilityLabel="Message the coordinator"
+            targetName="coordinator"
             sending={isSending()}
+            working={coordinatorWorking()}
+            onStop={() => void stopCoordinator()}
           />
         </View>
       </View>

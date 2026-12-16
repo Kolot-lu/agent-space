@@ -20,6 +20,9 @@ test("send calls SendInput with the typed text", async () => {
   await app.waitFor("id:workspace-nav-feed");
   await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await app.waitFor("id:workspace-send-input");
+  // Running agents show Stop instead of Send; pause so Send is available.
+  await app.press("id:workspace-pause");
+  await app.waitFor("id:workspace-send");
   await app.type("id:workspace-send-input", "hello workers");
   await app.press("id:workspace-send");
   await app.waitUntil(() => screenTexts(app).some((t) => t.includes("|hello workers")));

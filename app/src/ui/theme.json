@@ -85,7 +85,7 @@
       "control-h-sm": "24px",
       "status-h": "20px",
       "font-sans": "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Cantarell, system-ui, sans-serif",
-      "font-mono": "'SF Mono', ui-monospace, Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace"
+      "font-mono": "ui-monospace, Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace"
     },
     "dark": {
       "background": "#1C1C1F",
@@ -172,7 +172,7 @@
       "control-h-sm": "24px",
       "status-h": "20px",
       "font-sans": "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Cantarell, system-ui, sans-serif",
-      "font-mono": "'SF Mono', ui-monospace, Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace"
+      "font-mono": "ui-monospace, Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace"
     }
   }
 }

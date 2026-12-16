@@ -15,7 +15,11 @@ export {
   estimateProviderListHeight,
   type ProviderSelectProps,
 } from "./provider-select";
-export { Composer, type ComposerProps } from "./composer";
+export {
+  Composer,
+  type ComposerHandle,
+  type ComposerProps,
+} from "./composer";
 export {
   composerKeyAction,
   type ComposerKeyAction,

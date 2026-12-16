@@ -234,15 +234,26 @@ export function AgentDetail(props: AgentDetailProps) {
               <Composer
                 testID="workspace-send-input"
                 sendTestID="workspace-send"
+                stopTestID="workspace-composer-stop"
                 value={draft()}
                 onChange={(value) => draft.set(value)}
                 onSend={() => void submitSend(agentSig())}
                 placeholder="Message the agent"
                 accessibilityLabel="Message the agent"
+                targetName={agentSig().name}
                 disabled={!agentActionFlags(agentSig().status).canSend}
                 sending={
                   props.busy === true &&
                   agentActionFlags(agentSig().status).canSend
+                }
+                working={
+                  agentActionFlags(agentSig().status).canPause &&
+                  props.onPause != null
+                }
+                onStop={
+                  props.onPause != null
+                    ? () => void runAction(props.onPause, agentSig())
+                    : undefined
                 }
               />
             </View>
