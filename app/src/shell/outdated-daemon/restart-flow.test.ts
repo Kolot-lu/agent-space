@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import type { DaemonClient } from "../../api";
 import type { Agent, Project } from "../../generated";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../../features/workspace";
+import { BUSY_SAMPLE_AGENT_IDS } from "./fake-scheduler";
 import { listAllAgents, stopBusyAgents } from "./restart-flow";
 
 const IDLE: Agent = {
@@ -34,13 +35,7 @@ test("stopBusyAgents stops only shutdown-blocking statuses", async () => {
       return { ...agent, status: { type: "stopped" } };
     },
   });
-  expect(stopped.sort()).toEqual(
-    [
-      SAMPLE_AGENTS[0]!.id,
-      SAMPLE_AGENTS[1]!.id,
-      SAMPLE_AGENTS[2]!.id,
-    ].sort(),
-  );
+  expect(stopped.sort()).toEqual([...BUSY_SAMPLE_AGENT_IDS]);
   expect(stopped).not.toContain(SAMPLE_AGENTS[3]!.id);
   expect(stopped).not.toContain(IDLE.id);
 });

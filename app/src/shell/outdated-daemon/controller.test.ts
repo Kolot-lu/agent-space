@@ -2,7 +2,8 @@ import { expect, test } from "nsh/test";
 import type { DaemonClient } from "../../api";
 import type { Agent, Event, Project } from "../../generated";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../../features/workspace";
-import { createOutdatedDaemonController } from "./controller";
+import { createOutdatedDaemonController, type OutdatedDaemonController } from "./controller";
+import { BUSY_SAMPLE_AGENT_IDS, manualScheduler } from "./fake-scheduler";
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -49,75 +50,52 @@ test("outdated_busy shows the banner waiting state", () => {
   controller.dispose();
 });
 
-test("all agents idle after debounce restarts once via reconnect", async () => {
-  let reconnects = 0;
-  let scheduled: (() => void) | null = null;
+const NO_STOP_APIS = {
+  listProjects: async () => [] as Project[],
+  listAgents: async () => [] as Agent[],
+  stopAgent: async (_c: DaemonClient, id: string): Promise<Agent> => {
+    throw new Error(`unexpected stop ${id}`);
+  },
+};
+
+/** Outdated controller bound to a fake client, with a manual idle timer. */
+function waitingController(onReconnect: (c: OutdatedDaemonController) => void) {
+  const scheduler = manualScheduler();
   const { client, emit } = fakeClient();
-  const controller = createOutdatedDaemonController({
+  let reconnects = 0;
+  const controller: OutdatedDaemonController = createOutdatedDaemonController({
     reconnect: async () => {
       reconnects += 1;
-      controller.applyEnsureResult({ kind: "restarted", pid: 1 });
+      onReconnect(controller);
     },
     getClient: () => client,
-    apis: {
-      listProjects: async () => [] as Project[],
-      listAgents: async () => [] as Agent[],
-      stopAgent: async (_c, id) => {
-        throw new Error(`unexpected stop ${id}`);
-      },
-    },
-    schedule: (run) => {
-      scheduled = run;
-      return {
-        clear: () => {
-          scheduled = null;
-        },
-      };
-    },
+    apis: NO_STOP_APIS,
+    schedule: scheduler.schedule,
   });
   controller.applyEnsureResult({ kind: "outdated_busy" });
   controller.bindClient(client);
   emit({ type: "agent_saved", agent: idleAgent(SAMPLE_AGENTS[1]!) });
-  expect(scheduled).not.toBe(null);
-  scheduled!();
+  return { controller, scheduler, emit, reconnects: () => reconnects };
+}
+
+test("all agents idle after debounce restarts once via reconnect", async () => {
+  const { controller, scheduler, reconnects } = waitingController((c) =>
+    c.applyEnsureResult({ kind: "restarted", pid: 1 }),
+  );
+  expect(scheduler.isPending()).toBe(true);
+  scheduler.fire();
   await wait(0);
-  expect(reconnects).toBe(1);
+  expect(reconnects()).toBe(1);
   expect(controller.showsBanner()).toBe(false);
   controller.dispose();
 });
 
-test("an agent going busy within the debounce cancels auto-restart", async () => {
-  let reconnects = 0;
-  let scheduled: (() => void) | null = null;
-  const { client, emit } = fakeClient();
-  const controller = createOutdatedDaemonController({
-    reconnect: async () => {
-      reconnects += 1;
-    },
-    getClient: () => client,
-    apis: {
-      listProjects: async () => [] as Project[],
-      listAgents: async () => [] as Agent[],
-      stopAgent: async (_c, id) => {
-        throw new Error(`unexpected stop ${id}`);
-      },
-    },
-    schedule: (run) => {
-      scheduled = run;
-      return {
-        clear: () => {
-          scheduled = null;
-        },
-      };
-    },
-  });
-  controller.applyEnsureResult({ kind: "outdated_busy" });
-  controller.bindClient(client);
-  emit({ type: "agent_saved", agent: idleAgent(SAMPLE_AGENTS[1]!) });
-  expect(scheduled).not.toBe(null);
+test("an agent going busy within the debounce cancels auto-restart", () => {
+  const { controller, scheduler, emit, reconnects } = waitingController(() => {});
+  expect(scheduler.isPending()).toBe(true);
   emit({ type: "agent_saved", agent: SAMPLE_AGENTS[1]! });
-  expect(scheduled).toBe(null);
-  expect(reconnects).toBe(0);
+  expect(scheduler.isPending()).toBe(false);
+  expect(reconnects()).toBe(0);
   controller.dispose();
 });
 
@@ -145,13 +123,7 @@ test("Restart now stops busy agents then reconnects; failure keeps the banner", 
   controller.confirmRestartNow();
   await wait(0);
   await wait(0);
-  expect(stopped.sort()).toEqual(
-    [
-      SAMPLE_AGENTS[0]!.id,
-      SAMPLE_AGENTS[1]!.id,
-      SAMPLE_AGENTS[2]!.id,
-    ].sort(),
-  );
+  expect(stopped.sort()).toEqual([...BUSY_SAMPLE_AGENT_IDS]);
   expect(controller.phase().kind).toBe("failed");
   expect(controller.errorMessage()).toBe("spawn failed");
   expect(controller.showsBanner()).toBe(true);
