@@ -3,7 +3,7 @@ import type { ModelChoice, ModelOption, ProviderInfo } from "../../generated";
 import { Button, Panel } from "../../ui";
 import { FieldError } from "./field-error";
 import { choicesEqual } from "./model-catalog";
-import { ModelPicker } from "./model-picker";
+import { ModelPicker, type ModelSetupCallbacks } from "./model-picker";
 
 export type ModelDefaultsCardProps = {
   readonly title: string;
@@ -17,10 +17,7 @@ export type ModelDefaultsCardProps = {
   readonly error?: string | null;
   readonly saving?: boolean;
   readonly disabled?: boolean;
-  readonly onChange: (value: ModelChoice) => void;
-  readonly onProviderChange: (provider: string) => void;
-  readonly isReady?: (provider: string) => boolean;
-  readonly onSetup?: (provider: string) => void;
+  readonly setup: ModelSetupCallbacks;
   readonly onSave: () => void;
 };
 
@@ -41,12 +38,9 @@ export function ModelDefaultsCard(props: ModelDefaultsCardProps) {
         value={props.value}
         providers={props.providers}
         models={props.models}
-        onChange={props.onChange}
-        onProviderChange={props.onProviderChange}
-        isReady={props.isReady}
-        onSetup={props.onSetup}
         disabled={props.disabled === true || props.saving === true}
         testID={props.testID}
+        {...props.setup}
       />
       <FieldError testID={`${props.testID}-models-error`} message={props.modelsError} />
       <FieldError testID={`${props.testID}-error`} message={props.error} />

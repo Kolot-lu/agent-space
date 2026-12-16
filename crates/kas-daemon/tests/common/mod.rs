@@ -26,11 +26,13 @@ pub(crate) use mcp::{
     insert_coordinator_token, list_tools, tool_text,
 };
 pub(crate) use script::{
-    ack_marker_updates, write_coordinator_mcp_script, write_flow_script, write_script,
+    ack_marker_updates, write_coordinator_mcp_script, write_empty_fake_script, write_flow_script,
+    write_script,
 };
 pub(crate) use server::{
-    RelayServer, compose_options, compose_options_with_script, connect_relay, create_project,
-    fake_binary, hello_and_welcome, make_git_dir, relay_agent, start_relay_server,
+    CoordinatorRelay, RelayServer, compose_options, compose_options_with_script,
+    connect_coordinator_relay, connect_relay, create_project, fake_binary, hello_and_welcome,
+    make_git_dir, relay_agent, start_relay_server,
 };
 pub(crate) use ui::{
     assert_marker_absent, assert_marker_delivered, await_response, is_pending, request_output,

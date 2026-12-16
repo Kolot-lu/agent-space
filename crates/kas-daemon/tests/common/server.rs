@@ -148,3 +148,32 @@ pub(crate) async fn connect_relay(
     hello_and_welcome(&mut ws, token).await;
     (relay, ws)
 }
+
+/// Empty fake script + `/ui` relay + project + coordinator MCP bearer.
+pub(crate) struct CoordinatorRelay {
+    pub data: tempfile::TempDir,
+    pub git: tempfile::TempDir,
+    pub relay: RelayServer,
+    pub ws: kas_server::testing::WsStream,
+    pub project_id: kas_protocol::ProjectId,
+}
+
+/// Boots [`CoordinatorRelay`] for MCP→UI broadcast tests.
+pub(crate) async fn connect_coordinator_relay(
+    project_name: &str,
+    mcp_token: &str,
+    agent_id: &str,
+) -> CoordinatorRelay {
+    let data = tempfile::tempdir().expect("data dir");
+    let script = super::write_empty_fake_script(data.path());
+    let (relay, mut ws) = connect_relay(data.path().to_path_buf(), "ui-token", script).await;
+    let (git, project_id) = create_project(&mut ws, project_name).await;
+    super::insert_coordinator_token(&relay, mcp_token, &project_id, agent_id);
+    CoordinatorRelay {
+        data,
+        git,
+        relay,
+        ws,
+        project_id,
+    }
+}

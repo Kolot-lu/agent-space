@@ -78,6 +78,21 @@ pub(crate) async fn assert_rejected(ws: &mut kas_server::testing::WsStream, code
     assert_eq!(error.code, code);
 }
 
+pub(crate) async fn connect_with_idle_agent(
+    token: &str,
+) -> (
+    kas_server::testing::WsStream,
+    UiHarness,
+    tempfile::TempDir,
+    kas_protocol::Agent,
+) {
+    let (mut ws, harness) = connect_welcomed(token).await;
+    let git = make_git_dir();
+    let path = git.path().to_string_lossy().into_owned();
+    let agent = create_spawn_and_list_idle(&mut ws, path, sample_new_agent()).await;
+    (ws, harness, git, agent)
+}
+
 pub(crate) async fn connect_welcomed(token: &str) -> (kas_server::testing::WsStream, UiHarness) {
     let harness = serve(token).await;
     let mut ws = connect(&harness.url).await;

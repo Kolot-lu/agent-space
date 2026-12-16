@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo, RoleModel } from "../../generated";
 import { Button, ProviderModelChip, displayNameOf } from "../../ui";
 import { FieldError } from "./field-error";
-import { ModelPicker } from "./model-picker";
+import { ModelPicker, type ModelSetupCallbacks } from "./model-picker";
 
 export type RoleRowProps = {
   readonly role: RoleModel;
@@ -13,10 +13,7 @@ export type RoleRowProps = {
   readonly error: string | null;
   readonly busy: boolean;
   readonly onEdit: () => void;
-  readonly onChange: (value: ModelChoice) => void;
-  readonly onProviderChange: (provider: string) => void;
-  readonly isReady?: (provider: string) => boolean;
-  readonly onSetup?: (provider: string) => void;
+  readonly setup: ModelSetupCallbacks;
   readonly onSave: () => void;
   readonly onRemove: () => void;
 };
@@ -57,12 +54,9 @@ export function RoleRow(props: RoleRowProps) {
           value={props.draft!}
           providers={props.providers}
           models={props.models}
-          onChange={props.onChange}
-          onProviderChange={props.onProviderChange}
-          isReady={props.isReady}
-          onSetup={props.onSetup}
           disabled={props.busy}
           testID={`role-edit-model-${props.role.role}`}
+          {...props.setup}
         />
         <FieldError testID={`role-error-${props.role.role}`} message={props.error} />
         <View class="flex-row gap-2">

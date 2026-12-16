@@ -51,10 +51,7 @@ async fn send_input_records_one_user_message_event() {
 
 #[tokio::test]
 async fn tail_events_returns_history_and_pages_by_after_seq() {
-    let (mut ws, harness) = connect_welcomed("secret").await;
-    let git = make_git_dir();
-    let path = git.path().to_string_lossy().into_owned();
-    let agent = create_spawn_and_list_idle(&mut ws, path, sample_new_agent()).await;
+    let (mut ws, harness, _git, agent) = connect_with_idle_agent("secret").await;
     let domain_id = parse_domain_agent_id(&agent.id);
     let session = harness
         .connector

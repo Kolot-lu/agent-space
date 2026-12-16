@@ -79,6 +79,23 @@ export function settingsScreenReady(input: {
   );
 }
 
+/** Reads settings-screen signals and reports whether the body can render. */
+export function settingsReadyFrom(signals: {
+  readonly loading: () => boolean;
+  readonly settings: () => ModelSettings | null;
+  readonly coordinator: () => ModelChoice | null;
+  readonly worker: () => ModelChoice | null;
+  readonly loadError: () => string | null;
+}): boolean {
+  return settingsScreenReady({
+    loading: signals.loading(),
+    settings: signals.settings(),
+    coordinator: signals.coordinator(),
+    worker: signals.worker(),
+    loadError: signals.loadError(),
+  });
+}
+
 export type SettingsPageProps = {
   readonly testID: string;
   readonly title: string;

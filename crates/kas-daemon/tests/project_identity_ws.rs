@@ -10,23 +10,17 @@ use std::time::Duration;
 
 #[tokio::test]
 async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
-    let data = tempfile::tempdir().expect("data dir");
-    let script = data.path().join("script.json");
-    std::fs::write(&script, r#"{"session_id":"fake","turns":[]}"#).expect("script");
-
-    let (relay, mut ws) =
-        common::connect_relay(data.path().to_path_buf(), "ui-token", script).await;
-    let (_git, project_id) = common::create_project(&mut ws, "LiveIdentity").await;
-    let token = "coord-identity-token";
-    common::insert_coordinator_token(
-        &relay,
-        token,
-        &project_id,
+    let mut fx = common::connect_coordinator_relay(
+        "LiveIdentity",
+        "coord-identity-token",
         "00000000-0000-0000-0000-0000000000aa",
-    );
+    )
+    .await;
+    let project_id = fx.project_id.clone();
+    let token = "coord-identity-token";
 
     let text = common::call_tool_ok(
-        relay.mcp_router.clone(),
+        fx.relay.mcp_router.clone(),
         token,
         "update_project",
         &json!({
@@ -46,7 +40,7 @@ async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
     while tokio::time::Instant::now() < deadline && !(saw_saved && saw_identity) {
         let Some(message) =
-            kas_server::testing::recv_server_timeout(&mut ws, Duration::from_millis(500)).await
+            kas_server::testing::recv_server_timeout(&mut fx.ws, Duration::from_millis(500)).await
         else {
             break;
         };

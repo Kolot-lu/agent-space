@@ -7,22 +7,38 @@ export type ActivityItemProps = {
   readonly item: () => TranscriptItem;
 };
 
+function MonoSelectable(props: {
+  readonly testID: string;
+  readonly item: () => TranscriptItem;
+  readonly textClass: string;
+  readonly class?: string;
+  readonly text: () => string;
+}) {
+  return (
+    <ActivitySelectable
+      testID={props.testID}
+      class={props.class}
+      messageText={() => copyableMessageText(props.item())}
+    >
+      <Text class={props.textClass}>{props.text}</Text>
+    </ActivitySelectable>
+  );
+}
+
 /** User message bubble (right-aligned). */
 export function ActivityUserRow(props: ActivityItemProps) {
   return (
     <View class="items-end pl-10">
-      <ActivitySelectable
+      <MonoSelectable
         testID={`activity-user-${props.item().id}`}
+        item={props.item}
+        textClass="font-mono text-[12px] leading-[18px] text-term-fg"
         class="max-w-full rounded-[10px] border border-border bg-surface-2 px-3 py-2.5"
-        messageText={() => copyableMessageText(props.item())}
-      >
-        <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
-          {() => {
-            const item = props.item();
-            return item.type === "user" ? item.text : "";
-          }}
-        </Text>
-      </ActivitySelectable>
+        text={() => {
+          const item = props.item();
+          return item.type === "user" ? item.text : "";
+        }}
+      />
     </View>
   );
 }
@@ -30,17 +46,15 @@ export function ActivityUserRow(props: ActivityItemProps) {
 /** Dim thought / reasoning line. */
 export function ActivityThoughtRow(props: ActivityItemProps) {
   return (
-    <ActivitySelectable
+    <MonoSelectable
       testID={`activity-thought-${props.item().id}`}
-      messageText={() => copyableMessageText(props.item())}
-    >
-      <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
-        {() => {
-          const item = props.item();
-          return item.type === "thought" ? item.text : "";
-        }}
-      </Text>
-    </ActivitySelectable>
+      item={props.item}
+      textClass="font-mono text-[12px] leading-[18px] text-term-dim"
+      text={() => {
+        const item = props.item();
+        return item.type === "thought" ? item.text : "";
+      }}
+    />
   );
 }
 
@@ -59,62 +73,56 @@ export function ActivityStartedRow(props: ActivityItemProps) {
 /** Agent error line. */
 export function ActivityErrorRow(props: ActivityItemProps) {
   return (
-    <ActivitySelectable
+    <MonoSelectable
       testID={`activity-error-${props.item().id}`}
-      messageText={() => copyableMessageText(props.item())}
-    >
-      <Text class="font-mono text-[12px] leading-[18px] text-s-fail">
-        {() => {
-          const item = props.item();
-          return item.type === "error" ? item.message : "";
-        }}
-      </Text>
-    </ActivitySelectable>
+      item={props.item}
+      textClass="font-mono text-[12px] leading-[18px] text-s-fail"
+      text={() => {
+        const item = props.item();
+        return item.type === "error" ? item.message : "";
+      }}
+    />
   );
 }
 
 /** Agent exited marker with optional exit code. */
 export function ActivityExitedRow(props: ActivityItemProps) {
   return (
-    <ActivitySelectable
+    <MonoSelectable
       testID={`activity-exited-${props.item().id}`}
-      messageText={() => copyableMessageText(props.item())}
-    >
-      <Text class="font-mono text-[12px] leading-[18px] text-term-dim">
-        {() => {
-          const item = props.item();
-          if (item.type !== "exited") {
-            return "";
-          }
-          return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";
-        }}
-      </Text>
-    </ActivitySelectable>
+      item={props.item}
+      textClass="font-mono text-[12px] leading-[18px] text-term-dim"
+      text={() => {
+        const item = props.item();
+        if (item.type !== "exited") {
+          return "";
+        }
+        return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";
+      }}
+    />
   );
 }
 
 /** Pending permission request highlight. */
 export function ActivityPermissionRow(props: ActivityItemProps) {
   return (
-    <ActivitySelectable
+    <MonoSelectable
       testID={`activity-permission-${props.item().id}`}
+      item={props.item}
+      textClass="font-mono text-[12px] leading-[18px] text-s-perm"
       class="py-1 px-1.5 rounded-(--radius) bg-s-perm-bg"
-      messageText={() => copyableMessageText(props.item())}
-    >
-      <Text class="font-mono text-[12px] leading-[18px] text-s-perm">
-        {() => {
-          const item = props.item();
-          if (item.type !== "permission") {
-            return "";
-          }
-          const title =
-            item.toolTitle != null && item.toolTitle !== ""
-              ? item.toolTitle
-              : "tool";
-          return `Waiting for your approval · ${title}`;
-        }}
-      </Text>
-    </ActivitySelectable>
+      text={() => {
+        const item = props.item();
+        if (item.type !== "permission") {
+          return "";
+        }
+        const title =
+          item.toolTitle != null && item.toolTitle !== ""
+            ? item.toolTitle
+            : "tool";
+        return `Waiting for your approval · ${title}`;
+      }}
+    />
   );
 }
 

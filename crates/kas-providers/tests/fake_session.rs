@@ -132,6 +132,47 @@ pub(crate) async fn start_session(
     (session, sink, Arc::new(connector))
 }
 
+/// Starts a fake ACP session with a config-option log file (for permission-mode tests).
+pub(crate) async fn start_logged_fake(
+    provider: &str,
+    model: &str,
+    script: &str,
+) -> (
+    Arc<dyn AgentSession>,
+    Arc<RecordingSink>,
+    tempfile::NamedTempFile,
+) {
+    let config_log = tempfile::NamedTempFile::new().expect("config log");
+    let mut env = std::collections::BTreeMap::new();
+    env.insert(
+        "FAKE_ACP_SCRIPT".to_owned(),
+        script_path(script).display().to_string(),
+    );
+    env.insert(
+        "FAKE_ACP_CONFIG_LOG".to_owned(),
+        config_log.path().display().to_string(),
+    );
+    let profile = kas_providers::ProviderProfile::new(
+        ProviderId::new(provider).expect("provider id"),
+        fake_bin(),
+        Vec::new(),
+        env,
+    );
+    let mut registry = kas_providers::ProviderRegistry::new();
+    registry.insert(profile);
+    let connector = AcpConnector::new(registry);
+    let sink = RecordingSink::new();
+    let mut spec = launch_spec();
+    spec.model.provider = ProviderId::new(provider).expect("provider id");
+    spec.model.model = ModelId::new(model).expect("model");
+    spec.permission_mode = PermissionMode::Manual;
+    let session = connector
+        .start(spec, Arc::clone(&sink) as Arc<dyn EventSink>)
+        .await
+        .expect("start session");
+    (session, sink, config_log)
+}
+
 pub(crate) fn has_assistant_text(events: &[AgentEventKind], expected: &str) -> bool {
     events.iter().any(|event| {
         matches!(

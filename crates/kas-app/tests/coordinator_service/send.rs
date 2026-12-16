@@ -15,6 +15,16 @@ async fn user_message_texts(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<
         .collect()
 }
 
+async fn inbox_bodies(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String> {
+    fx.mailbox
+        .inbox(agent_id, true)
+        .await
+        .expect("inbox")
+        .into_iter()
+        .map(|message| message.body().to_owned())
+        .collect()
+}
+
 #[tokio::test]
 async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
     let fx = fixture("fake-default").await;
@@ -71,14 +81,7 @@ async fn send_to_busy_coordinator_queues_mailbox_note() {
         .send(project.id(), "follow-up while busy".to_owned(), None)
         .await
         .expect("send");
-    let inbox = fx
-        .mailbox
-        .inbox(agent.id(), true)
-        .await
-        .expect("inbox")
-        .into_iter()
-        .map(|message| message.body().to_owned())
-        .collect::<Vec<_>>();
+    let inbox = inbox_bodies(&fx, agent.id()).await;
     assert_eq!(inbox, vec!["follow-up while busy".to_owned()]);
     assert_eq!(
         user_message_texts(&fx, agent.id()).await,
@@ -181,14 +184,7 @@ async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
         .await
         .expect("send falls back to the mailbox instead of failing");
 
-    let inbox = fx
-        .mailbox
-        .inbox(agent.id(), true)
-        .await
-        .expect("inbox")
-        .into_iter()
-        .map(|message| message.body().to_owned())
-        .collect::<Vec<_>>();
+    let inbox = inbox_bodies(&fx, agent.id()).await;
     assert!(
         inbox.contains(&"user message".to_owned()),
         "text lost on the race must be queued through the mailbox: {inbox:?}"

@@ -95,16 +95,25 @@ pub(crate) fn with_busy_slot<R>(
     kind: BusyKind,
     f: impl FnOnce(&ActiveInstall) -> AppResult<R>,
 ) -> AppResult<R> {
+    map_busy_slot(installs, provider, kind, f)
+        .unwrap_or_else(|| Err(not_busy_error(provider, kind)))
+}
+
+/// Maps a busy slot of `kind` when present; returns `None` when missing or wrong kind.
+pub(crate) fn map_busy_slot<R>(
+    installs: &Mutex<HashMap<String, ActiveInstall>>,
+    provider: &ProviderId,
+    kind: BusyKind,
+    f: impl FnOnce(&ActiveInstall) -> R,
+) -> Option<R> {
     let map = installs
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(slot) = map.get(provider.as_str()) else {
-        return Err(not_busy_error(provider, kind));
-    };
+    let slot = map.get(provider.as_str())?;
     if slot.kind != kind {
-        return Err(not_busy_error(provider, kind));
+        return None;
     }
-    f(slot)
+    Some(f(slot))
 }
 
 /// Cancels an in-flight busy slot of `kind` and returns its previous snapshot.

@@ -1,0 +1,9 @@
+import type { AgentId } from "../../generated";
+
+/** Current pane in the workspace sidebar / main area. */
+export type WorkspaceSelection =
+  | { readonly type: "feed" }
+  | { readonly type: "tasks" }
+  | { readonly type: "messages" }
+  | { readonly type: "settings" }
+  | { readonly type: "agent"; readonly id: AgentId };

@@ -8,21 +8,36 @@ use kas_runtime::GitWorkspace;
 use kas_runtime::testing::{init_git_repo, init_unborn_git_repo};
 use std::path::Path;
 use std::process::Command;
-use tempfile::tempdir;
+use tempfile::{TempDir, tempdir};
 use uuid::Uuid;
+
+struct GitFixture {
+    repo_dir: TempDir,
+    base: TempDir,
+    workspace: GitWorkspace,
+}
+
+fn open_git_workspace() -> GitFixture {
+    let repo_dir = tempdir().expect("repo tempdir");
+    init_git_repo(repo_dir.path());
+    let base = tempdir().expect("worktree base");
+    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    GitFixture {
+        repo_dir,
+        base,
+        workspace,
+    }
+}
 
 #[tokio::test]
 async fn workspace_add_remove() {
-    let repo_dir = tempdir().expect("repo tempdir");
-    init_git_repo(repo_dir.path());
-
-    let base = tempdir().expect("worktree base");
-    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    let fx = open_git_workspace();
     let project = ProjectId::from_uuid(Uuid::from_u128(42));
     let agent = AgentName::new("worker").expect("agent name");
 
-    let worktree = workspace
-        .create_worktree(project, &agent, repo_dir.path())
+    let worktree = fx
+        .workspace
+        .create_worktree(project, &agent, fx.repo_dir.path())
         .await
         .expect("create_worktree");
 
@@ -31,7 +46,10 @@ async fn workspace_add_remove() {
         "worktree path missing: {}",
         worktree.display()
     );
-    assert!(worktree.starts_with(base.path()), "worktree not under base");
+    assert!(
+        worktree.starts_with(fx.base.path()),
+        "worktree not under base"
+    );
     assert_eq!(
         git_output(worktree.as_path(), &["rev-parse", "--is-inside-work-tree"]).trim(),
         "true"
@@ -48,7 +66,8 @@ async fn workspace_add_remove() {
         format!("kas/{short}/worker")
     );
 
-    let outcome = workspace
+    let outcome = fx
+        .workspace
         .remove_worktree(&worktree)
         .await
         .expect("remove_worktree");
@@ -62,7 +81,7 @@ async fn workspace_add_remove() {
     assert!(
         Command::new("git")
             .args(["rev-parse", "--verify", &format!("refs/heads/{branch}")])
-            .current_dir(repo_dir.path())
+            .current_dir(fx.repo_dir.path())
             .status()
             .expect("branch check")
             .success(),
@@ -72,22 +91,21 @@ async fn workspace_add_remove() {
 
 #[tokio::test]
 async fn two_projects_get_distinct_worktree_branches() {
-    let repo_dir = tempdir().expect("repo tempdir");
-    init_git_repo(repo_dir.path());
-    let base = tempdir().expect("worktree base");
-    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
+    let fx = open_git_workspace();
     let agent = AgentName::new("worker").expect("agent name");
     let project_a =
         ProjectId::from_uuid(Uuid::from_u128(0x1111_0000_0000_0000_0000_0000_0000_0001));
     let project_b =
         ProjectId::from_uuid(Uuid::from_u128(0x2222_0000_0000_0000_0000_0000_0000_0002));
 
-    let wt_a = workspace
-        .create_worktree(project_a, &agent, repo_dir.path())
+    let wt_a = fx
+        .workspace
+        .create_worktree(project_a, &agent, fx.repo_dir.path())
         .await
         .expect("worktree a");
-    let wt_b = workspace
-        .create_worktree(project_b, &agent, repo_dir.path())
+    let wt_b = fx
+        .workspace
+        .create_worktree(project_b, &agent, fx.repo_dir.path())
         .await
         .expect("worktree b");
     let branch_a = git_output(wt_a.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -130,17 +148,15 @@ async fn create_first_commit_on_unborn_then_refuses_second() {
 
 #[tokio::test]
 async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
-    let repo_dir = tempdir().expect("repo tempdir");
-    init_git_repo(repo_dir.path());
-    let marker = repo_dir.path().join("KEEP_ME.txt");
+    let fx = open_git_workspace();
+    let marker = fx.repo_dir.path().join("KEEP_ME.txt");
     std::fs::write(&marker, "main\n").expect("main file");
 
-    let base = tempdir().expect("worktree base");
-    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
     let project = ProjectId::from_uuid(Uuid::from_u128(99));
     let agent = AgentName::new("worker").expect("agent name");
-    let worktree = workspace
-        .create_worktree(project, &agent, repo_dir.path())
+    let worktree = fx
+        .workspace
+        .create_worktree(project, &agent, fx.repo_dir.path())
         .await
         .expect("create_worktree");
     let dirty = worktree.join("dirty.txt");
@@ -157,7 +173,8 @@ async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
     assert!(porcelain.status.success());
     assert_ne!(String::from_utf8_lossy(&porcelain.stdout).trim(), "");
 
-    let outcome = workspace
+    let outcome = fx
+        .workspace
         .remove_worktree(&worktree)
         .await
         .expect("remove_worktree");
@@ -172,19 +189,17 @@ async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
         "main\n"
     );
     assert!(
-        repo_dir.path().join(".git").exists(),
+        fx.repo_dir.path().join(".git").exists(),
         "main repo must stay intact"
     );
 }
 
 #[tokio::test]
 async fn remove_refuses_path_outside_worktrees_base() {
-    let repo_dir = tempdir().expect("repo tempdir");
-    init_git_repo(repo_dir.path());
-    let base = tempdir().expect("worktree base");
-    let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("GitWorkspace::new");
-    let err = workspace
-        .remove_worktree(repo_dir.path())
+    let fx = open_git_workspace();
+    let err = fx
+        .workspace
+        .remove_worktree(fx.repo_dir.path())
         .await
         .expect_err("outside base");
     assert!(matches!(err, AppError::Validation(msg) if msg.contains("outside")));

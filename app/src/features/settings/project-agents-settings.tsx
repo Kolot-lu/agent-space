@@ -11,7 +11,7 @@ import {
   finishWhenMounted,
   refetchOnModelSettingsChange,
   setLoadErrorIfAlive,
-  settingsScreenReady,
+  settingsReadyFrom,
 } from "./settings-page";
 
 export type ProjectAgentsSettingsProps = {
@@ -221,7 +221,15 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           }
         />
       </If>
-      <If when={ready()}>
+      <If
+        when={settingsReadyFrom({
+          loading,
+          settings,
+          coordinator,
+          worker,
+          loadError,
+        })}
+      >
         <ProjectDefaultsCard
           stored={settings()!.project ?? null}
           overriding={overriding()}
@@ -236,9 +244,11 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
           onOverride={beginOverride}
           onCoordinatorChange={(value) => accept(coordinator, value)}
           onWorkerChange={(value) => accept(worker, value)}
-          onProviderChange={rememberProvider}
-          isReady={props.isReady}
-          onSetup={props.onSetupProvider}
+          setup={{
+            onProviderChange: rememberProvider,
+            isReady: props.isReady,
+            onSetup: props.onSetupProvider,
+          }}
           onSave={() => {
             void saveDefaults();
           }}
@@ -260,14 +270,4 @@ export function ProjectAgentsSettings(props: ProjectAgentsSettingsProps) {
       </If>
     </SettingsPage>
   );
-
-  function ready(): boolean {
-    return settingsScreenReady({
-      loading: loading(),
-      settings: settings(),
-      coordinator: coordinator(),
-      worker: worker(),
-      loadError: loadError(),
-    });
-  }
 }

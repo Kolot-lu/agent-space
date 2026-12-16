@@ -13,6 +13,16 @@ pub(crate) fn write_script(path: &Path, script: &serde_json::Value) {
     std::fs::write(path, script.to_string()).expect("write fake-agent script");
 }
 
+/// Empty fake-agent script under `data_dir/script.json` (no turns).
+pub(crate) fn write_empty_fake_script(data_dir: &Path) -> std::path::PathBuf {
+    let script = data_dir.join("script.json");
+    write_script(
+        &script,
+        &serde_json::json!({"session_id":"fake","turns":[]}),
+    );
+    script
+}
+
 /// Two-update sequence that echoes `marker` as assistant text then finishes the turn.
 pub(crate) fn ack_marker_updates(marker: &str) -> serde_json::Value {
     serde_json::json!([

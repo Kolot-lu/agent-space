@@ -143,12 +143,12 @@ export function RoleOverrides(props: RoleOverridesProps) {
             value={addDraft()!}
             providers={props.providers}
             models={props.catalog.modelsFor(addDraft()!.provider)}
+            disabled={busy()}
+            testID="role-add-model"
             onChange={(value) => addDraft.set(value)}
             onProviderChange={loadModels}
             isReady={props.isReady}
             onSetup={props.onSetup}
-            disabled={busy()}
-            testID="role-add-model"
           />
           <FieldError testID="role-add-error" message={roleError()} />
           <View class="flex-row gap-2">
@@ -195,10 +195,12 @@ export function RoleOverrides(props: RoleOverridesProps) {
               error={editingRole() === role().role ? roleError() : null}
               busy={busy()}
               onEdit={() => beginEdit(role())}
-              onChange={(value) => editDraft.set(value)}
-              onProviderChange={loadModels}
-              isReady={props.isReady}
-              onSetup={props.onSetup}
+              setup={{
+                onChange: (value) => editDraft.set(value),
+                onProviderChange: loadModels,
+                isReady: props.isReady,
+                onSetup: props.onSetup,
+              }}
               onSave={() => {
                 void saveEdit();
               }}

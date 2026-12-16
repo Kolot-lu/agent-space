@@ -16,8 +16,7 @@ use tokio::time::timeout;
 #[tokio::test]
 async fn initialize_issues_session_id_and_tools_list_needs_it() {
     let data = tempfile::tempdir().expect("data dir");
-    let script = data.path().join("script.json");
-    std::fs::write(&script, r#"{"session_id":"fake","turns":[]}"#).expect("script");
+    let script = common::write_empty_fake_script(data.path());
 
     let relay = common::start_relay_server(data.path().to_path_buf(), "ui-token", script).await;
     let token = "session-bearer-token";

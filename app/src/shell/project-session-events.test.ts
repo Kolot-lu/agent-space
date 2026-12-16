@@ -33,9 +33,15 @@ function box<T>(initial: T): { (): T; set: (value: T) => void } {
   return read;
 }
 
-test("project_deleted removes the project from the list", () => {
+function applyDeleted(
+  current: ProjectId | null,
+): {
+  projects: { (): Project[] | null; set: (value: Project[] | null) => void };
+  currentProjectId: { (): ProjectId | null; set: (value: ProjectId | null) => void };
+  left: () => boolean;
+} {
   const projects = box<Project[] | null>([PROJECT_A, PROJECT_B]);
-  const currentProjectId = box<ProjectId | null>(PROJECT_B.id);
+  const currentProjectId = box<ProjectId | null>(current);
   let left = false;
   applyProjectSessionEvent(
     { type: "project_deleted", id: PROJECT_A.id } satisfies Event,
@@ -47,28 +53,21 @@ test("project_deleted removes the project from the list", () => {
       },
     },
   );
-  expect(projects()?.map((p) => p.id)).toEqual([PROJECT_B.id]);
-  expect(currentProjectId()).toBe(PROJECT_B.id);
-  expect(left).toBe(false);
+  return { projects, currentProjectId, left: () => left };
+}
+
+test("project_deleted removes the project from the list", () => {
+  const result = applyDeleted(PROJECT_B.id);
+  expect(result.projects()?.map((p) => p.id)).toEqual([PROJECT_B.id]);
+  expect(result.currentProjectId()).toBe(PROJECT_B.id);
+  expect(result.left()).toBe(false);
 });
 
 test("project_deleted of the open project goes to Projects", () => {
-  const projects = box<Project[] | null>([PROJECT_A, PROJECT_B]);
-  const currentProjectId = box<ProjectId | null>(PROJECT_A.id);
-  let left = false;
-  applyProjectSessionEvent(
-    { type: "project_deleted", id: PROJECT_A.id } satisfies Event,
-    {
-      projects,
-      currentProjectId,
-      onLeaveDeletedProject: () => {
-        left = true;
-      },
-    },
-  );
-  expect(projects()?.map((p) => p.id)).toEqual([PROJECT_B.id]);
-  expect(currentProjectId()).toBe(null);
-  expect(left).toBe(true);
+  const result = applyDeleted(PROJECT_A.id);
+  expect(result.projects()?.map((p) => p.id)).toEqual([PROJECT_B.id]);
+  expect(result.currentProjectId()).toBe(null);
+  expect(result.left()).toBe(true);
 });
 
 function applySaved(projects: { (): Project[] | null; set: (value: Project[] | null) => void }, project: Project): void {

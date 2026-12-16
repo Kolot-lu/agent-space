@@ -7,6 +7,7 @@ import {
   PROTOCOL_VERSION,
 } from "./constants";
 import { handshakeBuildId, readLocalBuildId } from "./daemon-identity";
+import { helloMessage, trySendJson, withShortLivedSocket } from "./daemon-socket";
 import type { EnsureDaemonOptions, EnsureDaemonResult } from "./daemon-types";
 import { probeWebSocket, sleep } from "./daemon-probe";
 
@@ -81,49 +82,25 @@ export async function sendShutdown(
   token: string,
   createSocket: ((url: string) => WebSocket) | undefined,
 ): Promise<"ok" | "busy" | "failed"> {
-  const factory = createSocket ?? ((u: string) => new WebSocket(u));
-  return new Promise((resolve) => {
-    let settled = false;
-    let socket: WebSocket;
-    try {
-      socket = factory(url);
-    } catch {
-      resolve("failed");
-      return;
-    }
-    const finish = (value: "ok" | "busy" | "failed"): void => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      try {
-        socket.close();
-      } catch {
-        // ignore
-      }
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish("failed"), 5_000);
-    socket.addEventListener("open", () => {
-      const hello: ClientMessage = {
-        type: "hello",
-        protocol_version: PROTOCOL_VERSION,
-        token,
-        client: DEFAULT_CLIENT_NAME,
-      };
-      try {
-        socket.send(JSON.stringify(hello));
-      } catch {
-        clearTimeout(timer);
+  return withShortLivedSocket<"ok" | "busy" | "failed">({
+    url,
+    createSocket,
+    timeoutMs: 5_000,
+    onTimeout: "failed",
+    onOpenFailed: "failed",
+    onOpen: (socket, finish) => {
+      if (
+        !trySendJson(socket, helloMessage(token, PROTOCOL_VERSION, DEFAULT_CLIENT_NAME))
+      ) {
         finish("failed");
       }
-    });
-    socket.addEventListener("message", (event) => {
+    },
+    onMessage: (socket, event, finish, clearTimer) => {
       let message: ServerMessage;
       try {
         message = JSON.parse(String((event as { data?: unknown }).data)) as ServerMessage;
       } catch {
-        clearTimeout(timer);
+        clearTimer();
         finish("failed");
         return;
       }
@@ -134,16 +111,14 @@ export async function sendShutdown(
           id: 1,
           command,
         };
-        try {
-          socket.send(JSON.stringify(request));
-        } catch {
-          clearTimeout(timer);
+        if (!trySendJson(socket, request)) {
+          clearTimer();
           finish("failed");
         }
         return;
       }
       if (message.type === "response" && message.id === 1) {
-        clearTimeout(timer);
+        clearTimer();
         if (message.outcome.status === "success") {
           finish("ok");
           return;
@@ -154,16 +129,6 @@ export async function sendShutdown(
         }
         finish("failed");
       }
-    });
-    socket.addEventListener("error", () => {
-      clearTimeout(timer);
-      finish("failed");
-    });
-    socket.addEventListener("close", () => {
-      clearTimeout(timer);
-      if (!settled) {
-        finish("failed");
-      }
-    });
+    },
   });
 }

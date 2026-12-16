@@ -1,43 +1,8 @@
 use super::*;
 
-async fn start_logged_provider(
-    provider: &str,
-    model: &str,
-) -> (Arc<dyn AgentSession>, tempfile::NamedTempFile) {
-    let config_log = tempfile::NamedTempFile::new().expect("config log");
-    let mut env = std::collections::BTreeMap::new();
-    env.insert(
-        "FAKE_ACP_SCRIPT".to_owned(),
-        script_path("basic.json").display().to_string(),
-    );
-    env.insert(
-        "FAKE_ACP_CONFIG_LOG".to_owned(),
-        config_log.path().display().to_string(),
-    );
-    let profile = kas_providers::ProviderProfile::new(
-        ProviderId::new(provider).expect("provider id"),
-        fake_bin(),
-        Vec::new(),
-        env,
-    );
-    let mut registry = kas_providers::ProviderRegistry::new();
-    registry.insert(profile);
-    let connector = AcpConnector::new(registry);
-    let sink = RecordingSink::new();
-    let mut spec = launch_spec();
-    spec.model.provider = ProviderId::new(provider).expect("provider id");
-    spec.model.model = ModelId::new(model).expect("model");
-    spec.permission_mode = PermissionMode::Manual;
-    let session = connector
-        .start(spec, Arc::clone(&sink) as Arc<dyn EventSink>)
-        .await
-        .expect("start session");
-    (session, config_log)
-}
-
 #[tokio::test]
 async fn set_permission_mode_sends_claude_mode_config() {
-    let (session, config_log) = start_logged_provider("claude", "haiku").await;
+    let (session, _sink, config_log) = start_logged_fake("claude", "haiku", "basic.json").await;
     tokio::time::sleep(Duration::from_millis(200)).await;
     session
         .set_permission_mode(PermissionMode::Auto)
@@ -66,7 +31,7 @@ async fn set_permission_mode_sends_claude_mode_config() {
 
 #[tokio::test]
 async fn set_permission_mode_sends_cursor_mode_config() {
-    let (session, config_log) = start_logged_provider("cursor", "default").await;
+    let (session, _sink, config_log) = start_logged_fake("cursor", "default", "basic.json").await;
     tokio::time::sleep(Duration::from_millis(200)).await;
     session
         .set_permission_mode(PermissionMode::AcceptEdits)

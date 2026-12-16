@@ -1,7 +1,8 @@
 import process from "process";
-import type { ClientMessage, ServerMessage } from "../generated";
+import type { ServerMessage } from "../generated";
 import { DEFAULT_CLIENT_NAME, PROTOCOL_VERSION } from "./constants";
 import type { EnsureDaemonOptions, RunFn } from "./daemon-types";
+import { helloMessage, trySendJson, withShortLivedSocket } from "./daemon-socket";
 
 /**
  * Parses `kas --version` output (`kas 0.0.0 (<git>+<mtime>:<size>)`) into the build identity.
@@ -38,45 +39,21 @@ export async function handshakeBuildId(
   token: string,
   createSocket: ((url: string) => WebSocket) | undefined,
 ): Promise<string | null> {
-  const factory = createSocket ?? ((u: string) => new WebSocket(u));
-  return new Promise((resolve) => {
-    let settled = false;
-    let socket: WebSocket;
-    try {
-      socket = factory(url);
-    } catch {
-      resolve(null);
-      return;
-    }
-    const finish = (value: string | null): void => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      try {
-        socket.close();
-      } catch {
-        // ignore
-      }
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish(null), 2_000);
-    socket.addEventListener("open", () => {
-      const hello: ClientMessage = {
-        type: "hello",
-        protocol_version: PROTOCOL_VERSION,
-        token,
-        client: DEFAULT_CLIENT_NAME,
-      };
-      try {
-        socket.send(JSON.stringify(hello));
-      } catch {
-        clearTimeout(timer);
+  return withShortLivedSocket<string | null>({
+    url,
+    createSocket,
+    timeoutMs: 2_000,
+    onTimeout: null,
+    onOpenFailed: null,
+    onOpen: (socket, finish) => {
+      if (
+        !trySendJson(socket, helloMessage(token, PROTOCOL_VERSION, DEFAULT_CLIENT_NAME))
+      ) {
         finish(null);
       }
-    });
-    socket.addEventListener("message", (event) => {
-      clearTimeout(timer);
+    },
+    onMessage: (_socket, event, finish, clearTimer) => {
+      clearTimer();
       try {
         const message = JSON.parse(String((event as { data?: unknown }).data)) as ServerMessage;
         if (message.type === "welcome") {
@@ -87,16 +64,6 @@ export async function handshakeBuildId(
         // ignore parse errors
       }
       finish(null);
-    });
-    socket.addEventListener("error", () => {
-      clearTimeout(timer);
-      finish(null);
-    });
-    socket.addEventListener("close", () => {
-      clearTimeout(timer);
-      if (!settled) {
-        finish(null);
-      }
-    });
+    },
   });
 }

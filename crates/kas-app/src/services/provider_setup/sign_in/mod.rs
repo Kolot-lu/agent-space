@@ -4,7 +4,7 @@ mod poll;
 mod ports;
 
 use super::ProviderSetupService;
-use super::install::{BusyKind, BusyReservation, cancel_busy, with_busy_slot};
+use super::install::{BusyKind, BusyReservation, cancel_busy, map_busy_slot, with_busy_slot};
 use super::status_overlay::signing_in_status;
 use crate::ports::{CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupProblem};
 use crate::{AppError, AppResult};
@@ -147,19 +147,9 @@ impl ProviderSetupService {
     }
 
     pub(super) fn signing_in_overlay(&self, provider: &ProviderId) -> Option<ProviderSetupStatus> {
-        let installs = self
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let slot = installs.get(provider.as_str())?;
-        if slot.kind != BusyKind::SignIn {
-            return None;
-        }
-        Some(signing_in_status(
-            provider,
-            &slot.previous,
-            slot.login_url.clone(),
-        ))
+        map_busy_slot(self.installs.as_ref(), provider, BusyKind::SignIn, |slot| {
+            signing_in_status(provider, &slot.previous, slot.login_url.clone())
+        })
     }
 
     fn spawn_sign_in_poll(

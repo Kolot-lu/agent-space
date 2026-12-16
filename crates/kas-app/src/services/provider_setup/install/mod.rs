@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 pub(crate) use paths::is_under_providers_root;
 pub(crate) use reservation::{
-    ActiveInstall, BusyKind, BusyReservation, cancel_busy, with_busy_slot,
+    ActiveInstall, BusyKind, BusyReservation, cancel_busy, map_busy_slot, with_busy_slot,
 };
 
 impl ProviderSetupService {
@@ -153,16 +153,15 @@ impl ProviderSetupService {
     }
 
     pub(super) fn installing_overlay(&self, provider: &ProviderId) -> Option<ProviderSetupStatus> {
-        let installs = self
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let slot = installs.get(provider.as_str())?;
-        if slot.kind != BusyKind::Install {
-            return None;
-        }
-        let mut status = installing_status(provider, &slot.previous);
-        status.install.clone_from(&slot.progress);
-        Some(status)
+        map_busy_slot(
+            self.installs.as_ref(),
+            provider,
+            BusyKind::Install,
+            |slot| {
+                let mut status = installing_status(provider, &slot.previous);
+                status.install.clone_from(&slot.progress);
+                status
+            },
+        )
     }
 }

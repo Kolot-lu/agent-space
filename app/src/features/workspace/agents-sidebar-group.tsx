@@ -2,16 +2,12 @@ import { Scroll, View, keymap } from "nsh";
 import type { Agent, AgentId, ProviderInfo } from "../../generated";
 import { AgentNavItem, EmptyState, LoadingIndicator, displayNameOf } from "../../ui";
 import { limitResumeHint, mapAgentStatus } from "./agent-status";
+import type { WorkspaceSelection } from "./workspace-selection";
 
 export type AgentsGroupBodyProps = {
   readonly agents: readonly Agent[] | null;
   readonly loading?: boolean;
-  readonly selection:
-    | { readonly type: "feed" }
-    | { readonly type: "tasks" }
-    | { readonly type: "messages" }
-    | { readonly type: "settings" }
-    | { readonly type: "agent"; readonly id: AgentId };
+  readonly selection: WorkspaceSelection;
   readonly unreadByAgent?: () => Map<AgentId, number>;
   readonly ordered: readonly Agent[];
   readonly providers?: readonly ProviderInfo[];

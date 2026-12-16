@@ -10,7 +10,7 @@ import {
   finishWhenMounted,
   refetchOnModelSettingsChange,
   setLoadErrorIfAlive,
-  settingsScreenReady,
+  settingsReadyFrom,
 } from "./settings-page";
 
 export type ModelsSettingsScreenProps = {
@@ -193,7 +193,15 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           }
         />
       </If>
-      <If when={ready()}>
+      <If
+        when={settingsReadyFrom({
+          loading,
+          settings,
+          coordinator,
+          worker,
+          loadError,
+        })}
+      >
         <ModelDefaultsCard
           title="Coordinator"
           subtitle="Plans, assigns, reviews · needs MCP"
@@ -205,10 +213,12 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           modelsError={catalog.modelsError(coordinator()!.provider)}
           error={coordinatorError()}
           saving={saving() === "coordinator"}
-          onChange={(value) => accept(coordinator, coordinatorError, value)}
-          onProviderChange={rememberProvider}
-          isReady={props.isReady}
-          onSetup={props.onSetupProvider}
+          setup={{
+            onChange: (value) => accept(coordinator, coordinatorError, value),
+            onProviderChange: rememberProvider,
+            isReady: props.isReady,
+            onSetup: props.onSetupProvider,
+          }}
           onSave={() => {
             void saveCoordinator();
           }}
@@ -224,10 +234,12 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
           modelsError={catalog.modelsError(worker()!.provider)}
           error={workerError()}
           saving={saving() === "worker"}
-          onChange={(value) => accept(worker, workerError, value)}
-          onProviderChange={rememberProvider}
-          isReady={props.isReady}
-          onSetup={props.onSetupProvider}
+          setup={{
+            onChange: (value) => accept(worker, workerError, value),
+            onProviderChange: rememberProvider,
+            isReady: props.isReady,
+            onSetup: props.onSetupProvider,
+          }}
           onSave={() => {
             void saveWorker();
           }}
@@ -235,14 +247,4 @@ export function ModelsSettingsScreen(props: ModelsSettingsScreenProps) {
       </If>
     </SettingsPage>
   );
-
-  function ready(): boolean {
-    return settingsScreenReady({
-      loading: loading(),
-      settings: settings(),
-      coordinator: coordinator(),
-      worker: worker(),
-      loadError: loadError(),
-    });
-  }
 }

@@ -3,10 +3,7 @@ use std::time::Duration;
 
 #[tokio::test]
 async fn slow_set_permission_mode_does_not_delay_list_agents() {
-    let (mut ws, harness) = connect_welcomed("secret").await;
-    let git = make_git_dir();
-    let path = git.path().to_string_lossy().into_owned();
-    let agent = create_spawn_and_list_idle(&mut ws, path, sample_new_agent()).await;
+    let (mut ws, harness, _git, agent) = connect_with_idle_agent("secret").await;
     let project_id = agent.project_id.clone();
     let domain_agent = parse_domain_agent_id(&agent.id);
 

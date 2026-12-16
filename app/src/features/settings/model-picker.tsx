@@ -8,18 +8,22 @@ import {
   normalizeChoice,
 } from "./model-catalog";
 
-export type ModelPickerProps = {
-  readonly value: ModelChoice;
+/** Change / setup callbacks shared by every settings ModelPicker host. */
+export type ModelSetupCallbacks = {
   readonly onChange: (value: ModelChoice) => void;
-  readonly providers: readonly ProviderInfo[];
-  readonly models: readonly ModelOption[] | null;
-  /** Parent loads `models` for this provider. The picker normalizes once they arrive. */
   readonly onProviderChange: (provider: string) => void;
   readonly isReady?: (provider: string) => boolean;
   readonly onSetup?: (provider: string) => void;
+};
+
+export type ModelPickerProps = {
+  readonly value: ModelChoice;
+  readonly providers: readonly ProviderInfo[];
+  readonly models: readonly ModelOption[] | null;
+  /** Parent loads `models` for this provider. The picker normalizes once they arrive. */
   readonly disabled?: boolean;
   readonly testID?: string;
-};
+} & ModelSetupCallbacks;
 
 /**
  * Provider, model and reasoning effort in one row.

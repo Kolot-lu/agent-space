@@ -7,13 +7,9 @@ import { ResolvedProjectIcon } from "../projects";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { AgentsGroupBody } from "./agents-sidebar-group";
 import { sortAgents } from "./sort-agents";
+import type { WorkspaceSelection } from "./workspace-selection";
 
-export type WorkspaceSelection =
-  | { readonly type: "feed" }
-  | { readonly type: "tasks" }
-  | { readonly type: "messages" }
-  | { readonly type: "settings" }
-  | { readonly type: "agent"; readonly id: AgentId };
+export type { WorkspaceSelection } from "./workspace-selection";
 
 export type AgentsSidebarProps = {
   readonly project: Project;

@@ -3,7 +3,7 @@ import type { ModelChoice, ModelDefaults, ModelOption, ProviderInfo } from "../.
 import { Button, Panel } from "../../ui";
 import { FieldError } from "./field-error";
 import { choicesEqual } from "./model-catalog";
-import { ModelPicker } from "./model-picker";
+import { ModelPicker, type ModelSetupCallbacks } from "./model-picker";
 
 export type ProjectDefaultsCardProps = {
   readonly stored: ModelDefaults | null;
@@ -19,9 +19,7 @@ export type ProjectDefaultsCardProps = {
   readonly onOverride: () => void;
   readonly onCoordinatorChange: (value: ModelChoice) => void;
   readonly onWorkerChange: (value: ModelChoice) => void;
-  readonly onProviderChange: (provider: string) => void;
-  readonly isReady?: (provider: string) => boolean;
-  readonly onSetup?: (provider: string) => void;
+  readonly setup: Pick<ModelSetupCallbacks, "onProviderChange" | "isReady" | "onSetup">;
   readonly onSave: () => void;
   readonly onReset: () => void;
 };
@@ -73,11 +71,9 @@ export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
           providers={props.coordinatorProviders}
           models={props.coordinatorModels}
           onChange={props.onCoordinatorChange}
-          onProviderChange={props.onProviderChange}
-          isReady={props.isReady}
-          onSetup={props.onSetup}
           disabled={props.saving === true}
           testID="project-coordinator"
+          {...props.setup}
         />
         <Text class="text-[12px] leading-[16px] text-fg-3">Workers</Text>
         <ModelPicker
@@ -85,11 +81,9 @@ export function ProjectDefaultsCard(props: ProjectDefaultsCardProps) {
           providers={props.workerProviders}
           models={props.workerModels}
           onChange={props.onWorkerChange}
-          onProviderChange={props.onProviderChange}
-          isReady={props.isReady}
-          onSetup={props.onSetup}
           disabled={props.saving === true}
           testID="project-worker"
+          {...props.setup}
         />
         <FieldError testID="project-defaults-error" message={props.error} />
         <View class="flex-row gap-2">
