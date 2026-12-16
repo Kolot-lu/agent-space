@@ -83,7 +83,7 @@ impl MailboxService {
         reply_to: Option<MessageId>,
     ) -> AppResult<Vec<Message>> {
         self.require_sender_exists(&from).await?;
-        let recipients = self.resolve_recipients(project, &to).await?;
+        let recipients = self.resolve_recipients(project, &from, &to).await?;
         let created_at = self.deps.clock.now();
         let mut stored = Vec::with_capacity(recipients.len());
         for agent_id in recipients {
@@ -224,6 +224,7 @@ impl MailboxService {
     async fn resolve_recipients(
         &self,
         project: ProjectId,
+        from: &Sender,
         to: &Recipient,
     ) -> AppResult<Vec<AgentId>> {
         match to {
@@ -233,11 +234,20 @@ impl MailboxService {
             }
             Recipient::Role { name } => {
                 let agents = self.deps.agents.list_by_project(project).await?;
-                Ok(agents_with_role(agents, name))
+                exclude_sender(from, agents_with_role(agents, name)).ok_or_else(|| {
+                    AppError::Validation(format!(
+                        "no other agent in this project has the role `{name}`"
+                    ))
+                })
             }
             Recipient::Broadcast => {
                 let agents = self.deps.agents.list_by_project(project).await?;
-                Ok(agents.into_iter().map(|agent| agent.id()).collect())
+                exclude_sender(from, agents.into_iter().map(|agent| agent.id()).collect())
+                    .ok_or_else(|| {
+                        AppError::Validation(
+                            "no other agent in this project receives broadcasts yet".into(),
+                        )
+                    })
             }
         }
     }
@@ -271,6 +281,14 @@ fn agents_with_role(agents: Vec<Agent>, role: &RoleName) -> Vec<AgentId> {
         .filter(|agent| agent.role() == role)
         .map(|agent| agent.id())
         .collect()
+}
+
+/// Broadcast / role fan-out never delivers back to the sending agent; `None` when nobody is left.
+fn exclude_sender(from: &Sender, mut recipients: Vec<AgentId>) -> Option<Vec<AgentId>> {
+    if let Sender::Agent { id } = from {
+        recipients.retain(|agent| agent != id);
+    }
+    (!recipients.is_empty()).then_some(recipients)
 }
 
 fn format_digest(messages: &[Message]) -> String {

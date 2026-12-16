@@ -214,11 +214,7 @@ async fn spawn_agent_without_model_uses_settings_resolver() {
 }
 
 async fn call_tool(fx: &Fixture, name: &str, args: &str) -> String {
-    let router = router_for(fx, ToolsetKind::Coordinator);
-    let body = format!(
-        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
-    );
-    tool_text(&post_ok(router, "tok-coord", &body).await)
+    common::call_coord_tool(fx, name, args).await
 }
 
 #[tokio::test]

@@ -54,6 +54,9 @@ export type TranscriptItem =
 /** Max lines shown for tool output before the "Show all" toggle. */
 export const TOOL_OUTPUT_COLLAPSE_LINES = 6;
 
+/** Max characters in the collapsed tool-output preview before "Show all". */
+export const TOOL_OUTPUT_COLLAPSE_CHARS = 600;
+
 /**
  * Groups sorted agent events into transcript items: consecutive assistant /
  * thought chunks become one message, tool_call + tool_result fold by call_id,
@@ -248,7 +251,8 @@ export function toolStatusLabel(status: ToolCallStatus): string {
 }
 
 /**
- * Splits tool output into lines and reports whether it should collapse.
+ * Splits tool output into lines and reports whether it should collapse
+ * (by line count and/or preview character length).
  */
 export function toolOutputLines(output: string): {
   readonly lines: readonly string[];
@@ -256,12 +260,42 @@ export function toolOutputLines(output: string): {
   readonly isCollapsible: boolean;
 } {
   const lines = output.split("\n");
-  const isCollapsible = lines.length > TOOL_OUTPUT_COLLAPSE_LINES;
+  const lineCollapsible = lines.length > TOOL_OUTPUT_COLLAPSE_LINES;
+  let collapsed = lineCollapsible
+    ? lines.slice(0, TOOL_OUTPUT_COLLAPSE_LINES)
+    : lines;
+  let preview = collapsed.join("\n");
+  let charCollapsible = false;
+  if (preview.length > TOOL_OUTPUT_COLLAPSE_CHARS) {
+    preview = truncateAtCharBoundary(preview, TOOL_OUTPUT_COLLAPSE_CHARS);
+    collapsed = preview.split("\n");
+    charCollapsible = true;
+  }
   return {
     lines,
-    collapsed: isCollapsible ? lines.slice(0, TOOL_OUTPUT_COLLAPSE_LINES) : lines,
-    isCollapsible,
+    collapsed,
+    isCollapsible: lineCollapsible || charCollapsible,
   };
+}
+
+/**
+ * Label for a tool kind in the Feed; empty when the kind is uninformative.
+ */
+export function toolKindLabel(kind: ToolKind): string {
+  return kind === "other" ? "" : kind;
+}
+
+/**
+ * Truncates `text` to at most `maxChars` code units, never splitting a surrogate pair,
+ * and appends an ellipsis.
+ */
+export function truncateAtCharBoundary(text: string, maxChars: number): string {
+  if (text.length <= maxChars) {
+    return text;
+  }
+  const last = text.charCodeAt(maxChars - 1);
+  const end = last >= 0xd800 && last <= 0xdbff ? maxChars - 1 : maxChars;
+  return `${text.slice(0, end)}…`;
 }
 
 function collectToolResults(

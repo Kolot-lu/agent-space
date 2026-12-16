@@ -5,7 +5,8 @@ use crate::format::{app_err, text_ok};
 use crate::tools::args::UpdateProjectArgs;
 use kas_app::{AppResult, FolderScan};
 use kas_domain::{
-    IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectName, ProjectPatch,
+    DomainError, IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project,
+    ProjectDescription, ProjectIcon, ProjectName, ProjectPatch,
 };
 use rmcp::model::CallToolResult;
 
@@ -30,9 +31,7 @@ pub(super) fn build_update_patch(args: &UpdateProjectArgs) -> Result<ProjectPatc
     let description = match args.description.as_deref() {
         None => None,
         Some("") => Some(None),
-        Some(text) => Some(Some(
-            ProjectDescription::new(text).map_err(|err| err.to_string())?,
-        )),
+        Some(text) => Some(Some(parse_description(text)?)),
     };
     let icon = match (args.icon_emoji.as_deref(), args.icon_color.as_deref()) {
         (None, None) => None,
@@ -50,6 +49,20 @@ pub(super) fn build_update_patch(args: &UpdateProjectArgs) -> Result<ProjectPatc
         description,
         icon,
     })
+}
+
+fn parse_description(text: &str) -> Result<ProjectDescription, String> {
+    match ProjectDescription::new(text) {
+        Ok(description) => Ok(description),
+        Err(DomainError::Invalid {
+            field: "description",
+            reason,
+        }) if reason.starts_with("too long") => Err(format!(
+            "description is too long (max {PROJECT_DESCRIPTION_MAX_CHARS} characters, got {})",
+            text.trim().chars().count()
+        )),
+        Err(err) => Err(err.to_string()),
+    }
 }
 
 pub(super) fn format_project_detail(project: &Project, scan: Option<&FolderScan>) -> String {

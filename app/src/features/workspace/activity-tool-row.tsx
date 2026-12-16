@@ -4,6 +4,7 @@ import { Badge, type StatusKind } from "../../ui";
 import { copyableMessageText } from "./activity-copy";
 import { ActivitySelectable } from "./activity-selectable";
 import {
+  toolKindLabel,
   toolOutputLines,
   toolStatusLabel,
   type TranscriptItem,
@@ -37,7 +38,7 @@ export function ActivityToolRow(props: ActivityToolRowProps) {
           <Text class="font-mono text-[11px] leading-[16px] text-term-dim select-none">
             {() => {
               const item = props.item();
-              return item.type === "tool" ? item.toolKind : "";
+              return item.type === "tool" ? toolKindLabel(item.toolKind) : "";
             }}
           </Text>
           <If

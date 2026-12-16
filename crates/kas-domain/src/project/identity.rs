@@ -3,7 +3,14 @@
 use crate::DomainError;
 use serde::{Deserialize, Serialize};
 
-/// Trimmed project description: 1..=140 characters, no control characters.
+/// Maximum character length for a [`ProjectDescription`].
+pub const PROJECT_DESCRIPTION_MAX_CHARS: usize = 140;
+
+/// Static reason for [`DomainError::Invalid`] when a description exceeds the max.
+/// Digits must match [`PROJECT_DESCRIPTION_MAX_CHARS`] (enforced in tests).
+const DESCRIPTION_TOO_LONG_REASON: &str = "too long (max 140 characters)";
+
+/// Trimmed project description: 1..=[`PROJECT_DESCRIPTION_MAX_CHARS`] characters, no control characters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectDescription(String);
 
@@ -11,8 +18,8 @@ impl ProjectDescription {
     /// Validates and wraps a description string.
     ///
     /// # Errors
-    /// Returns [`DomainError::Invalid`] when empty after trim, longer than 140 chars, or
-    /// containing control characters.
+    /// Returns [`DomainError::Invalid`] when empty after trim, longer than
+    /// [`PROJECT_DESCRIPTION_MAX_CHARS`], or containing control characters.
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
         let trimmed = value.trim();
@@ -23,10 +30,10 @@ impl ProjectDescription {
                 reason: "must not be empty",
             });
         }
-        if len > 140 {
+        if len > PROJECT_DESCRIPTION_MAX_CHARS {
             return Err(DomainError::Invalid {
                 field: "description",
-                reason: "too long",
+                reason: DESCRIPTION_TOO_LONG_REASON,
             });
         }
         if trimmed.chars().any(char::is_control) {
@@ -203,8 +210,17 @@ mod tests {
     #[test]
     fn description_bounds() {
         assert!(ProjectDescription::new("").is_err());
-        assert!(ProjectDescription::new("a".repeat(140)).is_ok());
-        assert!(ProjectDescription::new("a".repeat(141)).is_err());
+        assert!(ProjectDescription::new("a".repeat(PROJECT_DESCRIPTION_MAX_CHARS)).is_ok());
+        let too_long = ProjectDescription::new("a".repeat(PROJECT_DESCRIPTION_MAX_CHARS + 1));
+        assert!(too_long.is_err());
+        assert!(
+            too_long
+                .unwrap_err()
+                .to_string()
+                .contains(&format!("max {PROJECT_DESCRIPTION_MAX_CHARS} characters")),
+            "validation error must name the limit"
+        );
+        assert!(DESCRIPTION_TOO_LONG_REASON.contains(&PROJECT_DESCRIPTION_MAX_CHARS.to_string()));
         assert!(ProjectDescription::new("bad\nline").is_err());
         assert_eq!(
             ProjectDescription::new("  hello  ").unwrap().as_str(),

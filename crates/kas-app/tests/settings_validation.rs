@@ -41,6 +41,39 @@ async fn rejects_unknown_model_without_persisting() {
 }
 
 #[tokio::test]
+async fn unknown_model_suggests_prefix_matches() {
+    let cases: &[(&str, &str, Option<&str>)] = &[
+        ("cursor", "default", Some("did you mean `default[]`")),
+        ("cursor", "role-m", Some("did you mean `role-model`")),
+        ("cursor", "zzz", None),
+        ("claude", "missing-model", None),
+    ];
+    for (provider, model, hint) in cases {
+        let (_repo, service) = loaded_empty().await;
+        let err = service
+            .set_global_defaults(ModelDefaults {
+                coordinator: choice(provider, model),
+                worker: choice("claude", "sonnet"),
+            })
+            .await
+            .expect_err("must reject");
+        let AppError::Validation(msg) = err else {
+            panic!("expected Validation, got {err:?}");
+        };
+        assert!(
+            msg.contains(&format!(
+                "unknown model `{model}` for provider `{provider}`"
+            )),
+            "msg={msg}"
+        );
+        match hint {
+            Some(expected) => assert!(msg.contains(expected), "msg={msg}"),
+            None => assert!(!msg.contains("did you mean"), "msg={msg}"),
+        }
+    }
+}
+
+#[tokio::test]
 async fn rejects_unsupported_effort_without_persisting() {
     let repo = Arc::new(FakeSettingsRepo::new());
     let service = load(Arc::clone(&repo), sample_global()).await;

@@ -230,9 +230,10 @@ impl SettingsService {
         }
         let models = self.connector.models(&choice.provider)?;
         let model = find_model(&models, &choice.model).ok_or_else(|| {
-            AppError::Validation(format!(
-                "unknown model `{}` for provider `{}`",
-                choice.model, choice.provider
+            AppError::Validation(unknown_model_message(
+                choice.model.as_str(),
+                choice.provider.as_str(),
+                &models,
             ))
         })?;
         if let Some(effort) = &choice.reasoning_effort
@@ -256,6 +257,33 @@ fn find_provider<'a>(providers: &'a [ProviderInfo], id: &ProviderId) -> Option<&
 
 fn find_model<'a>(models: &'a [ModelOption], id: &ModelId) -> Option<&'a ModelOption> {
     models.iter().find(|model| &model.id == id)
+}
+
+/// Builds the unknown-model validation message, optionally suggesting catalog ids.
+fn unknown_model_message(model: &str, provider: &str, models: &[ModelOption]) -> String {
+    let base = format!("unknown model `{model}` for provider `{provider}`");
+    let needle = model.to_ascii_lowercase();
+    let suggestions: Vec<&str> = models
+        .iter()
+        .filter_map(|option| {
+            let id = option.id.as_str();
+            if id.to_ascii_lowercase().starts_with(&needle) {
+                Some(id)
+            } else {
+                None
+            }
+        })
+        .take(3)
+        .collect();
+    if suggestions.is_empty() {
+        return base;
+    }
+    let hint = suggestions
+        .iter()
+        .map(|id| format!("`{id}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("{base}; did you mean {hint}?")
 }
 
 fn lock(mutex: &Mutex<SettingsState>) -> MutexGuard<'_, SettingsState> {

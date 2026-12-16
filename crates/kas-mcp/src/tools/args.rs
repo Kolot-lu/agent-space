@@ -146,7 +146,7 @@ pub(crate) struct UpdateProjectArgs {
     /// New display name.
     #[serde(default)]
     pub name: Option<String>,
-    /// New description; empty string clears it.
+    /// New description; empty string clears it (max 140 characters).
     #[serde(default)]
     pub description: Option<String>,
     /// Emoji grapheme for an emoji icon (requires `icon_color`).
@@ -231,18 +231,21 @@ pub(crate) struct SetProjectModelsArgs {
     pub defaults: Option<ModelDefaultsArgs>,
 }
 
-/// `set_role_model` arguments (omit model to clear the role override).
+/// `set_role_model` arguments (model required to set; `remove: true` clears the override).
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct SetRoleModelArgs {
     /// Role name.
     pub role: String,
-    /// Provider id (required when `model` is set).
+    /// Provider id (required when setting a model).
     #[serde(default)]
     pub provider: Option<String>,
-    /// Model id; omit to remove the role override.
+    /// Model id (required unless `remove` is true).
     #[serde(default)]
     pub model: Option<String>,
     /// Optional reasoning effort.
     #[serde(default)]
     pub reasoning_effort: Option<String>,
+    /// When true, remove the role override. Mutually exclusive with provider/model/effort.
+    #[serde(default)]
+    pub remove: bool,
 }

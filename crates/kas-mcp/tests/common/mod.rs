@@ -298,6 +298,22 @@ pub(crate) fn tool_text(response: &Value) -> String {
         .join("\n")
 }
 
+/// Calls a coordinator tool and returns concatenated text content.
+pub(crate) async fn call_coord_tool(fx: &Fixture, name: &str, args: &str) -> String {
+    let router = router_for(fx, ToolsetKind::Coordinator);
+    let body = format!(
+        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+    );
+    tool_text(&post_ok(router, "tok-coord", &body).await)
+}
+
+/// Finds a tool's `inputSchema` (and top-level description) from a tools/list response.
+pub(crate) fn tool_schema<'a>(listed: &'a Value, name: &str) -> Option<&'a Value> {
+    tools_array(listed)
+        .iter()
+        .find(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
+}
+
 pub(crate) fn tools_array(response: &Value) -> &[Value] {
     response
         .pointer("/result/tools")

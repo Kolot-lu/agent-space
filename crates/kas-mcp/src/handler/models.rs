@@ -2,7 +2,7 @@
 
 use crate::format::{
     app_err, bad_args, format_model_catalog, format_model_settings, format_provider,
-    map_app_result, text_lines_or_empty, text_ok,
+    map_app_result, text_err, text_lines_or_empty, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -93,9 +93,9 @@ impl McpHandler {
         ))
     }
 
-    /// Sets or clears a role model override ("Agents & roles").
+    /// Creates or changes a role model ("Agents & roles"); use `remove` to clear.
     #[tool(
-        description = "Set or clear a role model override (omit model to remove; provider/model/reasoning_effort)"
+        description = "Creates or changes a role's model. To create a role on the project's worker model, pass the provider and model shown as `resolved worker` by `get_model_settings`. Pass remove: true (without provider/model) to clear a role override."
     )]
     async fn set_role_model(
         &self,
@@ -104,24 +104,9 @@ impl McpHandler {
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
         let role = parse_role_name(&args.role)?;
-        let choice = match args
-            .model
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            None => None,
-            Some(model) => {
-                let provider = args
-                    .provider
-                    .as_deref()
-                    .ok_or_else(|| bad_args("provider is required when model is set"))?;
-                Some(parse_model_choice(
-                    provider,
-                    model,
-                    args.reasoning_effort.as_deref(),
-                )?)
-            }
+        let choice = match parse_set_role_choice(&args) {
+            Ok(choice) => choice,
+            Err(message) => return Ok(text_err(message)),
         };
         Ok(map_app_result(
             self.app
@@ -131,6 +116,34 @@ impl McpHandler {
             |()| text_ok(settings_text(&self.app, caller.project_id)),
         ))
     }
+}
+
+fn parse_set_role_choice(args: &SetRoleModelArgs) -> Result<Option<ModelChoice>, String> {
+    let model = args
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let has_model_fields =
+        args.provider.is_some() || model.is_some() || args.reasoning_effort.is_some();
+    if args.remove {
+        if has_model_fields {
+            return Err(
+                "remove cannot be combined with provider, model, or reasoning_effort".into(),
+            );
+        }
+        return Ok(None);
+    }
+    let model = model.ok_or_else(|| {
+        "model is required (pass remove: true to clear a role override)".to_owned()
+    })?;
+    let provider = args
+        .provider
+        .as_deref()
+        .ok_or_else(|| "provider is required when setting a role model".to_owned())?;
+    parse_model_choice(provider, model, args.reasoning_effort.as_deref())
+        .map(Some)
+        .map_err(|err| err.to_string())
 }
 
 fn parse_defaults(args: &ModelDefaultsArgs) -> Result<ModelDefaults, McpError> {

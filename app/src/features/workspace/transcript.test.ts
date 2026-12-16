@@ -7,7 +7,9 @@ import type {
 import { mergeAgentEvents } from "./merge-events";
 import {
   buildTranscriptItems,
+  toolKindLabel,
   toolOutputLines,
+  truncateAtCharBoundary,
   transcriptItemText,
   visibleTranscriptItems,
 } from "./transcript";
@@ -295,4 +297,33 @@ test("tool output collapse toggles and survives recycling", () => {
   expect(expanded.get(itemId)).toBe(true);
   // Recycling the row re-reads the same map key.
   expect(expanded.get(itemId)).toBe(true);
+});
+
+test("tool output collapses long single-line previews by characters", () => {
+  const longLine = "x".repeat(900);
+  const { lines, collapsed, isCollapsible } = toolOutputLines(longLine);
+  expect(lines).toHaveLength(1);
+  expect(isCollapsible).toBe(true);
+  const preview = collapsed.join("\n");
+  expect(preview.endsWith("…")).toBe(true);
+  expect(preview.length).toBe(601);
+  expect(preview.startsWith("x".repeat(600))).toBe(true);
+});
+
+test("character truncation never splits a surrogate pair", () => {
+  const text = `${"x".repeat(599)}😀tail`;
+  expect(truncateAtCharBoundary(text, 600)).toBe(`${"x".repeat(599)}…`);
+  expect(truncateAtCharBoundary("short", 600)).toBe("short");
+});
+
+test("tool kind label hides other", () => {
+  const cases: Array<{ kind: "execute" | "edit" | "read" | "other"; label: string }> = [
+    { kind: "execute", label: "execute" },
+    { kind: "edit", label: "edit" },
+    { kind: "read", label: "read" },
+    { kind: "other", label: "" },
+  ];
+  for (const row of cases) {
+    expect(toolKindLabel(row.kind)).toBe(row.label);
+  }
 });

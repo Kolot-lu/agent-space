@@ -3,7 +3,10 @@
 mod identity;
 mod patch;
 
-pub use identity::{IconColor, IsolationMode, ProjectDescription, ProjectIcon, ProjectIdentity};
+pub use identity::{
+    IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, ProjectDescription, ProjectIcon,
+    ProjectIdentity,
+};
 pub use patch::ProjectPatch;
 
 use crate::{DomainError, ProjectId, ProjectName, Repo};

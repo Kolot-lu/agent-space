@@ -41,8 +41,8 @@ pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use project::{
-    IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectIdentity,
-    ProjectPatch,
+    IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
+    ProjectIcon, ProjectIdentity, ProjectPatch,
 };
 pub use repo::Repo;
 pub use secret::{SecretKey, SecretValue};

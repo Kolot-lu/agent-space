@@ -55,6 +55,7 @@ pub(crate) fn catalog_connector() -> Arc<FakeConnector> {
         ("claude", "haiku", &[], true),
         ("cursor", "role", &[], true),
         ("cursor", "role-model", &[], true),
+        ("cursor", "default[]", &[], true),
         ("cursor", "p-coord", &[], true),
         ("cursor", "p-worker", &[], true),
         ("fake", "bad", &[], true),

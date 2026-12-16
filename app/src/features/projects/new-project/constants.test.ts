@@ -10,6 +10,9 @@ test("setup message sets identity when the coordinator may edit", () => {
   expect(message).toBe(COORDINATOR_SETUP_MESSAGE_EDIT);
   expect(message.includes("update_project")).toBe(true);
   expect(message.includes("set_role_model")).toBe(true);
+  expect(message.includes("get_model_settings")).toBe(true);
+  expect(message.includes("reply with a first plan")).toBe(true);
+  expect(message.includes("leave provider/model")).toBe(false);
   expect(message.includes("Ask before")).toBe(false);
 });
 
