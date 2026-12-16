@@ -19,11 +19,7 @@ impl ProjectService {
         by: EditOrigin,
     ) -> AppResult<Project> {
         let mut project = self.get(id).await?;
-        if by == EditOrigin::Coordinator && !project.coordinator_can_edit_identity() {
-            return Err(AppError::Validation(
-                "coordinator editing is turned off for this project".into(),
-            ));
-        }
+        refuse_coordinator_identity_edits(&project, by)?;
         match by {
             EditOrigin::Coordinator => {
                 let previous = project.identity();
@@ -47,10 +43,16 @@ impl ProjectService {
 
     /// Restores the last coordinator identity edit, if any.
     ///
+    /// Coordinator-origin undos fail when the per-project switch is off; user undos
+    /// still work so the app Undo control remains available after the switch is turned off.
+    ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when there is no undo record or the project is
-    /// missing, or storage failures.
-    pub async fn undo_identity(&self, id: ProjectId) -> AppResult<Project> {
+    /// missing, [`AppError::Validation`] when a coordinator undo is blocked by the switch,
+    /// or storage failures.
+    pub async fn undo_identity(&self, id: ProjectId, by: EditOrigin) -> AppResult<Project> {
+        let mut project = self.get(id).await?;
+        refuse_coordinator_identity_edits(&project, by)?;
         let previous =
             self.deps
                 .identity_undo
@@ -60,7 +62,6 @@ impl ProjectService {
                     entity: "project_identity_undo",
                     id: id.to_string(),
                 })?;
-        let mut project = self.get(id).await?;
         project.restore_identity(previous);
         self.save_and_publish(project).await
     }
@@ -106,4 +107,13 @@ impl ProjectService {
         };
         self.deps.project_assets.read_icon(id, file).await
     }
+}
+
+fn refuse_coordinator_identity_edits(project: &Project, by: EditOrigin) -> AppResult<()> {
+    if by == EditOrigin::Coordinator && !project.coordinator_can_edit_identity() {
+        return Err(AppError::Validation(
+            "The user turned off coordinator edits for name, icon and description.".into(),
+        ));
+    }
+    Ok(())
 }

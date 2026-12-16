@@ -15,7 +15,6 @@ const COORDINATOR_STUBS: &[&str] = &[
     "upsert_plan_node",
     "link_nodes",
     "upsert_phase",
-    "list_models",
     "get_system_load",
     "list_secrets",
     "run_command",

@@ -160,53 +160,80 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
-    let coordinator = Arc::new(CoordinatorService::new(
-        deps.clone(),
-        Arc::clone(&agents),
-        Arc::clone(&mailbox),
-        Arc::clone(&settings),
-    ));
-    let mcp_surface =
-        build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &agents, &mailbox, &settings);
-    let shutdown = ShutdownHandle::new();
-    let server = ui_server(
-        deps.clone(),
-        Arc::clone(&agents),
-        Arc::clone(&mailbox),
-        coordinator,
-        Arc::clone(&settings),
-        Arc::clone(&provider_setup),
-        Arc::clone(&model_catalog),
-        config.ui_token,
-        shutdown.clone(),
-    );
-    Ok(Composed {
-        deps,
-        agents,
-        mailbox,
-        settings,
+    let services = AppServices {
+        agents: Arc::clone(&agents),
+        mailbox: Arc::clone(&mailbox),
+        settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
-        mcp_tokens,
-        listener,
-        shutdown,
-        server,
-        mcp: mcp_surface,
-    })
+        coordinator: Arc::new(CoordinatorService::new(
+            deps.clone(),
+            agents,
+            mailbox,
+            settings,
+        )),
+    };
+    Ok(services.into_composed(deps, mcp_tokens, listener, config.ui_token))
+}
+
+/// Process-wide services built before mounting `/ui` and `/mcp`.
+struct AppServices {
+    agents: Arc<AgentService>,
+    mailbox: Arc<MailboxService>,
+    settings: Arc<SettingsService>,
+    provider_setup: Arc<ProviderSetupService>,
+    model_catalog: Arc<ModelCatalogService>,
+    coordinator: Arc<CoordinatorService>,
+}
+
+impl AppServices {
+    fn into_composed(
+        self,
+        deps: Deps,
+        mcp_tokens: Arc<TokenRegistry>,
+        listener: TcpListener,
+        ui_token: String,
+    ) -> Composed {
+        let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
+        let shutdown = ShutdownHandle::new();
+        let server = ui_server(
+            deps.clone(),
+            Arc::clone(&self.agents),
+            Arc::clone(&self.mailbox),
+            Arc::clone(&self.coordinator),
+            Arc::clone(&self.settings),
+            Arc::clone(&self.provider_setup),
+            Arc::clone(&self.model_catalog),
+            ui_token,
+            shutdown.clone(),
+        );
+        Composed {
+            deps,
+            agents: self.agents,
+            mailbox: self.mailbox,
+            settings: self.settings,
+            provider_setup: self.provider_setup,
+            model_catalog: self.model_catalog,
+            mcp_tokens,
+            listener,
+            shutdown,
+            server,
+            mcp,
+        }
+    }
 }
 
 fn build_mcp_surface(
     mcp_tokens: Arc<TokenRegistry>,
     deps: &Deps,
-    agents: &Arc<AgentService>,
-    mailbox: &Arc<MailboxService>,
-    settings: &Arc<SettingsService>,
+    services: &AppServices,
 ) -> McpSurface {
     let mcp_app = McpApp::new(
         deps.clone(),
-        Arc::clone(agents),
-        Arc::clone(mailbox),
-        Arc::clone(settings),
+        Arc::clone(&services.agents),
+        Arc::clone(&services.mailbox),
+        Arc::clone(&services.settings),
+        Arc::clone(&services.model_catalog),
     );
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.

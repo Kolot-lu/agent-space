@@ -52,6 +52,14 @@ async fn rename(
         .unwrap()
 }
 
+async fn coord_rename_then_lock(fx: &Fixture, name: &str) {
+    rename(&fx.projects, fx.created.id(), name, EditOrigin::Coordinator).await;
+    fx.projects
+        .set_coordinator_can_edit_identity(fx.created.id(), false)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn update_patch_fields_and_clear_description() {
     let fx = fixture().await;
@@ -105,11 +113,15 @@ async fn coordinator_edit_saves_undo_user_clears_it() {
             .iter()
             .any(|e| matches!(e, AppEvent::ProjectIdentityChangedByCoordinator { .. }))
     );
-    let restored = fx.projects.undo_identity(fx.created.id()).await.unwrap();
+    let restored = fx
+        .projects
+        .undo_identity(fx.created.id(), EditOrigin::User)
+        .await
+        .unwrap();
     assert_eq!(restored.name().as_str(), "Demo");
     let err = fx
         .projects
-        .undo_identity(fx.created.id())
+        .undo_identity(fx.created.id(), EditOrigin::User)
         .await
         .expect_err("no undo");
     assert!(matches!(
@@ -129,7 +141,7 @@ async fn coordinator_edit_saves_undo_user_clears_it() {
     rename(&fx.projects, fx.created.id(), "ByUser", EditOrigin::User).await;
     let err = fx
         .projects
-        .undo_identity(fx.created.id())
+        .undo_identity(fx.created.id(), EditOrigin::User)
         .await
         .expect_err("cleared");
     assert!(matches!(
@@ -162,10 +174,35 @@ async fn coordinator_switch_off_blocks_coord_user_ok() {
         .expect_err("blocked");
     assert!(matches!(
         err,
-        AppError::Validation(msg) if msg.contains("coordinator editing is turned off")
+        AppError::Validation(msg)
+            if msg.contains("The user turned off coordinator edits for name, icon and description.")
     ));
     let updated = rename(&fx.projects, fx.created.id(), "UserOk", EditOrigin::User).await;
     assert_eq!(updated.name().as_str(), "UserOk");
+}
+
+#[tokio::test]
+async fn undo_origin_when_coordinator_switch_is_off() {
+    let user_fx = fixture().await;
+    coord_rename_then_lock(&user_fx, "CoordName").await;
+    let user_restored = user_fx
+        .projects
+        .undo_identity(user_fx.created.id(), EditOrigin::User)
+        .await
+        .expect("user undo");
+    assert_eq!(user_restored.name().as_str(), "Demo");
+    let coord_fx = fixture().await;
+    coord_rename_then_lock(&coord_fx, "CoordAgain").await;
+    let refused = coord_fx
+        .projects
+        .undo_identity(coord_fx.created.id(), EditOrigin::Coordinator)
+        .await
+        .expect_err("coord undo");
+    assert!(matches!(
+        refused,
+        AppError::Validation(msg)
+            if msg.contains("The user turned off coordinator edits for name, icon and description.")
+    ));
 }
 
 #[tokio::test]

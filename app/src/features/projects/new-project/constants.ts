@@ -3,10 +3,10 @@ export const DESCRIPTION_MAX = 140;
 
 /**
  * Setup prompt when the coordinator may edit identity: set description and icon
- * immediately; roles and plan stay proposals in Feed.
+ * immediately, create proposed roles with set_role_model, then propose a first plan.
  */
 export const COORDINATOR_SETUP_MESSAGE_EDIT =
-  "Set up this project: read the folder, then set a description and an icon with update_project (the user can undo). Propose roles and a first plan in Feed.";
+  "Set up this project: read the folder, then set a description and an icon with update_project (the user can undo). Create the roles you propose with set_role_model (leave provider/model to project defaults unless there is a clear reason), then propose a first plan in Feed.";
 
 /**
  * Setup prompt when the coordinator must not edit identity: propose and ask first.

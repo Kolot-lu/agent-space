@@ -1,10 +1,26 @@
 //! Coordinator helpers for `get_project` / `update_project`.
 
+use crate::app::McpApp;
+use crate::format::{app_err, text_ok};
 use crate::tools::args::UpdateProjectArgs;
-use kas_app::FolderScan;
+use kas_app::{AppResult, FolderScan};
 use kas_domain::{
     IconColor, IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectName, ProjectPatch,
 };
+use rmcp::model::CallToolResult;
+
+/// Formats a loaded project (with optional folder scan) as a tool text result.
+pub(super) async fn project_detail_result(
+    app: &McpApp,
+    loaded: AppResult<Project>,
+) -> CallToolResult {
+    let project = match loaded {
+        Ok(project) => project,
+        Err(err) => return app_err(&err),
+    };
+    let scan = app.projects().inspect_folder(project.root()).await.ok();
+    text_ok(format_project_detail(&project, scan.as_ref()))
+}
 
 pub(super) fn build_update_patch(args: &UpdateProjectArgs) -> Result<ProjectPatch, String> {
     let name = match args.name.as_deref() {

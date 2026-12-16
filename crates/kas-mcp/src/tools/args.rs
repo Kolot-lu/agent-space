@@ -37,6 +37,9 @@ pub(crate) struct SpawnAgentArgs {
     /// Optional model id. When omitted, provider+model come from settings defaults.
     #[serde(default)]
     pub model: Option<String>,
+    /// Optional reasoning effort for the chosen model.
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
     /// Optional permission mode: manual, `accept_edits`, auto.
     #[serde(default)]
     pub permissions: Option<String>,
@@ -152,4 +155,94 @@ pub(crate) struct UpdateProjectArgs {
     /// Palette colour for an emoji icon (requires `icon_emoji`).
     #[serde(default)]
     pub icon_color: Option<String>,
+}
+
+/// `set_project_isolation` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SetProjectIsolationArgs {
+    /// Isolation mode: `in_place` or `worktrees`.
+    pub mode: String,
+}
+
+/// `get_agent_output` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct GetAgentOutputArgs {
+    /// Agent id (uuid).
+    pub agent: String,
+    /// Last N timeline events (default 50, max 500).
+    #[serde(default)]
+    pub last_n: Option<u32>,
+}
+
+/// `set_permission_mode` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SetPermissionModeArgs {
+    /// Worker agent id (uuid).
+    pub agent: String,
+    /// Permission mode: manual, `accept_edits`, auto.
+    pub mode: String,
+}
+
+/// `list_messages` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ListMessagesArgs {
+    /// Maximum number of messages (default 50, max 500).
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+/// `list_models` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ListModelsArgs {
+    /// Optional provider id; omit to list every known provider.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// When true, refresh the catalog from the provider first.
+    #[serde(default)]
+    pub refresh: bool,
+}
+
+/// One side of project/global model defaults.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ModelChoiceArgs {
+    /// Provider id.
+    pub provider: String,
+    /// Model id.
+    pub model: String,
+    /// Optional reasoning effort.
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
+}
+
+/// Coordinator and worker defaults for `set_project_models`.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ModelDefaultsArgs {
+    /// Coordinator default model.
+    pub coordinator: ModelChoiceArgs,
+    /// Worker default model.
+    pub worker: ModelChoiceArgs,
+}
+
+/// `set_project_models` arguments (`defaults: null` clears the project override).
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SetProjectModelsArgs {
+    /// New project defaults, or null/omit to clear back to global.
+    #[serde(default)]
+    pub defaults: Option<ModelDefaultsArgs>,
+}
+
+/// `set_role_model` arguments (omit model to clear the role override).
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SetRoleModelArgs {
+    /// Role name.
+    pub role: String,
+    /// Provider id (required when `model` is set).
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Model id; omit to remove the role override.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Optional reasoning effort.
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
 }

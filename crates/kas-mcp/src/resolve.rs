@@ -4,8 +4,9 @@ use crate::auth::{McpCaller, TokenRegistry, ToolsetKind, extract_bearer};
 use crate::format::bad_args;
 use axum::http::request::Parts;
 use kas_domain::{
-    AgentId, AgentKind, AgentName, MessageKind, ModelChoice, ModelId, PermissionMode, ProjectId,
-    ProviderId, Recipient, RoleName, TaskCommand, TaskId, TaskTitle,
+    AgentId, AgentKind, AgentName, IsolationMode, MessageKind, ModelChoice, ModelId,
+    PermissionMode, ProjectId, ProviderId, ReasoningEffort, Recipient, RoleName, TaskCommand,
+    TaskId, TaskTitle,
 };
 use rmcp::{ErrorData as McpError, RoleServer, service::RequestContext};
 use std::str::FromStr;
@@ -137,15 +138,74 @@ pub(crate) fn parse_agent_kind(raw: Option<&str>) -> Result<AgentKind, McpError>
     }
 }
 
-/// Build a [`ModelChoice`] from explicit provider + model ids (no invented defaults).
-pub(crate) fn parse_model(provider: &str, model: &str) -> Result<ModelChoice, McpError> {
+/// Build a [`ModelChoice`] including optional reasoning effort.
+pub(crate) fn parse_model_choice(
+    provider: &str,
+    model: &str,
+    reasoning_effort: Option<&str>,
+) -> Result<ModelChoice, McpError> {
     let provider = ProviderId::new(provider.trim()).map_err(|err| bad_args(err.to_string()))?;
     let model = ModelId::new(model.trim()).map_err(|err| bad_args(err.to_string()))?;
+    let reasoning_effort = parse_reasoning_effort(reasoning_effort)?;
     Ok(ModelChoice {
         provider,
         model,
-        reasoning_effort: None,
+        reasoning_effort,
     })
+}
+
+/// Parse optional reasoning effort.
+pub(crate) fn parse_reasoning_effort(
+    raw: Option<&str>,
+) -> Result<Option<ReasoningEffort>, McpError> {
+    match raw.map(str::trim).filter(|text| !text.is_empty()) {
+        None => Ok(None),
+        Some(text) => Ok(Some(
+            ReasoningEffort::new(text).map_err(|err| bad_args(err.to_string()))?,
+        )),
+    }
+}
+
+/// Parse isolation mode (`in_place` / `worktrees`).
+pub(crate) fn parse_isolation_mode(raw: &str) -> Result<IsolationMode, McpError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "in_place" | "inplace" => Ok(IsolationMode::InPlace),
+        "worktrees" | "worktree" => Ok(IsolationMode::Worktrees),
+        other => Err(bad_args(format!("unknown isolation mode: {other}"))),
+    }
+}
+
+/// Cap for list-style tool limits (messages, agent output).
+pub(crate) const MAX_LIST_LIMIT: usize = 500;
+
+/// Default page size when a list limit is omitted.
+pub(crate) const DEFAULT_LIST_LIMIT: usize = 50;
+
+/// Parses an optional limit with default/max caps.
+pub(crate) fn capped_limit(raw: Option<u32>, default: usize) -> usize {
+    raw.map_or(default, |value| {
+        usize::try_from(value)
+            .unwrap_or(MAX_LIST_LIMIT)
+            .clamp(1, MAX_LIST_LIMIT)
+    })
+}
+
+/// Permission-mode autonomy rank (higher = more automatic).
+pub(crate) fn permission_mode_rank(mode: PermissionMode) -> u8 {
+    match mode {
+        PermissionMode::Manual => 0,
+        PermissionMode::AcceptEdits => 1,
+        PermissionMode::Auto => 2,
+    }
+}
+
+/// Snake-case label for a permission mode.
+pub(crate) fn format_permission_mode(mode: PermissionMode) -> &'static str {
+    match mode {
+        PermissionMode::Manual => "manual",
+        PermissionMode::AcceptEdits => "accept_edits",
+        PermissionMode::Auto => "auto",
+    }
 }
 
 /// Parse validated agent name.

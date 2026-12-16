@@ -5,11 +5,12 @@ use crate::format::{
     text_err, text_ok,
 };
 use crate::handler::McpHandler;
-use crate::handler::project_identity::{build_update_patch, format_project_detail};
+use crate::handler::project_identity::build_update_patch;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_id, parse_agent_kind, parse_agent_name, parse_model, parse_permission_mode,
-    parse_role_name, parse_task_command, parse_task_id, parse_task_title, require_coord_caller,
+    parse_agent_id, parse_agent_kind, parse_agent_name, parse_model_choice, parse_permission_mode,
+    parse_reasoning_effort, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
+    require_coord_caller,
 };
 use crate::tools::args::{
     AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, SendInputArgs,
@@ -23,7 +24,7 @@ use std::str::FromStr;
 impl McpHandler {
     /// Spawns an agent in the caller's project.
     #[tool(
-        description = "Spawn an agent (name, role, provider?, model?, permissions?). Omit model to use settings defaults."
+        description = "Spawn an agent (name, role, provider?, model?, reasoning_effort?, permissions?). Omit model to use settings defaults."
     )]
     async fn spawn_agent(
         &self,
@@ -213,17 +214,11 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let project = match self.app.projects().get(caller.project_id).await {
-            Ok(project) => project,
-            Err(err) => return Ok(app_err(&err)),
-        };
-        let scan = self
-            .app
-            .projects()
-            .inspect_folder(project.root())
-            .await
-            .ok();
-        Ok(text_ok(format_project_detail(&project, scan.as_ref())))
+        Ok(crate::handler::project_identity::project_detail_result(
+            &self.app,
+            self.app.projects().get(caller.project_id).await,
+        )
+        .await)
     }
 
     /// Updates the caller's project name, description or emoji icon. The user can undo this change.
@@ -302,14 +297,19 @@ fn resolve_spawn_model(
     kind: AgentKind,
     args: &SpawnAgentArgs,
 ) -> Result<ModelChoice, McpError> {
-    if let Some(model) = args.model.as_deref() {
+    let effort = parse_reasoning_effort(args.reasoning_effort.as_deref())?;
+    let mut choice = if let Some(model) = args.model.as_deref() {
         let provider = args
             .provider
             .as_deref()
             .ok_or_else(|| bad_args("provider is required when model is set"))?;
-        parse_model(provider, model)
+        parse_model_choice(provider, model, None)?
     } else {
         let for_coordinator = matches!(kind, AgentKind::Coordinator);
-        Ok(app.settings().resolve(for_coordinator, project, role, None))
+        app.settings().resolve(for_coordinator, project, role, None)
+    };
+    if effort.is_some() {
+        choice.reasoning_effort = effort;
     }
+    Ok(choice)
 }

@@ -31,14 +31,21 @@ tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
 http-body-util = "0.1"
 tempfile = { workspace = true }
+time = { workspace = true }
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
 tower = { version = "0.5", features = ["util"] }
 
 [[test]]
 name = "mcp_http"
 path = "tests/mcp_http.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "parity"
+path = "tests/parity.rs"
 required-features = ["testing"]
 
 [lints]

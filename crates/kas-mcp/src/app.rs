@@ -1,6 +1,9 @@
 //! Application service handles shared by MCP tools.
 
-use kas_app::{AgentService, Deps, MailboxService, ProjectService, SettingsService, TaskService};
+use kas_app::{
+    AgentService, Deps, MailboxService, ModelCatalogService, ProjectService, SettingsService,
+    TaskService,
+};
 use std::sync::Arc;
 
 /// Services MCP tools call into. Construct once at the composition root.
@@ -8,6 +11,7 @@ pub struct McpApp {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     settings: Arc<SettingsService>,
+    model_catalog: Arc<ModelCatalogService>,
     projects: ProjectService,
     tasks: TaskService,
     deps: Deps,
@@ -19,6 +23,7 @@ impl Clone for McpApp {
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
             settings: Arc::clone(&self.settings),
+            model_catalog: Arc::clone(&self.model_catalog),
             projects: ProjectService::new(self.deps.clone()),
             tasks: TaskService::new(self.deps.clone()),
             deps: self.deps.clone(),
@@ -27,16 +32,17 @@ impl Clone for McpApp {
 }
 
 impl McpApp {
-    /// Builds handles over shared deps and the process-wide agent/mailbox/settings services.
+    /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox` and `settings` should be the same instances used by the UI server so
-    /// live sessions, delivery and model defaults stay consistent.
+    /// `agents`, `mailbox`, `settings` and `model_catalog` should be the same instances used by
+    /// the UI server so live sessions, delivery, model defaults and catalogs stay consistent.
     #[must_use]
     pub fn new(
         deps: Deps,
         agents: Arc<AgentService>,
         mailbox: Arc<MailboxService>,
         settings: Arc<SettingsService>,
+        model_catalog: Arc<ModelCatalogService>,
     ) -> Self {
         Self {
             projects: ProjectService::new(deps.clone()),
@@ -44,6 +50,7 @@ impl McpApp {
             agents,
             mailbox,
             settings,
+            model_catalog,
             deps,
         }
     }
@@ -64,6 +71,12 @@ impl McpApp {
     #[must_use]
     pub fn settings(&self) -> &SettingsService {
         &self.settings
+    }
+
+    /// Provider model catalog (same instance as the UI server).
+    #[must_use]
+    pub fn model_catalog(&self) -> &ModelCatalogService {
+        &self.model_catalog
     }
 
     /// Project service.

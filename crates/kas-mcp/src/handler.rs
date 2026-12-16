@@ -11,9 +11,12 @@ use rmcp::{
 };
 use std::sync::Arc;
 
+mod agents_read;
 mod common;
 mod coordinator;
+mod models;
 mod project_identity;
+mod project_ops;
 mod worker;
 
 /// Shared rmcp imports for `#[tool]` handler modules (avoids duplicated use-blocks).
@@ -38,8 +41,12 @@ impl McpHandler {
     /// Handler exposing the coordinator toolset.
     #[must_use]
     pub(crate) fn coordinator(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tool_router =
-            Self::common_router() + Self::coordinator_router() + stubs::coordinator_stubs();
+        let tool_router = Self::common_router()
+            + Self::coordinator_router()
+            + Self::project_ops_router()
+            + Self::agents_read_router()
+            + Self::models_router()
+            + stubs::coordinator_stubs();
         Self {
             tool_router,
             tokens,
@@ -72,6 +79,9 @@ impl McpHandler {
     pub(crate) fn combined(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
         let tool_router = Self::common_router()
             + Self::coordinator_router()
+            + Self::project_ops_router()
+            + Self::agents_read_router()
+            + Self::models_router()
             + Self::worker_router()
             + stubs::coordinator_stubs();
         Self {
