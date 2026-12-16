@@ -111,7 +111,7 @@ async fn spawn_shell(
                 &[
                     "cmd.exe".into(),
                     "/C".into(),
-                    script.replace("exit 7", "exit /b 7").into(),
+                    script.replace("exit 7", "exit /b 7"),
                 ],
                 cwd,
                 &[],
