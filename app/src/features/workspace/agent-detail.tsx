@@ -1,4 +1,4 @@
-import { Text, View, signal } from "nsh";
+import { Text, View, effect, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import type {
   Agent,
@@ -13,6 +13,7 @@ import {
   pendingForAgent,
   type AnswerPermissionFn,
 } from "../permissions";
+import { createModelCatalog, modelLabel } from "../settings/model-catalog";
 import { Badge, Button, Composer, EmptyState, ProviderModelChip, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
@@ -42,6 +43,15 @@ export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
   const modeChange = createPermissionModeChange();
+  const catalog = props.client != null ? createModelCatalog(props.client) : null;
+
+  effect(() => {
+    const agent = props.agent;
+    if (agent == null || catalog == null) {
+      return;
+    }
+    void catalog.loadModels(agent.model.provider).catch(() => undefined);
+  });
 
   function changeMode(agent: Agent, mode: PermissionMode): void {
     if (props.client != null) {
@@ -182,7 +192,10 @@ export function AgentDetail(props: AgentDetailProps) {
                     agentSig().model.provider,
                     props.providers ?? [],
                   )}
-                  model={agentSig().model.model}
+                  model={modelLabel(
+                    agentSig().model.model,
+                    catalog?.modelsFor(agentSig().model.provider) ?? null,
+                  )}
                 />
               </View>
             </View>

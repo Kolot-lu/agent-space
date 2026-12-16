@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import type { ModelChoice, ModelOption, ProviderInfo, RoleModel } from "../../generated";
 import { Button, ProviderModelChip, displayNameOf } from "../../ui";
 import { FieldError } from "./field-error";
+import { modelLabel } from "./model-catalog";
 import { ModelPicker, type ModelSetupCallbacks } from "./model-picker";
 
 export type RoleRowProps = {
@@ -36,7 +37,7 @@ export function RoleRow(props: RoleRowProps) {
             <ProviderModelChip
               provider={props.role.model.provider}
               displayName={displayNameOf(props.role.model.provider, props.providers)}
-              model={props.role.model.model}
+              model={modelLabel(props.role.model.model, props.models)}
             />
           </View>
           <Button

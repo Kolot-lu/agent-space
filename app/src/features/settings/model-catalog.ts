@@ -69,6 +69,22 @@ export function modelPrimaryTitle(model: ModelOption): string {
 }
 
 /**
+ * Chip / summary label for a model id: catalog `display_name` when the id is listed,
+ * otherwise the id with a trailing `[…]` options block removed.
+ */
+export function modelLabel(
+  id: string,
+  models: readonly ModelOption[] | null | undefined,
+): string {
+  const match = models?.find((model) => model.id === id);
+  if (match != null) {
+    return modelPrimaryTitle(match);
+  }
+  const { base } = splitModelId(id);
+  return base === "" ? id : base;
+}
+
+/**
  * Labels for a model list: shared titles get a muted params detail (or short suffix).
  * The select value stays the model id.
  */

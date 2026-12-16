@@ -222,3 +222,22 @@ test("Agents and roles shows a new role after model_settings_changed", async () 
   await app.waitFor("id:role-row-live-role");
   expect(app.shows("id:role-row-live-role")).toBe(true);
 });
+
+test("role chips show catalog display names for Cursor default ids", async () => {
+  const app = await open("./tests/test-settings.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+  });
+  await app.waitFor("id:settings-open-project");
+  await app.press("id:settings-open-project");
+  await app.waitFor("id:role-add");
+  await app.press("id:settings-seed-cursor-roles");
+  await app.waitFor("id:role-row-backend");
+  await app.waitUntil(() =>
+    app.texts().map((item) => String(item)).includes("Auto"),
+  );
+  const texts = app.texts().map((item) => String(item));
+  expect(texts).toContain("Auto");
+  expect(texts.some((item) => item.includes("default[]"))).toBe(false);
+});

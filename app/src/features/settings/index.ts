@@ -5,6 +5,7 @@ export {
   defaultsEqual,
   copyChoice,
   formatModelSummary,
+  modelLabel,
   normalizeChoice,
   type ModelCatalog,
 } from "./model-catalog";

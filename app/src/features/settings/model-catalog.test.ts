@@ -6,6 +6,7 @@ import {
 } from "../../ui/provider-select";
 import {
   coordinatorProviders,
+  modelLabel,
   modelOptionLabels,
   modelPrimaryTitle,
   normalizeChoice,
@@ -16,6 +17,29 @@ import { availableProviders, plannedProviders } from "../../ui/provider-logo";
 
 const CLAUDE: readonly ModelOption[] = SAMPLE_MODELS.claude ?? [];
 const CURSOR: readonly ModelOption[] = SAMPLE_MODELS.cursor ?? [];
+
+const MODEL_LABEL_CASES: readonly {
+  readonly id: string;
+  readonly models: readonly ModelOption[] | null;
+  readonly expected: string;
+}[] = [
+  { id: "default[]", models: CURSOR, expected: "Auto" },
+  { id: "default[]", models: null, expected: "default" },
+  { id: "default[]", models: [], expected: "default" },
+  {
+    id: "grok-4.7[context=256k,reasoning_effort=high,fast=true]",
+    models: CURSOR,
+    expected: "Grok 4.7",
+  },
+  {
+    id: "grok-4.7[context=256k]",
+    models: null,
+    expected: "grok-4.7",
+  },
+  { id: "composer", models: CURSOR, expected: "composer" },
+  { id: "opus", models: CLAUDE, expected: "opus" },
+  { id: "plain", models: null, expected: "plain" },
+];
 
 test("coordinatorProviders keeps only providers that support MCP", () => {
   expect(coordinatorProviders(SAMPLE_PROVIDERS).map((provider) => provider.id)).toEqual([
@@ -47,6 +71,12 @@ test("model labels prefer display_name and disambiguate with params", () => {
     detail: "context=256k,reasoning_effort=high,fast=true",
   });
   expect(labels.get("composer")).toEqual({ title: "composer" });
+});
+
+test("modelLabel uses catalog display names and strips options when missing", () => {
+  for (const row of MODEL_LABEL_CASES) {
+    expect(modelLabel(row.id, row.models)).toBe(row.expected);
+  }
 });
 
 test("normalizeChoice drops a reasoning effort the model does not support", () => {

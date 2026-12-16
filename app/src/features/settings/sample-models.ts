@@ -1,4 +1,10 @@
-import type { ModelDefaults, ModelOption, ModelSettings, ProviderInfo } from "../../generated";
+import type {
+  ModelDefaults,
+  ModelOption,
+  ModelSettings,
+  ProviderInfo,
+  RoleModel,
+} from "../../generated";
 
 function provider(
   id: string,
@@ -77,3 +83,9 @@ export function sampleModelSettings(): ModelSettings {
     roles: [],
   };
 }
+
+/** Role rows on Cursor `default[]` for Agents & roles visual review. */
+export const SAMPLE_CURSOR_AUTO_ROLES: readonly RoleModel[] = [
+  { role: "backend", model: { provider: "cursor", model: "default[]" } },
+  { role: "frontend", model: { provider: "cursor", model: "default[]" } },
+];

@@ -7,6 +7,7 @@ import type { ClientMessage, CommandOutput, ModelSettings, Project, ServerMessag
 import { ModelsSettingsScreen, ProjectAgentsSettings } from "../src/features/settings";
 import {
   SAMPLE_CATALOG_PROVIDERS,
+  SAMPLE_CURSOR_AUTO_ROLES,
   SAMPLE_MODELS,
   sampleModelSettings,
 } from "../src/features/settings/sample-models";
@@ -198,6 +199,20 @@ function Harness() {
                 model: { provider: "claude", model: "sonnet" },
               },
             ];
+            stored.settings = next;
+            pushModelSettingsChanged(PROJECT.id);
+          }}
+        />
+        <Button
+          label="Seed cursor roles"
+          size="sm"
+          testID="settings-seed-cursor-roles"
+          onPress={() => {
+            const next = snapshot();
+            next.roles = SAMPLE_CURSOR_AUTO_ROLES.map((row) => ({
+              role: row.role,
+              model: { ...row.model },
+            }));
             stored.settings = next;
             pushModelSettingsChanged(PROJECT.id);
           }}

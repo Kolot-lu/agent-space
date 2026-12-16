@@ -84,4 +84,25 @@ test("screenshots of Models settings and Coming soon grid", async () => {
   await firstRun.waitFor("id:providers-root");
   expect(firstRun.shows("id:provider-soon-codex")).toBe(true);
   await firstRun.screenshot(`${SCREENSHOT_DIR}/first-run-coming-soon-light.png`);
+
+  for (const scheme of ["light", "dark"] as const) {
+    const roles = await open("./tests/test-settings.tsx", {
+      platform: "macos",
+      width: 1100,
+      height: 900,
+      colorScheme: scheme,
+    });
+    await roles.waitFor("id:settings-open-project");
+    await roles.press("id:settings-open-project");
+    await roles.waitFor("id:role-add");
+    await roles.press("id:settings-seed-cursor-roles");
+    await roles.waitFor("id:role-row-backend");
+    await roles.waitUntil(() =>
+      roles.texts().map((item) => String(item)).includes("Auto"),
+    );
+    expect(roles.texts().map((item) => String(item)).some((item) => item.includes("default[]"))).toBe(
+      false,
+    );
+    await roles.screenshot(`${SCREENSHOT_DIR}/agents-roles-cursor-auto-${scheme}.png`);
+  }
 });
