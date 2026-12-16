@@ -1,32 +1,80 @@
 //! Shared `/mcp` JSON-RPC helpers for the `kas-daemon` integration tests.
 
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
+use axum::http::{HeaderMap, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 
-async fn mcp_call(router: axum::Router, token: &str, body: Value) -> (StatusCode, Value) {
-    let request = Request::builder()
+struct McpHttpResponse {
+    status: StatusCode,
+    session_id: Option<String>,
+    value: Value,
+}
+
+async fn mcp_call(
+    router: axum::Router,
+    token: &str,
+    body: Value,
+    session_id: Option<&str>,
+) -> McpHttpResponse {
+    let auth = format!("Bearer {token}");
+    let mut builder = Request::builder()
         .method("POST")
-        .uri("http://127.0.0.1/mcp")
-        .header(header::HOST, "127.0.0.1")
-        .header(header::CONTENT_TYPE, "application/json")
+        .uri("/mcp")
+        .header(header::AUTHORIZATION, &auth)
         .header(header::ACCEPT, "application/json, text/event-stream")
-        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::HOST, "127.0.0.1");
+    if let Some(session_id) = session_id {
+        builder = builder.header("mcp-session-id", session_id);
+    }
+    let request = builder
         .body(Body::from(body.to_string()))
         .expect("build mcp request");
     let response = router.oneshot(request).await.expect("mcp oneshot");
     let status = response.status();
+    let session_id = session_id_from_headers(response.headers());
     let bytes = response
         .into_body()
         .collect()
         .await
         .expect("collect mcp body")
         .to_bytes();
-    let value = serde_json::from_slice(&bytes)
-        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
-    (status, value)
+    let value = parse_mcp_body(&bytes);
+    McpHttpResponse {
+        status,
+        session_id,
+        value,
+    }
+}
+
+fn session_id_from_headers(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("mcp-session-id")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+}
+
+/// Parses a JSON body or the first `data:` payload from an SSE stream.
+fn parse_mcp_body(bytes: &[u8]) -> Value {
+    if let Ok(value) = serde_json::from_slice(bytes) {
+        return value;
+    }
+    let text = String::from_utf8_lossy(bytes);
+    for line in text.lines() {
+        let Some(data) = line.strip_prefix("data:") else {
+            continue;
+        };
+        let data = data.trim();
+        if data.is_empty() || data == "[DONE]" {
+            continue;
+        }
+        if let Ok(value) = serde_json::from_str::<Value>(data) {
+            return value;
+        }
+    }
+    Value::String(text.into_owned())
 }
 
 fn mcp_init_body() -> Value {
@@ -51,22 +99,54 @@ fn tools_call_body(name: &str, arguments: &Value) -> Value {
     })
 }
 
+fn tools_list_body() -> Value {
+    serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list",
+        "params": {},
+    })
+}
+
 /// Sends `initialize` then one `tools/call` for `name`/`arguments` over `/mcp` as `token`.
+///
+/// Forwards the `Mcp-Session-Id` from `initialize` (required by legacy streamable HTTP).
 pub(crate) async fn call_tool(
     router: axum::Router,
     token: &str,
     name: &str,
     arguments: &Value,
 ) -> (StatusCode, Value) {
-    let _ = mcp_call(router.clone(), token, mcp_init_body()).await;
-    mcp_call(router, token, tools_call_body(name, arguments)).await
+    let init = mcp_call(router.clone(), token, mcp_init_body(), None).await;
+    let session = init.session_id.as_deref();
+    let call = mcp_call(router, token, tools_call_body(name, arguments), session).await;
+    (call.status, call.value)
+}
+
+/// Initializes the MCP session and returns the issued `Mcp-Session-Id`.
+pub(crate) async fn initialize_session(
+    router: axum::Router,
+    token: &str,
+) -> (StatusCode, Option<String>, Value) {
+    let init = mcp_call(router, token, mcp_init_body(), None).await;
+    (init.status, init.session_id, init.value)
+}
+
+/// `tools/list` using an already-issued session id (Claude Code's follow-up shape).
+pub(crate) async fn list_tools(
+    router: axum::Router,
+    token: &str,
+    session_id: Option<&str>,
+) -> (StatusCode, Value) {
+    let listed = mcp_call(router, token, tools_list_body(), session_id).await;
+    (listed.status, listed.value)
 }
 
 /// Concatenated `text` blocks from a `tools/call` response's `result.content`.
 pub(crate) fn tool_text(response: &Value) -> String {
     response
         .pointer("/result/content")
-        .and_then(|content| content.as_array())
+        .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|block| block.get("text")?.as_str())

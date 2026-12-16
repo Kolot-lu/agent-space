@@ -208,12 +208,10 @@ fn build_mcp_surface(
         Arc::clone(mailbox),
         Arc::clone(settings),
     );
-    // Non-legacy, JSON responses: a single local trusted daemon has no need for the SSE
-    // session-resumption machinery legacy streamable-HTTP clients rely on.
-    let mcp_config = StreamableHttpServerConfig::default()
-        .with_legacy_session_mode(false)
-        .with_json_response(true)
-        .with_sse_keep_alive(None);
+    // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
+    // Claude Code's streamable-HTTP client reports "failed to connect" without it.
+    // No SSE keep-alive pings, so finite POST bodies complete.
+    let mcp_config = StreamableHttpServerConfig::default().with_sse_keep_alive(None);
     McpSurface::new(mcp_tokens, mcp_app).with_config(mcp_config)
 }
 

@@ -37,6 +37,27 @@ async fn find_coordinator(
     }
 }
 
+fn assert_user_message_once(frames: &VecDeque<ServerMessage>, agent: &AgentId, text: &str) {
+    let count = frames
+        .iter()
+        .filter(|message| match message {
+            ServerMessage::Event {
+                event: Event::AgentEventAppended { event },
+            } if event.agent_id == *agent => {
+                matches!(
+                    &event.kind,
+                    AgentEventKind::UserMessage { text: body } if body == text
+                )
+            }
+            _ => false,
+        })
+        .count();
+    assert_eq!(
+        count, 1,
+        "SendToCoordinator must broadcast UserMessage exactly once"
+    );
+}
+
 /// True when `frames` already recorded the coordinator's bootstrap turn (it may have
 /// finished before `ListAgents` runs; that is not a daemon bug).
 fn saw_bootstrap_turn(frames: &VecDeque<ServerMessage>, coordinator: &AgentId) -> bool {
@@ -111,6 +132,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         saw_bootstrap_turn(&backlog, &coordinator.id),
         "SendToCoordinator must have started a bootstrap turn (AgentSaved or timeline event)"
     );
+    assert_user_message_once(&backlog, &coordinator.id, user_marker);
 
     let worker = match common::request_output(
         &mut ws,
