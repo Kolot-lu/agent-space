@@ -23,8 +23,10 @@ image = { workspace = true }
 keyring = { workspace = true }
 reqwest = { workspace = true }
 sha2 = { workspace = true }
+sysinfo = { workspace = true }
 tar = { workspace = true }
 thiserror = { workspace = true }
+time = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true, features = [
     "fs",
@@ -91,6 +93,10 @@ required-features = ["testing"]
 [[test]]
 name = "process_runner"
 path = "tests/process_runner.rs"
+
+[[test]]
+name = "command_runner"
+path = "tests/command_runner.rs"
 
 [[test]]
 name = "artifact_fetch"

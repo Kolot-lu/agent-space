@@ -4,6 +4,7 @@
 //! All process spawning and git command execution goes through this crate. It does not own
 //! provider protocol logic or SQL.
 
+pub mod commands;
 mod error;
 pub mod fetch;
 pub mod git;
@@ -15,6 +16,7 @@ mod url_opener;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+pub use commands::{ProcessCommandRunner, SysinfoMonitor};
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitWorkspace};

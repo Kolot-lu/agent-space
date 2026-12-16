@@ -98,7 +98,7 @@ impl ProcessRunner {
                 child: Some(child),
                 exit: ExitState::Pending,
             }),
-            lines: rx,
+            lines: Mutex::new(rx),
         })
     }
 }
@@ -107,7 +107,7 @@ impl ProcessRunner {
 pub struct ChildHandle {
     pid: u32,
     inner: Mutex<ChildState>,
-    lines: mpsc::Receiver<ProcessLine>,
+    lines: Mutex<mpsc::Receiver<ProcessLine>>,
 }
 
 struct ChildState {
@@ -169,8 +169,8 @@ impl ChildHandle {
     }
 
     /// Next stdout/stderr line; `None` when both streams have closed.
-    pub async fn next_line(&mut self) -> Option<ProcessLine> {
-        self.lines.recv().await
+    pub async fn next_line(&self) -> Option<ProcessLine> {
+        self.lines.lock().await.recv().await
     }
 }
 

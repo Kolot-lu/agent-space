@@ -2,18 +2,21 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
+mod common;
+
+use common::{assert_process_tree_gone, fixture_path};
 use kas_runtime::{ProcessLine, ProcessRunner, StdioKind};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 use tokio::time::timeout;
 
 #[tokio::test]
 async fn process_runner_streams_and_kill() {
     let runner = ProcessRunner::new();
-    let fixture = fixture_script();
+    let fixture = fixture_path("fake_child");
     let cwd = fixture.parent().expect("fixture has parent").to_path_buf();
 
-    let mut child = spawn_fixture(&runner, &fixture, &cwd)
+    let child = spawn_fixture(&runner, &fixture, &cwd)
         .await
         .expect("spawn fixture");
 
@@ -37,11 +40,7 @@ async fn process_runner_streams_and_kill() {
     // Unix signal death yields None; Windows Job terminate yields Some.
     let _ = code;
 
-    assert!(
-        !process_alive(child.pid()),
-        "process {} still alive after kill_tree",
-        child.pid()
-    );
+    assert_process_tree_gone(child.pid());
 }
 
 async fn spawn_fixture(
@@ -64,36 +63,4 @@ async fn spawn_fixture(
             )
             .await
     }
-}
-
-fn fixture_script() -> PathBuf {
-    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    path.push("tests");
-    path.push("fixtures");
-    #[cfg(unix)]
-    path.push("fake_child.sh");
-    #[cfg(windows)]
-    path.push("fake_child.cmd");
-    path
-}
-
-#[cfg(unix)]
-fn process_alive(pid: u32) -> bool {
-    std::process::Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
-#[cfg(windows)]
-fn process_alive(pid: u32) -> bool {
-    std::process::Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {pid}"), "/NH"])
-        .output()
-        .is_ok_and(|output| {
-            let text = String::from_utf8_lossy(&output.stdout);
-            text.contains(&pid.to_string())
-        })
 }
