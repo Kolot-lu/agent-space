@@ -5,7 +5,8 @@ import { PROTOCOL_VERSION } from "./constants";
 import { DaemonError } from "./errors";
 import { FakeWebSocket } from "./fake-socket";
 
-function wait(ms: number): Promise<void> {
+/** Tiny delay for fake-socket races in unit tests. */
+export function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 

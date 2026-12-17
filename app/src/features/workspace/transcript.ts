@@ -193,22 +193,17 @@ export function visibleTranscriptItems(
   return result;
 }
 
+type NonToolTranscriptItem = Exclude<TranscriptItem, { readonly type: "tool" }>;
+
 /**
- * Plain-text summary of a transcript item for tests / snapshots.
+ * Shared plain text for non-tool transcript rows (copy menu + summaries).
  */
-export function transcriptItemText(item: TranscriptItem): string {
+export function formatNonToolTranscriptText(item: NonToolTranscriptItem): string {
   switch (item.type) {
     case "user":
     case "message":
     case "thought":
       return item.text;
-    case "tool": {
-      const statusPart =
-        item.status != null ? ` · ${toolStatusLabel(item.status)}` : "";
-      const outputPart =
-        item.output != null && item.output !== "" ? `\n${item.output}` : "";
-      return `${item.title} · ${item.toolKind}${statusPart}${outputPart}`;
-    }
     case "started":
       return "Started";
     case "error":
@@ -218,9 +213,10 @@ export function transcriptItemText(item: TranscriptItem): string {
     case "plan":
       return `Plan\n${item.entries.map((e) => `[${e.status}] ${e.content}`).join("\n")}`;
     case "permission": {
-      const title = item.toolTitle != null && item.toolTitle !== ""
-        ? item.toolTitle
-        : "tool";
+      const title =
+        item.toolTitle != null && item.toolTitle !== ""
+          ? item.toolTitle
+          : "tool";
       return `Waiting for your approval · ${title}`;
     }
     default: {
@@ -228,6 +224,20 @@ export function transcriptItemText(item: TranscriptItem): string {
       return _exhaustive;
     }
   }
+}
+
+/**
+ * Plain-text summary of a transcript item for tests / snapshots.
+ */
+export function transcriptItemText(item: TranscriptItem): string {
+  if (item.type === "tool") {
+    const statusPart =
+      item.status != null ? ` · ${toolStatusLabel(item.status)}` : "";
+    const outputPart =
+      item.output != null && item.output !== "" ? `\n${item.output}` : "";
+    return `${item.title} · ${item.toolKind}${statusPart}${outputPart}`;
+  }
+  return formatNonToolTranscriptText(item);
 }
 
 /**

@@ -1,26 +1,18 @@
 import { expect, test } from "nsh/test";
-import type { Event, Project } from "../generated";
+import type { Event } from "../generated";
 import { createProjectIconCache, type ProjectIconCache } from "./project-icon-cache";
-import { exchange, openedClient } from "./fake-client";
+import { exchange, openedClient, wait } from "./fake-client";
+import {
+  SAMPLE_PROJECT_ID as PROJECT_ID,
+  sampleProject,
+} from "./sample-project";
 import type { DaemonClient } from "./client";
 import type { FakeWebSocket } from "./fake-socket";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
-
-const SAMPLE: Project = {
-  id: PROJECT_ID,
-  name: "shop-api",
-  created_at: 1,
-  root: "/tmp/shop-api",
+const SAMPLE = sampleProject({
   icon: { kind: "image", url: "kas-data://projects/x/icon.png" },
   isolation: "worktrees",
-  coordinator_can_edit_identity: true,
-  repos: [],
-};
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+});
 
 function requestCount(socket: { readonly sent: string[] }): number {
   return socket.sent.filter((raw) => {

@@ -39,11 +39,30 @@ fn detected_repo(path: PathBuf, has_commits: bool) -> DetectedRepo {
     }
 }
 
-#[tokio::test]
-async fn create_plain_folder_inplace_no_repos_in_place() {
+fn project_service() -> (Arc<RecordingEventBus>, ProjectService) {
     let bus = Arc::new(RecordingEventBus::new());
     let deps = test_deps(Arc::clone(&bus));
-    let projects = ProjectService::new(deps);
+    (bus, ProjectService::new(deps))
+}
+
+fn project_service_with_root() -> (
+    tempfile::TempDir,
+    PathBuf,
+    Arc<FakeFolderScanner>,
+    ProjectService,
+) {
+    let bus = Arc::new(RecordingEventBus::new());
+    let mut deps = test_deps(Arc::clone(&bus));
+    let scanner = Arc::new(FakeFolderScanner::new());
+    let root = tempfile::tempdir().expect("root");
+    let root_path = std::fs::canonicalize(root.path()).unwrap();
+    deps.folder_scanner = Arc::clone(&scanner) as Arc<dyn kas_app::FolderScanner>;
+    (root, root_path, scanner, ProjectService::new(deps))
+}
+
+#[tokio::test]
+async fn create_plain_folder_inplace_no_repos_in_place() {
+    let (bus, projects) = project_service();
     let plain = tempfile::tempdir().expect("plain");
     let created = projects
         .create(new_project("Docs", plain.path().to_path_buf()))
@@ -60,11 +79,7 @@ async fn create_plain_folder_inplace_no_repos_in_place() {
 
 #[tokio::test]
 async fn create_multi_repo_names_and_dedup() {
-    let bus = Arc::new(RecordingEventBus::new());
-    let mut deps = test_deps(Arc::clone(&bus));
-    let scanner = Arc::new(FakeFolderScanner::new());
-    let root = tempfile::tempdir().expect("root");
-    let root_path = std::fs::canonicalize(root.path()).unwrap();
+    let (_root, root_path, scanner, projects) = project_service_with_root();
     let api = root_path.join("api");
     let api2 = root_path.join("other").join("api");
     std::fs::create_dir_all(&api).unwrap();
@@ -83,8 +98,6 @@ async fn create_multi_repo_names_and_dedup() {
         ],
         has_other_files: true,
     });
-    deps.folder_scanner = scanner;
-    let projects = ProjectService::new(deps);
     let created = projects
         .create(new_project("Shop", root_path))
         .await
@@ -100,9 +113,7 @@ async fn create_multi_repo_names_and_dedup() {
 
 #[tokio::test]
 async fn inspect_folder_rejects_file_and_missing() {
-    let bus = Arc::new(RecordingEventBus::new());
-    let deps = test_deps(bus);
-    let projects = ProjectService::new(deps);
+    let (_bus, projects) = project_service();
     let missing = std::env::temp_dir().join(format!(
         "kas-missing-{}",
         std::time::SystemTime::now()
@@ -124,11 +135,7 @@ async fn inspect_folder_rejects_file_and_missing() {
 
 #[tokio::test]
 async fn rescan_keeps_ids_adds_and_drops() {
-    let bus = Arc::new(RecordingEventBus::new());
-    let mut deps = test_deps(Arc::clone(&bus));
-    let scanner = Arc::new(FakeFolderScanner::new());
-    let root = tempfile::tempdir().expect("root");
-    let root_path = std::fs::canonicalize(root.path()).unwrap();
+    let (_root, root_path, scanner, projects) = project_service_with_root();
     let keep_path = root_path.join("keep");
     let drop_path = root_path.join("drop");
     let add_path = root_path.join("add");
@@ -145,8 +152,6 @@ async fn rescan_keeps_ids_adds_and_drops() {
         ],
         has_other_files: false,
     });
-    deps.folder_scanner = Arc::clone(&scanner) as Arc<dyn kas_app::FolderScanner>;
-    let projects = ProjectService::new(deps);
     let created = projects
         .create(new_project("Rescan", root_path.clone()))
         .await
@@ -186,9 +191,7 @@ async fn rescan_keeps_ids_adds_and_drops() {
 
 #[tokio::test]
 async fn create_on_git_dir_records_repo() {
-    let bus = Arc::new(RecordingEventBus::new());
-    let deps = test_deps(Arc::clone(&bus));
-    let projects = ProjectService::new(deps);
+    let (_bus, projects) = project_service();
     let git = make_git_dir();
     let created = projects
         .create(new_project("Demo", git.path().to_path_buf()))
@@ -200,9 +203,7 @@ async fn create_on_git_dir_records_repo() {
 
 #[tokio::test]
 async fn create_rejects_duplicate_root_and_symlink() {
-    let bus = Arc::new(RecordingEventBus::new());
-    let deps = test_deps(Arc::clone(&bus));
-    let projects = ProjectService::new(deps);
+    let (_bus, projects) = project_service();
     let git = make_git_dir();
     let first = projects
         .create(new_project("Alpha", git.path().to_path_buf()))

@@ -1,35 +1,17 @@
 import { expect, test } from "nsh/test";
-import type { FolderScan, Project } from "../../generated";
+import type { Project } from "../../generated";
 import { createProjectSheetState } from "./create-project-state";
 import type { CreateProjectApis } from "./new-project/create-sequence";
 import { COORDINATOR_SETUP_MESSAGE_EDIT } from "./new-project/constants";
+import {
+  DEMO_PROJECT_ID,
+  demoGitScan,
+  demoProject,
+  wait,
+} from "./test-fixtures";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
-const REPO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
-const PROJECT: Project = {
-  id: PROJECT_ID,
-  name: "demo",
-  created_at: 1,
-  root: "/tmp/demo",
-  icon: { kind: "monogram" },
-  isolation: "in_place",
-  coordinator_can_edit_identity: true,
-  repos: [
-    { id: REPO_ID, name: "demo", path: "/tmp/demo", default_branch: "main" },
-  ],
-};
-
-const GIT_SCAN: FolderScan = {
-  root: "/tmp/demo",
-  root_is_repo: true,
-  repos: [{ path: "/tmp/demo", has_commits: true, default_branch: "main" }],
-  has_other_files: false,
-};
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const PROJECT = demoProject();
+const GIT_SCAN = demoGitScan();
 
 test("applyFolder prefills name and maps the scan kind", async () => {
   const sheet = createProjectSheetState({
@@ -107,7 +89,7 @@ test("submitCreate runs the sequence and calls onCreated with openFeed", async (
   await sheet.submitCreate();
   await wait(10);
   expect(sheet.sheetOpen()).toBe(false);
-  expect(created.project?.id).toBe(PROJECT_ID);
+  expect(created.project?.id).toBe(DEMO_PROJECT_ID);
   expect(created.openFeed).toBe(true);
   expect(calls).toEqual([
     "createProject",

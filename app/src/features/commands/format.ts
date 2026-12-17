@@ -51,6 +51,23 @@ export function shortArgv(argv: readonly string[]): string {
   return `${argv[0]} ${argv[1]}`;
 }
 
+/** Done/total pair shared by short and long progress labels. */
+function progressFraction(progress: CommandProgress): {
+  readonly done: number;
+  readonly total: string;
+} {
+  if (progress.type === "tests") {
+    return {
+      done: progress.passed + progress.failed + progress.skipped,
+      total: progress.total != null ? String(progress.total) : "?",
+    };
+  }
+  return {
+    done: progress.done,
+    total: progress.total != null ? String(progress.total) : "?",
+  };
+}
+
 /**
  * Compact progress fraction for agent waiting lines (`12/40`).
  */
@@ -60,13 +77,8 @@ export function formatProgressShort(
   if (progress == null) {
     return null;
   }
-  if (progress.type === "tests") {
-    const done = progress.passed + progress.failed + progress.skipped;
-    const total = progress.total != null ? String(progress.total) : "?";
-    return `${done}/${total}`;
-  }
-  const total = progress.total != null ? String(progress.total) : "?";
-  return `${progress.done}/${total}`;
+  const { done, total } = progressFraction(progress);
+  return `${done}/${total}`;
 }
 
 /**
@@ -94,13 +106,11 @@ export function formatProgress(progress: CommandProgress | undefined): string | 
   if (progress == null) {
     return null;
   }
+  const { done, total } = progressFraction(progress);
   if (progress.type === "tests") {
-    const done = progress.passed + progress.failed + progress.skipped;
-    const total = progress.total != null ? String(progress.total) : "?";
     return `${done}/${total} ✓ ${progress.passed} ✗ ${progress.failed}`;
   }
-  const total = progress.total != null ? String(progress.total) : "?";
-  return `Compiling ${progress.done}/${total} crates`;
+  return `Compiling ${done}/${total} crates`;
 }
 
 /**

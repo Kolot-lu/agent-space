@@ -96,6 +96,29 @@ async fn choose_binary(fixture: &Fixture, id: &ProviderId) -> PathBuf {
     path
 }
 
+fn sample_account() -> AccountLabel {
+    AccountLabel {
+        email: Some("user@example.com".into()),
+        plan: Some("pro".into()),
+    }
+}
+
+fn arm_slow_install(fixture: &Fixture, claude: &ProviderId, delay_ms: u64) {
+    fixture
+        .planner
+        .set_plan(sample_plan(claude.clone(), "slow", "claude"));
+    fixture.fetcher.set_script(FakeFetchScript {
+        delay: Some(Duration::from_millis(delay_ms)),
+        ..FakeFetchScript::default()
+    });
+}
+
+async fn claude_ready_for_sign_in(fixture: &Fixture) -> ProviderId {
+    let claude = provider("claude");
+    let _ = choose_binary(fixture, &claude).await;
+    claude
+}
+
 #[tokio::test]
 async fn state_mapping_table() {
     let fixture = fixture();
@@ -132,13 +155,7 @@ async fn state_mapping_table() {
         .expect("stored");
     assert_eq!(stored.as_deref(), Some(path.as_path()));
 
-    fixture.setup.set_logged_in(
-        true,
-        Some(AccountLabel {
-            email: Some("user@example.com".into()),
-            plan: Some("pro".into()),
-        }),
-    );
+    fixture.setup.set_logged_in(true, Some(sample_account()));
     fixture.setup.set_version(Some("1.2.3".into()));
     let ready = fixture.service.status(&claude).await.expect("ready");
     assert_eq!(ready.state, ProviderSetupState::Ready);
@@ -301,13 +318,7 @@ async fn install_failure_sets_problem_and_removes_staging() {
 async fn cancel_restores_previous_state_and_cleans_staging() {
     let fixture = fixture();
     let claude = provider("claude");
-    fixture
-        .planner
-        .set_plan(sample_plan(claude.clone(), "slow", "claude"));
-    fixture.fetcher.set_script(FakeFetchScript {
-        delay: Some(Duration::from_millis(400)),
-        ..FakeFetchScript::default()
-    });
+    arm_slow_install(&fixture, &claude, 400);
     fixture.service.install(&claude).await.expect("start");
     let cancelled = fixture
         .service
@@ -371,13 +382,7 @@ async fn rejects_unsafe_plan_versions_without_touching_disk() {
 async fn second_concurrent_install_is_rejected() {
     let fixture = fixture();
     let claude = provider("claude");
-    fixture
-        .planner
-        .set_plan(sample_plan(claude.clone(), "slow", "claude"));
-    fixture.fetcher.set_script(FakeFetchScript {
-        delay: Some(Duration::from_millis(300)),
-        ..FakeFetchScript::default()
-    });
+    arm_slow_install(&fixture, &claude, 300);
     fixture.service.install(&claude).await.expect("first");
     let err = fixture.service.install(&claude).await.expect_err("second");
     assert!(matches!(err, AppError::Validation(message) if message.contains("already installing")));
@@ -529,13 +534,7 @@ async fn sign_in_reaches_ready_when_probe_flips() {
         fixture.opener.opened(),
         vec!["https://cursor.com/loginDeepControl?challenge=PLACEHOLDER".to_owned()]
     );
-    fixture.setup.set_logged_in(
-        true,
-        Some(AccountLabel {
-            email: Some("user@example.com".into()),
-            plan: Some("pro".into()),
-        }),
-    );
+    fixture.setup.set_logged_in(true, Some(sample_account()));
     let ready = wait_until(&fixture, &claude, |status| {
         status.state == ProviderSetupState::Ready
     })
@@ -547,8 +546,7 @@ async fn sign_in_reaches_ready_when_probe_flips() {
 #[tokio::test]
 async fn cancel_sign_in_restores_previous_state() {
     let fixture = fixture();
-    let claude = provider("claude");
-    let _ = choose_binary(&fixture, &claude).await;
+    let claude = claude_ready_for_sign_in(&fixture).await;
     fixture.auth.set_start(FakeSignInScript::HangUntilCancel);
     // HangUntilCancel never returns — start_sign_in blocks. Use URL script and cancel after start.
     fixture.auth.set_start(FakeSignInScript::Url(
@@ -571,8 +569,7 @@ async fn cancel_sign_in_restores_previous_state() {
 #[tokio::test]
 async fn sign_in_timeout_sets_problem() {
     let fixture = fixture();
-    let claude = provider("claude");
-    let _ = choose_binary(&fixture, &claude).await;
+    let claude = claude_ready_for_sign_in(&fixture).await;
     fixture.service.sign_in(&claude).await.expect("sign in");
     let status = wait_until(&fixture, &claude, |status| {
         status.state == ProviderSetupState::Problem
@@ -589,15 +586,8 @@ async fn sign_in_timeout_sets_problem() {
 #[tokio::test]
 async fn sign_in_rejected_while_installing_and_vice_versa() {
     let fixture = fixture();
-    let claude = provider("claude");
-    let _ = choose_binary(&fixture, &claude).await;
-    fixture
-        .planner
-        .set_plan(sample_plan(claude.clone(), "slow", "claude"));
-    fixture.fetcher.set_script(FakeFetchScript {
-        delay: Some(Duration::from_millis(400)),
-        ..FakeFetchScript::default()
-    });
+    let claude = claude_ready_for_sign_in(&fixture).await;
+    arm_slow_install(&fixture, &claude, 400);
     fixture.service.install(&claude).await.expect("install");
     let err = fixture
         .service
@@ -678,8 +668,7 @@ async fn sign_out_everywhere_calls_port_and_rereads() {
 #[tokio::test]
 async fn foreign_url_sets_problem_and_never_opens() {
     let fixture = fixture();
-    let claude = provider("claude");
-    let _ = choose_binary(&fixture, &claude).await;
+    let claude = claude_ready_for_sign_in(&fixture).await;
     fixture
         .auth
         .set_start(FakeSignInScript::Url("https://evil.example/phish".into()));

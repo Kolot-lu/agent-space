@@ -9,8 +9,10 @@ import { sampleRun } from "./sample-data";
 const AGENT = "agent-backend";
 const OTHER = "agent-frontend";
 
-test("selectAgentActiveRun prefers running over queued", () => {
-  const running = sampleRun({
+type RunOverrides = Partial<Parameters<typeof sampleRun>[0]>;
+
+function runningOrders(overrides: RunOverrides = {}) {
+  return sampleRun({
     id: "r1",
     agent: AGENT,
     argv: ["cargo", "test", "-p", "orders"],
@@ -19,8 +21,12 @@ test("selectAgentActiveRun prefers running over queued", () => {
     progress: { type: "tests", passed: 12, failed: 0, skipped: 0, total: 40 },
     queuedAgo: 60_000,
     startedAgo: 30_000,
+    ...overrides,
   });
-  const queued = sampleRun({
+}
+
+function queuedRun(overrides: RunOverrides = {}) {
+  return sampleRun({
     id: "q1",
     agent: AGENT,
     argv: ["cargo", "build"],
@@ -31,7 +37,13 @@ test("selectAgentActiveRun prefers running over queued", () => {
       reason: { type: "memory", used_percent: 88 },
     },
     queuedAgo: 10_000,
+    ...overrides,
   });
+}
+
+test("selectAgentActiveRun prefers running over queued", () => {
+  const running = runningOrders();
+  const queued = queuedRun();
   const other = sampleRun({
     id: "r2",
     agent: OTHER,
@@ -45,9 +57,8 @@ test("selectAgentActiveRun prefers running over queued", () => {
 });
 
 test("selectAgentActiveRun picks lowest queued position", () => {
-  const second = sampleRun({
+  const second = queuedRun({
     id: "q2",
-    agent: AGENT,
     argv: ["cargo", "test"],
     class: "test",
     status: {
@@ -57,11 +68,7 @@ test("selectAgentActiveRun picks lowest queued position", () => {
     },
     queuedAgo: 20_000,
   });
-  const first = sampleRun({
-    id: "q1",
-    agent: AGENT,
-    argv: ["cargo", "build"],
-    class: "build",
+  const first = queuedRun({
     status: {
       type: "queued",
       position: 1,
@@ -88,26 +95,16 @@ test("selectAgentActiveRun ignores finished and other agents", () => {
 });
 
 test("agentCommandHint formats running with progress or elapsed", () => {
-  const withProgress = sampleRun({
-    id: "r1",
-    agent: AGENT,
-    argv: ["cargo", "test", "-p", "orders"],
-    class: "test",
-    status: { type: "running", pid: 1 },
-    progress: { type: "tests", passed: 12, failed: 0, skipped: 0, total: 40 },
-    queuedAgo: 60_000,
-    startedAgo: 30_000,
-  });
+  const withProgress = runningOrders();
   expect(agentCommandHint(withProgress)?.text).toBe(
     "running: cargo test · 12/40",
   );
-  const noProgress = sampleRun({
+  const noProgress = runningOrders({
     id: "r2",
-    agent: AGENT,
     argv: ["pnpm", "lint"],
     class: "other",
     status: { type: "running", pid: 2 },
-    queuedAgo: 60_000,
+    progress: undefined,
     startedAgo: 45_000,
   });
   const now = (noProgress.started_at ?? 0) + 65_000;
@@ -117,9 +114,7 @@ test("agentCommandHint formats running with progress or elapsed", () => {
 });
 
 test("agentCommandHint formats queued with position and reason", () => {
-  const queued = sampleRun({
-    id: "q1",
-    agent: AGENT,
+  const queued = queuedRun({
     argv: ["cargo", "test", "-p", "orders"],
     class: "test",
     status: {

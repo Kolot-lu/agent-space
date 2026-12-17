@@ -112,12 +112,27 @@ async fn send_input_runs_turn() {
     assert_eq!(idle.status(), &AgentStatus::Idle);
 }
 
+async fn spawn_busy_manual(
+    fx: &Fixture,
+) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
+    let (git, project) = create_project(fx).await.unwrap();
+    let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
+    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    (git, service, agent)
+}
+
+async fn spawn_manual_worker(
+    fx: &Fixture,
+) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
+    let (git, project) = create_project(fx).await.unwrap();
+    let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
+    (git, service, agent)
+}
+
 #[tokio::test]
 async fn pause_and_resume() {
     let fx = fixture();
-    let (_git, project) = create_project(&fx).await.unwrap();
-    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
-    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    let (_git, service, agent) = spawn_busy_manual(&fx).await;
     let paused = service.pause(agent.id()).await.unwrap();
     assert_eq!(paused.status(), &AgentStatus::Paused);
     assert_eq!(
@@ -131,9 +146,7 @@ async fn pause_and_resume() {
 #[tokio::test]
 async fn pause_from_waiting_limit() {
     let fx = fixture();
-    let (_git, project) = create_project(&fx).await.unwrap();
-    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
-    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    let (_git, service, agent) = spawn_busy_manual(&fx).await;
     let mut limited = service.get(agent.id()).await.unwrap();
     limited
         .apply(AgentCommand::LimitHit {
@@ -157,8 +170,7 @@ async fn pause_from_waiting_limit() {
 #[tokio::test]
 async fn stop_keeps_session_id() {
     let fx = fixture();
-    let (_git, project) = create_project(&fx).await.unwrap();
-    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let (_git, service, agent) = spawn_manual_worker(&fx).await;
     let session_id = agent.session_id().cloned();
     assert!(session_id.is_some());
     let stopped = service.stop(agent.id()).await.unwrap();
@@ -203,8 +215,7 @@ async fn spawn_issues_mcp_credentials_by_kind() {
 #[tokio::test]
 async fn stop_revokes_mcp_credentials() {
     let fx = fixture();
-    let (_git, project) = create_project(&fx).await.unwrap();
-    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let (_git, service, agent) = spawn_manual_worker(&fx).await;
     service.stop(agent.id()).await.unwrap();
     assert_eq!(fx.mcp.revoked(), vec![agent.id()]);
 }
@@ -212,8 +223,7 @@ async fn stop_revokes_mcp_credentials() {
 #[tokio::test]
 async fn restart_resumes_stopped_agent_with_fresh_mcp_credentials() {
     let fx = fixture();
-    let (_git, project) = create_project(&fx).await.unwrap();
-    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let (_git, service, agent) = spawn_manual_worker(&fx).await;
     assert!(agent.session_id().is_some());
     service.stop(agent.id()).await.unwrap();
 

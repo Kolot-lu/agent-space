@@ -1,5 +1,4 @@
 import { expect, test } from "nsh/test";
-import type { FolderScan, Project } from "../../../generated";
 import {
   runCreateSequence,
   type CreateProjectApis,
@@ -8,56 +7,28 @@ import {
   COORDINATOR_SETUP_MESSAGE_ASK,
   COORDINATOR_SETUP_MESSAGE_EDIT,
 } from "./constants";
+import {
+  DEMO_PROJECT_ID as PROJECT_ID,
+  DEMO_REPO_ID as REPO_ID,
+  demoGitScan,
+  demoProject as baseProject,
+} from "../test-fixtures";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
-const REPO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
-function baseProject(overrides: Partial<Project> = {}): Project {
-  return {
-    id: PROJECT_ID,
-    name: "demo",
-    created_at: 1,
-    root: "/tmp/demo",
-    icon: { kind: "monogram" },
-    isolation: "in_place",
-    coordinator_can_edit_identity: true,
-    repos: [
-      {
-        id: REPO_ID,
-        name: "demo",
-        path: "/tmp/demo",
-        default_branch: "main",
-      },
-    ],
-    ...overrides,
-  };
-}
-
-function gitScan(): FolderScan {
-  return {
-    root: "/tmp/demo",
-    root_is_repo: true,
-    repos: [{ path: "/tmp/demo", has_commits: true, default_branch: "main" }],
-    has_other_files: false,
-  };
-}
-
-function noCommitsScan(): FolderScan {
-  return {
-    root: "/tmp/demo",
-    root_is_repo: true,
+function noCommitsScan() {
+  return demoGitScan({
     repos: [{ path: "/tmp/demo", has_commits: false, default_branch: "main" }],
-    has_other_files: false,
-  };
+  });
 }
 
-function plainScan(): FolderScan {
-  return {
-    root: "/tmp/demo",
+function plainScan() {
+  return demoGitScan({
     root_is_repo: false,
     repos: [],
-    has_other_files: false,
-  };
+  });
+}
+
+function gitScan() {
+  return demoGitScan();
 }
 
 function recordingApis(handlers: Partial<CreateProjectApis> = {}): {

@@ -52,7 +52,7 @@ jobs:
           node-version: "22"
 
       - name: Install jscpd
-        run: npm i -g jscpd
+        run: npm i -g jscpd@5.4.4
 
       - name: cargo xtask ci
         run: cargo xtask ci --jobs 4

@@ -1,24 +1,15 @@
 import { expect, test } from "nsh/test";
 import type { DaemonClient } from "../../../api";
-import type { Project } from "../../../generated";
+import { wait } from "../../../api/fake-client";
+import {
+  SAMPLE_PROJECT_ID as PROJECT_ID,
+  sampleProject,
+} from "../../../api/sample-project";
 import { createRemoveProjectController } from "./remove-project-controller";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
-
-const PROJECT: Project = {
-  id: PROJECT_ID,
-  name: "shop-api",
-  created_at: 1,
-  root: "/Users/me/Projects/shop-api",
-  icon: { kind: "monogram" },
-  isolation: "in_place",
-  coordinator_can_edit_identity: true,
-  repos: [],
-};
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const PROJECT = sampleProject({
+  root: "/tmp/projects/shop-api",
+});
 
 test("confirm calls deleteProject with the id and navigates on success", async () => {
   const deleted: string[] = [];

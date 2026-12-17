@@ -1,17 +1,27 @@
 use super::*;
 
-async fn prompt_bash(fx: &Fixture, agent_id: AgentId) -> kas_domain::PermissionRequestId {
+async fn prompt_permission(
+    fx: &Fixture,
+    agent_id: AgentId,
+    tool_title: &str,
+    description: &str,
+    mcp_server: Option<String>,
+) -> kas_domain::PermissionRequestId {
     fx.connector
         .session(agent_id)
         .unwrap()
         .request_permission(PermissionPrompt {
-            tool_title: "Bash".into(),
-            description: "run ls".into(),
+            tool_title: tool_title.into(),
+            description: description.into(),
             options: allow_options(),
-            mcp_server: None,
+            mcp_server,
         })
         .await
         .unwrap()
+}
+
+async fn prompt_bash(fx: &Fixture, agent_id: AgentId) -> kas_domain::PermissionRequestId {
+    prompt_permission(fx, agent_id, "Bash", "run ls", None).await
 }
 
 #[tokio::test]
@@ -64,18 +74,14 @@ async fn own_mcp_tool_is_allowed_by_policy_in_manual() {
     let fx = fixture();
     let (_git, service, agent) =
         spawn_worker_prompted(&fx, PermissionMode::Manual, "need tool").await;
-    let request_id = fx
-        .connector
-        .session(agent.id())
-        .unwrap()
-        .request_permission(PermissionPrompt {
-            tool_title: "kas: list_agents".into(),
-            description: "list agents".into(),
-            options: allow_options(),
-            mcp_server: Some(kas_app::OWN_MCP_SERVER.into()),
-        })
-        .await
-        .unwrap();
+    let request_id = prompt_permission(
+        &fx,
+        agent.id(),
+        "kas: list_agents",
+        "list agents",
+        Some(kas_app::OWN_MCP_SERVER.into()),
+    )
+    .await;
     let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
     assert!(matches!(
         request.status(),
@@ -106,18 +112,14 @@ async fn non_kas_mcp_stays_pending_in_manual() {
     let fx = fixture();
     let (_git, _service, agent) =
         spawn_worker_prompted(&fx, PermissionMode::Manual, "need tool").await;
-    let request_id = fx
-        .connector
-        .session(agent.id())
-        .unwrap()
-        .request_permission(PermissionPrompt {
-            tool_title: "other: tool".into(),
-            description: "external".into(),
-            options: allow_options(),
-            mcp_server: Some("other".into()),
-        })
-        .await
-        .unwrap();
+    let request_id = prompt_permission(
+        &fx,
+        agent.id(),
+        "other: tool",
+        "external",
+        Some("other".into()),
+    )
+    .await;
     let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
     assert!(matches!(request.status(), PermissionStatus::Pending));
 }

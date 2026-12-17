@@ -124,11 +124,20 @@ fn mailbox_with_policy(fx: &Fixture, policy: DeliveryPolicy) -> MailboxService {
     )
 }
 
+async fn running_worker(fx: &Fixture) -> (Agent, MailboxService) {
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
+    (agent, mailbox(fx))
+}
+
+async fn idle_worker(fx: &Fixture) -> (Agent, MailboxService) {
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &idle_commands()).await;
+    (agent, mailbox(fx))
+}
+
 #[tokio::test]
 async fn idle_delivers_immediately() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &idle_commands()).await;
-    let service = mailbox(&fx);
+    let (agent, service) = idle_worker(&fx).await;
     post_note(&service, &fx, agent.id(), "hello", "please read").await;
     let messages = service.inbox(agent.id(), false).await.unwrap();
     assert_eq!(messages.len(), 1);
@@ -142,8 +151,7 @@ async fn idle_delivers_immediately() {
 #[tokio::test]
 async fn running_waits_until_turn_finished() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
-    let service = mailbox(&fx);
+    let (agent, service) = running_worker(&fx).await;
     post_note(&service, &fx, agent.id(), "later", "wait for turn").await;
     assert_eq!(fx.deliverer.recorded().len(), 0);
     service.on_turn_finished(agent.id()).await.unwrap();
@@ -167,7 +175,7 @@ async fn paused_holds() {
 #[tokio::test]
 async fn loop_guard_trips() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &idle_commands()).await;
+    let (agent, _) = idle_worker(&fx).await;
     let service = mailbox_with_policy(
         &fx,
         DeliveryPolicy {
@@ -194,8 +202,7 @@ async fn loop_guard_trips() {
 #[tokio::test]
 async fn delivered_messages_are_marked_read_once() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
-    let service = mailbox(&fx);
+    let (agent, service) = running_worker(&fx).await;
     post_note(&service, &fx, agent.id(), "once", "deliver me").await;
     assert_eq!(fx.deliverer.recorded().len(), 0);
     service.on_turn_finished(agent.id()).await.unwrap();
@@ -208,8 +215,7 @@ async fn delivered_messages_are_marked_read_once() {
 #[tokio::test]
 async fn each_turn_delivers_only_new_unread_notes() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
-    let service = mailbox(&fx);
+    let (agent, service) = running_worker(&fx).await;
     post_note(&service, &fx, agent.id(), "first", "note-a").await;
     service.on_turn_finished(agent.id()).await.unwrap();
     post_note(&service, &fx, agent.id(), "second", "note-b").await;
@@ -225,8 +231,7 @@ async fn each_turn_delivers_only_new_unread_notes() {
 #[tokio::test]
 async fn failed_delivery_leaves_message_unread_for_retry() {
     let fx = fixture();
-    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &running_commands()).await;
-    let service = mailbox(&fx);
+    let (agent, service) = running_worker(&fx).await;
     post_note(&service, &fx, agent.id(), "retry", "keep unread").await;
     fx.deliverer.fail_next();
     let err = service

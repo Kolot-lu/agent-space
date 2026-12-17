@@ -2,6 +2,8 @@ import { expect, test } from "nsh/test";
 import { signal } from "nsh";
 import type { Command, IconColor, Outcome, Project } from "../../../generated";
 import type { DaemonClient } from "../../../api";
+import { wait } from "../../../api/fake-client";
+import { sampleProject } from "../../../api/sample-project";
 import { createIdentityEditor } from "./identity-editor-controller";
 import { createIconActions, DEFAULT_EMOJI } from "./identity-icon-actions";
 import { createTextActions } from "./identity-text-actions";
@@ -10,23 +12,7 @@ import type { IdentityFieldMarks } from "./identity-diff";
 import type { EditorSignal } from "./identity-editor-signals";
 import type { IconEditorMode } from "./identity-icon-editor";
 
-const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
-
-const BASE: Project = {
-  id: PROJECT_ID,
-  name: "shop-api",
-  created_at: 1,
-  root: "/tmp/shop-api",
-  description: "Orders",
-  icon: { kind: "monogram" },
-  isolation: "in_place",
-  coordinator_can_edit_identity: true,
-  repos: [],
-};
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const BASE = sampleProject({ description: "Orders" });
 
 function mockClient(project: Project): {
   client: DaemonClient;

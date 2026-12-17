@@ -25,6 +25,24 @@ async fn inbox_bodies(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String
         .collect()
 }
 
+async fn ensure_idle_coordinator(
+    fx: &Fixture,
+    name: &str,
+) -> (tempfile::TempDir, kas_domain::Project, kas_domain::Agent) {
+    let (git, project) = make_project(fx, name).await;
+    let agent = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("ensure_started");
+    fx.connector
+        .session(agent.id())
+        .expect("session")
+        .emit_turn_finished()
+        .await;
+    (git, project, agent)
+}
+
 #[tokio::test]
 async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
     let fx = fixture("fake-default").await;
@@ -93,17 +111,7 @@ async fn send_to_busy_coordinator_queues_mailbox_note() {
 #[tokio::test]
 async fn send_to_idle_coordinator_records_one_user_message() {
     let fx = fixture("fake-default").await;
-    let (_git, project) = make_project(&fx, "idle-note").await;
-    let agent = fx
-        .coordinator
-        .ensure_started(project.id(), PermissionMode::Manual)
-        .await
-        .expect("ensure_started");
-    fx.connector
-        .session(agent.id())
-        .expect("session")
-        .emit_turn_finished()
-        .await;
+    let (_git, project, agent) = ensure_idle_coordinator(&fx, "idle-note").await;
     assert!(
         user_message_texts(&fx, agent.id()).await.is_empty(),
         "bootstrap alone must not record UserMessage"
@@ -136,17 +144,7 @@ async fn ensure_started_bootstrap_records_no_user_message() {
 #[tokio::test]
 async fn direct_send_input_does_not_record_user_message() {
     let fx = fixture("fake-default").await;
-    let (_git, project) = make_project(&fx, "digest").await;
-    let agent = fx
-        .coordinator
-        .ensure_started(project.id(), PermissionMode::Manual)
-        .await
-        .expect("ensure_started");
-    fx.connector
-        .session(agent.id())
-        .expect("session")
-        .emit_turn_finished()
-        .await;
+    let (_git, _project, agent) = ensure_idle_coordinator(&fx, "digest").await;
     fx.agents
         .send_input(agent.id(), "mailbox digest body".to_owned())
         .await
