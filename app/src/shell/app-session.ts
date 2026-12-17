@@ -8,6 +8,7 @@ import {
 import { createCommandsStore } from "../features/commands";
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
+import type { AppSettingsSection } from "../features/settings";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
 import { createOutdatedDaemonController } from "./outdated-daemon";
 import { applyProjectSessionEvent } from "./project-session-events";
@@ -22,6 +23,8 @@ export type AppScreen =
   | "settings"
   | "commands";
 
+export type { AppSettingsSection };
+
 /**
  * Connection, provider setup / Doctor / Projects loads, and which screen is shown.
  */
@@ -29,6 +32,7 @@ export function createAppSession() {
   const status = signal<ConnStatus>("idle");
   const detail = signal("starting");
   const screen = signal<AppScreen>("doctor");
+  const settingsSection = signal<AppSettingsSection>("models");
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
   const doctorLoading = signal(true);
@@ -91,6 +95,11 @@ export function createAppSession() {
     quickSwitcherOpen.set(false);
     openFirstPending = null;
     refreshProjects();
+  }
+
+  function openSettings(section: AppSettingsSection = "models"): void {
+    settingsSection.set(section);
+    screen.set("settings");
   }
 
   function openProject(project: Project): void {
@@ -177,6 +186,8 @@ export function createAppSession() {
     status,
     detail,
     screen,
+    settingsSection,
+    openSettings,
     report,
     doctorError,
     doctorLoading,

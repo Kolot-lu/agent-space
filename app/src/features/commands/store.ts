@@ -70,6 +70,11 @@ export function createCommandsStore() {
     });
   }
 
+  /** Subscribes to events without refetching (harness / already-seeded session). */
+  function bindClient(client: DaemonClient): void {
+    attach(client);
+  }
+
   async function withClient(
     work: (client: DaemonClient) => Promise<void>,
   ): Promise<void> {
@@ -126,17 +131,19 @@ export function createCommandsStore() {
     });
   }
 
+  async function setLimits(next: CommandLimits): Promise<void> {
+    await withClient(async (client) => {
+      applySnapshot(await setCommandLimits(client, next));
+    });
+  }
+
   async function setHeavyCap(heavyCap: number): Promise<void> {
     const current = limits();
     if (current == null) {
       actionError.set("daemon unreachable");
       return;
     }
-    await withClient(async (client) => {
-      applySnapshot(
-        await setCommandLimits(client, { ...current, heavy_cap: heavyCap }),
-      );
-    });
+    await setLimits({ ...current, heavy_cap: heavyCap });
   }
 
   async function toggleOutput(id: CommandId): Promise<void> {
@@ -188,10 +195,12 @@ export function createCommandsStore() {
     outputLoading,
     groups,
     loadAll,
+    bindClient,
     detach,
     runNext,
     cancel,
     kill,
+    setLimits,
     setHeavyCap,
     toggleOutput,
     seed,

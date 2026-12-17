@@ -12,6 +12,19 @@ export {
 export { ModelPicker, type ModelPickerProps } from "./model-picker";
 export { ModelsSettingsScreen, type ModelsSettingsScreenProps } from "./models-settings-screen";
 export {
+  AppSettingsNav,
+  type AppSettingsNavProps,
+  type AppSettingsSection,
+} from "./app-settings-nav";
+export {
+  AppSettingsShell,
+  type AppSettingsShellProps,
+} from "./app-settings-shell";
+export {
+  ResourcesSettings,
+  type ResourcesSettingsProps,
+} from "./resources-settings";
+export {
   ProjectAgentsSettings,
   type ProjectAgentsSettingsProps,
 } from "./project-agents-settings";

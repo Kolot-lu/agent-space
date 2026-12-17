@@ -1,10 +1,15 @@
-import { View, cleanup, keymap, signal } from "nsh";
+import { View, cleanup, effect, keymap, signal, untracked } from "nsh";
 import { providersAllowContinue } from "../features/providers";
 import {
   PanicDialog,
   PanicResultBanner,
   createPanicController,
 } from "../features/panic";
+import {
+  MemoryAskDialog,
+  MemoryWarnBanner,
+  createMemoryGuardController,
+} from "../features/memory-guard";
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
@@ -24,12 +29,27 @@ export function AppShell(props: { readonly session: AppSession }) {
     getClient: () => session.clientRef(),
     getProjects: () => session.projects() ?? [],
   });
+  const memoryGuard = createMemoryGuardController({
+    getClient: () => session.clientRef(),
+    getProjects: () => session.projects(),
+    getAgents: () => null,
+    onOpenResources: () => session.openSettings("resources"),
+  });
 
   const unbindPanic = keymap.bind(
     { "mod+shift+escape": () => void panic.openDialog() },
     { when: "always" },
   );
   cleanup(unbindPanic);
+
+  effect(() => {
+    const load = session.commands.load();
+    const limits = session.commands.limits();
+    const runs = session.commands.runs();
+    untracked(() => {
+      memoryGuard.sync({ load, limits, runs });
+    });
+  });
 
   function load(): { ram: number; cpu: number } | null {
     const system = session.commands.load();
@@ -61,7 +81,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         projectSwitcherOpen={projectSwitcherOpen()}
         onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}
         onProviders={() => session.screen.set("doctor")}
-        onSettings={() => session.screen.set("settings")}
+        onSettings={() => session.openSettings("models")}
         onCommands={() => session.screen.set("commands")}
         onGallery={() => session.screen.set("gallery")}
         onProjects={session.goToProjects}
@@ -72,6 +92,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onPanic={() => void panic.openDialog()}
       />
       <OutdatedDaemonBanner controller={session.outdatedDaemon} />
+      <MemoryWarnBanner controller={memoryGuard} />
       <If when={panic.result() != null}>
         <PanicResultBanner
           result={panic.result()!}
@@ -88,6 +109,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onClose={panic.close}
         onConfirm={() => void panic.confirm()}
       />
+      <MemoryAskDialog controller={memoryGuard} />
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { CommandsScreen } from "../features/commands";
 import { ProvidersScreen, setupProviderIsReady } from "../features/providers";
 import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
-import { ModelsSettingsScreen } from "../features/settings";
+import { AppSettingsShell } from "../features/settings";
 import { WorkspaceScreen } from "../features/workspace";
 import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
@@ -27,7 +27,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           doctorLoading={session.doctorLoading()}
           onRecheckDoctor={session.recheckDoctor}
           onContinue={session.goToProjects}
-          onManage={() => session.screen.set("settings")}
+          onManage={() => session.openSettings("models")}
         />
       </If>
       <If when={session.screen() === "projects"}>
@@ -71,7 +71,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     commandsStore={session.commands}
                     onBack={session.goToProjects}
                     onProviders={() => session.screen.set("doctor")}
-                    onSettings={() => session.screen.set("settings")}
+                    onSettings={() => session.openSettings("models")}
                     onCommands={() => session.screen.set("commands")}
                     isReady={(provider) =>
                       setupProviderIsReady(
@@ -103,13 +103,16 @@ export function AppRoutes(props: { readonly session: AppSession }) {
             <EmptyState
               testID="settings-unavailable"
               title="Daemon unreachable"
-              description="Model settings open once the daemon is connected."
+              description="Settings open once the daemon is connected."
             />
           }
         >
           {(client) => (
-            <ModelsSettingsScreen
+            <AppSettingsShell
               client={client()}
+              commands={session.commands}
+              section={session.settingsSection()}
+              onSectionChange={session.settingsSection.set}
               isReady={(provider) =>
                 setupProviderIsReady(session.providerSetup.statusOf(provider))
               }
