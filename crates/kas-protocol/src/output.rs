@@ -1,8 +1,9 @@
 //! Successful command payloads on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, DoctorReport, FolderScan, Message, ModelChoice, ModelOption, ModelSettings,
-    PermissionRequest, Project, ProviderInfo, ProviderSetupStatus, Task,
+    Agent, AgentEvent, CommandRun, DoctorReport, FolderScan, Message, ModelChoice, ModelOption,
+    ModelSettings, PermissionRequest, Project, ProviderInfo, ProviderSetupStatus,
+    SystemLoadSnapshot, Task,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -108,5 +109,25 @@ pub enum CommandOutput {
     ProviderStatus {
         /// Status. Never includes an API key.
         status: ProviderSetupStatus,
+    },
+    /// One command run.
+    CommandRun {
+        /// Command run snapshot.
+        run: CommandRun,
+    },
+    /// List of command runs.
+    Commands {
+        /// Command runs.
+        commands: Vec<CommandRun>,
+    },
+    /// Trailing output lines of a command run.
+    CommandLines {
+        /// Output lines (oldest of the tail first).
+        lines: Vec<String>,
+    },
+    /// System load sample with queue pressure.
+    SystemLoad {
+        /// Load, heavy count, limits and queue length.
+        snapshot: SystemLoadSnapshot,
     },
 }

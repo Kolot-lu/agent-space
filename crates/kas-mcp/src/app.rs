@@ -1,8 +1,8 @@
 //! Application service handles shared by MCP tools.
 
 use kas_app::{
-    AgentService, Deps, MailboxService, ModelCatalogService, ProjectService, SettingsService,
-    TaskService,
+    AgentService, CommandService, Deps, MailboxService, ModelCatalogService, ProjectService,
+    SettingsService, TaskService,
 };
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use std::sync::Arc;
 pub struct McpApp {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
+    commands: Arc<CommandService>,
     settings: Arc<SettingsService>,
     model_catalog: Arc<ModelCatalogService>,
     projects: ProjectService,
@@ -22,6 +23,7 @@ impl Clone for McpApp {
         Self {
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
+            commands: Arc::clone(&self.commands),
             settings: Arc::clone(&self.settings),
             model_catalog: Arc::clone(&self.model_catalog),
             projects: ProjectService::new(self.deps.clone()),
@@ -34,13 +36,15 @@ impl Clone for McpApp {
 impl McpApp {
     /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox`, `settings` and `model_catalog` should be the same instances used by
-    /// the UI server so live sessions, delivery, model defaults and catalogs stay consistent.
+    /// `agents`, `mailbox`, `commands`, `settings` and `model_catalog` should be the same
+    /// instances used by the UI server so live sessions, the command queue, delivery, model
+    /// defaults and catalogs stay consistent.
     #[must_use]
     pub fn new(
         deps: Deps,
         agents: Arc<AgentService>,
         mailbox: Arc<MailboxService>,
+        commands: Arc<CommandService>,
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
     ) -> Self {
@@ -49,6 +53,7 @@ impl McpApp {
             tasks: TaskService::new(deps.clone()),
             agents,
             mailbox,
+            commands,
             settings,
             model_catalog,
             deps,
@@ -65,6 +70,12 @@ impl McpApp {
     #[must_use]
     pub fn mailbox(&self) -> &MailboxService {
         &self.mailbox
+    }
+
+    /// Per-device command queue service.
+    #[must_use]
+    pub fn commands(&self) -> &CommandService {
+        &self.commands
     }
 
     /// In-memory model defaults and last-used choices.

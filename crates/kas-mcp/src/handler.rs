@@ -12,6 +12,8 @@ use rmcp::{
 use std::sync::Arc;
 
 mod agents_read;
+mod commands;
+mod commands_access;
 mod common;
 mod coordinator;
 mod models;
@@ -41,28 +43,17 @@ impl McpHandler {
     /// Handler exposing the coordinator toolset.
     #[must_use]
     pub(crate) fn coordinator(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tool_router = Self::common_router()
-            + Self::coordinator_router()
-            + Self::project_ops_router()
-            + Self::agents_read_router()
-            + Self::models_router()
-            + stubs::coordinator_stubs();
-        Self {
-            tool_router,
-            tokens,
-            app,
-        }
+        Self::with_router(tokens, app, Self::coordinator_tool_router())
     }
 
     /// Handler exposing the worker toolset.
     #[must_use]
     pub(crate) fn worker(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tool_router = Self::common_router() + Self::worker_router() + stubs::worker_stubs();
-        Self {
-            tool_router,
-            tokens,
-            app,
-        }
+        let tools = Self::common_router()
+            + Self::worker_router()
+            + Self::commands_router()
+            + stubs::worker_stubs();
+        Self::with_router(tokens, app, tools)
     }
 
     /// Builds a handler for the given toolset kind.
@@ -77,13 +68,22 @@ impl McpHandler {
     /// Both toolsets on one router (role checks inside coordinator/worker tools).
     #[must_use]
     pub(crate) fn combined(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tool_router = Self::common_router()
+        let tools = Self::coordinator_tool_router() + Self::worker_router();
+        Self::with_router(tokens, app, tools)
+    }
+
+    fn coordinator_tool_router() -> ToolRouter<Self> {
+        Self::common_router()
             + Self::coordinator_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()
-            + Self::worker_router()
-            + stubs::coordinator_stubs();
+            + Self::commands_router()
+            + Self::commands_coord_router()
+            + stubs::coordinator_stubs()
+    }
+
+    fn with_router(tokens: Arc<TokenRegistry>, app: McpApp, tool_router: ToolRouter<Self>) -> Self {
         Self {
             tool_router,
             tokens,

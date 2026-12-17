@@ -5,16 +5,17 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
+use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
-    FakeArtifactFetcher, FakeConnector, FakeInstallPlanner, FakeModelCatalogRepo,
-    FakeModelDiscovery, FakeSettingsRepo, FakeWorkspace, FixedClock, InMemorySecretStore,
-    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
+    FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
+    FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore, RecordingDeliverer,
+    RecordingEventBus, ScriptedProviderSetup, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
-    AgentService, EventBus, MailboxService, MessageDeliverer, ModelCatalogRepo,
-    ModelCatalogService, ModelOption, ProjectService, ProviderInstallPorts, ProviderSetupService,
-    SecretStore, SettingsRepo, SettingsService,
+    AgentService, CommandDeps, CommandLimits, CommandService, EventBus, MailboxService,
+    MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption, ProjectService,
+    ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo, SettingsService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -34,6 +35,8 @@ pub(crate) struct Fixture {
     pub tokens: Arc<TokenRegistry>,
     pub app: McpApp,
     pub agents: Arc<AgentService>,
+    pub commands: Arc<CommandService>,
+    pub command_runner: Arc<FakeCommandRunner>,
     pub settings: Arc<SettingsService>,
     pub bus: Arc<RecordingEventBus>,
     pub project_id: kas_domain::ProjectId,
@@ -203,10 +206,12 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .expect("load settings"),
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
+    let (commands, command_runner) = mcp_command_service(&deps, &agents, &bus);
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
         mailbox,
+        Arc::clone(&commands),
         Arc::clone(&settings),
         catalog,
     );
@@ -214,6 +219,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         tokens,
         app,
         agents,
+        commands,
+        command_runner,
         settings,
         bus,
         project_id: project.id(),
@@ -221,6 +228,45 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         worker_id: worker.id(),
         _git: git,
     }
+}
+
+fn mcp_command_service(
+    deps: &kas_app::Deps,
+    agents: &Arc<AgentService>,
+    bus: &Arc<RecordingEventBus>,
+) -> (Arc<CommandService>, Arc<FakeCommandRunner>) {
+    let runner = Arc::new(FakeCommandRunner::new());
+    let monitor = Arc::new(FakeSystemMonitor::new());
+    monitor.set_load(SystemLoad {
+        ram_used_percent: 42,
+        ram_total_bytes: 32 << 30,
+        ram_available_bytes: 18 << 30,
+        swap_used_percent: 1,
+        cpu_percent: 18,
+        sampled_at: OffsetDateTime::UNIX_EPOCH + Duration::minutes(3),
+    });
+    let limits = CommandLimits {
+        heavy_cap: 2,
+        min_ram_available_percent: 15,
+        max_cpu_percent: 90,
+    };
+    let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
+    let deliverer = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
+    let service = CommandService::new(
+        CommandDeps {
+            clock: Arc::clone(&deps.clock),
+            ids: Arc::clone(&deps.ids),
+            bus: Arc::clone(bus) as Arc<dyn EventBus>,
+            agents: Arc::clone(&deps.agents),
+            projects: Arc::clone(&deps.projects),
+            deliverer,
+            runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
+            monitor: monitor as Arc<dyn SystemMonitor>,
+            parsers,
+        },
+        limits,
+    );
+    (service, runner)
 }
 
 pub(crate) fn json_config() -> StreamableHttpServerConfig {

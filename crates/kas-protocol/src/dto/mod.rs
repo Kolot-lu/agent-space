@@ -16,7 +16,7 @@ pub use agent::{
 };
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,
-    QueueReason, SystemLoad, WaitMode,
+    QueueReason, SystemLoad, SystemLoadSnapshot, WaitMode,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use message::{Message, MessageKind, Recipient, Sender};

@@ -219,3 +219,16 @@ pub struct CommandLimits {
     /// Start heavy only if CPU percent is at most this.
     pub max_cpu_percent: u8,
 }
+
+/// System load plus queue pressure for UI and `GetSystemLoad`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SystemLoadSnapshot {
+    /// Latest load sample.
+    pub load: SystemLoad,
+    /// Currently running heavy commands.
+    pub running_heavy: u32,
+    /// Active admission limits.
+    pub limits: CommandLimits,
+    /// Commands waiting in the heavy queue.
+    pub queued: u32,
+}

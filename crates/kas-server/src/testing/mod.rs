@@ -14,14 +14,17 @@ use crate::DaemonIdentity;
 use crate::DoctorRunner;
 use crate::ShutdownHandle;
 use crate::UiServer;
+use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
-    FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery, FakeSettingsRepo, FakeWorkspace,
-    InMemorySecretStore, ScriptedProviderSetup, memory_deps,
+    FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
+    FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, FakeWorkspace, InMemorySecretStore,
+    ScriptedProviderSetup, memory_deps,
 };
 use kas_app::{
-    AgentService, BroadcastEventBus, CoordinatorService, Deps, DoctorReport, EventBus,
-    MailboxService, ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore,
-    SettingsRepo, SettingsService, ToolHealth,
+    AgentService, BroadcastEventBus, CommandDeps, CommandLimits, CommandService,
+    CoordinatorService, Deps, DoctorReport, EventBus, MailboxService, MessageDeliverer,
+    ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore, SettingsRepo,
+    SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -71,6 +74,61 @@ pub async fn test_agent_service(
     (agents, mailbox, coordinator, settings)
 }
 
+/// Fake command ports returned by [`test_command_service`].
+pub struct TestCommands {
+    /// Shared command queue service.
+    pub service: Arc<CommandService>,
+    /// Scripted process runner (tests push scripts before `run`).
+    pub runner: Arc<FakeCommandRunner>,
+    /// Controllable load sample.
+    pub monitor: Arc<FakeSystemMonitor>,
+}
+
+/// Builds a [`CommandService`] on fakes for UI harnesses (same ports as kas-app command tests).
+#[must_use]
+pub fn test_command_service(deps: &Deps, agents: &Arc<AgentService>) -> TestCommands {
+    let monitor = Arc::new(FakeSystemMonitor::new());
+    monitor.set_load(kas_app::ports::SystemLoad {
+        ram_used_percent: 40,
+        ram_total_bytes: 16 << 30,
+        ram_available_bytes: 10 << 30,
+        swap_used_percent: 0,
+        cpu_percent: 20,
+        sampled_at: time::OffsetDateTime::UNIX_EPOCH,
+    });
+    let runner = Arc::new(FakeCommandRunner::new());
+    let deliverer: Arc<dyn MessageDeliverer> = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
+    let service = CommandService::new(
+        fake_command_deps(deps, deliverer, Arc::clone(&runner), Arc::clone(&monitor)),
+        CommandLimits::default(),
+    );
+    TestCommands {
+        service,
+        runner,
+        monitor,
+    }
+}
+
+fn fake_command_deps(
+    deps: &Deps,
+    deliverer: Arc<dyn MessageDeliverer>,
+    runner: Arc<FakeCommandRunner>,
+    monitor: Arc<FakeSystemMonitor>,
+) -> CommandDeps {
+    let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
+    CommandDeps {
+        clock: Arc::clone(&deps.clock),
+        ids: Arc::clone(&deps.ids),
+        bus: Arc::clone(&deps.bus),
+        agents: Arc::clone(&deps.agents),
+        projects: Arc::clone(&deps.projects),
+        deliverer,
+        runner: runner as Arc<dyn CommandRunner>,
+        monitor: monitor as Arc<dyn SystemMonitor>,
+        parsers,
+    }
+}
+
 /// Static doctor runner that reports the fake provider as healthy (WS tests).
 #[must_use]
 pub fn fake_doctor_runner() -> DoctorRunner {
@@ -108,6 +166,10 @@ pub struct UiHarness {
     pub connector: Arc<FakeConnector>,
     /// Mailbox service shared with the server.
     pub mailbox: Arc<MailboxService>,
+    /// Command queue service shared with the server.
+    pub commands: Arc<CommandService>,
+    /// Scripted command runner behind [`Self::commands`].
+    pub command_runner: Arc<FakeCommandRunner>,
     /// Model discovery double (for refresh_models tests).
     pub discovery: Arc<FakeModelDiscovery>,
     /// Provider setup probe double.
@@ -139,6 +201,11 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::new(FakeWorkspace::new(workspace_root.clone())),
     );
     let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let TestCommands {
+        service: commands,
+        runner: command_runner,
+        monitor: _,
+    } = test_command_service(&deps, &agents);
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let secrets = Arc::new(InMemorySecretStore::new());
@@ -173,6 +240,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         coordinator,
         settings,
         crate::UiHost {
+            commands: Arc::clone(&commands),
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),
@@ -199,6 +267,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         deps,
         connector,
         mailbox,
+        commands,
+        command_runner,
         discovery,
         setup_probe,
         settings_repo,

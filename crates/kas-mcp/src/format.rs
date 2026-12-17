@@ -1,10 +1,11 @@
 //! Short text formatting for MCP tool results.
 
+use kas_app::ports::{CommandLimits, SystemLoad};
 use kas_app::{AppError, ModelCatalogView, ModelOption, ProviderHealth, ProviderInfo};
 use kas_domain::{
-    Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, Message, MessageKind, ModelChoice,
-    ModelDefaults, PermissionRequest, Project, Sender, StopReason, Task, TaskStatus, TokenUsage,
-    ToolCallStatus, ToolKind,
+    Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, CommandProgress, CommandRun,
+    CommandStatus, Message, MessageKind, ModelChoice, ModelDefaults, PermissionRequest, Project,
+    QueueReason, Sender, StopReason, Task, TaskStatus, TokenUsage, ToolCallStatus, ToolKind,
 };
 use rmcp::{ErrorData as McpError, model::CallToolResult, model::ContentBlock};
 
@@ -387,4 +388,81 @@ fn truncate(text: &str, max_chars: usize) -> String {
         out.push('…');
     }
     out
+}
+
+/// Short status line for `run_command` / `command_status`.
+#[must_use]
+pub(crate) fn format_command_status_line(run: &CommandRun) -> String {
+    match run.status() {
+        CommandStatus::Queued { position, reason } => match reason {
+            QueueReason::HeavyCap { running, cap } => {
+                format!("queued #{position}: {running} of {cap} heavy running")
+            }
+            QueueReason::Memory { used_percent } => {
+                format!("queued #{position}: RAM {used_percent} %")
+            }
+            QueueReason::Load { load_percent } => {
+                format!("queued #{position}: CPU {load_percent} %")
+            }
+        },
+        CommandStatus::Running { .. } => "running".into(),
+        CommandStatus::Exited { code } => format!("exited {code}"),
+        CommandStatus::Failed { message } => format!("failed: {}", truncate(message, 80)),
+        CommandStatus::Killed { reason, .. } => format!("killed: {}", truncate(reason, 80)),
+        CommandStatus::Cancelled { .. } => "cancelled".into(),
+    }
+}
+
+/// One-line command run summary for `list_commands`.
+#[must_use]
+pub(crate) fn format_command_run(run: &CommandRun) -> String {
+    let argv = run.argv().join(" ");
+    let agent = run.agent().map_or_else(|| "-".into(), |id| id.to_string());
+    format!(
+        "id={} agent={} class={:?} {} argv={}",
+        run.id(),
+        agent,
+        run.class(),
+        format_command_status_line(run),
+        truncate(&argv, 80)
+    )
+}
+
+/// Multi-line system load snapshot for `get_system_load`.
+#[must_use]
+pub(crate) fn format_system_load(
+    load: &SystemLoad,
+    running_heavy: u32,
+    limits: &CommandLimits,
+    queued: u32,
+) -> String {
+    format!(
+        "ram={}% available={} cpu={}% heavy={}/{} queued={}",
+        load.ram_used_percent,
+        load.ram_available_bytes,
+        load.cpu_percent,
+        running_heavy,
+        limits.heavy_cap,
+        queued
+    )
+}
+
+/// Progress fragment for `command_status`.
+#[must_use]
+pub(crate) fn format_command_progress(progress: &CommandProgress) -> String {
+    match progress {
+        CommandProgress::Tests {
+            passed,
+            failed,
+            skipped,
+            total,
+        } => match total {
+            Some(total) => format!("tests {passed}/{failed}/{skipped} of {total}"),
+            None => format!("tests {passed}/{failed}/{skipped}"),
+        },
+        CommandProgress::Build { done, total } => match total {
+            Some(total) => format!("build {done}/{total}"),
+            None => format!("build {done}"),
+        },
+    }
 }

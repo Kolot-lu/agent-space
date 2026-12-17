@@ -1,9 +1,10 @@
 //! Client commands and spawn payload on the wire.
 
 use crate::dto::{
-    AgentKind, IsolationMode, ModelChoice, ModelDefaults, PermissionMode, ProjectIconInput,
+    AgentKind, CommandLimits, IsolationMode, ModelChoice, ModelDefaults, PermissionMode,
+    ProjectIconInput,
 };
-use crate::ids::{AgentId, PermissionRequestId, ProjectId, RepoId, TaskId};
+use crate::ids::{AgentId, CommandId, PermissionRequestId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use ts_rs::TS;
@@ -381,6 +382,59 @@ pub enum Command {
     /// Fails with [`ErrorCode::Busy`](crate::ErrorCode::Busy) when any agent is
     /// actively working (starting, running a turn, waiting on permission/limit, or pausing).
     Shutdown,
+    /// Lists command runs. Returns [`CommandOutput::Commands`](crate::CommandOutput::Commands).
+    ListCommands {
+        /// Restrict to one project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+        /// Restrict to one agent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        agent: Option<AgentId>,
+        /// When true, include the last finished runs kept in memory.
+        include_finished: bool,
+    },
+    /// Returns output lines for a command run.
+    /// Returns [`CommandOutput::CommandLines`](crate::CommandOutput::CommandLines).
+    GetCommandOutput {
+        /// Command run id.
+        id: CommandId,
+        /// Maximum number of trailing lines (default 200).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        tail: Option<u32>,
+    },
+    /// Kills a running command. Returns [`CommandOutput::CommandRun`](crate::CommandOutput::CommandRun).
+    KillCommand {
+        /// Command run id.
+        id: CommandId,
+        /// Optional human-readable reason.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reason: Option<String>,
+    },
+    /// Cancels a queued command.
+    /// Returns [`CommandOutput::CommandRun`](crate::CommandOutput::CommandRun).
+    CancelCommand {
+        /// Command run id.
+        id: CommandId,
+    },
+    /// Moves a queued command to the front of the heavy queue.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    MoveCommandToFront {
+        /// Command run id.
+        id: CommandId,
+    },
+    /// Replaces per-device command admission limits.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetCommandLimits {
+        /// New admission limits.
+        limits: CommandLimits,
+    },
+    /// Samples machine load and queue pressure.
+    /// Returns [`CommandOutput::SystemLoad`](crate::CommandOutput::SystemLoad).
+    GetSystemLoad,
 }
 
 /// Parameters for spawning a new agent.

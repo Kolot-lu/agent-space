@@ -133,6 +133,7 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
     );
     let (agents, mailbox, coordinator, settings_service) =
         kas_server::testing::test_agent_service(deps.clone()).await;
+    let commands = kas_server::testing::test_command_service(&deps, &agents).service;
     let model_catalog = {
         use kas_app::testing::{FakeModelCatalogRepo, FakeModelDiscovery};
         Arc::new(kas_app::ModelCatalogService::new(
@@ -151,6 +152,7 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
         coordinator,
         settings_service,
         UiHost {
+            commands,
             setup,
             model_catalog,
             doctor: kas_server::testing::fake_doctor_runner(),

@@ -1,0 +1,274 @@
+//! Command-queue MCP tools shared by coordinator and worker, plus coordinator-only controls.
+
+use crate::auth::ToolsetKind;
+use crate::format::{
+    app_err, format_command_progress, format_command_run, format_command_status_line,
+    format_system_load, map_app_result, text_err, text_lines_or_empty, text_ok,
+};
+use crate::handler::McpHandler;
+use crate::handler::commands_access::{
+    VisibleId, caller_and_id, killer_for, visible_id, visible_run,
+};
+use crate::handler::tool_prelude::*;
+use crate::resolve::{
+    caller_from_ctx, parse_agent_id, parse_command_class, parse_wait_mode, require_coord_caller,
+};
+use crate::tools::args::{
+    CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
+    SetCommandLimitsArgs,
+};
+use kas_app::{CommandFilter, RunCommandRequest};
+use kas_domain::{CommandRun, CommandStatus, Killer};
+use std::path::PathBuf;
+
+macro_rules! ready_visible {
+    ($lookup:expr) => {{
+        match $lookup {
+            VisibleId::Ready(caller, id) => (caller, id),
+            VisibleId::Reply(reply) => return Ok(reply),
+            VisibleId::Fail(err) => return Err(err),
+        }
+    }};
+}
+
+const DEFAULT_OUTPUT_TAIL: usize = 200;
+const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
+const GET_LOAD_DESC: &str =
+    "Sample RAM/CPU and the heavy-command queue. Check before starting several run_command calls.";
+const STATUS_DESC: &str =
+    "Command status, progress and elapsed time for one run id (own runs for workers).";
+const OUTPUT_DESC: &str =
+    "Trailing output lines for a command run (own runs for workers; default tail 200).";
+const KILL_DESC: &str =
+    "Kill a running command tree (own runs for workers; any run in the project for coordinators).";
+const LIST_DESC: &str =
+    "List active (and optionally finished) command runs. Workers see only their own.";
+
+#[tool_router(router = commands_router, vis = "pub(crate)")]
+impl McpHandler {
+    /// Samples load and heavy-queue pressure.
+    #[tool(description = GET_LOAD_DESC)]
+    async fn get_system_load(
+        &self,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let _caller = caller_from_ctx(&ctx, &self.tokens)?;
+        Ok(text_ok(load_text(self)))
+    }
+
+    /// Enqueues or starts a command for the calling agent.
+    #[tool(description = RUN_COMMAND_DESC)]
+    async fn run_command(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<RunCommandArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = caller_from_ctx(&ctx, &self.tokens)?;
+        if args.argv.is_empty() {
+            return Ok(text_err("error: argv must not be empty"));
+        }
+        let class = parse_command_class(args.class.as_deref())?;
+        let wait = parse_wait_mode(args.wait.as_deref())?;
+        let cwd = args.cwd.map(PathBuf::from);
+        let env = args
+            .env
+            .into_iter()
+            .map(|pair| (pair.key, pair.value))
+            .collect();
+        let result = self
+            .app
+            .commands()
+            .run(RunCommandRequest {
+                project: caller.project_id,
+                agent: Some(caller.agent_id),
+                argv: args.argv,
+                cwd,
+                class,
+                wait,
+                env,
+            })
+            .await;
+        Ok(map_app_result(result, |run| {
+            text_ok(format!(
+                "id={} {}",
+                run.id(),
+                format_command_status_line(&run)
+            ))
+        }))
+    }
+
+    /// Returns status/progress for one visible run.
+    #[tool(description = STATUS_DESC)]
+    async fn command_status(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CommandRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = caller_and_id(self, &ctx, &args.id)?;
+        Ok(match visible_run(self, &caller, id) {
+            Ok(run) => text_ok(status_text(self, &run)),
+            Err(err) => app_err(&err),
+        })
+    }
+
+    /// Returns trailing output lines for one visible run.
+    #[tool(description = OUTPUT_DESC)]
+    async fn command_output(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CommandOutputArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (_caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
+        let tail = args
+            .tail
+            .map_or(DEFAULT_OUTPUT_TAIL, |value| value as usize)
+            .min(2_000);
+        Ok(map_app_result(
+            self.app.commands().output(id, tail),
+            |lines| text_lines_or_empty("(no output)", lines),
+        ))
+    }
+
+    /// Kills a visible running command.
+    #[tool(description = KILL_DESC)]
+    async fn kill_command(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<KillCommandArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
+        let reason = args
+            .reason
+            .unwrap_or_else(|| "killed via kill_command".to_owned());
+        Ok(map_app_result(
+            self.app
+                .commands()
+                .kill(id, killer_for(&caller), reason)
+                .await,
+            |run| text_ok(format_command_run(&run)),
+        ))
+    }
+
+    /// Lists visible command runs.
+    #[tool(description = LIST_DESC)]
+    async fn list_commands(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<ListCommandsArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = caller_from_ctx(&ctx, &self.tokens)?;
+        let agent = match caller.toolset {
+            ToolsetKind::Worker => Some(caller.agent_id),
+            ToolsetKind::Coordinator => match args.agent.as_deref() {
+                Some(raw) => Some(parse_agent_id(raw)?),
+                None => None,
+            },
+        };
+        let runs = self.app.commands().list(CommandFilter {
+            project: Some(caller.project_id),
+            agent,
+            include_finished: args.finished,
+        });
+        Ok(text_lines_or_empty(
+            "(no commands)",
+            runs.iter().map(format_command_run),
+        ))
+    }
+}
+
+#[tool_router(router = commands_coord_router, vis = "pub(crate)")]
+impl McpHandler {
+    /// Cancels a queued command in the caller's project.
+    #[tool(description = "Cancel a queued command in this project (coordinator only)")]
+    async fn cancel_command(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CommandRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
+        Ok(map_app_result(
+            self.app
+                .commands()
+                .cancel(id, Killer::Coordinator(caller.agent_id)),
+            |run| text_ok(format_command_run(&run)),
+        ))
+    }
+
+    /// Moves a queued command to the front of the heavy queue.
+    #[tool(
+        description = "Move a queued command to the front of the heavy queue (coordinator only)"
+    )]
+    async fn move_command_to_front(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CommandRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (_caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
+        match self.app.commands().move_to_front(id) {
+            Ok(()) => Ok(text_ok(format!("moved {id} to front"))),
+            Err(err) => Ok(app_err(&err)),
+        }
+    }
+
+    /// Updates per-device admission limits.
+    #[tool(
+        description = "Set command admission limits (heavy_cap?, min_ram_available_percent?, max_cpu_percent?; coordinator only)"
+    )]
+    async fn set_command_limits(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<SetCommandLimitsArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let _caller = require_coord_caller(&ctx, &self.tokens)?;
+        let (_, _, mut limits) = self.app.commands().load();
+        if let Some(heavy_cap) = args.heavy_cap {
+            limits.heavy_cap = heavy_cap;
+        }
+        if let Some(min_ram) = args.min_ram_available_percent {
+            limits.min_ram_available_percent = min_ram;
+        }
+        if let Some(max_cpu) = args.max_cpu_percent {
+            limits.max_cpu_percent = max_cpu;
+        }
+        self.app.commands().set_limits(limits);
+        Ok(text_ok(load_text(self)))
+    }
+}
+
+fn load_text(handler: &McpHandler) -> String {
+    let (load, running_heavy, limits) = handler.app.commands().load();
+    format_system_load(&load, running_heavy, &limits, queued_len(handler))
+}
+
+fn queued_len(handler: &McpHandler) -> u32 {
+    handler
+        .app
+        .commands()
+        .list(CommandFilter {
+            project: None,
+            agent: None,
+            include_finished: false,
+        })
+        .into_iter()
+        .map(|run| u32::from(matches!(run.status(), CommandStatus::Queued { .. })))
+        .sum()
+}
+
+fn status_text(handler: &McpHandler, run: &CommandRun) -> String {
+    let mut lines = vec![format_command_run(run)];
+    if matches!(run.status(), CommandStatus::Queued { .. }) {
+        // Queue position/reason already sits in the status line from `format_command_run`.
+        return lines.join("\n");
+    }
+    if let Some(progress) = run.progress() {
+        lines.push(format_command_progress(progress));
+    }
+    if let Some(started) = run.started_at() {
+        let end = run
+            .finished_at()
+            .unwrap_or_else(|| handler.app.deps().clock.now());
+        let secs = (end - started).whole_seconds().max(0);
+        lines.push(format!("elapsed={secs}s"));
+    }
+    lines.join("\n")
+}

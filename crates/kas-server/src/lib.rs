@@ -20,7 +20,7 @@ pub use error::ServerError;
 pub use shutdown::ShutdownHandle;
 
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
+    AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
     ProviderSetupService, SettingsService,
 };
 use std::sync::Arc;
@@ -48,6 +48,8 @@ impl DaemonIdentity {
 
 /// Daemon-injected pieces the UI socket needs besides the shared services.
 pub struct UiHost {
+    /// Per-device command queue (shared with MCP).
+    pub commands: Arc<CommandService>,
     /// Provider setup status, chosen binary and API keys.
     pub setup: Arc<ProviderSetupService>,
     /// Live / stored model catalogs.
@@ -67,6 +69,7 @@ pub struct UiServer {
     mailbox: Arc<MailboxService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
+    commands: Arc<CommandService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
@@ -81,8 +84,8 @@ impl UiServer {
     /// `agents`, `mailbox`, `coordinator` and `settings` are the process-wide services (shared live
     /// sessions, coordinator lifecycle and model defaults), built once at the composition root and
     /// shared with every other surface (MCP) that needs the same sessions. `host` carries the
-    /// setup service, doctor runner, build identity and shutdown handle so this crate never
-    /// depends on kas-daemon types.
+    /// command queue, setup service, doctor runner, build identity and shutdown handle so this
+    /// crate never depends on kas-daemon types.
     #[must_use]
     pub fn new(
         deps: Deps,
@@ -99,6 +102,7 @@ impl UiServer {
             mailbox,
             coordinator,
             settings,
+            commands: host.commands,
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
@@ -114,6 +118,7 @@ impl UiServer {
             deps: self.deps,
             agents: self.agents,
             mailbox: self.mailbox,
+            commands: self.commands,
             coordinator: self.coordinator,
             settings: self.settings,
             setup: self.setup,

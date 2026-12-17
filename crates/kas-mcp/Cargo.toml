@@ -48,5 +48,10 @@ name = "parity"
 path = "tests/parity.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "commands"
+path = "tests/commands.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

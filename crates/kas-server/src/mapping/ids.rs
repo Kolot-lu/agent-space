@@ -37,6 +37,14 @@ pub(crate) fn parse_repo_id(id: &wire::RepoId) -> Result<domain::RepoId, ApiErro
     parse_uuid_id(id.as_str(), "repo")
 }
 
+/// Parses a wire command-run id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_command_id(id: &wire::CommandId) -> Result<domain::CommandId, ApiError> {
+    parse_uuid_id(id.as_str(), "command")
+}
+
 fn parse_uuid_id<T: std::str::FromStr>(raw: &str, label: &str) -> Result<T, ApiError> {
     raw.parse().map_err(|_| ApiError {
         code: ErrorCode::BadRequest,

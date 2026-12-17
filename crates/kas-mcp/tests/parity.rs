@@ -7,9 +7,10 @@ mod common;
 use common::{INIT_BODY, LIST_BODY, fixture, post_ok, router_for, tool_names};
 use kas_mcp::ToolsetKind;
 use kas_protocol::{
-    AgentId as WireAgentId, AgentKind as WireAgentKind, Command, IsolationMode, ModelChoice,
-    ModelDefaults as WireDefaults, NewAgent, PermissionMode as WirePermissionMode,
-    PermissionRequestId, ProjectIconInput, ProjectId as WireProjectId, RepoId, TaskId,
+    AgentId as WireAgentId, AgentKind as WireAgentKind, Command, CommandId, CommandLimits,
+    IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
+    PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
+    ProjectId as WireProjectId, RepoId, TaskId,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -86,6 +87,13 @@ fn classify(command: &Command) -> Parity {
             Parity::UiOnly("machine-level installs and accounts; user consent")
         }
         Command::Shutdown => Parity::UiOnly("stops the daemon the coordinator runs in"),
+        Command::ListCommands { .. } => Parity::Tool("list_commands"),
+        Command::GetCommandOutput { .. } => Parity::Tool("command_output"),
+        Command::KillCommand { .. } => Parity::Tool("kill_command"),
+        Command::CancelCommand { .. } => Parity::Tool("cancel_command"),
+        Command::MoveCommandToFront { .. } => Parity::Tool("move_command_to_front"),
+        Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
+        Command::GetSystemLoad => Parity::Tool("get_system_load"),
     }
 }
 
@@ -140,6 +148,13 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::ProviderSignOut { .. } => "ProviderSignOut",
         Command::ProviderSignOutEverywhere { .. } => "ProviderSignOutEverywhere",
         Command::Shutdown => "Shutdown",
+        Command::ListCommands { .. } => "ListCommands",
+        Command::GetCommandOutput { .. } => "GetCommandOutput",
+        Command::KillCommand { .. } => "KillCommand",
+        Command::CancelCommand { .. } => "CancelCommand",
+        Command::MoveCommandToFront { .. } => "MoveCommandToFront",
+        Command::SetCommandLimits { .. } => "SetCommandLimits",
+        Command::GetSystemLoad => "GetSystemLoad",
     }
 }
 
@@ -327,6 +342,33 @@ fn sample_commands() -> Vec<Command> {
             provider: "fake".into(),
         },
         Command::Shutdown,
+        Command::ListCommands {
+            project: Some(WireProjectId::new("00000000-0000-0000-0000-000000000001")),
+            agent: None,
+            include_finished: false,
+        },
+        Command::GetCommandOutput {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+            tail: Some(50),
+        },
+        Command::KillCommand {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+            reason: None,
+        },
+        Command::CancelCommand {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::MoveCommandToFront {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::SetCommandLimits {
+            limits: CommandLimits {
+                heavy_cap: 2,
+                min_ram_available_percent: 15,
+                max_cpu_percent: 90,
+            },
+        },
+        Command::GetSystemLoad,
     ]
 }
 

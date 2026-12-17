@@ -1,6 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod commands;
 mod mailbox;
 mod projects;
 mod provider_setup;
@@ -12,7 +13,7 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, CoordinatorService, Deps, MailboxService,
+    AgentService, AppError, AppResult, CommandService, CoordinatorService, Deps, MailboxService,
     ModelCatalogService, ProjectService, ProviderSetupService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId};
@@ -30,6 +31,7 @@ pub(crate) struct Handler {
     tasks: TaskService,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
+    commands: Arc<CommandService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -39,8 +41,8 @@ pub(crate) struct Handler {
 }
 
 impl Handler {
-    /// Builds project/task services; reuses the process-wide agent, mailbox, coordinator and
-    /// settings services.
+    /// Builds project/task services; reuses the process-wide agent, mailbox, commands, coordinator
+    /// and settings services.
     pub(crate) fn new(
         deps: Deps,
         agents: Arc<AgentService>,
@@ -55,6 +57,7 @@ impl Handler {
             deps,
             agents,
             mailbox,
+            commands: host.commands,
             coordinator,
             settings,
             setup: host.setup,
@@ -174,6 +177,17 @@ impl Handler {
                 self.provider_sign_out_everywhere(provider).await
             }
             Command::Shutdown => self.shutdown().await,
+            Command::ListCommands {
+                ref project,
+                ref agent,
+                include_finished,
+            } => self.list_commands(project.as_ref(), agent.as_ref(), include_finished),
+            Command::GetCommandOutput { ref id, tail } => self.get_command_output(id, tail),
+            Command::KillCommand { ref id, reason } => self.kill_command(id, reason).await,
+            Command::CancelCommand { ref id } => self.cancel_command(id),
+            Command::MoveCommandToFront { ref id } => self.move_command_to_front(id),
+            Command::SetCommandLimits { ref limits } => self.set_command_limits(limits),
+            Command::GetSystemLoad => self.get_system_load(),
         }
     }
 

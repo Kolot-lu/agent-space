@@ -4,9 +4,9 @@ use crate::auth::{McpCaller, TokenRegistry, ToolsetKind, extract_bearer};
 use crate::format::bad_args;
 use axum::http::request::Parts;
 use kas_domain::{
-    AgentId, AgentKind, AgentName, IsolationMode, MessageKind, ModelChoice, ModelId,
-    PermissionMode, ProjectId, ProviderId, ReasoningEffort, Recipient, RoleName, TaskCommand,
-    TaskId, TaskTitle,
+    AgentId, AgentKind, AgentName, CommandClass, CommandId, IsolationMode, MessageKind,
+    ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId, ReasoningEffort, Recipient,
+    RoleName, TaskCommand, TaskId, TaskTitle, WaitMode,
 };
 use rmcp::{ErrorData as McpError, RoleServer, service::RequestContext};
 use std::str::FromStr;
@@ -71,6 +71,37 @@ pub(crate) fn require_worker_caller(
 /// Parse agent id UUID string.
 pub(crate) fn parse_agent_id(raw: &str) -> Result<AgentId, McpError> {
     AgentId::from_str(raw.trim()).map_err(|_| bad_args(format!("invalid agent id: {raw}")))
+}
+
+/// Parse command-run id UUID string.
+pub(crate) fn parse_command_id(raw: &str) -> Result<CommandId, McpError> {
+    CommandId::from_str(raw.trim()).map_err(|_| bad_args(format!("invalid command id: {raw}")))
+}
+
+/// Parse optional command class (`test` / `e2e` / `build` / `server` / `other`).
+pub(crate) fn parse_command_class(raw: Option<&str>) -> Result<Option<CommandClass>, McpError> {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok(None),
+        Some("test") => Ok(Some(CommandClass::Test)),
+        Some("e2e") => Ok(Some(CommandClass::E2e)),
+        Some("build") => Ok(Some(CommandClass::Build)),
+        Some("server") => Ok(Some(CommandClass::Server)),
+        Some("other") => Ok(Some(CommandClass::Other)),
+        Some(other) => Err(bad_args(format!(
+            "invalid command class `{other}` (expected test|e2e|build|server|other)"
+        ))),
+    }
+}
+
+/// Parse wait mode; omitted/`notify` → Notify, `detached` → Detached.
+pub(crate) fn parse_wait_mode(raw: Option<&str>) -> Result<WaitMode, McpError> {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        None | Some("notify") => Ok(WaitMode::Notify),
+        Some("detached") => Ok(WaitMode::Detached),
+        Some(other) => Err(bad_args(format!(
+            "invalid wait mode `{other}` (expected notify|detached)"
+        ))),
+    }
 }
 
 /// Parse task id UUID string.

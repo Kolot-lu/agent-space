@@ -3,9 +3,11 @@
 #![allow(clippy::unwrap_used)]
 
 use kas_protocol::{
-    Agent, AgentId, AgentKind, AgentStatus, ApiError, ClientMessage, Command, CommandOutput,
-    ErrorCode, Event, IsolationMode, ModelChoice, Outcome, PermissionMode, Project, ProjectIcon,
-    ProjectId, ProjectRepo, RepoId, RequestId, ServerMessage, TokenUsage, UnixMillis,
+    Agent, AgentId, AgentKind, AgentStatus, ApiError, ClientMessage, Command, CommandClass,
+    CommandId, CommandLimits, CommandOrigin, CommandOutput, CommandRun, CommandStatus, ErrorCode,
+    Event, IsolationMode, ModelChoice, Outcome, PermissionMode, Project, ProjectIcon, ProjectId,
+    ProjectRepo, QueueReason, RepoId, RequestId, ServerMessage, SystemLoad, SystemLoadSnapshot,
+    TokenUsage, UnixMillis, WaitMode,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -264,4 +266,184 @@ fn unknown_command_is_rejected() {
         "command": { "type": "nope" }
     });
     assert!(serde_json::from_value::<ClientMessage>(raw).is_err());
+}
+
+#[test]
+fn list_commands_and_get_load_shapes() {
+    let list = ClientMessage::Request {
+        id: RequestId(3),
+        command: Command::ListCommands {
+            project: Some(ProjectId::new("p1")),
+            agent: None,
+            include_finished: true,
+        },
+    };
+    assert_wire(
+        &list,
+        json!({
+            "type": "request",
+            "id": 3,
+            "command": {
+                "type": "list_commands",
+                "project": "p1",
+                "include_finished": true
+            }
+        }),
+    );
+    let load = ClientMessage::Request {
+        id: RequestId(4),
+        command: Command::GetSystemLoad,
+    };
+    assert_wire(
+        &load,
+        json!({
+            "type": "request",
+            "id": 4,
+            "command": { "type": "get_system_load" }
+        }),
+    );
+}
+
+#[test]
+fn command_run_output_and_event_shapes() {
+    let run = sample_command_run();
+    let response = ServerMessage::Response {
+        id: RequestId(5),
+        outcome: Outcome::Success {
+            output: CommandOutput::CommandRun { run: run.clone() },
+        },
+    };
+    assert_wire(
+        &response,
+        json!({
+            "type": "response",
+            "id": 5,
+            "outcome": {
+                "status": "success",
+                "output": {
+                    "type": "command_run",
+                    "run": sample_command_run_json()
+                }
+            }
+        }),
+    );
+    let event = ServerMessage::Event {
+        event: Event::CommandSaved { run },
+    };
+    assert_wire(
+        &event,
+        json!({
+            "type": "event",
+            "event": {
+                "type": "command_saved",
+                "run": sample_command_run_json()
+            }
+        }),
+    );
+}
+
+#[test]
+fn system_load_snapshot_output_shape() {
+    let msg = ServerMessage::Response {
+        id: RequestId(6),
+        outcome: Outcome::Success {
+            output: CommandOutput::SystemLoad {
+                snapshot: SystemLoadSnapshot {
+                    load: SystemLoad {
+                        ram_used_percent: 55,
+                        ram_total_bytes: 64,
+                        ram_available_bytes: 22,
+                        swap_used_percent: 3,
+                        cpu_percent: 71,
+                        sampled_at: UnixMillis(1_715_000_000_000),
+                    },
+                    running_heavy: 2,
+                    limits: CommandLimits {
+                        heavy_cap: 3,
+                        min_ram_available_percent: 20,
+                        max_cpu_percent: 85,
+                    },
+                    queued: 4,
+                },
+            },
+        },
+    };
+    assert_wire(
+        &msg,
+        json!({
+            "type": "response",
+            "id": 6,
+            "outcome": {
+                "status": "success",
+                "output": {
+                    "type": "system_load",
+                    "snapshot": {
+                        "load": {
+                            "ram_used_percent": 55,
+                            "ram_total_bytes": 64,
+                            "ram_available_bytes": 22,
+                            "swap_used_percent": 3,
+                            "cpu_percent": 71,
+                            "sampled_at": 1_715_000_000_000_i64
+                        },
+                        "running_heavy": 2,
+                        "limits": {
+                            "heavy_cap": 3,
+                            "min_ram_available_percent": 20,
+                            "max_cpu_percent": 85
+                        },
+                        "queued": 4
+                    }
+                }
+            }
+        }),
+    );
+}
+
+fn sample_cwd() -> String {
+    std::env::temp_dir()
+        .join("kas-wire-demo")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn sample_command_run() -> CommandRun {
+    CommandRun {
+        id: CommandId::new("c1"),
+        project: ProjectId::new("p1"),
+        agent: Some(AgentId::new("a1")),
+        origin: CommandOrigin::RunCommand,
+        argv: vec!["cargo".into(), "test".into()],
+        cwd: sample_cwd(),
+        class: CommandClass::Test,
+        wait: WaitMode::Notify,
+        status: CommandStatus::Queued {
+            position: 1,
+            reason: QueueReason::HeavyCap { running: 2, cap: 2 },
+        },
+        progress: None,
+        queued_at: UnixMillis(1_700_000_000_000),
+        started_at: None,
+        finished_at: None,
+        peak_rss_bytes: None,
+    }
+}
+
+fn sample_command_run_json() -> serde_json::Value {
+    json!({
+        "id": "c1",
+        "project": "p1",
+        "agent": "a1",
+        "origin": "run_command",
+        "argv": ["cargo", "test"],
+        "cwd": sample_cwd(),
+        "class": "test",
+        "wait": "notify",
+        "status": {
+            "type": "queued",
+            "position": 1,
+            "reason": { "type": "heavy_cap", "running": 2, "cap": 2 }
+        },
+        "queued_at": 1_700_000_000_000_i64
+    })
 }

@@ -73,6 +73,7 @@ export * from "./SetupProblem";
 export * from "./SignInProgress";
 export * from "./StopReason";
 export * from "./SystemLoad";
+export * from "./SystemLoadSnapshot";
 export * from "./Task";
 export * from "./TaskId";
 export * from "./TaskSpec";

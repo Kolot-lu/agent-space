@@ -4,7 +4,7 @@ use kas_app::ports::{CommandLimits as AppLimits, SystemLoad as AppLoad};
 use kas_domain::{self as domain};
 use kas_protocol::{
     self as wire, CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun,
-    CommandStatus, Killer, QueueReason, SystemLoad, WaitMode,
+    CommandStatus, Killer, QueueReason, SystemLoad, SystemLoadSnapshot, WaitMode,
 };
 
 use super::time::unix_millis;
@@ -50,6 +50,32 @@ pub(crate) fn command_limits(limits: &AppLimits) -> CommandLimits {
         heavy_cap: limits.heavy_cap,
         min_ram_available_percent: limits.min_ram_available_percent,
         max_cpu_percent: limits.max_cpu_percent,
+    }
+}
+
+/// Maps wire command limits into the app port type.
+#[must_use]
+pub(crate) fn command_limits_in(limits: &CommandLimits) -> AppLimits {
+    AppLimits {
+        heavy_cap: limits.heavy_cap,
+        min_ram_available_percent: limits.min_ram_available_percent,
+        max_cpu_percent: limits.max_cpu_percent,
+    }
+}
+
+/// Maps a load sample plus queue pressure into the wire snapshot DTO.
+#[must_use]
+pub(crate) fn system_load_snapshot(
+    load: &AppLoad,
+    running_heavy: u32,
+    limits: &AppLimits,
+    queued: u32,
+) -> SystemLoadSnapshot {
+    SystemLoadSnapshot {
+        load: system_load(load),
+        running_heavy,
+        limits: command_limits(limits),
+        queued,
     }
 }
 

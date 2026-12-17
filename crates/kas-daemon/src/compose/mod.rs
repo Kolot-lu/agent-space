@@ -1,14 +1,17 @@
 //! Build [`Deps`] and the shared service graph, then mount `/ui` and `/mcp` on it.
 
+mod commands;
+
 use crate::config::Config;
 use crate::doctor::collect_report_with_setup;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::model_catalog_jobs::wire_model_catalog;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
+use commands::build_command_service;
 use kas_app::{
-    AgentService, CoordinatorService, Deps, MailboxService, ModelCatalogService, ProviderAuthPorts,
-    ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo, SettingsService,
-    build_agent_graph,
+    AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
+    ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
+    SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -53,6 +56,8 @@ pub struct Composed {
     pub agents: Arc<AgentService>,
     /// Process-wide mailbox service, shared by `/ui` and `/mcp`.
     pub mailbox: Arc<MailboxService>,
+    /// Process-wide command queue, shared by `/ui` and `/mcp`.
+    pub commands: Arc<CommandService>,
     /// Process-wide model-defaults service, shared by `/ui` and `/mcp`.
     pub settings: Arc<SettingsService>,
     /// Provider install status, chosen binary and API keys.
@@ -143,6 +148,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         roots.clone(),
     );
     let (agents, mailbox) = build_agent_graph(deps.clone());
+    let commands = build_command_service(&deps, &agents)?;
     let recovered = agents
         .recover_after_crash()
         .await
@@ -169,6 +175,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     let services = AppServices {
         agents: Arc::clone(&agents),
         mailbox: Arc::clone(&mailbox),
+        commands: Arc::clone(&commands),
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -186,6 +193,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
 struct AppServices {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
+    commands: Arc<CommandService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
@@ -202,21 +210,39 @@ impl AppServices {
     ) -> Composed {
         let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
         let shutdown = ShutdownHandle::new();
-        let server = ui_server(
+        let doctor_connector = Arc::clone(&deps.connector);
+        let doctor_setup = Arc::clone(&self.provider_setup);
+        let doctor: DoctorRunner = Arc::new(move || {
+            let connector = Arc::clone(&doctor_connector);
+            let setup = Arc::clone(&doctor_setup);
+            Box::pin(async move {
+                collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
+            })
+        });
+        let server = UiServer::new(
             deps.clone(),
             Arc::clone(&self.agents),
             Arc::clone(&self.mailbox),
             Arc::clone(&self.coordinator),
             Arc::clone(&self.settings),
-            Arc::clone(&self.provider_setup),
-            Arc::clone(&self.model_catalog),
+            UiHost {
+                commands: Arc::clone(&self.commands),
+                setup: Arc::clone(&self.provider_setup),
+                model_catalog: Arc::clone(&self.model_catalog),
+                doctor,
+                identity: DaemonIdentity {
+                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    build_id: crate::process_identity(),
+                },
+                shutdown: shutdown.clone(),
+            },
             ui_token,
-            shutdown.clone(),
         );
         Composed {
             deps,
             agents: self.agents,
             mailbox: self.mailbox,
+            commands: self.commands,
             settings: self.settings,
             provider_setup: self.provider_setup,
             model_catalog: self.model_catalog,
@@ -238,6 +264,7 @@ fn build_mcp_surface(
         deps.clone(),
         Arc::clone(&services.agents),
         Arc::clone(&services.mailbox),
+        Arc::clone(&services.commands),
         Arc::clone(&services.settings),
         Arc::clone(&services.model_catalog),
     );
@@ -279,47 +306,6 @@ fn build_provider_setup(
             Arc::new(SystemUrlOpener::new()),
         )),
     ))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn ui_server(
-    deps: Deps,
-    agents: Arc<AgentService>,
-    mailbox: Arc<MailboxService>,
-    coordinator: Arc<CoordinatorService>,
-    settings: Arc<SettingsService>,
-    provider_setup: Arc<ProviderSetupService>,
-    model_catalog: Arc<ModelCatalogService>,
-    token: String,
-    shutdown: ShutdownHandle,
-) -> UiServer {
-    let doctor_connector = Arc::clone(&deps.connector);
-    let doctor_setup = Arc::clone(&provider_setup);
-    let doctor: DoctorRunner = Arc::new(move || {
-        let connector = Arc::clone(&doctor_connector);
-        let setup = Arc::clone(&doctor_setup);
-        Box::pin(async move {
-            collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
-        })
-    });
-    UiServer::new(
-        deps,
-        agents,
-        mailbox,
-        coordinator,
-        settings,
-        UiHost {
-            setup: provider_setup,
-            model_catalog,
-            doctor,
-            identity: DaemonIdentity {
-                version: env!("CARGO_PKG_VERSION").to_owned(),
-                build_id: crate::process_identity(),
-            },
-            shutdown,
-        },
-        token,
-    )
 }
 
 #[allow(clippy::too_many_arguments)]

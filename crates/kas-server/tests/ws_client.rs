@@ -16,7 +16,7 @@ pub(crate) use kas_protocol::{
 pub(crate) use kas_server::testing::{
     UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle,
     expect_project_response, expect_success, expect_welcome, hello_message, recv_server,
-    send_client, send_request, serve_ui,
+    recv_server_timeout, send_client, send_request, serve_ui,
 };
 pub(crate) use std::sync::Arc;
 
@@ -128,6 +128,8 @@ async fn doctor_returns_fake_provider_report() {
     );
 }
 
+#[path = "ws_client/commands.rs"]
+mod commands;
 #[path = "ws_client/concurrency.rs"]
 mod concurrency;
 #[path = "ws_client/events.rs"]

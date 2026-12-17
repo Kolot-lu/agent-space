@@ -10,7 +10,7 @@ use kas_daemon::{
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use uuid::Uuid;
 
 fn version_static() -> &'static str {
@@ -103,6 +103,7 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
     })
     .await?;
     let shutdown = composed.shutdown.clone();
+    let commands = Arc::clone(&composed.commands);
     let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
@@ -118,6 +119,7 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
             }
         })
         .await?;
+    commands.shutdown().await;
     Ok(())
 }
 
