@@ -1,0 +1,41 @@
+---
+source: crates/kas-runtime/tests/progress.rs
+expression: "(updates.len(), updates.last().cloned(), updates)"
+---
+(
+    4,
+    Some(
+        Tests {
+            passed: 2,
+            failed: 1,
+            skipped: 1,
+            total: None,
+        },
+    ),
+    [
+        Tests {
+            passed: 1,
+            failed: 0,
+            skipped: 0,
+            total: None,
+        },
+        Tests {
+            passed: 2,
+            failed: 0,
+            skipped: 0,
+            total: None,
+        },
+        Tests {
+            passed: 2,
+            failed: 1,
+            skipped: 0,
+            total: None,
+        },
+        Tests {
+            passed: 2,
+            failed: 1,
+            skipped: 1,
+            total: None,
+        },
+    ],
+)

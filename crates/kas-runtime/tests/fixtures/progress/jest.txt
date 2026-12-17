@@ -1,0 +1,6 @@
+[0m[7m[1m[32m PASS [0m [0msrc/math.test.js[0m
+[0m[7m[1m[32m PASS [0m [0msrc/format.test.js[0m
+[0m[7m[1m[31m FAIL [0m [0msrc/api.test.js[0m
+Tests:       1 failed, 1 skipped, 8 passed, 10 total
+Snapshots:   0 total
+Time:        1.234 s

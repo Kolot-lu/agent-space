@@ -1,0 +1,8 @@
+Running 5 tests using 2 workers
+  ✓  1 [chromium] › auth.spec.ts:3:1 › signs in (120ms)
+  ✓  2 [chromium] › auth.spec.ts:10:1 › signs out (80ms)
+  ✘  3 [chromium] › shop.spec.ts:4:1 › checkout (200ms)
+  -  4 [chromium] › shop.spec.ts:12:1 › coupon
+[5/5] [chromium] › home.spec.ts:2:1 › loads
+  ✓  5 [chromium] › home.spec.ts:2:1 › loads (50ms)
+  3 passed, 1 failed, 1 skipped (1.2s)

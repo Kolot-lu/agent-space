@@ -1,0 +1,5 @@
+   Compiling proc-macro2 v1.0.0
+   Compiling quote v1.0.0
+   Compiling demo-core v0.1.0
+    Checking demo-app v0.1.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.00s

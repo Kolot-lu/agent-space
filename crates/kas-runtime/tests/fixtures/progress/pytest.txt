@@ -1,0 +1,11 @@
+============================= test session starts ==============================
+collected 6 items
+
+test_math.py::test_add PASSED
+test_math.py::test_sub PASSED
+test_math.py::test_div FAILED
+test_fmt.py::test_trim PASSED
+test_fmt.py::test_skip SKIPPED
+test_fmt.py::test_ok PASSED
+
+=================== 4 passed, 1 failed, 1 skipped in 0.12s ====================

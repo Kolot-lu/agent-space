@@ -1,0 +1,31 @@
+---
+source: crates/kas-runtime/tests/progress.rs
+expression: "(updates.len(), updates.last().cloned(), updates)"
+---
+(
+    4,
+    Some(
+        Build {
+            done: 4,
+            total: None,
+        },
+    ),
+    [
+        Build {
+            done: 1,
+            total: None,
+        },
+        Build {
+            done: 2,
+            total: None,
+        },
+        Build {
+            done: 3,
+            total: None,
+        },
+        Build {
+            done: 4,
+            total: None,
+        },
+    ],
+)

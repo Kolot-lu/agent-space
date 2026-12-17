@@ -1,0 +1,5 @@
+[1m[32mrunning 3 tests[0m
+test domain::add ... [32mok[0m
+test domain::sub ... [31mFAILED[0m
+test domain::skip ... ignored
+test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s

@@ -1,0 +1,6 @@
+    Starting 4 tests across 1 binary
+[32m        PASS[0m [   0.010s] demo-crate domain::add
+[32m        PASS[0m [   0.008s] demo-crate domain::mul
+[31m        FAIL[0m [   0.020s] demo-crate domain::div
+[33m        SKIP[0m [   0.000s] demo-crate domain::pending
+     Summary [   0.050s] 4 tests run: 2 passed, 1 failed, 1 skipped

@@ -59,6 +59,7 @@ kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 axum = { workspace = true }
 hex = { workspace = true }
 image = { workspace = true }
+insta = { workspace = true }
 sha2 = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
