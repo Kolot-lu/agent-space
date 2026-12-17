@@ -2,12 +2,14 @@
 
 use kas_app::{
     AgentService, CommandService, Deps, MailboxService, ModelCatalogService, ProjectService,
-    SettingsService, TaskService,
+    ReviewService, SettingsService, TaskService,
 };
 use std::sync::Arc;
 
 /// Services MCP tools call into. Construct once at the composition root.
 pub struct McpApp {
+    review: Arc<ReviewService>,
+    deps: Deps,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
@@ -15,12 +17,13 @@ pub struct McpApp {
     model_catalog: Arc<ModelCatalogService>,
     projects: ProjectService,
     tasks: TaskService,
-    deps: Deps,
 }
 
 impl Clone for McpApp {
     fn clone(&self) -> Self {
         Self {
+            review: Arc::clone(&self.review),
+            deps: self.deps.clone(),
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
             commands: Arc::clone(&self.commands),
@@ -28,7 +31,6 @@ impl Clone for McpApp {
             model_catalog: Arc::clone(&self.model_catalog),
             projects: ProjectService::new(self.deps.clone()),
             tasks: TaskService::new(self.deps.clone()),
-            deps: self.deps.clone(),
         }
     }
 }
@@ -36,9 +38,9 @@ impl Clone for McpApp {
 impl McpApp {
     /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox`, `commands`, `settings` and `model_catalog` should be the same
+    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog` and `review` should be the same
     /// instances used by the UI server so live sessions, the command queue, delivery, model
-    /// defaults and catalogs stay consistent.
+    /// defaults, catalogs and review/merge stay consistent.
     #[must_use]
     pub fn new(
         deps: Deps,
@@ -47,8 +49,10 @@ impl McpApp {
         commands: Arc<CommandService>,
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
+        review: Arc<ReviewService>,
     ) -> Self {
         Self {
+            review,
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps.clone()),
             agents,
@@ -88,6 +92,12 @@ impl McpApp {
     #[must_use]
     pub fn model_catalog(&self) -> &ModelCatalogService {
         &self.model_catalog
+    }
+
+    /// Task review / approve-merge / send-back (same instance as the UI server).
+    #[must_use]
+    pub fn review(&self) -> &ReviewService {
+        &self.review
     }
 
     /// Project service.

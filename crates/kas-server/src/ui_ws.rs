@@ -15,7 +15,7 @@ use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
-    PanicService, ProviderSetupService, SettingsService,
+    PanicService, ProviderSetupService, ReviewService, SettingsService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -29,6 +29,7 @@ pub(crate) struct UiState {
     pub(crate) mailbox: Arc<MailboxService>,
     pub(crate) commands: Arc<CommandService>,
     pub(crate) panic: Arc<PanicService>,
+    pub(crate) review: Arc<ReviewService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) setup: Arc<ProviderSetupService>,
@@ -71,6 +72,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
         crate::UiHost {
             commands: Arc::clone(&state.commands),
             panic: Arc::clone(&state.panic),
+            review: Arc::clone(&state.review),
             setup: Arc::clone(&state.setup),
             model_catalog: Arc::clone(&state.model_catalog),
             doctor: Arc::clone(&state.doctor),

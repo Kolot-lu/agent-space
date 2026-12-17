@@ -17,6 +17,32 @@ pub(crate) async fn git_with_env(
     args: &[&str],
     extra_env: &[(&str, &OsStr)],
 ) -> Result<String, RuntimeError> {
+    let result = git_raw(cwd, args, extra_env).await?;
+    if result.status_success {
+        Ok(result.stdout)
+    } else {
+        Err(RuntimeError::message(format!(
+            "git {} failed: {}",
+            args.join(" "),
+            result.stderr
+        )))
+    }
+}
+
+/// Outcome of a git subprocess, including non-zero exits.
+pub(crate) struct GitOutput {
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
+    pub(crate) status_success: bool,
+    pub(crate) code: Option<i32>,
+}
+
+/// Runs `git` and returns stdout/stderr even when the exit status is non-zero.
+pub(crate) async fn git_raw(
+    cwd: &Path,
+    args: &[&str],
+    extra_env: &[(&str, &OsStr)],
+) -> Result<GitOutput, RuntimeError> {
     let mut command = Command::new("git");
     command
         .args(args)
@@ -30,13 +56,10 @@ pub(crate) async fn git_with_env(
         .output()
         .await
         .map_err(|source| RuntimeError::io(format!("git {}", args.join(" ")), source))?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(RuntimeError::message(format!(
-            "git {} failed: {stderr}",
-            args.join(" ")
-        )))
-    }
+    Ok(GitOutput {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        status_success: output.status.success(),
+        code: output.status.code(),
+    })
 }

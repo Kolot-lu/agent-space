@@ -1,4 +1,4 @@
-//! Git worktree lifecycle port.
+//! Git worktree lifecycle and branch review/merge port.
 
 use crate::AppResult;
 use kas_domain::{AgentName, ProjectId};
@@ -11,6 +11,58 @@ pub enum WorktreeRemoval {
     Removed,
     /// Git refused removal because of uncommitted or untracked changes; the path is unchanged.
     KeptWithChanges,
+}
+
+/// One path changed on the agent branch (committed and/or uncommitted).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileChange {
+    /// Path relative to the repository root.
+    pub path: String,
+    /// Lines added (`0` when unknown, e.g. binary or untracked).
+    pub added: u32,
+    /// Lines removed (`0` when unknown).
+    pub removed: u32,
+    /// True when git reports the file as binary.
+    pub binary: bool,
+}
+
+/// Read-only snapshot of an agent branch against the repo default branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchReview {
+    /// Agent branch name.
+    pub branch: String,
+    /// Repository default branch (merge target).
+    pub target: String,
+    /// Commits reachable from `branch` but not from `target`.
+    pub commits_ahead: u32,
+    /// Combined file stats for `merge-base(target, branch)..branch` plus uncommitted changes.
+    pub files: Vec<FileChange>,
+    /// Dirty paths in the worktree (tracked + untracked, not ignored).
+    pub uncommitted_files: u32,
+    /// Paths that would conflict when merging into `target` (empty = clean).
+    pub conflicts: Vec<String>,
+}
+
+/// Result of [`Workspace::merge_branch`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MergeOutcome {
+    /// New merge commit on the target branch.
+    Merged {
+        /// Full commit id of the merge.
+        commit: String,
+    },
+    /// Branch has no commits and no changes beyond the target.
+    NothingToMerge,
+    /// Merge would conflict; nothing changed anywhere.
+    Conflicts {
+        /// Conflicted paths.
+        files: Vec<String>,
+    },
+    /// Target is checked out in the user's repo with local changes.
+    TargetDirty {
+        /// Dirty paths in the user's repository checkout.
+        files: Vec<String>,
+    },
 }
 
 /// Creates and removes agent worktrees outside the user's repository.
@@ -44,4 +96,29 @@ pub trait Workspace: Send + Sync {
     /// Returns [`crate::AppError::Validation`] when the repo already has commits or git has no
     /// user identity, or [`crate::AppError::Runtime`] when git operations fail.
     async fn create_first_commit(&self, repo: &Path) -> AppResult<()>;
+
+    /// Read-only review of the agent worktree's branch against `target`.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn branch_review(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+    ) -> AppResult<BranchReview>;
+
+    /// Merges the agent worktree's branch into `target` (never force, never push, never deletes).
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when git has no identity for an agent commit,
+    /// [`crate::AppError::Busy`] when the target ref moves during compare-and-swap, or
+    /// [`crate::AppError::Runtime`] when git operations fail.
+    async fn merge_branch(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+        message: &str,
+    ) -> AppResult<MergeOutcome>;
 }

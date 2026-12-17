@@ -13,11 +13,13 @@ use crate::resolve::{
     require_coord_caller,
 };
 use crate::tools::args::{
-    AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, SendInputArgs,
-    SpawnAgentArgs, UpdateProjectArgs, UpdateTaskArgs,
+    AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, GetTaskReviewArgs,
+    SendInputArgs, SpawnAgentArgs, UpdateProjectArgs, UpdateTaskArgs,
 };
-use kas_app::{AppError, EditOrigin};
-use kas_domain::{Agent, AgentKind, Answerer, ModelChoice, Task, TaskSpec};
+use kas_app::{AppError, ApproveOutcome, EditOrigin, ReviewTarget, TaskReview};
+use kas_domain::{
+    Agent, AgentKind, Answerer, ModelChoice, ProjectId, Task, TaskCommand, TaskId, TaskSpec,
+};
 use std::str::FromStr;
 
 #[tool_router(router = coordinator_router, vis = "pub(crate)")]
@@ -127,19 +129,53 @@ impl McpHandler {
     }
 
     /// Applies a workflow command to a task.
-    #[tool(description = "Update a task with a workflow command")]
+    #[tool(
+        description = "Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock). request_changes requires comment."
+    )]
     async fn update_task(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<UpdateTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let _caller = require_coord_caller(&ctx, &self.tokens)?;
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = parse_task_id(&args.task)?;
         let command = parse_task_command(&args.command)?;
-        Ok(map_formatted_task(
-            "updated",
-            self.app.tasks().apply(id, command).await,
-        ))
+        if let Err(err) = require_project_task(&self.app, id, caller.project_id).await {
+            return Ok(app_err(&err));
+        }
+        match command {
+            TaskCommand::Approve => Ok(map_approve_outcome(self.app.review().approve(id).await)),
+            TaskCommand::RequestChanges => {
+                let Some(comment) = args.comment else {
+                    return Ok(text_err("request_changes requires a comment argument"));
+                };
+                Ok(map_formatted_task(
+                    "sent back",
+                    self.app.review().send_back(id, comment).await,
+                ))
+            }
+            other => Ok(map_formatted_task(
+                "updated",
+                self.app.tasks().apply(id, other).await,
+            )),
+        }
+    }
+
+    /// Short text summary of a task's branch review.
+    #[tool(description = "Get a short review summary for a task (branch, files, conflicts)")]
+    async fn get_task_review(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<GetTaskReviewArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let id = parse_task_id(&args.task)?;
+        if let Err(err) = require_project_task(&self.app, id, caller.project_id).await {
+            return Ok(app_err(&err));
+        }
+        Ok(map_app_result(self.app.review().get(id).await, |review| {
+            text_ok(format_task_review(&review))
+        }))
     }
 
     /// Assigns or clears a task assignee.
@@ -288,6 +324,84 @@ fn map_formatted_task(verb: &str, result: Result<Task, AppError>) -> CallToolRes
     map_app_result(result, |task| {
         text_ok(format!("{verb} {}", format_task(&task)))
     })
+}
+
+fn map_approve_outcome(result: Result<ApproveOutcome, AppError>) -> CallToolResult {
+    map_app_result(result, |outcome| text_ok(format_approve_outcome(&outcome)))
+}
+
+fn format_approve_outcome(outcome: &ApproveOutcome) -> String {
+    match outcome {
+        ApproveOutcome::Done {
+            merge: Some(commit),
+        } => {
+            let short: String = commit.chars().take(7).collect();
+            format!("approved and merged ({short})")
+        }
+        ApproveOutcome::Done { merge: None } => "approved".into(),
+        ApproveOutcome::Conflicts { files } => {
+            format!("conflicts in {} file(s): {}", files.len(), files.join(", "))
+        }
+        ApproveOutcome::TargetDirty { files } => format!(
+            "target branch dirty ({} path(s)): {}",
+            files.len(),
+            files.join(", ")
+        ),
+    }
+}
+
+fn format_task_review(review: &TaskReview) -> String {
+    match &review.target {
+        ReviewTarget::NoAssignee => format!(
+            "{}: no assignee (approve marks done only)",
+            review.task.title()
+        ),
+        ReviewTarget::InPlace => format!(
+            "{}: in-place agent (approve marks done only)",
+            review.task.title()
+        ),
+        ReviewTarget::Worktree {
+            repo_name,
+            review: branch,
+            ..
+        } => {
+            let (added, removed) = branch.files.iter().fold((0u32, 0u32), |acc, file| {
+                (
+                    acc.0.saturating_add(file.added),
+                    acc.1.saturating_add(file.removed),
+                )
+            });
+            let conflicts = if branch.conflicts.is_empty() {
+                "no conflicts".to_owned()
+            } else {
+                format!("conflicts in {}", branch.conflicts.join(", "))
+            };
+            format!(
+                "{}: {} → {} ({}), {} files +{added} −{removed}, {} uncommitted, {conflicts}",
+                review.task.title(),
+                branch.branch,
+                branch.target,
+                repo_name,
+                branch.files.len(),
+                branch.uncommitted_files
+            )
+        }
+    }
+}
+
+async fn require_project_task(
+    app: &crate::app::McpApp,
+    task_id: TaskId,
+    project_id: ProjectId,
+) -> Result<Task, AppError> {
+    let task = app.tasks().get(task_id).await?;
+    if task.project_id() != project_id {
+        return Err(AppError::NotFound {
+            entity: "task",
+            id: task_id.to_string(),
+        });
+    }
+    Ok(task)
 }
 
 fn resolve_spawn_model(

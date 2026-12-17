@@ -9,6 +9,7 @@ mod model_catalog;
 mod panic;
 mod project;
 mod provider_setup;
+mod review;
 mod settings;
 mod task;
 
@@ -24,5 +25,6 @@ pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogVi
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
+pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use settings::{SettingsService, resolve_model};
 pub use task::TaskService;

@@ -6,6 +6,7 @@ mod mailbox;
 mod panic;
 mod projects;
 mod provider_setup;
+mod review;
 mod settings;
 mod shutdown;
 
@@ -15,8 +16,8 @@ use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProjectService, ProviderSetupService, SettingsService,
-    TaskService,
+    ModelCatalogService, PanicService, ProjectService, ProviderSetupService, ReviewService,
+    SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId};
 use kas_protocol::{Command, CommandOutput, Outcome};
@@ -35,6 +36,7 @@ pub(crate) struct Handler {
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
     panic: Arc<PanicService>,
+    review: Arc<ReviewService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -62,6 +64,7 @@ impl Handler {
             mailbox,
             commands: host.commands,
             panic: host.panic,
+            review: host.review,
             coordinator,
             settings,
             setup: host.setup,
@@ -104,6 +107,9 @@ impl Handler {
             }
             Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
+            Command::GetTaskReview { task } => self.get_task_review(task).await,
+            Command::ApproveTask { task } => self.approve_task(task).await,
+            Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,
             Command::ListAgents { project } => self.list_agents(project).await,
             Command::SpawnAgent { project, agent } => self.spawn_agent(project, agent).await,
             Command::SendInput { agent, text } => self.send_input(agent, text).await,

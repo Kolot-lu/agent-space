@@ -11,6 +11,7 @@ mod message;
 mod permission;
 mod project;
 mod provider_setup;
+mod review;
 mod settings;
 mod task;
 mod time;
@@ -23,12 +24,13 @@ pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
 pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_command_id, parse_permission_request_id, parse_project_id,
-    parse_repo_id, project_id_out,
+    parse_repo_id, parse_task_id, project_id_out,
 };
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
+pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,
 };

@@ -212,6 +212,26 @@ pub enum Command {
         /// Project whose tasks to list.
         project: ProjectId,
     },
+    /// Branch review snapshot for a task in Review.
+    /// Returns [`CommandOutput::TaskReview`](crate::CommandOutput::TaskReview).
+    GetTaskReview {
+        /// Task to review.
+        task: TaskId,
+    },
+    /// Approves a task in Review (and merges when the assignee has a worktree).
+    /// Returns [`CommandOutput::ApproveOutcome`](crate::CommandOutput::ApproveOutcome).
+    ApproveTask {
+        /// Task to approve.
+        task: TaskId,
+    },
+    /// Sends a task in Review back with a comment.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    SendBackTask {
+        /// Task to send back.
+        task: TaskId,
+        /// Review comment (1..=4000 characters after trim).
+        comment: String,
+    },
     /// Lists messages newest first. Returns [`CommandOutput::Messages`](crate::CommandOutput::Messages).
     ListMessages {
         /// Project whose mailbox to read.

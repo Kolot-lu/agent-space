@@ -21,7 +21,7 @@ pub use shutdown::ShutdownHandle;
 
 use kas_app::{
     AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
-    PanicService, ProviderSetupService, SettingsService,
+    PanicService, ProviderSetupService, ReviewService, SettingsService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -52,6 +52,8 @@ pub struct UiHost {
     pub commands: Arc<CommandService>,
     /// Device-wide panic (pause agents + stop commands).
     pub panic: Arc<PanicService>,
+    /// Task review / approve-merge / send-back.
+    pub review: Arc<ReviewService>,
     /// Provider setup status, chosen binary and API keys.
     pub setup: Arc<ProviderSetupService>,
     /// Live / stored model catalogs.
@@ -73,6 +75,7 @@ pub struct UiServer {
     settings: Arc<SettingsService>,
     commands: Arc<CommandService>,
     panic: Arc<PanicService>,
+    review: Arc<ReviewService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
@@ -107,6 +110,7 @@ impl UiServer {
             settings,
             commands: host.commands,
             panic: host.panic,
+            review: host.review,
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
@@ -124,6 +128,7 @@ impl UiServer {
             mailbox: self.mailbox,
             commands: self.commands,
             panic: self.panic,
+            review: self.review,
             coordinator: self.coordinator,
             settings: self.settings,
             setup: self.setup,

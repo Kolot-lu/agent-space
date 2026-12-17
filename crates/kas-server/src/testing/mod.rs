@@ -202,6 +202,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         monitor: _,
     } = test_command_service(&deps, &mailbox);
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let secrets = Arc::new(InMemorySecretStore::new());
@@ -238,6 +239,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         crate::UiHost {
             commands: Arc::clone(&commands),
             panic,
+            review,
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),

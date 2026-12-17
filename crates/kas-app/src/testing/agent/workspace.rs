@@ -1,9 +1,10 @@
 //! Workspace that returns deterministic worktree paths under a root directory.
 
-use crate::ports::{Workspace, WorktreeRemoval};
+use crate::ports::{BranchReview, MergeOutcome, Workspace, WorktreeRemoval};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProjectId};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tokio::sync::oneshot;
@@ -16,6 +17,8 @@ pub struct FakeWorkspace {
     keep_dirty: Mutex<bool>,
     fail_remove: Mutex<bool>,
     block_remove: Mutex<Option<oneshot::Receiver<()>>>,
+    branch_reviews: Mutex<VecDeque<AppResult<BranchReview>>>,
+    merge_outcomes: Mutex<VecDeque<AppResult<MergeOutcome>>>,
 }
 
 impl FakeWorkspace {
@@ -29,6 +32,8 @@ impl FakeWorkspace {
             keep_dirty: Mutex::new(false),
             fail_remove: Mutex::new(false),
             block_remove: Mutex::new(None),
+            branch_reviews: Mutex::new(VecDeque::new()),
+            merge_outcomes: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -59,6 +64,16 @@ impl FakeWorkspace {
         let (sender, receiver) = oneshot::channel();
         *lock(&self.block_remove) = Some(receiver);
         sender
+    }
+
+    /// Queues the next [`Workspace::branch_review`] result.
+    pub fn push_branch_review(&self, result: AppResult<BranchReview>) {
+        lock(&self.branch_reviews).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::merge_branch`] result.
+    pub fn push_merge_outcome(&self, result: AppResult<MergeOutcome>) {
+        lock(&self.merge_outcomes).push_back(result);
     }
 }
 
@@ -94,5 +109,37 @@ impl Workspace for FakeWorkspace {
 
     async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {
         Ok(())
+    }
+
+    async fn branch_review(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        target: &str,
+    ) -> AppResult<BranchReview> {
+        if let Some(result) = lock(&self.branch_reviews).pop_front() {
+            return result;
+        }
+        Ok(BranchReview {
+            branch: "kas/fake/agent".into(),
+            target: target.to_owned(),
+            commits_ahead: 0,
+            files: Vec::new(),
+            uncommitted_files: 0,
+            conflicts: Vec::new(),
+        })
+    }
+
+    async fn merge_branch(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<MergeOutcome> {
+        if let Some(result) = lock(&self.merge_outcomes).pop_front() {
+            return result;
+        }
+        Ok(MergeOutcome::NothingToMerge)
     }
 }

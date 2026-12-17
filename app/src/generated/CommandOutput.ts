@@ -2,6 +2,7 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { ApproveOutcome } from "./ApproveOutcome";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
 import type { FolderScan } from "./FolderScan";
@@ -16,6 +17,7 @@ import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
+import type { TaskReview } from "./TaskReview";
 import type { UnixMillis } from "./UnixMillis";
 
 /**
@@ -57,7 +59,19 @@ events: Array<AgentEvent>, } | { "type": "tasks",
 /**
  * Tasks.
  */
-tasks: Array<Task>, } | { "type": "messages", 
+tasks: Array<Task>, } | { "type": "task", 
+/**
+ * Task.
+ */
+task: Task, } | { "type": "task_review", 
+/**
+ * Review.
+ */
+review: TaskReview, } | { "type": "approve_outcome", 
+/**
+ * Outcome.
+ */
+outcome: ApproveOutcome, } | { "type": "messages", 
 /**
  * Messages.
  */

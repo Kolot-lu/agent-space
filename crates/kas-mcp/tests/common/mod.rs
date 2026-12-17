@@ -207,6 +207,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
     let (commands, command_runner) = mcp_command_service(&deps, &agents, &bus);
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -214,6 +215,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&commands),
         Arc::clone(&settings),
         catalog,
+        review,
     );
     Fixture {
         tokens,

@@ -45,6 +45,14 @@ pub(crate) fn parse_command_id(id: &wire::CommandId) -> Result<domain::CommandId
     parse_uuid_id(id.as_str(), "command")
 }
 
+/// Parses a wire task id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_task_id(id: &wire::TaskId) -> Result<domain::TaskId, ApiError> {
+    parse_uuid_id(id.as_str(), "task")
+}
+
 /// Domain agent id → wire.
 #[must_use]
 pub(crate) fn agent_id_out(id: domain::AgentId) -> wire::AgentId {

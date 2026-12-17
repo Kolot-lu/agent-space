@@ -85,6 +85,11 @@ path = "tests/panic_service.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "review_service"
+path = "tests/review_service.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "mailbox_notifier"
 path = "tests/mailbox_notifier.rs"
 required-features = ["testing"]

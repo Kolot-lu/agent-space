@@ -1,6 +1,6 @@
 //! Task-related DTOs on the wire.
 
-use crate::ids::{AgentId, PhaseId, ProjectId, TaskId};
+use crate::ids::{AgentId, PhaseId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -79,4 +79,89 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub summary: Option<String>,
+}
+
+/// One path changed on the agent branch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct FileChange {
+    /// Path relative to the repository root.
+    pub path: String,
+    /// Lines added (`0` when unknown).
+    pub added: u32,
+    /// Lines removed (`0` when unknown).
+    pub removed: u32,
+    /// True when git reports the file as binary.
+    pub binary: bool,
+}
+
+/// Read-only snapshot of an agent branch against the repo default branch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BranchReview {
+    /// Agent branch name.
+    pub branch: String,
+    /// Repository default branch (merge target).
+    pub target: String,
+    /// Commits reachable from `branch` but not from `target`.
+    pub commits_ahead: u32,
+    /// Combined file stats.
+    pub files: Vec<FileChange>,
+    /// Dirty paths in the worktree.
+    pub uncommitted_files: u32,
+    /// Paths that would conflict when merging into `target`.
+    pub conflicts: Vec<String>,
+}
+
+/// Where a review task's changes live.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ReviewTarget {
+    /// Task has no assignee.
+    NoAssignee,
+    /// Assignee works in the project folder.
+    InPlace,
+    /// Assignee has a worktree of one project repo.
+    Worktree {
+        /// Repository id.
+        repo: RepoId,
+        /// Repository display name.
+        repo_name: String,
+        /// Branch review snapshot.
+        review: BranchReview,
+    },
+}
+
+/// Task plus review target details.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskReview {
+    /// Task under review.
+    pub task: Task,
+    /// Assignee when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub agent: Option<AgentId>,
+    /// Merge target classification.
+    pub target: ReviewTarget,
+}
+
+/// Outcome of approving a task in review.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ApproveOutcome {
+    /// Task marked done; optional merge commit id.
+    Done {
+        /// Full merge commit id when a worktree was merged.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        merge: Option<String>,
+    },
+    /// Merge refused due to conflicts; task stays in Review.
+    Conflicts {
+        /// Conflicted paths.
+        files: Vec<String>,
+    },
+    /// User's checkout of the target is dirty; task stays in Review.
+    TargetDirty {
+        /// Dirty paths in the user repository.
+        files: Vec<String>,
+    },
 }

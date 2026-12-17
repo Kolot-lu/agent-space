@@ -13,6 +13,7 @@ import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { RepoId } from "./RepoId";
 import type { SensitiveString } from "./SensitiveString";
+import type { TaskId } from "./TaskId";
 
 /**
  * Request body inside a client `request` frame.
@@ -172,7 +173,23 @@ permission_mode?: PermissionMode, } | { "type": "list_tasks",
 /**
  * Project whose tasks to list.
  */
-project: ProjectId, } | { "type": "list_messages", 
+project: ProjectId, } | { "type": "get_task_review", 
+/**
+ * Task to review.
+ */
+task: TaskId, } | { "type": "approve_task", 
+/**
+ * Task to approve.
+ */
+task: TaskId, } | { "type": "send_back_task", 
+/**
+ * Task to send back.
+ */
+task: TaskId, 
+/**
+ * Review comment (1..=4000 characters after trim).
+ */
+comment: string, } | { "type": "list_messages", 
 /**
  * Project whose mailbox to read.
  */

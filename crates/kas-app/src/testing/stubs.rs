@@ -1,8 +1,8 @@
 //! Rejecting connector/workspace doubles for tests that never launch agents.
 
 use crate::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, ModelOption, ProviderHealth, ProviderInfo,
-    Workspace,
+    AgentConnector, AgentSession, BranchReview, EventSink, LaunchSpec, MergeOutcome, ModelOption,
+    ProviderHealth, ProviderInfo, Workspace,
 };
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProjectId, ProviderId};
@@ -66,6 +66,25 @@ impl Workspace for RejectingWorkspace {
     }
 
     async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn branch_review(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _target: &str,
+    ) -> AppResult<BranchReview> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn merge_branch(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<MergeOutcome> {
         Err(AppError::Runtime("stub".into()))
     }
 }

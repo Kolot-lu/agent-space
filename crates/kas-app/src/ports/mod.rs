@@ -50,4 +50,4 @@ pub use repos::{
 };
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use system::{Clock, IdGen};
-pub use workspace::{Workspace, WorktreeRemoval};
+pub use workspace::{BranchReview, FileChange, MergeOutcome, Workspace, WorktreeRemoval};

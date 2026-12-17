@@ -2,7 +2,7 @@
 
 use super::cmd::{git, git_with_env};
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, Workspace, WorktreeRemoval};
+use kas_app::{AppError, AppResult, BranchReview, MergeOutcome, Workspace, WorktreeRemoval};
 use kas_domain::{AgentName, ProjectId};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -68,6 +68,25 @@ impl Workspace for GitWorkspace {
     async fn create_first_commit(&self, repo: &Path) -> AppResult<()> {
         create_first_commit_inner(repo, &[]).await
     }
+
+    async fn branch_review(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+    ) -> AppResult<BranchReview> {
+        super::review::branch_review(repo, worktree, target).await
+    }
+
+    async fn merge_branch(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+        message: &str,
+    ) -> AppResult<MergeOutcome> {
+        super::merge::merge_branch(repo, worktree, target, message).await
+    }
 }
 
 async fn create_first_commit_inner(repo: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<()> {
@@ -80,18 +99,7 @@ async fn create_first_commit_inner(repo: &Path, extra_env: &[(&str, &OsStr)]) ->
             "repository already has commits".into(),
         ));
     }
-    let has_name = git_with_env(repo, &["config", "--get", "user.name"], extra_env)
-        .await
-        .is_ok_and(|value| !value.trim().is_empty());
-    let has_email = git_with_env(repo, &["config", "--get", "user.email"], extra_env)
-        .await
-        .is_ok_and(|value| !value.trim().is_empty());
-    if !has_name || !has_email {
-        return Err(AppError::Validation(
-            "git user.name and user.email are not set; configure them before creating the first commit"
-                .into(),
-        ));
-    }
+    super::helpers::ensure_identity(repo, extra_env).await?;
     git_with_env(repo, &["add", "-A"], extra_env)
         .await
         .map_err(AppError::from)?;

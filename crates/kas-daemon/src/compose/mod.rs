@@ -10,8 +10,8 @@ use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use commands::build_command_service;
 use kas_app::{
     AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
-    PanicService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore,
-    SettingsRepo, SettingsService, build_agent_graph,
+    PanicService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, ReviewService,
+    SecretStore, SettingsRepo, SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -150,6 +150,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     let (agents, mailbox) = build_agent_graph(deps.clone());
     let commands = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
+    let review = ReviewService::new(deps.clone(), Arc::clone(&mailbox));
     let recovered = agents
         .recover_after_crash()
         .await
@@ -178,6 +179,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         mailbox: Arc::clone(&mailbox),
         commands: Arc::clone(&commands),
         panic,
+        review,
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -197,6 +199,7 @@ struct AppServices {
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
     panic: Arc<PanicService>,
+    review: Arc<ReviewService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
@@ -231,6 +234,7 @@ impl AppServices {
             UiHost {
                 commands: Arc::clone(&self.commands),
                 panic: Arc::clone(&self.panic),
+                review: Arc::clone(&self.review),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 doctor,
@@ -271,6 +275,7 @@ fn build_mcp_surface(
         Arc::clone(&services.commands),
         Arc::clone(&services.settings),
         Arc::clone(&services.model_catalog),
+        Arc::clone(&services.review),
     );
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.

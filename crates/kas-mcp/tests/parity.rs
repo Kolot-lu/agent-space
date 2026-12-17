@@ -36,6 +36,8 @@ fn classify(command: &Command) -> Parity {
         Command::TailEvents { .. } => Parity::Tool("get_agent_output"),
         Command::SetPermissionMode { .. } => Parity::Tool("set_permission_mode"),
         Command::ListTasks { .. } => Parity::Tool("list_tasks"),
+        Command::GetTaskReview { .. } => Parity::Tool("get_task_review"),
+        Command::ApproveTask { .. } | Command::SendBackTask { .. } => Parity::Tool("update_task"),
         Command::ListMessages { .. } => Parity::Tool("list_messages"),
         Command::ListPendingPermissions { .. } => Parity::Tool("list_permission_requests"),
         Command::AnswerPermission { .. } => Parity::Tool("answer_permission"),
@@ -124,6 +126,9 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::SetPermissionMode { .. } => "SetPermissionMode",
         Command::SendToCoordinator { .. } => "SendToCoordinator",
         Command::ListTasks { .. } => "ListTasks",
+        Command::GetTaskReview { .. } => "GetTaskReview",
+        Command::ApproveTask { .. } => "ApproveTask",
+        Command::SendBackTask { .. } => "SendBackTask",
         Command::ListMessages { .. } => "ListMessages",
         Command::ListPendingPermissions { .. } => "ListPendingPermissions",
         Command::AnswerPermission { .. } => "AnswerPermission",
@@ -264,6 +269,16 @@ fn sample_commands() -> Vec<Command> {
         },
         Command::ListTasks {
             project: project.clone(),
+        },
+        Command::GetTaskReview {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::ApproveTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::SendBackTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            comment: "please fix".into(),
         },
         Command::ListMessages {
             project: project.clone(),

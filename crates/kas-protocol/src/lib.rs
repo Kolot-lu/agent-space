@@ -17,16 +17,16 @@ mod serde_opt;
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{
     AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, AgentWorkspace,
-    Answerer, AuthMethod, BinarySource, CommandClass, CommandLimits, CommandOrigin,
-    CommandProgress, CommandRun, CommandStatus, DetectedRepo, DoctorReport, FolderScan, IconColor,
-    InstallProgress, InstallStep, IsolationMode, Killer, MemoryPolicy, Message, MessageKind,
-    ModelChoice, ModelDefaults, ModelOption, ModelSettings, PermissionMode, PermissionOption,
-    PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
-    ProjectIcon, ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary,
-    ProviderCheck, ProviderInfo, ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient,
-    ResumeStatus, RoleModel, Sender, SetupProblem, SignInProgress, StopReason, SystemLoad,
-    SystemLoadSnapshot, Task, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck,
-    ToolKind, WaitMode,
+    Answerer, ApproveOutcome, AuthMethod, BinarySource, BranchReview, CommandClass, CommandLimits,
+    CommandOrigin, CommandProgress, CommandRun, CommandStatus, DetectedRepo, DoctorReport,
+    FileChange, FolderScan, IconColor, InstallProgress, InstallStep, IsolationMode, Killer,
+    MemoryPolicy, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption, ModelSettings,
+    PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
+    PlanEntry, PlanEntryStatus, Project, ProjectIcon, ProjectIconInput, ProjectRepo,
+    ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo, ProviderSetupState,
+    ProviderSetupStatus, QueueReason, Recipient, ResumeStatus, ReviewTarget, RoleModel, Sender,
+    SetupProblem, SignInProgress, StopReason, SystemLoad, SystemLoadSnapshot, Task, TaskReview,
+    TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

@@ -83,6 +83,16 @@ pub(crate) struct UpdateTaskArgs {
     pub task: String,
     /// Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock.
     pub command: String,
+    /// Required when `command` is `request_changes` (1..=4000 characters after trim).
+    #[serde(default)]
+    pub comment: Option<String>,
+}
+
+/// `get_task_review` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct GetTaskReviewArgs {
+    /// Task id (uuid).
+    pub task: String,
 }
 
 /// `assign_task` arguments.

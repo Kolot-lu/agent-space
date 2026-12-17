@@ -164,6 +164,9 @@ fn format_health(health: &ProviderHealth) -> String {
     parts.join(", ")
 }
 
+/// Minimum git version required for `merge-tree --write-tree` (review & merge).
+const MIN_GIT_VERSION: (u32, u32, u32) = (2, 38, 0);
+
 fn check_git() -> Result<String, String> {
     let output = Command::new("git")
         .arg("--version")
@@ -173,5 +176,40 @@ fn check_git() -> Result<String, String> {
         return Err("git --version failed".to_owned());
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    Ok(text.trim().to_owned())
+    let trimmed = text.trim().to_owned();
+    let version = parse_git_version(&trimmed)
+        .ok_or_else(|| format!("could not parse git version from `{trimmed}`; need git 2.38+"))?;
+    if version < MIN_GIT_VERSION {
+        return Err(format!(
+            "git 2.38+ required for review & merge (found {}.{}.{})",
+            version.0, version.1, version.2
+        ));
+    }
+    Ok(trimmed)
+}
+
+/// Parses `git version X.Y.Z…` into `(X, Y, Z)`.
+fn parse_git_version(text: &str) -> Option<(u32, u32, u32)> {
+    let rest = text.strip_prefix("git version ")?;
+    let mut parts = rest.split(|ch: char| !ch.is_ascii_digit());
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    Some((major, minor, patch))
+}
+
+#[cfg(test)]
+mod git_version_tests {
+    use super::{MIN_GIT_VERSION, parse_git_version};
+
+    #[test]
+    fn parses_plain_and_apple_git() {
+        assert_eq!(parse_git_version("git version 2.55.0"), Some((2, 55, 0)));
+        assert_eq!(
+            parse_git_version("git version 2.39.3 (Apple Git-146)"),
+            Some((2, 39, 3))
+        );
+        assert!(parse_git_version("git version 2.37.0").unwrap() < MIN_GIT_VERSION);
+        assert!(parse_git_version("git version 2.38.0").unwrap() >= MIN_GIT_VERSION);
+    }
 }

@@ -1,8 +1,8 @@
 //! Successful command payloads on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, CommandRun, DoctorReport, FolderScan, Message, ModelChoice, ModelOption,
-    ModelSettings, PermissionRequest, Project, ProviderInfo, ProviderSetupStatus,
+    self, Agent, AgentEvent, CommandRun, DoctorReport, FolderScan, Message, ModelChoice,
+    ModelOption, ModelSettings, PermissionRequest, Project, ProviderInfo, ProviderSetupStatus,
     SystemLoadSnapshot, Task,
 };
 use serde::{Deserialize, Serialize};
@@ -56,6 +56,21 @@ pub enum CommandOutput {
     Tasks {
         /// Tasks.
         tasks: Vec<Task>,
+    },
+    /// A single task.
+    Task {
+        /// Task.
+        task: Task,
+    },
+    /// Task review snapshot.
+    TaskReview {
+        /// Review.
+        review: dto::TaskReview,
+    },
+    /// Approve / merge outcome.
+    ApproveOutcome {
+        /// Outcome.
+        outcome: dto::ApproveOutcome,
     },
     /// List of mailbox messages.
     Messages {
