@@ -26,6 +26,7 @@ export function AppShell(props: { readonly session: AppSession }) {
           showProjects={providersAllowContinue(session.providerSetup.statuses())}
           onProviders={() => session.screen.set("doctor")}
           onSettings={() => session.screen.set("settings")}
+          onCommands={() => session.screen.set("commands")}
           onGallery={() => session.screen.set("gallery")}
           onProjects={session.goToProjects}
         />

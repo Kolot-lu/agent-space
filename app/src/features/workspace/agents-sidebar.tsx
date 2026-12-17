@@ -36,6 +36,7 @@ export type AgentsSidebarProps = {
   readonly onSelect?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
   readonly onSelectProjects?: () => void;
+  readonly onSelectCommands?: () => void;
   readonly onSelectAppSettings?: () => void;
   readonly onSelectProviders?: () => void;
   readonly providers?: readonly ProviderInfo[];
@@ -237,6 +238,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
       </Collapsible>
       <SidebarFooter
         onSelectProjects={props.onSelectProjects}
+        onSelectCommands={props.onSelectCommands}
         onSelectSettings={props.onSelectAppSettings}
         onSelectProviders={props.onSelectProviders}
       />

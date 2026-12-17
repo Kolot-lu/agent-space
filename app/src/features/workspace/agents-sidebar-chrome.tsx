@@ -24,16 +24,19 @@ export function SidebarBrand() {
 
 export type SidebarFooterProps = {
   readonly onSelectProjects?: () => void;
+  readonly onSelectCommands?: () => void;
   readonly onSelectSettings?: () => void;
   readonly onSelectProviders?: () => void;
 };
 
 /**
- * Bottom of the workspace sidebar: Projects, Settings, Providers.
+ * Bottom of the workspace sidebar: Projects, Commands, Settings, Providers.
+ * Devices slots in later between Projects and Commands.
  */
 export function SidebarFooter(props: SidebarFooterProps) {
   const hasLinks =
     props.onSelectProjects != null ||
+    props.onSelectCommands != null ||
     props.onSelectSettings != null ||
     props.onSelectProviders != null;
   return (
@@ -52,6 +55,18 @@ export function SidebarFooter(props: SidebarFooterProps) {
             accessibilityLabel="Projects"
             class="w-full justify-start"
             onPress={props.onSelectProjects}
+          />
+        </If>
+        <If when={props.onSelectCommands != null}>
+          <Button
+            icon="terminal"
+            label="Commands"
+            size="sm"
+            variant="ghost"
+            testID="workspace-nav-commands"
+            accessibilityLabel="Commands"
+            class="w-full justify-start"
+            onPress={props.onSelectCommands}
           />
         </If>
         <If when={props.onSelectSettings != null}>

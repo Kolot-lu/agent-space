@@ -13,7 +13,13 @@ import { applyProjectSessionEvent } from "./project-session-events";
 import { connectDaemon } from "./session-connect";
 import { loadDoctor, loadProjects } from "./session-loads";
 
-export type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings";
+export type AppScreen =
+  | "doctor"
+  | "projects"
+  | "workspace"
+  | "gallery"
+  | "settings"
+  | "commands";
 
 /**
  * Connection, provider setup / Doctor / Projects loads, and which screen is shown.

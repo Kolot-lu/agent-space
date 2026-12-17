@@ -28,10 +28,12 @@ export type IconOp = IconPath | IconCircle | IconRect;
 
 export const ICON_NAMES = [
   "activity",
+  "bug",
   "check-circle",
   "chev-down",
   "chev-right",
   "circle",
+  "cpu",
   "doctor",
   "external",
   "eye",
@@ -45,10 +47,13 @@ export const ICON_NAMES = [
   "moon",
   "pause",
   "plus",
+  "ram",
   "shield",
   "sliders",
   "square",
+  "terminal",
   "warn",
+  "wrench",
   "x",
   "x-circle",
 ] as const;
@@ -72,10 +77,28 @@ const rect = (
 
 export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   activity: [path("M22 12h-4l-3 9L9 3l-3 9H2")],
+  bug: [
+    path("m8 2 1.88 1.88"),
+    path("M14.12 3.88 16 2"),
+    path("M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"),
+    path("M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"),
+    path("M12 20v-9"),
+    path("M6.53 9C4.6 8.8 3 7.1 3 5"),
+    path("M6 13H2"),
+    path("M3 21c0-2.1 1.7-3.9 3.8-4"),
+    path("M20.97 5c0 2.1-1.6 3.8-3.5 4"),
+    path("M22 13h-4"),
+    path("M17.2 17c2.1.1 3.8 1.9 3.8 4"),
+  ],
   "check-circle": [circle(12, 12, 10), path("m8.5 12 2.5 2.5 4.5-5")],
   "chev-down": [path("m6 9 6 6 6-6")],
   "chev-right": [path("m9 18 6-6-6-6")],
   circle: [circle(12, 12, 9)],
+  cpu: [
+    rect(4, 4, 16, 16, 2),
+    rect(9, 9, 6, 6),
+    path("M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"),
+  ],
   doctor: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("m9 12 2 2 4-4")],
   external: [
     path("M15 3h6v6"),
@@ -101,12 +124,28 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   moon: [path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")],
   pause: [rect(6, 4, 4, 16, 1), rect(14, 4, 4, 16, 1)],
   plus: [path("M12 5v14M5 12h14")],
+  ram: [
+    path(
+      "M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 5 6.5V10",
+    ),
+    path("M19 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 16 6.5V10"),
+    rect(3, 10, 18, 6, 2),
+  ],
   shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
   sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
   square: [rect(5, 5, 14, 14, 2)],
+  terminal: [
+    path("M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"),
+    path("m8 10 3 3-3 3M13 16h4"),
+  ],
   warn: [
     path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
     path("M12 9v4M12 17h.01"),
+  ],
+  wrench: [
+    path(
+      "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+    ),
   ],
   x: [path("M18 6 6 18M6 6l12 12")],
   "x-circle": [circle(12, 12, 10), path("m15 9-6 6M9 9l6 6")],

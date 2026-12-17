@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import { CommandsScreen } from "../features/commands";
 import { ProvidersScreen, setupProviderIsReady } from "../features/providers";
 import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
@@ -70,6 +71,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     onBack={session.goToProjects}
                     onProviders={() => session.screen.set("doctor")}
                     onSettings={() => session.screen.set("settings")}
+                    onCommands={() => session.screen.set("commands")}
                     isReady={(provider) =>
                       setupProviderIsReady(
                         session.providerSetup.statusOf(provider),
@@ -103,6 +105,25 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                 setupProviderIsReady(session.providerSetup.statusOf(provider))
               }
               onSetupProvider={() => session.screen.set("doctor")}
+            />
+          )}
+        </If>
+      </If>
+      <If when={session.screen() === "commands"}>
+        <If
+          when={session.clientRef()}
+          else={
+            <EmptyState
+              testID="commands-unavailable"
+              title="Daemon unreachable"
+              description="The command queue opens once the daemon is connected."
+            />
+          }
+        >
+          {(client) => (
+            <CommandsScreen
+              client={client()}
+              projects={session.projects()}
             />
           )}
         </If>

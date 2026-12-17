@@ -38,6 +38,7 @@ export type WorkspaceScreenProps = {
   readonly onBack?: () => void;
   readonly onProviders?: () => void;
   readonly onSettings?: () => void;
+  readonly onCommands?: () => void;
   /** From the provider setup store for Models / New agent chips. */
   readonly isReady?: (provider: string) => boolean;
 };
@@ -202,6 +203,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelect={selectAgent}
         onNewAgent={openNewAgent}
         onSelectProjects={props.onBack}
+        onSelectCommands={props.onCommands}
         onSelectAppSettings={props.onSettings}
         onSelectProviders={props.onProviders}
         providers={catalog.providers() ?? []}

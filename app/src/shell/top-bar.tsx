@@ -15,6 +15,7 @@ export type TopBarProps = {
   readonly showProjects: boolean;
   readonly onProviders: () => void;
   readonly onSettings: () => void;
+  readonly onCommands?: () => void;
   readonly onGallery: () => void;
   readonly onProjects: () => void;
 };
@@ -78,6 +79,16 @@ export function TopBar(props: TopBarProps) {
           variant="ghost"
           testID="nav-providers"
           onPress={props.onProviders}
+        />
+      </If>
+      <If when={props.screen !== "commands" && props.onCommands != null}>
+        <Button
+          icon="terminal"
+          label="Commands"
+          size="sm"
+          variant="ghost"
+          testID="nav-commands"
+          onPress={props.onCommands}
         />
       </If>
       <If when={props.screen !== "settings"}>

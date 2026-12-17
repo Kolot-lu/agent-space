@@ -1,0 +1,163 @@
+import { Text, View } from "nsh";
+import type { Agent, CommandId, CommandRun, Project } from "../../generated";
+import {
+  Button,
+  ExitPill,
+  LoadingIndicator,
+  LogView,
+  Panel,
+  type LogLine,
+} from "../../ui";
+import {
+  exitPill,
+  finishedNote,
+  formatArgv,
+  formatEndedAt,
+  formatRunDuration,
+} from "./format";
+import { agentName, projectName } from "./names";
+
+export type FinishedSectionProps = {
+  readonly runs: readonly CommandRun[];
+  readonly projects?: readonly Project[] | null;
+  readonly agents?: readonly Agent[] | null;
+  readonly openId: CommandId | null;
+  readonly outputLines: Record<string, string[] | undefined>;
+  readonly outputLoading: Record<string, boolean | undefined>;
+  readonly onToggleOutput: (id: CommandId) => void;
+};
+
+/**
+ * Last finished runs with exit pill, duration, notes, and inline output.
+ */
+export function FinishedSection(props: FinishedSectionProps) {
+  const count = () => props.runs.length;
+  const resolveAgent = (id: string) => agentName(id, props.agents);
+
+  return (
+    <View testID="commands-finished" class="gap-2" accessibilityLabel="Finished">
+      <View class="flex-row items-baseline gap-2">
+        <Text class="text-[14px] font-semibold text-foreground">Finished</Text>
+        <Text class="text-[12px] text-fg-3 flex-1">Last 20</Text>
+      </View>
+      <If
+        when={count() > 0}
+        else={
+          <Panel class="px-3.5 py-3.5 border-dashed bg-transparent items-center">
+            <Text
+              testID="commands-finished-empty"
+              class="text-[13px] text-muted-foreground text-center"
+            >
+              No commands yet. Finished runs show here with exit code, duration
+              and output.
+            </Text>
+          </Panel>
+        }
+      >
+        <Panel class="overflow-hidden">
+          <Each of={props.runs}>
+            {(run) => {
+              const pill = () => exitPill(run().status);
+              const note = () => finishedNote(run().status, resolveAgent);
+              const isOpen = () => props.openId === run().id;
+              const isKilled = () => run().status.type === "killed";
+              const lines = (): LogLine[] =>
+                (props.outputLines[run().id] ?? []).map((text, index) => ({
+                  id: `${run().id}-${index}`,
+                  text,
+                }));
+              return (
+                <View
+                  testID={`commands-finished-row-${run().id}`}
+                  class="border-b border-border last:border-b-0"
+                >
+                  <View class="flex-row items-start gap-3 px-3 py-2.5">
+                    <View style={{ width: 108, flexShrink: 0 }}>
+                      <If when={pill()}>
+                        {(view) => (
+                          <ExitPill
+                            kind={view().kind}
+                            label={view().label}
+                            testID={`commands-exit-${run().id}`}
+                          />
+                        )}
+                      </If>
+                    </View>
+                    <View class="flex-1 min-w-0 gap-0.5" style={{ flexShrink: 1 }}>
+                      <Text
+                        class="font-mono text-[12px] leading-[17px] text-foreground"
+                        style={{ numberOfLines: 2 }}
+                      >
+                        {() => formatArgv(run().argv)}
+                      </Text>
+                      <Text class="text-[12px] text-fg-3">
+                        {() => formatEndedAt(run().finished_at)}
+                      </Text>
+                    </View>
+                    <View style={{ width: 140, flexShrink: 0 }}>
+                      <Text
+                        class="text-[12px] text-muted-foreground"
+                        style={{ numberOfLines: 2 }}
+                      >
+                        {() =>
+                          `${projectName(run().project, props.projects)} · ${agentName(run().agent, props.agents)}`
+                        }
+                      </Text>
+                    </View>
+                    <View style={{ width: 56, flexShrink: 0 }}>
+                      <Text class="text-[12px] tabular-nums text-foreground">
+                        {() => formatRunDuration(run())}
+                      </Text>
+                    </View>
+                    <View style={{ width: 200, flexShrink: 0 }}>
+                      <If when={note() !== ""}>
+                        <Text
+                          class={[
+                            "text-[12px] leading-[16px]",
+                            isKilled() ? "text-s-fail" : "text-fg-2",
+                          ].join(" ")}
+                          style={{ numberOfLines: 3 }}
+                        >
+                          {note()}
+                        </Text>
+                      </If>
+                    </View>
+                    <View style={{ flexShrink: 0 }}>
+                      <Button
+                        label="Open output"
+                        size="sm"
+                        icon="terminal"
+                        testID={`commands-output-${run().id}`}
+                        accessibilityLabel={`Open output of ${formatArgv(run().argv)}`}
+                        onPress={() => props.onToggleOutput(run().id)}
+                      />
+                    </View>
+                  </View>
+                  <If when={isOpen()}>
+                    <View class="px-3 pb-3">
+                      <If
+                        when={props.outputLoading[run().id] === true}
+                        else={
+                          <LogView
+                            testID={`commands-log-${run().id}`}
+                            lines={lines()}
+                            followEnd={false}
+                            class="max-h-[220px]"
+                          />
+                        }
+                      >
+                        <View class="py-4 items-center">
+                          <LoadingIndicator testID={`commands-log-loading-${run().id}`} />
+                        </View>
+                      </If>
+                    </View>
+                  </If>
+                </View>
+              );
+            }}
+          </Each>
+        </Panel>
+      </If>
+    </View>
+  );
+}

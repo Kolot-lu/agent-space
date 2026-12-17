@@ -33,6 +33,7 @@ export {
   type CommandPaletteProps,
 } from "./command-palette";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
+export { ExitPill, type ExitPillKind, type ExitPillProps } from "./exit-pill";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { ListItem, type ListItemProps } from "./list-item";
 export {
@@ -54,6 +55,7 @@ export {
   type SegmentedOption,
 } from "./segmented-control";
 export { StatusDot, type StatusDotProps } from "./status-dot";
+export { Stepper, type StepperProps } from "./stepper";
 export { Tabs, type TabItem, type TabsProps } from "./tabs";
 export { TextInput, type TextInputProps } from "./text-input";
 export {

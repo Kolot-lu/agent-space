@@ -26,6 +26,7 @@ function Harness() {
         onSelectFeed={() => selection.set({ type: "feed" })}
         onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
         onSelectProjects={() => {}}
+        onSelectCommands={() => {}}
         onSelectAppSettings={() => {}}
         onSelectProviders={() => {}}
       />

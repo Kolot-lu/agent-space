@@ -1,0 +1,169 @@
+import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
+import type { DaemonClient } from "../../api";
+import type { Agent, CommandRun, Project } from "../../generated";
+import { Button, EmptyState, LoadingIndicator } from "../../ui";
+import { DeviceHeader } from "./device-header";
+import { FinishedSection } from "./finished-section";
+import { KillSheet } from "./kill-sheet";
+import { QueuedSection } from "./queued-section";
+import { RunningSection } from "./running-section";
+import { formatArgv } from "./format";
+import {
+  createCommandsStore,
+  type CommandsStore,
+} from "./store";
+
+export type CommandsScreenProps = {
+  readonly client: DaemonClient | null;
+  readonly projects?: readonly Project[] | null;
+  readonly agents?: readonly Agent[] | null;
+  /** Injected store for screenshot / unit harnesses. */
+  readonly store?: CommandsStore;
+  readonly deviceName?: string;
+  readonly deviceMeta?: string;
+};
+
+/**
+ * This-device Commands screen: queue, running, finished, load gauges.
+ */
+export function CommandsScreen(props: CommandsScreenProps) {
+  const store = props.store ?? createCommandsStore();
+  const killTarget = signal<CommandRun | null>(null);
+  const killBusy = signal(false);
+
+  effect(() => {
+    const client = props.client;
+    if (props.store != null || client == null) {
+      return;
+    }
+    void store.loadAll(client);
+    cleanup(() => store.detach());
+  });
+
+  const groups = () => store.groups();
+  const memoryWaiting = () =>
+    groups().queued.some(
+      (run) =>
+        run.status.type === "queued" && run.status.reason.type === "memory",
+    );
+
+  function openKill(run: CommandRun): void {
+    killTarget.set(run);
+  }
+
+  async function confirmKill(reason: string | undefined): Promise<void> {
+    const target = killTarget();
+    if (target == null) {
+      return;
+    }
+    killBusy.set(true);
+    try {
+      await store.kill(target.id, reason);
+      killTarget.set(null);
+    } finally {
+      killBusy.set(false);
+    }
+  }
+
+  return (
+    <View testID="commands-root" class="flex-1 bg-background">
+      <If when={store.loading() && store.runs() == null}>
+        <View class="flex-1 items-center justify-center">
+          <LoadingIndicator testID="commands-loading" />
+        </View>
+      </If>
+      <If when={store.error() != null && store.runs() == null}>
+        <EmptyState
+          testID="commands-error"
+          title="Could not load commands"
+          description={store.error() ?? undefined}
+        />
+      </If>
+      <If when={store.runs() != null || props.store != null}>
+        <Scroll class="flex-1" contentClass="px-6 py-5 gap-4">
+          <DeviceHeader
+            deviceName={props.deviceName}
+            deviceMeta={props.deviceMeta}
+            load={store.load()}
+            limits={store.limits()}
+            busy={store.loading()}
+            onHeavyChange={(value) => {
+              void store.setHeavyCap(value);
+            }}
+          />
+          <If when={memoryWaiting()}>
+            <View
+              testID="commands-memory-banner"
+              class="flex-row items-start gap-2 rounded-(--radius) border border-s-wait/40 bg-s-wait-bg px-3 py-2.5"
+            >
+              <Text class="text-[13px] leading-[18px] text-foreground flex-1">
+                {() => {
+                  const ram = store.load()?.ram_used_percent ?? 0;
+                  const floor =
+                    100 - (store.limits()?.min_ram_available_percent ?? 15);
+                  return `Memory at ${ram} %. New heavy commands wait until it drops below ${floor} %.`;
+                }}
+              </Text>
+              <If when={(store.limits()?.heavy_cap ?? 2) > 1}>
+                <Button
+                  label="Run 1 heavy at a time"
+                  size="sm"
+                  testID="commands-memory-lower-cap"
+                  onPress={() => {
+                    void store.setHeavyCap(1);
+                  }}
+                />
+              </If>
+            </View>
+          </If>
+          <If when={store.actionError() != null}>
+            <Text
+              testID="commands-action-error"
+              class="text-[13px] text-destructive"
+            >
+              {() => store.actionError() ?? ""}
+            </Text>
+          </If>
+          <QueuedSection
+            runs={groups().queued}
+            projects={props.projects}
+            agents={props.agents}
+            onRunNext={(id) => {
+              void store.runNext(id);
+            }}
+            onCancel={(id) => {
+              void store.cancel(id);
+            }}
+          />
+          <RunningSection
+            runs={groups().running}
+            projects={props.projects}
+            agents={props.agents}
+            heavyCap={store.limits()?.heavy_cap}
+            onKill={openKill}
+          />
+          <FinishedSection
+            runs={groups().finished}
+            projects={props.projects}
+            agents={props.agents}
+            openId={store.openOutputId()}
+            outputLines={store.outputLines()}
+            outputLoading={store.outputLoading()}
+            onToggleOutput={(id) => {
+              void store.toggleOutput(id);
+            }}
+          />
+        </Scroll>
+      </If>
+      <KillSheet
+        open={killTarget() != null}
+        argv={killTarget() != null ? formatArgv(killTarget()!.argv) : ""}
+        busy={killBusy()}
+        onClose={() => killTarget.set(null)}
+        onConfirm={(reason) => {
+          void confirmKill(reason);
+        }}
+      />
+    </View>
+  );
+}

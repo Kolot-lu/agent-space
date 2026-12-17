@@ -69,6 +69,20 @@ export {
 export { getDoctorReport } from "./doctor";
 export { listTasks } from "./tasks";
 export {
+  listCommands,
+  getCommandOutput,
+  killCommand,
+  cancelCommand,
+  moveCommandToFront,
+  setCommandLimits,
+  getSystemLoad,
+  onCommandSaved,
+  onSystemLoad,
+  type ListCommandsFilter,
+  type CommandSavedHandler,
+  type SystemLoadHandler,
+} from "./commands";
+export {
   listProjects,
   createProject,
   inspectFolder,
