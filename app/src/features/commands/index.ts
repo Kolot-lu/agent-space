@@ -15,6 +15,18 @@ export {
   type CommandGroups,
 } from "./group";
 export {
+  AgentCommandLine,
+  type AgentCommandLineProps,
+} from "./agent-command-line";
+export {
+  agentCommandHint,
+  agentCommandHintFor,
+  selectAgentActiveRun,
+  type AgentCommandHint,
+  type AgentCommandHintKind,
+  type AgentCommandHintOptions,
+} from "./agent-waiting";
+export {
   classLabel,
   exitPill,
   finishedNote,
@@ -22,12 +34,14 @@ export {
   formatDurationMs,
   formatElapsed,
   formatProgress,
+  formatProgressShort,
   formatQueueReason,
   formatRamUsedOfTotal,
   formatRssBytes,
   formatRunDuration,
   killerLabel,
   progressPercent,
+  shortArgv,
   shortId,
 } from "./format";
 export { agentName, projectName } from "./names";

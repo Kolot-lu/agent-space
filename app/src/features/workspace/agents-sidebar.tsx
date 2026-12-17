@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import { Button as NshButton, Collapsible, Tooltip } from "nsh/base";
 import type { ProjectIconCache } from "../../api";
 import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
+import type { CommandsStore } from "../commands";
 import { Button, Icon, IconButton } from "../../ui";
 import { ResolvedProjectIcon } from "../projects";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
@@ -28,6 +29,8 @@ export type AgentsSidebarProps = {
   readonly agentsExpanded?: boolean;
   readonly onAgentsExpandedChange?: (expanded: boolean) => void;
   readonly loading?: boolean;
+  /** Session-owned commands store for per-agent waiting lines. */
+  readonly commandsStore?: CommandsStore;
   readonly onBack?: () => void;
   readonly onSelectFeed?: () => void;
   readonly onSelectTasks?: () => void;
@@ -192,6 +195,8 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             unreadByAgent={props.unreadByAgent}
             ordered={ordered()}
             providers={props.providers}
+            commandsStore={props.commandsStore}
+            onSelectCommands={props.onSelectCommands}
             onSelect={props.onSelect}
           />
         }

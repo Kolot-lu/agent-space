@@ -10,6 +10,7 @@ import type {
   ProviderInfo,
   Task,
 } from "../../generated";
+import type { CommandsStore } from "../commands";
 import { MessagesScreen } from "../messages";
 import type { ProjectIconCache } from "../../api";
 import { ProjectSettingsShell } from "../settings";
@@ -49,6 +50,8 @@ export type WorkspacePanesProps = {
   readonly loading: boolean;
   readonly tasksLoading: boolean;
   readonly messagesLoading: boolean;
+  readonly commandsStore?: CommandsStore;
+  readonly onSelectCommands?: () => void;
   readonly onSelectAgentById: (id: AgentId) => void;
   readonly providers?: readonly ProviderInfo[];
   readonly onSetupProvider?: () => void;
@@ -141,6 +144,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           pending={props.pending}
           answeringId={props.answeringId}
           answerError={props.answerError}
+          commandsStore={props.commandsStore}
+          onSelectCommands={props.onSelectCommands}
           onPause={(agent) =>
             controlAgent(props.client, props.flags, agent, "pause")
           }

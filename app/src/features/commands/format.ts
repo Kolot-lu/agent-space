@@ -39,6 +39,37 @@ export function formatArgv(argv: readonly string[]): string {
 }
 
 /**
+ * Truncates argv to the program and its first argument (e.g. `cargo test`).
+ */
+export function shortArgv(argv: readonly string[]): string {
+  if (argv.length === 0) {
+    return "";
+  }
+  if (argv.length === 1) {
+    return argv[0]!;
+  }
+  return `${argv[0]} ${argv[1]}`;
+}
+
+/**
+ * Compact progress fraction for agent waiting lines (`12/40`).
+ */
+export function formatProgressShort(
+  progress: CommandProgress | undefined,
+): string | null {
+  if (progress == null) {
+    return null;
+  }
+  if (progress.type === "tests") {
+    const done = progress.passed + progress.failed + progress.skipped;
+    const total = progress.total != null ? String(progress.total) : "?";
+    return `${done}/${total}`;
+  }
+  const total = progress.total != null ? String(progress.total) : "?";
+  return `${progress.done}/${total}`;
+}
+
+/**
  * Plain-language queue wait reason.
  */
 export function formatQueueReason(reason: QueueReason): string {

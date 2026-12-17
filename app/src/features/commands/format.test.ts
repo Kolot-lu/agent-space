@@ -7,10 +7,12 @@ import {
   formatDurationMs,
   formatElapsed,
   formatProgress,
+  formatProgressShort,
   formatQueueReason,
   formatRssBytes,
   killerLabel,
   progressPercent,
+  shortArgv,
   shortId,
 } from "./format";
 
@@ -60,6 +62,17 @@ test("finished notes and helpers", () => {
   expect(killerLabel({ type: "user" }, () => "")).toBe("you");
   expect(killerLabel({ type: "guard" }, () => "")).toBe("memory guard");
   expect(formatArgv(["cargo", "test", "-p", "orders"])).toBe("cargo test -p orders");
+  expect(shortArgv(["cargo", "test", "-p", "orders"])).toBe("cargo test");
+  expect(shortArgv(["pnpm"])).toBe("pnpm");
+  expect(
+    formatProgressShort({
+      type: "tests",
+      passed: 12,
+      failed: 0,
+      skipped: 0,
+      total: 40,
+    }),
+  ).toBe("12/40");
   expect(classLabel("e2e")).toBe("E2E");
   expect(formatRssBytes(3_300_000_000)).toBe("3.1 GB");
   expect(shortId("abcdefghij")).toBe("abcdefgh");

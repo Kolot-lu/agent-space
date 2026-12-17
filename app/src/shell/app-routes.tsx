@@ -68,6 +68,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     project={project()}
                     client={client()}
                     iconCache={session.iconCache() ?? undefined}
+                    commandsStore={session.commands}
                     onBack={session.goToProjects}
                     onProviders={() => session.screen.set("doctor")}
                     onSettings={() => session.screen.set("settings")}
@@ -123,6 +124,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           {(client) => (
             <CommandsScreen
               client={client()}
+              store={session.commands}
               projects={session.projects()}
             />
           )}

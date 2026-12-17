@@ -7,15 +7,19 @@ import type {
   ProviderInfo,
 } from "../../generated";
 import {
+  AgentCommandLine,
+  agentCommandHintFor,
+  type CommandsStore,
+} from "../commands";
+import {
   createPermissionModeChange,
-  PermissionBar,
   PermissionModeSelect,
-  pendingForAgent,
   type AnswerPermissionFn,
 } from "../permissions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
 import { Badge, Button, Composer, EmptyState, ProviderModelChip, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
+import { AgentDetailPermission } from "./agent-detail-permission";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
 
@@ -27,6 +31,8 @@ export type AgentDetailProps = {
   readonly pending?: readonly PermissionRequest[];
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
+  readonly commandsStore?: CommandsStore;
+  readonly onSelectCommands?: () => void;
   readonly onPause?: (agent: Agent) => void | Promise<void>;
   readonly onResume?: (agent: Agent) => void | Promise<void>;
   readonly onStop?: (agent: Agent) => void | Promise<void>;
@@ -104,7 +110,15 @@ export function AgentDetail(props: AgentDetailProps) {
           />
         }
       >
-        {(agentSig) => (
+        {(agentSig) => {
+          const commandHint = () => {
+            const runs = props.commandsStore?.runs() ?? null;
+            if (runs == null) {
+              return null;
+            }
+            return agentCommandHintFor(runs, agentSig().id);
+          };
+          return (
           <View class="flex-1 min-h-0">
             <View class="px-5 py-3 border-b border-border gap-2 flex-none">
               <View class="flex-row items-center gap-2 flex-wrap">
@@ -119,6 +133,16 @@ export function AgentDetail(props: AgentDetailProps) {
                   status={mapAgentStatus(agentSig().status).kind}
                   label={mapAgentStatus(agentSig().status).label}
                 />
+                <If when={commandHint()}>
+                  {(hint) => (
+                    <AgentCommandLine
+                      testID="workspace-detail-waiting"
+                      hint={hint()}
+                      onPress={props.onSelectCommands}
+                      class="max-w-[420px]"
+                    />
+                  )}
+                </If>
                 <View class="flex-1" />
                 <If when={!isTerminalAgentStatus(agentSig().status)}>
                   <PermissionModeSelect
@@ -224,7 +248,7 @@ export function AgentDetail(props: AgentDetailProps) {
             </If>
 
             <View class="px-5 py-3 border-t border-border flex-none gap-2">
-              <AgentPermissionSlot
+              <AgentDetailPermission
                 agent={agentSig()}
                 pending={props.pending ?? []}
                 answeringId={props.answeringId}
@@ -258,36 +282,9 @@ export function AgentDetail(props: AgentDetailProps) {
               />
             </View>
           </View>
-        )}
+          );
+        }}
       </If>
     </View>
-  );
-}
-
-function AgentPermissionSlot(props: {
-  readonly agent: Agent;
-  readonly pending: readonly PermissionRequest[];
-  readonly answeringId?: string | null;
-  readonly answerError?: string | null;
-  readonly onAnswer?: AnswerPermissionFn;
-}) {
-  const forAgent = () => pendingForAgent(props.pending, props.agent.id);
-  const first = () => forAgent()[0];
-  return (
-    <If when={first()}>
-      {(request) => (
-        <PermissionBar
-          request={request()}
-          agentName={props.agent.name}
-          position={1}
-          total={forAgent().length}
-          answering={props.answeringId === request().id}
-          error={
-            props.answeringId === request().id ? props.answerError : null
-          }
-          onAnswer={(optionId) => props.onAnswer?.(request(), optionId)}
-        />
-      )}
-    </If>
   );
 }

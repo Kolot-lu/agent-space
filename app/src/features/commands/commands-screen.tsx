@@ -30,10 +30,22 @@ export function CommandsScreen(props: CommandsScreenProps) {
   const store = props.store ?? createCommandsStore();
   const killTarget = signal<CommandRun | null>(null);
   const killBusy = signal(false);
+  /** One load attempt per mount for a session-owned store with no data yet. */
+  const externalLoadAttempted = signal(false);
 
   effect(() => {
     const client = props.client;
-    if (props.store != null || client == null) {
+    if (client == null) {
+      externalLoadAttempted.set(false);
+      return;
+    }
+    if (props.store != null) {
+      // Session-owned store: retry when this screen opens after a failed connect.
+      // Do not detach — event subscriptions belong to the session.
+      if (store.runs() == null && !externalLoadAttempted()) {
+        externalLoadAttempted.set(true);
+        void store.loadAll(client);
+      }
       return;
     }
     void store.loadAll(client);
@@ -79,7 +91,7 @@ export function CommandsScreen(props: CommandsScreenProps) {
           description={store.error() ?? undefined}
         />
       </If>
-      <If when={store.runs() != null || props.store != null}>
+      <If when={store.runs() != null}>
         <Scroll class="flex-1" contentClass="px-6 py-5 gap-4">
           <DeviceHeader
             deviceName={props.deviceName}

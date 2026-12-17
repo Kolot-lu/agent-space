@@ -8,6 +8,7 @@ import type {
   Project,
   Task,
 } from "../../generated";
+import type { CommandsStore } from "../commands";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog } from "../settings";
@@ -35,6 +36,8 @@ export type WorkspaceScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
   readonly iconCache?: ProjectIconCache;
+  /** Session-owned commands store (waiting lines on agent rows). */
+  readonly commandsStore?: CommandsStore;
   readonly onBack?: () => void;
   readonly onProviders?: () => void;
   readonly onSettings?: () => void;
@@ -195,6 +198,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         agentsExpanded={agentsExpanded()}
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}
+        commandsStore={props.commandsStore}
         onBack={props.onBack}
         onSelectFeed={() => clearAndSelect({ type: "feed" })}
         onSelectTasks={() => clearAndSelect({ type: "tasks" })}
@@ -228,6 +232,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         loading={loading()}
         tasksLoading={tasksLoading()}
         messagesLoading={messagesLoading()}
+        commandsStore={props.commandsStore}
+        onSelectCommands={props.onCommands}
         onSelectAgentById={selectAgentById}
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}

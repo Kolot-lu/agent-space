@@ -5,6 +5,7 @@ import {
   type DaemonClient,
   type ProjectIconCache,
 } from "../api";
+import { createCommandsStore } from "../features/commands";
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
@@ -42,6 +43,7 @@ export function createAppSession() {
   let unbindIconCache: (() => void) | null = null;
   let unbindProjectEvents: (() => void) | null = null;
   const providerSetup = createProviderSetupStore();
+  const commands = createCommandsStore();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
   const outdatedDaemon = createOutdatedDaemonController({
@@ -141,6 +143,7 @@ export function createAppSession() {
         });
         outdatedDaemon.bindClient(client);
         void providerSetup.load(client);
+        void commands.loadAll(client);
         if (screen() === "projects" || screen() === "workspace") {
           void loadProjects(projectsState, client);
         }
@@ -157,6 +160,7 @@ export function createAppSession() {
     doctorLoading,
     providers,
     providerSetup,
+    commands,
     projects,
     projectsError,
     projectsLoading,
