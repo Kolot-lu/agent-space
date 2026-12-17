@@ -245,11 +245,7 @@ fn mcp_command_service(
         cpu_percent: 18,
         sampled_at: OffsetDateTime::UNIX_EPOCH + Duration::minutes(3),
     });
-    let limits = CommandLimits {
-        heavy_cap: 2,
-        min_ram_available_percent: 15,
-        max_cpu_percent: 90,
-    };
+    let limits = CommandLimits::default();
     let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
     let deliverer = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
     let service = CommandService::new(
@@ -263,6 +259,7 @@ fn mcp_command_service(
             runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
             monitor: monitor as Arc<dyn SystemMonitor>,
             parsers,
+            settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
         },
         limits,
     );

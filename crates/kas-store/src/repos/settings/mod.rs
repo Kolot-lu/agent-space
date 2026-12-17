@@ -1,11 +1,12 @@
 //! SQLite [`SettingsRepo`](kas_app::SettingsRepo).
 
+mod command_limits;
 mod rows;
 
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows, execute_unit};
-use kas_app::{AppResult, SettingsRepo, StoredSettings};
+use kas_app::{AppResult, CommandLimits, SettingsRepo, StoredSettings};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use rows::{
     DEFAULTS_CONFLICT_SET, choice_row, defaults_row, map_defaults, map_last_used,
@@ -250,5 +251,13 @@ impl SettingsRepo for SqliteSettingsRepo {
             )
         })
         .await
+    }
+
+    async fn load_command_limits(&self) -> AppResult<Option<CommandLimits>> {
+        command_limits::load(&self.db).await
+    }
+
+    async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
+        command_limits::save(&self.db, limits).await
     }
 }

@@ -212,7 +212,7 @@ impl McpHandler {
 
     /// Updates per-device admission limits.
     #[tool(
-        description = "Set command admission limits (heavy_cap?, min_ram_available_percent?, max_cpu_percent?; coordinator only)"
+        description = "Set command admission limits (heavy_cap?, min_ram_available_percent?, max_cpu_percent?, act_ram_percent?, memory_policy warn|ask|auto?; coordinator only)"
     )]
     async fn set_command_limits(
         &self,
@@ -230,8 +230,21 @@ impl McpHandler {
         if let Some(max_cpu) = args.max_cpu_percent {
             limits.max_cpu_percent = max_cpu;
         }
-        self.app.commands().set_limits(limits);
-        Ok(text_ok(load_text(self)))
+        if let Some(act_ram) = args.act_ram_percent {
+            limits.act_ram_percent = act_ram;
+        }
+        if let Some(policy) = args.memory_policy.as_deref() {
+            let Some(parsed) = kas_app::MemoryPolicy::parse(policy) else {
+                return Ok(app_err(&kas_app::AppError::Validation(format!(
+                    "memory_policy must be warn, ask, or auto (got `{policy}`)"
+                ))));
+            };
+            limits.memory_policy = parsed;
+        }
+        match self.app.commands().set_limits(limits).await {
+            Ok(()) => Ok(text_ok(load_text(self))),
+            Err(err) => Ok(app_err(&err)),
+        }
     }
 }
 

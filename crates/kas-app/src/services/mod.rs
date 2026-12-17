@@ -14,8 +14,8 @@ mod task;
 
 pub use agent::{AgentService, PauseAll, build_agent_graph};
 pub use commands::{
-    CommandDeps, CommandFilter, CommandLimits, CommandService, RunCommandRequest, StopAllCommands,
-    admit, result_prompt,
+    CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,
+    MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,
 };
 pub use coordinator::CoordinatorService;
 pub use mailbox::{DeliveryPolicy, MailboxService};

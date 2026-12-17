@@ -371,6 +371,8 @@ fn sample_commands() -> Vec<Command> {
                 heavy_cap: 2,
                 min_ram_available_percent: 15,
                 max_cpu_percent: 90,
+                act_ram_percent: 95,
+                memory_policy: kas_protocol::MemoryPolicy::Ask,
             },
         },
         Command::GetSystemLoad,

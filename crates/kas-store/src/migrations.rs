@@ -148,7 +148,19 @@ CREATE TABLE project_identity_undo (
 );
 ";
 
-const LATEST: u32 = 7;
+/// Schema V8: persisted command admission / memory-guard limits.
+const V8: &str = r"
+CREATE TABLE settings_command_limits (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    heavy_cap INTEGER NOT NULL,
+    min_ram_available_percent INTEGER NOT NULL,
+    max_cpu_percent INTEGER NOT NULL,
+    act_ram_percent INTEGER NOT NULL,
+    memory_policy TEXT NOT NULL
+);
+";
+
+const LATEST: u32 = 8;
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
@@ -178,6 +190,9 @@ pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
     }
     if current < 7 {
         run_version(conn, 7, V7)?;
+    }
+    if current < 8 {
+        run_version(conn, 8, V8)?;
     }
     Ok(())
 }

@@ -81,11 +81,13 @@ async fn worker_sees_own_run_other_id_not_found() {
 #[tokio::test]
 async fn coordinator_sees_both_and_can_cancel_move_set_limits() {
     let fx = fixture("kas-mcp-commands-coord-wt").await;
-    fx.commands.set_limits(CommandLimits {
-        heavy_cap: 1,
-        min_ram_available_percent: 15,
-        max_cpu_percent: 90,
-    });
+    fx.commands
+        .set_limits(CommandLimits {
+            heavy_cap: 1,
+            ..CommandLimits::default()
+        })
+        .await
+        .expect("set limits");
     fx.command_runner.push_script(long_script());
     fx.command_runner.push_script(long_script());
 
@@ -132,6 +134,29 @@ async fn coordinator_sees_both_and_can_cancel_move_set_limits() {
     assert!(
         limits.contains("heavy=0/3") || limits.contains("heavy=1/3"),
         "{limits}"
+    );
+}
+
+#[tokio::test]
+async fn coordinator_sets_memory_policy_worker_cannot() {
+    let fx = fixture("kas-mcp-commands-policy-wt").await;
+    let set = call_coord_tool(
+        &fx,
+        "set_command_limits",
+        r#"{"act_ram_percent":96,"memory_policy":"auto"}"#,
+    )
+    .await;
+    assert!(set.contains("heavy="), "{set}");
+    let (_, _, limits) = fx.commands.load();
+    assert_eq!(limits.act_ram_percent, 96);
+    assert_eq!(limits.memory_policy, kas_app::MemoryPolicy::Auto);
+    let router = router_for(&fx, ToolsetKind::Worker);
+    let listed = post_ok(router, "tok-worker", LIST_BODY).await;
+    assert!(
+        !tool_names(&listed)
+            .iter()
+            .any(|n| n == "set_command_limits"),
+        "worker must not see set_command_limits"
     );
 }
 

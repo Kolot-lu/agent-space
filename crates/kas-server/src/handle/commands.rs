@@ -80,9 +80,15 @@ impl Handler {
         })
     }
 
-    pub(super) fn set_command_limits(&self, limits: &kas_protocol::CommandLimits) -> Outcome {
-        self.commands.set_limits(mapping::command_limits_in(limits));
-        done()
+    pub(super) async fn set_command_limits(&self, limits: &kas_protocol::CommandLimits) -> Outcome {
+        match self
+            .commands
+            .set_limits(mapping::command_limits_in(limits))
+            .await
+        {
+            Ok(()) => done(),
+            Err(err) => failure(err),
+        }
     }
 
     pub(super) fn get_system_load(&self) -> Outcome {

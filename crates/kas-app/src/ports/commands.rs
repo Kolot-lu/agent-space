@@ -5,7 +5,42 @@ use kas_domain::CommandProgress;
 use std::path::Path;
 use time::OffsetDateTime;
 
-/// Per-device admission settings (Settings › Commands later).
+/// What the daemon does when RAM stays above the act threshold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum MemoryPolicy {
+    /// Only warn; never kill.
+    Warn,
+    /// Daemon stays hands-off; the UI asks the user.
+    #[default]
+    Ask,
+    /// Kill the newest running heavy command (with cool-down).
+    Auto,
+}
+
+impl MemoryPolicy {
+    /// Wire / storage label (`warn` | `ask` | `auto`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Warn => "warn",
+            Self::Ask => "ask",
+            Self::Auto => "auto",
+        }
+    }
+
+    /// Parses a wire / storage label.
+    #[must_use]
+    pub fn parse(label: &str) -> Option<Self> {
+        match label {
+            "warn" => Some(Self::Warn),
+            "ask" => Some(Self::Ask),
+            "auto" => Some(Self::Auto),
+            _ => None,
+        }
+    }
+}
+
+/// Per-device admission and memory-guard settings (Settings › Resources later).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandLimits {
     /// Max concurrent heavy commands (default 2).
@@ -14,6 +49,10 @@ pub struct CommandLimits {
     pub min_ram_available_percent: u8,
     /// Start heavy only if CPU percent is at most this (default 90).
     pub max_cpu_percent: u8,
+    /// Act when used RAM percent reaches this (default 95; must exceed the warn threshold, ≤ 99).
+    pub act_ram_percent: u8,
+    /// Behaviour at the act threshold (default [`MemoryPolicy::Ask`]).
+    pub memory_policy: MemoryPolicy,
 }
 
 impl Default for CommandLimits {
@@ -22,7 +61,38 @@ impl Default for CommandLimits {
             heavy_cap: 2,
             min_ram_available_percent: 15,
             max_cpu_percent: 90,
+            act_ram_percent: 95,
+            memory_policy: MemoryPolicy::Ask,
         }
+    }
+}
+
+impl CommandLimits {
+    /// Warn threshold as used-RAM percent (`100 − min_ram_available_percent`).
+    #[must_use]
+    pub fn warn_ram_percent(&self) -> u8 {
+        100u8.saturating_sub(self.min_ram_available_percent)
+    }
+
+    /// Checks act threshold against the warn threshold and the ≤ 99 cap.
+    ///
+    /// # Errors
+    /// [`crate::AppError::Validation`] when the act threshold is not strictly above the warn
+    /// threshold or is greater than 99.
+    pub fn validate(&self) -> AppResult<()> {
+        let warn = self.warn_ram_percent();
+        if self.act_ram_percent <= warn {
+            return Err(crate::AppError::Validation(format!(
+                "act_ram_percent ({}) must be greater than the warn threshold ({warn})",
+                self.act_ram_percent
+            )));
+        }
+        if self.act_ram_percent > 99 {
+            return Err(crate::AppError::Validation(
+                "act_ram_percent must be at most 99".to_owned(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -76,7 +146,7 @@ pub trait CommandRunner: Send + Sync {
         &self,
         argv: &[String],
         cwd: &Path,
-        env: &[(String, String)],
+        extra_env: &[(String, String)],
     ) -> AppResult<Box<dyn RunningProcess>>;
 }
 

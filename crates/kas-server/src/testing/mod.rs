@@ -120,6 +120,7 @@ fn fake_command_deps(
         runner: runner as Arc<dyn CommandRunner>,
         monitor: monitor as Arc<dyn SystemMonitor>,
         parsers,
+        settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
     }
 }
 

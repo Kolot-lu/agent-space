@@ -2,6 +2,7 @@
 
 mod admission;
 mod cwd;
+mod guard;
 mod notify;
 mod ops;
 mod queue;
@@ -11,8 +12,9 @@ mod state;
 mod stop;
 mod types;
 
-pub use crate::ports::CommandLimits;
+pub use crate::ports::{CommandLimits, MemoryPolicy};
 pub use admission::admit;
+pub use guard::{GuardOutcome, GuardState, guard_decision};
 pub use notify::result_prompt;
 pub use service::CommandService;
 pub use stop::StopAllCommands;

@@ -62,11 +62,14 @@ async fn seed_heavy_pair(
 ) -> (kas_domain::CommandRun, kas_domain::CommandRun) {
     harness.command_runner.push_script(long_script());
     harness.command_runner.push_script(long_script());
-    harness.commands.set_limits(AppLimits {
-        heavy_cap: 1,
-        min_ram_available_percent: 15,
-        max_cpu_percent: 90,
-    });
+    harness
+        .commands
+        .set_limits(AppLimits {
+            heavy_cap: 1,
+            ..AppLimits::default()
+        })
+        .await
+        .expect("set limits");
     let argvs: [&[&str]; 2] = [&["cargo", "test"], &["cargo", "test", "-p", "x"]];
     let mut runs = Vec::with_capacity(2);
     for argv in argvs {
@@ -258,6 +261,8 @@ async fn command_queue_ws_round_trip() {
         heavy_cap: 4,
         min_ram_available_percent: 12,
         max_cpu_percent: 88,
+        act_ram_percent: 95,
+        memory_policy: kas_protocol::MemoryPolicy::Ask,
     };
     send_request(
         &mut ws,

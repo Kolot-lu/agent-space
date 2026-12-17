@@ -54,6 +54,16 @@ impl FakeSystemMonitor {
         }
     }
 
+    /// Load sample with the given used-RAM percent (16 GiB total, CPU 20 %).
+    #[must_use]
+    pub fn load_with_ram(ram_used_percent: u8) -> SystemLoad {
+        let mut load = Self::admitting_load();
+        load.ram_used_percent = ram_used_percent;
+        load.ram_available_bytes =
+            u64::from(100u8.saturating_sub(ram_used_percent)) * (load.ram_total_bytes / 100);
+        load
+    }
+
     /// Sets [`Self::admitting_load`] as the current sample.
     pub fn set_admitting_load(&self) {
         self.set_load(Self::admitting_load());
@@ -255,7 +265,7 @@ impl CommandRunner for FakeCommandRunner {
         &self,
         _argv: &[String],
         _cwd: &Path,
-        _env: &[(String, String)],
+        _extra_env: &[(String, String)],
     ) -> AppResult<Box<dyn RunningProcess>> {
         self.spawn_entries.fetch_add(1, Ordering::SeqCst);
         let gate = lock(&self.spawn_gate).clone();

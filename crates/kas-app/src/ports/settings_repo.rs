@@ -1,6 +1,7 @@
-//! Persistence port for model settings.
+//! Persistence port for model settings and command limits.
 
 use crate::AppResult;
+use crate::ports::CommandLimits;
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use std::path::Path;
 
@@ -79,4 +80,16 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn clear_provider_binary(&self, provider: &ProviderId) -> AppResult<()>;
+
+    /// Loads persisted command admission / memory-guard limits, if any.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn load_command_limits(&self) -> AppResult<Option<CommandLimits>>;
+
+    /// Upserts per-device command admission / memory-guard limits.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()>;
 }

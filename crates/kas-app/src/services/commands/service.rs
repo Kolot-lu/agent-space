@@ -1,13 +1,18 @@
 //! [`CommandService`]: heavy queue, output, progress, kill and notify.
 
 use super::cwd::{load_agent_opt, resolve_cwd};
+use super::guard::guard_decision;
 use super::queue::{next_admitted, publish_load, requeue_waiting};
 use super::run_task::{deliver_kill_notify, deliver_result_notify, start_process};
 use super::state::{LiveProcess, State};
 use super::types::{CommandDeps, RunCommandRequest};
 use crate::ports::CommandLimits;
 use crate::{AppError, AppEvent, AppResult};
-use kas_domain::{CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, classify_command};
+use kas_domain::{
+    AgentKind, CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, ProjectId,
+    classify_command,
+};
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
@@ -42,7 +47,7 @@ impl CommandService {
         });
     }
 
-    /// One load-sample / RSS / admission pass (also driven by the ticker).
+    /// One load-sample / RSS / admission / memory-guard pass (also driven by the ticker).
     pub async fn tick(&self) {
         let load = self.deps.monitor.sample();
         let now = self.deps.clock.now();
@@ -55,7 +60,7 @@ impl CommandService {
                 .collect::<Vec<_>>()
         };
         let rss_updates = sample_rss_outside_lock(&processes);
-        {
+        let (warn, kill_id, warn_projects, ram_used) = {
             let mut state = self.lock_state();
             for (id, bytes) in rss_updates {
                 let Some(run) = state.runs.get_mut(&id) else {
@@ -81,8 +86,55 @@ impl CommandService {
             }
             state.was_busy = busy;
             requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            let heavy = state.running_heavy_for_guard();
+            let outcome = guard_decision(&load, &state.limits, &heavy, &state.guard, now);
+            let warn_projects = if outcome.warn {
+                projects_with_running_heavy(&state)
+            } else {
+                HashSet::new()
+            };
+            state.guard = outcome.next;
+            (
+                outcome.warn,
+                outcome.kill,
+                warn_projects,
+                load.ram_used_percent,
+            )
+        };
+        if warn {
+            self.post_memory_warn_notes(&warn_projects, ram_used).await;
+        }
+        if let Some(id) = kill_id {
+            let reason = format!("memory at {ram_used} %: newest heavy command stopped");
+            if let Err(err) = self.kill(id, Killer::Guard, reason).await {
+                tracing::warn!(%id, %err, "memory guard auto-kill failed");
+            }
         }
         self.drain_queue().await;
+    }
+
+    async fn post_memory_warn_notes(&self, projects: &HashSet<ProjectId>, ram_used: u8) {
+        let body = format!("Memory at {ram_used} %: new heavy commands wait; avoid starting more.");
+        for project in projects {
+            let Ok(agents) = self.deps.agents.list_by_project(*project).await else {
+                continue;
+            };
+            let Some(coord) = agents
+                .into_iter()
+                .find(|agent| agent.kind() == AgentKind::Coordinator)
+            else {
+                continue;
+            };
+            let agent = coord.id();
+            if let Err(err) = self
+                .deps
+                .deliverer
+                .deliver_inbox_prompt(agent, body.clone())
+                .await
+            {
+                tracing::warn!(%agent, %err, "memory warn note delivery failed");
+            }
+        }
     }
 
     /// Enqueues or starts a command; returns the run in `Queued` or `Running`.
@@ -188,4 +240,12 @@ fn sample_rss_outside_lock(processes: &[(CommandId, LiveProcess)]) -> Vec<(Comma
         }
     }
     updates
+}
+
+fn projects_with_running_heavy(state: &State) -> HashSet<ProjectId> {
+    state
+        .running_heavy_for_guard()
+        .into_iter()
+        .filter_map(|(id, _)| state.runs.get(&id).map(CommandRun::project))
+        .collect()
 }

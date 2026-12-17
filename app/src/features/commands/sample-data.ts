@@ -57,6 +57,8 @@ const LIMITS: CommandLimits = {
   heavy_cap: 2,
   min_ram_available_percent: 15,
   max_cpu_percent: 90,
+  act_ram_percent: 95,
+  memory_policy: "ask",
 };
 
 const HEAVY_FULL: QueueReason = { type: "heavy_cap", running: 2, cap: 2 };

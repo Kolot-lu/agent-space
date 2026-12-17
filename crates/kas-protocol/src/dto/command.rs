@@ -209,7 +209,19 @@ pub struct SystemLoad {
     pub sampled_at: UnixMillis,
 }
 
-/// Per-device admission settings.
+/// What the daemon does when RAM stays above the act threshold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryPolicy {
+    /// Only warn; never kill.
+    Warn,
+    /// Daemon stays hands-off; the UI asks the user.
+    Ask,
+    /// Kill the newest running heavy command (with cool-down).
+    Auto,
+}
+
+/// Per-device admission and memory-guard settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommandLimits {
     /// Max concurrent heavy commands.
@@ -218,6 +230,10 @@ pub struct CommandLimits {
     pub min_ram_available_percent: u8,
     /// Start heavy only if CPU percent is at most this.
     pub max_cpu_percent: u8,
+    /// Act when used RAM percent reaches this.
+    pub act_ram_percent: u8,
+    /// Behaviour at the act threshold.
+    pub memory_policy: MemoryPolicy,
 }
 
 /// System load plus queue pressure for UI and `GetSystemLoad`.

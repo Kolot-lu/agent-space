@@ -1,6 +1,6 @@
 //! In-memory [`SettingsRepo`].
 
-use crate::ports::{SettingsRepo, StoredSettings};
+use crate::ports::{CommandLimits, SettingsRepo, StoredSettings};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
@@ -23,6 +23,7 @@ struct SettingsTables {
     roles: HashMap<(ProjectId, RoleName), ModelChoice>,
     last_used: HashMap<ProjectId, ModelChoice>,
     provider_binaries: HashMap<ProviderId, PathBuf>,
+    command_limits: Option<CommandLimits>,
 }
 
 impl FakeSettingsRepo {
@@ -139,6 +140,16 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn clear_provider_binary(&self, provider: &ProviderId) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).provider_binaries.remove(provider);
+        Ok(())
+    }
+
+    async fn load_command_limits(&self) -> AppResult<Option<CommandLimits>> {
+        Ok(lock(&self.state).command_limits.clone())
+    }
+
+    async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state).command_limits = Some(limits.clone());
         Ok(())
     }
 }

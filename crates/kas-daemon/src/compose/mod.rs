@@ -148,7 +148,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         roots.clone(),
     );
     let (agents, mailbox) = build_agent_graph(deps.clone());
-    let commands = build_command_service(&deps, &mailbox)?;
+    let commands = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let recovered = agents
         .recover_after_crash()

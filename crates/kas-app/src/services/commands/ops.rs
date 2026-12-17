@@ -169,8 +169,14 @@ impl CommandService {
         (load, state.running_heavy(), state.limits.clone())
     }
 
-    /// Replaces admission limits and re-runs admission.
-    pub fn set_limits(&self, limits: CommandLimits) {
+    /// Replaces admission / memory-guard limits, persists them, and re-runs admission.
+    ///
+    /// # Errors
+    /// [`AppError::Validation`] when thresholds are inconsistent; storage failures from the
+    /// settings port.
+    pub async fn set_limits(&self, limits: CommandLimits) -> AppResult<()> {
+        limits.validate()?;
+        self.deps.settings.save_command_limits(&limits).await?;
         let now = self.deps.clock.now();
         let load = self.deps.monitor.sample();
         {
@@ -183,6 +189,7 @@ impl CommandService {
                 service.drain_queue().await;
             });
         }
+        Ok(())
     }
 
     /// Kills every running process tree (daemon shutdown).

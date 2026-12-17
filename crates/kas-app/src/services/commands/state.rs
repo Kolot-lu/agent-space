@@ -1,5 +1,7 @@
 //! In-memory command queue state (never held across `.await`).
 
+use super::guard::GuardState;
+use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
 use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, DomainError};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -35,6 +37,8 @@ pub(super) struct State {
     pub(super) last_progress_at: HashMap<CommandId, Instant>,
     /// True after a tick while busy; used to emit one load sample after empty.
     pub(super) was_busy: bool,
+    /// Memory-guard warn arming and kill cool-down.
+    pub(super) guard: GuardState,
 }
 
 impl State {
@@ -52,7 +56,17 @@ impl State {
             kill_notified: HashSet::new(),
             last_progress_at: HashMap::new(),
             was_busy: false,
+            guard: GuardState::default(),
         }
+    }
+
+    /// Running heavy stoppable runs with a start time (Observed excluded).
+    pub(super) fn running_heavy_for_guard(&self) -> Vec<(CommandId, OffsetDateTime)> {
+        self.runs
+            .values()
+            .filter(|run| is_running_heavy(run) && is_stoppable_origin(run.origin()))
+            .filter_map(|run| run.started_at().map(|started| (run.id(), started)))
+            .collect()
     }
 
     /// Running heavy processes plus heavy ids still between admit-pop and `Start`.
@@ -60,9 +74,7 @@ impl State {
         let running = self
             .runs
             .values()
-            .filter(|run| {
-                matches!(run.status(), CommandStatus::Running { .. }) && run.class().is_heavy()
-            })
+            .filter(|run| is_running_heavy(run))
             .count();
         let starting = self.starting.len();
         u32::try_from(running.saturating_add(starting)).unwrap_or(u32::MAX)
@@ -141,4 +153,8 @@ impl State {
             id: id.to_string(),
         })
     }
+}
+
+fn is_running_heavy(run: &CommandRun) -> bool {
+    matches!(run.status(), CommandStatus::Running { .. }) && run.class().is_heavy()
 }

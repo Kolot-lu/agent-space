@@ -31,7 +31,7 @@ async fn v5_to_v6_backfills_project_and_agent() {
     assert_eq!(project.isolation(), IsolationMode::Worktrees);
     assert!(matches!(project.icon(), ProjectIcon::Monogram));
     assert_eq!(project.repos().len(), 1);
-    assert_eq!(common::pragma_version(&path), 7);
+    assert_eq!(common::pragma_version(&path), 8);
     assert_eq!(workspace_kind(&path), "worktree");
     let agent = store
         .agents()

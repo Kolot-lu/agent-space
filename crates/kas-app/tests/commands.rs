@@ -98,6 +98,8 @@ fn admit_defaults_and_priority() {
             heavy_cap: 2,
             min_ram_available_percent: 15,
             max_cpu_percent: 90,
+            act_ram_percent: 95,
+            memory_policy: kas_app::MemoryPolicy::Ask,
         }
     );
     let load = SystemLoad {

@@ -328,4 +328,10 @@ pub(crate) struct SetCommandLimitsArgs {
     /// Max CPU percent to start heavy work.
     #[serde(default)]
     pub max_cpu_percent: Option<u8>,
+    /// Used-RAM percent that triggers the act policy.
+    #[serde(default)]
+    pub act_ram_percent: Option<u8>,
+    /// Memory act policy: `warn`, `ask`, or `auto`.
+    #[serde(default)]
+    pub memory_policy: Option<String>,
 }

@@ -5,9 +5,9 @@
 #[path = "support/live_graph.rs"]
 mod live_graph;
 
-use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
+use kas_app::ports::{CommandRunner, ProgressParsers, SettingsRepo, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSystemMonitor,
+    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, MailboxNotifier, PanicService, RunCommandRequest,
@@ -43,12 +43,9 @@ async fn fixture() -> Fx {
             ),
             agents: Arc::clone(&graph.deps.agents),
             projects: Arc::clone(&graph.deps.projects),
+            settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
         },
-        CommandLimits {
-            heavy_cap: 2,
-            min_ram_available_percent: 15,
-            max_cpu_percent: 90,
-        },
+        CommandLimits::default(),
     );
     let panic = PanicService::new(Arc::clone(&graph.agents), Arc::clone(&commands));
     Fx {
@@ -99,11 +96,13 @@ async fn panic_pauses_running_leaves_idle_stops_commands() {
     let fx = fixture().await;
     let running = spawn_running(&fx.graph, "runner").await;
     let idle = spawn_worker(&fx.graph, "idle").await;
-    fx.commands.set_limits(CommandLimits {
-        heavy_cap: 1,
-        min_ram_available_percent: 15,
-        max_cpu_percent: 90,
-    });
+    fx.commands
+        .set_limits(CommandLimits {
+            heavy_cap: 1,
+            ..CommandLimits::default()
+        })
+        .await
+        .unwrap();
     for pid in [7u32, 8] {
         fx.runner.push_script(FakeProcessScript::hanging(pid));
     }

@@ -25,8 +25,9 @@ async fn v6_to_v7_defaults_coordinator_flag_and_adds_undo_table() {
         .expect("get")
         .expect("present");
     assert!(project.coordinator_can_edit_identity());
-    assert_eq!(common::pragma_version(&path), 7);
+    assert_eq!(common::pragma_version(&path), 8);
     assert!(undo_table_exists(&path));
+    assert!(command_limits_table_exists(&path));
     let previous = ProjectIdentity {
         name: ProjectName::new("Legacy").unwrap(),
         description: None,
@@ -84,11 +85,19 @@ fn write_v6_db(path: &Path) {
 }
 
 fn undo_table_exists(path: &Path) -> bool {
+    table_exists(path, "project_identity_undo")
+}
+
+fn command_limits_table_exists(path: &Path) -> bool {
+    table_exists(path, "settings_command_limits")
+}
+
+fn table_exists(path: &Path, name: &str) -> bool {
     let count: i64 = Connection::open(path)
         .expect("reopen")
         .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project_identity_undo'",
-            [],
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [name],
             |row| row.get(0),
         )
         .expect("count");

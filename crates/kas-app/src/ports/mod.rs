@@ -23,8 +23,8 @@ pub use agent::{
     PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
 };
 pub use commands::{
-    CommandLimits, CommandRunner, ProgressParser, ProgressParsers, RunningProcess, SystemLoad,
-    SystemMonitor,
+    CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,
+    SystemLoad, SystemMonitor,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};

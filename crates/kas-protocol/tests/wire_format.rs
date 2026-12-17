@@ -5,9 +5,9 @@
 use kas_protocol::{
     Agent, AgentId, AgentKind, AgentStatus, ApiError, ClientMessage, Command, CommandClass,
     CommandId, CommandLimits, CommandOrigin, CommandOutput, CommandRun, CommandStatus, ErrorCode,
-    Event, IsolationMode, ModelChoice, Outcome, PermissionMode, Project, ProjectIcon, ProjectId,
-    ProjectRepo, QueueReason, RepoId, RequestId, ServerMessage, SystemLoad, SystemLoadSnapshot,
-    TokenUsage, UnixMillis, WaitMode,
+    Event, IsolationMode, MemoryPolicy, ModelChoice, Outcome, PermissionMode, Project, ProjectIcon,
+    ProjectId, ProjectRepo, QueueReason, RepoId, RequestId, ServerMessage, SystemLoad,
+    SystemLoadSnapshot, TokenUsage, UnixMillis, WaitMode,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -422,6 +422,8 @@ fn system_load_snapshot_output_shape() {
                         heavy_cap: 3,
                         min_ram_available_percent: 20,
                         max_cpu_percent: 85,
+                        act_ram_percent: 95,
+                        memory_policy: MemoryPolicy::Ask,
                     },
                     queued: 4,
                 },
@@ -450,7 +452,9 @@ fn system_load_snapshot_output_shape() {
                         "limits": {
                             "heavy_cap": 3,
                             "min_ram_available_percent": 20,
-                            "max_cpu_percent": 85
+                            "max_cpu_percent": 85,
+                            "act_ram_percent": 95,
+                            "memory_policy": "ask"
                         },
                         "queued": 4
                     }

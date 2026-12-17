@@ -50,6 +50,8 @@ pub(crate) fn command_limits(limits: &AppLimits) -> CommandLimits {
         heavy_cap: limits.heavy_cap,
         min_ram_available_percent: limits.min_ram_available_percent,
         max_cpu_percent: limits.max_cpu_percent,
+        act_ram_percent: limits.act_ram_percent,
+        memory_policy: memory_policy(limits.memory_policy),
     }
 }
 
@@ -60,6 +62,24 @@ pub(crate) fn command_limits_in(limits: &CommandLimits) -> AppLimits {
         heavy_cap: limits.heavy_cap,
         min_ram_available_percent: limits.min_ram_available_percent,
         max_cpu_percent: limits.max_cpu_percent,
+        act_ram_percent: limits.act_ram_percent,
+        memory_policy: memory_policy_in(limits.memory_policy),
+    }
+}
+
+fn memory_policy(policy: kas_app::MemoryPolicy) -> wire::MemoryPolicy {
+    match policy {
+        kas_app::MemoryPolicy::Warn => wire::MemoryPolicy::Warn,
+        kas_app::MemoryPolicy::Ask => wire::MemoryPolicy::Ask,
+        kas_app::MemoryPolicy::Auto => wire::MemoryPolicy::Auto,
+    }
+}
+
+fn memory_policy_in(policy: wire::MemoryPolicy) -> kas_app::MemoryPolicy {
+    match policy {
+        wire::MemoryPolicy::Warn => kas_app::MemoryPolicy::Warn,
+        wire::MemoryPolicy::Ask => kas_app::MemoryPolicy::Ask,
+        wire::MemoryPolicy::Auto => kas_app::MemoryPolicy::Auto,
     }
 }
 

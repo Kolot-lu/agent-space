@@ -92,6 +92,8 @@ test("getCommandOutput / kill / cancel / move / limits / load", async () => {
     heavy_cap: 1,
     min_ram_available_percent: 15,
     max_cpu_percent: 90,
+    act_ram_percent: 95,
+    memory_policy: "ask" as const,
   };
   const snapshot = {
     load: {
@@ -154,6 +156,8 @@ test("event helpers forward command_saved and system_load", async () => {
           heavy_cap: 2,
           min_ram_available_percent: 15,
           max_cpu_percent: 90,
+          act_ram_percent: 95,
+          memory_policy: "ask",
         },
       },
     }),

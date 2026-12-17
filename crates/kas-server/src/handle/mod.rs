@@ -190,7 +190,7 @@ impl Handler {
             Command::KillCommand { ref id, reason } => self.kill_command(id, reason).await,
             Command::CancelCommand { ref id } => self.cancel_command(id),
             Command::MoveCommandToFront { ref id } => self.move_command_to_front(id),
-            Command::SetCommandLimits { ref limits } => self.set_command_limits(limits),
+            Command::SetCommandLimits { ref limits } => self.set_command_limits(limits).await,
             Command::GetSystemLoad => self.get_system_load(),
             Command::GetPanicPreview => self.get_panic_preview().await,
             Command::Panic => self.panic_all().await,

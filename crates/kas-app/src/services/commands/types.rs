@@ -3,7 +3,7 @@
 use crate::EventBus;
 use crate::ports::{
     AgentRepo, Clock, CommandRunner, IdGen, MessageDeliverer, ProgressParsers, ProjectRepo,
-    SystemMonitor,
+    SettingsRepo, SystemMonitor,
 };
 use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
 use std::path::PathBuf;
@@ -60,4 +60,6 @@ pub struct CommandDeps {
     pub agents: Arc<dyn AgentRepo>,
     /// Project persistence (root path for cwd defaults).
     pub projects: Arc<dyn ProjectRepo>,
+    /// Persists admission / memory-guard limits across restarts.
+    pub settings: Arc<dyn SettingsRepo>,
 }

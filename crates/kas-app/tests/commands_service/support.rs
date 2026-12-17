@@ -2,9 +2,9 @@
 
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSystemMonitor, FixedClock,
-    RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen,
-    memory_deps, sample_model, write_bare_git_dir,
+    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
+    FixedClock, RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace,
+    SequentialIdGen, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, NewProject, ProjectService, RunCommandRequest,
@@ -24,6 +24,7 @@ pub(crate) struct Fixture {
     pub(crate) deliverer: Arc<RecordingDeliverer>,
     pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) clock: Arc<FixedClock>,
+    pub(crate) settings: Arc<FakeSettingsRepo>,
     pub(crate) deps: kas_app::Deps,
     pub(crate) root: tempfile::TempDir,
     pub(crate) project_id: kas_domain::ProjectId,
@@ -75,6 +76,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
     let monitor = Arc::new(FakeSystemMonitor::new());
     monitor.set_load(healthy_load());
     let deliverer = Arc::new(RecordingDeliverer::new());
+    let settings = Arc::new(FakeSettingsRepo::new());
     let cmd_deps = CommandDeps {
         runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
         monitor: Arc::clone(&monitor) as Arc<dyn SystemMonitor>,
@@ -85,6 +87,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         deliverer: Arc::clone(&deliverer) as Arc<dyn kas_app::MessageDeliverer>,
         agents: Arc::clone(&deps.agents),
         projects: Arc::clone(&deps.projects),
+        settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
     };
     let service = CommandService::new(cmd_deps, limits);
     Fixture {
@@ -94,6 +97,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         deliverer,
         bus,
         clock,
+        settings,
         deps,
         root,
         project_id: project.id(),
@@ -101,13 +105,21 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
 }
 
 pub(crate) async fn seed_idle_agent(fx: &Fixture, name: &str) -> Agent {
+    seed_agent(fx, name, "core", AgentKind::Worker).await
+}
+
+pub(crate) async fn seed_coordinator(fx: &Fixture) -> Agent {
+    seed_agent(fx, "coordinator", "coordinator", AgentKind::Coordinator).await
+}
+
+pub(crate) async fn seed_agent(fx: &Fixture, name: &str, role: &str, kind: AgentKind) -> Agent {
     let id = AgentId::from_uuid(fx.deps.ids.next_uuid());
     let mut agent = Agent::new(
         id,
         fx.project_id,
         AgentName::new(name).unwrap(),
-        RoleName::new("core").unwrap(),
-        AgentKind::Worker,
+        RoleName::new(role).unwrap(),
+        kind,
         sample_model(),
         PermissionMode::Manual,
     );

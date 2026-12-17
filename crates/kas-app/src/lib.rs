@@ -33,9 +33,9 @@ pub use ports::{
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
     AgentService, CommandDeps, CommandFilter, CommandLimits, CommandService, CoordinatorService,
-    DeliveryPolicy, EditOrigin, MailboxNotifier, MailboxService, ModelCatalogService,
-    ModelCatalogView, NewProject, PanicPreview, PanicReport, PanicService, PauseAll,
-    ProjectService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
-    RunCommandRequest, SettingsService, StopAllCommands, TaskService, admit, build_agent_graph,
-    resolve_model, result_prompt,
+    DeliveryPolicy, EditOrigin, GuardOutcome, GuardState, MailboxNotifier, MailboxService,
+    MemoryPolicy, ModelCatalogService, ModelCatalogView, NewProject, PanicPreview, PanicReport,
+    PanicService, PauseAll, ProjectService, ProviderAuthPorts, ProviderInstallPorts,
+    ProviderSetupService, RunCommandRequest, SettingsService, StopAllCommands, TaskService, admit,
+    build_agent_graph, guard_decision, resolve_model, result_prompt,
 };
