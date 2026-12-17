@@ -116,6 +116,7 @@ impl CommandService {
                 }
             }
             state.queue.retain(|queued| *queued != id);
+            state.starting.remove(&id);
             state.envs.remove(&id);
             let snapshot =
                 state

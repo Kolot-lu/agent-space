@@ -3,6 +3,7 @@
 mod agents;
 mod commands;
 mod mailbox;
+mod panic;
 mod projects;
 mod provider_setup;
 mod settings;
@@ -14,7 +15,8 @@ use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, ProjectService, ProviderSetupService, SettingsService, TaskService,
+    ModelCatalogService, PanicService, ProjectService, ProviderSetupService, SettingsService,
+    TaskService,
 };
 use kas_domain::{Agent, AgentId};
 use kas_protocol::{Command, CommandOutput, Outcome};
@@ -32,6 +34,7 @@ pub(crate) struct Handler {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
+    panic: Arc<PanicService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -58,6 +61,7 @@ impl Handler {
             agents,
             mailbox,
             commands: host.commands,
+            panic: host.panic,
             coordinator,
             settings,
             setup: host.setup,
@@ -188,6 +192,8 @@ impl Handler {
             Command::MoveCommandToFront { ref id } => self.move_command_to_front(id),
             Command::SetCommandLimits { ref limits } => self.set_command_limits(limits),
             Command::GetSystemLoad => self.get_system_load(),
+            Command::GetPanicPreview => self.get_panic_preview().await,
+            Command::Panic => self.panic_all().await,
         }
     }
 

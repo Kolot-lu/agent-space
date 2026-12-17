@@ -1,4 +1,4 @@
-//! Spawn, restart, send-input, pause/resume/stop and crash recovery.
+//! Spawn, restart, send-input, stop and crash recovery.
 
 use super::AgentService;
 use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
@@ -175,30 +175,6 @@ impl AgentService {
             self.save_agent(agent).await?;
         }
         session.prompt(PromptInput { text }).await
-    }
-
-    /// Cancels the live turn and moves Running/WaitingPermission → Pausing → Paused.
-    ///
-    /// # Errors
-    /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures.
-    pub async fn pause(&self, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
-        let session = self.require_session(id)?;
-        agent.apply(AgentCommand::Pause)?;
-        agent = self.save_agent(agent).await?;
-        session.cancel().await?;
-        agent.apply(AgentCommand::PauseCompleted)?;
-        self.save_agent(agent).await
-    }
-
-    /// Resumes a paused agent to [`AgentStatus::Running`] without prompting.
-    ///
-    /// # Errors
-    /// Returns [`AppError::NotFound`] or [`AppError::Domain`].
-    pub async fn resume(&self, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
-        agent.apply(AgentCommand::Resume)?;
-        self.save_agent(agent).await
     }
 
     /// Closes the live session, stops the agent and removes it from the live map.

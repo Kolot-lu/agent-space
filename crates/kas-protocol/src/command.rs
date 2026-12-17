@@ -435,6 +435,12 @@ pub enum Command {
     /// Samples machine load and queue pressure.
     /// Returns [`CommandOutput::SystemLoad`](crate::CommandOutput::SystemLoad).
     GetSystemLoad,
+    /// Preview of what Panic would stop. UI-only (not in MCP).
+    /// Returns [`CommandOutput::PanicPreview`](crate::CommandOutput::PanicPreview).
+    GetPanicPreview,
+    /// Pauses every pausable agent and stops all agent-owned commands. UI-only (not in MCP).
+    /// Returns [`CommandOutput::PanicReport`](crate::CommandOutput::PanicReport).
+    Panic,
 }
 
 /// Parameters for spawning a new agent.

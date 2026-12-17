@@ -86,18 +86,12 @@ pub struct TestCommands {
 
 /// Builds a [`CommandService`] on fakes for UI harnesses (same ports as kas-app command tests).
 #[must_use]
-pub fn test_command_service(deps: &Deps, agents: &Arc<AgentService>) -> TestCommands {
+pub fn test_command_service(deps: &Deps, mailbox: &Arc<MailboxService>) -> TestCommands {
     let monitor = Arc::new(FakeSystemMonitor::new());
-    monitor.set_load(kas_app::ports::SystemLoad {
-        ram_used_percent: 40,
-        ram_total_bytes: 16 << 30,
-        ram_available_bytes: 10 << 30,
-        swap_used_percent: 0,
-        cpu_percent: 20,
-        sampled_at: time::OffsetDateTime::UNIX_EPOCH,
-    });
+    monitor.set_admitting_load();
     let runner = Arc::new(FakeCommandRunner::new());
-    let deliverer: Arc<dyn MessageDeliverer> = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
+    let deliverer: Arc<dyn MessageDeliverer> =
+        kas_app::MailboxNotifier::new(Arc::clone(mailbox), Arc::clone(&deps.agents));
     let service = CommandService::new(
         fake_command_deps(deps, deliverer, Arc::clone(&runner), Arc::clone(&monitor)),
         CommandLimits::default(),
@@ -205,7 +199,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         service: commands,
         runner: command_runner,
         monitor: _,
-    } = test_command_service(&deps, &agents);
+    } = test_command_service(&deps, &mailbox);
+    let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let secrets = Arc::new(InMemorySecretStore::new());
@@ -241,6 +236,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         settings,
         crate::UiHost {
             commands: Arc::clone(&commands),
+            panic,
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),

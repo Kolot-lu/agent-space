@@ -154,6 +154,7 @@ impl AgentConnector for FakeConnector {
             sink,
             record: Mutex::new(FakeSessionRecord::default()),
             fail_next_prompt: Mutex::new(false),
+            fail_next_cancel: Mutex::new(false),
             fail_next_set_permission_mode: Mutex::new(false),
             delay_next_set_permission_mode: Mutex::new(None),
         });

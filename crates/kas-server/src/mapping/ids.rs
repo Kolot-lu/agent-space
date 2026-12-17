@@ -45,6 +45,18 @@ pub(crate) fn parse_command_id(id: &wire::CommandId) -> Result<domain::CommandId
     parse_uuid_id(id.as_str(), "command")
 }
 
+/// Domain agent id → wire.
+#[must_use]
+pub(crate) fn agent_id_out(id: domain::AgentId) -> wire::AgentId {
+    wire::AgentId::new(id.to_string())
+}
+
+/// Domain project id → wire.
+#[must_use]
+pub(crate) fn project_id_out(id: domain::ProjectId) -> wire::ProjectId {
+    wire::ProjectId::new(id.to_string())
+}
+
 fn parse_uuid_id<T: std::str::FromStr>(raw: &str, label: &str) -> Result<T, ApiError> {
     raw.parse().map_err(|_| ApiError {
         code: ErrorCode::BadRequest,

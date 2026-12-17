@@ -204,6 +204,45 @@ async fn output_then_kill(ws: &mut kas_server::testing::WsStream, id: CommandId)
 }
 
 #[tokio::test]
+async fn panic_preview_and_panic_ws_round_trip() {
+    let (mut ws, _harness) = connect_welcomed("secret").await;
+    send_request(&mut ws, RequestId(20), Command::GetPanicPreview).await;
+    match expect_success(&mut ws, RequestId(20)).await {
+        Outcome::Success {
+            output:
+                CommandOutput::PanicPreview {
+                    running_commands: 0,
+                    queued_commands: 0,
+                    agents,
+                    projects,
+                },
+        } => {
+            assert_eq!(agents, []);
+            assert_eq!(projects, []);
+        }
+        other => panic!("expected empty PanicPreview, got {other:?}"),
+    }
+    send_request(&mut ws, RequestId(21), Command::Panic).await;
+    match expect_success(&mut ws, RequestId(21)).await {
+        Outcome::Success {
+            output:
+                CommandOutput::PanicReport {
+                    killed_commands: 0,
+                    cancelled_commands: 0,
+                    paused_agents,
+                    projects,
+                    failures,
+                },
+        } => {
+            assert_eq!(paused_agents, []);
+            assert_eq!(projects, []);
+            assert_eq!(failures, [] as [String; 0]);
+        }
+        other => panic!("expected empty PanicReport, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn command_queue_ws_round_trip() {
     let (mut ws, harness) = connect_welcomed("secret").await;
     let git = make_git_dir();

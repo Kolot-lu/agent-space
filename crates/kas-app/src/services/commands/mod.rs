@@ -8,10 +8,12 @@ mod queue;
 mod run_task;
 mod service;
 mod state;
+mod stop;
 mod types;
 
 pub use crate::ports::CommandLimits;
 pub use admission::admit;
 pub use notify::result_prompt;
 pub use service::CommandService;
+pub use stop::StopAllCommands;
 pub use types::{CommandDeps, CommandFilter, RunCommandRequest};

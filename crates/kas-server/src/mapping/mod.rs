@@ -22,7 +22,8 @@ pub(crate) use doctor::doctor_report;
 pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
 pub(crate) use ids::{
-    parse_agent_id, parse_command_id, parse_permission_request_id, parse_project_id, parse_repo_id,
+    agent_id_out, parse_agent_id, parse_command_id, parse_permission_request_id, parse_project_id,
+    parse_repo_id, project_id_out,
 };
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;

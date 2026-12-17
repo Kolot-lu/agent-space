@@ -4,20 +4,24 @@ mod agent;
 mod commands;
 mod coordinator;
 mod mailbox;
+mod mailbox_notifier;
 mod model_catalog;
+mod panic;
 mod project;
 mod provider_setup;
 mod settings;
 mod task;
 
-pub use agent::{AgentService, build_agent_graph};
+pub use agent::{AgentService, PauseAll, build_agent_graph};
 pub use commands::{
-    CommandDeps, CommandFilter, CommandLimits, CommandService, RunCommandRequest, admit,
-    result_prompt,
+    CommandDeps, CommandFilter, CommandLimits, CommandService, RunCommandRequest, StopAllCommands,
+    admit, result_prompt,
 };
 pub use coordinator::CoordinatorService;
 pub use mailbox::{DeliveryPolicy, MailboxService};
+pub use mailbox_notifier::MailboxNotifier;
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
+pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
 pub use settings::{SettingsService, resolve_model};

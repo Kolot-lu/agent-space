@@ -40,6 +40,24 @@ impl FakeSystemMonitor {
     pub fn set_load(&self, load: SystemLoad) {
         *lock(&self.load) = load;
     }
+
+    /// Load sample that admits heavy work under default [`crate::CommandLimits`].
+    #[must_use]
+    pub fn admitting_load() -> SystemLoad {
+        SystemLoad {
+            ram_used_percent: 40,
+            ram_total_bytes: 16 << 30,
+            ram_available_bytes: 10 << 30,
+            swap_used_percent: 0,
+            cpu_percent: 20,
+            sampled_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+
+    /// Sets [`Self::admitting_load`] as the current sample.
+    pub fn set_admitting_load(&self) {
+        self.set_load(Self::admitting_load());
+    }
 }
 
 impl Default for FakeSystemMonitor {
@@ -77,6 +95,20 @@ impl Default for FakeProcessScript {
             delay: None,
             rss_bytes: None,
             pid: Some(1),
+        }
+    }
+}
+
+impl FakeProcessScript {
+    /// Long-lived process used to keep a run in [`kas_domain::CommandStatus::Running`].
+    #[must_use]
+    pub fn hanging(pid: u32) -> Self {
+        Self {
+            lines: Vec::new(),
+            exit_code: 0,
+            delay: Some(Duration::from_secs(60)),
+            rss_bytes: Some(1024),
+            pid: Some(pid),
         }
     }
 }

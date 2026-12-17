@@ -10,8 +10,8 @@ use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use commands::build_command_service;
 use kas_app::{
     AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
-    ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService, build_agent_graph,
+    PanicService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore,
+    SettingsRepo, SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -148,7 +148,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         roots.clone(),
     );
     let (agents, mailbox) = build_agent_graph(deps.clone());
-    let commands = build_command_service(&deps, &agents)?;
+    let commands = build_command_service(&deps, &mailbox)?;
+    let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let recovered = agents
         .recover_after_crash()
         .await
@@ -176,6 +177,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         agents: Arc::clone(&agents),
         mailbox: Arc::clone(&mailbox),
         commands: Arc::clone(&commands),
+        panic,
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -194,6 +196,7 @@ struct AppServices {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
+    panic: Arc<PanicService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
@@ -227,6 +230,7 @@ impl AppServices {
             Arc::clone(&self.settings),
             UiHost {
                 commands: Arc::clone(&self.commands),
+                panic: Arc::clone(&self.panic),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 doctor,

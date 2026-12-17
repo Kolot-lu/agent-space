@@ -27,6 +27,7 @@ pub struct FakeSession {
     pub(super) sink: Arc<dyn EventSink>,
     pub(super) record: Mutex<FakeSessionRecord>,
     pub(super) fail_next_prompt: Mutex<bool>,
+    pub(super) fail_next_cancel: Mutex<bool>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
 }
@@ -43,6 +44,11 @@ impl FakeSession {
     /// fallbacks (for example [`crate::CoordinatorService::send`]).
     pub fn fail_next_prompt(&self) {
         *lock(&self.fail_next_prompt) = true;
+    }
+
+    /// Makes the next [`AgentSession::cancel`] call fail once (for `pause_all` failure paths).
+    pub fn fail_next_cancel(&self) {
+        *lock(&self.fail_next_cancel) = true;
     }
 
     /// Makes the next [`AgentSession::set_permission_mode`] call fail with a provider error.
@@ -101,6 +107,15 @@ impl AgentSession for FakeSession {
     }
 
     async fn cancel(&self) -> AppResult<()> {
+        {
+            let mut fail = lock(&self.fail_next_cancel);
+            if *fail {
+                *fail = false;
+                return Err(AppError::Provider(
+                    "fake session rejected cancel".to_owned(),
+                ));
+            }
+        }
         let mut record = lock(&self.record);
         record.cancels = record.cancels.saturating_add(1);
         Ok(())

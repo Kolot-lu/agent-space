@@ -340,4 +340,4 @@ id: CommandId, } | { "type": "set_command_limits",
 /**
  * New admission limits.
  */
-limits: CommandLimits, } | { "type": "get_system_load" };
+limits: CommandLimits, } | { "type": "get_system_load" } | { "type": "get_panic_preview" } | { "type": "panic" };

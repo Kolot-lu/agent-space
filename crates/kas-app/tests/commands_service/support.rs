@@ -30,14 +30,7 @@ pub(crate) struct Fixture {
 }
 
 pub(crate) fn healthy_load() -> SystemLoad {
-    SystemLoad {
-        ram_used_percent: 40,
-        ram_total_bytes: 16 << 30,
-        ram_available_bytes: 10 << 30,
-        swap_used_percent: 0,
-        cpu_percent: 20,
-        sampled_at: OffsetDateTime::UNIX_EPOCH,
-    }
+    FakeSystemMonitor::admitting_load()
 }
 
 pub(crate) fn low_ram_load() -> SystemLoad {
@@ -128,13 +121,7 @@ pub(crate) async fn seed_idle_agent(fx: &Fixture, name: &str) -> Agent {
 }
 
 pub(crate) fn long_script(pid: u32) -> FakeProcessScript {
-    FakeProcessScript {
-        lines: Vec::new(),
-        exit_code: 0,
-        delay: Some(Duration::from_secs(60)),
-        rss_bytes: Some(1024),
-        pid: Some(pid),
-    }
+    FakeProcessScript::hanging(pid)
 }
 
 pub(crate) fn quick_script(lines: Vec<&str>, code: i32) -> FakeProcessScript {

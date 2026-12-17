@@ -2,6 +2,7 @@
 
 mod delivery;
 mod lifecycle;
+mod pause;
 mod permissions;
 mod user_message;
 
@@ -10,6 +11,15 @@ use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{Agent, AgentId, ProjectId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+/// What [`AgentService::pause_all`] did.
+#[derive(Debug, Clone)]
+pub struct PauseAll {
+    /// Agents successfully moved to [`kas_domain::AgentStatus::Paused`].
+    pub paused: Vec<Agent>,
+    /// Per-agent failures (`name: pause failed: …`).
+    pub failures: Vec<(AgentId, String)>,
+}
 
 /// Spawns and drives agents: live sessions, status transitions and permission policy.
 pub struct AgentService {
@@ -59,6 +69,13 @@ impl AgentService {
             entity: "agent_session",
             id: id.to_string(),
         })
+    }
+
+    /// Ids currently present in the live session map.
+    fn live_session_ids(&self) -> Vec<AgentId> {
+        self.sessions
+            .lock()
+            .map_or_default(|map| map.keys().copied().collect())
     }
 
     async fn load_project(&self, id: ProjectId) -> AppResult<kas_domain::Project> {

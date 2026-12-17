@@ -94,6 +94,9 @@ fn classify(command: &Command) -> Parity {
         Command::MoveCommandToFront { .. } => Parity::Tool("move_command_to_front"),
         Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
         Command::GetSystemLoad => Parity::Tool("get_system_load"),
+        Command::GetPanicPreview | Command::Panic => {
+            Parity::UiOnly("destructive device-wide stop; UI-only")
+        }
     }
 }
 
@@ -155,6 +158,8 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::MoveCommandToFront { .. } => "MoveCommandToFront",
         Command::SetCommandLimits { .. } => "SetCommandLimits",
         Command::GetSystemLoad => "GetSystemLoad",
+        Command::GetPanicPreview => "GetPanicPreview",
+        Command::Panic => "Panic",
     }
 }
 
@@ -369,6 +374,8 @@ fn sample_commands() -> Vec<Command> {
             },
         },
         Command::GetSystemLoad,
+        Command::GetPanicPreview,
+        Command::Panic,
     ]
 }
 

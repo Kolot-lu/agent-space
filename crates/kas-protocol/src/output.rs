@@ -130,4 +130,28 @@ pub enum CommandOutput {
         /// Load, heavy count, limits and queue length.
         snapshot: SystemLoadSnapshot,
     },
+    /// Confirm-dialog snapshot before a panic.
+    PanicPreview {
+        /// Running (incl. starting) agent-owned commands.
+        running_commands: u32,
+        /// Queued agent-owned commands.
+        queued_commands: u32,
+        /// Agents that would be paused.
+        agents: Vec<crate::AgentId>,
+        /// Distinct projects touched, sorted.
+        projects: Vec<crate::ProjectId>,
+    },
+    /// Result of a panic.
+    PanicReport {
+        /// Running commands killed.
+        killed_commands: u32,
+        /// Queued commands cancelled.
+        cancelled_commands: u32,
+        /// Agents successfully paused.
+        paused_agents: Vec<crate::AgentId>,
+        /// Distinct projects touched, sorted.
+        projects: Vec<crate::ProjectId>,
+        /// Short human failure texts.
+        failures: Vec<String>,
+    },
 }

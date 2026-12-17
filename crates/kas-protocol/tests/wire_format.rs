@@ -343,6 +343,66 @@ fn command_run_output_and_event_shapes() {
 }
 
 #[test]
+fn panic_command_and_output_shapes() {
+    let agent = "00000000-0000-0000-0000-0000000000aa";
+    let project = "00000000-0000-0000-0000-0000000000bb";
+    for (id, command, tag) in [
+        (7u32, Command::GetPanicPreview, "get_panic_preview"),
+        (8, Command::Panic, "panic"),
+    ] {
+        assert_wire(
+            &ClientMessage::Request {
+                id: RequestId(id),
+                command,
+            },
+            json!({"type": "request", "id": id, "command": {"type": tag}}),
+        );
+    }
+    assert_wire(
+        &ServerMessage::Response {
+            id: RequestId(9),
+            outcome: Outcome::Success {
+                output: CommandOutput::PanicPreview {
+                    running_commands: 2,
+                    queued_commands: 1,
+                    agents: vec![AgentId::new(agent)],
+                    projects: vec![ProjectId::new(project)],
+                },
+            },
+        },
+        json!({
+            "type": "response", "id": 9,
+            "outcome": {"status": "success", "output": {
+                "type": "panic_preview", "running_commands": 2, "queued_commands": 1,
+                "agents": [agent], "projects": [project]
+            }}
+        }),
+    );
+    assert_wire(
+        &ServerMessage::Response {
+            id: RequestId(10),
+            outcome: Outcome::Success {
+                output: CommandOutput::PanicReport {
+                    killed_commands: 2,
+                    cancelled_commands: 1,
+                    paused_agents: vec![AgentId::new(agent)],
+                    projects: vec![ProjectId::new(project)],
+                    failures: vec!["worker: pause failed: boom".into()],
+                },
+            },
+        },
+        json!({
+            "type": "response", "id": 10,
+            "outcome": {"status": "success", "output": {
+                "type": "panic_report", "killed_commands": 2, "cancelled_commands": 1,
+                "paused_agents": [agent], "projects": [project],
+                "failures": ["worker: pause failed: boom"]
+            }}
+        }),
+    );
+}
+
+#[test]
 fn system_load_snapshot_output_shape() {
     let msg = ServerMessage::Response {
         id: RequestId(6),

@@ -129,6 +129,32 @@ async fn pause_and_resume() {
 }
 
 #[tokio::test]
+async fn pause_from_waiting_limit() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    let mut limited = service.get(agent.id()).await.unwrap();
+    limited
+        .apply(AgentCommand::LimitHit {
+            provider: limited.model().provider.clone(),
+            resets_at: None,
+        })
+        .unwrap();
+    fx.deps.agents.save(&limited).await.unwrap();
+    assert!(matches!(
+        service.get(agent.id()).await.unwrap().status(),
+        AgentStatus::WaitingLimit { .. }
+    ));
+    let paused = service.pause(agent.id()).await.unwrap();
+    assert_eq!(paused.status(), &AgentStatus::Paused);
+    assert_eq!(
+        fx.connector.session(agent.id()).unwrap().record().cancels,
+        1
+    );
+}
+
+#[tokio::test]
 async fn stop_keeps_session_id() {
     let fx = fixture();
     let (_git, project) = create_project(&fx).await.unwrap();
