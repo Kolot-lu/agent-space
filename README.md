@@ -76,7 +76,9 @@ cargo xtask run
 
 Builds `kas` and `fake-acp-agent`, then starts the desktop app (`--release` for
 a release build). App data: macOS `~/Library/Application Support/lu.kolot.kas`,
-Linux `~/.local/share/kas`, Windows `%APPDATA%\kolot\kas\data`.
+Linux `~/.local/share/kas`, Windows `%APPDATA%\kolot\kas\data`. When the UI is
+frozen, `kas panic --yes` stops all agent commands and pauses agents via the
+running daemon (same as the Panic button).
 
 ## Contributing
 

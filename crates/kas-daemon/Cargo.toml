@@ -22,6 +22,7 @@ anyhow = { workspace = true }
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 kas-mcp = { path = "../kas-mcp", version = "0.0.0" }
+kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
 kas-providers = { path = "../kas-providers", version = "0.0.0" }
 kas-runtime = { path = "../kas-runtime", version = "0.0.0" }
 kas-server = { path = "../kas-server", version = "0.0.0" }
@@ -29,7 +30,9 @@ kas-store = { path = "../kas-store", version = "0.0.0" }
 axum = { workspace = true }
 clap = { workspace = true }
 directories = { workspace = true }
+futures-util = { workspace = true, features = ["sink"] }
 rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+serde_json = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = [
     "macros",
@@ -39,6 +42,7 @@ tokio = { workspace = true, features = [
     "sync",
     "time",
 ] }
+tokio-tungstenite = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 uuid = { workspace = true }

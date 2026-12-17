@@ -5,6 +5,7 @@
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod cli;
 mod compose;
 mod config;
 mod doctor;
@@ -17,6 +18,7 @@ mod model_catalog_jobs;
 mod system;
 mod tracing_init;
 
+pub use cli::{PanicCliArgs, run_panic_cli, run_panic_cli_io};
 pub use compose::{ComposeOptions, Composed, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
 pub use doctor::{format_report, run_doctor, run_doctor_cli};

@@ -4,8 +4,8 @@
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use kas_daemon::{
-    ComposeOptions, Config, compose, default_bind_addr, default_data_dir, init_tracing,
-    migrate_legacy_data_dir, run_doctor_cli, version_string,
+    ComposeOptions, Config, PanicCliArgs, compose, default_bind_addr, default_data_dir,
+    init_tracing, migrate_legacy_data_dir, run_doctor_cli, run_panic_cli, version_string,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -31,6 +31,8 @@ enum Commands {
     Serve(ServeArgs),
     /// Print provider and git health checks.
     Doctor,
+    /// Stop all agent commands and pause every pausable agent (UI Panic).
+    Panic(PanicArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -47,6 +49,22 @@ struct ServeArgs {
     /// Default provider id for global model defaults (`claude` when unset).
     #[arg(long, default_value = "claude")]
     provider: String,
+}
+
+#[derive(Debug, clap::Args)]
+struct PanicArgs {
+    /// Address of the running daemon UI WebSocket (`GET /ui`).
+    #[arg(long, default_value_t = default_bind_addr())]
+    bind: SocketAddr,
+    /// UI bearer token (or env `KAS_UI_TOKEN`, or `{data-dir}/ui.token`).
+    #[arg(long, env = "KAS_UI_TOKEN")]
+    token: Option<String>,
+    /// Data directory that may contain `ui.token`.
+    #[arg(long)]
+    data_dir: Option<PathBuf>,
+    /// Skip the confirmation prompt.
+    #[arg(long)]
+    yes: bool,
 }
 
 #[tokio::main]
@@ -76,6 +94,15 @@ async fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Commands::Panic(args) => {
+            run_panic_cli(PanicCliArgs {
+                bind: args.bind,
+                token: args.token,
+                data_dir: args.data_dir,
+                yes: args.yes,
+            })
+            .await
+        }
     }
 }
 
