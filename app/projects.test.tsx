@@ -12,7 +12,7 @@ test("projects table shows name and description", async () => {
   expect(texts).toContain("Orders, payments and inventory API for the web shop.");
   expect(texts).toContain("landing");
   expect(texts).toContain("agent-space");
-  expect(texts).toContain("/Users/demo/shop-api");
+  expect(texts).toContain("~/code/shop-api");
   expect(texts.some((t) => t.includes("3 project"))).toBe(true);
   expect(texts).toContain("Open");
   expect(texts).toContain("Worktrees");

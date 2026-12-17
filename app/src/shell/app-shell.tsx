@@ -1,5 +1,10 @@
-import { View } from "nsh";
+import { View, cleanup, keymap, signal } from "nsh";
 import { providersAllowContinue } from "../features/providers";
+import {
+  PanicDialog,
+  PanicResultBanner,
+  createPanicController,
+} from "../features/panic";
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
@@ -10,30 +15,79 @@ import {
 import { TopBar } from "./top-bar";
 
 /**
- * Top bar + routed screens. Project view has no top bar (sidebar carries the brand).
+ * Top bar on every screen + routed content + Panic dialog (daemon preview/confirm).
  */
 export function AppShell(props: { readonly session: AppSession }) {
   const session = props.session;
+  const projectSwitcherOpen = signal(false);
+  const panic = createPanicController({
+    getClient: () => session.clientRef(),
+    getProjects: () => session.projects() ?? [],
+  });
+
+  const unbindPanic = keymap.bind(
+    { "mod+shift+escape": () => void panic.openDialog() },
+    { when: "always" },
+  );
+  cleanup(unbindPanic);
+
+  function load(): { ram: number; cpu: number } | null {
+    const system = session.commands.load();
+    if (system == null) {
+      return null;
+    }
+    return {
+      ram: system.ram_used_percent,
+      cpu: system.cpu_percent,
+    };
+  }
+
   return (
     <View class="flex-1 bg-background">
-      <If when={session.screen() !== "workspace"}>
-        <TopBar
-          screen={session.screen()}
-          status={session.status()}
-          detail={session.detail()}
-          showBrand
-          devMode={isDevMode()}
-          showProjects={providersAllowContinue(session.providerSetup.statuses())}
-          onProviders={() => session.screen.set("doctor")}
-          onSettings={() => session.screen.set("settings")}
-          onCommands={() => session.screen.set("commands")}
-          onGallery={() => session.screen.set("gallery")}
-          onProjects={session.goToProjects}
+      <TopBar
+        screen={session.screen()}
+        status={session.status()}
+        detail={session.detail()}
+        showBrand
+        devMode={isDevMode()}
+        showProjects={providersAllowContinue(session.providerSetup.statuses())}
+        project={session.currentProject()}
+        projects={session.projects() ?? []}
+        iconCache={session.iconCache() ?? undefined}
+        ramPercent={load()?.ram ?? null}
+        cpuPercent={load()?.cpu ?? null}
+        pendingPermissionCount={session.pendingPermissionCount()}
+        showQuickSwitcher={session.screen() === "workspace"}
+        projectSwitcherOpen={projectSwitcherOpen()}
+        onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}
+        onProviders={() => session.screen.set("doctor")}
+        onSettings={() => session.screen.set("settings")}
+        onCommands={() => session.screen.set("commands")}
+        onGallery={() => session.screen.set("gallery")}
+        onProjects={session.goToProjects}
+        onNewProject={session.goToProjects}
+        onSelectProject={session.openProject}
+        onQuickSwitcher={() => session.quickSwitcherOpen.set(true)}
+        onPermissions={() => session.openFirstPendingPermission()}
+        onPanic={() => void panic.openDialog()}
+      />
+      <OutdatedDaemonBanner controller={session.outdatedDaemon} />
+      <If when={panic.result() != null}>
+        <PanicResultBanner
+          result={panic.result()!}
+          onDismiss={panic.dismissResult}
         />
       </If>
-      <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <AppRoutes session={session} />
       <OutdatedDaemonConfirmSheet controller={session.outdatedDaemon} />
+      <PanicDialog
+        open={panic.open()}
+        preview={panic.preview()}
+        busy={panic.busy()}
+        error={panic.error()}
+        onClose={panic.close}
+        onConfirm={() => void panic.confirm()}
+      />
     </View>
   );
 }

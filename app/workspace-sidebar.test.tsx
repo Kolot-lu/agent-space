@@ -4,7 +4,7 @@ import { openHarness, screenTexts } from "./harness";
 test("sidebar pins coordinator first and shows status labels", async () => {
   const app = await openHarness("./tests/test-workspace-static.tsx");
   const texts = screenTexts(app);
-  expect(texts).toContain("shop-api");
+  expect(texts).toContain("Kolot Agent Space");
   expect(texts.some((t) => /agents/i.test(t))).toBe(true);
   expect(texts).toContain("Feed");
   expect(texts).toContain("coordinator");
@@ -30,7 +30,7 @@ test("sidebar header shows the mark and product name", async () => {
   expect(app.accessibility("id:workspace-brand")?.label).toBe("Kolot Agent Space");
 });
 
-test("project view has no top bar; sidebar footer has Projects, Commands, Settings, Providers", async () => {
+test("sidebar chrome keeps brand + footer; top-bar controls stay out of the sidebar", async () => {
   const app = await openHarness("./tests/test-workspace-chrome.tsx");
   expect(app.shows("id:app-title")).toBe(false);
   expect(app.shows("id:app-mark")).toBe(false);

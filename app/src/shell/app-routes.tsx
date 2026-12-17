@@ -78,6 +78,14 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                         session.providerSetup.statusOf(provider),
                       )
                     }
+                    switcherOpen={session.quickSwitcherOpen()}
+                    onSwitcherOpenChange={(open) =>
+                      session.quickSwitcherOpen.set(open)
+                    }
+                    onPendingCountChange={session.setPendingPermissionCount}
+                    onBindOpenFirstPending={
+                      session.bindOpenFirstPendingPermission
+                    }
                   />
                 )}
               </If>

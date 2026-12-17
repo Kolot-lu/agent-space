@@ -1,10 +1,9 @@
 import { Text, View } from "nsh";
-import { Button as NshButton, Collapsible, Tooltip } from "nsh/base";
+import { Button as NshButton, Collapsible } from "nsh/base";
 import type { ProjectIconCache } from "../../api";
 import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
 import type { CommandsStore } from "../commands";
 import { Button, Icon, IconButton } from "../../ui";
-import { ResolvedProjectIcon } from "../projects";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { AgentsGroupBody } from "./agents-sidebar-group";
 import { sortAgents } from "./sort-agents";
@@ -31,6 +30,7 @@ export type AgentsSidebarProps = {
   readonly loading?: boolean;
   /** Session-owned commands store for per-agent waiting lines. */
   readonly commandsStore?: CommandsStore;
+  /** Unused in the sidebar chrome; project exit is via the top-bar switcher. */
   readonly onBack?: () => void;
   readonly onSelectFeed?: () => void;
   readonly onSelectTasks?: () => void;
@@ -70,45 +70,6 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
       class="w-[232px] flex-none self-stretch flex flex-col bg-sidebar border-r border-sidebar-border"
     >
       <SidebarBrand />
-      <View class="flex-row items-center gap-2 px-2.5 py-2 border-b border-sidebar-border flex-none">
-        <Button
-          label="Back"
-          size="sm"
-          variant="ghost"
-          testID="workspace-back"
-          onPress={props.onBack}
-        />
-        <View
-          class="flex-1 min-w-0 flex-row items-center gap-2"
-          testID="workspace-project-row"
-          tooltip={
-            props.project.description != null && props.project.description !== "" ? (
-              <Tooltip
-                placement="bottom"
-                class="rounded-(--radius-sm) bg-popover px-2 py-1 border border-border shadow-sm max-w-[280px]"
-              >
-                <Text class="text-[12px] text-popover-foreground">
-                  {props.project.description}
-                </Text>
-              </Tooltip>
-            ) : undefined
-          }
-        >
-          <ResolvedProjectIcon
-            project={props.project}
-            size={16}
-            iconCache={props.iconCache}
-            testID="workspace-project-icon"
-          />
-          <Text
-            testID="workspace-project-name"
-            class="flex-1 min-w-0 text-[13px] leading-[18px] font-semibold text-sidebar-foreground truncate"
-          >
-            {props.project.name}
-          </Text>
-        </View>
-      </View>
-
       <View class="px-1.5 pt-2 gap-0.5 flex-none">
         <Button
           icon="feed"

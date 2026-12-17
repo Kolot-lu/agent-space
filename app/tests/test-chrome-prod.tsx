@@ -17,6 +17,7 @@ function ChromeProd() {
         onSettings={() => {}}
         onGallery={() => {}}
         onProjects={() => {}}
+        onPanic={() => {}}
       />
     </View>
   );

@@ -1,8 +1,12 @@
+import { join } from "path";
+import os from "os";
 import type { IsolationMode, Project, ProjectIcon, ProjectRepo } from "../../generated";
 
 /** Tiny orange PNG used as a fixture image icon (1×1). */
 export const SAMPLE_ICON_PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const SAMPLE_CODE_ROOT = join(os.homedir(), "code");
 
 type SampleProjectInput = {
   readonly id: string;
@@ -51,7 +55,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     id: "11111111-1111-4111-8111-111111111111",
     name: "shop-api",
     created_at: 1_700_000_000_000,
-    root: "/Users/demo/shop-api",
+    root: join(SAMPLE_CODE_ROOT, "shop-api"),
     description: "Orders, payments and inventory API for the web shop.",
     icon: { kind: "emoji", emoji: "🛒", color: "green" },
     repoIds: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
@@ -60,7 +64,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     id: "22222222-2222-4222-8222-222222222222",
     name: "landing",
     created_at: 1_700_100_000_000,
-    root: "/Users/demo/landing",
+    root: join(SAMPLE_CODE_ROOT, "landing"),
     description:
       "Marketing site with pricing and signup pages, plus a very long description that should ellipsize in the table and wrap to two lines in the grid card view.",
     icon: { kind: "image", url: "kas-data://projects/landing/icon.png" },
@@ -70,7 +74,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
     id: "33333333-3333-4333-8333-333333333333",
     name: "agent-space",
     created_at: 1_700_200_000_000,
-    root: "/Users/demo/agent-space",
+    root: join(SAMPLE_CODE_ROOT, "agent-space"),
     description: "Desktop app that runs teams of AI coding agents.",
     icon: { kind: "monogram" },
     isolation: "in_place",
@@ -80,7 +84,7 @@ export const SAMPLE_PROJECTS: readonly Project[] = [
       "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
     ],
     extraRoots: {
-      "dddddddd-dddd-4ddd-8ddd-dddddddddddd": "/Users/demo/agent-space-docs",
+      "dddddddd-dddd-4ddd-8ddd-dddddddddddd": join(SAMPLE_CODE_ROOT, "agent-space-docs"),
     },
   }),
 ];

@@ -50,6 +50,11 @@ export function createAppSession() {
     reconnect: () => connectSession(),
     getClient: () => clientRef(),
   });
+  /** Workspace reports pending permission count for the top bar. */
+  const pendingPermissionCount = signal(0);
+  /** Top bar ⌘K opens the workspace quick switcher. */
+  const quickSwitcherOpen = signal(false);
+  let openFirstPending: (() => void) | null = null;
 
   function requireOpenClient(): DaemonClient | null {
     const client = clientRef();
@@ -82,6 +87,9 @@ export function createAppSession() {
   function goToProjects(): void {
     createFollowUpError.set(null);
     screen.set("projects");
+    pendingPermissionCount.set(0);
+    quickSwitcherOpen.set(false);
+    openFirstPending = null;
     refreshProjects();
   }
 
@@ -89,6 +97,20 @@ export function createAppSession() {
     createFollowUpError.set(null);
     currentProjectId.set(project.id);
     screen.set("workspace");
+    pendingPermissionCount.set(0);
+    quickSwitcherOpen.set(false);
+  }
+
+  function setPendingPermissionCount(count: number): void {
+    pendingPermissionCount.set(Math.max(0, count));
+  }
+
+  function bindOpenFirstPendingPermission(handler: (() => void) | null): void {
+    openFirstPending = handler;
+  }
+
+  function openFirstPendingPermission(): void {
+    openFirstPending?.();
   }
 
   function currentProject(): Project | null {
@@ -169,6 +191,11 @@ export function createAppSession() {
     clientRef,
     iconCache,
     outdatedDaemon,
+    pendingPermissionCount,
+    quickSwitcherOpen,
+    setPendingPermissionCount,
+    bindOpenFirstPendingPermission,
+    openFirstPendingPermission,
     recheckDoctor,
     refreshProjects,
     goToProjects,

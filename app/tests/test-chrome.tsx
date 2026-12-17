@@ -17,6 +17,7 @@ function Chrome() {
         onSettings={() => {}}
         onGallery={() => {}}
         onProjects={() => {}}
+        onPanic={() => {}}
       />
     </View>
   );

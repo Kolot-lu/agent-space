@@ -53,7 +53,7 @@ test("screenshots of Projects table, grid and sidebar", async () => {
       height: 720,
       colorScheme: scheme,
     });
-    await sidebar.waitFor("id:workspace-project-icon");
+    await sidebar.waitFor("id:workspace-brand");
     await takeOrSkip(() =>
       sidebar.screenshot(`${SCREENSHOT_DIR}/projects-sidebar-${scheme}.png`),
     );

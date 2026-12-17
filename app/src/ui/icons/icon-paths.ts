@@ -28,7 +28,9 @@ export type IconOp = IconPath | IconCircle | IconRect;
 
 export const ICON_NAMES = [
   "activity",
+  "branch",
   "bug",
+  "check",
   "check-circle",
   "chev-down",
   "chev-right",
@@ -38,6 +40,7 @@ export const ICON_NAMES = [
   "external",
   "eye",
   "feed",
+  "grid",
   "hourglass",
   "kanban",
   "key",
@@ -47,7 +50,9 @@ export const ICON_NAMES = [
   "moon",
   "pause",
   "plus",
+  "power",
   "ram",
+  "search",
   "shield",
   "sliders",
   "square",
@@ -77,6 +82,12 @@ const rect = (
 
 export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   activity: [path("M22 12h-4l-3 9L9 3l-3 9H2")],
+  branch: [
+    path("M6 3v12"),
+    circle(18, 6, 3),
+    circle(6, 18, 3),
+    path("M18 9a9 9 0 0 1-9 9"),
+  ],
   bug: [
     path("m8 2 1.88 1.88"),
     path("M14.12 3.88 16 2"),
@@ -90,6 +101,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M22 13h-4"),
     path("M17.2 17c2.1.1 3.8 1.9 3.8 4"),
   ],
+  check: [path("M20 6 9 17l-5-5")],
   "check-circle": [circle(12, 12, 10), path("m8.5 12 2.5 2.5 4.5-5")],
   "chev-down": [path("m6 9 6 6 6-6")],
   "chev-right": [path("m9 18 6-6-6-6")],
@@ -107,6 +119,12 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   ],
   eye: [path("M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"), circle(12, 12, 3)],
   feed: [path("M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"), circle(5, 19, 1)],
+  grid: [
+    rect(3, 3, 7, 7),
+    rect(14, 3, 7, 7),
+    rect(14, 14, 7, 7),
+    rect(3, 14, 7, 7),
+  ],
   hourglass: [
     path(
       "M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2",
@@ -124,6 +142,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   moon: [path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")],
   pause: [rect(6, 4, 4, 16, 1), rect(14, 4, 4, 16, 1)],
   plus: [path("M12 5v14M5 12h14")],
+  power: [path("M12 2v10"), path("M18.4 6.6a9 9 0 1 1-12.77.04")],
   ram: [
     path(
       "M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 5 6.5V10",
@@ -131,6 +150,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M19 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 16 6.5V10"),
     rect(3, 10, 18, 6, 2),
   ],
+  search: [circle(11, 11, 8), path("m21 21-4.3-4.3")],
   shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
   sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
   square: [rect(5, 5, 14, 14, 2)],

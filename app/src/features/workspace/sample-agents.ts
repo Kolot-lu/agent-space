@@ -1,6 +1,9 @@
+import { join } from "path";
+import os from "os";
 import type { Agent, Project } from "../../generated";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
+const SAMPLE_ROOT = join(os.homedir(), "code", "shop-api");
 
 const EMPTY_USAGE = {
   input: 0,
@@ -63,7 +66,7 @@ export const SAMPLE_WORKSPACE_PROJECT: Project = {
   id: PROJECT,
   name: "shop-api",
   created_at: 1_700_000_000_000,
-  root: "/Users/demo/shop-api",
+  root: SAMPLE_ROOT,
   description: "Orders, payments and inventory API for the web shop.",
   icon: { kind: "emoji", emoji: "🛒", color: "green" },
   isolation: "worktrees",
@@ -72,7 +75,7 @@ export const SAMPLE_WORKSPACE_PROJECT: Project = {
     {
       id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
       name: "main",
-      path: "/Users/demo/shop-api",
+      path: SAMPLE_ROOT,
       default_branch: "main",
     },
   ],

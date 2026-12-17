@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import type { Project } from "../../generated";
-import { Badge } from "../../ui";
+import { Badge, displayHomePath } from "../../ui";
 
 export type ProjectNameBadgeProps = {
   readonly project: Project;
@@ -26,12 +26,12 @@ export function ProjectNameBadge(props: ProjectNameBadgeProps) {
 }
 
 /**
- * Mono truncated project root path.
+ * Mono truncated project root path (`~/…` when under the home directory).
  */
 export function ProjectPathText(props: { readonly root: string }) {
   return (
     <Text class="text-[12px] leading-[16px] font-mono text-fg-3 truncate">
-      {props.root}
+      {displayHomePath(props.root)}
     </Text>
   );
 }

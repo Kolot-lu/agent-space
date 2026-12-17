@@ -44,6 +44,13 @@ export type WorkspaceScreenProps = {
   readonly onCommands?: () => void;
   /** From the provider setup store for Models / New agent chips. */
   readonly isReady?: (provider: string) => boolean;
+  /** Controlled quick switcher open state (top bar ⌘K). */
+  readonly switcherOpen?: boolean;
+  readonly onSwitcherOpenChange?: (open: boolean) => void;
+  /** Reports pending permission count to the shell top bar. */
+  readonly onPendingCountChange?: (count: number) => void;
+  /** Registers "open first agent with a pending request" for the top bar. */
+  readonly onBindOpenFirstPending?: (handler: (() => void) | null) => void;
 };
 
 /**
@@ -55,8 +62,19 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const messages = signal<Message[] | null>(null);
   const selection = signal<WorkspaceSelection>({ type: "feed" });
   const agentsExpanded = signal(true);
-  const switcherOpen = signal(false);
+  const localSwitcherOpen = signal(false);
   const newAgentOpen = signal(false);
+
+  function switcherOpen(): boolean {
+    return props.switcherOpen ?? localSwitcherOpen();
+  }
+
+  function setSwitcherOpen(open: boolean): void {
+    if (props.switcherOpen === undefined) {
+      localSwitcherOpen.set(open);
+    }
+    props.onSwitcherOpenChange?.(open);
+  }
   const loading = signal(true);
   const tasksLoading = signal(false);
   const messagesLoading = signal(false);
@@ -97,6 +115,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   });
 
   effect(() => {
+    props.onPendingCountChange?.(pending().length);
+  });
+
+  effect(() => {
+    const openFirst = (): void => {
+      const first = pending()[0];
+      if (first == null) {
+        return;
+      }
+      selectAgentById(first.agent_id);
+    };
+    props.onBindOpenFirstPending?.(openFirst);
+    cleanup(() => props.onBindOpenFirstPending?.(null));
+  });
+
+  effect(() => {
     const sel = selection();
     if (sel.type === "tasks") {
       void ensureTasksLoaded(props.client, props.project, store);
@@ -126,7 +160,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   });
 
   bindWorkspaceShortcuts({
-    toggleSwitcher: () => switcherOpen.set(!switcherOpen()),
+    toggleSwitcher: () => setSwitcherOpen(!switcherOpen()),
     selectAgent,
     agents: () => agents(),
   });
@@ -169,7 +203,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   }
 
   function openNewAgent(): void {
-    switcherOpen.set(false);
+    setSwitcherOpen(false);
     newAgentOpen.set(true);
   }
 
@@ -244,7 +278,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         open={switcherOpen()}
         agents={agents() ?? []}
         tasks={tasks() ?? []}
-        onOpenChange={(open) => switcherOpen.set(open)}
+        onOpenChange={setSwitcherOpen}
         onSelectScreen={selectScreen}
         onSelectAgent={selectAgent}
         onSelectTask={() => clearAndSelect({ type: "tasks" })}

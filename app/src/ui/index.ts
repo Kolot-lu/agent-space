@@ -26,6 +26,8 @@ export {
   type ComposerKeyEvent,
 } from "./composer-keys";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
+export { pressableClass } from "./pressable";
+export { displayHomePath } from "./display-path";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons";
 export { AppIconTile, Mark, PRODUCT_NAME, type AppIconTileProps, type MarkProps } from "./mark";
 export {
@@ -48,6 +50,11 @@ export {
   type ProgressBarProps,
   type ProgressBarTone,
 } from "./progress-bar";
+export {
+  ResourceGauge,
+  gaugeTone,
+  type ResourceGaugeProps,
+} from "./resource-gauge";
 export { SelectField, type SelectFieldOption, type SelectFieldProps } from "./select-field";
 export {
   SegmentedControl,

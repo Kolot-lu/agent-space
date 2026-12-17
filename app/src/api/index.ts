@@ -83,6 +83,12 @@ export {
   type SystemLoadHandler,
 } from "./commands";
 export {
+  getPanicPreview,
+  panic,
+  type PanicPreview,
+  type PanicReport,
+} from "./panic";
+export {
   listProjects,
   createProject,
   inspectFolder,
