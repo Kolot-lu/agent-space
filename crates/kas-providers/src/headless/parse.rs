@@ -4,14 +4,20 @@
 //! `{ "dir": "in"|"out", "msg": … }`. Unknown event types are skipped.
 
 use crate::jsonl::{jsonl_values, unwrap_msg};
+use crate::limits::{ErrorPayload, LimitDialect, event_for_error};
 use kas_domain::{AgentEventKind, StopReason, TokenUsage};
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
+use time::OffsetDateTime;
 
 /// Maps one NDJSON object into zero or more domain events.
 #[must_use]
-pub(crate) fn map_headless_value(value: &Value) -> Vec<AgentEventKind> {
+pub(crate) fn map_headless_value(
+    value: &Value,
+    dialect: LimitDialect,
+    now: OffsetDateTime,
+) -> Vec<AgentEventKind> {
     let msg = unwrap_msg(value);
     let Some(event_type) = msg.get("type").and_then(Value::as_str) else {
         return Vec::new();
@@ -19,21 +25,33 @@ pub(crate) fn map_headless_value(value: &Value) -> Vec<AgentEventKind> {
     match event_type {
         "thinking" => map_thinking(msg),
         "assistant" => map_assistant(msg),
-        "result" => map_result(msg),
+        "result" => map_result(msg, dialect, now),
         "system" => map_system(msg),
         _ => Vec::new(),
     }
 }
 
 /// Parses a full NDJSON document (fixture or captured stdout) into domain events.
+///
+/// Uses [`LimitDialect::Generic`] and the current UTC time for limit classification.
 #[must_use]
 pub fn parse_headless_ndjson(text: &str) -> Vec<AgentEventKind> {
+    parse_headless_ndjson_at(text, LimitDialect::Generic, OffsetDateTime::now_utc())
+}
+
+/// Parses NDJSON with an explicit limit dialect and clock (tests / live sessions).
+#[must_use]
+pub fn parse_headless_ndjson_at(
+    text: &str,
+    dialect: LimitDialect,
+    now: OffsetDateTime,
+) -> Vec<AgentEventKind> {
     let mut out = Vec::new();
     for value in jsonl_values(text) {
         if value.get("dir").and_then(Value::as_str) == Some("out") {
             continue;
         }
-        out.extend(map_headless_value(&value));
+        out.extend(map_headless_value(&value, dialect, now));
     }
     out
 }
@@ -101,7 +119,7 @@ fn map_assistant(msg: &Value) -> Vec<AgentEventKind> {
         .collect()
 }
 
-fn map_result(msg: &Value) -> Vec<AgentEventKind> {
+fn map_result(msg: &Value, dialect: LimitDialect, now: OffsetDateTime) -> Vec<AgentEventKind> {
     let mut events = Vec::new();
     if let Some(usage) = map_usage(msg.get("usage")) {
         events.push(AgentEventKind::Usage { usage });
@@ -114,9 +132,14 @@ fn map_result(msg: &Value) -> Vec<AgentEventKind> {
         let message = msg
             .get("result")
             .and_then(Value::as_str)
-            .unwrap_or("headless turn failed")
-            .to_owned();
-        events.push(AgentEventKind::Error { message });
+            .unwrap_or("headless turn failed");
+        let payload = ErrorPayload {
+            message,
+            code: None,
+            http_status: None,
+            retry_after: None,
+        };
+        events.push(event_for_error(dialect, &payload, now));
         events.push(AgentEventKind::TurnFinished {
             stop_reason: StopReason::Refusal,
         });
@@ -207,6 +230,9 @@ mod tests {
                 },
                 AgentEventKind::Error { message } => EventSummary::Error {
                     message: message.clone(),
+                },
+                AgentEventKind::LimitHit { kind, message, .. } => EventSummary::Error {
+                    message: format!("limit:{}:{message}", kind.name()),
                 },
                 _ => EventSummary::Other,
             })

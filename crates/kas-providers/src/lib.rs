@@ -19,6 +19,7 @@ mod error;
 mod headless;
 mod jsonl;
 mod known;
+mod limits;
 mod profile;
 mod profiles;
 mod registry;
@@ -32,8 +33,9 @@ pub use catalog::{
 pub use error::ProviderError;
 pub use headless::{
     HeadlessConnector, RoutingConnector, extract_session_id, parse_headless_fixture,
-    parse_headless_ndjson,
+    parse_headless_ndjson, parse_headless_ndjson_at,
 };
+pub use limits::{ErrorPayload, LimitDialect, classify_error, event_for_error};
 pub use profile::{
     CheckCommand, FakeProfile, ProviderCapabilities, ProviderProfile, TransportKind,
 };

@@ -9,20 +9,43 @@ use kas_domain::ProviderId;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use time::UtcOffset;
 
 /// Table of known provider profiles.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct ProviderRegistry {
     profiles: HashMap<ProviderId, ProviderProfile>,
+    /// Host local UTC offset used when parsing clock-of-day limit reset phrases.
+    local_offset: UtcOffset,
+}
+
+impl Default for ProviderRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ProviderRegistry {
-    /// Empty registry.
+    /// Empty registry (local offset defaults to UTC).
     #[must_use]
     pub fn new() -> Self {
         Self {
             profiles: HashMap::new(),
+            local_offset: UtcOffset::UTC,
         }
+    }
+
+    /// Sets the host local UTC offset for limit-reset clock parsing.
+    #[must_use]
+    pub fn with_local_offset(mut self, offset: UtcOffset) -> Self {
+        self.local_offset = offset;
+        self
+    }
+
+    /// Host local UTC offset carried for provider limit classification.
+    #[must_use]
+    pub fn local_offset(&self) -> UtcOffset {
+        self.local_offset
     }
 
     /// Registry with the built-in `claude` profile (resolves `claude-agent-acp` at call time).

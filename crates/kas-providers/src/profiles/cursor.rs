@@ -23,7 +23,8 @@ use super::health::{
 };
 use super::path_util::{find_on_path, probe_version, resolve_binary, resolve_env_override};
 use crate::catalog::ModelCatalogEntry;
-use crate::profile::{CheckCommand, ProviderProfile};
+use crate::limits::LimitDialect;
+use crate::profile::{CheckCommand, ProviderCapabilities, ProviderProfile};
 use kas_domain::{DomainError, ModelId, PermissionMode, ProviderId, ReasoningEffort};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -57,8 +58,12 @@ impl ProviderProfile {
             ],
         ))
         .with_login_fix_hint("run `cursor-agent login` then check again")
-        .with_supports_mcp(true)
-        .with_supports_load(true)
+        .with_capabilities(
+            ProviderCapabilities::none()
+                .with_mcp(true)
+                .with_load(true)
+                .with_limit_dialect(LimitDialect::Cursor),
+        )
         .with_fallback_models(cursor_fallback_models()?))
     }
 }

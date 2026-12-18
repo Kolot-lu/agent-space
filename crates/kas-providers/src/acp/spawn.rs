@@ -1,6 +1,7 @@
 //! Shared provider process spawn for ACP sessions and model discovery.
 
 use crate::error::{ProviderError, ProviderResult};
+use crate::limits::LimitDialect;
 use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
 use kas_app::{LaunchSpec, ProcessEnv};
@@ -35,16 +36,17 @@ impl SpawnPlan {
     pub(super) fn from_launch(
         registry: &ProviderRegistry,
         spec: &LaunchSpec,
-    ) -> ProviderResult<(Self, String)> {
+    ) -> ProviderResult<(Self, String, LimitDialect)> {
         let profile = registry.get(&spec.model.provider)?;
         let provider_name = profile.provider().as_str().to_owned();
+        let dialect = profile.capabilities().limit_dialect();
         let plan = Self::from_profile(
             profile,
             spec.binary_override.clone(),
             spec.extra_env.clone(),
             spec.cwd.clone(),
         );
-        Ok((plan, provider_name))
+        Ok((plan, provider_name, dialect))
     }
 
     fn from_profile(

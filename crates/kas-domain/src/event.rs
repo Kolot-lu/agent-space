@@ -4,6 +4,34 @@ use crate::{AgentId, PermissionRequestId, TokenUsage};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
+/// Kind of provider usage / rate limit that blocked a turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LimitKind {
+    /// Claude-style rolling 5-hour usage window.
+    #[serde(rename = "window_5h")]
+    Window5h,
+    /// Weekly usage quota.
+    Weekly,
+    /// Short-term rate limit (HTTP 429, overloaded, …).
+    RateLimit,
+    /// Provider usage limit without a more specific kind.
+    Unknown,
+}
+
+impl LimitKind {
+    /// Snake-case wire / log name for this kind.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Window5h => "window_5h",
+            Self::Weekly => "weekly",
+            Self::RateLimit => "rate_limit",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 /// Classification of a tool call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -144,6 +172,15 @@ pub enum AgentEventKind {
         /// Error text.
         message: String,
     },
+    /// Provider usage or rate limit that should wait instead of failing.
+    LimitHit {
+        /// Classified limit kind.
+        kind: LimitKind,
+        /// When the limit is expected to reset, if the provider said so.
+        resets_at: Option<OffsetDateTime>,
+        /// Original provider error text.
+        message: String,
+    },
     /// Process exited.
     Exited {
         /// Exit code if known.
@@ -185,5 +222,21 @@ mod tests {
             "tool_kind": "read"
         });
         assert_eq!(json, expected);
+    }
+
+    #[test]
+    fn limit_hit_serde_json_shape() {
+        let kind = AgentEventKind::LimitHit {
+            kind: LimitKind::Window5h,
+            resets_at: Some(OffsetDateTime::UNIX_EPOCH),
+            message: "5-hour limit reached".into(),
+        };
+        let json = serde_json::to_value(&kind).unwrap();
+        assert_eq!(json["type"], "limit_hit");
+        assert_eq!(json["kind"], "window_5h");
+        assert_eq!(json["message"], "5-hour limit reached");
+        assert_eq!(LimitKind::Weekly.name(), "weekly");
+        assert_eq!(LimitKind::RateLimit.name(), "rate_limit");
+        assert_eq!(LimitKind::Unknown.name(), "unknown");
     }
 }

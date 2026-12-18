@@ -30,6 +30,7 @@ use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use time::UtcOffset;
 use tokio::net::TcpListener;
 
 pub use data::SchemaTooNewError;
@@ -50,6 +51,8 @@ pub struct ComposeOptions {
     /// Optional secret store. Tests inject [`kas_app::testing::InMemorySecretStore`];
     /// production leaves this `None` and uses the OS keychain.
     pub secrets: Option<Arc<dyn SecretStore>>,
+    /// Host local UTC offset for provider limit-reset clock phrases (default UTC).
+    pub local_offset: UtcOffset,
 }
 
 /// Wired dependency bundle and services, ready to mount and serve.
@@ -116,6 +119,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         fake_binary,
         fake_script,
         secrets: secrets_override,
+        local_offset,
     } = options;
     std::fs::create_dir_all(&config.data_dir).map_err(|source| {
         anyhow::anyhow!("create data dir {}: {source}", config.data_dir.display())
@@ -137,7 +141,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
     let script = resolve_fake_script(&config.data_dir, fake_script)?;
-    let registry = build_registry(fake_bin, Some(script))?;
+    let registry = build_registry(fake_bin, Some(script), local_offset)?;
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
     let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
@@ -434,9 +438,11 @@ fn resolve_fake_script(
 fn build_registry(
     fake_bin: PathBuf,
     fake_script: Option<PathBuf>,
+    local_offset: UtcOffset,
 ) -> anyhow::Result<ProviderRegistry> {
     let mut registry = ProviderRegistry::with_builtins()
-        .map_err(|err| anyhow::anyhow!("provider registry: {err}"))?;
+        .map_err(|err| anyhow::anyhow!("provider registry: {err}"))?
+        .with_local_offset(local_offset);
     if fake_binary_available(&fake_bin) {
         let mut profile = kas_providers::ProviderProfile::fake(fake_bin)
             .map_err(|err| anyhow::anyhow!("fake provider profile: {err}"))?;
@@ -454,7 +460,7 @@ pub(crate) fn doctor_connector(
     settings: Option<Arc<dyn SettingsRepo>>,
 ) -> anyhow::Result<AcpConnector> {
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
-    let mut connector = AcpConnector::new(build_registry(fake_bin, None)?);
+    let mut connector = AcpConnector::new(build_registry(fake_bin, None, UtcOffset::UTC)?);
     if let Some(settings) = settings {
         connector = connector.with_settings(settings);
     }

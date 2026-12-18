@@ -1,12 +1,13 @@
 //! Live headless session: one CLI process per prompt.
 
 use crate::error::{ProviderError, ProviderResult, into_app_result};
-use crate::headless::parse::{extract_session_id, parse_headless_ndjson};
+use crate::headless::parse::{extract_session_id, parse_headless_ndjson_at};
 use crate::profile::ProviderProfile;
 use kas_app::{AgentSession, AppError, AppResult, EventSink, ProcessEnv, PromptInput};
 use kas_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId, StopReason};
 use std::process::Stdio as StdStdio;
 use std::sync::{Arc, Mutex as StdMutex};
+use time::{OffsetDateTime, UtcOffset};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
@@ -20,6 +21,7 @@ pub(super) struct HeadlessSession {
     child: Mutex<Option<Child>>,
     extra_env: ProcessEnv,
     binary_override: Option<std::path::PathBuf>,
+    local_offset: UtcOffset,
 }
 
 impl HeadlessSession {
@@ -30,6 +32,7 @@ impl HeadlessSession {
         initial_session: SessionId,
         extra_env: ProcessEnv,
         binary_override: Option<std::path::PathBuf>,
+        local_offset: UtcOffset,
     ) -> Self {
         Self {
             session_id: StdMutex::new(initial_session),
@@ -39,6 +42,7 @@ impl HeadlessSession {
             child: Mutex::new(None),
             extra_env,
             binary_override,
+            local_offset,
         }
     }
 
@@ -93,7 +97,9 @@ impl HeadlessSession {
         {
             collected.push_str(&line);
             collected.push('\n');
-            for event in parse_headless_ndjson(&line) {
+            let dialect = self.profile.capabilities().limit_dialect();
+            let now = OffsetDateTime::now_utc().to_offset(self.local_offset);
+            for event in parse_headless_ndjson_at(&line, dialect, now) {
                 self.sink.emit(event).await;
             }
         }

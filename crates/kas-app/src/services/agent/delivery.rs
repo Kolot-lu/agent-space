@@ -6,7 +6,8 @@ use super::{load_agent, save_agent};
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, Answerer, PermissionRequest, PermissionRequestId,
+    Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer, PermissionRequest,
+    PermissionRequestId,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -51,6 +52,11 @@ impl EventSink for AgentEventSink {
             .publish(AppEvent::AgentEventAppended { event });
         match kind {
             AgentEventKind::TurnFinished { .. } => {
+                if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
+                    && matches!(agent.status(), AgentStatus::WaitingLimit { .. })
+                {
+                    return;
+                }
                 let _ = apply_command(&self.deps, self.agent_id, AgentCommand::TurnFinished).await;
                 // Detached: delivery may itself prompt this agent's session, which is this
                 // live-session task's own caller for `TurnFinished` — awaiting it inline here
@@ -73,6 +79,29 @@ impl EventSink for AgentEventSink {
                     &self.deps,
                     self.agent_id,
                     AgentCommand::Fail { reason: message },
+                )
+                .await;
+            }
+            AgentEventKind::LimitHit { resets_at, .. } => {
+                let Ok(agent) = load_agent(&self.deps, self.agent_id).await else {
+                    return;
+                };
+                if !matches!(agent.status(), AgentStatus::Running) {
+                    tracing::warn!(
+                        agent_id = %self.agent_id,
+                        status = ?agent.status(),
+                        "dropping LimitHit while agent is not Running"
+                    );
+                    return;
+                }
+                let provider = agent.model().provider.clone();
+                let _ = apply_command(
+                    &self.deps,
+                    self.agent_id,
+                    AgentCommand::LimitHit {
+                        provider,
+                        resets_at,
+                    },
                 )
                 .await;
             }

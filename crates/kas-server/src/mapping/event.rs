@@ -149,6 +149,15 @@ fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
         domain::AgentEventKind::Error { message } => AgentEventKind::Error {
             message: message.clone(),
         },
+        domain::AgentEventKind::LimitHit {
+            kind,
+            resets_at,
+            message,
+        } => AgentEventKind::LimitHit {
+            kind: kind.name().to_owned(),
+            resets_at: resets_at.map(unix_millis),
+            message: message.clone(),
+        },
         domain::AgentEventKind::Exited { exit_code } => AgentEventKind::Exited {
             exit_code: *exit_code,
         },
@@ -202,6 +211,33 @@ mod tests {
         match wire.kind {
             AgentEventKind::UserMessage { text } => assert_eq!(text, "hello from me"),
             other => panic!("expected UserMessage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn limit_hit_maps_to_wire() {
+        let domain = DomainAgentEvent {
+            agent_id: AgentId::from_uuid(Uuid::from_u128(2)),
+            seq: 4,
+            at: OffsetDateTime::UNIX_EPOCH,
+            kind: domain::AgentEventKind::LimitHit {
+                kind: domain::LimitKind::Weekly,
+                resets_at: Some(OffsetDateTime::UNIX_EPOCH),
+                message: "weekly limit reached".into(),
+            },
+        };
+        let wire = agent_event(&domain);
+        match wire.kind {
+            AgentEventKind::LimitHit {
+                kind,
+                resets_at,
+                message,
+            } => {
+                assert_eq!(kind, "weekly");
+                assert_eq!(resets_at, Some(unix_millis(OffsetDateTime::UNIX_EPOCH)));
+                assert_eq!(message, "weekly limit reached");
+            }
+            other => panic!("expected LimitHit, got {other:?}"),
         }
     }
 }

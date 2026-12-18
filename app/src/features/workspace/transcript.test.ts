@@ -150,6 +150,32 @@ test("tool call with no result after exited or error has no status", () => {
   }
 });
 
+test("limit_hit maps to an error row and ends the turn", () => {
+  const items = buildTranscriptItems([
+    kindEvent(1, {
+      type: "tool_call",
+      call_id: "c3",
+      title: "Read",
+      tool_kind: "read",
+    }),
+    kindEvent(2, {
+      type: "limit_hit",
+      kind: "window_5h",
+      message: "5-hour limit reached",
+    }),
+  ]);
+  expect(items).toHaveLength(2);
+  expect(items[0]?.type).toBe("tool");
+  if (items[0]?.type === "tool") {
+    expect(items[0].status).toBeUndefined();
+  }
+  expect(items[1]).toEqual({
+    type: "error",
+    id: "2",
+    message: "5-hour limit reached",
+  });
+});
+
 test("message id stays stable when a chunk is appended", () => {
   const first = buildTranscriptItems([
     kindEvent(5, { type: "assistant_text", text: "Hello" }),

@@ -22,7 +22,8 @@
 //! `bypassPermissions`. Domain [`PermissionMode`] maps to the first three product modes.
 
 use crate::catalog::ModelCatalogEntry;
-use crate::profile::{CheckCommand, ProviderProfile};
+use crate::limits::LimitDialect;
+use crate::profile::{CheckCommand, ProviderCapabilities, ProviderProfile};
 use crate::profiles::health::{
     finish_login_probe, installed_health, live_provider_check_allowed, missing_binary_health,
     skip_live_login,
@@ -72,8 +73,12 @@ impl ProviderProfile {
                     vec!["auth".to_owned(), "status".to_owned()],
                 ))
                 .with_login_fix_hint("run `claude login` then check again")
-                .with_supports_mcp(true)
-                .with_supports_load(true)
+                .with_capabilities(
+                    ProviderCapabilities::none()
+                        .with_mcp(true)
+                        .with_load(true)
+                        .with_limit_dialect(LimitDialect::Claude),
+                )
                 .with_fallback_models(claude_fallback_models()?),
         )
     }

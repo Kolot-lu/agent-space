@@ -32,7 +32,8 @@ pub use command::{
 };
 pub use error::DomainError;
 pub use event::{
-    AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
+    AgentEvent, AgentEventKind, LimitKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus,
+    ToolKind,
 };
 pub use ids::{
     AgentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId,

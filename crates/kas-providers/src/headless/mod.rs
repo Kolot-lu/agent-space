@@ -6,7 +6,9 @@
 mod parse;
 mod session;
 
-pub use parse::{extract_session_id, parse_headless_fixture, parse_headless_ndjson};
+pub use parse::{
+    extract_session_id, parse_headless_fixture, parse_headless_ndjson, parse_headless_ndjson_at,
+};
 
 use crate::error::{ProviderError, ProviderResult};
 use crate::registry::ProviderRegistry;
@@ -75,6 +77,7 @@ impl HeadlessConnector {
             initial,
             spec.extra_env,
             spec.binary_override,
+            self.registry.local_offset(),
         )))
     }
 }

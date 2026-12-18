@@ -12,6 +12,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
+use time::UtcOffset;
 use uuid::Uuid;
 
 fn version_static() -> &'static str {
@@ -90,12 +91,35 @@ enum BackupCommands {
     },
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    // `time` can only read the local offset while the process is still single-threaded.
+    let (local_offset, local_offset_fallback) = match UtcOffset::current_local_offset() {
+        Ok(offset) => (offset, false),
+        Err(_) => (UtcOffset::UTC, true),
+    };
     if let Err(err) = init_tracing() {
         // Subscriber may already be set in tests; keep going for the binary.
         eprintln!("tracing: {err}");
     }
+    if local_offset_fallback {
+        tracing::warn!(
+            "could not read local UTC offset before starting the runtime; using UTC for provider limit times"
+        );
+    }
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            eprintln!("error: failed to build tokio runtime: {err:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    runtime.block_on(async_main(local_offset))
+}
+
+async fn async_main(local_offset: UtcOffset) -> ExitCode {
     // Version includes runtime exe mtime/size; clap needs a `'static` string.
     let matches = Cli::command().version(version_static()).get_matches();
     let cli = match Cli::from_arg_matches(&matches) {
@@ -103,7 +127,7 @@ async fn main() -> ExitCode {
         Err(err) => err.exit(),
     };
     match cli.command {
-        Commands::Serve(args) => match serve(args).await {
+        Commands::Serve(args) => match serve(args, local_offset).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 if let Some(schema) = err.downcast_ref::<SchemaTooNewError>() {
@@ -142,7 +166,7 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn serve(args: ServeArgs) -> anyhow::Result<()> {
+async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     let data_dir = if let Some(path) = args.data_dir {
         path
     } else {
@@ -163,6 +187,7 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         fake_binary: None,
         fake_script: None,
         secrets: None,
+        local_offset,
     })
     .await?;
     let shutdown = composed.shutdown.clone();

@@ -1,5 +1,7 @@
 //! Feature flags for a provider, stored as profile data (not `match`es on provider names).
 
+use crate::limits::LimitDialect;
+
 /// Which transport a profile prefers for live sessions.
 ///
 /// Headless is also available as a fallback when [`crate::ProviderProfile::acp_available`] is false.
@@ -25,6 +27,8 @@ pub struct ProviderCapabilities {
     supports_load: bool,
     /// Mid-turn steering (inject input while a prompt is running). Not wired yet; stay false.
     supports_steering: bool,
+    /// Which limit-message dialect [`crate::limits::classify_error`] should try first.
+    limit_dialect: LimitDialect,
 }
 
 impl ProviderCapabilities {
@@ -36,6 +40,7 @@ impl ProviderCapabilities {
             supports_terminal: false,
             supports_load: false,
             supports_steering: false,
+            limit_dialect: LimitDialect::Generic,
         }
     }
 
@@ -67,6 +72,13 @@ impl ProviderCapabilities {
         self
     }
 
+    /// Sets the limit-error dialect for this provider.
+    #[must_use]
+    pub const fn with_limit_dialect(mut self, dialect: LimitDialect) -> Self {
+        self.limit_dialect = dialect;
+        self
+    }
+
     /// Whether MCP servers can be injected on `session/new`.
     #[must_use]
     pub const fn supports_mcp(&self) -> bool {
@@ -89,5 +101,11 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn supports_steering(&self) -> bool {
         self.supports_steering
+    }
+
+    /// Limit-message dialect for classifying provider errors.
+    #[must_use]
+    pub const fn limit_dialect(&self) -> LimitDialect {
+        self.limit_dialect
     }
 }

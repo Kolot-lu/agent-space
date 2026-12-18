@@ -5,6 +5,7 @@ import type { StopReason } from "./StopReason";
 import type { TokenUsage } from "./TokenUsage";
 import type { ToolCallStatus } from "./ToolCallStatus";
 import type { ToolKind } from "./ToolKind";
+import type { UnixMillis } from "./UnixMillis";
 
 /**
  * Payload variants for an agent timeline event.
@@ -64,6 +65,18 @@ usage: TokenUsage, } | { "type": "turn_finished",
 stop_reason: StopReason, } | { "type": "error", 
 /**
  * Error text.
+ */
+message: string, } | { "type": "limit_hit", 
+/**
+ * Snake-case limit kind (`window_5h`, `weekly`, `rate_limit`, `unknown`).
+ */
+kind: string, 
+/**
+ * When the limit is expected to reset, if known.
+ */
+resets_at?: UnixMillis, 
+/**
+ * Original provider error text.
  */
 message: string, } | { "type": "exited", 
 /**

@@ -119,7 +119,7 @@ export function buildTranscriptItems(
       index += 1;
       continue;
     }
-    if (kind.type === "error") {
+    if (kind.type === "error" || kind.type === "limit_hit") {
       items.push({
         type: "error",
         id: String(event.seq),
@@ -348,7 +348,12 @@ function turnClosedAfter(
 ): boolean {
   for (let i = callIndex + 1; i < events.length; i += 1) {
     const type = events[i]!.kind.type;
-    if (type === "turn_finished" || type === "exited" || type === "error") {
+    if (
+      type === "turn_finished" ||
+      type === "exited" ||
+      type === "error" ||
+      type === "limit_hit"
+    ) {
       return true;
     }
   }

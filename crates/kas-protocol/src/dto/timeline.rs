@@ -147,6 +147,17 @@ pub enum AgentEventKind {
         /// Error text.
         message: String,
     },
+    /// Provider usage or rate limit that should wait instead of failing.
+    LimitHit {
+        /// Snake-case limit kind (`window_5h`, `weekly`, `rate_limit`, `unknown`).
+        kind: String,
+        /// When the limit is expected to reset, if known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        resets_at: Option<UnixMillis>,
+        /// Original provider error text.
+        message: String,
+    },
     /// Process exited.
     Exited {
         /// Exit code if known.

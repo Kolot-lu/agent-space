@@ -57,6 +57,7 @@ pub(crate) fn compose_options_with_script(
         fake_binary: Some(fake_binary()),
         fake_script,
         secrets: Some(Arc::new(InMemorySecretStore::new())),
+        local_offset: time::UtcOffset::UTC,
     }
 }
 

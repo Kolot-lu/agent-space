@@ -2,10 +2,11 @@
 
 use super::config::mode_config_value;
 use super::map;
-use super::session::{AcpSession, SessionCommand, session_command_loop};
+use super::session::{AcpSession, LimitContext, SessionCommand, session_command_loop};
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
+use crate::limits::LimitDialect;
 use crate::profiles::{claude_model_config_value, cursor_model_config_value};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
@@ -20,6 +21,7 @@ use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use time::UtcOffset;
 use tokio::sync::{Mutex, mpsc, oneshot};
 use uuid::Uuid;
 
@@ -33,7 +35,8 @@ pub(super) async fn start_session(
             "session resume (session/load) is not implemented yet; planned with provider profiles",
         ));
     }
-    let (plan, provider_name) = SpawnPlan::from_launch(registry, &spec)?;
+    let (plan, provider_name, limit_dialect) = SpawnPlan::from_launch(registry, &spec)?;
+    let local_offset = registry.local_offset();
     let spawned = spawn_provider(&plan)?;
     let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
     let child = spawned.child;
@@ -58,6 +61,8 @@ pub(super) async fn start_session(
             cwd,
             mcp,
             provider_for_task,
+            limit_dialect,
+            local_offset,
             model,
             permission_mode,
             sink_for_handlers,
@@ -91,6 +96,8 @@ async fn run_connection(
     cwd: PathBuf,
     mcp: Option<kas_app::McpEndpoint>,
     provider_name: String,
+    limit_dialect: LimitDialect,
+    local_offset: UtcOffset,
     model: ModelChoice,
     permission_mode: PermissionMode,
     sink: Arc<dyn EventSink>,
@@ -166,6 +173,10 @@ async fn run_connection(
                     cx,
                     acp_session_id,
                     provider_name,
+                    LimitContext {
+                        dialect: limit_dialect,
+                        local_offset,
+                    },
                     sink,
                     pending,
                     &mut cmd_rx,

@@ -2,15 +2,24 @@
 
 use super::config::mode_config_value;
 use super::map;
+use crate::limits::{ErrorPayload, LimitDialect, event_for_error};
+
+/// Limit classification knobs threaded from the registry into the session loop.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct LimitContext {
+    pub(super) dialect: LimitDialect,
+    pub(super) local_offset: UtcOffset,
+}
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ContentBlock, PromptRequest, SetSessionConfigOptionRequest, TextContent,
 };
 use kas_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
-use kas_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId};
+use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use time::{OffsetDateTime, UtcOffset};
 use tokio::process::Child;
 use tokio::sync::{Mutex, mpsc, oneshot};
 
@@ -132,6 +141,7 @@ pub(super) async fn session_command_loop(
     cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     acp_session_id: agent_client_protocol::v1::schema::SessionId,
     provider_name: String,
+    limit: LimitContext,
     sink: Arc<dyn EventSink>,
     pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     cmd_rx: &mut mpsc::Receiver<SessionCommand>,
@@ -164,7 +174,7 @@ pub(super) async fn session_command_loop(
                                 .block_task()
                                 .await?;
                             sink2
-                                .emit(AgentEventKind::TurnFinished {
+                                .emit(kas_domain::AgentEventKind::TurnFinished {
                                     stop_reason: map::map_stop_reason(response.stop_reason),
                                 })
                                 .await;
@@ -216,15 +226,32 @@ pub(super) async fn session_command_loop(
             } => {
                 prompt_task = None;
                 if let Ok(Err(err)) = join {
-                    sink.emit(AgentEventKind::Error {
-                        message: err.to_string(),
-                    })
-                    .await;
+                    let now = OffsetDateTime::now_utc().to_offset(limit.local_offset);
+                    let message = acp_error_message(&err);
+                    let payload = ErrorPayload {
+                        message: &message,
+                        code: Some(i64::from(err.code.value())),
+                        http_status: None,
+                        retry_after: None,
+                    };
+                    sink.emit(event_for_error(limit.dialect, &payload, now))
+                        .await;
                 }
             }
         }
     }
     Ok(())
+}
+
+/// Combines JSON-RPC message and optional data text for limit classification.
+pub(crate) fn acp_error_message(err: &agent_client_protocol::Error) -> String {
+    match &err.data {
+        Some(serde_json::Value::String(data)) if !data.is_empty() => {
+            format!("{} {data}", err.message)
+        }
+        Some(data) => format!("{} {data}", err.message),
+        None => err.message.clone(),
+    }
 }
 
 async fn deliver_permission_answer(
