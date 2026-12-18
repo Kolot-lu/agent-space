@@ -11,9 +11,14 @@ use kas_domain::{
     RepoName, RoleName, Sender, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
 };
 use rusqlite::Connection;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use uuid::Uuid;
+
+/// Project/repo root used when seeding; checked-in fixtures store it as a token.
+pub(crate) fn fixture_root() -> PathBuf {
+    abs_path("fixture-project")
+}
 
 /// Inserts a fixed set of domain rows appropriate for schema `version`.
 pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
@@ -21,7 +26,7 @@ pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
     let project = ProjectId::from_uuid(Uuid::from_u128(0x1111_1111_1111_4111_8111_1111_1111_1111));
     let agent_idle = AgentId::from_uuid(Uuid::from_u128(0x2222_2222_2222_4222_8222_2222_2222_2222));
     let agent_run = AgentId::from_uuid(Uuid::from_u128(0x3333_3333_3333_4333_8333_3333_3333_3333));
-    let root = abs_path("fixture-project");
+    let root = fixture_root();
     let repo = Repo::new(
         RepoId::from_uuid(Uuid::from_u128(0x4444_4444_4444_4444_8444_4444_4444_4444)),
         project,

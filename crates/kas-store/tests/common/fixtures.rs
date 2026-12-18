@@ -9,6 +9,7 @@
     clippy::manual_string_new
 )]
 
+use super::fixture_seed::fixture_root;
 use kas_store::version_sql;
 use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -21,9 +22,39 @@ pub(crate) fn fixture_path(n: u32) -> PathBuf {
         .join(format!("v{n}.sql"))
 }
 
+/// Placeholder for the seeded root in a plain SQL text column.
+const ROOT_TOKEN: &str = "__FIXTURE_ROOT__";
+/// Placeholder for the seeded root inside a JSON string value.
+const ROOT_JSON_TOKEN: &str = "__FIXTURE_ROOT_JSON__";
+
+/// JSON string body (no surrounding quotes) for `root`.
+fn json_body(root: &Path) -> String {
+    let quoted = serde_json::to_string(&root.to_string_lossy()).expect("json path");
+    quoted[1..quoted.len() - 1].to_owned()
+}
+
+/// Fills the root placeholders with an absolute path valid on this OS.
+fn fill_root_tokens(sql: &str, root: &Path) -> String {
+    sql.replace(ROOT_JSON_TOKEN, &json_body(root))
+        .replace(ROOT_TOKEN, &root.to_string_lossy())
+}
+
+/// Replaces the seeded root with placeholders so fixtures hold no machine paths.
+fn tokenize_root(sql: &str, root: &Path) -> String {
+    let json = format!("\"{}\"", json_body(root));
+    let plain = format!("'{}'", root.to_string_lossy());
+    sql.replace(&json, &format!("\"{ROOT_JSON_TOKEN}\""))
+        .replace(&plain, &format!("'{ROOT_TOKEN}'"))
+}
+
 /// Applies the v`n` fixture SQL and sets `user_version` to `n`.
 pub(crate) fn load_fixture_sql(path: &Path, n: u32) {
-    let sql = std::fs::read_to_string(fixture_path(n)).expect("read fixture");
+    let raw = std::fs::read_to_string(fixture_path(n)).expect("read fixture");
+    let root = path
+        .parent()
+        .expect("fixture db has a parent dir")
+        .join("fixture-project");
+    let sql = fill_root_tokens(&raw, &root);
     let conn = Connection::open(path).expect("create");
     conn.execute_batch(&sql).expect("apply fixture");
     conn.pragma_update(None, "user_version", n)
@@ -138,7 +169,7 @@ pub(crate) fn dump_sql(path: &Path) -> String {
     for table in tables {
         append_table_inserts(&conn, &mut out, &table);
     }
-    out
+    tokenize_root(&out, &fixture_root())
 }
 
 fn append_table_inserts(conn: &Connection, out: &mut String, table: &str) {
