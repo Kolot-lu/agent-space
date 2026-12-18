@@ -1,6 +1,7 @@
 //! Build [`Deps`] and the shared service graph, then mount `/ui` and `/mcp` on it.
 
 mod commands;
+mod data;
 
 use crate::config::Config;
 use crate::doctor::collect_report_with_setup;
@@ -9,8 +10,8 @@ use crate::model_catalog_jobs::wire_model_catalog;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use commands::build_command_service;
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProviderAuthPorts, ProviderInstallPorts,
+    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
+    MailboxService, ModelCatalogService, PanicService, ProviderAuthPorts, ProviderInstallPorts,
     ProviderSetupService, ReviewService, SecretStore, SettingsRepo, SettingsService,
     build_agent_graph,
 };
@@ -30,6 +31,8 @@ use rmcp::transport::StreamableHttpServerConfig;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::net::TcpListener;
+
+pub use data::SchemaTooNewError;
 
 /// Minimal script so `fake-acp-agent` can complete `session/new` without `FAKE_ACP_SCRIPT`.
 const DEFAULT_FAKE_SCRIPT: &str = "{\n  \"session_id\": \"fake-default\",\n  \"turns\": []\n}\n";
@@ -103,6 +106,10 @@ impl Composed {
 ///
 /// # Errors
 /// Returns I/O, SQLite, workspace, provider registry, or crash-recovery failures.
+/// Schema-too-new becomes [`SchemaTooNewError`].
+///
+/// Bind runs before pending-restore and store open so a taken port cannot mutate the live data dir.
+#[allow(clippy::too_many_lines)]
 pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     let ComposeOptions {
         config,
@@ -113,13 +120,15 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     std::fs::create_dir_all(&config.data_dir).map_err(|source| {
         anyhow::anyhow!("create data dir {}: {source}", config.data_dir.display())
     })?;
+    // Bind first: a failure here must leave the data dir untouched (no restore, no open).
     let listener = TcpListener::bind(config.bind_addr)
         .await
         .map_err(|err| anyhow::anyhow!("bind {}: {err}", config.bind_addr))?;
     let bound_addr = listener
         .local_addr()
         .map_err(|err| anyhow::anyhow!("resolve bound address: {err}"))?;
-    let store = Store::open(&config.db_path()).map_err(|err| anyhow::anyhow!("{err}"))?;
+    data::apply_staged_restore(&config.data_dir)?;
+    let store = data::open_store(&config.db_path())?;
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
     let secrets: Arc<dyn SecretStore> =
         secrets_override.unwrap_or_else(|| Arc::new(KeyringSecretStore::new("agent-space")));
@@ -155,6 +164,12 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
+    let data = data::wire_data_service(
+        &store,
+        Arc::clone(&settings_repo),
+        Arc::clone(&deps.projects),
+        Arc::clone(&deps.agents),
+    )?;
     let prune_on_start = Arc::clone(&checkpoints);
     tokio::spawn(async move {
         if let Err(err) = prune_on_start.prune().await {
@@ -191,6 +206,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         panic,
         review,
         checkpoints,
+        data,
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -212,6 +228,7 @@ struct AppServices {
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    data: Arc<DataService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
@@ -248,6 +265,7 @@ impl AppServices {
                 panic: Arc::clone(&self.panic),
                 review: Arc::clone(&self.review),
                 checkpoints: Arc::clone(&self.checkpoints),
+                data: Arc::clone(&self.data),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 doctor,

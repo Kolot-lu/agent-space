@@ -1,6 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod backup;
 mod checkpoint;
 mod commands;
 mod mailbox;
@@ -16,9 +17,9 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, CheckpointService, CommandService, CoordinatorService, Deps,
-    MailboxService, ModelCatalogService, PanicService, ProjectService, ProviderSetupService,
-    ReviewService, SettingsService, TaskService,
+    AgentService, AppError, AppResult, CheckpointService, CommandService, CoordinatorService,
+    DataService, Deps, MailboxService, ModelCatalogService, PanicService, ProjectService,
+    ProviderSetupService, ReviewService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{Command, CommandOutput, Outcome};
@@ -39,6 +40,7 @@ pub(crate) struct Handler {
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    data: Arc<DataService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -68,6 +70,7 @@ impl Handler {
             panic: host.panic,
             review: host.review,
             checkpoints: host.checkpoints,
+            data: host.data,
             coordinator,
             settings,
             setup: host.setup,
@@ -220,6 +223,10 @@ impl Handler {
             Command::GetSystemLoad => self.get_system_load(),
             Command::GetPanicPreview => self.get_panic_preview().await,
             Command::Panic => self.panic_all().await,
+            Command::ListBackups => self.list_backups().await,
+            Command::CreateBackup => self.create_backup().await,
+            Command::RestoreBackup { name } => self.restore_backup(name).await,
+            Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
         }
     }
 

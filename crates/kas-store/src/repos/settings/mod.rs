@@ -1,5 +1,6 @@
 //! SQLite [`SettingsRepo`](kas_app::SettingsRepo).
 
+mod backup_keep;
 mod command_limits;
 mod rows;
 
@@ -259,5 +260,13 @@ impl SettingsRepo for SqliteSettingsRepo {
 
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
         command_limits::save(&self.db, limits).await
+    }
+
+    async fn load_backup_keep_daily(&self) -> AppResult<Option<u32>> {
+        backup_keep::load(&self.db).await
+    }
+
+    async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()> {
+        backup_keep::save(&self.db, keep).await
     }
 }

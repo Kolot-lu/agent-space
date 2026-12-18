@@ -103,6 +103,12 @@ fn classify(command: &Command) -> Parity {
         Command::GetPanicPreview | Command::Panic => {
             Parity::UiOnly("destructive device-wide stop; UI-only")
         }
+        Command::ListBackups
+        | Command::CreateBackup
+        | Command::RestoreBackup { .. }
+        | Command::SetBackupKeepDaily { .. } => {
+            Parity::UiOnly("device-wide data; restore replaces every project")
+        }
     }
 }
 
@@ -173,6 +179,10 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::GetSystemLoad => "GetSystemLoad",
         Command::GetPanicPreview => "GetPanicPreview",
         Command::Panic => "Panic",
+        Command::ListBackups => "ListBackups",
+        Command::CreateBackup => "CreateBackup",
+        Command::RestoreBackup { .. } => "RestoreBackup",
+        Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
     }
 }
 
@@ -416,6 +426,12 @@ fn sample_commands() -> Vec<Command> {
         Command::GetSystemLoad,
         Command::GetPanicPreview,
         Command::Panic,
+        Command::ListBackups,
+        Command::CreateBackup,
+        Command::RestoreBackup {
+            name: "kas-20200101-000000-manual-v9.db".into(),
+        },
+        Command::SetBackupKeepDaily { keep: 7 },
     ]
 }
 

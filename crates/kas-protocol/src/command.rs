@@ -491,6 +491,24 @@ pub enum Command {
     /// Pauses every pausable agent and stops all agent-owned commands. UI-only (not in MCP).
     /// Returns [`CommandOutput::PanicReport`](crate::CommandOutput::PanicReport).
     Panic,
+    /// Lists database backups. UI-only (device-wide data).
+    /// Returns [`CommandOutput::BackupList`](crate::CommandOutput::BackupList).
+    ListBackups,
+    /// Creates a manual database backup. UI-only (device-wide data).
+    /// Returns [`CommandOutput::BackupInfo`](crate::CommandOutput::BackupInfo).
+    CreateBackup,
+    /// Stages a backup for restore and requests a graceful restart. UI-only.
+    /// Returns [`CommandOutput::RestoreOutcome`](crate::CommandOutput::RestoreOutcome).
+    RestoreBackup {
+        /// Exact backup file name.
+        name: String,
+    },
+    /// Sets how many daily backups to keep (`1..=60`). UI-only.
+    /// Returns [`CommandOutput::BackupKeepDaily`](crate::CommandOutput::BackupKeepDaily).
+    SetBackupKeepDaily {
+        /// Number of daily backups to retain.
+        keep: u32,
+    },
 }
 
 /// Parameters for spawning a new agent.

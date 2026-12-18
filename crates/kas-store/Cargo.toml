@@ -21,7 +21,11 @@ rusqlite = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "sync"] }
 
 [dev-dependencies]
+hex = { workspace = true }
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 uuid = { workspace = true }
 
 [lints]

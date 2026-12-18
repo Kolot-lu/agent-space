@@ -4,8 +4,9 @@
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use kas_daemon::{
-    ComposeOptions, Config, PanicCliArgs, compose, default_bind_addr, default_data_dir,
-    init_tracing, migrate_legacy_data_dir, run_doctor_cli, run_panic_cli, version_string,
+    BackupCliArgs, ComposeOptions, Config, PanicCliArgs, SchemaTooNewError, compose,
+    default_bind_addr, default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list,
+    run_backup_restore, run_doctor_cli, run_panic_cli, version_string,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -33,6 +34,8 @@ enum Commands {
     Doctor,
     /// Stop all agent commands and pause every pausable agent (UI Panic).
     Panic(PanicArgs),
+    /// List or restore database backups (works offline).
+    Backup(BackupArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -67,6 +70,26 @@ struct PanicArgs {
     yes: bool,
 }
 
+#[derive(Debug, clap::Args)]
+struct BackupArgs {
+    #[command(subcommand)]
+    command: BackupCommands,
+    /// Data directory containing `backups/`.
+    #[arg(long, global = true)]
+    data_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Subcommand)]
+enum BackupCommands {
+    /// List backup files.
+    List,
+    /// Stage a backup to restore on next start.
+    Restore {
+        /// Exact backup file name.
+        name: String,
+    },
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     if let Err(err) = init_tracing() {
@@ -83,7 +106,11 @@ async fn main() -> ExitCode {
         Commands::Serve(args) => match serve(args).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("error: {err:#}");
+                if let Some(schema) = err.downcast_ref::<SchemaTooNewError>() {
+                    eprintln!("{schema}");
+                } else {
+                    eprintln!("error: {err:#}");
+                }
                 ExitCode::FAILURE
             }
         },
@@ -102,6 +129,15 @@ async fn main() -> ExitCode {
                 yes: args.yes,
             })
             .await
+        }
+        Commands::Backup(args) => {
+            let cli_args = BackupCliArgs {
+                data_dir: args.data_dir,
+            };
+            match args.command {
+                BackupCommands::List => run_backup_list(cli_args),
+                BackupCommands::Restore { name } => run_backup_restore(cli_args, &name),
+            }
         }
     }
 }

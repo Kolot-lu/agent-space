@@ -122,7 +122,44 @@ pub fn format_report(
 pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
     let connector = doctor_connector(fake_binary, stored_provider_binaries())?;
     let report = collect_report(&connector).await;
-    Ok(format_report(&report, |id| connector.supports_mcp(id)))
+    let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));
+    if let Some(line) = data_safety_line() {
+        lines.push(line);
+    }
+    Ok((lines, ok))
+}
+
+fn data_safety_line() -> Option<String> {
+    let data_dir = crate::config::default_data_dir().ok()?;
+    let db_path = data_dir.join("kas.db");
+    let schema = if db_path.is_file() {
+        match kas_store::Store::try_open(&db_path) {
+            Ok(_) => kas_store::SCHEMA_VERSION,
+            Err(kas_store::StoreError::SchemaTooNew { found, .. }) => found,
+            Err(_) => return None,
+        }
+    } else {
+        kas_store::SCHEMA_VERSION
+    };
+    let items = kas_store::SqliteBackupStore::offline(data_dir)
+        .list()
+        .ok()?;
+    let newest = items.first();
+    match newest {
+        Some(info) => {
+            let age_secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs())
+                .saturating_sub(u64::try_from(info.created_at).unwrap_or(0));
+            Some(format!(
+                "data: schema {schema}, {} backup(s), newest {}s ago ({})",
+                items.len(),
+                age_secs,
+                info.reason.as_str()
+            ))
+        }
+        None => Some(format!("data: schema {schema}, 0 backups")),
+    }
 }
 
 /// Opens the app database when it already exists so doctor uses the chosen binaries.

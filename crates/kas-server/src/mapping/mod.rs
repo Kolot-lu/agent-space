@@ -1,6 +1,7 @@
 //! Domain / app ↔ protocol DTO mapping (only place this conversion is allowed).
 
 mod agent;
+mod backup;
 mod base64;
 mod checkpoint;
 mod command;
@@ -19,6 +20,7 @@ mod task;
 mod time;
 
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
+pub(crate) use backup::{backup_info, backup_list, restore_outcome};
 pub(crate) use base64::encode as encode_base64;
 pub(crate) use checkpoint::{checkpoint, rollback_outcome, task_checkpoints};
 pub(crate) use command::{command_limits_in, command_run, system_load_snapshot};

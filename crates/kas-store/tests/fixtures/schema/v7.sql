@@ -1,0 +1,102 @@
+-- Generated schema fixture. Do not edit by hand unless reviewing.
+CREATE TABLE agent_events (
+    agent_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    at_nanos INTEGER NOT NULL,
+    kind_json TEXT NOT NULL,
+    PRIMARY KEY (agent_id, seq)
+);
+CREATE TABLE agents (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    payload TEXT NOT NULL, workspace_kind TEXT,
+    UNIQUE (project_id, name)
+);
+CREATE TABLE messages (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    recipient_agent_id TEXT,
+    created_at_nanos INTEGER NOT NULL,
+    read_at_nanos INTEGER,
+    payload TEXT NOT NULL
+);
+CREATE TABLE permission_requests (
+    id TEXT PRIMARY KEY NOT NULL,
+    agent_id TEXT NOT NULL,
+    created_at_nanos INTEGER NOT NULL,
+    is_pending INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE TABLE project_identity_undo (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    identity TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE TABLE projects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    created_at_nanos INTEGER NOT NULL
+, repos_json TEXT NOT NULL DEFAULT '[]', root TEXT NOT NULL DEFAULT '', description TEXT, icon_kind TEXT NOT NULL DEFAULT 'monogram', icon_value TEXT, icon_color TEXT, isolation TEXT NOT NULL DEFAULT 'worktrees', coordinator_can_edit_identity INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE provider_model_catalog (
+    provider TEXT PRIMARY KEY NOT NULL,
+    provider_version TEXT,
+    discovered_at TEXT NOT NULL,
+    models TEXT NOT NULL
+);
+CREATE TABLE settings_global (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    coordinator_provider TEXT NOT NULL,
+    coordinator_model TEXT NOT NULL,
+    coordinator_reasoning_effort TEXT,
+    worker_provider TEXT NOT NULL,
+    worker_model TEXT NOT NULL,
+    worker_reasoning_effort TEXT
+);
+CREATE TABLE settings_last_used (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    reasoning_effort TEXT,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE TABLE settings_project (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    coordinator_provider TEXT NOT NULL,
+    coordinator_model TEXT NOT NULL,
+    coordinator_reasoning_effort TEXT,
+    worker_provider TEXT NOT NULL,
+    worker_model TEXT NOT NULL,
+    worker_reasoning_effort TEXT,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE TABLE settings_provider_binary (
+    provider TEXT PRIMARY KEY NOT NULL,
+    path TEXT NOT NULL
+);
+CREATE TABLE settings_role (
+    project_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    reasoning_effort TEXT,
+    PRIMARY KEY (project_id, role),
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+INSERT INTO "agent_events" ("agent_id", "seq", "at_nanos", "kind_json") VALUES ('22222222-2222-4222-8222-222222222222', 1, 0, '{"type":"status_changed","status":{"type":"created"}}');
+INSERT INTO "agents" ("id", "project_id", "name", "payload", "workspace_kind") VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'idle-agent', '{"id":"22222222-2222-4222-8222-222222222222","project_id":"11111111-1111-4111-8111-111111111111","name":"idle-agent","role":"core","kind":"worker","model":{"provider":"claude","model":"opus","reasoning_effort":null},"permission_mode":"manual","status":{"type":"created"},"session_id":null,"workspace":null,"token_usage":{"input":0,"output":0,"cache_read":0,"cache_write":0}}', 'worktree');
+INSERT INTO "agents" ("id", "project_id", "name", "payload", "workspace_kind") VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'run-agent', '{"id":"33333333-3333-4333-8333-333333333333","project_id":"11111111-1111-4111-8111-111111111111","name":"run-agent","role":"core","kind":"worker","model":{"provider":"claude","model":"opus","reasoning_effort":null},"permission_mode":"manual","status":{"type":"running"},"session_id":null,"workspace":null,"token_usage":{"input":0,"output":0,"cache_read":0,"cache_write":0}}', 'worktree');
+INSERT INTO "messages" ("id", "project_id", "recipient_agent_id", "created_at_nanos", "read_at_nanos", "payload") VALUES ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 0, NULL, '{"id":"66666666-6666-4666-8666-666666666666","project_id":"11111111-1111-4111-8111-111111111111","from":{"type":"user"},"to":{"type":"agent","id":"22222222-2222-4222-8222-222222222222"},"kind":"note","subject":"subject","body":"hello","reply_to":null,"created_at":[1970,1,0,0,0,0,0,0,0],"read_at":null}');
+INSERT INTO "permission_requests" ("id", "agent_id", "created_at_nanos", "is_pending", "payload") VALUES ('77777777-7777-4777-8777-777777777777', '33333333-3333-4333-8333-333333333333', 0, 1, '{"id":"77777777-7777-4777-8777-777777777777","agent_id":"33333333-3333-4333-8333-333333333333","tool_title":"Edit","description":"write","options":[{"id":"allow","label":"Allow","kind":"allow_once"}],"status":{"type":"pending"},"created_at":[1970,1,0,0,0,0,0,0,0]}');
+INSERT INTO "projects" ("id", "name", "created_at_nanos", "repos_json", "root", "description", "icon_kind", "icon_value", "icon_color", "isolation", "coordinator_can_edit_identity") VALUES ('11111111-1111-4111-8111-111111111111', 'Fixture', 0, '[{"id":"44444444-4444-4444-8444-444444444444","project_id":"11111111-1111-4111-8111-111111111111","name":"main","path":"/var/folders/44/y7f2tgt54lq44wnmn4wg6zj80000gn/T/fixture-project","default_branch":"main","remote":null,"roles":[]}]', '/var/folders/44/y7f2tgt54lq44wnmn4wg6zj80000gn/T/fixture-project', NULL, 'monogram', NULL, NULL, 'worktrees', 1);
+INSERT INTO "settings_global" ("id", "coordinator_provider", "coordinator_model", "coordinator_reasoning_effort", "worker_provider", "worker_model", "worker_reasoning_effort") VALUES (1, 'claude', 'opus', NULL, 'claude', 'sonnet', NULL);
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555501', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555501","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Todo","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"todo"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555502', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555502","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"In progress","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"in_progress"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555503', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555503","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Review","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"review"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555504', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555504","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Done","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"done"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555505', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555505","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Blocked","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"blocked","resume_to":"todo"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');

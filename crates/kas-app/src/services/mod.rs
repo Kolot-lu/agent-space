@@ -5,6 +5,7 @@ mod agent_worktree;
 mod checkpoint;
 mod commands;
 mod coordinator;
+mod data;
 mod lookup;
 mod mailbox;
 mod mailbox_notifier;
@@ -23,6 +24,7 @@ pub use commands::{
     MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,
 };
 pub use coordinator::CoordinatorService;
+pub use data::{DEFAULT_KEEP_DAILY, DataService, KEEP_DAILY_MAX, KEEP_DAILY_MIN};
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use mailbox_notifier::MailboxNotifier;
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};

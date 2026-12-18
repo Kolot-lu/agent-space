@@ -1,0 +1,79 @@
+//! Pinned migration SQL hashes and the missing-fixture guard.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod common;
+
+use hex::encode as hex_encode;
+use kas_store::{LATEST, version_sql};
+use sha2::{Digest, Sha256};
+
+/// Pinned SHA-256 of every shipped `Vn` SQL text. Editing an old migration must fail this test
+/// (add a new version instead).
+#[test]
+fn migration_sql_hashes_are_pinned() {
+    let expected: &[(&str, &str)] = &[
+        (
+            "V1",
+            "81aed91d85a04efcbb3c0e47e6d098b11d01239674919128639213ef5a976946",
+        ),
+        (
+            "V2",
+            "c1b9e33b93d9d8315c5c115856386869a14b682dc3baba9575a4d02a6d752217",
+        ),
+        (
+            "V3",
+            "0dd6237a3e2d8c03028662221283470a0f8d64d3c8577a5dc2341bf970924cfb",
+        ),
+        (
+            "V4",
+            "b3fe89de67e151f9d746a11264fd6ad8bac4936beb97f25fc70c46b0321d4b53",
+        ),
+        (
+            "V5",
+            "a6a3a50d05bb8d176be6bcb7a0771caa8240bb5a837ef6e63056ac106a46c332",
+        ),
+        (
+            "V6",
+            "a3c92ffc270078c84147c1d346f92ef30eab61c25f076f2511950d5570115b08",
+        ),
+        (
+            "V7",
+            "4d57b890dc4ed0b7aa6796ddad3d9800b384fa5cdfdcf8aff90a3878530f1f51",
+        ),
+        (
+            "V8",
+            "dd307e46dd71d51814fcd0df9d1d22b6212a92c5b672d3bf47e5a5f033483aa6",
+        ),
+        (
+            "V9",
+            "b776257099fc320ea4e72c2ddc23bb29347e7375f09245dd907be4ae627b663c",
+        ),
+    ];
+    let actual = version_sql();
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "version_sql length changed; update pinned hashes and add a fixture"
+    );
+    for ((name, sql), (exp_name, exp_hash)) in actual.iter().zip(expected.iter()) {
+        assert_eq!(name, exp_name);
+        let got = hex_encode(Sha256::digest(sql.as_bytes()));
+        assert_eq!(
+            got, *exp_hash,
+            "migration {name} SQL changed; add a new version instead of editing a shipped migration"
+        );
+    }
+}
+
+#[test]
+fn every_schema_version_has_a_fixture_file() {
+    for n in 1..=LATEST {
+        let path = common::fixture_path(n);
+        assert!(
+            path.is_file(),
+            "missing schema fixture for v{n}: {}",
+            path.display()
+        );
+    }
+}

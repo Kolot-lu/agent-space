@@ -14,8 +14,9 @@ use axum::routing::get;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProviderSetupService, ReviewService, SettingsService,
+    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
+    MailboxService, ModelCatalogService, PanicService, ProviderSetupService, ReviewService,
+    SettingsService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -31,6 +32,7 @@ pub(crate) struct UiState {
     pub(crate) panic: Arc<PanicService>,
     pub(crate) review: Arc<ReviewService>,
     pub(crate) checkpoints: Arc<CheckpointService>,
+    pub(crate) data: Arc<DataService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) setup: Arc<ProviderSetupService>,
@@ -75,6 +77,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             panic: Arc::clone(&state.panic),
             review: Arc::clone(&state.review),
             checkpoints: Arc::clone(&state.checkpoints),
+            data: Arc::clone(&state.data),
             setup: Arc::clone(&state.setup),
             model_catalog: Arc::clone(&state.model_catalog),
             doctor: Arc::clone(&state.doctor),

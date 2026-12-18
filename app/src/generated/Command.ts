@@ -385,4 +385,12 @@ id: CommandId, } | { "type": "set_command_limits",
 /**
  * New admission limits.
  */
-limits: CommandLimits, } | { "type": "get_system_load" } | { "type": "get_panic_preview" } | { "type": "panic" };
+limits: CommandLimits, } | { "type": "get_system_load" } | { "type": "get_panic_preview" } | { "type": "panic" } | { "type": "list_backups" } | { "type": "create_backup" } | { "type": "restore_backup", 
+/**
+ * Exact backup file name.
+ */
+name: string, } | { "type": "set_backup_keep_daily", 
+/**
+ * Number of daily backups to retain.
+ */
+keep: number, };

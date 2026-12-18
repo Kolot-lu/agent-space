@@ -1,6 +1,11 @@
 //! Provider setup commands over `/ui`, with the launch key recorded on a fake connector.
 
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::too_many_lines
+)]
 
 use kas_app::testing::{
     FakeArtifactFetcher, FakeConnector, FakeInstallPlanner, FakeProviderAuth, FakeSettingsRepo,
@@ -147,11 +152,19 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
         Arc::clone(&deps.clock),
         Arc::clone(&deps.bus),
     ));
+    let data = kas_app::DataService::new(
+        Arc::new(kas_app::testing::FakeBackupStore::new(root.clone())),
+        Arc::clone(&settings) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.projects),
+        Arc::clone(&deps.agents),
+        9,
+    );
     let host = UiHost {
         commands,
         panic,
         review,
         checkpoints,
+        data,
         setup,
         model_catalog,
         doctor: kas_server::testing::fake_doctor_runner(),

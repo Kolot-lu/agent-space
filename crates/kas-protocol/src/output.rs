@@ -189,4 +189,24 @@ pub enum CommandOutput {
         /// Short human failure texts.
         failures: Vec<String>,
     },
+    /// Backup listing with data-dir metadata.
+    BackupList {
+        /// Listing payload.
+        list: dto::BackupList,
+    },
+    /// A single backup entry.
+    BackupInfo {
+        /// Backup.
+        backup: dto::BackupInfo,
+    },
+    /// Staged restore result.
+    RestoreOutcome {
+        /// Outcome.
+        outcome: dto::RestoreOutcome,
+    },
+    /// Updated daily backup retention.
+    BackupKeepDaily {
+        /// Stored keep count.
+        keep: u32,
+    },
 }

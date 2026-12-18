@@ -1,6 +1,7 @@
 //! In-memory fakes and generic port suites (feature `testing`).
 
 mod agent;
+mod backup_store;
 mod commands;
 mod delivery;
 mod deps;
@@ -20,6 +21,7 @@ mod system;
 mod util;
 
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
+pub use backup_store::FakeBackupStore;
 pub use commands::{
     FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
     FakeSystemMonitor,

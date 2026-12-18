@@ -18,8 +18,11 @@ mod model_catalog_jobs;
 mod system;
 mod tracing_init;
 
-pub use cli::{PanicCliArgs, run_panic_cli, run_panic_cli_io};
-pub use compose::{ComposeOptions, Composed, compose};
+pub use cli::{
+    BackupCliArgs, PanicCliArgs, run_backup_list, run_backup_restore, run_panic_cli,
+    run_panic_cli_io,
+};
+pub use compose::{ComposeOptions, Composed, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
 pub use doctor::{format_report, run_doctor, run_doctor_cli};
 pub use fake_binary::resolve_fake_binary;

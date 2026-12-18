@@ -3,6 +3,8 @@ import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { ApproveOutcome } from "./ApproveOutcome";
+import type { BackupInfo } from "./BackupInfo";
+import type { BackupList } from "./BackupList";
 import type { Checkpoint } from "./Checkpoint";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
@@ -17,6 +19,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
@@ -191,4 +194,20 @@ projects: Array<ProjectId>,
 /**
  * Short human failure texts.
  */
-failures: Array<string>, };
+failures: Array<string>, } | { "type": "backup_list", 
+/**
+ * Listing payload.
+ */
+list: BackupList, } | { "type": "backup_info", 
+/**
+ * Backup.
+ */
+backup: BackupInfo, } | { "type": "restore_outcome", 
+/**
+ * Outcome.
+ */
+outcome: RestoreOutcome, } | { "type": "backup_keep_daily", 
+/**
+ * Stored keep count.
+ */
+keep: number, };

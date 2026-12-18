@@ -24,6 +24,7 @@ struct SettingsTables {
     last_used: HashMap<ProjectId, ModelChoice>,
     provider_binaries: HashMap<ProviderId, PathBuf>,
     command_limits: Option<CommandLimits>,
+    backup_keep_daily: Option<u32>,
 }
 
 impl FakeSettingsRepo {
@@ -150,6 +151,16 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).command_limits = Some(limits.clone());
+        Ok(())
+    }
+
+    async fn load_backup_keep_daily(&self) -> AppResult<Option<u32>> {
+        Ok(lock(&self.state).backup_keep_daily)
+    }
+
+    async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state).backup_keep_daily = Some(keep);
         Ok(())
     }
 }

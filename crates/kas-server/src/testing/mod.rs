@@ -5,6 +5,7 @@
     clippy::expect_used,
     clippy::missing_panics_doc,
     clippy::panic,
+    clippy::too_many_lines,
     clippy::unwrap_used
 )]
 
@@ -16,15 +17,15 @@ use crate::ShutdownHandle;
 use crate::UiServer;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
+    FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
     FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, FakeWorkspace, InMemorySecretStore,
     ScriptedProviderSetup, memory_deps,
 };
 use kas_app::{
     AgentService, BroadcastEventBus, CommandDeps, CommandLimits, CommandService,
-    CoordinatorService, Deps, DoctorReport, EventBus, MailboxService, MessageDeliverer,
-    ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService, ToolHealth,
+    CoordinatorService, DataService, Deps, DoctorReport, EventBus, MailboxService,
+    MessageDeliverer, ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore,
+    SettingsRepo, SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -208,6 +209,13 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         .with_checkpoints(Arc::clone(&checkpoints));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
+    let data = DataService::new(
+        Arc::new(FakeBackupStore::new(workspace_root.clone())),
+        Arc::clone(&settings_repo) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.projects),
+        Arc::clone(&deps.agents),
+        9,
+    );
     let secrets = Arc::new(InMemorySecretStore::new());
     let setup = Arc::new(ProviderSetupService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
@@ -244,6 +252,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             panic,
             review,
             checkpoints,
+            data,
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),

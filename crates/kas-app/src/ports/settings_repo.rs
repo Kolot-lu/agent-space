@@ -92,4 +92,16 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()>;
+
+    /// Loads how many daily backups to keep, if persisted.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn load_backup_keep_daily(&self) -> AppResult<Option<u32>>;
+
+    /// Upserts how many daily backups to keep.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()>;
 }

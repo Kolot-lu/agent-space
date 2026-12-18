@@ -1,0 +1,51 @@
+-- Generated schema fixture. Do not edit by hand unless reviewing.
+CREATE TABLE agent_events (
+    agent_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    at_nanos INTEGER NOT NULL,
+    kind_json TEXT NOT NULL,
+    PRIMARY KEY (agent_id, seq)
+);
+CREATE TABLE agents (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    UNIQUE (project_id, name)
+);
+CREATE TABLE messages (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    recipient_agent_id TEXT,
+    created_at_nanos INTEGER NOT NULL,
+    read_at_nanos INTEGER,
+    payload TEXT NOT NULL
+);
+CREATE TABLE permission_requests (
+    id TEXT PRIMARY KEY NOT NULL,
+    agent_id TEXT NOT NULL,
+    created_at_nanos INTEGER NOT NULL,
+    is_pending INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE TABLE projects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    created_at_nanos INTEGER NOT NULL
+);
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+INSERT INTO "agent_events" ("agent_id", "seq", "at_nanos", "kind_json") VALUES ('22222222-2222-4222-8222-222222222222', 1, 0, '{"type":"status_changed","status":{"type":"created"}}');
+INSERT INTO "agents" ("id", "project_id", "name", "payload") VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'idle-agent', '{"id":"22222222-2222-4222-8222-222222222222","project_id":"11111111-1111-4111-8111-111111111111","name":"idle-agent","role":"core","kind":"worker","model":{"provider":"claude","model":"opus","reasoning_effort":null},"permission_mode":"manual","status":{"type":"created"},"session_id":null,"workspace":null,"token_usage":{"input":0,"output":0,"cache_read":0,"cache_write":0}}');
+INSERT INTO "agents" ("id", "project_id", "name", "payload") VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'run-agent', '{"id":"33333333-3333-4333-8333-333333333333","project_id":"11111111-1111-4111-8111-111111111111","name":"run-agent","role":"core","kind":"worker","model":{"provider":"claude","model":"opus","reasoning_effort":null},"permission_mode":"manual","status":{"type":"running"},"session_id":null,"workspace":null,"token_usage":{"input":0,"output":0,"cache_read":0,"cache_write":0}}');
+INSERT INTO "messages" ("id", "project_id", "recipient_agent_id", "created_at_nanos", "read_at_nanos", "payload") VALUES ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 0, NULL, '{"id":"66666666-6666-4666-8666-666666666666","project_id":"11111111-1111-4111-8111-111111111111","from":{"type":"user"},"to":{"type":"agent","id":"22222222-2222-4222-8222-222222222222"},"kind":"note","subject":"subject","body":"hello","reply_to":null,"created_at":[1970,1,0,0,0,0,0,0,0],"read_at":null}');
+INSERT INTO "permission_requests" ("id", "agent_id", "created_at_nanos", "is_pending", "payload") VALUES ('77777777-7777-4777-8777-777777777777', '33333333-3333-4333-8333-333333333333', 0, 1, '{"id":"77777777-7777-4777-8777-777777777777","agent_id":"33333333-3333-4333-8333-333333333333","tool_title":"Edit","description":"write","options":[{"id":"allow","label":"Allow","kind":"allow_once"}],"status":{"type":"pending"},"created_at":[1970,1,0,0,0,0,0,0,0]}');
+INSERT INTO "projects" ("id", "name", "created_at_nanos") VALUES ('11111111-1111-4111-8111-111111111111', 'Fixture', 0);
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555501', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555501","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Todo","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"todo"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555502', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555502","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"In progress","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"in_progress"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555503', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555503","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Review","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"review"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555504', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555504","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Done","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"done"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');
+INSERT INTO "tasks" ("id", "project_id", "payload") VALUES ('55555555-5555-4555-8555-555555555505', '11111111-1111-4111-8111-111111111111', '{"id":"55555555-5555-4555-8555-555555555505","project_id":"11111111-1111-4111-8111-111111111111","phase_id":null,"title":"Blocked","spec":{"description":"","steps":[],"files":[],"acceptance":[]},"role":"core","status":{"type":"blocked","resume_to":"todo"},"assignee":null,"depends_on":[],"time_active":{"secs":0,"nanos":0},"summary":null}');

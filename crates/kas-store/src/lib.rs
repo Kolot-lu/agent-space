@@ -3,19 +3,27 @@
 //! Implements repository ports against SQLite and owns schema migrations. All SQL stays here.
 //! Other crates call through ports and never issue queries or hold connection types themselves.
 
+mod backup;
 mod codec;
 mod db;
 mod error;
 mod event_log;
 mod migrations;
 mod repos;
+mod restore;
 
+pub use backup::{
+    BackupNameParts, OfflineBackupStore, RESTORE_PENDING, SqliteBackupStore, backup_path,
+    backups_dir, format_backup_name, validate_backup_name, write_via_part,
+};
 pub use error::StoreError;
 pub use event_log::SqliteEventLog;
+pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAgentRepo, SqliteIdentityUndoRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
     SqlitePermissionRepo, SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
 };
+pub use restore::apply_pending_restore;
 
 use crate::db::Db;
 use kas_app::AppResult;
@@ -32,14 +40,22 @@ pub struct Store {
 
 impl Store {
     /// Opens (or creates) the database at `path`, creating parent directories as needed,
-    /// then runs migrations.
+    /// then runs migrations (with a before-migration backup when upgrading a file DB).
     ///
     /// # Errors
-    /// Returns [`kas_app::AppError::Storage`] on I/O, SQLite or migration failure.
+    /// Returns [`kas_app::AppError`] on I/O, SQLite, schema-too-new, or migration failure.
     pub fn open(path: &Path) -> AppResult<Self> {
-        Ok(Self {
-            db: Db::open_path(path)?,
-        })
+        Self::try_open(path).map_err(Into::into)
+    }
+
+    /// Like [`Self::open`], but returns [`StoreError`] (for daemon `SchemaTooNew` handling).
+    ///
+    /// # Errors
+    /// I/O, SQLite, schema-too-new, or migration failure.
+    pub fn try_open(path: &Path) -> Result<Self, StoreError> {
+        let db = Db::open_path(path)?;
+        db.ensure_backups_dir()?;
+        Ok(Self { db })
     }
 
     /// Opens an in-memory database with the same migrations (for tests).
@@ -50,6 +66,24 @@ impl Store {
         Ok(Self {
             db: Db::open_memory()?,
         })
+    }
+
+    /// Backup adapter sharing this store's connection (file-backed stores only).
+    ///
+    /// # Errors
+    /// Returns [`kas_app::AppError::Storage`] when the store has no data directory.
+    pub fn backups(&self) -> AppResult<SqliteBackupStore> {
+        let data_dir = self
+            .db
+            .data_dir()
+            .ok_or_else(|| StoreError::Internal("backups require a file-backed store".into()))?
+            .to_path_buf();
+        let db_path = self
+            .db
+            .db_path()
+            .ok_or_else(|| StoreError::Internal("backups require a file-backed store".into()))?
+            .to_path_buf();
+        Ok(SqliteBackupStore::new(self.db.clone(), data_dir, db_path))
     }
 
     /// Project repository handle sharing this store's connection.
@@ -110,7 +144,7 @@ impl Store {
 /// Creates a file-backed [`Store`] at `path` (see [`Store::open`]).
 ///
 /// # Errors
-/// Returns [`kas_app::AppError::Storage`] on I/O, SQLite or migration failure.
+/// Returns [`kas_app::AppError`] on I/O, SQLite or migration failure.
 pub fn open(path: &Path) -> AppResult<Store> {
     Store::open(path)
 }

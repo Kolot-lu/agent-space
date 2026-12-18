@@ -1,11 +1,25 @@
 //! Shared helpers for store migration integration tests.
+//!
+//! Not every test binary uses every helper; that is expected for a shared support module.
 
+#![allow(dead_code)]
+#![allow(unused_imports)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod fixture_seed;
+mod fixtures;
 
 use rusqlite::Connection;
 use std::path::PathBuf;
 
+pub(crate) use fixture_seed::seed_representative_rows;
+pub(crate) use fixtures::{
+    build_versioned_db, dump_sql, fixture_path, load_fixture_sql, normalized_master,
+    normalized_master_of_fresh_db, table_counts,
+};
+
 /// Creates a uniquely named temp directory under the system temp path.
+#[allow(dead_code)]
 pub(crate) fn temp_dir(prefix: &str) -> PathBuf {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

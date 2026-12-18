@@ -1,6 +1,7 @@
 //! Application ports: traits that adapters implement.
 
 mod agent;
+mod backup_store;
 mod commands;
 mod delivery;
 mod doctor;
@@ -22,6 +23,7 @@ pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
     PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
 };
+pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};
 pub use commands::{
     CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,
     SystemLoad, SystemMonitor,

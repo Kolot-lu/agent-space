@@ -20,8 +20,9 @@ pub use error::ServerError;
 pub use shutdown::ShutdownHandle;
 
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProviderSetupService, ReviewService, SettingsService,
+    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
+    MailboxService, ModelCatalogService, PanicService, ProviderSetupService, ReviewService,
+    SettingsService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -56,6 +57,8 @@ pub struct UiHost {
     pub review: Arc<ReviewService>,
     /// Task worktree checkpoints / rollback.
     pub checkpoints: Arc<CheckpointService>,
+    /// Device-wide backups and restore staging.
+    pub data: Arc<DataService>,
     /// Provider setup status, chosen binary and API keys.
     pub setup: Arc<ProviderSetupService>,
     /// Live / stored model catalogs.
@@ -79,6 +82,7 @@ pub struct UiServer {
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    data: Arc<DataService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
@@ -115,6 +119,7 @@ impl UiServer {
             panic: host.panic,
             review: host.review,
             checkpoints: host.checkpoints,
+            data: host.data,
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
@@ -134,6 +139,7 @@ impl UiServer {
             panic: self.panic,
             review: self.review,
             checkpoints: self.checkpoints,
+            data: self.data,
             coordinator: self.coordinator,
             settings: self.settings,
             setup: self.setup,

@@ -1,5 +1,15 @@
 //! Ordered SQLite schema migrations using `PRAGMA user_version`.
 //!
+//! # Rules
+//! - Append-only `const Vn` SQL; a shipped `Vn` is never edited (add a new version instead).
+//! - Prefer additive changes (new tables/columns).
+//! - Each version runs in its own transaction and sets `PRAGMA user_version`.
+//!
+//! # Fixtures
+//! Schema fixtures live in `tests/fixtures/schema/v<N>.sql` for every `N` in `1..=LATEST`.
+//! Before adding a new version, regenerate the latest fixture:
+//! `cargo test -p kas-store generate_latest_schema_fixture -- --ignored --nocapture`
+//!
 //! `rusqlite_migration` 2.x is not yet published against workspace `rusqlite` 0.44
 //! (latest 2.9 pins 0.43), so migrations are applied here with the same
 //! `user_version` scheme.
@@ -11,7 +21,7 @@ use rusqlite::Connection;
 ///
 /// Timestamps in typed columns are Unix nanoseconds (`i64` INTEGER).
 /// Nested domain values round-trip via JSON `payload` / `kind_json` columns.
-const V1: &str = r"
+pub(crate) const V1: &str = r"
 CREATE TABLE projects (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
@@ -59,12 +69,12 @@ CREATE TABLE agent_events (
 ";
 
 /// Schema V2: persist project repos as JSON on `projects`.
-const V2: &str = r"
+pub(crate) const V2: &str = r"
 ALTER TABLE projects ADD COLUMN repos_json TEXT NOT NULL DEFAULT '[]';
 ";
 
 /// Schema V3: persisted model settings (global, project, role, last-used).
-const V3: &str = r"
+pub(crate) const V3: &str = r"
 CREATE TABLE settings_global (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
     coordinator_provider TEXT NOT NULL,
@@ -106,7 +116,7 @@ CREATE TABLE settings_last_used (
 ";
 
 /// Schema V4: chosen provider CLI path (the binary the user picked).
-const V4: &str = r"
+pub(crate) const V4: &str = r"
 CREATE TABLE settings_provider_binary (
     provider TEXT PRIMARY KEY NOT NULL,
     path TEXT NOT NULL
@@ -114,7 +124,7 @@ CREATE TABLE settings_provider_binary (
 ";
 
 /// Schema V5: discovered provider model catalogs.
-const V5: &str = r"
+pub(crate) const V5: &str = r"
 CREATE TABLE provider_model_catalog (
     provider TEXT PRIMARY KEY NOT NULL,
     provider_version TEXT,
@@ -124,7 +134,7 @@ CREATE TABLE provider_model_catalog (
 ";
 
 /// Schema V6: project is a folder (root, description, icon, isolation) + agent `workspace_kind`.
-const V6: &str = r"
+pub(crate) const V6: &str = r"
 ALTER TABLE projects ADD COLUMN root TEXT NOT NULL DEFAULT '';
 ALTER TABLE projects ADD COLUMN description TEXT;
 ALTER TABLE projects ADD COLUMN icon_kind TEXT NOT NULL DEFAULT 'monogram';
@@ -139,7 +149,7 @@ UPDATE agents SET workspace_kind = 'worktree';
 ";
 
 /// Schema V7: coordinator identity-edit switch + one-step undo table.
-const V7: &str = r"
+pub(crate) const V7: &str = r"
 ALTER TABLE projects ADD COLUMN coordinator_can_edit_identity INTEGER NOT NULL DEFAULT 1;
 CREATE TABLE project_identity_undo (
     project_id TEXT PRIMARY KEY NOT NULL,
@@ -149,7 +159,7 @@ CREATE TABLE project_identity_undo (
 ";
 
 /// Schema V8: persisted command admission / memory-guard limits.
-const V8: &str = r"
+pub(crate) const V8: &str = r"
 CREATE TABLE settings_command_limits (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
     heavy_cap INTEGER NOT NULL,
@@ -160,39 +170,73 @@ CREATE TABLE settings_command_limits (
 );
 ";
 
-const LATEST: u32 = 8;
+/// Schema V9: how many daily backups to keep.
+pub(crate) const V9: &str = r"
+CREATE TABLE settings_backup_keep_daily (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    keep_daily INTEGER NOT NULL
+);
+";
+
+/// Latest schema version supported by this build.
+pub const LATEST: u32 = 9;
+
+/// Alias of [`LATEST`] for daemon / backup naming.
+pub const SCHEMA_VERSION: u32 = LATEST;
+
+/// SQL text for every shipped version, in order (for pinned-hash and fixture tests).
+#[must_use]
+pub fn version_sql() -> &'static [(&'static str, &'static str)] {
+    &[
+        ("V1", V1),
+        ("V2", V2),
+        ("V3", V3),
+        ("V4", V4),
+        ("V5", V5),
+        ("V6", V6),
+        ("V7", V7),
+        ("V8", V8),
+        ("V9", V9),
+    ]
+}
 
 /// Applies pending migrations in order; each version runs in its own transaction.
 pub(crate) fn to_latest(conn: &mut Connection) -> Result<(), StoreError> {
+    to_version(conn, LATEST)
+}
+
+/// Applies migrations up to `target` (inclusive). Used by fixture generation.
+pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), StoreError> {
     let current: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if current > LATEST {
+        return Err(StoreError::SchemaTooNew {
+            found: current,
+            supported: LATEST,
+        });
+    }
+    if target > LATEST {
         return Err(StoreError::Internal(format!(
-            "database user_version {current} is newer than supported {LATEST}"
+            "migration target {target} exceeds LATEST {LATEST}"
         )));
     }
-    if current < 1 {
-        run_version(conn, 1, V1)?;
-    }
-    if current < 2 {
-        run_version(conn, 2, V2)?;
-    }
-    if current < 3 {
-        run_version(conn, 3, V3)?;
-    }
-    if current < 4 {
-        run_version(conn, 4, V4)?;
-    }
-    if current < 5 {
-        run_version(conn, 5, V5)?;
-    }
-    if current < 6 {
-        run_version(conn, 6, V6)?;
-    }
-    if current < 7 {
-        run_version(conn, 7, V7)?;
-    }
-    if current < 8 {
-        run_version(conn, 8, V8)?;
+    let steps: &[(u32, &str)] = &[
+        (1, V1),
+        (2, V2),
+        (3, V3),
+        (4, V4),
+        (5, V5),
+        (6, V6),
+        (7, V7),
+        (8, V8),
+        (9, V9),
+    ];
+    for &(version, sql) in steps {
+        if version > target {
+            break;
+        }
+        if current < version {
+            run_version(conn, version, sql)?;
+        }
     }
     Ok(())
 }
