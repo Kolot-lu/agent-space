@@ -72,6 +72,26 @@ pub enum CommandOutput {
         /// Outcome.
         outcome: dto::ApproveOutcome,
     },
+    /// Task checkpoints snapshot.
+    TaskCheckpoints {
+        /// Checkpoints.
+        checkpoints: dto::TaskCheckpoints,
+    },
+    /// A single checkpoint.
+    Checkpoint {
+        /// Checkpoint.
+        checkpoint: dto::Checkpoint,
+    },
+    /// File change list (checkpoint diff or similar).
+    FileChanges {
+        /// Changed files.
+        files: Vec<dto::FileChange>,
+    },
+    /// Rollback outcome.
+    RollbackOutcome {
+        /// Outcome.
+        outcome: dto::RollbackOutcome,
+    },
     /// List of mailbox messages.
     Messages {
         /// Messages.

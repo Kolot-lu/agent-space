@@ -9,9 +9,10 @@ use crate::model_catalog_jobs::wire_model_catalog;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use commands::build_command_service;
 use kas_app::{
-    AgentService, CommandService, CoordinatorService, Deps, MailboxService, ModelCatalogService,
-    PanicService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, ReviewService,
-    SecretStore, SettingsRepo, SettingsService, build_agent_graph,
+    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
+    ModelCatalogService, PanicService, ProviderAuthPorts, ProviderInstallPorts,
+    ProviderSetupService, ReviewService, SecretStore, SettingsRepo, SettingsService,
+    build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -150,7 +151,16 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     let (agents, mailbox) = build_agent_graph(deps.clone());
     let commands = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
-    let review = ReviewService::new(deps.clone(), Arc::clone(&mailbox));
+    let checkpoints =
+        CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let review = ReviewService::new(deps.clone(), Arc::clone(&mailbox))
+        .with_checkpoints(Arc::clone(&checkpoints));
+    let prune_on_start = Arc::clone(&checkpoints);
+    tokio::spawn(async move {
+        if let Err(err) = prune_on_start.prune().await {
+            tracing::warn!(%err, "checkpoint prune on daemon start failed");
+        }
+    });
     let recovered = agents
         .recover_after_crash()
         .await
@@ -180,6 +190,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         commands: Arc::clone(&commands),
         panic,
         review,
+        checkpoints,
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -200,6 +211,7 @@ struct AppServices {
     commands: Arc<CommandService>,
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
+    checkpoints: Arc<CheckpointService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
@@ -235,6 +247,7 @@ impl AppServices {
                 commands: Arc::clone(&self.commands),
                 panic: Arc::clone(&self.panic),
                 review: Arc::clone(&self.review),
+                checkpoints: Arc::clone(&self.checkpoints),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 doctor,
@@ -276,6 +289,7 @@ fn build_mcp_surface(
         Arc::clone(&services.settings),
         Arc::clone(&services.model_catalog),
         Arc::clone(&services.review),
+        Arc::clone(&services.checkpoints),
     );
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.

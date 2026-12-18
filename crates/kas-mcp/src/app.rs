@@ -1,14 +1,15 @@
 //! Application service handles shared by MCP tools.
 
 use kas_app::{
-    AgentService, CommandService, Deps, MailboxService, ModelCatalogService, ProjectService,
-    ReviewService, SettingsService, TaskService,
+    AgentService, CheckpointService, CommandService, Deps, MailboxService, ModelCatalogService,
+    ProjectService, ReviewService, SettingsService, TaskService,
 };
 use std::sync::Arc;
 
 /// Services MCP tools call into. Construct once at the composition root.
 pub struct McpApp {
     review: Arc<ReviewService>,
+    checkpoints: Arc<CheckpointService>,
     deps: Deps,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
@@ -23,6 +24,7 @@ impl Clone for McpApp {
     fn clone(&self) -> Self {
         Self {
             review: Arc::clone(&self.review),
+            checkpoints: Arc::clone(&self.checkpoints),
             deps: self.deps.clone(),
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
@@ -38,10 +40,11 @@ impl Clone for McpApp {
 impl McpApp {
     /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog` and `review` should be the same
-    /// instances used by the UI server so live sessions, the command queue, delivery, model
-    /// defaults, catalogs and review/merge stay consistent.
+    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog`, `review` and `checkpoints`
+    /// should be the same instances used by the UI server so live sessions, the command queue,
+    /// delivery, model defaults, catalogs, review/merge and checkpoints stay consistent.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         deps: Deps,
         agents: Arc<AgentService>,
@@ -50,9 +53,11 @@ impl McpApp {
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
+        checkpoints: Arc<CheckpointService>,
     ) -> Self {
         Self {
             review,
+            checkpoints,
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps.clone()),
             agents,
@@ -98,6 +103,12 @@ impl McpApp {
     #[must_use]
     pub fn review(&self) -> &ReviewService {
         &self.review
+    }
+
+    /// Task worktree checkpoints / rollback (same instance as the UI server).
+    #[must_use]
+    pub fn checkpoints(&self) -> &CheckpointService {
+        &self.checkpoints
     }
 
     /// Project service.

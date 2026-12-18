@@ -2,10 +2,12 @@
 
 mod agent;
 mod base64;
+mod checkpoint;
 mod command;
 mod doctor;
 mod error;
 mod event;
+mod files;
 mod ids;
 mod message;
 mod permission;
@@ -18,10 +20,12 @@ mod time;
 
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
 pub(crate) use base64::encode as encode_base64;
+pub(crate) use checkpoint::{checkpoint, rollback_outcome, task_checkpoints};
 pub(crate) use command::{command_limits_in, command_run, system_load_snapshot};
 pub(crate) use doctor::doctor_report;
 pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
+pub(crate) use files::file_changes;
 pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_command_id, parse_permission_request_id, parse_project_id,
     parse_repo_id, parse_task_id, project_id_out,

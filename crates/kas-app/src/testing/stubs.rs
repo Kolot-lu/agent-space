@@ -1,8 +1,8 @@
 //! Rejecting connector/workspace doubles for tests that never launch agents.
 
 use crate::ports::{
-    AgentConnector, AgentSession, BranchReview, EventSink, LaunchSpec, MergeOutcome, ModelOption,
-    ProviderHealth, ProviderInfo, Workspace,
+    AgentConnector, AgentSession, BranchReview, Checkpoint, CheckpointList, EventSink, FileChange,
+    LaunchSpec, MergeOutcome, ModelOption, ProviderHealth, ProviderInfo, Workspace,
 };
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProjectId, ProviderId};
@@ -85,6 +85,50 @@ impl Workspace for RejectingWorkspace {
         _target: &str,
         _message: &str,
     ) -> AppResult<MergeOutcome> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn create_checkpoint(
+        &self,
+        _worktree: &Path,
+        _task: &str,
+        _label: &str,
+    ) -> AppResult<Checkpoint> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn list_checkpoints(&self, _worktree: &Path, _task: &str) -> AppResult<CheckpointList> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn checkpoint_diff(
+        &self,
+        _worktree: &Path,
+        _task: &str,
+        _number: u32,
+    ) -> AppResult<Vec<FileChange>> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn restore_checkpoint(
+        &self,
+        _worktree: &Path,
+        _task: &str,
+        _number: u32,
+    ) -> AppResult<()> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn checkpoint_tasks(&self, _repo: &Path) -> AppResult<Vec<(String, i64)>> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn delete_checkpoints(
+        &self,
+        _repo: &Path,
+        _task: &str,
+        _keep_newest: u32,
+    ) -> AppResult<u32> {
         Err(AppError::Runtime("stub".into()))
     }
 }

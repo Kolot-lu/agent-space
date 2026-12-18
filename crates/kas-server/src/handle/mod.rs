@@ -1,6 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod checkpoint;
 mod commands;
 mod mailbox;
 mod panic;
@@ -15,11 +16,11 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProjectService, ProviderSetupService, ReviewService,
-    SettingsService, TaskService,
+    AgentService, AppError, AppResult, CheckpointService, CommandService, CoordinatorService, Deps,
+    MailboxService, ModelCatalogService, PanicService, ProjectService, ProviderSetupService,
+    ReviewService, SettingsService, TaskService,
 };
-use kas_domain::{Agent, AgentId};
+use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{Command, CommandOutput, Outcome};
 use std::future::Future;
 use std::sync::Arc;
@@ -37,6 +38,7 @@ pub(crate) struct Handler {
     commands: Arc<CommandService>,
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
+    checkpoints: Arc<CheckpointService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -65,12 +67,24 @@ impl Handler {
             commands: host.commands,
             panic: host.panic,
             review: host.review,
+            checkpoints: host.checkpoints,
             coordinator,
             settings,
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
             shutdown: host.shutdown,
+        }
+    }
+
+    async fn with_task<F, Fut>(&self, task: kas_protocol::TaskId, f: F) -> Outcome
+    where
+        F: FnOnce(TaskId) -> Fut,
+        Fut: std::future::Future<Output = Outcome>,
+    {
+        match mapping::parse_task_id(&task) {
+            Ok(id) => f(id).await,
+            Err(error) => Outcome::Failure { error },
         }
     }
 
@@ -110,6 +124,12 @@ impl Handler {
             Command::GetTaskReview { task } => self.get_task_review(task).await,
             Command::ApproveTask { task } => self.approve_task(task).await,
             Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,
+            Command::ListCheckpoints { task } => self.list_checkpoints(task).await,
+            Command::CreateCheckpoint { task, label } => self.create_checkpoint(task, label).await,
+            Command::CheckpointDiff { task, number } => self.checkpoint_diff(task, number).await,
+            Command::RollbackCheckpoint { task, number } => {
+                self.rollback_checkpoint(task, number).await
+            }
             Command::ListAgents { project } => self.list_agents(project).await,
             Command::SpawnAgent { project, agent } => self.spawn_agent(project, agent).await,
             Command::SendInput { agent, text } => self.send_input(agent, text).await,

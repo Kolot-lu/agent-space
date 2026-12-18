@@ -13,10 +13,14 @@ use crate::resolve::{
     require_coord_caller,
 };
 use crate::tools::args::{
-    AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CreateTaskArgs, GetTaskReviewArgs,
-    SendInputArgs, SpawnAgentArgs, UpdateProjectArgs, UpdateTaskArgs,
+    AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs, CheckpointTaskArgs,
+    CreateCheckpointArgs, CreateTaskArgs, GetTaskReviewArgs, SendInputArgs, SpawnAgentArgs,
+    UpdateProjectArgs, UpdateTaskArgs,
 };
-use kas_app::{AppError, ApproveOutcome, EditOrigin, ReviewTarget, TaskReview};
+use kas_app::{
+    AppError, ApproveOutcome, CheckpointTarget, EditOrigin, ReviewTarget, RollbackOutcome,
+    TaskCheckpoints, TaskReview,
+};
 use kas_domain::{
     Agent, AgentKind, Answerer, ModelChoice, ProjectId, Task, TaskCommand, TaskId, TaskSpec,
 };
@@ -168,14 +172,80 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<GetTaskReviewArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_task_id(&args.task)?;
-        if let Err(err) = require_project_task(&self.app, id, caller.project_id).await {
-            return Ok(app_err(&err));
-        }
-        Ok(map_app_result(self.app.review().get(id).await, |review| {
-            text_ok(format_task_review(&review))
-        }))
+        with_scoped_task(self, &ctx, &args.task, |id| async move {
+            map_app_result(self.app.review().get(id).await, |review| {
+                text_ok(format_task_review(&review))
+            })
+        })
+        .await
+    }
+
+    /// Lists checkpoints for a task (newest first).
+    #[tool(description = "List checkpoints for a task (newest first; marks current)")]
+    async fn list_checkpoints(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CheckpointTaskArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        with_scoped_task(self, &ctx, &args.task, |id| async move {
+            map_app_result(self.app.checkpoints().list(id).await, |checkpoints| {
+                text_ok(format_task_checkpoints(&checkpoints))
+            })
+        })
+        .await
+    }
+
+    /// Creates a manual checkpoint for a task worktree.
+    #[tool(description = "Create a checkpoint snapshot for a task worktree")]
+    async fn create_checkpoint(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CreateCheckpointArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        with_scoped_task(self, &ctx, &args.task, |id| async move {
+            map_app_result(
+                self.app.checkpoints().create(id, args.label).await,
+                |checkpoint| {
+                    text_ok(format!(
+                        "checkpoint #{} “{}” created",
+                        checkpoint.number, checkpoint.label
+                    ))
+                },
+            )
+        })
+        .await
+    }
+
+    /// Diff of a checkpoint against the current worktree.
+    #[tool(description = "Show files changed since a checkpoint (vs current worktree)")]
+    async fn get_checkpoint_diff(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CheckpointNumberArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        with_scoped_task(self, &ctx, &args.task, |id| async move {
+            map_app_result(
+                self.app.checkpoints().diff(id, args.number).await,
+                |files| text_ok(format_checkpoint_diff(&files)),
+            )
+        })
+        .await
+    }
+
+    /// Rolls a task worktree back to a checkpoint.
+    #[tool(description = "Roll a task worktree back to a checkpoint (takes a backup first)")]
+    async fn rollback_task(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CheckpointNumberArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        with_scoped_task(self, &ctx, &args.task, |id| async move {
+            match self.app.checkpoints().rollback(id, args.number).await {
+                Ok(outcome) => text_ok(format_rollback_outcome(&outcome)),
+                Err(err) => app_err(&err),
+            }
+        })
+        .await
     }
 
     /// Assigns or clears a task assignee.
@@ -350,6 +420,55 @@ fn format_approve_outcome(outcome: &ApproveOutcome) -> String {
     }
 }
 
+fn format_task_checkpoints(checkpoints: &TaskCheckpoints) -> String {
+    match &checkpoints.target {
+        CheckpointTarget::NoAssignee => {
+            "checkpoints need an agent working in its own worktree (no assignee)".into()
+        }
+        CheckpointTarget::InPlace => {
+            "checkpoints need an agent working in its own worktree (in-place agent)".into()
+        }
+        CheckpointTarget::Worktree { list } if list.items.is_empty() => {
+            "No checkpoints yet. One is saved when work starts, when the task is sent for review and when it is sent back.".into()
+        }
+        CheckpointTarget::Worktree { list } => {
+            let current = list.current;
+            list.items
+                .iter()
+                .map(|item| {
+                    let marker = if current == Some(item.number) {
+                        " (current)"
+                    } else {
+                        ""
+                    };
+                    format!(
+                        "#{} {} · {} · {} files +{} −{}{marker}",
+                        item.number,
+                        item.label,
+                        item.created_at,
+                        item.files,
+                        item.added,
+                        item.removed
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+    }
+}
+
+fn format_rollback_outcome(outcome: &RollbackOutcome) -> String {
+    let paused = if outcome.paused_agent {
+        "agent paused"
+    } else {
+        "agent not paused"
+    };
+    format!(
+        "rolled back; backup “{}” (#{}); {paused}",
+        outcome.backup.label, outcome.backup.number
+    )
+}
+
 fn format_task_review(review: &TaskReview) -> String {
     match &review.target {
         ReviewTarget::NoAssignee => format!(
@@ -402,6 +521,42 @@ async fn require_project_task(
         });
     }
     Ok(task)
+}
+
+/// Parses `task`, scopes it to the caller's project, then runs `run`.
+async fn with_scoped_task<'a, F, Fut>(
+    handler: &'a McpHandler,
+    ctx: &RequestContext<RoleServer>,
+    task: &str,
+    run: F,
+) -> Result<CallToolResult, McpError>
+where
+    F: FnOnce(TaskId) -> Fut,
+    Fut: std::future::Future<Output = CallToolResult> + 'a,
+{
+    let caller = require_coord_caller(ctx, &handler.tokens)?;
+    let id = parse_task_id(task)?;
+    if let Err(err) = require_project_task(&handler.app, id, caller.project_id).await {
+        return Ok(app_err(&err));
+    }
+    Ok(run(id).await)
+}
+
+fn format_checkpoint_diff(files: &[kas_app::FileChange]) -> String {
+    if files.is_empty() {
+        return "(no changes)".into();
+    }
+    files
+        .iter()
+        .map(|f| {
+            if f.binary {
+                format!("{} (binary)", f.path)
+            } else {
+                format!("{} +{} −{}", f.path, f.added, f.removed)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn resolve_spawn_model(

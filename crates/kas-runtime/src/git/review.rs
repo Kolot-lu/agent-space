@@ -1,9 +1,10 @@
 //! Read-only branch review against a target branch.
 
-use super::cmd::{git, git_raw};
+use super::cmd::git;
 use super::helpers::{current_branch, porcelain_paths};
+use super::numstat::{add_untracked, diff_numstat, merge_numstat};
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, BranchReview, FileChange};
+use kas_app::{AppError, AppResult, BranchReview};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -53,76 +54,6 @@ async fn count_ahead(worktree: &Path, target: &str, branch: &str) -> AppResult<u
         .map_err(|_| AppError::Runtime(format!("invalid rev-list count: {}", out.trim())))
 }
 
-async fn diff_numstat(cwd: &Path, args: &[&str]) -> AppResult<String> {
-    git(cwd, args).await.map_err(AppError::from)
-}
-
-fn merge_numstat(into: &mut BTreeMap<String, FileChange>, text: &str) {
-    for line in text.lines() {
-        let Some(change) = parse_numstat_line(line) else {
-            continue;
-        };
-        into.entry(change.path.clone())
-            .and_modify(|existing| {
-                existing.added = existing.added.saturating_add(change.added);
-                existing.removed = existing.removed.saturating_add(change.removed);
-                existing.binary = existing.binary || change.binary;
-            })
-            .or_insert(change);
-    }
-}
-
-fn parse_numstat_line(line: &str) -> Option<FileChange> {
-    let mut parts = line.splitn(3, '\t');
-    let added_raw = parts.next()?;
-    let removed_raw = parts.next()?;
-    let path = parts.next()?.to_owned();
-    if path.is_empty() {
-        return None;
-    }
-    if added_raw == "-" && removed_raw == "-" {
-        return Some(FileChange {
-            path,
-            added: 0,
-            removed: 0,
-            binary: true,
-        });
-    }
-    let added = added_raw.parse::<u32>().unwrap_or(0);
-    let removed = removed_raw.parse::<u32>().unwrap_or(0);
-    Some(FileChange {
-        path,
-        added,
-        removed,
-        binary: false,
-    })
-}
-
-async fn add_untracked(into: &mut BTreeMap<String, FileChange>, worktree: &Path) -> AppResult<()> {
-    let status = git(
-        worktree,
-        &["status", "--porcelain", "--untracked-files=normal"],
-    )
-    .await
-    .map_err(AppError::from)?;
-    for line in status.lines() {
-        if !line.starts_with("?? ") {
-            continue;
-        }
-        let path = line[3..].trim().to_owned();
-        if path.is_empty() {
-            continue;
-        }
-        into.entry(path.clone()).or_insert(FileChange {
-            path,
-            added: 0,
-            removed: 0,
-            binary: false,
-        });
-    }
-    Ok(())
-}
-
 /// Runs `git merge-tree --write-tree --name-only` and returns conflicted paths.
 pub(super) async fn merge_tree_conflicts(
     cwd: &Path,
@@ -160,7 +91,7 @@ pub(super) async fn merge_tree_result(
     target: &str,
     branch: &str,
 ) -> AppResult<Result<String, Vec<String>>> {
-    let result = git_raw(
+    let result = super::cmd::git_raw(
         cwd,
         &["merge-tree", "--write-tree", "--name-only", target, branch],
         &[],

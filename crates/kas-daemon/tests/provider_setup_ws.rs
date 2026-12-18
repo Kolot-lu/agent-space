@@ -135,17 +135,28 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
         kas_server::testing::test_agent_service(deps.clone()).await;
     let commands = kas_server::testing::test_command_service(&deps, &mailbox).service;
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
-    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox));
-    let model_catalog = {
-        use kas_app::testing::{FakeModelCatalogRepo, FakeModelDiscovery};
-        Arc::new(kas_app::ModelCatalogService::new(
-            Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-            Arc::new(FakeModelCatalogRepo::new()),
-            Arc::new(FakeModelDiscovery::new()),
-            Arc::clone(&setup),
-            Arc::clone(&deps.clock),
-            Arc::clone(&deps.bus),
-        ))
+    let checkpoints =
+        kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
+        .with_checkpoints(Arc::clone(&checkpoints));
+    let model_catalog = Arc::new(kas_app::ModelCatalogService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(kas_app::testing::FakeModelCatalogRepo::new()),
+        Arc::new(kas_app::testing::FakeModelDiscovery::new()),
+        Arc::clone(&setup),
+        Arc::clone(&deps.clock),
+        Arc::clone(&deps.bus),
+    ));
+    let host = UiHost {
+        commands,
+        panic,
+        review,
+        checkpoints,
+        setup,
+        model_catalog,
+        doctor: kas_server::testing::fake_doctor_runner(),
+        identity: kas_server::DaemonIdentity::for_tests(),
+        shutdown: kas_server::ShutdownHandle::new(),
     };
     let app = UiServer::new(
         deps,
@@ -153,16 +164,7 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
         mailbox,
         coordinator,
         settings_service,
-        UiHost {
-            commands,
-            panic,
-            review,
-            setup,
-            model_catalog,
-            doctor: kas_server::testing::fake_doctor_runner(),
-            identity: kas_server::DaemonIdentity::for_tests(),
-            shutdown: kas_server::ShutdownHandle::new(),
-        },
+        host,
         "test-token".into(),
     )
     .router();

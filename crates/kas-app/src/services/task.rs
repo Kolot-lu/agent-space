@@ -1,5 +1,8 @@
 //! Task create/assign/apply/complete use cases.
 
+use super::checkpoint::{
+    LABEL_BEFORE_START, LABEL_SENT_BACK, LABEL_SUBMITTED, maybe_auto_checkpoint,
+};
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
@@ -68,7 +71,20 @@ impl TaskService {
     pub async fn apply(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
         let mut task = self.load_task(id).await?;
         task.apply(command)?;
-        self.save_task(task).await
+        let task = self.save_task(task).await?;
+        match command {
+            TaskCommand::Start => {
+                maybe_auto_checkpoint(&self.deps, &task, LABEL_BEFORE_START).await;
+            }
+            TaskCommand::SubmitForReview => {
+                maybe_auto_checkpoint(&self.deps, &task, LABEL_SUBMITTED).await;
+            }
+            TaskCommand::RequestChanges => {
+                maybe_auto_checkpoint(&self.deps, &task, LABEL_SENT_BACK).await;
+            }
+            _ => {}
+        }
+        Ok(task)
     }
 
     /// Sets the summary and drives the task toward [`TaskStatus::Review`].
@@ -83,18 +99,26 @@ impl TaskService {
         let mut task = self.load_task(id).await?;
         task.set_summary(Some(summary));
         let status = task.status().clone();
+        let mut auto_labels: Vec<&'static str> = Vec::new();
         match status {
             TaskStatus::Review => {}
             TaskStatus::Todo => {
                 task.apply(TaskCommand::Start)?;
                 task.apply(TaskCommand::SubmitForReview)?;
+                // Same disk state as after Start; only the review label is meaningful.
+                auto_labels.push(LABEL_SUBMITTED);
             }
             // InProgress → Review; Done/Blocked → InvalidTransition via apply.
             TaskStatus::InProgress | TaskStatus::Done | TaskStatus::Blocked { .. } => {
                 task.apply(TaskCommand::SubmitForReview)?;
+                auto_labels.push(LABEL_SUBMITTED);
             }
         }
-        self.save_task(task).await
+        let task = self.save_task(task).await?;
+        for label in auto_labels {
+            maybe_auto_checkpoint(&self.deps, &task, label).await;
+        }
+        Ok(task)
     }
 
     async fn require_project(&self, id: ProjectId) -> AppResult<()> {

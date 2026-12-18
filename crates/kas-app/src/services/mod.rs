@@ -1,8 +1,11 @@
 //! Application services (one per aggregate).
 
 mod agent;
+mod agent_worktree;
+mod checkpoint;
 mod commands;
 mod coordinator;
+mod lookup;
 mod mailbox;
 mod mailbox_notifier;
 mod model_catalog;
@@ -14,6 +17,7 @@ mod settings;
 mod task;
 
 pub use agent::{AgentService, PauseAll, build_agent_graph};
+pub use checkpoint::{CheckpointService, CheckpointTarget, RollbackOutcome, TaskCheckpoints};
 pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,
     MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,

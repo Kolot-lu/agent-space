@@ -5,10 +5,9 @@
 use kas_app::{MergeOutcome, Workspace};
 use kas_domain::{AgentName, ProjectId};
 use kas_runtime::GitWorkspace;
-use kas_runtime::testing::{init_git_repo, run_in};
+use kas_runtime::testing::{git_out, init_git_repo, run_in, write_file};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use tempfile::{TempDir, tempdir};
 use uuid::Uuid;
 
@@ -38,20 +37,6 @@ async fn open_with_worktree() -> Fixture {
     }
 }
 
-fn git_out(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_owned()
-}
-
 fn main_tip(repo: &Path) -> String {
     git_out(repo, &["rev-parse", "main"])
 }
@@ -59,14 +44,6 @@ fn main_tip(repo: &Path) -> String {
 fn plant_conflict(fx: &Fixture) {
     commit_file(&fx.worktree, "clash.txt", "agent\n", "agent");
     commit_file(fx.repo_dir.path(), "clash.txt", "main\n", "main");
-}
-
-fn write_file(dir: &Path, rel: &str, body: &str) {
-    let path = dir.join(rel);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).expect("mkdir");
-    }
-    fs::write(path, body).expect("write");
 }
 
 fn commit_file(dir: &Path, rel: &str, body: &str, message: &str) {

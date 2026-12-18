@@ -3,8 +3,10 @@ import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { ApproveOutcome } from "./ApproveOutcome";
+import type { Checkpoint } from "./Checkpoint";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
+import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
@@ -15,8 +17,10 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { RollbackOutcome } from "./RollbackOutcome";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
+import type { TaskCheckpoints } from "./TaskCheckpoints";
 import type { TaskReview } from "./TaskReview";
 import type { UnixMillis } from "./UnixMillis";
 
@@ -71,7 +75,23 @@ review: TaskReview, } | { "type": "approve_outcome",
 /**
  * Outcome.
  */
-outcome: ApproveOutcome, } | { "type": "messages", 
+outcome: ApproveOutcome, } | { "type": "task_checkpoints", 
+/**
+ * Checkpoints.
+ */
+checkpoints: TaskCheckpoints, } | { "type": "checkpoint", 
+/**
+ * Checkpoint.
+ */
+checkpoint: Checkpoint, } | { "type": "file_changes", 
+/**
+ * Changed files.
+ */
+files: Array<FileChange>, } | { "type": "rollback_outcome", 
+/**
+ * Outcome.
+ */
+outcome: RollbackOutcome, } | { "type": "messages", 
 /**
  * Messages.
  */

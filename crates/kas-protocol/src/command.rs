@@ -232,6 +232,36 @@ pub enum Command {
         /// Review comment (1..=4000 characters after trim).
         comment: String,
     },
+    /// Lists checkpoints for a task.
+    /// Returns [`CommandOutput::TaskCheckpoints`](crate::CommandOutput::TaskCheckpoints).
+    ListCheckpoints {
+        /// Task whose checkpoints to list.
+        task: TaskId,
+    },
+    /// Creates a manual checkpoint.
+    /// Returns [`CommandOutput::Checkpoint`](crate::CommandOutput::Checkpoint).
+    CreateCheckpoint {
+        /// Task to snapshot.
+        task: TaskId,
+        /// Checkpoint label (1..=200 characters after trim).
+        label: String,
+    },
+    /// Diff of a checkpoint against the current worktree.
+    /// Returns [`CommandOutput::FileChanges`](crate::CommandOutput::FileChanges).
+    CheckpointDiff {
+        /// Task id.
+        task: TaskId,
+        /// Checkpoint number.
+        number: u32,
+    },
+    /// Rolls a task worktree back to a checkpoint.
+    /// Returns [`CommandOutput::RollbackOutcome`](crate::CommandOutput::RollbackOutcome).
+    RollbackCheckpoint {
+        /// Task to roll back.
+        task: TaskId,
+        /// Checkpoint number.
+        number: u32,
+    },
     /// Lists messages newest first. Returns [`CommandOutput::Messages`](crate::CommandOutput::Messages).
     ListMessages {
         /// Project whose mailbox to read.

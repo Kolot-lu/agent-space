@@ -38,6 +38,10 @@ fn classify(command: &Command) -> Parity {
         Command::ListTasks { .. } => Parity::Tool("list_tasks"),
         Command::GetTaskReview { .. } => Parity::Tool("get_task_review"),
         Command::ApproveTask { .. } | Command::SendBackTask { .. } => Parity::Tool("update_task"),
+        Command::ListCheckpoints { .. } => Parity::Tool("list_checkpoints"),
+        Command::CreateCheckpoint { .. } => Parity::Tool("create_checkpoint"),
+        Command::CheckpointDiff { .. } => Parity::Tool("get_checkpoint_diff"),
+        Command::RollbackCheckpoint { .. } => Parity::Tool("rollback_task"),
         Command::ListMessages { .. } => Parity::Tool("list_messages"),
         Command::ListPendingPermissions { .. } => Parity::Tool("list_permission_requests"),
         Command::AnswerPermission { .. } => Parity::Tool("answer_permission"),
@@ -129,6 +133,10 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::GetTaskReview { .. } => "GetTaskReview",
         Command::ApproveTask { .. } => "ApproveTask",
         Command::SendBackTask { .. } => "SendBackTask",
+        Command::ListCheckpoints { .. } => "ListCheckpoints",
+        Command::CreateCheckpoint { .. } => "CreateCheckpoint",
+        Command::CheckpointDiff { .. } => "CheckpointDiff",
+        Command::RollbackCheckpoint { .. } => "RollbackCheckpoint",
         Command::ListMessages { .. } => "ListMessages",
         Command::ListPendingPermissions { .. } => "ListPendingPermissions",
         Command::AnswerPermission { .. } => "AnswerPermission",
@@ -279,6 +287,21 @@ fn sample_commands() -> Vec<Command> {
         Command::SendBackTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             comment: "please fix".into(),
+        },
+        Command::ListCheckpoints {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::CreateCheckpoint {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            label: "Manual checkpoint".into(),
+        },
+        Command::CheckpointDiff {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            number: 1,
+        },
+        Command::RollbackCheckpoint {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            number: 1,
         },
         Command::ListMessages {
             project: project.clone(),

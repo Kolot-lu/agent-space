@@ -1,11 +1,12 @@
 //! Task review: branch snapshot, approve-and-merge, send back with comment.
 
-use crate::{AppError, AppResult, BranchReview, Deps, MailboxService, MergeOutcome};
+use super::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use super::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
+use crate::{AppError, AppEvent, AppResult, BranchReview, Deps, MailboxService, MergeOutcome};
 use kas_domain::{
-    Agent, AgentId, AgentKind, AgentWorkspace, MessageKind, Project, ProjectId, Recipient, RepoId,
-    Sender, Task, TaskCommand, TaskId, TaskStatus,
+    AgentId, AgentKind, MessageKind, ProjectId, Recipient, RepoId, Sender, Task, TaskCommand,
+    TaskId, TaskStatus,
 };
-use std::path::PathBuf;
 use std::sync::Arc;
 
 const SEND_BACK_COMMENT_MAX: usize = 4000;
@@ -63,13 +64,28 @@ pub enum ApproveOutcome {
 pub struct ReviewService {
     deps: Deps,
     mailbox: Arc<MailboxService>,
+    checkpoints: Option<Arc<CheckpointService>>,
 }
 
 impl ReviewService {
     /// Builds a service over shared deps and the process-wide mailbox.
     #[must_use]
     pub fn new(deps: Deps, mailbox: Arc<MailboxService>) -> Arc<Self> {
-        Arc::new(Self { deps, mailbox })
+        Arc::new(Self {
+            deps,
+            mailbox,
+            checkpoints: None,
+        })
+    }
+
+    /// Attaches the shared checkpoint service (prune after approve).
+    #[must_use]
+    pub fn with_checkpoints(self: Arc<Self>, checkpoints: Arc<CheckpointService>) -> Arc<Self> {
+        Arc::new(Self {
+            deps: self.deps.clone(),
+            mailbox: Arc::clone(&self.mailbox),
+            checkpoints: Some(checkpoints),
+        })
     }
 
     /// Loads the task and a branch review when the assignee has a worktree.
@@ -103,7 +119,12 @@ impl ReviewService {
             ReviewTarget::NoAssignee | ReviewTarget::InPlace => None,
             ReviewTarget::Worktree { review, .. } => {
                 let message = merge_message(task.title().as_str(), &review.branch);
-                let paths = self.worktree_paths(&task).await?;
+                let resolution = resolve_agent_worktree(&self.deps, &task).await?;
+                let WorktreeResolution::Worktree(paths) = resolution else {
+                    return Err(AppError::Validation(
+                        "assignee has no worktree to merge".into(),
+                    ));
+                };
                 match self
                     .deps
                     .workspace
@@ -130,6 +151,11 @@ impl ReviewService {
             None => (None, approve_note(done.title().as_str(), None, None)),
         };
         self.notify_coordinator(task.project_id(), note).await;
+        if let Some(checkpoints) = &self.checkpoints
+            && let Err(err) = checkpoints.prune().await
+        {
+            tracing::warn!(%err, "checkpoint prune after approve failed");
+        }
         Ok(ApproveOutcome::Done { merge })
     }
 
@@ -165,6 +191,7 @@ impl ReviewService {
         let task = self
             .transition(task_id, TaskCommand::RequestChanges)
             .await?;
+        maybe_auto_checkpoint(&self.deps, &task, LABEL_SENT_BACK).await;
         if let Some(agent_id) = assignee {
             let body = format!("Changes requested on \"{title}\": {comment}");
             if let Err(err) = self
@@ -191,76 +218,33 @@ impl ReviewService {
     }
 
     async fn resolve_target(&self, task: &Task) -> AppResult<ReviewTarget> {
-        let Some(agent_id) = task.assignee() else {
-            return Ok(ReviewTarget::NoAssignee);
-        };
-        let agent = self.load_agent(agent_id).await?;
-        match agent.workspace() {
-            None | Some(AgentWorkspace::InPlace { .. }) => Ok(ReviewTarget::InPlace),
-            Some(AgentWorkspace::Worktree { cwd, repo }) => {
-                let (repo_entity, review) = self.branch_for(task.project_id(), cwd, *repo).await?;
+        match resolve_agent_worktree(&self.deps, task).await? {
+            WorktreeResolution::NoAssignee => Ok(ReviewTarget::NoAssignee),
+            WorktreeResolution::InPlace { .. } => Ok(ReviewTarget::InPlace),
+            WorktreeResolution::Worktree(paths) => {
+                let review = self
+                    .deps
+                    .workspace
+                    .branch_review(&paths.repo, &paths.worktree, &paths.default_branch)
+                    .await?;
                 Ok(ReviewTarget::Worktree {
-                    repo: *repo,
-                    repo_name: repo_entity.name,
+                    repo: paths.repo_id,
+                    repo_name: paths.repo_name,
                     review,
                 })
             }
         }
     }
 
-    async fn worktree_paths(&self, task: &Task) -> AppResult<WorktreePaths> {
-        let agent_id = task
-            .assignee()
-            .ok_or_else(|| AppError::Validation("task has no assignee for merge".into()))?;
-        let agent = self.load_agent(agent_id).await?;
-        let Some(AgentWorkspace::Worktree { cwd, repo }) = agent.workspace().cloned() else {
-            return Err(AppError::Validation(
-                "assignee has no worktree to merge".into(),
-            ));
-        };
-        let meta = self.repo_meta(task.project_id(), repo).await?;
-        Ok(WorktreePaths {
-            repo: meta.path,
-            worktree: cwd,
-        })
-    }
-
-    async fn branch_for(
-        &self,
-        project_id: ProjectId,
-        cwd: &std::path::Path,
-        repo: RepoId,
-    ) -> AppResult<(RepoMeta, BranchReview)> {
-        let meta = self.repo_meta(project_id, repo).await?;
-        let review = self
-            .deps
-            .workspace
-            .branch_review(&meta.path, cwd, &meta.default_branch)
-            .await?;
-        Ok((meta, review))
-    }
-
-    async fn repo_meta(&self, project_id: ProjectId, repo: RepoId) -> AppResult<RepoMeta> {
-        let project = self.load_project(project_id).await?;
-        let repo_entity = project
-            .repos()
-            .iter()
-            .find(|item| item.id() == repo)
-            .ok_or_else(|| AppError::NotFound {
-                entity: "repo",
-                id: repo.to_string(),
-            })?;
-        Ok(RepoMeta {
-            name: repo_entity.name().as_str().to_owned(),
-            path: repo_entity.path().to_path_buf(),
-            default_branch: repo_entity.default_branch().to_owned(),
-        })
-    }
-
+    /// Applies a command and persists without `TaskService` auto-checkpoints.
     async fn transition(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
-        super::task::TaskService::new(self.deps.clone())
-            .apply(id, command)
-            .await
+        let mut task = self.load_task(id).await?;
+        task.apply(command)?;
+        self.deps.tasks.save(&task).await?;
+        self.deps
+            .bus
+            .publish(AppEvent::TaskSaved { task: task.clone() });
+        Ok(task)
     }
 
     async fn notify_coordinator(&self, project: ProjectId, body: String) {
@@ -298,31 +282,8 @@ impl ReviewService {
     }
 
     async fn load_task(&self, id: TaskId) -> AppResult<Task> {
-        not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
+        super::lookup::not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
     }
-
-    async fn load_agent(&self, id: AgentId) -> AppResult<Agent> {
-        not_found("agent", id.to_string(), self.deps.agents.get(id).await?)
-    }
-
-    async fn load_project(&self, id: ProjectId) -> AppResult<Project> {
-        not_found("project", id.to_string(), self.deps.projects.get(id).await?)
-    }
-}
-
-struct RepoMeta {
-    name: String,
-    path: PathBuf,
-    default_branch: String,
-}
-
-fn not_found<T>(entity: &'static str, id: String, value: Option<T>) -> AppResult<T> {
-    value.ok_or(AppError::NotFound { entity, id })
-}
-
-struct WorktreePaths {
-    repo: PathBuf,
-    worktree: PathBuf,
 }
 
 fn merge_message(title: &str, branch: &str) -> String {

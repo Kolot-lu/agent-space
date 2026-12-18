@@ -165,3 +165,72 @@ pub enum ApproveOutcome {
         files: Vec<String>,
     },
 }
+
+/// One worktree snapshot for a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Checkpoint {
+    /// 1-based number per task.
+    pub number: u32,
+    /// Commit subject / user-facing label.
+    pub label: String,
+    /// Committer unix seconds.
+    pub created_at: i64,
+    /// Snapshot commit id.
+    pub commit: String,
+    /// Branch HEAD at snapshot time.
+    pub head: String,
+    /// Changed paths vs the previous checkpoint (or head for the oldest).
+    pub files: u32,
+    /// Lines added in that comparison.
+    pub added: u32,
+    /// Lines removed in that comparison.
+    pub removed: u32,
+}
+
+/// Checkpoints for one task, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CheckpointList {
+    /// Snapshots newest first.
+    pub items: Vec<Checkpoint>,
+    /// Newest matching current worktree, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub current: Option<u32>,
+}
+
+/// Where checkpoints live for a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CheckpointTarget {
+    /// Task has no assignee.
+    NoAssignee,
+    /// Assignee works in the project folder.
+    InPlace,
+    /// Assignee has a worktree.
+    Worktree {
+        /// Snapshots newest first.
+        list: CheckpointList,
+    },
+}
+
+/// Task plus checkpoint target details.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskCheckpoints {
+    /// Task id.
+    pub task: TaskId,
+    /// Assignee when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub agent: Option<AgentId>,
+    /// Checkpoint availability.
+    pub target: CheckpointTarget,
+}
+
+/// Outcome of rolling back to a checkpoint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RollbackOutcome {
+    /// Backup checkpoint taken before restore.
+    pub backup: Checkpoint,
+    /// Whether the assignee was paused for the rollback.
+    pub paused_agent: bool,
+}

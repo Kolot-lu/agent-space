@@ -87,6 +87,11 @@ path = "tests/branch_review_merge.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "checkpoints"
+path = "tests/checkpoints.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "folder_scan"
 path = "tests/folder_scan.rs"
 required-features = ["testing"]

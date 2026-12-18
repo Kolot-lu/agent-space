@@ -2,7 +2,10 @@
 
 use super::cmd::{git, git_with_env};
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, BranchReview, MergeOutcome, Workspace, WorktreeRemoval};
+use kas_app::{
+    AppError, AppResult, BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome,
+    Workspace, WorktreeRemoval,
+};
 use kas_domain::{AgentName, ProjectId};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -86,6 +89,45 @@ impl Workspace for GitWorkspace {
         message: &str,
     ) -> AppResult<MergeOutcome> {
         super::merge::merge_branch(repo, worktree, target, message).await
+    }
+
+    async fn create_checkpoint(
+        &self,
+        worktree: &Path,
+        task: &str,
+        label: &str,
+    ) -> AppResult<Checkpoint> {
+        super::checkpoint::create_checkpoint(worktree, task, label).await
+    }
+
+    async fn list_checkpoints(&self, worktree: &Path, task: &str) -> AppResult<CheckpointList> {
+        super::checkpoint::list_checkpoints(worktree, task).await
+    }
+
+    async fn checkpoint_diff(
+        &self,
+        worktree: &Path,
+        task: &str,
+        number: u32,
+    ) -> AppResult<Vec<FileChange>> {
+        super::checkpoint::checkpoint_diff(worktree, task, number).await
+    }
+
+    async fn restore_checkpoint(&self, worktree: &Path, task: &str, number: u32) -> AppResult<()> {
+        super::checkpoint::restore_checkpoint(worktree, task, number).await
+    }
+
+    async fn checkpoint_tasks(&self, repo: &Path) -> AppResult<Vec<(String, i64)>> {
+        super::checkpoint::checkpoint_tasks(repo).await
+    }
+
+    async fn delete_checkpoints(
+        &self,
+        repo: &Path,
+        task: &str,
+        keep_newest: u32,
+    ) -> AppResult<u32> {
+        super::checkpoint::delete_checkpoints(repo, task, keep_newest).await
     }
 }
 

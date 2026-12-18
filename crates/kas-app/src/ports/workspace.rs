@@ -65,6 +65,36 @@ pub enum MergeOutcome {
     },
 }
 
+/// One worktree snapshot for a task (hidden git ref).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checkpoint {
+    /// 1-based number per task (`refs/agent-space/checkpoints/<task>/<number>`).
+    pub number: u32,
+    /// Commit subject / user-facing label.
+    pub label: String,
+    /// Committer unix seconds.
+    pub created_at: i64,
+    /// Snapshot commit id (tree = full worktree state).
+    pub commit: String,
+    /// Branch HEAD at snapshot time (the snapshot's only parent).
+    pub head: String,
+    /// Changed paths vs the previous (older) checkpoint; oldest vs its `head`.
+    pub files: u32,
+    /// Lines added in that comparison.
+    pub added: u32,
+    /// Lines removed in that comparison.
+    pub removed: u32,
+}
+
+/// Checkpoints for one task, newest first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckpointList {
+    /// Snapshots newest first.
+    pub items: Vec<Checkpoint>,
+    /// Newest checkpoint whose tree and head match the current worktree, if any.
+    pub current: Option<u32>,
+}
+
 /// Creates and removes agent worktrees outside the user's repository.
 #[async_trait::async_trait]
 pub trait Workspace: Send + Sync {
@@ -121,4 +151,54 @@ pub trait Workspace: Send + Sync {
         target: &str,
         message: &str,
     ) -> AppResult<MergeOutcome>;
+
+    /// Snapshots the worktree (committed + uncommitted, not ignored) under a hidden checkpoint ref.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] for an invalid task id component or unborn HEAD,
+    /// or [`crate::AppError::Runtime`] when git operations fail.
+    async fn create_checkpoint(
+        &self,
+        worktree: &Path,
+        task: &str,
+        label: &str,
+    ) -> AppResult<Checkpoint>;
+
+    /// Lists checkpoints for `task` (newest first) with per-step stats and `current`.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] for an invalid task id, or runtime failures.
+    async fn list_checkpoints(&self, worktree: &Path, task: &str) -> AppResult<CheckpointList>;
+
+    /// Diff of a checkpoint tree against the current worktree state.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] when the number is missing,
+    /// [`crate::AppError::Validation`] for an invalid task id, or runtime failures.
+    async fn checkpoint_diff(
+        &self,
+        worktree: &Path,
+        task: &str,
+        number: u32,
+    ) -> AppResult<Vec<FileChange>>;
+
+    /// Restores the worktree to a checkpoint (caller already took a backup).
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] when the number is missing,
+    /// [`crate::AppError::Validation`] for an invalid task id, or runtime failures.
+    async fn restore_checkpoint(&self, worktree: &Path, task: &str, number: u32) -> AppResult<()>;
+
+    /// Tasks that still have checkpoint refs in `repo`, with each task's newest `created_at`.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn checkpoint_tasks(&self, repo: &Path) -> AppResult<Vec<(String, i64)>>;
+
+    /// Deletes oldest checkpoints of `task` beyond `keep_newest`; returns how many were deleted.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] for an invalid task id, or runtime failures.
+    async fn delete_checkpoints(&self, repo: &Path, task: &str, keep_newest: u32)
+    -> AppResult<u32>;
 }

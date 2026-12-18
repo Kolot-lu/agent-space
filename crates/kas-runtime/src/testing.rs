@@ -7,6 +7,7 @@
     clippy::unwrap_used
 )]
 
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 
@@ -29,6 +30,32 @@ pub fn init_unborn_git_repo(path: &Path) {
 /// Runs `args[0]` with the remaining args in `cwd`.
 pub fn run_in(cwd: &Path, args: &[&str]) {
     run(cwd, args);
+}
+
+/// Writes `body` under `dir/rel`, creating parents as needed.
+#[allow(dead_code)]
+pub fn write_file(dir: &Path, rel: &str, body: &str) {
+    let path = dir.join(rel);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).expect("mkdir");
+    }
+    fs::write(path, body).expect("write");
+}
+
+/// Runs `git` in `cwd` and returns trimmed stdout (panics on failure).
+#[must_use]
+pub fn git_out(cwd: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
 fn run(cwd: &Path, args: &[&str]) {

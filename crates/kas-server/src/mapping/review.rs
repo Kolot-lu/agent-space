@@ -1,11 +1,12 @@
 //! Review / merge DTOs.
 
 use kas_app::{
-    ApproveOutcome as AppApprove, BranchReview as AppBranch, FileChange as AppFile,
-    ReviewTarget as AppTarget, TaskReview as AppReview,
+    ApproveOutcome as AppApprove, BranchReview as AppBranch, ReviewTarget as AppTarget,
+    TaskReview as AppReview,
 };
-use kas_protocol::{ApproveOutcome, BranchReview, FileChange, RepoId, ReviewTarget, TaskReview};
+use kas_protocol::{ApproveOutcome, BranchReview, RepoId, ReviewTarget, TaskReview};
 
+use super::files::file_change;
 use super::task;
 
 /// Maps an application task review to the wire DTO.
@@ -60,14 +61,5 @@ fn branch_review(review: &AppBranch) -> BranchReview {
         files: review.files.iter().map(file_change).collect(),
         uncommitted_files: review.uncommitted_files,
         conflicts: review.conflicts.clone(),
-    }
-}
-
-fn file_change(change: &AppFile) -> FileChange {
-    FileChange {
-        path: change.path.clone(),
-        added: change.added,
-        removed: change.removed,
-        binary: change.binary,
     }
 }

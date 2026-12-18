@@ -189,7 +189,35 @@ task: TaskId,
 /**
  * Review comment (1..=4000 characters after trim).
  */
-comment: string, } | { "type": "list_messages", 
+comment: string, } | { "type": "list_checkpoints", 
+/**
+ * Task whose checkpoints to list.
+ */
+task: TaskId, } | { "type": "create_checkpoint", 
+/**
+ * Task to snapshot.
+ */
+task: TaskId, 
+/**
+ * Checkpoint label (1..=200 characters after trim).
+ */
+label: string, } | { "type": "checkpoint_diff", 
+/**
+ * Task id.
+ */
+task: TaskId, 
+/**
+ * Checkpoint number.
+ */
+number: number, } | { "type": "rollback_checkpoint", 
+/**
+ * Task to roll back.
+ */
+task: TaskId, 
+/**
+ * Checkpoint number.
+ */
+number: number, } | { "type": "list_messages", 
 /**
  * Project whose mailbox to read.
  */

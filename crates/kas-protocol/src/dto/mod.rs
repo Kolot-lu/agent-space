@@ -35,8 +35,9 @@ pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };
 pub use task::{
-    ApproveOutcome, BranchReview, FileChange, ResumeStatus, ReviewTarget, Task, TaskReview,
-    TaskSpec, TaskStatus,
+    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange,
+    ResumeStatus, ReviewTarget, RollbackOutcome, Task, TaskCheckpoints, TaskReview, TaskSpec,
+    TaskStatus,
 };
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,

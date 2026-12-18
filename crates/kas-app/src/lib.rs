@@ -18,12 +18,12 @@ pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
     AccountLabel, AgentConnector, AgentRepo, AgentSession, Artifact, ArtifactFetcher, AuthMethod,
-    BinarySource, BranchReview, CancelFlag, Clock, CommandRunner, DetectedRepo, DoctorReport,
-    EventLog, EventSink, FileChange, FolderScan, FolderScanner, IdGen, InstallPlan, InstallPlanner,
-    InstallProgress, InstallStep, LaunchPrep, LaunchSpec, McpAccess, McpEndpoint, McpToolset,
-    MergeOutcome, MessageDeliverer, MessageRepo, ModelCatalogRepo, ModelCatalogSource,
-    ModelDiscovery, ModelOption, NoopDeliverer, NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt,
-    PermissionRepo, ProcessEnv, ProgressParser, ProgressParsers, ProjectAssets,
+    BinarySource, BranchReview, CancelFlag, Checkpoint, CheckpointList, Clock, CommandRunner,
+    DetectedRepo, DoctorReport, EventLog, EventSink, FileChange, FolderScan, FolderScanner, IdGen,
+    InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep, LaunchSpec, McpAccess,
+    McpEndpoint, McpToolset, MergeOutcome, MessageDeliverer, MessageRepo, ModelCatalogRepo,
+    ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer, NoopLaunchPrep, OWN_MCP_SERVER,
+    PermissionPrompt, PermissionRepo, ProcessEnv, ProgressParser, ProgressParsers, ProjectAssets,
     ProjectIdentityUndoRepo, ProjectRepo, PromptInput, ProviderAuth, ProviderAvailability,
     ProviderHealth, ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
     RunningProcess, SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart,
@@ -32,11 +32,12 @@ pub use ports::{
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    AgentService, ApproveOutcome, CommandDeps, CommandFilter, CommandLimits, CommandService,
-    CoordinatorService, DeliveryPolicy, EditOrigin, GuardOutcome, GuardState, MailboxNotifier,
-    MailboxService, MemoryPolicy, ModelCatalogService, ModelCatalogView, NewProject, PanicPreview,
-    PanicReport, PanicService, PauseAll, ProjectService, ProviderAuthPorts, ProviderInstallPorts,
-    ProviderSetupService, ReviewService, ReviewTarget, RunCommandRequest, SettingsService,
-    StopAllCommands, TaskReview, TaskService, admit, build_agent_graph, guard_decision,
+    AgentService, ApproveOutcome, CheckpointService, CheckpointTarget, CommandDeps, CommandFilter,
+    CommandLimits, CommandService, CoordinatorService, DeliveryPolicy, EditOrigin, GuardOutcome,
+    GuardState, MailboxNotifier, MailboxService, MemoryPolicy, ModelCatalogService,
+    ModelCatalogView, NewProject, PanicPreview, PanicReport, PanicService, PauseAll,
+    ProjectService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, ReviewService,
+    ReviewTarget, RollbackOutcome, RunCommandRequest, SettingsService, StopAllCommands,
+    TaskCheckpoints, TaskReview, TaskService, admit, build_agent_graph, guard_decision,
     resolve_model, result_prompt,
 };

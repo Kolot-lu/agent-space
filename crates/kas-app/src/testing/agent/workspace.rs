@@ -1,6 +1,8 @@
 //! Workspace that returns deterministic worktree paths under a root directory.
 
-use crate::ports::{BranchReview, MergeOutcome, Workspace, WorktreeRemoval};
+use crate::ports::{
+    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, Workspace, WorktreeRemoval,
+};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProjectId};
@@ -19,6 +21,15 @@ pub struct FakeWorkspace {
     block_remove: Mutex<Option<oneshot::Receiver<()>>>,
     branch_reviews: Mutex<VecDeque<AppResult<BranchReview>>>,
     merge_outcomes: Mutex<VecDeque<AppResult<MergeOutcome>>>,
+    checkpoints: Mutex<VecDeque<AppResult<Checkpoint>>>,
+    checkpoint_lists: Mutex<VecDeque<AppResult<CheckpointList>>>,
+    checkpoint_diffs: Mutex<VecDeque<AppResult<Vec<FileChange>>>>,
+    restores: Mutex<VecDeque<AppResult<()>>>,
+    #[allow(clippy::type_complexity)]
+    checkpoint_task_lists: Mutex<VecDeque<AppResult<Vec<(String, i64)>>>>,
+    deletes: Mutex<VecDeque<AppResult<u32>>>,
+    create_calls: Mutex<Vec<(PathBuf, String, String)>>,
+    restore_calls: Mutex<Vec<(PathBuf, String, u32)>>,
 }
 
 impl FakeWorkspace {
@@ -34,6 +45,14 @@ impl FakeWorkspace {
             block_remove: Mutex::new(None),
             branch_reviews: Mutex::new(VecDeque::new()),
             merge_outcomes: Mutex::new(VecDeque::new()),
+            checkpoints: Mutex::new(VecDeque::new()),
+            checkpoint_lists: Mutex::new(VecDeque::new()),
+            checkpoint_diffs: Mutex::new(VecDeque::new()),
+            restores: Mutex::new(VecDeque::new()),
+            checkpoint_task_lists: Mutex::new(VecDeque::new()),
+            deletes: Mutex::new(VecDeque::new()),
+            create_calls: Mutex::new(Vec::new()),
+            restore_calls: Mutex::new(Vec::new()),
         }
     }
 
@@ -74,6 +93,48 @@ impl FakeWorkspace {
     /// Queues the next [`Workspace::merge_branch`] result.
     pub fn push_merge_outcome(&self, result: AppResult<MergeOutcome>) {
         lock(&self.merge_outcomes).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::create_checkpoint`] result.
+    pub fn push_checkpoint(&self, result: AppResult<Checkpoint>) {
+        lock(&self.checkpoints).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::list_checkpoints`] result.
+    pub fn push_checkpoint_list(&self, result: AppResult<CheckpointList>) {
+        lock(&self.checkpoint_lists).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::checkpoint_diff`] result.
+    pub fn push_checkpoint_diff(&self, result: AppResult<Vec<FileChange>>) {
+        lock(&self.checkpoint_diffs).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::restore_checkpoint`] result.
+    pub fn push_restore(&self, result: AppResult<()>) {
+        lock(&self.restores).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::checkpoint_tasks`] result.
+    pub fn push_checkpoint_tasks(&self, result: AppResult<Vec<(String, i64)>>) {
+        lock(&self.checkpoint_task_lists).push_back(result);
+    }
+
+    /// Queues the next [`Workspace::delete_checkpoints`] result.
+    pub fn push_delete_checkpoints(&self, result: AppResult<u32>) {
+        lock(&self.deletes).push_back(result);
+    }
+
+    /// Calls made to [`Workspace::create_checkpoint`]: `(worktree, task, label)`.
+    #[must_use]
+    pub fn create_checkpoint_calls(&self) -> Vec<(PathBuf, String, String)> {
+        lock(&self.create_calls).clone()
+    }
+
+    /// Calls made to [`Workspace::restore_checkpoint`]: `(worktree, task, number)`.
+    #[must_use]
+    pub fn restore_checkpoint_calls(&self) -> Vec<(PathBuf, String, u32)> {
+        lock(&self.restore_calls).clone()
     }
 }
 
@@ -141,5 +202,76 @@ impl Workspace for FakeWorkspace {
             return result;
         }
         Ok(MergeOutcome::NothingToMerge)
+    }
+
+    async fn create_checkpoint(
+        &self,
+        worktree: &Path,
+        task: &str,
+        label: &str,
+    ) -> AppResult<Checkpoint> {
+        lock(&self.create_calls).push((worktree.to_path_buf(), task.to_owned(), label.to_owned()));
+        if let Some(result) = lock(&self.checkpoints).pop_front() {
+            return result;
+        }
+        Ok(Checkpoint {
+            number: 1,
+            label: label.to_owned(),
+            created_at: 0,
+            commit: "fake-commit".into(),
+            head: "fake-head".into(),
+            files: 0,
+            added: 0,
+            removed: 0,
+        })
+    }
+
+    async fn list_checkpoints(&self, _worktree: &Path, _task: &str) -> AppResult<CheckpointList> {
+        if let Some(result) = lock(&self.checkpoint_lists).pop_front() {
+            return result;
+        }
+        Ok(CheckpointList {
+            items: Vec::new(),
+            current: None,
+        })
+    }
+
+    async fn checkpoint_diff(
+        &self,
+        _worktree: &Path,
+        _task: &str,
+        _number: u32,
+    ) -> AppResult<Vec<FileChange>> {
+        if let Some(result) = lock(&self.checkpoint_diffs).pop_front() {
+            return result;
+        }
+        Ok(Vec::new())
+    }
+
+    async fn restore_checkpoint(&self, worktree: &Path, task: &str, number: u32) -> AppResult<()> {
+        lock(&self.restore_calls).push((worktree.to_path_buf(), task.to_owned(), number));
+        if let Some(result) = lock(&self.restores).pop_front() {
+            return result;
+        }
+        Ok(())
+    }
+
+    async fn checkpoint_tasks(&self, _repo: &Path) -> AppResult<Vec<(String, i64)>> {
+        if let Some(result) = lock(&self.checkpoint_task_lists).pop_front() {
+            return result;
+        }
+        Ok(Vec::new())
+    }
+
+    async fn delete_checkpoints(
+        &self,
+        _repo: &Path,
+        _task: &str,
+        _keep_newest: u32,
+    ) -> AppResult<u32> {
+        if let Some(result) = lock(&self.deletes).pop_front() {
+            return result;
+        }
+        Ok(0)
     }
 }

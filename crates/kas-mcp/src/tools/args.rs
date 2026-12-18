@@ -95,6 +95,31 @@ pub(crate) struct GetTaskReviewArgs {
     pub task: String,
 }
 
+/// `list_checkpoints` / `create_checkpoint` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct CheckpointTaskArgs {
+    /// Task id (uuid).
+    pub task: String,
+}
+
+/// `create_checkpoint` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct CreateCheckpointArgs {
+    /// Task id (uuid).
+    pub task: String,
+    /// Checkpoint label (1..=200 characters after trim).
+    pub label: String,
+}
+
+/// `get_checkpoint_diff` / `rollback_task` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct CheckpointNumberArgs {
+    /// Task id (uuid).
+    pub task: String,
+    /// Checkpoint number.
+    pub number: u32,
+}
+
 /// `assign_task` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct AssignTaskArgs {

@@ -90,6 +90,11 @@ path = "tests/review_service.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "checkpoint_service"
+path = "tests/checkpoint_service.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "mailbox_notifier"
 path = "tests/mailbox_notifier.rs"
 required-features = ["testing"]
