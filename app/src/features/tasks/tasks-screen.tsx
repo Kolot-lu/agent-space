@@ -6,6 +6,16 @@ import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
 import { TaskCard } from "./task-card";
 import { TaskDetail } from "./task-detail";
 
+function assigneeName(
+  assignee: AgentId | undefined,
+  agents: readonly Agent[],
+): string | undefined {
+  if (assignee == null) {
+    return undefined;
+  }
+  return agents.find((a) => a.id === assignee)?.name;
+}
+
 export type TasksScreenProps = {
   readonly tasks: readonly Task[] | null;
   readonly agents: readonly Agent[];
@@ -133,6 +143,7 @@ export function TasksScreen(props: TasksScreenProps) {
                 <TaskDetail
                   task={task()}
                   client={props.client}
+                  agentName={assigneeName(task().assignee, props.agents)}
                   onClose={() => selectedId.set(null)}
                 />
               </View>

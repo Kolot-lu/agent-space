@@ -8,6 +8,10 @@ import type {
   Task,
 } from "../src/generated";
 import {
+  handleCheckpointCommand,
+  type CheckpointHandlerState,
+} from "./tasks-review-checkpoint-handlers";
+import {
   INITIAL_REVIEW_TASKS,
   REVIEW_TASK_CLEAN,
   reviewForTask,
@@ -18,6 +22,7 @@ export type TasksReviewDaemon = {
   readonly setTasks: (tasks: Task[]) => void;
   readonly lastCommand: () => string | null;
   readonly setApproveOutcome: (outcome: ApproveOutcome) => void;
+  readonly setRollbackPaused: (paused: boolean) => void;
   readonly pushTaskSaved: (task: Task) => void;
 };
 
@@ -35,6 +40,10 @@ export function bindTasksReviewFakeDaemon(args: {
   let approveOutcome: ApproveOutcome = {
     type: "done",
     merge: "abcdef0123456789deadbeef",
+  };
+  const checkpointState: CheckpointHandlerState = {
+    lists: new Map(),
+    rollbackPaused: true,
   };
 
   const originalSend = args.socket.send.bind(args.socket);
@@ -200,6 +209,16 @@ export function bindTasksReviewFakeDaemon(args: {
       pushEvent({ type: "task_saved", task: updated });
       return;
     }
+    if (
+      handleCheckpointCommand({
+        message,
+        tasks,
+        state: checkpointState,
+        reply,
+      })
+    ) {
+      return;
+    }
     reply({
       type: "response",
       id,
@@ -225,6 +244,9 @@ export function bindTasksReviewFakeDaemon(args: {
     lastCommand: () => lastCommand,
     setApproveOutcome: (outcome) => {
       approveOutcome = outcome;
+    },
+    setRollbackPaused: (paused) => {
+      checkpointState.rollbackPaused = paused;
     },
     pushTaskSaved: (task) => {
       tasks = tasks.map((t) => (t.id === task.id ? task : t));

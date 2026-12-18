@@ -21,6 +21,7 @@ import {
   runSendBack,
   type DetailTab,
 } from "./task-detail-actions";
+import { TaskDetailCheckpointHost } from "./task-detail-checkpoint-host";
 import { taskFingerprint } from "./task-fingerprint";
 import { TaskDetailReport } from "./task-detail-report";
 import { TaskDetailReview } from "./task-detail-review";
@@ -30,6 +31,7 @@ import { taskStatusKind, taskStatusLabel } from "./task-status-kind";
 export type TaskDetailProps = {
   readonly task: Task;
   readonly client: DaemonClient;
+  readonly agentName?: string;
   readonly repoName?: string;
   readonly onClose: () => void;
 };
@@ -38,10 +40,11 @@ const TAB_ITEMS: readonly TabItem[] = [
   { value: "spec", label: "Spec" },
   { value: "report", label: "Report" },
   { value: "review", label: "Review" },
+  { value: "checkpoints", label: "Checkpoints" },
 ];
 
 /**
- * Right-hand task detail: header, tabs, Spec / Report / Review panels.
+ * Right-hand task detail: header, tabs, Spec / Report / Review / Checkpoints.
  */
 export function TaskDetail(props: TaskDetailProps) {
   const tab = signal<DetailTab>("spec");
@@ -61,6 +64,7 @@ export function TaskDetail(props: TaskDetailProps) {
   const liveRole = signal(props.task.role);
   const liveSummary = signal<string | undefined>(props.task.summary);
   const liveSpec = signal<TaskSpec>(props.task.spec);
+  const liveFingerprint = signal(taskFingerprint(props.task));
   let boundId: string | null = null;
   const reviewSignals = {
     tab,
@@ -93,6 +97,7 @@ export function TaskDetail(props: TaskDetailProps) {
     liveRole.set(task.role);
     liveSummary.set(task.summary);
     liveSpec.set(task.spec);
+    liveFingerprint.set(print);
     if (boundId !== task.id) {
       boundId = task.id;
       tab.set(task.status.type === "review" ? "review" : "spec");
@@ -118,6 +123,13 @@ export function TaskDetail(props: TaskDetailProps) {
     }
     const target = reviewTarget();
     return target?.type === "worktree" ? target.repo_name : undefined;
+  };
+
+  const agentLabel = (): string => {
+    if (props.agentName != null && props.agentName !== "") {
+      return props.agentName;
+    }
+    return liveRole();
   };
 
   return (
@@ -215,6 +227,16 @@ export function TaskDetail(props: TaskDetailProps) {
             busy={busy()}
             sendError={sendError()}
             actionError={actionError()}
+          />
+        </If>
+        <If when={tab() === "checkpoints"}>
+          <TaskDetailCheckpointHost
+            task={props.task}
+            client={props.client}
+            agentName={agentLabel()}
+            active={tab() === "checkpoints"}
+            fingerprint={liveFingerprint()}
+            status={liveTaskStatus()}
           />
         </If>
       </View>

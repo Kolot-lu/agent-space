@@ -14,8 +14,12 @@ import {
   type TasksReviewDaemon,
 } from "./tasks-review-fake-daemon";
 import {
+  REVIEW_TASK_CHECKPOINTS,
   REVIEW_TASK_CLEAN,
   REVIEW_TASK_CONFLICTS,
+  REVIEW_TASK_CP_DONE,
+  REVIEW_TASK_CP_EMPTY,
+  REVIEW_TASK_CP_NONE,
   REVIEW_TASK_EMPTY,
   REVIEW_TASK_INPLACE,
   REVIEW_TASK_TODO,
@@ -30,7 +34,13 @@ export type TasksReviewHarnessView =
   | "review-dirty"
   | "review-approve-conflicts"
   | "review-inplace"
-  | "review-empty";
+  | "review-empty"
+  | "checkpoints"
+  | "checkpoints-empty"
+  | "checkpoints-inplace"
+  | "checkpoints-none"
+  | "checkpoints-done"
+  | "checkpoints-no-pause";
 
 /**
  * Real app shell (top bar + workspace) seeded for task review tests/screenshots.
@@ -75,6 +85,9 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
         type: "conflicts",
         files: ["app/src/api/tasks.ts"],
       });
+    }
+    if (view === "checkpoints-no-pause") {
+      daemon.setRollbackPaused(false);
     }
 
     client.start();
@@ -156,12 +169,22 @@ export function seedTaskId(view: TasksReviewHarnessView): string {
     case "review-conflicts":
       return REVIEW_TASK_CONFLICTS;
     case "review-inplace":
+    case "checkpoints-inplace":
       return REVIEW_TASK_INPLACE;
     case "review-empty":
       return REVIEW_TASK_EMPTY;
     case "spec":
     case "board":
       return REVIEW_TASK_TODO;
+    case "checkpoints":
+    case "checkpoints-no-pause":
+      return REVIEW_TASK_CHECKPOINTS;
+    case "checkpoints-empty":
+      return REVIEW_TASK_CP_EMPTY;
+    case "checkpoints-none":
+      return REVIEW_TASK_CP_NONE;
+    case "checkpoints-done":
+      return REVIEW_TASK_CP_DONE;
     case "review-clean":
     case "review-merged":
     case "review-dirty":

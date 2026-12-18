@@ -36,11 +36,13 @@ export const ICON_NAMES = [
   "chev-right",
   "circle",
   "cpu",
+  "diff",
   "doctor",
   "external",
   "eye",
   "feed",
   "grid",
+  "history",
   "hourglass",
   "kanban",
   "key",
@@ -111,6 +113,12 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     rect(9, 9, 6, 6),
     path("M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"),
   ],
+  diff: [
+    circle(18, 18, 3),
+    circle(6, 6, 3),
+    path("M13 6h3a2 2 0 0 1 2 2v7"),
+    path("M11 18H8a2 2 0 0 1-2-2V9"),
+  ],
   doctor: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("m9 12 2 2 4-4")],
   external: [
     path("M15 3h6v6"),
@@ -124,6 +132,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     rect(14, 3, 7, 7),
     rect(14, 14, 7, 7),
     rect(3, 14, 7, 7),
+  ],
+  history: [
+    path("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),
+    path("M3 3v5h5"),
+    path("M12 7v5l4 2"),
   ],
   hourglass: [
     path(

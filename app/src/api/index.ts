@@ -74,6 +74,12 @@ export {
   sendBackTask,
 } from "./tasks";
 export {
+  listCheckpoints,
+  createCheckpoint,
+  checkpointDiff,
+  rollbackCheckpoint,
+} from "./checkpoints";
+export {
   listCommands,
   getCommandOutput,
   killCommand,
