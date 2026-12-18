@@ -1,8 +1,8 @@
 import type { JSX } from "nsh";
 import { View } from "nsh";
-import { Icon, type IconName } from "./icons";
+import { Icon, type IconColorToken, type IconName } from "./icons";
 
-export type BannerTone = "warn" | "info";
+export type BannerTone = "warn" | "info" | "fail" | "success";
 
 export type BannerProps = {
   readonly tone?: BannerTone;
@@ -17,6 +17,22 @@ export type BannerProps = {
 const TONE_CLASS: Record<BannerTone, string> = {
   warn: "border-s-wait/40 bg-s-wait-bg",
   info: "border-border bg-surface-2",
+  fail: "border-s-fail/40 bg-s-fail-bg",
+  success: "border-s-done/40 bg-s-done-bg",
+};
+
+const TONE_ICON: Record<BannerTone, IconName> = {
+  warn: "warn",
+  info: "activity",
+  fail: "x-circle",
+  success: "check-circle",
+};
+
+const TONE_ICON_COLOR: Record<BannerTone, IconColorToken> = {
+  warn: "s-wait",
+  info: "fg-2",
+  fail: "s-fail",
+  success: "s-done",
 };
 
 /**
@@ -24,8 +40,7 @@ const TONE_CLASS: Record<BannerTone, string> = {
  */
 export function Banner(props: BannerProps) {
   const tone = props.tone ?? "warn";
-  const icon = props.icon ?? "warn";
-  const iconColor = tone === "warn" ? "s-wait" : "fg-2";
+  const icon = props.icon ?? TONE_ICON[tone];
   return (
     <View
       testID={props.testID}
@@ -36,7 +51,8 @@ export function Banner(props: BannerProps) {
         props.class ?? "",
       ].join(" ")}
     >
-      <Icon name={icon} size={16} color={iconColor} decorative />
+
+      <Icon name={icon} size={16} color={TONE_ICON_COLOR[tone]} decorative />
       <View class="flex-1 min-w-[240px]">{props.children}</View>
       <If when={props.actions != null}>
         <View class="flex-row items-center gap-1.5 flex-wrap">

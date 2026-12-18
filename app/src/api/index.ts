@@ -100,6 +100,12 @@ export {
   type PanicReport,
 } from "./panic";
 export {
+  listBackups,
+  createBackup,
+  restoreBackup,
+  setBackupKeepDaily,
+} from "./backups";
+export {
   listProjects,
   createProject,
   inspectFolder,

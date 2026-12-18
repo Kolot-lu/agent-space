@@ -117,6 +117,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                 setupProviderIsReady(session.providerSetup.statusOf(provider))
               }
               onSetupProvider={() => session.screen.set("doctor")}
+              reconnectDaemon={() => session.connectDaemon()}
             />
           )}
         </If>

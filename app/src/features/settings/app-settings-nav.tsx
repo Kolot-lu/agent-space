@@ -2,19 +2,27 @@ import { Text, View } from "nsh";
 import { Button } from "../../ui";
 
 /** App-level settings sections that exist today. */
-export type AppSettingsSection = "models" | "resources";
+export type AppSettingsSection = "models" | "resources" | "data";
 
 export type AppSettingsNavProps = {
   readonly section: AppSettingsSection;
   readonly onSelect: (section: AppSettingsSection) => void;
 };
 
+const SECTIONS: readonly {
+  readonly id: AppSettingsSection;
+  readonly label: string;
+  readonly icon: "grid" | "cpu" | "list";
+}[] = [
+  { id: "models", label: "Models", icon: "grid" },
+  { id: "resources", label: "Resources", icon: "cpu" },
+  { id: "data", label: "Data", icon: "list" },
+];
+
 /**
  * Left rail for app Settings (design Settings nav, existing sections only).
  */
 export function AppSettingsNav(props: AppSettingsNavProps) {
-  const modelsSelected = () => props.section === "models";
-  const resourcesSelected = () => props.section === "resources";
   return (
     <View
       testID="app-settings-nav"
@@ -24,32 +32,26 @@ export function AppSettingsNav(props: AppSettingsNavProps) {
       <Text class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
         App
       </Text>
-      <Button
-        label="Models"
-        icon="grid"
-        size="sm"
-        variant={modelsSelected() ? "default" : "ghost"}
-        testID="app-settings-nav-models"
-        accessibilityLabel="Models"
-        onPress={() => props.onSelect("models")}
-        class={[
-          "justify-start w-full",
-          modelsSelected() ? "bg-accent-soft" : "",
-        ].join(" ")}
-      />
-      <Button
-        label="Resources"
-        icon="cpu"
-        size="sm"
-        variant={resourcesSelected() ? "default" : "ghost"}
-        testID="app-settings-nav-resources"
-        accessibilityLabel="Resources"
-        onPress={() => props.onSelect("resources")}
-        class={[
-          "justify-start w-full",
-          resourcesSelected() ? "bg-accent-soft" : "",
-        ].join(" ")}
-      />
+      <Each of={SECTIONS} key={(s) => s.id}>
+        {(section) => {
+          const selected = () => props.section === section().id;
+          return (
+            <Button
+              label={section().label}
+              icon={section().icon}
+              size="sm"
+              variant={selected() ? "default" : "ghost"}
+              testID={`app-settings-nav-${section().id}`}
+              accessibilityLabel={section().label}
+              onPress={() => props.onSelect(section().id)}
+              class={[
+                "justify-start w-full",
+                selected() ? "bg-accent-soft" : "",
+              ].join(" ")}
+            />
+          );
+        }}
+      </Each>
     </View>
   );
 }

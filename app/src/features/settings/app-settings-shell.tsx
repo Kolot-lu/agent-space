@@ -5,6 +5,10 @@ import {
   AppSettingsNav,
   type AppSettingsSection,
 } from "./app-settings-nav";
+import {
+  DataSettings,
+  type DataSettingsController,
+} from "./data";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
 
@@ -15,10 +19,14 @@ export type AppSettingsShellProps = {
   readonly onSectionChange: (section: AppSettingsSection) => void;
   readonly onSetupProvider?: () => void;
   readonly isReady?: (provider: string) => boolean;
+  /** Re-runs ensure-daemon + connect after a Data restore. */
+  readonly reconnectDaemon?: () => void | Promise<void>;
+  /** Injected for tests / screenshots. */
+  readonly dataController?: DataSettingsController;
 };
 
 /**
- * App Settings: left nav (Models · Resources) and the active page.
+ * App Settings: left nav (Models · Resources · Data) and the active page.
  */
 export function AppSettingsShell(props: AppSettingsShellProps) {
   return (
@@ -37,6 +45,15 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
         </If>
         <If when={props.section === "resources"}>
           <ResourcesSettings store={props.commands} />
+        </If>
+        <If when={props.section === "data"}>
+          <DataSettings
+            client={props.client}
+            reconnectDaemon={
+              props.reconnectDaemon ?? (() => undefined)
+            }
+            controller={props.dataController}
+          />
         </If>
       </View>
     </View>

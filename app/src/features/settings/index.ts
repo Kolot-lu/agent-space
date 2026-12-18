@@ -25,6 +25,12 @@ export {
   type ResourcesSettingsProps,
 } from "./resources-settings";
 export {
+  DataSettings,
+  createDataSettingsController,
+  type DataSettingsController,
+  type DataSettingsProps,
+} from "./data";
+export {
   ProjectAgentsSettings,
   type ProjectAgentsSettingsProps,
 } from "./project-agents-settings";
