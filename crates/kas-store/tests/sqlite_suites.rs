@@ -70,6 +70,12 @@ async fn identity_undo_repo_suite() {
 }
 
 #[tokio::test]
+async fn limit_timers_repo_suite() {
+    let store = memory_store();
+    suites::limit_timers::run(&store.limit_timers()).await;
+}
+
+#[tokio::test]
 async fn open_twice_keeps_schema() {
     let dir = std::env::temp_dir().join(format!(
         "kas-store-migrate-{}",

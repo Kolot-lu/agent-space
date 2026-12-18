@@ -2,6 +2,7 @@
 
 mod agent;
 mod identity_undo;
+mod limit_timers;
 mod message;
 mod model_catalog;
 mod permission;
@@ -11,6 +12,7 @@ mod task;
 
 pub use agent::SqliteAgentRepo;
 pub use identity_undo::SqliteIdentityUndoRepo;
+pub use limit_timers::SqliteLimitTimerRepo;
 pub use message::SqliteMessageRepo;
 pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;

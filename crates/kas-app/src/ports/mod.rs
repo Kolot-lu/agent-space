@@ -8,6 +8,7 @@ mod doctor;
 mod event_log;
 mod folder_scan;
 mod launch_prep;
+mod limit_timers;
 mod mcp_access;
 mod model_catalog;
 mod project_assets;
@@ -33,6 +34,7 @@ pub use doctor::{DoctorReport, ToolHealth};
 pub use event_log::EventLog;
 pub use folder_scan::{DetectedRepo, FolderScan, FolderScanner};
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
+pub use limit_timers::{LimitState, LimitTimerRepo};
 pub use mcp_access::{McpAccess, McpToolset};
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,

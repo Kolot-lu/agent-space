@@ -2,6 +2,7 @@
 
 mod delivery;
 mod lifecycle;
+mod limit_resume;
 mod pause;
 mod permissions;
 mod user_message;

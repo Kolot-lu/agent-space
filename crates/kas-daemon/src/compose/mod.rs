@@ -2,6 +2,7 @@
 
 mod commands;
 mod data;
+mod limits;
 
 use crate::config::Config;
 use crate::doctor::collect_report_with_setup;
@@ -203,6 +204,12 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
+    limits::wire_limit_service(
+        &deps,
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+        local_offset,
+    );
     let services = AppServices {
         agents: Arc::clone(&agents),
         mailbox: Arc::clone(&mailbox),
@@ -371,6 +378,7 @@ fn app_deps(
         messages: Arc::new(store.messages()),
         permissions: Arc::new(store.permissions()),
         identity_undo: Arc::new(store.identity_undo()),
+        limit_timers: Arc::new(store.limit_timers()),
         project_assets: Arc::new(project_assets),
         event_log: Arc::new(store.event_log()),
         connector,

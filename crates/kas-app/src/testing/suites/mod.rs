@@ -6,6 +6,7 @@ pub mod agent_repo;
 pub mod event_log;
 pub mod folder_scanner;
 pub mod identity_undo_repo;
+pub mod limit_timers;
 pub mod message_repo;
 pub mod model_catalog_repo;
 pub mod permission_repo;

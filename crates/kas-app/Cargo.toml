@@ -104,5 +104,15 @@ name = "mailbox_notifier"
 path = "tests/mailbox_notifier.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "limit_service"
+path = "tests/limit_service.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "limit_timers_suite"
+path = "tests/limit_timers_suite.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

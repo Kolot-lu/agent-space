@@ -2,9 +2,9 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, Clock, EventLog, FolderScanner, IdGen, LaunchPrep, McpAccess,
-    MessageRepo, PermissionRepo, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
-    Workspace,
+    AgentConnector, AgentRepo, Clock, EventLog, FolderScanner, IdGen, LaunchPrep, LimitTimerRepo,
+    McpAccess, MessageRepo, PermissionRepo, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo,
+    TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -23,6 +23,8 @@ pub struct Deps {
     pub permissions: Arc<dyn PermissionRepo>,
     /// One-step undo for coordinator identity edits.
     pub identity_undo: Arc<dyn ProjectIdentityUndoRepo>,
+    /// Persisted provider limit timers for auto-resume.
+    pub limit_timers: Arc<dyn LimitTimerRepo>,
     /// Project asset files (icons) under the app data directory.
     pub project_assets: Arc<dyn ProjectAssets>,
     /// Per-agent event timeline.

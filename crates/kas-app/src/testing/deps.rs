@@ -6,8 +6,8 @@ use super::stubs::{RejectingConnector, RejectingWorkspace};
 use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
     FakeFolderScanner, FakeMcpAccess, FakeProjectAssets, FixedClock, InMemoryAgentRepo,
-    InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
+    InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
 use crate::{Deps, EventBus, NewProject};
 use kas_domain::{ModelChoice, ModelId, ProjectIcon, ProjectName, ProviderId};
@@ -76,6 +76,7 @@ pub fn memory_deps_with_mcp(
         messages,
         permissions,
         identity_undo: Arc::new(InMemoryIdentityUndoRepo::new()),
+        limit_timers: Arc::new(InMemoryLimitTimerRepo::new()),
         project_assets: Arc::new(FakeProjectAssets::new()),
         event_log,
         connector,

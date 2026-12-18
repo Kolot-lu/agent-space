@@ -6,6 +6,7 @@ mod checkpoint;
 mod commands;
 mod coordinator;
 mod data;
+mod limit;
 mod lookup;
 mod mailbox;
 mod mailbox_notifier;
@@ -25,6 +26,10 @@ pub use commands::{
 };
 pub use coordinator::CoordinatorService;
 pub use data::{DEFAULT_KEEP_DAILY, DataService, KEEP_DAILY_MAX, KEEP_DAILY_MIN};
+pub use limit::{
+    BACKOFF_MINUTES, CONTINUE_PROMPT, Delay, FOLLOW_UP_GAP, InstantDelay, LimitService,
+    RESET_GRACE, RecordingDelay, TokioDelay,
+};
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use mailbox_notifier::MailboxNotifier;
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};

@@ -178,8 +178,20 @@ CREATE TABLE settings_backup_keep_daily (
 );
 ";
 
+/// Schema V10: persisted provider limit timers for auto-resume.
+pub(crate) const V10: &str = r"
+CREATE TABLE limit_timers (
+    provider TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    resets_at TEXT,
+    next_check_at TEXT NOT NULL,
+    attempt INTEGER NOT NULL,
+    agents TEXT NOT NULL
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 9;
+pub const LATEST: u32 = 10;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -197,6 +209,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V7", V7),
         ("V8", V8),
         ("V9", V9),
+        ("V10", V10),
     ]
 }
 
@@ -229,6 +242,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (7, V7),
         (8, V8),
         (9, V9),
+        (10, V10),
     ];
     for &(version, sql) in steps {
         if version > target {

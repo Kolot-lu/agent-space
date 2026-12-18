@@ -261,6 +261,8 @@ const fn toolset_for(kind: AgentKind) -> McpToolset {
 }
 
 /// Statuses that cannot survive a daemon restart (no live process/session).
+///
+/// [`AgentStatus::WaitingLimit`] is omitted: there is no process to lose while waiting.
 fn needs_crash_recovery(status: &AgentStatus) -> bool {
     matches!(
         status,
@@ -268,6 +270,5 @@ fn needs_crash_recovery(status: &AgentStatus) -> bool {
             | AgentStatus::Running
             | AgentStatus::Pausing
             | AgentStatus::WaitingPermission
-            | AgentStatus::WaitingLimit { .. }
     )
 }
