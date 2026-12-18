@@ -1,13 +1,12 @@
-import { Text, View, cleanup, effect, keymap, signal, token } from "nsh";
-import { Button as NshButton, RichEditor } from "nsh/base";
-import { Button } from "../button";
+import { View, cleanup, effect, keymap, signal } from "nsh";
+import { RichEditor } from "nsh/base";
 import { COMPOSER_EDITOR_CLASSES, COMPOSER_EDITOR_STYLES } from "./classes";
+import { ComposerChrome, ComposerFooter } from "./composer-chrome";
 import {
   createComposerEditor,
   pasteCodeAsPlainText,
   type ComposerEditor,
 } from "./editor";
-import { LongPasteChipView } from "./long-paste-chip";
 import { countLines } from "./paste";
 import {
   composeComposerMarkdown,
@@ -242,96 +241,30 @@ export function Composer(props: ComposerProps) {
           }}
           class="min-w-0 w-full"
         />
-        <If when={longPastes().length > 0}>
-          <View class="gap-1.5 px-2 pb-2">
-            <Each of={longPastes()} key={(paste: LongPasteChip) => paste.id}>
-              {(paste) => (
-                <LongPasteChipView
-                  paste={paste()}
-                  testID={`${testID()}-long-${paste().id}`}
-                  onToggle={() => toggleLongPaste(paste().id)}
-                  onRemove={() => removeLongPaste(paste().id)}
-                />
-              )}
-            </Each>
-          </View>
-        </If>
-        {/* Toolbar row reserved for later (attach, model, effort, …). */}
-        <View class="flex-row items-center gap-2 px-2 py-1.5 border-t border-border min-h-[36px]">
-          <View class="flex-1 min-w-0" />
-          <If when={showStop()}>
-            <NshButton
-              testID={stopTestID()}
-              accessibilityLabel={`Stop ${targetName()}`}
-              onPress={() => props.onStop?.()}
-              class="size-(--control-h) rounded-(--radius-panel) border border-foreground bg-foreground items-center justify-center self-start p-0 shadow-sm"
-            >
-              <View class="h-2.5 w-2.5 rounded-[2px] bg-background" />
-            </NshButton>
-          </If>
-          <If when={!showStop()}>
-            <NshButton
-              testID={sendTestID()}
-              accessibilityLabel="Send"
-              disabled={!sendEnabled()}
-              busy={props.sending === true}
-              onPress={trySend}
-              class={
-                sendEnabled()
-                  ? "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-transparent bg-primary items-center justify-center self-start shadow-sm"
-                  : "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-border bg-muted items-center justify-center self-start"
-              }
-            >
-              <Text
-                class="text-[13px] font-normal"
-                style={{
-                  color: sendEnabled()
-                    ? token("primary-foreground")
-                    : token("muted-foreground"),
-                }}
-              >
-                Send
-              </Text>
-            </NshButton>
-          </If>
-        </View>
+        <ComposerChrome
+          testID={testID()}
+          sendTestID={sendTestID()}
+          stopTestID={stopTestID()}
+          targetName={targetName()}
+          showStop={showStop()}
+          sendEnabled={sendEnabled()}
+          sending={props.sending === true}
+          longPastes={longPastes()}
+          codePastePlain={codePastePlain()}
+          onToggleLongPaste={toggleLongPaste}
+          onRemoveLongPaste={removeLongPaste}
+          onStop={() => props.onStop?.()}
+          onSend={trySend}
+          onUndoCodePaste={undoCodePaste}
+        />
       </View>
-      <If when={codePastePlain() != null}>
-        <View class="flex-row items-center gap-1 px-0.5">
-          <Text
-            testID={`${testID()}-code-paste-note`}
-            class="text-[11px] leading-[14px] text-fg-3"
-          >
-            Pasted as a code block ·
-          </Text>
-          <Button
-            label="Paste as plain text"
-            variant="ghost"
-            size="sm"
-            testID={`${testID()}-paste-plain`}
-            onPress={undoCodePaste}
-          />
-        </View>
-      </If>
-      <If when={showStop()}>
-        <View class="flex-row items-center gap-1.5 px-0.5">
-          <View class="h-2 w-2 rounded-full bg-s-run" />
-          <Text
-            testID={`${testID()}-working-hint`}
-            class="text-[11px] leading-[14px] text-fg-2"
-          >
-            {`${targetName()} is working · Esc or Stop to interrupt`}
-          </Text>
-        </View>
-      </If>
-      <If when={!showStop()}>
-        <Text
-          testID={`${testID()}-hint`}
-          class="px-0.5 text-[11px] leading-[14px] text-fg-3"
-        >
-          Enter to send · Shift+Enter for a new line
-        </Text>
-      </If>
+      <ComposerFooter
+        testID={testID()}
+        targetName={targetName()}
+        showStop={showStop()}
+        codePastePlain={codePastePlain()}
+        onUndoCodePaste={undoCodePaste}
+      />
     </View>
   );
 }

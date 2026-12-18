@@ -10,8 +10,6 @@ import {
   PanicDialog,
   PanicResultBanner,
   createPanicController,
-  type PanicPreviewView,
-  type PanicResultView,
 } from "../src/features/panic";
 import {
   ProjectsScreen,
@@ -27,132 +25,21 @@ import {
   type WorkspaceSelection,
 } from "../src/features/workspace";
 import { TopBar } from "../src/shell/top-bar";
-import type { AppScreen } from "../src/shell/app-session";
 import type { Agent } from "../src/generated";
+import {
+  PREVIEW_EMPTY,
+  TOP_BAR_SEEDS,
+  type TopBarHarnessView,
+} from "./top-bar-harness-seeds";
 
-export type TopBarHarnessView =
-  | "projects"
-  | "workspace"
-  | "workspace-warn"
-  | "switcher"
-  | "panic"
-  | "panic-empty"
-  | "result";
-
-type Seed = {
-  readonly screen: AppScreen;
-  readonly project: typeof SAMPLE_WORKSPACE_PROJECT | null;
-  readonly ram: number | null;
-  readonly cpu: number | null;
-  readonly pending: number;
-  readonly switcherOpen: boolean;
-  readonly panicPreview: PanicPreviewView | null;
-  readonly panicOpen: boolean;
-  readonly panicResult: PanicResultView | null;
-};
+export type { TopBarHarnessView } from "./top-bar-harness-seeds";
+export {
+  PREVIEW_BUSY,
+  PREVIEW_EMPTY,
+  RESULT_SAMPLE,
+} from "./top-bar-harness-seeds";
 
 const BACKEND = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-
-export const PREVIEW_BUSY: PanicPreviewView = {
-  runningCommands: 3,
-  queuedCommands: 2,
-  agentCount: 5,
-  projectNames: ["shop-api", "landing"],
-};
-
-export const PREVIEW_EMPTY: PanicPreviewView = {
-  runningCommands: 0,
-  queuedCommands: 0,
-  agentCount: 0,
-  projectNames: [],
-};
-
-export const RESULT_SAMPLE: PanicResultView = {
-  killedCommands: 3,
-  cancelledCommands: 2,
-  pausedAgents: 3,
-  failures: [],
-};
-
-const SEEDS: Record<TopBarHarnessView, Seed> = {
-  projects: {
-    screen: "projects",
-    project: null,
-    ram: 64,
-    cpu: 42,
-    pending: 0,
-    switcherOpen: false,
-    panicPreview: null,
-    panicOpen: false,
-    panicResult: null,
-  },
-  workspace: {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: 64,
-    cpu: 42,
-    pending: 0,
-    switcherOpen: false,
-    panicPreview: PREVIEW_EMPTY,
-    panicOpen: false,
-    panicResult: null,
-  },
-  "workspace-warn": {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: 88,
-    cpu: 64,
-    pending: 3,
-    switcherOpen: false,
-    panicPreview: null,
-    panicOpen: false,
-    panicResult: null,
-  },
-  switcher: {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: 81,
-    cpu: 64,
-    pending: 0,
-    switcherOpen: true,
-    panicPreview: null,
-    panicOpen: false,
-    panicResult: null,
-  },
-  panic: {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: 81,
-    cpu: 64,
-    pending: 0,
-    switcherOpen: false,
-    panicPreview: PREVIEW_BUSY,
-    panicOpen: true,
-    panicResult: null,
-  },
-  "panic-empty": {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: null,
-    cpu: null,
-    pending: 0,
-    switcherOpen: false,
-    panicPreview: PREVIEW_EMPTY,
-    panicOpen: true,
-    panicResult: null,
-  },
-  result: {
-    screen: "workspace",
-    project: SAMPLE_WORKSPACE_PROJECT,
-    ram: 64,
-    cpu: 42,
-    pending: 0,
-    switcherOpen: false,
-    panicPreview: null,
-    panicOpen: false,
-    panicResult: RESULT_SAMPLE,
-  },
-};
 
 export type TopBarHarnessOptions = {
   readonly getClient?: () => DaemonClient | null;
@@ -165,7 +52,7 @@ export function mountTopBarView(
   view: TopBarHarnessView,
   options: TopBarHarnessOptions = {},
 ): void {
-  const seed = SEEDS[view];
+  const seed = TOP_BAR_SEEDS[view];
   function Harness() {
     const switcherOpen = signal(seed.switcherOpen);
     const ordered = sortAgents(SAMPLE_AGENTS);

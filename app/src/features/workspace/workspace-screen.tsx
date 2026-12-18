@@ -14,7 +14,7 @@ import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
-import { QuickSwitcher, type SwitcherScreenId } from "../switcher";
+import { QuickSwitcher } from "../switcher";
 import { countOpenTasks } from "../tasks";
 import {
   AgentsSidebar,
@@ -32,6 +32,7 @@ import {
   type WorkspaceSignals,
 } from "./workspace-data";
 import { WorkspacePanes } from "./workspace-panes";
+import { createWorkspaceNav } from "./workspace-nav";
 
 export type WorkspaceScreenProps = {
   readonly project: Project;
@@ -116,6 +117,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     answerError,
     agents,
   };
+  const nav = createWorkspaceNav({
+    agents,
+    selection,
+    error,
+    setSwitcherOpen,
+    setNewAgentOpen: (open) => newAgentOpen.set(open),
+  });
 
   effect(() => {
     void refreshWorkspace(props.client, props.project, store);
@@ -132,14 +140,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       if (first == null) {
         return;
       }
-      selectAgentById(first.agent_id);
+      nav.selectAgentById(first.agent_id);
     };
     props.onBindOpenFirstPending?.(openFirst);
     cleanup(() => props.onBindOpenFirstPending?.(null));
   });
 
   effect(() => {
-    props.onBindOpenWaitingAgent?.(selectAgentById);
+    props.onBindOpenWaitingAgent?.(nav.selectAgentById);
     cleanup(() => props.onBindOpenWaitingAgent?.(null));
   });
 
@@ -174,59 +182,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
 
   bindWorkspaceShortcuts({
     toggleSwitcher: () => setSwitcherOpen(!switcherOpen()),
-    selectAgent,
+    selectAgent: nav.selectAgent,
     agents: () => agents(),
   });
 
-  function coordinator(): Agent | null {
-    return agents()?.find((a) => a.kind === "coordinator") ?? null;
-  }
-
-  function selectedAgent(): Agent | null {
-    const sel = selection();
-    if (sel.type !== "agent") {
-      return null;
-    }
-    return agents()?.find((a) => a.id === sel.id) ?? null;
-  }
-
-  function selectAgent(agent: Agent): void {
-    error.set(null);
-    if (agent.kind === "coordinator") {
-      selection.set({ type: "feed" });
-      return;
-    }
-    selection.set({ type: "agent", id: agent.id });
-  }
-
-  function selectAgentById(agentId: AgentId): void {
-    const agent = agents()?.find((a) => a.id === agentId);
-    if (agent != null) {
-      selectAgent(agent);
-    }
-  }
-
-  function clearAndSelect(next: WorkspaceSelection): void {
-    error.set(null);
-    selection.set(next);
-  }
-
-  function selectScreen(id: SwitcherScreenId): void {
-    clearAndSelect({ type: id });
-  }
-
-  function openNewAgent(): void {
-    setSwitcherOpen(false);
-    newAgentOpen.set(true);
-  }
-
   function onAgentCreated(agent: Agent): void {
     upsertAgent(agents, agent);
-    selectAgent(agent);
-  }
-
-  function existingNames(): readonly string[] {
-    return (agents() ?? []).map((agent) => agent.name);
+    nav.selectAgent(agent);
   }
 
   return (
@@ -247,12 +209,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         loading={loading()}
         commandsStore={props.commandsStore}
         onBack={props.onBack}
-        onSelectFeed={() => clearAndSelect({ type: "feed" })}
-        onSelectTasks={() => clearAndSelect({ type: "tasks" })}
-        onSelectMessages={() => clearAndSelect({ type: "messages" })}
-        onSelectSettings={() => clearAndSelect({ type: "settings" })}
-        onSelect={selectAgent}
-        onNewAgent={openNewAgent}
+        onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
+        onSelectTasks={() => nav.clearAndSelect({ type: "tasks" })}
+        onSelectMessages={() => nav.clearAndSelect({ type: "messages" })}
+        onSelectSettings={() => nav.clearAndSelect({ type: "settings" })}
+        onSelect={nav.selectAgent}
+        onNewAgent={nav.openNewAgent}
         onSelectProjects={props.onBack}
         onSelectCommands={props.onCommands}
         onSelectAppSettings={props.onSettings}
@@ -266,8 +228,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         flags={flags}
         selection={selection()}
         agents={agents() ?? []}
-        coordinator={coordinator()}
-        selectedAgent={selectedAgent()}
+        coordinator={nav.coordinator()}
+        selectedAgent={nav.selectedAgent()}
         tasks={tasks()}
         messages={messages()}
         pending={pending()}
@@ -281,7 +243,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         messagesLoading={messagesLoading()}
         commandsStore={props.commandsStore}
         onSelectCommands={props.onCommands}
-        onSelectAgentById={selectAgentById}
+        onSelectAgentById={nav.selectAgentById}
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}
         isReady={props.isReady}
@@ -294,16 +256,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         agents={agents() ?? []}
         tasks={tasks() ?? []}
         onOpenChange={setSwitcherOpen}
-        onSelectScreen={selectScreen}
-        onSelectAgent={selectAgent}
-        onSelectTask={() => clearAndSelect({ type: "tasks" })}
-        onNewAgent={openNewAgent}
+        onSelectScreen={nav.selectScreen}
+        onSelectAgent={nav.selectAgent}
+        onSelectTask={() => nav.clearAndSelect({ type: "tasks" })}
+        onNewAgent={nav.openNewAgent}
       />
       <NewAgentSheet
         open={newAgentOpen()}
         client={props.client}
         project={props.project.id}
-        existingNames={existingNames()}
+        existingNames={nav.existingNames()}
         onOpenChange={(open) => newAgentOpen.set(open)}
         onCreated={onAgentCreated}
         onSetupProvider={props.onProviders}

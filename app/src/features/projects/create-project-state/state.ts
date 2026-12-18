@@ -4,44 +4,21 @@ import {
   errorMessage,
   inspectFolder,
   type DaemonClient,
-} from "../../api";
-import type { FolderScan, Project } from "../../generated";
+} from "../../../api";
+import type { FolderScan, Project } from "../../../generated";
 import type {
   OnProjectCreated,
   PickFolderFn,
-} from "./project-types";
-import { DESCRIPTION_MAX, FOLDER_PICK_TITLE } from "./new-project/constants";
+} from "../project-types";
+import { DESCRIPTION_MAX } from "../new-project/constants";
 import {
   apisFromClient,
   runCreateSequence,
   type CreateProjectApis,
-} from "./new-project/create-sequence";
-import { findProjectByRoot } from "./new-project/duplicate-folder";
-import {
-  autoNameFromPath,
-  shouldPrefillName,
-} from "./new-project/name-prefill";
-import {
-  defaultBranchOf,
-  scanKindOf,
-  type ScanKind,
-} from "./new-project/scan-kind";
-
-export type SheetPhase =
-  | { readonly kind: "choose" }
-  | { readonly kind: "loading"; readonly path: string }
-  | { readonly kind: "error"; readonly path: string; readonly message: string }
-  | {
-      readonly kind: "ready";
-      readonly path: string;
-      readonly scan: FolderScan;
-      readonly scanKind: ScanKind;
-    }
-  | {
-      readonly kind: "duplicate";
-      readonly path: string;
-      readonly project: Project;
-    };
+} from "../new-project/create-sequence";
+import { defaultBranchOf } from "../new-project/scan-kind";
+import { createFolderFlow } from "./folder-flow";
+import type { SheetPhase } from "./types";
 
 /**
  * Signals and actions for the New project sheet.
@@ -140,39 +117,18 @@ export function createProjectSheetState(options: {
     createFirstCommitChosen.set(false);
   }
 
-  function prefillFromPath(path: string): void {
-    const nextAuto = autoNameFromPath(path);
-    if (shouldPrefillName(draftName(), autoName()) && nextAuto !== "") {
-      draftName.set(nextAuto);
-      autoName.set(nextAuto);
-    }
-  }
-
-  function resolveExisting(path: string): Project | null {
-    const list = options.existingProjects?.() ?? [];
-    return findProjectByRoot(list, path);
-  }
-
-  function showReady(path: string, scan: FolderScan): void {
-    createFirstCommitChosen.set(false);
-    createError.set(null);
-    const resolvedPath = scan.root !== "" ? scan.root : path;
-    const existing = resolveExisting(resolvedPath);
-    if (existing != null) {
-      phase.set({
-        kind: "duplicate",
-        path: resolvedPath,
-        project: existing,
-      });
-      return;
-    }
-    phase.set({
-      kind: "ready",
-      path: resolvedPath,
-      scan,
-      scanKind: scanKindOf(scan),
-    });
-  }
+  const folder = createFolderFlow({
+    phase,
+    draftName,
+    autoName,
+    createFirstCommitChosen,
+    createError,
+    createBusy,
+    pickBusy,
+    resolvePickFolder,
+    resolveInspect,
+    existingProjects: () => options.existingProjects?.() ?? [],
+  });
 
   function openExisting(): void {
     const current = phase();
@@ -182,57 +138,6 @@ export function createProjectSheetState(options: {
     options.onOpenExisting?.(current.project);
     sheetOpen.set(false);
     resetDrafts();
-  }
-
-  /**
-   * Seeds a successful scan without calling the daemon (tests / screenshots).
-   */
-  function seedReady(path: string, scan: FolderScan): void {
-    prefillFromPath(path);
-    showReady(path, scan);
-  }
-
-  async function applyFolder(path: string): Promise<void> {
-    prefillFromPath(path);
-    createFirstCommitChosen.set(false);
-    createError.set(null);
-    phase.set({ kind: "loading", path });
-    try {
-      const scan = await resolveInspect()(path);
-      showReady(path, scan);
-    } catch (err) {
-      phase.set({ kind: "error", path, message: errorMessage(err) });
-    }
-  }
-
-  async function browseFolder(): Promise<void> {
-    pickBusy.set(true);
-    createError.set(null);
-    try {
-      const chosen = await resolvePickFolder()(FOLDER_PICK_TITLE);
-      if (chosen == null) {
-        return;
-      }
-      // Inspect before leaving the choose phase so the Browse press
-      // continuation is not dropped when ChooseFolder unmounts.
-      prefillFromPath(chosen);
-      createFirstCommitChosen.set(false);
-      const scan = await resolveInspect()(chosen);
-      showReady(chosen, scan);
-    } catch (err) {
-      createError.set(errorMessage(err));
-    } finally {
-      pickBusy.set(false);
-    }
-  }
-
-  function changeFolder(): void {
-    if (createBusy()) {
-      return;
-    }
-    phase.set({ kind: "choose" });
-    createFirstCommitChosen.set(false);
-    createError.set(null);
   }
 
   function primaryLabel(): string {
@@ -325,10 +230,10 @@ export function createProjectSheetState(options: {
     setCoordinatorSetup,
     chooseCreateFirstCommit,
     undoCreateFirstCommit,
-    browseFolder,
-    changeFolder,
-    applyFolder,
-    seedReady,
+    browseFolder: folder.browseFolder,
+    changeFolder: folder.changeFolder,
+    applyFolder: folder.applyFolder,
+    seedReady: folder.seedReady,
     submitCreate,
     canSubmit,
     isDuplicate,
