@@ -77,6 +77,9 @@ export function AppShell(props: { readonly session: AppSession }) {
         ramPercent={load()?.ram ?? null}
         cpuPercent={load()?.cpu ?? null}
         pendingPermissionCount={session.pendingPermissionCount()}
+        limits={session.limits.limits()}
+        limitsNowMs={session.limits.nowMs()}
+        onLimitChipPress={(provider) => session.openFirstWaitingAgent(provider)}
         showQuickSwitcher={session.screen() === "workspace"}
         projectSwitcherOpen={projectSwitcherOpen()}
         onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}

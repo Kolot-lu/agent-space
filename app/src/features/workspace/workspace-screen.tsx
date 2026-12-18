@@ -3,6 +3,7 @@ import type { DaemonClient, ProjectIconCache } from "../../api";
 import type {
   Agent,
   AgentId,
+  LimitState,
   Message,
   PermissionRequest,
   Project,
@@ -51,6 +52,13 @@ export type WorkspaceScreenProps = {
   readonly onPendingCountChange?: (count: number) => void;
   /** Registers "open first agent with a pending request" for the top bar. */
   readonly onBindOpenFirstPending?: (handler: (() => void) | null) => void;
+  /** Active provider limits from the session. */
+  readonly limits?: readonly LimitState[];
+  readonly limitsNowMs?: number;
+  /** Registers "open waiting agent by id" for top-bar limit chips. */
+  readonly onBindOpenWaitingAgent?: (
+    handler: ((agentId: AgentId) => void) | null,
+  ) => void;
 };
 
 /**
@@ -128,6 +136,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     };
     props.onBindOpenFirstPending?.(openFirst);
     cleanup(() => props.onBindOpenFirstPending?.(null));
+  });
+
+  effect(() => {
+    props.onBindOpenWaitingAgent?.(selectAgentById);
+    cleanup(() => props.onBindOpenWaitingAgent?.(null));
   });
 
   effect(() => {
@@ -273,6 +286,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSetupProvider={props.onProviders}
         isReady={props.isReady}
         onProjectRemoved={props.onBack}
+        limits={props.limits}
+        limitsNowMs={props.limitsNowMs}
       />
       <QuickSwitcher
         open={switcherOpen()}

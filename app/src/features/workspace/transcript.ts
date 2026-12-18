@@ -34,6 +34,13 @@ export type TranscriptItem =
   | { readonly type: "started"; readonly id: string }
   | { readonly type: "error"; readonly id: string; readonly message: string }
   | {
+      readonly type: "limit";
+      readonly id: string;
+      readonly kind: string;
+      readonly resetsAt?: number;
+      readonly message: string;
+    }
+  | {
       readonly type: "exited";
       readonly id: string;
       readonly exitCode?: number;
@@ -119,10 +126,21 @@ export function buildTranscriptItems(
       index += 1;
       continue;
     }
-    if (kind.type === "error" || kind.type === "limit_hit") {
+    if (kind.type === "error") {
       items.push({
         type: "error",
         id: String(event.seq),
+        message: kind.message,
+      });
+      index += 1;
+      continue;
+    }
+    if (kind.type === "limit_hit") {
+      items.push({
+        type: "limit",
+        id: String(event.seq),
+        kind: kind.kind,
+        ...(kind.resets_at != null ? { resetsAt: kind.resets_at } : {}),
         message: kind.message,
       });
       index += 1;
@@ -207,6 +225,8 @@ export function formatNonToolTranscriptText(item: NonToolTranscriptItem): string
     case "started":
       return "Started";
     case "error":
+      return item.message;
+    case "limit":
       return item.message;
     case "exited":
       return item.exitCode != null ? `Exited · ${item.exitCode}` : "Exited";

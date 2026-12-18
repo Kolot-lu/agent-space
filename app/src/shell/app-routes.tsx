@@ -86,6 +86,9 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     onBindOpenFirstPending={
                       session.bindOpenFirstPendingPermission
                     }
+                    limits={session.limits.limits()}
+                    limitsNowMs={session.limits.nowMs()}
+                    onBindOpenWaitingAgent={session.bindOpenWaitingAgent}
                   />
                 )}
               </If>

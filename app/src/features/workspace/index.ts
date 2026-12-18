@@ -34,6 +34,30 @@ export {
   type AgentStatusView,
 } from "./agent-status";
 export {
+  formatLimitClock,
+  formatLimitRemaining,
+  limitBannerBody,
+  limitBannerTitle,
+  limitBannerWhen,
+  limitChipLabel,
+  limitChipTooltip,
+  limitForAgent,
+  limitForAgentView,
+  limitKindWords,
+  limitPillDetail,
+  limitPillLabel,
+  limitSidebarHint,
+  limitTranscriptText,
+} from "./limit-copy";
+export {
+  AgentLimitBanner,
+  type AgentLimitBannerProps,
+} from "./agent-limit-banner";
+export {
+  AgentLimitPill,
+  type AgentLimitPillProps,
+} from "./agent-limit-pill";
+export {
   agentActionFlags,
   isTerminalAgentStatus,
   type AgentActionFlags,

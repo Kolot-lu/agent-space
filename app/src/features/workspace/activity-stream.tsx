@@ -22,6 +22,8 @@ export type ActivityStreamProps = {
   readonly pending?: readonly PermissionRequest[];
   /** Called when a turn finishes (e.g. refresh unread). */
   readonly onTurnFinished?: () => void;
+  /** Provider display name for limit timeline rows. */
+  readonly providerName?: string;
 };
 
 /**
@@ -130,6 +132,7 @@ export function ActivityStream(props: ActivityStreamProps) {
               item={item as () => TranscriptItem}
               isOutputExpanded={isOutputExpanded}
               onToggleOutput={toggleOutput}
+              providerName={props.providerName}
             />
           )}
         </LogView>

@@ -2,6 +2,7 @@ import { Text, View, effect, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import type {
   Agent,
+  LimitState,
   PermissionMode,
   PermissionRequest,
   ProviderInfo,
@@ -17,11 +18,21 @@ import {
   type AnswerPermissionFn,
 } from "../permissions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
-import { Badge, Button, Composer, EmptyState, ProviderModelChip, displayNameOf } from "../../ui";
+import {
+  Badge,
+  Composer,
+  EmptyState,
+  ProviderModelChip,
+  displayNameOf,
+} from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { AgentDetailPermission } from "./agent-detail-permission";
+import { AgentDetailActions } from "./agent-detail-actions";
+import { AgentLimitBanner } from "./agent-limit-banner";
+import { AgentLimitPill } from "./agent-limit-pill";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
+import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
 export type AgentDetailProps = {
   readonly agent: Agent | null;
@@ -40,6 +51,10 @@ export type AgentDetailProps = {
   readonly onAnswerPermission?: AnswerPermissionFn;
   readonly onTurnFinished?: () => void;
   readonly providers?: readonly ProviderInfo[];
+  /** Active provider limits from `list_limits`. */
+  readonly limits?: readonly LimitState[];
+  /** Clock for relative "in N min" text (minute tick). */
+  readonly nowMs?: number;
 };
 
 /**
@@ -118,6 +133,18 @@ export function AgentDetail(props: AgentDetailProps) {
             }
             return agentCommandHintFor(runs, agentSig().id);
           };
+          const providerLabel = () =>
+            displayNameOf(agentSig().model.provider, props.providers ?? []);
+          const activeLimit = () =>
+            limitForAgentView(
+              props.limits ?? [],
+              agentSig().id,
+              agentSig().status,
+              providerLabel(),
+              props.nowMs ?? Date.now(),
+            );
+          const showLimit = () =>
+            isWaitingLimit(agentSig().status) && activeLimit() != null;
           return (
           <View class="flex-1 min-h-0">
             <View class="px-5 py-3 border-b border-border gap-2 flex-none">
@@ -128,11 +155,21 @@ export function AgentDetail(props: AgentDetailProps) {
                 >
                   {agentSig().name}
                 </Text>
-                <Badge
-                  testID="workspace-detail-status"
-                  status={mapAgentStatus(agentSig().status).kind}
-                  label={mapAgentStatus(agentSig().status).label}
-                />
+                <If
+                  when={showLimit()}
+                  else={
+                    <Badge
+                      testID="workspace-detail-status"
+                      status={mapAgentStatus(agentSig().status).kind}
+                      label={mapAgentStatus(agentSig().status).label}
+                    />
+                  }
+                >
+                  <AgentLimitPill
+                    limit={activeLimit()!}
+                    nowMs={props.nowMs}
+                  />
+                </If>
                 <If when={commandHint()}>
                   {(hint) => (
                     <AgentCommandLine
@@ -154,51 +191,13 @@ export function AgentDetail(props: AgentDetailProps) {
                     error={modeChange.error()}
                   />
                 </If>
-                <Button
-                  icon="pause"
-                  label="Pause"
-                  size="sm"
-                  testID="workspace-pause"
-                  disabled={
-                    !agentActionFlags(agentSig().status).canPause ||
-                    props.busy === true
-                  }
-                  busy={
-                    props.busy === true &&
-                    agentActionFlags(agentSig().status).canPause
-                  }
-                  onPress={() => void runAction(props.onPause, agentSig())}
-                />
-                <Button
-                  icon="activity"
-                  label="Resume"
-                  size="sm"
-                  testID="workspace-resume"
-                  disabled={
-                    !agentActionFlags(agentSig().status).canResume ||
-                    props.busy === true
-                  }
-                  busy={
-                    props.busy === true &&
-                    agentActionFlags(agentSig().status).canResume
-                  }
-                  onPress={() => void runAction(props.onResume, agentSig())}
-                />
-                <Button
-                  icon="square"
-                  label="Stop"
-                  size="sm"
-                  variant="dangerOutline"
-                  testID="workspace-stop"
-                  disabled={
-                    !agentActionFlags(agentSig().status).canStop ||
-                    props.busy === true
-                  }
-                  busy={
-                    props.busy === true &&
-                    agentActionFlags(agentSig().status).canStop
-                  }
-                  onPress={() => void runAction(props.onStop, agentSig())}
+                <AgentDetailActions
+                  agent={agentSig()}
+                  busy={props.busy}
+                  onPause={props.onPause}
+                  onResume={props.onResume}
+                  onStop={props.onStop}
+                  runAction={runAction}
                 />
               </View>
               <View class="flex-row items-center gap-2 flex-wrap">
@@ -212,10 +211,7 @@ export function AgentDetail(props: AgentDetailProps) {
                 <ProviderModelChip
                   testID="workspace-detail-model"
                   provider={agentSig().model.provider}
-                  displayName={displayNameOf(
-                    agentSig().model.provider,
-                    props.providers ?? [],
-                  )}
+                  displayName={providerLabel()}
                   model={modelLabel(
                     agentSig().model.model,
                     catalog?.modelsFor(agentSig().model.provider) ?? null,
@@ -233,6 +229,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   agentId={agentSig().id}
                   client={clientSig()}
                   pending={props.pending}
+                  providerName={providerLabel()}
                   onTurnFinished={props.onTurnFinished}
                 />
               )}
@@ -248,6 +245,15 @@ export function AgentDetail(props: AgentDetailProps) {
             </If>
 
             <View class="px-5 py-3 border-t border-border flex-none gap-2">
+              <If when={showLimit() && props.client != null}>
+                <AgentLimitBanner
+                  agent={agentSig()}
+                  limit={activeLimit()!}
+                  client={props.client!}
+                  nowMs={props.nowMs}
+                  disabled={props.busy === true}
+                />
+              </If>
               <AgentDetailPermission
                 agent={agentSig()}
                 pending={props.pending ?? []}

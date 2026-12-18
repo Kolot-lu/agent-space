@@ -1,5 +1,6 @@
 import type { AgentStatus } from "../../generated";
 import { statusToken, type StatusKind } from "../../ui";
+import { formatLimitClock, limitSidebarHint } from "./limit-copy";
 
 /** Presentation of a wire {@link AgentStatus} for sidebar rows and badges. */
 export type AgentStatusView = {
@@ -42,7 +43,7 @@ export function mapAgentStatus(status: AgentStatus): AgentStatusView {
     case "waiting_permission":
       return view("permission", "Permission", "permission");
     case "waiting_limit":
-      return view("waiting", "Limit", limitHint(status));
+      return view("waiting", "Limit", limitSidebarHint(status));
     case "pausing":
       return view("paused", "Pausing", "pausing");
     case "paused":
@@ -68,23 +69,15 @@ function view(kind: StatusKind, label: string, hint: string): AgentStatusView {
 }
 
 /**
- * Resume-time hint for limit waiting when the wire provides `resets_at`.
- * Otherwise null (sidebar shows nothing in that slot).
+ * Right-side sidebar slot while waiting on a provider limit.
+ * Clock only when `resets_at` is known (design); full phrase lives in
+ * {@link mapAgentStatus}'s `hint`.
  */
 export function limitResumeHint(status: AgentStatus): string | null {
   if (status.type !== "waiting_limit" || status.resets_at == null) {
     return null;
   }
-  const date = new Date(status.resets_at);
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function limitHint(
-  status: Extract<AgentStatus, { type: "waiting_limit" }>,
-): string {
-  return limitResumeHint(status) ?? "limit";
+  return formatLimitClock(status.resets_at);
 }
 
 /** Badge className for the mapped status kind. */

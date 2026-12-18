@@ -1,10 +1,14 @@
 import { Text, View } from "nsh";
+import { Icon } from "../../ui";
 import { copyableMessageText } from "./activity-copy";
 import { ActivitySelectable } from "./activity-selectable";
+import { limitTranscriptText } from "./limit-copy";
 import type { TranscriptItem } from "./transcript";
 
 export type ActivityItemProps = {
   readonly item: () => TranscriptItem;
+  /** Provider display name for limit rows (from the agent model). */
+  readonly providerName?: string;
 };
 
 function MonoSelectable(props: {
@@ -82,6 +86,34 @@ export function ActivityErrorRow(props: ActivityItemProps) {
         return item.type === "error" ? item.message : "";
       }}
     />
+  );
+}
+
+/** Muted provider-limit note (design clock row). */
+export function ActivityLimitRow(props: ActivityItemProps) {
+  const text = () => {
+    const item = props.item();
+    if (item.type !== "limit") {
+      return "";
+    }
+    return limitTranscriptText({
+      providerName: props.providerName ?? "Provider",
+      kind: item.kind,
+      resetsAt: item.resetsAt,
+    });
+  };
+  return (
+    <ActivitySelectable
+      testID={`activity-limit-${props.item().id}`}
+      messageText={text}
+    >
+      <View class="flex-row items-start gap-1.5">
+        <Icon name="clock" size={12} color="term-dim" decorative />
+        <Text class="flex-1 font-mono text-[12px] leading-[18px] text-term-dim">
+          {text}
+        </Text>
+      </View>
+    </ActivitySelectable>
   );
 }
 

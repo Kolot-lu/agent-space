@@ -35,6 +35,7 @@ export const ICON_NAMES = [
   "chev-down",
   "chev-right",
   "circle",
+  "clock",
   "cpu",
   "diff",
   "doctor",
@@ -108,6 +109,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   "chev-down": [path("m6 9 6 6 6-6")],
   "chev-right": [path("m9 18 6-6-6-6")],
   circle: [circle(12, 12, 9)],
+  clock: [circle(12, 12, 10), path("M12 6v6l4 2")],
   cpu: [
     rect(4, 4, 16, 16, 2),
     rect(9, 9, 6, 6),

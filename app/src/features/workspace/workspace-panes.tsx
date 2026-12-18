@@ -3,6 +3,7 @@ import type { DaemonClient } from "../../api";
 import type {
   Agent,
   AgentId,
+  LimitState,
   Message,
   PermissionMode,
   PermissionRequest,
@@ -58,6 +59,8 @@ export type WorkspacePanesProps = {
   readonly isReady?: (provider: string) => boolean;
   readonly iconCache?: ProjectIconCache;
   readonly onProjectRemoved?: () => void;
+  readonly limits?: readonly LimitState[];
+  readonly limitsNowMs?: number;
 };
 
 /**
@@ -157,6 +160,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
             controlAgent(props.client, props.flags, agent, "stop")
           }
           providers={props.providers}
+          limits={props.limits}
+          nowMs={props.limitsNowMs}
           onSend={(agent, text) =>
             sendToAgent(props.client, props.flags, agent, text)
           }

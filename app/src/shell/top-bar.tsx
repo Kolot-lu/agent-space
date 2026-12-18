@@ -1,7 +1,7 @@
 import { Text, View, keymap } from "nsh";
 import { Button as NshButton, Tooltip } from "nsh/base";
 import type { ConnStatus, ProjectIconCache } from "../api";
-import type { Project } from "../generated";
+import type { LimitState, Project } from "../generated";
 import {
   Button,
   Icon,
@@ -13,6 +13,7 @@ import {
   pressableClass,
 } from "../ui";
 import type { AppScreen } from "./app-session";
+import { TopBarLimits } from "./top-bar-limits";
 import { TopBarSwitcher } from "./top-bar-switcher";
 
 export type TopBarProps = {
@@ -32,6 +33,10 @@ export type TopBarProps = {
   readonly ramPercent?: number | null;
   readonly cpuPercent?: number | null;
   readonly pendingPermissionCount?: number;
+  /** Active provider limits (`list_limits`). */
+  readonly limits?: readonly LimitState[];
+  readonly limitsNowMs?: number;
+  readonly onLimitChipPress?: (provider: string) => void;
   /** Workspace-only ⌘K control. */
   readonly showQuickSwitcher?: boolean;
   readonly projectSwitcherOpen?: boolean;
@@ -163,8 +168,11 @@ export function TopBar(props: TopBarProps) {
 
       {/* Reserved: Autonomy segmented control (feature not ready). */}
       <View testID="top-bar-autonomy-slot" class="hidden" />
-      {/* Reserved: Usage chip (feature not ready). */}
-      <View testID="top-bar-usage-slot" class="hidden" />
+      <TopBarLimits
+        limits={props.limits ?? []}
+        nowMs={props.limitsNowMs}
+        onPressProvider={props.onLimitChipPress}
+      />
 
       <If when={hasLoad()}>
         <View

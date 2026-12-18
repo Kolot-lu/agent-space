@@ -150,7 +150,7 @@ test("tool call with no result after exited or error has no status", () => {
   }
 });
 
-test("limit_hit maps to an error row and ends the turn", () => {
+test("limit_hit maps to a muted limit row and ends the turn", () => {
   const items = buildTranscriptItems([
     kindEvent(1, {
       type: "tool_call",
@@ -161,6 +161,7 @@ test("limit_hit maps to an error row and ends the turn", () => {
     kindEvent(2, {
       type: "limit_hit",
       kind: "window_5h",
+      resets_at: Date.UTC(2026, 0, 1, 15, 0),
       message: "5-hour limit reached",
     }),
   ]);
@@ -170,8 +171,10 @@ test("limit_hit maps to an error row and ends the turn", () => {
     expect(items[0].status).toBeUndefined();
   }
   expect(items[1]).toEqual({
-    type: "error",
+    type: "limit",
     id: "2",
+    kind: "window_5h",
+    resetsAt: Date.UTC(2026, 0, 1, 15, 0),
     message: "5-hour limit reached",
   });
 });

@@ -2,6 +2,7 @@ import { View } from "nsh";
 import {
   ActivityErrorRow,
   ActivityExitedRow,
+  ActivityLimitRow,
   ActivityPermissionRow,
   ActivityPlanRow,
   ActivityStartedRow,
@@ -17,6 +18,8 @@ export type ActivityRowProps = {
   /** Whether a collapsible tool output is expanded (keyed outside the row). */
   readonly isOutputExpanded?: (itemId: string) => boolean;
   readonly onToggleOutput?: (itemId: string) => void;
+  /** Provider display name for limit timeline rows. */
+  readonly providerName?: string;
 };
 
 /**
@@ -63,6 +66,12 @@ export function ActivityRow(props: ActivityRowProps) {
       </If>
       <If when={props.item().type === "error"}>
         <ActivityErrorRow item={props.item} />
+      </If>
+      <If when={props.item().type === "limit"}>
+        <ActivityLimitRow
+          item={props.item}
+          providerName={props.providerName}
+        />
       </If>
       <If when={props.item().type === "exited"}>
         <ActivityExitedRow item={props.item} />

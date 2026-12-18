@@ -9,7 +9,14 @@ import { createCommandsStore } from "../features/commands";
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type { AppSettingsSection } from "../features/settings";
-import type { DoctorReport, Project, ProjectId, ProviderInfo } from "../generated";
+import type {
+  AgentId,
+  DoctorReport,
+  Project,
+  ProjectId,
+  ProviderInfo,
+} from "../generated";
+import { createLimitsSession } from "./limits-session";
 import { createOutdatedDaemonController } from "./outdated-daemon";
 import { applyProjectSessionEvent } from "./project-session-events";
 import { connectDaemon } from "./session-connect";
@@ -48,6 +55,7 @@ export function createAppSession() {
   let unbindProjectEvents: (() => void) | null = null;
   const providerSetup = createProviderSetupStore();
   const commands = createCommandsStore();
+  const limits = createLimitsSession();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
   const outdatedDaemon = createOutdatedDaemonController({
@@ -59,6 +67,7 @@ export function createAppSession() {
   /** Top bar ⌘K opens the workspace quick switcher. */
   const quickSwitcherOpen = signal(false);
   let openFirstPending: (() => void) | null = null;
+  let openWaitingAgent: ((agentId: AgentId) => void) | null = null;
 
   function requireOpenClient(): DaemonClient | null {
     const client = clientRef();
@@ -94,6 +103,7 @@ export function createAppSession() {
     pendingPermissionCount.set(0);
     quickSwitcherOpen.set(false);
     openFirstPending = null;
+    openWaitingAgent = null;
     refreshProjects();
   }
 
@@ -120,6 +130,20 @@ export function createAppSession() {
 
   function openFirstPendingPermission(): void {
     openFirstPending?.();
+  }
+
+  function bindOpenWaitingAgent(
+    handler: ((agentId: AgentId) => void) | null,
+  ): void {
+    openWaitingAgent = handler;
+  }
+
+  function openFirstWaitingAgent(provider: string): void {
+    const agentId = limits.firstAgentId(provider);
+    if (agentId == null) {
+      return;
+    }
+    openWaitingAgent?.(agentId);
   }
 
   function currentProject(): Project | null {
@@ -175,6 +199,7 @@ export function createAppSession() {
         outdatedDaemon.bindClient(client);
         void providerSetup.load(client);
         void commands.loadAll(client);
+        void limits.load(client);
         if (screen() === "projects" || screen() === "workspace") {
           void loadProjects(projectsState, client);
         }
@@ -194,6 +219,7 @@ export function createAppSession() {
     providers,
     providerSetup,
     commands,
+    limits,
     projects,
     projectsError,
     projectsLoading,
@@ -207,6 +233,8 @@ export function createAppSession() {
     setPendingPermissionCount,
     bindOpenFirstPendingPermission,
     openFirstPendingPermission,
+    bindOpenWaitingAgent,
+    openFirstWaitingAgent,
     recheckDoctor,
     refreshProjects,
     goToProjects,
