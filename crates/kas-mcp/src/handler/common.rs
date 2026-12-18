@@ -1,7 +1,8 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    format_agent, format_message, format_project_overview, map_app_list, map_app_result, text_ok,
+    format_agent_with_limits, format_message, format_project_overview, map_app_list,
+    map_app_result, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -18,10 +19,18 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let project = caller_from_ctx(&ctx, &self.tokens)?.project_id;
+        let limits = match self.app.limits().list().await {
+            Ok(limits) => limits,
+            Err(err) => {
+                tracing::warn!(%err, "list_agents: limits list failed; omitting wait times");
+                Vec::new()
+            }
+        };
+        let offset = self.app.local_offset();
         Ok(map_app_list(
             self.app.agents().list(project).await,
             "(no agents)",
-            format_agent,
+            |agent| format_agent_with_limits(agent, &limits, offset),
         ))
     }
 

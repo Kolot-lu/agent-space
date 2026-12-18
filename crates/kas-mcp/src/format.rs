@@ -1,13 +1,14 @@
 //! Short text formatting for MCP tool results.
 
 use kas_app::ports::{CommandLimits, SystemLoad};
-use kas_app::{AppError, ModelCatalogView, ModelOption, ProviderHealth, ProviderInfo};
+use kas_app::{AppError, LimitState, ModelCatalogView, ModelOption, ProviderHealth, ProviderInfo};
 use kas_domain::{
     Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, CommandProgress, CommandRun,
     CommandStatus, Message, MessageKind, ModelChoice, ModelDefaults, PermissionRequest, Project,
     QueueReason, Sender, StopReason, Task, TaskStatus, TokenUsage, ToolCallStatus, ToolKind,
 };
 use rmcp::{ErrorData as McpError, model::CallToolResult, model::ContentBlock};
+use time::{OffsetDateTime, UtcOffset};
 
 /// Successful short text result.
 #[must_use]
@@ -71,14 +72,39 @@ pub(crate) fn bad_args(message: impl Into<String>) -> McpError {
     McpError::invalid_params(message.into(), None)
 }
 
-/// One-line agent summary.
+/// One-line agent summary (plain status labels; no limit timer lookup).
 #[must_use]
 pub(crate) fn format_agent(agent: &Agent) -> String {
+    format_agent_at(agent, None, UtcOffset::UTC)
+}
+
+/// One-line agent summary with limit wait times from active timers.
+#[must_use]
+pub(crate) fn format_agent_with_limits(
+    agent: &Agent,
+    limits: &[LimitState],
+    local_offset: UtcOffset,
+) -> String {
+    let next_check = match agent.status() {
+        AgentStatus::WaitingLimit { provider, .. } => limits
+            .iter()
+            .find(|state| &state.provider == provider)
+            .map(|state| state.next_check_at),
+        _ => None,
+    };
+    format_agent_at(agent, next_check, local_offset)
+}
+
+fn format_agent_at(
+    agent: &Agent,
+    next_check_at: Option<OffsetDateTime>,
+    local_offset: UtcOffset,
+) -> String {
     format!(
         "{} id={} status={} role={} kind={} tokens={}",
         agent.name(),
         agent.id(),
-        format_agent_status(agent.status()),
+        format_agent_status(agent.status(), next_check_at, local_offset),
         agent.role(),
         format_agent_kind(agent.kind()),
         format_tokens(agent.token_usage())
@@ -337,7 +363,11 @@ fn format_stop_reason(reason: StopReason) -> &'static str {
     }
 }
 
-fn format_agent_status(status: &AgentStatus) -> String {
+fn format_agent_status(
+    status: &AgentStatus,
+    next_check_at: Option<OffsetDateTime>,
+    local_offset: UtcOffset,
+) -> String {
     match status {
         AgentStatus::Created => "created".into(),
         AgentStatus::Starting => "starting".into(),
@@ -346,10 +376,36 @@ fn format_agent_status(status: &AgentStatus) -> String {
         AgentStatus::Pausing => "pausing".into(),
         AgentStatus::Paused => "paused".into(),
         AgentStatus::WaitingPermission => "waiting_permission".into(),
-        AgentStatus::WaitingLimit { .. } => "waiting_limit".into(),
+        AgentStatus::WaitingLimit { resets_at, .. } => {
+            format_waiting_limit(*resets_at, next_check_at, local_offset)
+        }
         AgentStatus::Stopped => "stopped".into(),
         AgentStatus::Failed { .. } => "failed".into(),
     }
+}
+
+/// Status text for an agent waiting on a provider limit.
+#[must_use]
+pub(crate) fn format_waiting_limit(
+    resets_at: Option<OffsetDateTime>,
+    next_check_at: Option<OffsetDateTime>,
+    local_offset: UtcOffset,
+) -> String {
+    match resets_at {
+        Some(at) => format!("waiting for limit · resumes {}", hhmm(at, local_offset)),
+        None => match next_check_at {
+            Some(at) => format!(
+                "waiting for limit · checking again {}",
+                hhmm(at, local_offset)
+            ),
+            None => "waiting_limit".into(),
+        },
+    }
+}
+
+fn hhmm(at: OffsetDateTime, local_offset: UtcOffset) -> String {
+    let local = at.to_offset(local_offset);
+    format!("{:02}:{:02}", local.hour(), local.minute())
 }
 
 fn format_agent_kind(kind: AgentKind) -> &'static str {
@@ -509,6 +565,25 @@ mod tests {
         assert_eq!(
             format_agent_event_kind(&kind),
             "limit hit unknown · reset unknown"
+        );
+    }
+
+    #[test]
+    fn waiting_limit_status_resumes_when_reset_known() {
+        let resets_at = OffsetDateTime::UNIX_EPOCH + time::Duration::hours(15);
+        assert_eq!(
+            format_waiting_limit(Some(resets_at), None, UtcOffset::UTC),
+            "waiting for limit · resumes 15:00"
+        );
+    }
+
+    #[test]
+    fn waiting_limit_status_checking_again_when_reset_unknown() {
+        let next_check =
+            OffsetDateTime::UNIX_EPOCH + time::Duration::hours(14) + time::Duration::minutes(20);
+        assert_eq!(
+            format_waiting_limit(None, Some(next_check), UtcOffset::UTC),
+            "waiting for limit · checking again 14:20"
         );
     }
 }

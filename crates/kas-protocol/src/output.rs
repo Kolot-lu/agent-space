@@ -209,4 +209,9 @@ pub enum CommandOutput {
         /// Stored keep count.
         keep: u32,
     },
+    /// Active provider limit timers.
+    Limits {
+        /// Active limits.
+        limits: Vec<dto::LimitState>,
+    },
 }

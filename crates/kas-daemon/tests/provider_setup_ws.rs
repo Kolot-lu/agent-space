@@ -159,12 +159,18 @@ async fn bind_ui_parts(parts: UiBind) -> WsStream {
         Arc::clone(&deps.agents),
         9,
     );
+    let limits = kas_app::testing::utc_limit_service(
+        deps.clone(),
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+    );
     let host = UiHost {
         commands,
         panic,
         review,
         checkpoints,
         data,
+        limits,
         setup,
         model_catalog,
         doctor: kas_server::testing::fake_doctor_runner(),

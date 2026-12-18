@@ -509,6 +509,15 @@ pub enum Command {
         /// Number of daily backups to retain.
         keep: u32,
     },
+    /// Lists active provider limits. UI-only (device-wide).
+    /// Returns [`CommandOutput::Limits`](crate::CommandOutput::Limits).
+    ListLimits,
+    /// Resumes a `waiting_limit` agent immediately (probe). Returns
+    /// [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    ResumeAgentNow {
+        /// Agent to resume now.
+        agent: AgentId,
+    },
 }
 
 /// Parameters for spawning a new agent.

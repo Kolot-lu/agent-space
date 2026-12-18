@@ -12,9 +12,9 @@ use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use commands::build_command_service;
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    MailboxService, ModelCatalogService, PanicService, ProviderAuthPorts, ProviderInstallPorts,
-    ProviderSetupService, ReviewService, SecretStore, SettingsRepo, SettingsService,
-    build_agent_graph,
+    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderAuthPorts,
+    ProviderInstallPorts, ProviderSetupService, ReviewService, SecretStore, SettingsRepo,
+    SettingsService, build_agent_graph,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -204,7 +204,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
-    limits::wire_limit_service(
+    let limits = limits::wire_limit_service(
         &deps,
         Arc::clone(&agents),
         Arc::clone(&mailbox),
@@ -218,6 +218,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         review,
         checkpoints,
         data,
+        limits,
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
@@ -227,6 +228,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
             mailbox,
             settings,
         )),
+        local_offset,
     };
     Ok(services.into_composed(deps, mcp_tokens, listener, config.ui_token))
 }
@@ -240,10 +242,12 @@ struct AppServices {
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
     data: Arc<DataService>,
+    limits: Arc<LimitService>,
     settings: Arc<SettingsService>,
     provider_setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     coordinator: Arc<CoordinatorService>,
+    local_offset: UtcOffset,
 }
 
 impl AppServices {
@@ -277,6 +281,7 @@ impl AppServices {
                 review: Arc::clone(&self.review),
                 checkpoints: Arc::clone(&self.checkpoints),
                 data: Arc::clone(&self.data),
+                limits: Arc::clone(&self.limits),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 doctor,
@@ -319,6 +324,8 @@ fn build_mcp_surface(
         Arc::clone(&services.model_catalog),
         Arc::clone(&services.review),
         Arc::clone(&services.checkpoints),
+        Arc::clone(&services.limits),
+        services.local_offset,
     );
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.

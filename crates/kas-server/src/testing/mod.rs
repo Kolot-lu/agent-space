@@ -19,11 +19,11 @@ use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
     FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
     FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, FakeWorkspace, InMemorySecretStore,
-    ScriptedProviderSetup, memory_deps,
+    ScriptedProviderSetup, memory_deps, utc_limit_service,
 };
 use kas_app::{
     AgentService, BroadcastEventBus, CommandDeps, CommandLimits, CommandService,
-    CoordinatorService, DataService, Deps, DoctorReport, EventBus, MailboxService,
+    CoordinatorService, DataService, Deps, DoctorReport, EventBus, LimitService, MailboxService,
     MessageDeliverer, ModelCatalogService, ProviderHealth, ProviderSetupService, SecretStore,
     SettingsRepo, SettingsService, ToolHealth,
 };
@@ -160,6 +160,10 @@ pub struct UiHarness {
     pub deps: Deps,
     /// Connector double shared with the server.
     pub connector: Arc<FakeConnector>,
+    /// Process-wide agent service (tests may drive status transitions).
+    pub agents: Arc<AgentService>,
+    /// Provider limit timers / resume-now.
+    pub limits: Arc<LimitService>,
     /// Mailbox service shared with the server.
     pub mailbox: Arc<MailboxService>,
     /// Command queue service shared with the server.
@@ -197,6 +201,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::new(FakeWorkspace::new(workspace_root.clone())),
     );
     let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let TestCommands {
         service: commands,
         runner: command_runner,
@@ -243,7 +248,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     let shutdown = ShutdownHandle::new();
     let app = UiServer::new(
         deps.clone(),
-        agents,
+        Arc::clone(&agents),
         Arc::clone(&mailbox),
         coordinator,
         settings,
@@ -253,6 +258,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             review,
             checkpoints,
             data,
+            limits: Arc::clone(&limits),
             setup,
             model_catalog,
             doctor: fake_doctor_runner(),
@@ -278,6 +284,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         addr,
         deps,
         connector,
+        agents,
+        limits,
         mailbox,
         commands,
         command_runner,

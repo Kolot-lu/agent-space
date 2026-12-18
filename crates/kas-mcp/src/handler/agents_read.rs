@@ -8,8 +8,8 @@ use crate::format::{
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_agent_id,
-    parse_permission_mode, permission_mode_rank, require_coord_caller,
+    DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_permission_mode,
+    permission_mode_rank, require_coord_agent, require_coord_caller,
 };
 use crate::tools::args::{GetAgentOutputArgs, ListMessagesArgs, SetPermissionModeArgs};
 use kas_app::AppError;
@@ -24,8 +24,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<GetAgentOutputArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_agent_id(&args.agent)?;
+        let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
         if id == caller.agent_id {
             return Ok(text_err(
                 "cannot read the coordinator's own raw stream; pick a worker agent",
@@ -79,8 +78,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SetPermissionModeArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_agent_id(&args.agent)?;
+        let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
         let mode = parse_permission_mode(Some(args.mode.as_str()))?;
         let target = match require_project_agent(&self.app, id, caller.project_id).await {
             Ok(agent) => agent,

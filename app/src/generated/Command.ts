@@ -393,4 +393,8 @@ name: string, } | { "type": "set_backup_keep_daily",
 /**
  * Number of daily backups to retain.
  */
-keep: number, };
+keep: number, } | { "type": "list_limits" } | { "type": "resume_agent_now", 
+/**
+ * Agent to resume now.
+ */
+agent: AgentId, };

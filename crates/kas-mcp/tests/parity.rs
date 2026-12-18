@@ -32,6 +32,7 @@ fn classify(command: &Command) -> Parity {
         Command::SendInput { .. } => Parity::Tool("send_input"),
         Command::PauseAgent { .. } => Parity::Tool("pause_agent"),
         Command::ResumeAgent { .. } => Parity::Tool("resume_agent"),
+        Command::ResumeAgentNow { .. } => Parity::Tool("resume_agent_now"),
         Command::StopAgent { .. } => Parity::Tool("stop_agent"),
         Command::TailEvents { .. } => Parity::Tool("get_agent_output"),
         Command::SetPermissionMode { .. } => Parity::Tool("set_permission_mode"),
@@ -109,6 +110,7 @@ fn classify(command: &Command) -> Parity {
         | Command::SetBackupKeepDaily { .. } => {
             Parity::UiOnly("device-wide data; restore replaces every project")
         }
+        Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
     }
 }
 
@@ -131,6 +133,7 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::SendInput { .. } => "SendInput",
         Command::PauseAgent { .. } => "PauseAgent",
         Command::ResumeAgent { .. } => "ResumeAgent",
+        Command::ResumeAgentNow { .. } => "ResumeAgentNow",
         Command::StopAgent { .. } => "StopAgent",
         Command::TailEvents { .. } => "TailEvents",
         Command::SetPermissionMode { .. } => "SetPermissionMode",
@@ -183,6 +186,7 @@ fn command_kind_name(command: &Command) -> &'static str {
         Command::CreateBackup => "CreateBackup",
         Command::RestoreBackup { .. } => "RestoreBackup",
         Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
+        Command::ListLimits => "ListLimits",
     }
 }
 
@@ -432,6 +436,10 @@ fn sample_commands() -> Vec<Command> {
             name: "kas-20200101-000000-manual-v9.db".into(),
         },
         Command::SetBackupKeepDaily { keep: 7 },
+        Command::ListLimits,
+        Command::ResumeAgentNow {
+            agent: agent.clone(),
+        },
     ]
 }
 

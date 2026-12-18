@@ -5,12 +5,13 @@ use crate::format::{
     text_err, text_ok,
 };
 use crate::handler::McpHandler;
+use crate::handler::agents_read::require_project_agent;
 use crate::handler::project_identity::build_update_patch;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
     parse_agent_id, parse_agent_kind, parse_agent_name, parse_model_choice, parse_permission_mode,
     parse_reasoning_effort, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
-    require_coord_caller,
+    require_coord_agent, require_coord_caller,
 };
 use crate::tools::args::{
     AgentRefArgs, AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs, CheckpointTaskArgs,
@@ -96,6 +97,23 @@ impl McpHandler {
     ) -> Result<CallToolResult, McpError> {
         let args = AgentRefArgs { agent };
         run_agent_control(self, &ctx, &args, AgentControl::Resume).await
+    }
+
+    /// Resumes a waiting-limit agent immediately instead of waiting for the timer.
+    #[tool(description = "Resume a waiting-limit agent now (skip the timer)")]
+    async fn resume_agent_now(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<AgentRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
+        if let Err(err) = require_project_agent(&self.app, id, caller.project_id).await {
+            return Ok(app_err(&err));
+        }
+        Ok(map_formatted_agent(
+            "resumed now",
+            self.app.limits().resume_now(id).await,
+        ))
     }
 
     /// Stops an agent.

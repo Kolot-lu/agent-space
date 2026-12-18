@@ -87,7 +87,7 @@ impl LimitService {
             .filter(|id| super::agents::is_waiting_on_limit(all_agents, *id))
             .collect();
         let resumed = 1u32.saturating_add(u32::try_from(rest.len()).unwrap_or(u32::MAX));
-        let display = self.provider_label(&state.provider);
+        let display = self.provider_name(&state.provider);
         let body = recovery_body(&display, resumed);
         self.notify_affected_projects(all_agents, &state.agents, body)
             .await;

@@ -58,6 +58,17 @@ pub(crate) fn require_coord_caller(
     Ok(caller)
 }
 
+/// Coordinator caller plus a parsed agent id from a tool argument.
+pub(crate) fn require_coord_agent(
+    ctx: &RequestContext<RoleServer>,
+    tokens: &TokenRegistry,
+    agent: &str,
+) -> Result<(McpCaller, AgentId), McpError> {
+    let caller = require_coord_caller(ctx, tokens)?;
+    let id = parse_agent_id(agent)?;
+    Ok((caller, id))
+}
+
 /// Resolves the bearer caller and requires the worker toolset.
 pub(crate) fn require_worker_caller(
     ctx: &RequestContext<RoleServer>,

@@ -7,6 +7,7 @@ mod delivery;
 mod deps;
 mod event_log;
 mod folder_scan;
+mod limits;
 mod mcp_access;
 mod model_catalog;
 mod project_assets;
@@ -33,6 +34,7 @@ pub use deps::{
 };
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
+pub use limits::{force_waiting_limit, utc_limit_service};
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};
 pub use model_catalog::{FakeModelCatalogRepo, FakeModelDiscovery};
 pub use project_assets::FakeProjectAssets;

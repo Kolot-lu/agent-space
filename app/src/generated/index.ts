@@ -40,6 +40,7 @@ export * from "./InstallProgress";
 export * from "./InstallStep";
 export * from "./IsolationMode";
 export * from "./Killer";
+export * from "./LimitState";
 export * from "./MemoryPolicy";
 export * from "./Message";
 export * from "./MessageId";

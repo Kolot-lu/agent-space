@@ -6,6 +6,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
@@ -13,9 +14,10 @@ use kas_app::testing::{
     RecordingEventBus, ScriptedProviderSetup, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
-    AgentService, CommandDeps, CommandLimits, CommandService, EventBus, MailboxService,
-    MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption, ProjectService,
-    ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo, SettingsService,
+    AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
+    MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
+    ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
+    SettingsService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -25,7 +27,7 @@ use kas_mcp::{McpApp, McpCaller, McpSurface, TokenRegistry, ToolsetKind};
 use rmcp::transport::StreamableHttpServerConfig;
 use serde_json::Value;
 use std::sync::Arc;
-use time::{Duration, OffsetDateTime};
+use time::{Duration, OffsetDateTime, UtcOffset};
 use tower::ServiceExt;
 
 pub(crate) const INIT_BODY: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"#;
@@ -35,6 +37,7 @@ pub(crate) struct Fixture {
     pub tokens: Arc<TokenRegistry>,
     pub app: McpApp,
     pub agents: Arc<AgentService>,
+    pub limits: Arc<LimitService>,
     pub commands: Arc<CommandService>,
     pub command_runner: Arc<FakeCommandRunner>,
     pub settings: Arc<SettingsService>,
@@ -211,6 +214,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
+    let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -220,11 +224,14 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         catalog,
         review,
         checkpoints,
+        Arc::clone(&limits),
+        UtcOffset::UTC,
     );
     Fixture {
         tokens,
         app,
         agents,
+        limits,
         commands,
         command_runner,
         settings,

@@ -4,6 +4,7 @@ mod agent;
 mod backup;
 mod command;
 mod doctor;
+mod limit;
 mod message;
 mod permission;
 mod project;
@@ -21,6 +22,7 @@ pub use command::{
     MemoryPolicy, QueueReason, SystemLoad, SystemLoadSnapshot, WaitMode,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
+pub use limit::LimitState;
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,

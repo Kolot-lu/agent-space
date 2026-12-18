@@ -10,6 +10,7 @@ mod error;
 mod event;
 mod files;
 mod ids;
+mod limit;
 mod message;
 mod permission;
 mod project;
@@ -32,6 +33,7 @@ pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_command_id, parse_permission_request_id, parse_project_id,
     parse_repo_id, parse_task_id, project_id_out,
 };
+pub(crate) use limit::limit_state;
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};

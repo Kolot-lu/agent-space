@@ -21,14 +21,14 @@ pub use dto::{
     BranchReview, Checkpoint, CheckpointList, CheckpointTarget, CommandClass, CommandLimits,
     CommandOrigin, CommandProgress, CommandRun, CommandStatus, DetectedRepo, DoctorReport,
     FileChange, FolderScan, IconColor, InstallProgress, InstallStep, IsolationMode, Killer,
-    MemoryPolicy, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption, ModelSettings,
-    PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
-    PlanEntry, PlanEntryStatus, Project, ProjectIcon, ProjectIconInput, ProjectRepo,
-    ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo, ProviderSetupState,
-    ProviderSetupStatus, QueueReason, Recipient, RestoreOutcome, ResumeStatus, ReviewTarget,
-    RoleModel, RollbackOutcome, Sender, SetupProblem, SignInProgress, StopReason, SystemLoad,
-    SystemLoadSnapshot, Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus, TokenUsage,
-    ToolCallStatus, ToolCheck, ToolKind, WaitMode,
+    LimitState, MemoryPolicy, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption,
+    ModelSettings, PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest,
+    PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectIcon, ProjectIconInput,
+    ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo,
+    ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient, RestoreOutcome, ResumeStatus,
+    ReviewTarget, RoleModel, RollbackOutcome, Sender, SetupProblem, SignInProgress, StopReason,
+    SystemLoad, SystemLoadSnapshot, Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
+    TokenUsage, ToolCallStatus, ToolCheck, ToolKind, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

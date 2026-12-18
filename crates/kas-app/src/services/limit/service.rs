@@ -162,7 +162,7 @@ impl LimitService {
             }
         };
         let names = notes::waiting_names(&all, &state.agents);
-        let display = self.provider_label(&state.provider);
+        let display = self.provider_name(&state.provider);
         let body = start_body(
             &display,
             state.kind,
@@ -196,7 +196,9 @@ impl LimitService {
         }
     }
 
-    pub(super) fn provider_label(&self, provider: &ProviderId) -> String {
+    /// Resolves a catalog display name for `provider`, falling back to its id.
+    #[must_use]
+    pub fn provider_name(&self, provider: &ProviderId) -> String {
         let catalog: Vec<(ProviderId, String)> = self
             .deps
             .connector

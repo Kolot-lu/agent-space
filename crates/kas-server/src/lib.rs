@@ -21,8 +21,8 @@ pub use shutdown::ShutdownHandle;
 
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    MailboxService, ModelCatalogService, PanicService, ProviderSetupService, ReviewService,
-    SettingsService,
+    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
+    ReviewService, SettingsService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -59,6 +59,8 @@ pub struct UiHost {
     pub checkpoints: Arc<CheckpointService>,
     /// Device-wide backups and restore staging.
     pub data: Arc<DataService>,
+    /// Provider limit timers and resume-now.
+    pub limits: Arc<LimitService>,
     /// Provider setup status, chosen binary and API keys.
     pub setup: Arc<ProviderSetupService>,
     /// Live / stored model catalogs.
@@ -83,6 +85,7 @@ pub struct UiServer {
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
     data: Arc<DataService>,
+    limits: Arc<LimitService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     doctor: DoctorRunner,
@@ -120,6 +123,7 @@ impl UiServer {
             review: host.review,
             checkpoints: host.checkpoints,
             data: host.data,
+            limits: host.limits,
             setup: host.setup,
             model_catalog: host.model_catalog,
             doctor: host.doctor,
@@ -140,6 +144,7 @@ impl UiServer {
             review: self.review,
             checkpoints: self.checkpoints,
             data: self.data,
+            limits: self.limits,
             coordinator: self.coordinator,
             settings: self.settings,
             setup: self.setup,

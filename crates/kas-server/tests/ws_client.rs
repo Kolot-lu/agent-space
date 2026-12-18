@@ -138,6 +138,8 @@ mod events;
 mod flow;
 #[path = "ws_client/handshake.rs"]
 mod handshake;
+#[path = "ws_client/limits.rs"]
+mod limits;
 #[path = "ws_client/messages.rs"]
 mod messages;
 #[path = "ws_client/permissions.rs"]

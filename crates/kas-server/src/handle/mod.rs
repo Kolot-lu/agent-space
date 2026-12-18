@@ -4,6 +4,7 @@ mod agents;
 mod backup;
 mod checkpoint;
 mod commands;
+mod limits;
 mod mailbox;
 mod panic;
 mod projects;
@@ -18,8 +19,8 @@ use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, CheckpointService, CommandService, CoordinatorService,
-    DataService, Deps, MailboxService, ModelCatalogService, PanicService, ProjectService,
-    ProviderSetupService, ReviewService, SettingsService, TaskService,
+    DataService, Deps, LimitService, MailboxService, ModelCatalogService, PanicService,
+    ProjectService, ProviderSetupService, ReviewService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{Command, CommandOutput, Outcome};
@@ -41,6 +42,7 @@ pub(crate) struct Handler {
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
     data: Arc<DataService>,
+    limits: Arc<LimitService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
@@ -71,6 +73,7 @@ impl Handler {
             review: host.review,
             checkpoints: host.checkpoints,
             data: host.data,
+            limits: host.limits,
             coordinator,
             settings,
             setup: host.setup,
@@ -227,6 +230,8 @@ impl Handler {
             Command::CreateBackup => self.create_backup().await,
             Command::RestoreBackup { name } => self.restore_backup(name).await,
             Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
+            Command::ListLimits => self.list_limits().await,
+            Command::ResumeAgentNow { agent } => self.resume_agent_now(agent).await,
         }
     }
 

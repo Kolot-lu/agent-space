@@ -10,6 +10,7 @@ import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
+import type { LimitState } from "./LimitState";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
@@ -210,4 +211,8 @@ outcome: RestoreOutcome, } | { "type": "backup_keep_daily",
 /**
  * Stored keep count.
  */
-keep: number, };
+keep: number, } | { "type": "limits", 
+/**
+ * Active limits.
+ */
+limits: Array<LimitState>, };

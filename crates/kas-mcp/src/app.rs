@@ -1,15 +1,18 @@
 //! Application service handles shared by MCP tools.
 
 use kas_app::{
-    AgentService, CheckpointService, CommandService, Deps, MailboxService, ModelCatalogService,
-    ProjectService, ReviewService, SettingsService, TaskService,
+    AgentService, CheckpointService, CommandService, Deps, LimitService, MailboxService,
+    ModelCatalogService, ProjectService, ReviewService, SettingsService, TaskService,
 };
 use std::sync::Arc;
+use time::UtcOffset;
 
 /// Services MCP tools call into. Construct once at the composition root.
 pub struct McpApp {
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    limits: Arc<LimitService>,
+    local_offset: UtcOffset,
     deps: Deps,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
@@ -25,6 +28,8 @@ impl Clone for McpApp {
         Self {
             review: Arc::clone(&self.review),
             checkpoints: Arc::clone(&self.checkpoints),
+            limits: Arc::clone(&self.limits),
+            local_offset: self.local_offset,
             deps: self.deps.clone(),
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
@@ -40,9 +45,10 @@ impl Clone for McpApp {
 impl McpApp {
     /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog`, `review` and `checkpoints`
-    /// should be the same instances used by the UI server so live sessions, the command queue,
-    /// delivery, model defaults, catalogs, review/merge and checkpoints stay consistent.
+    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog`, `review`, `checkpoints` and
+    /// `limits` should be the same instances used by the UI server so live sessions, the command
+    /// queue, delivery, model defaults, catalogs, review/merge, checkpoints and limit timers stay
+    /// consistent. `local_offset` is the daemon host offset used when formatting limit times.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -54,10 +60,14 @@ impl McpApp {
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
         checkpoints: Arc<CheckpointService>,
+        limits: Arc<LimitService>,
+        local_offset: UtcOffset,
     ) -> Self {
         Self {
             review,
             checkpoints,
+            limits,
+            local_offset,
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps.clone()),
             agents,
@@ -109,6 +119,18 @@ impl McpApp {
     #[must_use]
     pub fn checkpoints(&self) -> &CheckpointService {
         &self.checkpoints
+    }
+
+    /// Provider limit timers / resume-now (same instance as the UI server).
+    #[must_use]
+    pub fn limits(&self) -> &LimitService {
+        &self.limits
+    }
+
+    /// Daemon host local offset for formatting limit reset times.
+    #[must_use]
+    pub fn local_offset(&self) -> UtcOffset {
+        self.local_offset
     }
 
     /// Project service.

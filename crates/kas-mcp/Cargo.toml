@@ -29,6 +29,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
+tracing = { workspace = true }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
@@ -51,6 +52,11 @@ required-features = ["testing"]
 [[test]]
 name = "commands"
 path = "tests/commands.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "limits"
+path = "tests/limits.rs"
 required-features = ["testing"]
 
 [lints]
