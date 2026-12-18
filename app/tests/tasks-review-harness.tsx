@@ -1,0 +1,172 @@
+import { Text, View, mount, signal } from "nsh";
+import { Window } from "nsh/desktop";
+import { createDaemonClient } from "../src/api";
+import { FakeWebSocket } from "../src/api/fake-socket";
+import {
+  SAMPLE_AGENTS,
+  SAMPLE_WORKSPACE_PROJECT,
+  WorkspaceScreen,
+} from "../src/features/workspace";
+import { Button } from "../src/ui";
+import { TopBar } from "../src/shell/top-bar";
+import {
+  bindTasksReviewFakeDaemon,
+  type TasksReviewDaemon,
+} from "./tasks-review-fake-daemon";
+import {
+  REVIEW_TASK_CLEAN,
+  REVIEW_TASK_CONFLICTS,
+  REVIEW_TASK_EMPTY,
+  REVIEW_TASK_INPLACE,
+  REVIEW_TASK_TODO,
+} from "./tasks-review-sample";
+
+export type TasksReviewHarnessView =
+  | "board"
+  | "spec"
+  | "review-clean"
+  | "review-conflicts"
+  | "review-merged"
+  | "review-dirty"
+  | "review-approve-conflicts"
+  | "review-inplace"
+  | "review-empty";
+
+/**
+ * Real app shell (top bar + workspace) seeded for task review tests/screenshots.
+ */
+export function mountTasksReviewView(view: TasksReviewHarnessView): void {
+  function Harness() {
+    const ready = signal(false);
+    const lastCmd = signal("none");
+    const socket = new FakeWebSocket({ autoOpen: true });
+    const client = createDaemonClient({
+      token: "test-token",
+      autoReconnect: false,
+      createSocket: () => socket as unknown as WebSocket,
+    });
+    const daemon: TasksReviewDaemon = bindTasksReviewFakeDaemon({
+      socket,
+      agents: SAMPLE_AGENTS,
+      onReady: () => ready.set(true),
+      onCommand: (type) => lastCmd.set(type),
+    });
+
+    if (view === "review-merged") {
+      daemon.setApproveOutcome({
+        type: "done",
+        merge: "abcdef0123456789deadbeef",
+      });
+    }
+    if (view === "review-inplace") {
+      daemon.setApproveOutcome({ type: "done" });
+    }
+    if (view === "review-dirty") {
+      daemon.setApproveOutcome({
+        type: "target_dirty",
+        files: ["README.md", "Cargo.lock"],
+      });
+    }
+    if (
+      view === "review-conflicts" ||
+      view === "review-approve-conflicts"
+    ) {
+      daemon.setApproveOutcome({
+        type: "conflicts",
+        files: ["app/src/api/tasks.ts"],
+      });
+    }
+
+    client.start();
+
+    return (
+      <View testID="tasks-review-harness" class="flex-1 bg-background">
+        <TopBar
+          screen="workspace"
+          status="open"
+          detail="connected"
+          showBrand
+          devMode={false}
+          showProjects
+          project={SAMPLE_WORKSPACE_PROJECT}
+          projects={[SAMPLE_WORKSPACE_PROJECT]}
+          ramPercent={42}
+          cpuPercent={28}
+          pendingPermissionCount={0}
+          showQuickSwitcher
+          onProviders={() => undefined}
+          onSettings={() => undefined}
+          onCommands={() => undefined}
+          onGallery={() => undefined}
+          onProjects={() => undefined}
+          onNewProject={() => undefined}
+          onSelectProject={() => undefined}
+          onQuickSwitcher={() => undefined}
+          onPermissions={() => undefined}
+          onPanic={() => undefined}
+        />
+        <If when={ready()}>
+          <View class="flex-1 min-h-0">
+            <WorkspaceScreen
+              project={SAMPLE_WORKSPACE_PROJECT}
+              client={client}
+              onBack={() => undefined}
+            />
+          </View>
+        </If>
+        {/* Off-screen helpers for interaction tests only — not visible in shots. */}
+        <Text
+          testID="tasks-review-last-cmd"
+          class="absolute left-0 top-0 w-px h-px opacity-0"
+        >
+          {lastCmd()}
+        </Text>
+        <Button
+          label="Bump review"
+          size="sm"
+          testID="tasks-review-sim-update"
+          class="absolute left-0 top-0 w-px h-px opacity-0"
+          onPress={() => {
+            const current = daemon
+              .tasks()
+              .find((t) => t.id === REVIEW_TASK_CLEAN);
+            if (current == null) {
+              return;
+            }
+            daemon.pushTaskSaved({
+              ...current,
+              active_ms: current.active_ms + 60_000,
+              summary: "New commits on the branch.",
+            });
+          }}
+        />
+      </View>
+    );
+  }
+
+  mount(() => (
+    <Window id="main">
+      <Harness />
+    </Window>
+  ));
+}
+
+export function seedTaskId(view: TasksReviewHarnessView): string {
+  switch (view) {
+    case "review-conflicts":
+      return REVIEW_TASK_CONFLICTS;
+    case "review-inplace":
+      return REVIEW_TASK_INPLACE;
+    case "review-empty":
+      return REVIEW_TASK_EMPTY;
+    case "spec":
+    case "board":
+      return REVIEW_TASK_TODO;
+    case "review-clean":
+    case "review-merged":
+    case "review-dirty":
+    case "review-approve-conflicts":
+    default:
+      return REVIEW_TASK_CLEAN;
+  }
+}

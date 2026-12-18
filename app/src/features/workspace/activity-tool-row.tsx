@@ -139,7 +139,7 @@ function ToolOutput(props: {
 }
 
 /**
- * Badge remounts when status changes (Badge reads props once at create).
+ * Keeps a stable test id while Badge follows live status props.
  */
 function ToolStatusBadge(props: {
   readonly status: () => ToolCallStatus;

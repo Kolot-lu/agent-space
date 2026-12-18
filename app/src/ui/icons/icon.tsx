@@ -36,26 +36,28 @@ function strokeOp(cx: CanvasRenderingContext2D, op: IconOp): void {
 
 /**
  * Stroke icon from the vendored Lucide-style set.
+ * Name, size and color are read where they are used so live prop updates redraw.
  */
 export function Icon(props: IconProps) {
-  const size = props.size ?? 16;
-  const colorName = props.color ?? "foreground";
-  const ops = ICON_PATHS[props.name];
-  const decorative = props.decorative === true;
+  const decorative = () => props.decorative === true;
+  const size = () => props.size ?? 16;
   return (
     <Canvas
       testID={props.testID}
-      accessibilityLabel={decorative ? undefined : props.accessibilityLabel}
-      accessibilityElementsHidden={decorative}
-      importantForAccessibility={decorative ? "no" : "auto"}
+      accessibilityLabel={decorative() ? undefined : props.accessibilityLabel}
+      accessibilityElementsHidden={decorative()}
+      importantForAccessibility={decorative() ? "no" : "auto"}
       class={props.class ?? ""}
-      style={{ width: size, height: size, flexShrink: 0 }}
+      style={{ width: size(), height: size(), flexShrink: 0 }}
       draw={(cx) => {
+        const px = size();
+        const colorName = props.color ?? "foreground";
+        const ops = ICON_PATHS[props.name];
         const color = token(colorName);
         if (typeof color !== "string") {
           return;
         }
-        cx.scale(size / GRID, size / GRID);
+        cx.scale(px / GRID, px / GRID);
         cx.strokeStyle = color;
         cx.lineWidth = 2;
         cx.lineCap = "round";

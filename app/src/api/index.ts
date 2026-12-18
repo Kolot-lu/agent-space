@@ -67,7 +67,12 @@ export {
   type ProviderInstallProgressHandler,
 } from "./providers";
 export { getDoctorReport } from "./doctor";
-export { listTasks } from "./tasks";
+export {
+  listTasks,
+  getTaskReview,
+  approveTask,
+  sendBackTask,
+} from "./tasks";
 export {
   listCommands,
   getCommandOutput,

@@ -65,7 +65,7 @@ export type WorkspacePanesProps = {
  */
 export function WorkspacePanes(props: WorkspacePanesProps) {
   return (
-    <>
+    <View class="flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
       <If
         when={
           props.error != null &&
@@ -114,6 +114,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
         <TasksScreen
           tasks={props.tasks}
           agents={props.agents}
+          client={props.client}
           loading={props.tasksLoading || props.loading}
           onSelectAssignee={props.onSelectAgentById}
         />
@@ -171,6 +172,6 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           }}
         />
       </If>
-    </>
+    </View>
   );
 }
