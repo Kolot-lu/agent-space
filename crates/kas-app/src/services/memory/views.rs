@@ -4,7 +4,7 @@ use super::{MemoryService, lookup_project};
 use crate::AppResult;
 use crate::services::lookup::not_found;
 use kas_domain::tokens;
-use kas_domain::{CodeMapSlice, ProjectId, SummaryView, Symbol, SymbolKind};
+use kas_domain::{CodeMapSlice, ProjectId, SummaryView, Symbol};
 
 /// Default `code_map` token budget when the caller passes zero.
 const DEFAULT_CODE_MAP_BUDGET: u32 = 1500;
@@ -83,29 +83,13 @@ fn trim_code_map(path: Option<&str>, symbols: Vec<Symbol>, budget: u32) -> CodeM
     }
 }
 
-fn render_symbol(symbol: &Symbol) -> String {
+/// Renders one code-map symbol as `path:line kind signature`.
+pub(crate) fn render_symbol(symbol: &Symbol) -> String {
     format!(
         "{}:{} {} {}",
         symbol.path,
         symbol.line_start,
-        kind_label(symbol.kind),
+        symbol.kind.label(),
         symbol.signature
     )
-}
-
-fn kind_label(kind: SymbolKind) -> &'static str {
-    match kind {
-        SymbolKind::Module => "module",
-        SymbolKind::Struct => "struct",
-        SymbolKind::Enum => "enum",
-        SymbolKind::Trait => "trait",
-        SymbolKind::Interface => "interface",
-        SymbolKind::Class => "class",
-        SymbolKind::TypeAlias => "type_alias",
-        SymbolKind::Function => "function",
-        SymbolKind::Method => "method",
-        SymbolKind::Const => "const",
-        SymbolKind::Component => "component",
-        SymbolKind::Other => "other",
-    }
 }

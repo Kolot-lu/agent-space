@@ -5,6 +5,7 @@ mod agent_worktree;
 mod attachment;
 mod checkpoint;
 mod commands;
+mod context;
 mod coordinator;
 mod data;
 mod limit;
@@ -28,6 +29,7 @@ pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,
     MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,
 };
+pub use context::ContextService;
 pub use coordinator::CoordinatorService;
 pub use data::{DEFAULT_KEEP_DAILY, DataService, KEEP_DAILY_MAX, KEEP_DAILY_MIN};
 pub use limit::{

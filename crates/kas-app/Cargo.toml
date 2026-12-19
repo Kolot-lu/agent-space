@@ -61,6 +61,11 @@ path = "tests/memory_search/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "context_pack"
+path = "tests/context_pack/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "project_identity"
 path = "tests/project_identity.rs"
 required-features = ["testing"]

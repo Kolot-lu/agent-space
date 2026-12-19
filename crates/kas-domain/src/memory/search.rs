@@ -25,6 +25,23 @@ pub enum SearchKind {
     Summary,
 }
 
+impl SearchKind {
+    /// Snake-case name, matching this type's serde representation.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Decision => "decision",
+            Self::Contract => "contract",
+            Self::Fact => "fact",
+            Self::KnownIssue => "known_issue",
+            Self::Learning => "learning",
+            Self::Rule => "rule",
+            Self::Symbol => "symbol",
+            Self::Summary => "summary",
+        }
+    }
+}
+
 impl From<MemoryKind> for SearchKind {
     fn from(kind: MemoryKind) -> Self {
         match kind {
@@ -143,4 +160,27 @@ pub struct SearchResults {
     pub hits: Vec<SearchHit>,
     /// Hybrid or keyword-only.
     pub mode: SearchMode,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SearchKind;
+
+    #[test]
+    fn search_kind_label_matches_serde() {
+        let kinds = [
+            SearchKind::Decision,
+            SearchKind::Contract,
+            SearchKind::Fact,
+            SearchKind::KnownIssue,
+            SearchKind::Learning,
+            SearchKind::Rule,
+            SearchKind::Symbol,
+            SearchKind::Summary,
+        ];
+        for kind in kinds {
+            let serde = serde_json::to_value(kind).expect("serde");
+            assert_eq!(kind.label(), serde.as_str().expect("string"));
+        }
+    }
 }

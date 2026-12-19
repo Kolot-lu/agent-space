@@ -11,6 +11,8 @@ mod views;
 
 pub use deps::MemoryDeps;
 pub use rank::{RRF_K, RecordMeta, ScoredChunk, apply_boosts, filter_live, rrf_merge};
+pub(crate) use search::snippet;
 pub use service::{IndexReport, MemoryService, MemoryStatus};
+pub(crate) use views::render_symbol;
 
 use super::lookup::load_project as lookup_project;

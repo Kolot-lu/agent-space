@@ -201,7 +201,8 @@ fn to_hit(hit: ScoredChunk) -> SearchHit {
     }
 }
 
-fn snippet(text: &str) -> String {
+/// Cuts `text` to a search snippet of at most 300 characters.
+pub(crate) fn snippet(text: &str) -> String {
     if text.chars().count() <= SNIPPET_CHARS {
         return text.to_owned();
     }

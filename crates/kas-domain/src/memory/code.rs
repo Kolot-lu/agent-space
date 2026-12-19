@@ -101,6 +101,27 @@ pub enum SymbolKind {
     Other,
 }
 
+impl SymbolKind {
+    /// Snake-case name, matching this type's serde representation.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Module => "module",
+            Self::Struct => "struct",
+            Self::Enum => "enum",
+            Self::Trait => "trait",
+            Self::Interface => "interface",
+            Self::Class => "class",
+            Self::TypeAlias => "type_alias",
+            Self::Function => "function",
+            Self::Method => "method",
+            Self::Const => "const",
+            Self::Component => "component",
+            Self::Other => "other",
+        }
+    }
+}
+
 /// One definition extracted from a source file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Symbol {
@@ -176,4 +197,31 @@ pub struct CodeMapSlice {
     pub tokens: u32,
     /// True when some symbols were omitted for the budget.
     pub truncated: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SymbolKind;
+
+    #[test]
+    fn symbol_kind_label_matches_serde() {
+        let kinds = [
+            SymbolKind::Module,
+            SymbolKind::Struct,
+            SymbolKind::Enum,
+            SymbolKind::Trait,
+            SymbolKind::Interface,
+            SymbolKind::Class,
+            SymbolKind::TypeAlias,
+            SymbolKind::Function,
+            SymbolKind::Method,
+            SymbolKind::Const,
+            SymbolKind::Component,
+            SymbolKind::Other,
+        ];
+        for kind in kinds {
+            let serde = serde_json::to_value(kind).expect("serde");
+            assert_eq!(kind.label(), serde.as_str().expect("string"));
+        }
+    }
 }
