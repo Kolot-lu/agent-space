@@ -2,11 +2,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
-use common::LIST_BODY;
-use common::fixture::{Fixture, fixture};
-use common::http::{call_coord_tool, post_ok, router_for, tool_names, tool_text};
+use crate::common::LIST_BODY;
+use crate::common::fixture::{Fixture, fixture};
+use crate::common::http::{call_coord_tool, post_ok, router_for, tool_names, tool_text};
 use kas_app::testing::FakeProcessScript;
 use kas_app::{CommandLimits, RunCommandRequest};
 use kas_domain::{CommandClass, WaitMode};

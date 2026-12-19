@@ -2,10 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-mod common;
-
-use common::fixture::{Fixture, fixture};
-use common::http::call_coord_tool;
+use crate::common::fixture::{Fixture, fixture};
+use crate::common::http::call_coord_tool;
 use kas_app::testing::{force_waiting_limit, sample_model, write_bare_git_dir};
 use kas_app::{NewProject, ProjectService};
 use kas_domain::{

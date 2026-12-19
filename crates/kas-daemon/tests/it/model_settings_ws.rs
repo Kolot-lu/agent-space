@@ -2,15 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use kas_protocol::Event;
 use serde_json::json;
 use std::time::Duration;
 
 #[tokio::test]
 async fn mcp_set_role_model_broadcasts_model_settings_changed() {
-    let mut fx = common::connect_coordinator_relay(
+    let mut fx = crate::common::connect_coordinator_relay(
         "LiveModels",
         "coord-models-token",
         "00000000-0000-0000-0000-0000000000bb",
@@ -19,7 +17,7 @@ async fn mcp_set_role_model_broadcasts_model_settings_changed() {
     let project_id = fx.project_id.clone();
     let token = "coord-models-token";
 
-    let text = common::call_tool_ok(
+    let text = crate::common::call_tool_ok(
         fx.relay.mcp_router.clone(),
         token,
         "set_role_model",
@@ -35,7 +33,7 @@ async fn mcp_set_role_model_broadcasts_model_settings_changed() {
         "unexpected set_role_model text: {text}"
     );
 
-    let saw = common::await_event(&mut fx.ws, Duration::from_secs(3), |event| {
+    let saw = crate::common::await_event(&mut fx.ws, Duration::from_secs(3), |event| {
         matches!(
             event,
             Event::ModelSettingsChanged {

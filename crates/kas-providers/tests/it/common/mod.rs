@@ -1,5 +1,6 @@
 //! Shared helpers for kas-providers integration tests.
-#![allow(dead_code)] // not every integration binary uses every helper
+#![allow(dead_code)] // not every submodule uses every helper
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 pub(crate) mod sanitize;
 

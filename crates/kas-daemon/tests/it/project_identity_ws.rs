@@ -2,15 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use kas_protocol::{Event, ServerMessage};
 use serde_json::json;
 use std::time::Duration;
 
 #[tokio::test]
 async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
-    let mut fx = common::connect_coordinator_relay(
+    let mut fx = crate::common::connect_coordinator_relay(
         "LiveIdentity",
         "coord-identity-token",
         "00000000-0000-0000-0000-0000000000aa",
@@ -19,7 +17,7 @@ async fn mcp_update_project_broadcasts_saved_and_coordinator_identity() {
     let project_id = fx.project_id.clone();
     let token = "coord-identity-token";
 
-    let text = common::call_tool_ok(
+    let text = crate::common::call_tool_ok(
         fx.relay.mcp_router.clone(),
         token,
         "update_project",

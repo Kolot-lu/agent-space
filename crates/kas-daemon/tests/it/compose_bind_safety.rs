@@ -9,8 +9,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-mod common;
-
 #[tokio::test]
 async fn compose_bind_failure_leaves_pending_restore_untouched() {
     let dir = tempfile::tempdir().expect("temp");
@@ -29,7 +27,7 @@ async fn compose_bind_failure_leaves_pending_restore_untouched() {
 
     let options = ComposeOptions {
         config: Config::new(data_dir, "test-token".into(), taken, "fake".into()),
-        fake_binary: Some(common::fake_binary()),
+        fake_binary: Some(crate::common::fake_binary()),
         fake_script: None,
         secrets: Some(Arc::new(kas_app::testing::InMemorySecretStore::new())),
         local_offset: time::UtcOffset::UTC,

@@ -35,13 +35,8 @@ tokio-tungstenite = { workspace = true }
 uuid = { workspace = true }
 
 [[test]]
-name = "ws_client"
-path = "tests/ws_client.rs"
-required-features = ["testing"]
-
-[[test]]
-name = "ws_settings"
-path = "tests/ws_settings.rs"
+name = "it"
+path = "tests/it/main.rs"
 required-features = ["testing"]
 
 [lints]

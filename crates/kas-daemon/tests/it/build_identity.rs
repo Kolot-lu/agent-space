@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use kas_daemon::{compose, process_identity};
 use kas_protocol::{ClientMessage, PROTOCOL_VERSION, ServerMessage};
 use kas_server::testing::{connect, recv_server, send_client};
@@ -20,7 +18,7 @@ fn process_identity_is_stable_within_process() {
 async fn welcome_includes_process_identity() {
     let data = tempfile::tempdir().expect("data dir");
     let token = "build-id-token";
-    let composed = compose(common::compose_options(&data, token))
+    let composed = compose(crate::common::compose_options(&data, token))
         .await
         .expect("compose");
     let expected = process_identity();

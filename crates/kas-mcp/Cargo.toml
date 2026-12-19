@@ -40,24 +40,13 @@ tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread"
 tower = { version = "0.5", features = ["util"] }
 
 [[test]]
-name = "mcp_http"
-path = "tests/mcp_http.rs"
+name = "it"
+path = "tests/it/main.rs"
 required-features = ["testing"]
 
 [[test]]
-name = "parity"
-path = "tests/parity.rs"
-required-features = ["testing"]
-
-[[test]]
-name = "commands"
-path = "tests/commands.rs"
-required-features = ["testing"]
-
-[[test]]
-name = "limits"
-path = "tests/limits.rs"
-required-features = ["testing"]
+name = "set_role_model_args"
+path = "tests/set_role_model_args.rs"
 
 [lints]
 workspace = true

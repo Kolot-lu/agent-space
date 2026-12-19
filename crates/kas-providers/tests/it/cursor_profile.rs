@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
 use kas_app::AgentConnector;
 use kas_domain::ProviderId;
 use kas_providers::{
@@ -30,9 +28,9 @@ fn builtins_register_cursor_alongside_claude() {
 
 #[tokio::test]
 async fn check_cursor_without_live_env_skips_login() {
-    common::assert_live_check_env_unset();
+    crate::common::assert_live_check_env_unset();
     let dir = tempfile::tempdir().expect("tempdir");
-    let stub = common::write_version_stub(dir.path(), "cursor-agent", "stub-cursor-1.0.0");
+    let stub = crate::common::write_version_stub(dir.path(), "cursor-agent", "stub-cursor-1.0.0");
     let mut registry = ProviderRegistry::new();
     registry.insert(ProviderProfile::new(
         ProviderId::new("cursor").unwrap(),
@@ -43,7 +41,7 @@ async fn check_cursor_without_live_env_skips_login() {
     let connector = AcpConnector::new(registry);
     let id = ProviderId::new("cursor").unwrap();
     let health = connector.check(&id).await;
-    common::assert_skipped_login_health(&health, "stub-cursor-1.0.0");
+    crate::common::assert_skipped_login_health(&health, "stub-cursor-1.0.0");
 }
 
 #[test]

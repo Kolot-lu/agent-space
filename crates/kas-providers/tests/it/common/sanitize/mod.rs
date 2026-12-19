@@ -1,8 +1,9 @@
 //! Scrub personal environment details out of recorded provider fixtures.
 //!
 //! Run rewrite via:
-//! `cargo test -p kas-providers --test sanitize_fixtures rewrite_fixtures -- --ignored --nocapture`
-#![allow(unused_imports)] // re-exports used by sanitize_fixtures; other test binaries only `mod common`
+//! `cargo test -p kas-providers --test it rewrite_fixtures -- --ignored --nocapture`
+#![allow(unused_imports)] // re-exports used by sanitize_fixtures; sibling modules only `mod common`
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod commands;
 mod guard;

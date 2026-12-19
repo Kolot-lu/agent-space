@@ -1,13 +1,11 @@
 //! Fixture sanitizer entrypoints and hygiene guards.
 //!
 //! Rewrite committed recordings:
-//! `cargo test -p kas-providers --test sanitize_fixtures rewrite_fixtures -- --ignored --nocapture`
+//! `cargo test -p kas-providers --test it rewrite_fixtures -- --ignored --nocapture`
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
-use common::sanitize::{
+use crate::common::sanitize::{
     assert_fixtures_clean, rewrite_fixture_tree, sanitize_text, sanitize_value,
 };
 use serde_json::json;

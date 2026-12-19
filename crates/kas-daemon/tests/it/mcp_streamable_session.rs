@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
 use axum::http::StatusCode;
 use kas_domain::{AgentId, ProjectId};
 use kas_mcp::{McpCaller, ToolsetKind};
@@ -16,9 +14,10 @@ use tokio::time::timeout;
 #[tokio::test]
 async fn initialize_issues_session_id_and_tools_list_needs_it() {
     let data = tempfile::tempdir().expect("data dir");
-    let script = common::write_empty_fake_script(data.path());
+    let script = crate::common::write_empty_fake_script(data.path());
 
-    let relay = common::start_relay_server(data.path().to_path_buf(), "ui-token", script).await;
+    let relay =
+        crate::common::start_relay_server(data.path().to_path_buf(), "ui-token", script).await;
     let token = "session-bearer-token";
     relay
         .mcp_tokens
@@ -33,7 +32,7 @@ async fn initialize_issues_session_id_and_tools_list_needs_it() {
         .unwrap();
 
     let (status, session, init_body) =
-        common::initialize_session(relay.mcp_router.clone(), token).await;
+        crate::common::initialize_session(relay.mcp_router.clone(), token).await;
     assert_eq!(status, StatusCode::OK, "initialize: {init_body}");
     let session = session.expect("initialize must return Mcp-Session-Id for Claude Code");
     assert!(
@@ -42,7 +41,7 @@ async fn initialize_issues_session_id_and_tools_list_needs_it() {
     );
 
     let (listed_status, listed) =
-        common::list_tools(relay.mcp_router.clone(), token, Some(&session)).await;
+        crate::common::list_tools(relay.mcp_router.clone(), token, Some(&session)).await;
     assert_eq!(
         listed_status,
         StatusCode::OK,
@@ -61,7 +60,7 @@ async fn initialize_issues_session_id_and_tools_list_needs_it() {
     );
 
     let (no_session_status, no_session_body) =
-        common::list_tools(relay.mcp_router.clone(), token, None).await;
+        crate::common::list_tools(relay.mcp_router.clone(), token, None).await;
     let body_text = no_session_body.to_string();
     assert!(
         no_session_status == StatusCode::BAD_REQUEST

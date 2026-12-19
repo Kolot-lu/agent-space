@@ -3,8 +3,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use axum::http::StatusCode;
 use kas_protocol::{
     AgentEventKind, AgentId, AgentKind, AgentStatus, Command, CommandOutput, Event, RequestId,
@@ -19,7 +17,7 @@ async fn find_coordinator(
     request_id: RequestId,
     backlog: &mut VecDeque<ServerMessage>,
 ) -> kas_protocol::Agent {
-    let output = common::request_output(
+    let output = crate::common::request_output(
         ws,
         request_id,
         Command::ListAgents {
@@ -97,15 +95,15 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     let user_marker = "user-text-marker-32";
     let data = tempfile::tempdir().expect("data dir");
     let script_path = data.path().join("coordinator-script.json");
-    common::write_coordinator_mcp_script(&script_path, user_marker);
+    crate::common::write_coordinator_mcp_script(&script_path, user_marker);
 
     let (relay, mut ws) =
-        common::connect_relay(data.path().to_path_buf(), token, script_path).await;
+        crate::common::connect_relay(data.path().to_path_buf(), token, script_path).await;
 
-    let (_git, project_id) = common::create_project(&mut ws, "Demo").await;
+    let (_git, project_id) = crate::common::create_project(&mut ws, "Demo").await;
     let mut backlog = VecDeque::new();
 
-    let coord_token = common::send_and_capture_echo(
+    let coord_token = crate::common::send_and_capture_echo(
         &mut ws,
         RequestId(2),
         Command::SendToCoordinator {
@@ -134,12 +132,12 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     );
     assert_user_message_once(&backlog, &coordinator.id, user_marker);
 
-    let worker = match common::request_output(
+    let worker = match crate::common::request_output(
         &mut ws,
         RequestId(4),
         Command::SpawnAgent {
             project: project_id.clone(),
-            agent: common::relay_agent("worker", AgentKind::Worker),
+            agent: crate::common::relay_agent("worker", AgentKind::Worker),
         },
         &mut backlog,
     )
@@ -149,7 +147,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         other => panic!("expected SpawnAgent response, got {other:?}"),
     };
 
-    let worker_token = common::send_and_capture_echo(
+    let worker_token = crate::common::send_and_capture_echo(
         &mut ws,
         RequestId(5),
         Command::SendInput {
@@ -162,7 +160,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     )
     .await;
 
-    let (status, ok) = common::call_tool(
+    let (status, ok) = crate::common::call_tool(
         relay.mcp_router.clone(),
         &coord_token,
         "list_permission_requests",
@@ -175,7 +173,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         "coordinator-only tool must succeed for the coordinator's own token: {ok}"
     );
 
-    let (_status, refused) = common::call_tool(
+    let (_status, refused) = crate::common::call_tool(
         relay.mcp_router.clone(),
         &worker_token,
         "list_permission_requests",
@@ -189,5 +187,5 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
     );
 
     // First prompt includes the user text; the script acks the marker on that same turn.
-    common::assert_marker_delivered(&mut ws, &coordinator, user_marker, &mut backlog).await;
+    crate::common::assert_marker_delivered(&mut ws, &coordinator, user_marker, &mut backlog).await;
 }

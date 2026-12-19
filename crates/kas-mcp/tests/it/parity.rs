@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
 #[path = "parity/checks.rs"]
 mod checks;
 #[path = "parity/classify.rs"]

@@ -1,0 +1,15 @@
+//! Integration tests for the `kas` daemon.
+
+mod build_identity;
+mod common;
+mod compose_bind_safety;
+mod coordinator_flow;
+mod coordinator_mcp;
+mod daemon_smoke;
+mod mailbox_delivery;
+mod mcp_streamable_session;
+mod model_settings_ws;
+mod panic_cli;
+mod pending_restore;
+mod project_identity_ws;
+mod provider_setup_ws;

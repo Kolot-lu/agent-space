@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use axum::http::StatusCode;
 use kas_mcp::{McpCaller, ToolsetKind};
 use kas_protocol::{AgentKind, Command, CommandOutput, Outcome, RequestId, ServerMessage};
@@ -25,11 +23,11 @@ fn write_relay_script(path: &std::path::Path, start_marker: &str, inbox_marker: 
             },
             {
                 "on_prompt_contains": inbox_marker,
-                "updates": common::ack_marker_updates(inbox_marker),
+                "updates": crate::common::ack_marker_updates(inbox_marker),
             },
         ],
     });
-    common::write_script(path, &script);
+    crate::common::write_script(path, &script);
 }
 
 async fn await_done(ws: &mut kas_server::testing::WsStream, request_id: RequestId) {
@@ -65,14 +63,14 @@ async fn spawn_relay_agents(
     kas_protocol::Agent,
     kas_protocol::Agent,
 ) {
-    let (git, project_id) = common::create_project(ws, "Demo").await;
+    let (git, project_id) = crate::common::create_project(ws, "Demo").await;
 
     send_request(
         ws,
         RequestId(2),
         Command::SpawnAgent {
             project: project_id.clone(),
-            agent: common::relay_agent("coord", AgentKind::Coordinator),
+            agent: crate::common::relay_agent("coord", AgentKind::Coordinator),
         },
     )
     .await;
@@ -83,7 +81,7 @@ async fn spawn_relay_agents(
         RequestId(3),
         Command::SpawnAgent {
             project: project_id.clone(),
-            agent: common::relay_agent("worker", AgentKind::Worker),
+            agent: crate::common::relay_agent("worker", AgentKind::Worker),
         },
     )
     .await;
@@ -132,7 +130,7 @@ async fn put_agent_mid_turn(
 /// Calls MCP `send_message` as `tok-a`, addressed to `agent`, with `inbox_marker` as the
 /// subject; asserts the call reports one message sent.
 async fn send_inbox_message(router: axum::Router, agent: &kas_protocol::Agent, inbox_marker: &str) {
-    let (status, sent) = common::call_tool(
+    let (status, sent) = crate::common::call_tool(
         router,
         "tok-a",
         "send_message",
@@ -145,7 +143,7 @@ async fn send_inbox_message(router: axum::Router, agent: &kas_protocol::Agent, i
     )
     .await;
     assert_eq!(status, StatusCode::OK, "mcp call must succeed: {sent}");
-    let text = common::tool_text(&sent);
+    let text = crate::common::tool_text(&sent);
     assert!(
         text.contains("sent 1 message"),
         "send_message result: {text}"
@@ -168,7 +166,7 @@ async fn mcp_send_message_delivers_into_live_session_after_turn_finishes() {
     write_relay_script(&script_path, start_marker, inbox_marker);
 
     let (relay, mut ws) =
-        common::connect_relay(data.path().to_path_buf(), token, script_path).await;
+        crate::common::connect_relay(data.path().to_path_buf(), token, script_path).await;
 
     let (_git, project_id, agent_a, agent_b) = spawn_relay_agents(&mut ws).await;
     register_sender_token(&relay.mcp_tokens, &project_id, &agent_a);
@@ -180,7 +178,7 @@ async fn mcp_send_message_delivers_into_live_session_after_turn_finishes() {
 
     // B's turn ends ~300ms after SendInput; the mailbox then delivers the digest as B's next
     // prompt, and the fake agent echoes the inbox marker back as assistant text.
-    common::assert_marker_delivered(
+    crate::common::assert_marker_delivered(
         &mut ws,
         &agent_b,
         inbox_marker,

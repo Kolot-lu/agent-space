@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
-
 use kas_daemon::compose;
 use kas_protocol::{AgentKind, AgentStatus, ClientMessage, NewAgent, PROTOCOL_VERSION, RequestId};
 use kas_server::testing::{
@@ -20,12 +18,12 @@ fn hello(token: &str) -> ClientMessage {
 }
 
 fn sample_new_agent() -> NewAgent {
-    common::relay_agent("worker", AgentKind::Worker)
+    crate::common::relay_agent("worker", AgentKind::Worker)
 }
 
 async fn serve_composed(token: &str) -> (String, tempfile::TempDir) {
     let data = tempfile::tempdir().expect("data dir");
-    let composed = compose(common::compose_options(&data, token))
+    let composed = compose(crate::common::compose_options(&data, token))
         .await
         .expect("compose");
     let (app, listener) = composed.into_router_and_listener();
@@ -55,7 +53,7 @@ async fn open_session_with_git_path(
     String,
 ) {
     let (ws, data) = open_session(token).await;
-    let git = common::make_git_dir();
+    let git = crate::common::make_git_dir();
     let path = git.path().to_string_lossy().into_owned();
     (ws, data, git, path)
 }
@@ -90,7 +88,7 @@ async fn hello_create_project_spawn_agent_reaches_idle() {
 
 #[tokio::test]
 async fn doctor_fake_ok() {
-    let report = kas_daemon::run_doctor(Some(common::fake_binary()))
+    let report = kas_daemon::run_doctor(Some(crate::common::fake_binary()))
         .await
         .expect("doctor");
     let (lines, ok) = kas_daemon::format_report(&report, |_| true);
@@ -113,7 +111,7 @@ async fn doctor_fake_ok() {
 #[tokio::test]
 async fn compose_writes_default_fake_script_and_runs_recovery() {
     let data = tempfile::tempdir().expect("data dir");
-    let composed = compose(common::compose_options(&data, "token"))
+    let composed = compose(crate::common::compose_options(&data, "token"))
         .await
         .expect("compose must call recover_after_crash successfully");
     let script = data.path().join("fake-acp-script.json");

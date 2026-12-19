@@ -51,6 +51,14 @@ rand_chacha = "0.3"
 url = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+# Project memory: code map (kas-index), vectors (kas-store), local embeddings (kas-embed).
+tree-sitter = "0.27"
+tree-sitter-rust = "0.24"
+tree-sitter-typescript = "0.23"
+tree-sitter-javascript = "0.25"
+tree-sitter-python = "0.25"
+sqlite-vec = "0.1.9"
+fastembed = { version = "8", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -77,3 +85,9 @@ missing_errors_doc = "allow"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+[profile.dev]
+debug = "line-tables-only"   # backtraces keep file:line; no full DWARF in every test binary
+
+[profile.dev.package."*"]
+debug = false                # third-party crates: no debug info at all

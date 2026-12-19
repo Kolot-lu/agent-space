@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
 #[path = "mcp_http/attachments.rs"]
 mod attachments;
 #[path = "mcp_http/auth.rs"]

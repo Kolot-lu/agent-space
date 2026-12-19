@@ -2,8 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod common;
-
 use kas_app::AgentConnector;
 use kas_domain::ProviderId;
 use kas_providers::{AcpConnector, ProviderProfile, ProviderRegistry};
@@ -20,9 +18,9 @@ fn registry_resolves_claude() {
 
 #[tokio::test]
 async fn check_claude_without_live_env_skips_login() {
-    common::assert_live_check_env_unset();
+    crate::common::assert_live_check_env_unset();
     let dir = tempfile::tempdir().expect("tempdir");
-    let stub = common::write_version_stub(dir.path(), "claude-agent-acp", "stub-1.0.0");
+    let stub = crate::common::write_version_stub(dir.path(), "claude-agent-acp", "stub-1.0.0");
     let mut registry = ProviderRegistry::new();
     registry.insert(ProviderProfile::new(
         ProviderId::new("claude").unwrap(),
@@ -33,7 +31,7 @@ async fn check_claude_without_live_env_skips_login() {
     let connector = AcpConnector::new(registry);
     let id = ProviderId::new("claude").unwrap();
     let health = connector.check(&id).await;
-    common::assert_skipped_login_health(&health, "stub-1.0.0");
+    crate::common::assert_skipped_login_health(&health, "stub-1.0.0");
 }
 
 #[tokio::test]
