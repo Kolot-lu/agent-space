@@ -48,10 +48,11 @@ async fn request_workspace_is_under_zone_and_idempotent() {
     let fx = fixture("kas-mcp-storage-ws").await;
     let first = call_worker_tool(&fx, "request_workspace", "{}").await;
     let zone = fx.project_root.join(".kas");
-    assert!(
-        first.contains(&zone.to_string_lossy().into_owned()),
-        "{first}"
-    );
+    let shown = std::path::Path::new(first.lines().next().expect("path"));
+    // Project roots are stored canonical (verbatim prefix and long names on Windows).
+    let zone = std::fs::canonicalize(&zone).expect("zone exists");
+    let shown = std::fs::canonicalize(shown).expect("workspace exists");
+    assert!(shown.starts_with(&zone), "{first}");
     assert!(
         first.contains("work in this path; your session was not restarted"),
         "{first}"
