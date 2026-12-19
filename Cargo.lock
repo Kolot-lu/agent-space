@@ -2719,7 +2719,7 @@ version = "0.0.0"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures",
  "hex",
  "insta",
@@ -2775,7 +2775,7 @@ name = "kas-server"
 version = "0.0.0"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "kas-app",
  "kas-domain",
