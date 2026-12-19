@@ -1,16 +1,5 @@
 import { expect, test } from "nsh/test";
-import {
-  backupReasonLabel,
-  formatBackupWhen,
-  formatByteSize,
-} from "./format";
-
-test("formatByteSize rounds to B / KB / MB", () => {
-  expect(formatByteSize(500)).toBe("500 B");
-  expect(formatByteSize(2048)).toBe("2 KB");
-  expect(formatByteSize(48 * 1024 * 1024)).toBe("48 MB");
-  expect(formatByteSize(4.5 * 1024 * 1024)).toBe("4.5 MB");
-});
+import { backupReasonLabel, formatBackupWhen } from "./format";
 
 test("formatBackupWhen uses Today or month day", () => {
   const now = Date.parse("2026-12-18T15:00:00");

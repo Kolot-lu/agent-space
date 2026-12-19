@@ -2,7 +2,7 @@ import { Canvas, token, type CanvasRenderingContext2D, type Tokens } from "nsh";
 import { cachedPath } from "../cached-path";
 import { ICON_PATHS, type IconName, type IconOp } from "./icon-paths";
 
-export type IconSize = 12 | 14 | 16;
+export type IconSize = 12 | 14 | 16 | 20;
 export type IconColorToken = Extract<keyof Tokens, string>;
 
 export type IconProps = {

@@ -1,7 +1,11 @@
-import { View, cleanup, effect, keymap, signal } from "nsh";
+import { View, cleanup, effect, signal } from "nsh";
 import { RichEditor } from "nsh/base";
+import { type ComposerAttachmentChip } from "./attachment-chip";
+import { AttachmentChipRow } from "./attachment-chip-row";
+import { bindComposerKeys } from "./composer-bindings";
 import { COMPOSER_EDITOR_CLASSES, COMPOSER_EDITOR_STYLES } from "./classes";
 import { ComposerChrome, ComposerFooter } from "./composer-chrome";
+import { pasteComposerClipboard } from "./composer-paste";
 import {
   createComposerEditor,
   pasteCodeAsPlainText,
@@ -15,9 +19,10 @@ import {
 
 const DEFAULT_MAX_INPUT_HEIGHT = 280;
 
-/** Imperative helpers for harness tests (same path as clipboard smart paste). */
+/** Imperative helpers for harness tests (same path as clipboard paste). */
 export type ComposerHandle = {
   readonly pasteSmart: (text: string) => boolean;
+  readonly pasteMedia: () => Promise<boolean>;
 };
 
 export type ComposerProps = {
@@ -41,12 +46,23 @@ export type ComposerProps = {
   readonly stopTestID?: string;
   /** Cap for the growing field (~40% of a typical pane). */
   readonly maxHeight?: number;
+  /** Pending attachment chips shown above the editor. */
+  readonly attachments?: readonly ComposerAttachmentChip[];
+  readonly onRemoveAttachment?: (id: string) => void;
+  /** Paperclip: open the native file picker. Hidden when omitted. */
+  readonly onAttach?: () => void;
+  /** Pasted screenshot bytes. Return true when the paste was consumed. */
+  readonly onPasteImage?: (
+    bytes: Uint8Array,
+    mime: string,
+  ) => void | Promise<void>;
+  /** Pasted or dropped file paths. Return true when the paste was consumed. */
+  readonly onPasteFiles?: (paths: readonly string[]) => void | Promise<void>;
+  /** Ready attachment ids exist, so Send may fire with empty text. */
+  readonly canSendAttachments?: boolean;
 };
 
-/**
- * Shared Feed / agent chat composer: Markdown while typing, Enter sends,
- * smart paste, Stop while working. Value in/out is a Markdown string.
- */
+/** Shared Feed / agent chat composer. */
 export function Composer(props: ComposerProps) {
   const testID = () => props.testID ?? "composer";
   const sendTestID = () => props.sendTestID ?? `${testID()}-send`;
@@ -65,7 +81,6 @@ export function Composer(props: ComposerProps) {
 
   const session: ComposerEditor = createComposerEditor(props.value, {
     send: () => trySend(),
-    // Esc is captured on the editor (focus-only); only acts while Stop is shown.
     stop: () => {
       if (showStop()) {
         props.onStop?.();
@@ -92,7 +107,18 @@ export function Composer(props: ComposerProps) {
     },
   });
   const editor = session.editor;
-  props.onReady?.({ pasteSmart: (text) => session.pasteSmart(text) });
+
+  async function pasteMedia(): Promise<boolean> {
+    return pasteComposerClipboard(session, {
+      onPasteImage: props.onPasteImage,
+      onPasteFiles: props.onPasteFiles,
+    });
+  }
+
+  props.onReady?.({
+    pasteSmart: (text) => session.pasteSmart(text),
+    pasteMedia,
+  });
 
   cleanup(() => {
     session.dispose();
@@ -134,24 +160,19 @@ export function Composer(props: ComposerProps) {
     revision.set(editor.revision);
   });
 
-  // Escape→Stop only while working (plugin captures when the editor has focus).
   effect(() => {
     session.setEscapeCapturing(showStop());
   });
 
-  // Window-level Esc while the composer reports focus; overFocused so RichEditor
-  // does not swallow it if captureKeys is late or focus tracking differs.
-  effect(() => {
-    if (!showStop() || !focused()) {
-      return;
-    }
-    return keymap.bind(
-      "escape",
-      () => {
-        props.onStop?.();
-      },
-      { when: "always", overFocused: true },
-    );
+  bindComposerKeys({
+    focused,
+    showStop,
+    onStop: () => props.onStop?.(),
+    pasteEnabled: () =>
+      props.onPasteImage != null || props.onPasteFiles != null,
+    onPaste: () => {
+      void pasteMedia();
+    },
   });
 
   function currentMarkdown(): string {
@@ -171,8 +192,10 @@ export function Composer(props: ComposerProps) {
   }
 
   function canSend(): boolean {
+    const hasText = currentMarkdown().trim() !== "";
+    const hasFiles = props.canSendAttachments === true;
     return (
-      currentMarkdown().trim() !== "" &&
+      (hasText || hasFiles) &&
       props.disabled !== true &&
       props.working !== true
     );
@@ -213,17 +236,22 @@ export function Composer(props: ComposerProps) {
 
   function editorPlaceholder(): string {
     if (showStop()) {
-      // No auto-send queue: draft stays until the user Sends after Stop / idle.
       return `You can keep typing. Press Stop to interrupt ${targetName()}, then Send when ready.`;
     }
     return props.placeholder ?? `Message ${targetName()}…`;
   }
 
   const sendEnabled = () => canSend() && props.sending !== true;
+  const chips = () => props.attachments ?? [];
 
   return (
     <View class="gap-1.5 flex-none">
       <View class="rounded-(--radius) border border-input bg-card overflow-hidden focus-within:outline-2 focus-within:outline-ring">
+        <AttachmentChipRow
+          testID={testID()}
+          chips={chips()}
+          onRemove={props.onRemoveAttachment}
+        />
         <RichEditor
           testID={testID()}
           editor={editor}
@@ -256,6 +284,7 @@ export function Composer(props: ComposerProps) {
           onStop={() => props.onStop?.()}
           onSend={trySend}
           onUndoCodePaste={undoCodePaste}
+          onAttach={props.onAttach}
         />
       </View>
       <ComposerFooter

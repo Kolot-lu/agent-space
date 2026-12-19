@@ -29,6 +29,17 @@ impl FolderPicker {
     pub async fn pick_image_file(title: Option<String>) -> Result<Option<String>, String> {
         pick_image_path(title).await
     }
+
+    /// Opens a native multi-select file dialog for any file type.
+    ///
+    /// Returns the chosen absolute paths, or an empty list when cancelled.
+    ///
+    /// # Rust
+    ///
+    /// Uses [`pick_paths`] with [`OpenDialog::files`] and [`OpenDialog::multiple`].
+    pub async fn pick_files(title: Option<String>) -> Result<Vec<String>, String> {
+        pick_any_files(title).await
+    }
 }
 
 /// What the nshm exports to TSX, imported from `folder-picker`.
@@ -53,6 +64,21 @@ async fn pick_image_path(title: Option<String>) -> Result<Option<String>, String
     first_picked_path(dialog).await
 }
 
+async fn pick_any_files(title: Option<String>) -> Result<Vec<String>, String> {
+    let mut dialog = OpenDialog::files().multiple(true);
+    if let Some(title) = title {
+        dialog = dialog.title(title);
+    }
+    match pick_paths(dialog).await {
+        Ok(Some(paths)) => Ok(paths
+            .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect()),
+        Ok(None) => Ok(Vec::new()),
+        Err(error) => Err(error),
+    }
+}
+
 async fn first_picked_path(dialog: OpenDialog) -> Result<Option<String>, String> {
     match pick_paths(dialog).await {
         Ok(Some(paths)) => Ok(paths
@@ -66,7 +92,7 @@ async fn first_picked_path(dialog: OpenDialog) -> Result<Option<String>, String>
 
 #[cfg(test)]
 mod tests {
-    use super::pick_folder_path;
+    use super::{pick_any_files, pick_folder_path};
     use nsh_core::{
         file_dialog::{FileRequest, OpenDialog},
         prelude::*,
@@ -117,6 +143,59 @@ mod tests {
         let requests = app.screen().file_requests();
         assert_eq!(requests.len(), 2);
         let expected = OpenDialog::folders().title("Open project");
+        assert_eq!(requests[0], FileRequest::OpenDialog(expected.clone()));
+        assert_eq!(requests[1], FileRequest::OpenDialog(expected));
+        Ok(())
+    }
+
+    /// Presses "Pick files" and shows joined paths, `cancelled`, or `unavailable`.
+    #[component]
+    fn FilesHarness() -> impl IntoElement {
+        let shown = signal(SharedString::from("idle"));
+        view()
+            .child(text(move || shown.get()))
+            .child(text("Pick files").test_id("pick-files").on_press(move |_: &()| {
+                spawn(async move {
+                    match pick_any_files(Some("Attach files".into())).await {
+                        Ok(paths) if paths.is_empty() => shown.set("cancelled".into()),
+                        Ok(paths) => shown.set(paths.join("|").into()),
+                        Err(_) => shown.set("unavailable".into()),
+                    }
+                });
+            }))
+    }
+
+    #[test]
+    fn pick_files_returns_paths_or_cancel() -> Result<(), String> {
+        let mut app = Headless::start(EngineConfig::new(windowed_root::<FilesHarness>()))
+            .map_err(|error| error.to_string())?;
+        app.first_render()?;
+
+        app.press("id:pick-files")?;
+        app.wait_for("unavailable")?;
+        assert!(app.screen().file_requests().is_empty());
+
+        app.on_pick_paths(Vec::new())?;
+        app.press("id:pick-files")?;
+        app.wait_for("cancelled")?;
+
+        let first = if cfg!(windows) {
+            r"C:\shots\checkout-422.png"
+        } else {
+            "/shots/checkout-422.png"
+        };
+        let second = if cfg!(windows) {
+            r"C:\shots\error.log"
+        } else {
+            "/shots/error.log"
+        };
+        app.on_pick_paths(vec![first.into(), second.into()])?;
+        app.press("id:pick-files")?;
+        app.wait_for(&format!("{first}|{second}"))?;
+
+        let requests = app.screen().file_requests();
+        assert_eq!(requests.len(), 2);
+        let expected = OpenDialog::files().multiple(true).title("Attach files");
         assert_eq!(requests[0], FileRequest::OpenDialog(expected.clone()));
         assert_eq!(requests[1], FileRequest::OpenDialog(expected));
         Ok(())

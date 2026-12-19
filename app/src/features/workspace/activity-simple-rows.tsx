@@ -1,14 +1,19 @@
 import { Text, View } from "nsh";
+import type { AttachmentCache } from "../../api";
+import type { AttachmentDto } from "../../generated";
 import { Icon } from "../../ui";
 import { copyableMessageText } from "./activity-copy";
 import { ActivitySelectable } from "./activity-selectable";
 import { limitTranscriptText } from "./limit-copy";
+import { SentAttachments } from "./sent-attachments";
 import type { TranscriptItem } from "./transcript";
 
 export type ActivityItemProps = {
   readonly item: () => TranscriptItem;
   /** Provider display name for limit rows (from the agent model). */
   readonly providerName?: string;
+  readonly attachmentCache?: AttachmentCache;
+  readonly onOpenImage?: (item: AttachmentDto, src: string, at: number) => void;
 };
 
 function MonoSelectable(props: {
@@ -31,18 +36,35 @@ function MonoSelectable(props: {
 
 /** User message bubble (right-aligned). */
 export function ActivityUserRow(props: ActivityItemProps) {
+  const user = () => {
+    const item = props.item();
+    return item.type === "user" ? item : null;
+  };
   return (
-    <View class="items-end pl-10">
-      <MonoSelectable
-        testID={`activity-user-${props.item().id}`}
-        item={props.item}
-        textClass="font-mono text-[12px] leading-[18px] text-term-fg"
-        class="max-w-full rounded-[10px] border border-border bg-surface-2 px-3 py-2.5"
-        text={() => {
-          const item = props.item();
-          return item.type === "user" ? item.text : "";
-        }}
-      />
+    <View class="items-end pl-10 gap-1.5">
+      <If when={(user()?.text ?? "") !== ""}>
+        <MonoSelectable
+          testID={`activity-user-${props.item().id}`}
+          item={props.item}
+          textClass="font-mono text-[12px] leading-[18px] text-term-fg"
+          class="max-w-full rounded-[10px] border border-term-line bg-term-fill px-3 py-2.5"
+          text={() => user()?.text ?? ""}
+        />
+      </If>
+      <If
+        when={
+          (user()?.attachments.length ?? 0) > 0 && props.attachmentCache != null
+        }
+      >
+        <SentAttachments
+          ids={user()?.attachments ?? []}
+          cache={props.attachmentCache!}
+          testID={`activity-user-att-${props.item().id}`}
+          onOpenImage={(item, src) =>
+            props.onOpenImage?.(item, src, user()?.at ?? 0)
+          }
+        />
+      </If>
     </View>
   );
 }

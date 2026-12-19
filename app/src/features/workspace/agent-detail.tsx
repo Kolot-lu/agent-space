@@ -2,36 +2,28 @@ import { Text, View, effect, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import type {
   Agent,
+  AttachmentId,
   LimitState,
   PermissionMode,
   PermissionRequest,
   ProviderInfo,
 } from "../../generated";
-import {
-  AgentCommandLine,
-  agentCommandHintFor,
-  type CommandsStore,
-} from "../commands";
+import { agentCommandHintFor, type CommandsStore } from "../commands";
 import {
   createPermissionModeChange,
-  PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../permissions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
-import {
-  Badge,
-  Composer,
-  EmptyState,
-  ProviderModelChip,
-  displayNameOf,
-} from "../../ui";
+import { EmptyState, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
+import { AgentChatComposer } from "./agent-chat-composer";
+import { AgentDetailHeader } from "./agent-detail-header";
+import { ChatDropHost } from "./chat-drop-host";
+import type { PickChatFilesFn } from "./pick-chat-files";
+import type { ComposerHandle } from "../../ui";
 import { AgentDetailPermission } from "./agent-detail-permission";
-import { AgentDetailActions } from "./agent-detail-actions";
 import { AgentLimitBanner } from "./agent-limit-banner";
-import { AgentLimitPill } from "./agent-limit-pill";
-import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
-import { mapAgentStatus } from "./agent-status";
+import { agentActionFlags } from "./agent-actions";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
 export type AgentDetailProps = {
@@ -47,7 +39,21 @@ export type AgentDetailProps = {
   readonly onPause?: (agent: Agent) => void | Promise<void>;
   readonly onResume?: (agent: Agent) => void | Promise<void>;
   readonly onStop?: (agent: Agent) => void | Promise<void>;
-  readonly onSend?: (agent: Agent, text: string) => void | Promise<void>;
+  readonly onSend?: (
+    agent: Agent,
+    text: string,
+    attachments?: readonly AttachmentId[],
+  ) => void | Promise<void>;
+  readonly pickFiles?: PickChatFilesFn;
+  /** Screenshot harness: show the drop overlay without a real drag. */
+  readonly previewDrop?: {
+    readonly fileCount: number;
+    readonly names: readonly string[];
+  };
+  readonly onComposerReady?: (handle: ComposerHandle) => void;
+  readonly onBindPasteImage?: (
+    paste: (bytes: Uint8Array, mime: string) => Promise<void>,
+  ) => void;
   readonly onAnswerPermission?: AnswerPermissionFn;
   readonly onTurnFinished?: () => void;
   readonly providers?: readonly ProviderInfo[];
@@ -63,6 +69,7 @@ export type AgentDetailProps = {
 export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
+  let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const modeChange = createPermissionModeChange();
   const catalog = props.client != null ? createModelCatalog(props.client) : null;
 
@@ -95,9 +102,13 @@ export function AgentDetail(props: AgentDetailProps) {
     }
   }
 
-  async function submitSend(agent: Agent): Promise<void> {
-    const text = draft().trim();
-    if (text === "") {
+  async function submitSend(
+    agent: Agent,
+    text: string,
+    attachments: readonly AttachmentId[],
+  ): Promise<void> {
+    const trimmed = text.trim();
+    if (trimmed === "" && attachments.length === 0) {
       localError.set("Enter a message to send.");
       return;
     }
@@ -106,15 +117,16 @@ export function AgentDetail(props: AgentDetailProps) {
     }
     localError.set(null);
     try {
-      await props.onSend(agent, text);
+      await props.onSend(agent, trimmed, attachments);
       draft.set("");
     } catch (err) {
       localError.set(errorMessage(err));
+      throw err;
     }
   }
 
   return (
-    <View testID="workspace-detail" class="flex-1 bg-background min-w-0">
+    <View testID="workspace-detail" class="flex-1 bg-background min-w-0 relative">
       <If
         when={props.agent}
         else={
@@ -146,79 +158,39 @@ export function AgentDetail(props: AgentDetailProps) {
           const showLimit = () =>
             isWaitingLimit(agentSig().status) && activeLimit() != null;
           return (
-          <View class="flex-1 min-h-0">
-            <View class="px-5 py-3 border-b border-border gap-2 flex-none">
-              <View class="flex-row items-center gap-2 flex-wrap">
-                <Text
-                  testID="workspace-detail-name"
-                  class="text-[15px] leading-[20px] font-semibold text-foreground"
-                >
-                  {agentSig().name}
-                </Text>
-                <If
-                  when={showLimit()}
-                  else={
-                    <Badge
-                      testID="workspace-detail-status"
-                      status={mapAgentStatus(agentSig().status).kind}
-                      label={mapAgentStatus(agentSig().status).label}
-                    />
-                  }
-                >
-                  <AgentLimitPill
-                    limit={activeLimit()!}
-                    nowMs={props.nowMs}
-                  />
-                </If>
-                <If when={commandHint()}>
-                  {(hint) => (
-                    <AgentCommandLine
-                      testID="workspace-detail-waiting"
-                      hint={hint()}
-                      onPress={props.onSelectCommands}
-                      class="max-w-[420px]"
-                    />
-                  )}
-                </If>
-                <View class="flex-1" />
-                <If when={!isTerminalAgentStatus(agentSig().status)}>
-                  <PermissionModeSelect
-                    testID="agent-permission-mode"
-                    value={agentSig().permission_mode}
-                    onChange={(mode) => changeMode(agentSig(), mode)}
-                    disabled={props.busy === true || props.client == null}
-                    busy={modeChange.busy()}
-                    error={modeChange.error()}
-                  />
-                </If>
-                <AgentDetailActions
-                  agent={agentSig()}
-                  busy={props.busy}
-                  onPause={props.onPause}
-                  onResume={props.onResume}
-                  onStop={props.onStop}
-                  runAction={runAction}
-                />
-              </View>
-              <View class="flex-row items-center gap-2 flex-wrap">
-                <Text
-                  testID="workspace-detail-role"
-                  class="text-[12px] leading-[16px] text-muted-foreground"
-                >
-                  {agentSig().role}
-                </Text>
-                <Text class="text-[12px] text-fg-3">·</Text>
-                <ProviderModelChip
-                  testID="workspace-detail-model"
-                  provider={agentSig().model.provider}
-                  displayName={providerLabel()}
-                  model={modelLabel(
-                    agentSig().model.model,
-                    catalog?.modelsFor(agentSig().model.provider) ?? null,
-                  )}
-                />
-              </View>
-            </View>
+          <ChatDropHost
+            enabled={
+              props.client != null &&
+              agentActionFlags(agentSig().status).canSend
+            }
+            targetName={agentSig().name}
+            onDropPaths={(paths) => {
+              void dropPaths?.(paths);
+            }}
+            previewDrop={props.previewDrop}
+          >
+            <AgentDetailHeader
+              agent={agentSig()}
+              busy={props.busy}
+              clientPresent={props.client != null}
+              showLimit={showLimit()}
+              limit={activeLimit()}
+              nowMs={props.nowMs}
+              commandHint={commandHint()}
+              onSelectCommands={props.onSelectCommands}
+              providerLabel={providerLabel()}
+              modelLabel={modelLabel(
+                agentSig().model.model,
+                catalog?.modelsFor(agentSig().model.provider) ?? null,
+              )}
+              modeBusy={modeChange.busy()}
+              modeError={modeChange.error()}
+              onChangeMode={(mode) => changeMode(agentSig(), mode)}
+              onPause={props.onPause}
+              onResume={props.onResume}
+              onStop={props.onStop}
+              runAction={runAction}
+            />
 
             <If
               when={props.client}
@@ -261,16 +233,14 @@ export function AgentDetail(props: AgentDetailProps) {
                 answerError={props.answerError}
                 onAnswer={props.onAnswerPermission}
               />
-              <Composer
-                testID="workspace-send-input"
-                sendTestID="workspace-send"
-                stopTestID="workspace-composer-stop"
-                value={draft()}
-                onChange={(value) => draft.set(value)}
-                onSend={() => void submitSend(agentSig())}
-                placeholder="Message the agent"
-                accessibilityLabel="Message the agent"
-                targetName={agentSig().name}
+              <AgentChatComposer
+                agent={agentSig()}
+                client={props.client}
+                draft={draft()}
+                onDraft={(value) => draft.set(value)}
+                onSend={(text, attachments) =>
+                  submitSend(agentSig(), text, attachments)
+                }
                 disabled={!agentActionFlags(agentSig().status).canSend}
                 sending={
                   props.busy === true &&
@@ -285,9 +255,15 @@ export function AgentDetail(props: AgentDetailProps) {
                     ? () => void runAction(props.onPause, agentSig())
                     : undefined
                 }
+                pickFiles={props.pickFiles}
+                onBindDrop={(add) => {
+                  dropPaths = add;
+                }}
+                onReady={props.onComposerReady}
+                onBindPasteImage={props.onBindPasteImage}
               />
             </View>
-          </View>
+          </ChatDropHost>
           );
         }}
       </If>

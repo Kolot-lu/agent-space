@@ -18,7 +18,13 @@ export function buildTranscriptItems(
     const event = events[index]!;
     const kind = event.kind;
     if (kind.type === "user_message") {
-      items.push({ type: "user", id: String(event.seq), text: kind.text });
+      items.push({
+        type: "user",
+        id: String(event.seq),
+        text: kind.text,
+        attachments: kind.attachments ?? [],
+        at: event.at,
+      });
       index += 1;
       continue;
     }

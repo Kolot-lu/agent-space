@@ -24,6 +24,16 @@ export {
   type ComposerProps,
 } from "./composer";
 export {
+  AttachmentChip,
+  DropOverlay,
+  formatAttachmentClock,
+  screenshotAttachmentName,
+  type ComposerAttachmentChip,
+  type DropOverlayProps,
+} from "./composer";
+export { formatByteSize } from "./format-size";
+export { ImageLightbox, type ImageLightboxProps } from "./image-lightbox";
+export {
   composerKeyAction,
   type ComposerKeyAction,
   type ComposerKeyEvent,

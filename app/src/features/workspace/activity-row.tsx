@@ -1,4 +1,6 @@
 import { View } from "nsh";
+import type { AttachmentCache } from "../../api";
+import type { AttachmentDto } from "../../generated";
 import {
   ActivityErrorRow,
   ActivityExitedRow,
@@ -20,6 +22,8 @@ export type ActivityRowProps = {
   readonly onToggleOutput?: (itemId: string) => void;
   /** Provider display name for limit timeline rows. */
   readonly providerName?: string;
+  readonly attachmentCache?: AttachmentCache;
+  readonly onOpenImage?: (item: AttachmentDto, src: string, at: number) => void;
 };
 
 /**
@@ -36,7 +40,11 @@ export function ActivityRow(props: ActivityRowProps) {
       class="py-0.5 gap-1 min-w-0"
     >
       <If when={props.item().type === "user"}>
-        <ActivityUserRow item={props.item} />
+        <ActivityUserRow
+          item={props.item}
+          attachmentCache={props.attachmentCache}
+          onOpenImage={props.onOpenImage}
+        />
       </If>
       <If when={props.item().type === "message"}>
         <AssistantReply

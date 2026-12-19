@@ -42,6 +42,8 @@ export const ICON_NAMES = [
   "external",
   "eye",
   "feed",
+  "file",
+  "paperclip",
   "grid",
   "history",
   "hourglass",
@@ -129,6 +131,15 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   ],
   eye: [path("M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"), circle(12, 12, 3)],
   feed: [path("M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"), circle(5, 19, 1)],
+  file: [
+    path("M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"),
+    path("M14 2v4a2 2 0 0 0 2 2h4"),
+  ],
+  paperclip: [
+    path(
+      "m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48",
+    ),
+  ],
   grid: [
     rect(3, 3, 7, 7),
     rect(14, 3, 7, 7),

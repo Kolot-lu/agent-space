@@ -1,4 +1,5 @@
 import type {
+  AttachmentId,
   PlanEntry,
   ToolCallStatus,
   ToolKind,
@@ -10,7 +11,13 @@ import type {
  * message keeps its list key while chunks append.
  */
 export type TranscriptItem =
-  | { readonly type: "user"; readonly id: string; readonly text: string }
+  | {
+      readonly type: "user";
+      readonly id: string;
+      readonly text: string;
+      readonly attachments: readonly AttachmentId[];
+      readonly at: number;
+    }
   | {
       readonly type: "message";
       readonly id: string;

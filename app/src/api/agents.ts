@@ -2,6 +2,7 @@ import type {
   Agent,
   AgentEvent,
   AgentId,
+  AttachmentId,
   NewAgent,
   PermissionMode,
   PermissionRequest,
@@ -70,14 +71,23 @@ export async function stopAgent(
 }
 
 /**
- * Sends prompt text to an agent (`send_input`).
+ * Sends prompt text to an agent (`send_input`), with optional attachment ids.
  */
 export async function sendInput(
   client: DaemonClient,
   agent: AgentId,
   text: string,
+  attachments: readonly AttachmentId[] = [],
 ): Promise<void> {
-  expectDone(await client.request({ type: "send_input", agent, text }), "send_input");
+  expectDone(
+    await client.request({
+      type: "send_input",
+      agent,
+      text,
+      attachments: [...attachments],
+    }),
+    "send_input",
+  );
 }
 
 /**

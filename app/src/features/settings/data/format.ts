@@ -1,5 +1,7 @@
 import type { BackupReason } from "../../../generated";
-import type { IconName } from "../../../ui";
+import { formatByteSize, type IconName } from "../../../ui";
+
+export { formatByteSize };
 
 const REASON_LABEL: Record<BackupReason, string> = {
   daily: "Daily",
@@ -29,26 +31,6 @@ export function backupReasonLabel(reason: BackupReason): string {
  */
 export function backupReasonIcon(reason: BackupReason): IconName {
   return REASON_ICON[reason];
-}
-
-/**
- * Formats a byte size as a short MB / KB / B label.
- */
-export function formatByteSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "0 B";
-  }
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 1024)} KB`;
-  }
-  const mb = bytes / (1024 * 1024);
-  if (mb < 10) {
-    return `${mb.toFixed(1)} MB`;
-  }
-  return `${Math.round(mb)} MB`;
 }
 
 /**

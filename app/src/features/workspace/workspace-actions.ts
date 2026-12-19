@@ -10,6 +10,7 @@ import {
 } from "../../api";
 import type {
   Agent,
+  AttachmentId,
   PermissionMode,
   PermissionRequest,
   Project,
@@ -74,9 +75,10 @@ export async function sendToAgent(
   flags: WorkspaceBusy,
   agent: Agent,
   text: string,
+  attachments: readonly AttachmentId[] = [],
 ): Promise<void> {
   await withBusy(flags, async () => {
-    await sendInput(client, agent.id, text);
+    await sendInput(client, agent.id, text, attachments);
   });
 }
 

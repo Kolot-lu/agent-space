@@ -140,5 +140,7 @@ test("groups user_message between assistant messages", () => {
     type: "user",
     id: "2",
     text: "Please fix VAT",
+    attachments: [],
+    at: 2,
   });
 });

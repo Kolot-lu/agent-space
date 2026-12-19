@@ -4,6 +4,16 @@ export {
   type ComposerProps,
 } from "./composer";
 export {
+  AttachmentChip,
+  type AttachmentChipProps,
+  type ComposerAttachmentChip,
+} from "./attachment-chip";
+export { AttachmentChipRow } from "./attachment-chip-row";
+export { DropOverlay, type DropOverlayProps } from "./drop-overlay";
+export { formatAttachmentClock, screenshotAttachmentName } from "./format-size";
+export { fileNameFromPath, pathFromFileUrl } from "./file-url";
+export { readClipboardMedia, type ClipboardMedia } from "./clipboard-media";
+export {
   classifyPaste,
   countLines,
   fenceMarkdown,

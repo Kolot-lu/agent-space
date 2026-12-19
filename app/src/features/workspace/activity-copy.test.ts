@@ -17,6 +17,8 @@ test("copyableMessageText uses bubble text for user messages", () => {
     type: "user",
     id: "2",
     text: "Please fix VAT",
+    attachments: [],
+    at: 2,
   };
   expect(copyableMessageText(item)).toBe("Please fix VAT");
 });

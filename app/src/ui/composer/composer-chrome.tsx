@@ -1,6 +1,7 @@
 import { Text, View, token } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import { Button } from "../button";
+import { IconButton } from "../icon-button";
 import { LongPasteChipView } from "./long-paste-chip";
 import type { LongPasteChip } from "./value";
 
@@ -19,6 +20,7 @@ export type ComposerChromeProps = {
   readonly onStop: () => void;
   readonly onSend: () => void;
   readonly onUndoCodePaste: () => void;
+  readonly onAttach?: () => void;
 };
 
 /**
@@ -41,8 +43,17 @@ export function ComposerChrome(props: ComposerChromeProps) {
           </Each>
         </View>
       </If>
-      {/* Toolbar row reserved for later (attach, model, effort, …). */}
       <View class="flex-row items-center gap-2 px-2 py-1.5 border-t border-border min-h-[36px]">
+        <If when={props.onAttach != null}>
+          <IconButton
+            testID={`${props.testID}-attach`}
+            icon="paperclip"
+            accessibilityLabel="Attach files"
+            variant="ghost"
+            size="sm"
+            onPress={() => props.onAttach?.()}
+          />
+        </If>
         <View class="flex-1 min-w-0" />
         <If when={props.showStop}>
           <NshButton

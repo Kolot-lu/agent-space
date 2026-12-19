@@ -126,3 +126,14 @@ export {
   createProjectIconCache,
   type ProjectIconCache,
 } from "./project-icon-cache";
+export {
+  addAttachmentBytes,
+  addAttachmentFromPath,
+  getAttachments,
+  getAttachmentContent,
+} from "./attachments";
+export {
+  createAttachmentCache,
+  type AttachmentCache,
+} from "./attachment-cache";
+export { bytesToBase64 } from "./bytes-base64";

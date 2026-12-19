@@ -162,8 +162,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           providers={props.providers}
           limits={props.limits}
           nowMs={props.limitsNowMs}
-          onSend={(agent, text) =>
-            sendToAgent(props.client, props.flags, agent, text)
+          onSend={(agent, text, attachments) =>
+            sendToAgent(props.client, props.flags, agent, text, attachments)
           }
           onAnswerPermission={(request, optionId) =>
             answerPermissionRequest(props.client, props.flags, request, optionId)

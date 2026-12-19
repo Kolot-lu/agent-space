@@ -1,12 +1,18 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import { errorMessage, tailAllEvents, type DaemonClient } from "../../api";
+import {
+  createAttachmentCache,
+  errorMessage,
+  tailAllEvents,
+  type DaemonClient,
+} from "../../api";
 import type {
   AgentEvent,
   AgentId,
   Event,
   PermissionRequest,
 } from "../../generated";
-import { LogView } from "../../ui";
+import { ImageLightbox, LogView } from "../../ui";
+import { createActivityLightbox } from "./activity-lightbox";
 import { ActivityRow } from "./activity-row";
 import { appendLiveEvent, mergeAgentEvents } from "./merge-events";
 import {
@@ -37,6 +43,8 @@ export function ActivityStream(props: ActivityStreamProps) {
   const historyReady = signal(false);
   const loadError = signal<string | null>(null);
   const expandedOutputIds = signal<ReadonlySet<string>>(new Set());
+  const attachmentCache = createAttachmentCache(props.client);
+  const lightbox = createActivityLightbox();
 
   effect(() => {
     const agentId = props.agentId;
@@ -133,6 +141,8 @@ export function ActivityStream(props: ActivityStreamProps) {
               isOutputExpanded={isOutputExpanded}
               onToggleOutput={toggleOutput}
               providerName={props.providerName}
+              attachmentCache={attachmentCache}
+              onOpenImage={lightbox.open}
             />
           )}
         </LogView>
@@ -145,6 +155,13 @@ export function ActivityStream(props: ActivityStreamProps) {
           <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Loading…</Text>
         </View>
       </If>
+      <ImageLightbox
+        open={lightbox.current() != null}
+        src={lightbox.current()?.src ?? null}
+        caption={lightbox.current()?.caption ?? ""}
+        testID="activity-lightbox"
+        onClose={lightbox.close}
+      />
     </View>
   );
 }
