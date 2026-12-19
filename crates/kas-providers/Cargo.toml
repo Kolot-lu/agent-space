@@ -44,8 +44,8 @@ time = { workspace = true, features = ["parsing"] }
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 insta = { workspace = true, features = ["json"] }
-rand = "0.8"
-rand_chacha = "0.3"
+rand = { workspace = true }
+rand_chacha = { workspace = true }
 time = { workspace = true, features = ["macros", "parsing"] }
 tokio = { workspace = true, features = [
     "io-util",
