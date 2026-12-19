@@ -6,7 +6,7 @@ use super::queue::{next_admitted, publish_load, requeue_waiting};
 use super::run_task::{deliver_kill_notify, deliver_result_notify, start_process};
 use super::state::{LiveProcess, State};
 use super::types::{CommandDeps, RunCommandRequest};
-use crate::ports::CommandLimits;
+use crate::services::resources::ResourceGovernor;
 use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{
     AgentKind, CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, ProjectId,
@@ -19,16 +19,19 @@ use std::time::Duration;
 /// Per-device command queue: admit heavy runs, stream output, kill and notify.
 pub struct CommandService {
     pub(super) deps: CommandDeps,
+    pub(super) governor: Arc<ResourceGovernor>,
     state: Mutex<State>,
     self_weak: Weak<Self>,
 }
 
 impl CommandService {
-    /// Creates a shared service with the given ports and admission limits.
+    /// Creates a shared service with the given ports and resource governor.
     #[must_use]
-    pub fn new(deps: CommandDeps, limits: CommandLimits) -> Arc<Self> {
+    pub fn new(deps: CommandDeps, governor: Arc<ResourceGovernor>) -> Arc<Self> {
+        let limits = governor.limits();
         Arc::new_cyclic(|weak| Self {
             deps,
+            governor,
             state: Mutex::new(State::new(limits)),
             self_weak: weak.clone(),
         })
@@ -51,6 +54,9 @@ impl CommandService {
     pub async fn tick(&self) {
         let load = self.deps.monitor.sample();
         let now = self.deps.clock.now();
+        let running_heavy = self.lock_state().running_heavy();
+        self.governor.on_sample(&load, running_heavy);
+        self.refresh_limits();
         let processes = {
             let state = self.lock_state();
             state
@@ -183,6 +189,7 @@ impl CommandService {
         if class.is_heavy() {
             let load = self.deps.monitor.sample();
             let now = self.deps.clock.now();
+            self.refresh_limits();
             {
                 let mut state = self.lock_state();
                 requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
@@ -206,6 +213,7 @@ impl CommandService {
         loop {
             let load = self.deps.monitor.sample();
             let now = self.deps.clock.now();
+            self.refresh_limits();
             let next = {
                 let mut state = self.lock_state();
                 requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
@@ -219,6 +227,11 @@ impl CommandService {
             };
             start_process(arc, id).await;
         }
+    }
+
+    pub(super) fn refresh_limits(&self) {
+        let limits = self.governor.limits();
+        self.lock_state().limits = limits;
     }
 
     pub(super) fn lock_state(&self) -> MutexGuard<'_, State> {

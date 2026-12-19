@@ -15,7 +15,7 @@ mod ws;
 use crate::DoctorRunner;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
+    FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, manual_governor,
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, CoordinatorService, Deps,
@@ -87,9 +87,17 @@ pub fn test_command_service(deps: &Deps, mailbox: &Arc<MailboxService>) -> TestC
     let runner = Arc::new(FakeCommandRunner::new());
     let deliverer: Arc<dyn MessageDeliverer> =
         kas_app::MailboxNotifier::new(Arc::clone(mailbox), Arc::clone(&deps.agents));
+    let settings = Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>;
+    let governor = manual_governor(Arc::clone(&settings), CommandLimits::default());
     let service = CommandService::new(
-        fake_command_deps(deps, deliverer, Arc::clone(&runner), Arc::clone(&monitor)),
-        CommandLimits::default(),
+        fake_command_deps(
+            deps,
+            deliverer,
+            Arc::clone(&runner),
+            Arc::clone(&monitor),
+            settings,
+        ),
+        governor,
     );
     TestCommands {
         service,
@@ -103,6 +111,7 @@ fn fake_command_deps(
     deliverer: Arc<dyn MessageDeliverer>,
     runner: Arc<FakeCommandRunner>,
     monitor: Arc<FakeSystemMonitor>,
+    settings: Arc<dyn SettingsRepo>,
 ) -> CommandDeps {
     let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
     CommandDeps {
@@ -115,7 +124,7 @@ fn fake_command_deps(
         runner: runner as Arc<dyn CommandRunner>,
         monitor: monitor as Arc<dyn SystemMonitor>,
         parsers,
-        settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+        settings,
     }
 }
 

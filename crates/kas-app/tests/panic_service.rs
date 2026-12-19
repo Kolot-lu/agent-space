@@ -8,6 +8,7 @@ mod live_graph;
 use kas_app::ports::{CommandRunner, ProgressParsers, SettingsRepo, SystemMonitor};
 use kas_app::testing::{
     FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
+    manual_governor,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, MailboxNotifier, PanicService, RunCommandRequest,
@@ -29,6 +30,8 @@ async fn fixture() -> Fx {
     let runner = Arc::new(FakeCommandRunner::new());
     let monitor = Arc::new(FakeSystemMonitor::new());
     monitor.set_admitting_load();
+    let settings = Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>;
+    let governor = manual_governor(Arc::clone(&settings), CommandLimits::default());
     let commands = CommandService::new(
         CommandDeps {
             runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
@@ -43,9 +46,9 @@ async fn fixture() -> Fx {
             ),
             agents: Arc::clone(&graph.deps.agents),
             projects: Arc::clone(&graph.deps.projects),
-            settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+            settings,
         },
-        CommandLimits::default(),
+        governor,
     );
     let panic = PanicService::new(Arc::clone(&graph.agents), Arc::clone(&commands));
     Fx {

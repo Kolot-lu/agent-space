@@ -1,6 +1,6 @@
 //! In-memory [`SettingsRepo`].
 
-use crate::ports::{CommandLimits, SettingsRepo, StoredSettings};
+use crate::ports::{CommandLimits, LimitsMode, SettingsRepo, StoredResources, StoredSettings};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
@@ -24,6 +24,7 @@ struct SettingsTables {
     last_used: HashMap<ProjectId, ModelChoice>,
     provider_binaries: HashMap<ProviderId, PathBuf>,
     command_limits: Option<CommandLimits>,
+    resources: Option<StoredResources>,
     backup_keep_daily: Option<u32>,
 }
 
@@ -151,6 +152,29 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).command_limits = Some(limits.clone());
+        Ok(())
+    }
+
+    async fn load_resources(&self) -> AppResult<StoredResources> {
+        let state = lock(&self.state);
+        if let Some(stored) = &state.resources {
+            return Ok(*stored);
+        }
+        if state.command_limits.is_some() {
+            return Ok(StoredResources {
+                profile: None,
+                limits_mode: LimitsMode::Manual,
+            });
+        }
+        Ok(StoredResources {
+            profile: None,
+            limits_mode: LimitsMode::Auto,
+        })
+    }
+
+    async fn save_resources(&self, resources: &StoredResources) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state).resources = Some(*resources);
         Ok(())
     }
 

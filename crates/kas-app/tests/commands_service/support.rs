@@ -4,7 +4,7 @@ use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
     FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
     FixedClock, RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace,
-    SequentialIdGen, memory_deps, sample_model, write_bare_git_dir,
+    SequentialIdGen, manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, NewProject, ProjectService, RunCommandRequest,
@@ -89,7 +89,11 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         projects: Arc::clone(&deps.projects),
         settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
     };
-    let service = CommandService::new(cmd_deps, limits);
+    let governor = manual_governor(
+        Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
+        limits,
+    );
+    let service = CommandService::new(cmd_deps, governor);
     Fixture {
         service,
         runner,

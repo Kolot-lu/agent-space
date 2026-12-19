@@ -9,7 +9,7 @@ use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ReviewService, SettingsService,
+    ResourceGovernor, ReviewService, SettingsService,
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
@@ -26,6 +26,7 @@ pub(super) struct AppServices {
     pub(super) agents: Arc<AgentService>,
     pub(super) mailbox: Arc<MailboxService>,
     pub(super) commands: Arc<CommandService>,
+    pub(super) governor: Arc<ResourceGovernor>,
     pub(super) panic: Arc<PanicService>,
     pub(super) review: Arc<ReviewService>,
     pub(super) checkpoints: Arc<CheckpointService>,
@@ -94,6 +95,7 @@ impl AppServices {
             agents: self.agents,
             mailbox: self.mailbox,
             commands: self.commands,
+            governor: self.governor,
             settings: self.settings,
             provider_setup: self.provider_setup,
             model_catalog: self.model_catalog,

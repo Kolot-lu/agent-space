@@ -217,8 +217,16 @@ CREATE TABLE account_usage (
 /// Schema V13: project memory records, code map, summaries and the search index.
 pub(crate) const V13: &str = include_str!("migrations/v13.sql");
 
+/// Schema V14: persisted device profile and limits mode.
+pub(crate) const V14: &str = r"
+CREATE TABLE settings_resources (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    payload TEXT NOT NULL
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 13;
+pub const LATEST: u32 = 14;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -240,6 +248,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V11", V11),
         ("V12", V12),
         ("V13", V13),
+        ("V14", V14),
     ]
 }
 
@@ -276,6 +285,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (11, V11),
         (12, V12),
         (13, V13),
+        (14, V14),
     ];
     for &(version, sql) in steps {
         if version > target {

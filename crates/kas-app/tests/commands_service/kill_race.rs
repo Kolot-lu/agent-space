@@ -2,7 +2,7 @@
 
 use super::support::Fixture;
 use kas_app::ports::{CommandRunner, RunningProcess};
-use kas_app::testing::FakeProgressParsers;
+use kas_app::testing::{FakeProgressParsers, manual_governor};
 use kas_app::{
     AppResult, CommandDeps, CommandLimits, CommandService, MessageDeliverer, ProgressParsers,
     SystemMonitor,
@@ -16,6 +16,8 @@ use tokio::sync::Notify;
 pub(super) async fn race_fixture(process: Arc<RaceProcess>) -> (Fixture, Arc<CommandService>) {
     let fx = super::support::fixture().await;
     let runner = Arc::new(FixedRunner { process });
+    let settings = Arc::clone(&fx.settings) as Arc<dyn kas_app::SettingsRepo>;
+    let governor = manual_governor(Arc::clone(&settings), CommandLimits::default());
     let service = CommandService::new(
         CommandDeps {
             runner: runner as Arc<dyn CommandRunner>,
@@ -27,9 +29,9 @@ pub(super) async fn race_fixture(process: Arc<RaceProcess>) -> (Fixture, Arc<Com
             deliverer: Arc::clone(&fx.deliverer) as Arc<dyn MessageDeliverer>,
             agents: Arc::clone(&fx.deps.agents),
             projects: Arc::clone(&fx.deps.projects),
-            settings: Arc::clone(&fx.settings) as Arc<dyn kas_app::SettingsRepo>,
+            settings,
         },
-        CommandLimits::default(),
+        governor,
     );
     (fx, service)
 }

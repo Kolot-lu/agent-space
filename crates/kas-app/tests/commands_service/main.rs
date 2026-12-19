@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod governor;
 mod guard;
 mod kill;
 mod kill_race;

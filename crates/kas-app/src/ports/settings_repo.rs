@@ -1,7 +1,7 @@
-//! Persistence port for model settings and command limits.
+//! Persistence port for model settings, command limits and resource settings.
 
 use crate::AppResult;
-use crate::ports::CommandLimits;
+use crate::ports::{CommandLimits, StoredResources};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use std::path::Path;
 
@@ -92,6 +92,21 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()>;
+
+    /// Loads persisted device profile and limits mode.
+    ///
+    /// A stored command-limits row with no resources row loads as [`crate::ports::LimitsMode::Manual`].
+    /// Neither row loads as [`crate::ports::LimitsMode::Auto`] with no profile override.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn load_resources(&self) -> AppResult<StoredResources>;
+
+    /// Upserts the device profile override and limits mode.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save_resources(&self, resources: &StoredResources) -> AppResult<()>;
 
     /// Loads how many daily backups to keep, if persisted.
     ///

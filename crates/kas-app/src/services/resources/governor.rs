@@ -1,0 +1,224 @@
+//! Device profile, load budget and Auto/Manual command limits.
+
+use super::{background_gate, derive_budget, derived_limits, detect_profile};
+use crate::AppResult;
+use crate::ports::{
+    BackgroundGate, CommandLimits, DeviceProfile, HostFacts, HostProbe, LimitsMode, ProfileSource,
+    ResourceBudget, ResourceView, SettingsRepo, StoredResources, SystemLoad,
+};
+use std::sync::{Arc, Mutex, MutexGuard};
+use time::OffsetDateTime;
+
+/// Owns the device profile, limits mode and the last background-gate decision.
+pub struct ResourceGovernor {
+    settings: Arc<dyn SettingsRepo>,
+    probe: Arc<dyn HostProbe>,
+    state: Mutex<Inner>,
+}
+
+struct Inner {
+    facts: HostFacts,
+    profile_override: Option<DeviceProfile>,
+    limits_mode: LimitsMode,
+    manual_limits: CommandLimits,
+    budget: ResourceBudget,
+    background: BackgroundGate,
+    last_view: ResourceView,
+}
+
+impl ResourceGovernor {
+    /// Builds a governor from already-loaded stored resources and the manual limits seed.
+    #[must_use]
+    pub fn new(
+        settings: Arc<dyn SettingsRepo>,
+        probe: Arc<dyn HostProbe>,
+        stored: StoredResources,
+        manual_limits: CommandLimits,
+    ) -> Self {
+        let facts = probe.facts();
+        let inner = Inner::from_stored(facts, stored, manual_limits);
+        Self {
+            settings,
+            probe,
+            state: Mutex::new(inner),
+        }
+    }
+
+    /// Effective command limits (Auto → derived; Manual → saved).
+    #[must_use]
+    pub fn limits(&self) -> CommandLimits {
+        self.lock().effective_limits()
+    }
+
+    /// Current load budget.
+    #[must_use]
+    pub fn budget(&self) -> ResourceBudget {
+        self.lock().budget.clone()
+    }
+
+    /// Last background gate decision; never blocks on a sample.
+    #[must_use]
+    pub fn background(&self) -> BackgroundGate {
+        self.lock().background.clone()
+    }
+
+    /// Snapshot for protocol, MCP and Doctor.
+    #[must_use]
+    pub fn view(&self) -> ResourceView {
+        self.lock().view()
+    }
+
+    /// Validates and persists Manual limits.
+    ///
+    /// # Errors
+    /// [`crate::AppError::Validation`] when thresholds are inconsistent; storage failures.
+    pub async fn set_manual_limits(&self, limits: CommandLimits) -> AppResult<()> {
+        limits.validate()?;
+        self.settings.save_command_limits(&limits).await?;
+        let stored = {
+            let mut inner = self.lock();
+            inner.manual_limits = limits;
+            inner.limits_mode = LimitsMode::Manual;
+            inner.stored()
+        };
+        self.settings.save_resources(&stored).await
+    }
+
+    /// Switches to Auto limits, persists and returns the new view.
+    ///
+    /// # Errors
+    /// Storage failures from the settings port.
+    pub async fn use_automatic_limits(&self) -> AppResult<ResourceView> {
+        let stored = {
+            let mut inner = self.lock();
+            inner.limits_mode = LimitsMode::Auto;
+            inner.stored()
+        };
+        self.settings.save_resources(&stored).await?;
+        Ok(self.view())
+    }
+
+    /// Sets a profile override (`None` = detect), persists and returns the new view.
+    ///
+    /// # Errors
+    /// Storage failures from the settings port.
+    pub async fn set_profile(&self, profile: Option<DeviceProfile>) -> AppResult<ResourceView> {
+        let stored = {
+            let mut inner = self.lock();
+            inner.profile_override = profile;
+            inner.recompute_budget();
+            inner.stored()
+        };
+        self.settings.save_resources(&stored).await?;
+        Ok(self.view())
+    }
+
+    /// Re-probes facts, recomputes the budget and updates the gate with hysteresis.
+    ///
+    /// Returns `true` when the budget or background gate differs from the last snapshot.
+    pub fn on_sample(&self, load: &SystemLoad, running_heavy: u32) -> bool {
+        let facts = self.probe.facts();
+        let mut inner = self.lock();
+        inner.facts = facts;
+        inner.recompute_budget();
+        let was_paused = matches!(inner.background, BackgroundGate::Paused { .. });
+        inner.background =
+            background_gate(&inner.budget, &inner.facts, load, running_heavy, was_paused);
+        inner.take_changed()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl Inner {
+    fn from_stored(
+        facts: HostFacts,
+        stored: StoredResources,
+        manual_limits: CommandLimits,
+    ) -> Self {
+        let budget = budget_for(&facts, stored.profile);
+        let background = background_gate(&budget, &facts, &idle_load(&facts), 0, false);
+        let limits = match stored.limits_mode {
+            LimitsMode::Auto => derived_limits(&budget, &facts),
+            LimitsMode::Manual => manual_limits.clone(),
+        };
+        let last_view = ResourceView {
+            facts: facts.clone(),
+            detected: detect_profile(&facts),
+            budget: budget.clone(),
+            limits_mode: stored.limits_mode,
+            limits,
+            background: background.clone(),
+        };
+        Self {
+            facts,
+            profile_override: stored.profile,
+            limits_mode: stored.limits_mode,
+            manual_limits,
+            budget,
+            background,
+            last_view,
+        }
+    }
+
+    fn recompute_budget(&mut self) {
+        self.budget = budget_for(&self.facts, self.profile_override);
+    }
+
+    fn take_changed(&mut self) -> bool {
+        let view = self.view();
+        let changed =
+            self.last_view.budget != view.budget || self.last_view.background != view.background;
+        self.last_view = view;
+        changed
+    }
+
+    fn effective_limits(&self) -> CommandLimits {
+        match self.limits_mode {
+            LimitsMode::Auto => derived_limits(&self.budget, &self.facts),
+            LimitsMode::Manual => self.manual_limits.clone(),
+        }
+    }
+
+    fn stored(&self) -> StoredResources {
+        StoredResources {
+            profile: self.profile_override,
+            limits_mode: self.limits_mode,
+        }
+    }
+
+    fn view(&self) -> ResourceView {
+        ResourceView {
+            facts: self.facts.clone(),
+            detected: detect_profile(&self.facts),
+            budget: self.budget.clone(),
+            limits_mode: self.limits_mode,
+            limits: self.effective_limits(),
+            background: self.background.clone(),
+        }
+    }
+}
+
+fn budget_for(facts: &HostFacts, profile_override: Option<DeviceProfile>) -> ResourceBudget {
+    let detected = detect_profile(facts);
+    let (profile, source) = match profile_override {
+        Some(profile) => (profile, ProfileSource::User),
+        None => (detected, ProfileSource::Detected),
+    };
+    derive_budget(facts, profile, source)
+}
+
+fn idle_load(facts: &HostFacts) -> SystemLoad {
+    SystemLoad {
+        ram_used_percent: 0,
+        ram_total_bytes: facts.ram_total_bytes,
+        ram_available_bytes: facts.ram_total_bytes,
+        swap_used_percent: 0,
+        cpu_percent: 0,
+        sampled_at: OffsetDateTime::UNIX_EPOCH,
+    }
+}

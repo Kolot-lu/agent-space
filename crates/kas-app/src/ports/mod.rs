@@ -24,6 +24,7 @@ mod provider_install;
 mod provider_setup;
 mod repo_files;
 mod repos;
+mod resources;
 mod search_index;
 mod settings_repo;
 mod summaries;
@@ -71,6 +72,10 @@ pub use provider_setup::{
 pub use repo_files::RepoFiles;
 pub use repos::{
     AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
+};
+pub use resources::{
+    BackgroundGate, DeviceProfile, HostFacts, HostProbe, LimitsMode, PauseReason, ProfileSource,
+    ResourceBudget, ResourceView, StoredResources,
 };
 pub use search_index::SearchIndex;
 pub use settings_repo::{SettingsRepo, StoredSettings};

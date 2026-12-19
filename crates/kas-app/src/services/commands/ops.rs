@@ -185,23 +185,38 @@ impl CommandService {
     #[must_use]
     pub fn load(&self) -> (SystemLoad, u32, CommandLimits) {
         let load = self.deps.monitor.sample();
+        self.refresh_limits();
         let state = self.lock_state();
         (load, state.running_heavy(), state.limits.clone())
     }
 
-    /// Replaces admission / memory-guard limits, persists them, and re-runs admission.
+    /// Replaces admission / memory-guard limits, switches to Manual, persists, and re-runs admission.
     ///
     /// # Errors
     /// [`AppError::Validation`] when thresholds are inconsistent; storage failures from the
     /// settings port.
     pub async fn set_limits(&self, limits: CommandLimits) -> AppResult<()> {
-        limits.validate()?;
-        self.deps.settings.save_command_limits(&limits).await?;
+        self.governor.set_manual_limits(limits).await?;
+        self.reapply_limits();
+        Ok(())
+    }
+
+    /// Switches command limits back to Auto (derived from the budget) and re-runs admission.
+    ///
+    /// # Errors
+    /// Storage failures from the settings port.
+    pub async fn use_automatic_limits(&self) -> AppResult<()> {
+        self.governor.use_automatic_limits().await?;
+        self.reapply_limits();
+        Ok(())
+    }
+
+    fn reapply_limits(&self) {
         let now = self.deps.clock.now();
         let load = self.deps.monitor.sample();
+        self.refresh_limits();
         {
             let mut state = self.lock_state();
-            state.limits = limits;
             requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
         }
         if let Some(service) = self.upgrade() {
@@ -209,7 +224,6 @@ impl CommandService {
                 service.drain_queue().await;
             });
         }
-        Ok(())
     }
 
     /// Kills every running process tree (daemon shutdown).

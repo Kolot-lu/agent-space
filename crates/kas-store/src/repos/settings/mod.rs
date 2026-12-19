@@ -2,12 +2,13 @@
 
 mod backup_keep;
 mod command_limits;
+mod resources;
 mod rows;
 
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows, execute_unit};
-use kas_app::{AppResult, CommandLimits, SettingsRepo, StoredSettings};
+use kas_app::{AppResult, CommandLimits, SettingsRepo, StoredResources, StoredSettings};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use rows::{
     DEFAULTS_CONFLICT_SET, choice_row, defaults_row, map_defaults, map_last_used,
@@ -260,6 +261,14 @@ impl SettingsRepo for SqliteSettingsRepo {
 
     async fn save_command_limits(&self, limits: &CommandLimits) -> AppResult<()> {
         command_limits::save(&self.db, limits).await
+    }
+
+    async fn load_resources(&self) -> AppResult<StoredResources> {
+        resources::load(&self.db).await
+    }
+
+    async fn save_resources(&self, stored: &StoredResources) -> AppResult<()> {
+        resources::save(&self.db, *stored).await
     }
 
     async fn load_backup_keep_daily(&self) -> AppResult<Option<u32>> {

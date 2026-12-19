@@ -19,7 +19,7 @@ mod url_opener;
 pub mod testing;
 
 pub use attachment_files::FsAttachmentFiles;
-pub use commands::{ProcessCommandRunner, SysinfoMonitor};
+pub use commands::{ProcessCommandRunner, SysinfoHostProbe, SysinfoMonitor};
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitRepoFiles, GitWorkspace};

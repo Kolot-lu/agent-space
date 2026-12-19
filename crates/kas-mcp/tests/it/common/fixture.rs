@@ -10,7 +10,8 @@ use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
     FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore, RecordingDeliverer,
-    RecordingEventBus, ScriptedProviderSetup, memory_deps, sample_model, write_bare_git_dir,
+    RecordingEventBus, ScriptedProviderSetup, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
@@ -258,7 +259,8 @@ fn mcp_command_service(
         cpu_percent: 18,
         sampled_at: OffsetDateTime::UNIX_EPOCH + Duration::minutes(3),
     });
-    let limits = CommandLimits::default();
+    let settings = Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>;
+    let governor = manual_governor(Arc::clone(&settings), CommandLimits::default());
     let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
     let deliverer = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
     let service = CommandService::new(
@@ -272,9 +274,9 @@ fn mcp_command_service(
             runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
             monitor: monitor as Arc<dyn SystemMonitor>,
             parsers,
-            settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+            settings,
         },
-        limits,
+        governor,
     );
     (service, runner)
 }

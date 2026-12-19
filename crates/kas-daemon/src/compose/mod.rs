@@ -16,8 +16,8 @@ use commands::build_command_service;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProviderSetupService, ReviewService, SecretStore,
-    SettingsRepo, SettingsService, build_agent_graph,
+    ModelCatalogService, PanicService, ProviderSetupService, ResourceGovernor, ReviewService,
+    SecretStore, SettingsRepo, SettingsService, build_agent_graph,
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, SearchRoots};
@@ -58,6 +58,8 @@ pub struct Composed {
     pub mailbox: Arc<MailboxService>,
     /// Process-wide command queue, shared by `/ui` and `/mcp`.
     pub commands: Arc<CommandService>,
+    /// Device profile, budget and Auto/Manual limits, shared by later surfaces.
+    pub governor: Arc<ResourceGovernor>,
     /// Process-wide model-defaults service, shared by `/ui` and `/mcp`.
     pub settings: Arc<SettingsService>,
     /// Provider install status, chosen binary and API keys.
@@ -162,7 +164,14 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         roots.clone(),
     );
     let (agents, mailbox) = build_agent_graph(deps.clone());
-    let commands = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
+    let command_stack = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
+    let commands = command_stack.commands;
+    let governor = command_stack.governor;
+    tracing::info!(
+        profile = governor.budget().profile.as_str(),
+        heavy_cap = governor.budget().heavy_cap,
+        "resource governor ready"
+    );
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
         CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
@@ -220,6 +229,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         agents: Arc::clone(&agents),
         mailbox: Arc::clone(&mailbox),
         commands: Arc::clone(&commands),
+        governor,
         panic,
         review,
         checkpoints,

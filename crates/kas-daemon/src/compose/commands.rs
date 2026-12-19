@@ -1,36 +1,56 @@
-//! Wire [`CommandService`] for the daemon (runner, monitor, parsers, ticker).
+//! Wire [`CommandService`] for the daemon (runner, monitor, parsers, ticker, governor).
 
-use kas_app::ports::{CommandRunner, ProgressParsers, SettingsRepo, SystemMonitor};
+use kas_app::ports::{CommandRunner, HostProbe, ProgressParsers, SettingsRepo, SystemMonitor};
 use kas_app::{
-    CommandDeps, CommandService, Deps, MailboxNotifier, MailboxService, MessageDeliverer,
+    CommandDeps, CommandLimits, CommandService, Deps, MailboxNotifier, MailboxService,
+    MessageDeliverer, ResourceGovernor,
 };
-use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoMonitor};
+use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoHostProbe, SysinfoMonitor};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Builds the process-wide command queue and starts its 2 s admission ticker.
+/// Command queue plus the process-wide resource governor.
+pub(super) struct CommandStack {
+    /// Heavy-command queue.
+    pub(super) commands: Arc<CommandService>,
+    /// Device profile, budget and Auto/Manual limits.
+    pub(super) governor: Arc<ResourceGovernor>,
+}
+
+/// Builds the process-wide command queue, resource governor and 2 s admission ticker.
 ///
 /// Notify goes through [`MailboxNotifier`] so Paused agents hold kill/result notices.
-/// Limits are loaded from settings (defaults when unset).
+/// Stored resources and command limits are loaded before the governor is built.
 ///
 /// # Errors
-/// Returns when the system monitor cannot be initialised or settings load fails.
+/// Returns when the system monitor or host probe cannot be initialised or settings load fails.
 pub(super) async fn build_command_service(
     deps: &Deps,
     mailbox: &Arc<MailboxService>,
     settings: Arc<dyn SettingsRepo>,
-) -> anyhow::Result<Arc<CommandService>> {
+) -> anyhow::Result<CommandStack> {
     let sys = SysinfoMonitor::new().map_err(|err| anyhow::anyhow!("system monitor: {err}"))?;
+    let probe = SysinfoHostProbe::new().map_err(|err| anyhow::anyhow!("host probe: {err}"))?;
     let parsers: Arc<dyn ProgressParsers> = Arc::new(RunnerProgressParsers::new());
     let runner: Arc<dyn CommandRunner> = Arc::new(ProcessCommandRunner::new());
     let monitor: Arc<dyn SystemMonitor> = Arc::new(sys);
     let deliverer: Arc<dyn MessageDeliverer> =
         MailboxNotifier::new(Arc::clone(mailbox), Arc::clone(&deps.agents));
-    let limits = settings
+    let stored = settings
+        .load_resources()
+        .await
+        .map_err(|err| anyhow::anyhow!("load resources: {err}"))?;
+    let manual_limits = settings
         .load_command_limits()
         .await
         .map_err(|err| anyhow::anyhow!("load command limits: {err}"))?
-        .unwrap_or_default();
+        .unwrap_or_else(CommandLimits::default);
+    let governor = Arc::new(ResourceGovernor::new(
+        Arc::clone(&settings),
+        Arc::new(probe) as Arc<dyn HostProbe>,
+        stored,
+        manual_limits,
+    ));
     let service = CommandService::new(
         CommandDeps {
             parsers,
@@ -44,8 +64,11 @@ pub(super) async fn build_command_service(
             agents: Arc::clone(&deps.agents),
             settings,
         },
-        limits,
+        Arc::clone(&governor),
     );
     service.spawn_ticker(Duration::from_secs(2));
-    Ok(service)
+    Ok(CommandStack {
+        commands: service,
+        governor,
+    })
 }
