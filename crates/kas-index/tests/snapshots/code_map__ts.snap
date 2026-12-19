@@ -1,0 +1,12 @@
+---
+source: crates/kas-index/tests/code_map.rs
+expression: "render_map(&indexer, &files)"
+---
+0.2523 types.ts:13 type_alias ItemId — export type ItemId = string;
+0.1682 types.ts:2 interface Item — export interface Item
+0.1209 store.ts:4 class Store — export class Store
+0.1209 store.ts:8 method Store.open — static open(): Store
+0.0965 app.ts:5 function findItem — export function findItem(id: ItemId)
+0.0965 app.ts:10 function missingLabel — export const missingLabel = (id: ItemId)
+0.0841 types.ts:7 enum Status — export enum Status
+0.0605 store.ts:13 method Store.get — get(id: ItemId): Item | undefined

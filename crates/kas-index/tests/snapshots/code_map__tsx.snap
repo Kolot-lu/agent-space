@@ -1,0 +1,8 @@
+---
+source: crates/kas-index/tests/code_map.rs
+expression: "render_map(&indexer, &files)"
+---
+0.4805 Button.tsx:2 component Button — export function Button(props: { label: string })
+0.2597 Panel.tsx:4 component Panel — export const Panel = (props: { title: string })
+0.1299 badge.tsx:7 component Badge — export function Badge(props: { count: number })
+0.1299 badge.tsx:2 function badgeText — export function badgeText(count: number): string

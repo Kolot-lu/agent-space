@@ -1,0 +1,14 @@
+---
+source: crates/kas-index/tests/code_map.rs
+expression: "render_map(&indexer, &files)"
+---
+0.2899 src/catalog.rs:2 struct catalog::Item — pub struct Item
+0.1739 src/store.rs:15 method store::Store::get — pub fn get(&self, name: &str) -> Option<Item>
+0.1739 src/store.rs:10 method store::Store::open — pub fn open() -> Self
+0.1449 src/catalog.rs:8 function catalog::find_item — pub fn find_item(name: &str) -> Option<Item>
+0.0870 src/store.rs:4 struct store::Store — pub struct Store
+0.0326 src/status.rs:10 const status::DEFAULT_STATUS — pub const DEFAULT_STATUS: Status = Status::Ready;
+0.0326 src/status.rs:2 enum status::Status — pub enum Status
+0.0217 src/lib.rs:3 module catalog — pub mod catalog;
+0.0217 src/lib.rs:4 module status — pub mod status;
+0.0217 src/lib.rs:5 module store — pub mod store;

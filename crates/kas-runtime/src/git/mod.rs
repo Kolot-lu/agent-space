@@ -1,4 +1,4 @@
-//! Git worktree lifecycle and folder scanning for agent sandboxes.
+//! Git worktree lifecycle, folder scanning and code-map file reads.
 
 mod checkpoint;
 mod cmd;
@@ -6,8 +6,10 @@ mod folder_scan;
 mod helpers;
 mod merge;
 mod numstat;
+mod repo_files;
 mod review;
 mod workspace;
 
 pub use folder_scan::GitFolderScanner;
+pub use repo_files::GitRepoFiles;
 pub use workspace::GitWorkspace;

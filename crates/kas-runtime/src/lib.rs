@@ -22,7 +22,7 @@ pub use attachment_files::FsAttachmentFiles;
 pub use commands::{ProcessCommandRunner, SysinfoMonitor};
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
-pub use git::{GitFolderScanner, GitWorkspace};
+pub use git::{GitFolderScanner, GitRepoFiles, GitWorkspace};
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;

@@ -1,0 +1,9 @@
+---
+source: crates/kas-index/tests/code_map.rs
+expression: "render_map(&indexer, &files)"
+---
+0.3203 math.js:2 function add — export function add(left, right)
+0.2597 format.mjs:4 function formatSum — export function formatSum(left, right)
+0.1602 math.js:7 function mul — export const mul = (left, right)
+0.1299 view.jsx:2 component Chip — export function Chip(props)
+0.1299 view.jsx:7 function chipClass — export function chipClass()

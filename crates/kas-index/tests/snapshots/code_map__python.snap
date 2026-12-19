@@ -1,0 +1,10 @@
+---
+source: crates/kas-index/tests/code_map.rs
+expression: "render_map(&indexer, &files)"
+---
+0.2597 app.py:4 function find_item — def find_item(name)
+0.2597 util.py:3 function missing_label — def missing_label(name)
+0.1602 store.py:7 method Store.get — def get(self, name)
+0.1602 store.py:12 function open_store — def open_store()
+0.0801 store.py:1 class Store — class Store
+0.0801 store.py:4 method Store.__init__ — def __init__(self)
