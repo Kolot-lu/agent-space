@@ -91,9 +91,14 @@ pub(crate) fn agent_event(event: &domain::AgentEvent) -> AgentEvent {
 fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
     match kind {
         domain::AgentEventKind::Started => AgentEventKind::Started,
-        domain::AgentEventKind::UserMessage { text, .. } => {
-            AgentEventKind::UserMessage { text: text.clone() }
-        }
+        domain::AgentEventKind::UserMessage { text, attachments } => AgentEventKind::UserMessage {
+            text: text.clone(),
+            attachments: attachments
+                .iter()
+                .copied()
+                .map(super::ids::attachment_id_out)
+                .collect(),
+        },
         domain::AgentEventKind::AssistantText { text } => {
             AgentEventKind::AssistantText { text: text.clone() }
         }
@@ -210,7 +215,10 @@ mod tests {
         let wire = agent_event(&domain);
         assert_eq!(wire.seq, 3);
         match wire.kind {
-            AgentEventKind::UserMessage { text } => assert_eq!(text, "hello from me"),
+            AgentEventKind::UserMessage { text, attachments } => {
+                assert_eq!(text, "hello from me");
+                assert_eq!(attachments, [] as [kas_protocol::AttachmentId; 0]);
+            }
             other => panic!("expected UserMessage, got {other:?}"),
         }
     }

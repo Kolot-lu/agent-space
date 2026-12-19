@@ -1,8 +1,9 @@
 //! Application service handles shared by MCP tools.
 
 use kas_app::{
-    AgentService, CheckpointService, CommandService, Deps, LimitService, MailboxService,
-    ModelCatalogService, ProjectService, ReviewService, SettingsService, TaskService,
+    AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
+    MailboxService, ModelCatalogService, ProjectService, ReviewService, SettingsService,
+    TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -21,6 +22,7 @@ pub struct McpApp {
     model_catalog: Arc<ModelCatalogService>,
     projects: ProjectService,
     tasks: TaskService,
+    attachments: AttachmentService,
 }
 
 impl Clone for McpApp {
@@ -38,6 +40,7 @@ impl Clone for McpApp {
             model_catalog: Arc::clone(&self.model_catalog),
             projects: ProjectService::new(self.deps.clone()),
             tasks: TaskService::new(self.deps.clone()),
+            attachments: AttachmentService::new(self.deps.clone()),
         }
     }
 }
@@ -70,6 +73,7 @@ impl McpApp {
             local_offset,
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps.clone()),
+            attachments: AttachmentService::new(deps.clone()),
             agents,
             mailbox,
             commands,
@@ -143,6 +147,12 @@ impl McpApp {
     #[must_use]
     pub fn tasks(&self) -> &TaskService {
         &self.tasks
+    }
+
+    /// Chat attachment store and lookup.
+    #[must_use]
+    pub fn attachments(&self) -> &AttachmentService {
+        &self.attachments
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

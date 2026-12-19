@@ -4,9 +4,9 @@ use crate::auth::{McpCaller, TokenRegistry, ToolsetKind, extract_bearer};
 use crate::format::bad_args;
 use axum::http::request::Parts;
 use kas_domain::{
-    AgentId, AgentKind, AgentName, CommandClass, CommandId, IsolationMode, MessageKind,
-    ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId, ReasoningEffort, Recipient,
-    RoleName, TaskCommand, TaskId, TaskTitle, WaitMode,
+    AgentId, AgentKind, AgentName, AttachmentId, CommandClass, CommandId, IsolationMode,
+    MessageKind, ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId, ReasoningEffort,
+    Recipient, RoleName, TaskCommand, TaskId, TaskTitle, WaitMode,
 };
 use rmcp::{ErrorData as McpError, RoleServer, service::RequestContext};
 use std::str::FromStr;
@@ -87,6 +87,12 @@ pub(crate) fn parse_agent_id(raw: &str) -> Result<AgentId, McpError> {
 /// Parse command-run id UUID string.
 pub(crate) fn parse_command_id(raw: &str) -> Result<CommandId, McpError> {
     CommandId::from_str(raw.trim()).map_err(|_| bad_args(format!("invalid command id: {raw}")))
+}
+
+/// Parse attachment id UUID string.
+pub(crate) fn parse_attachment_id(raw: &str) -> Result<AttachmentId, McpError> {
+    AttachmentId::from_str(raw.trim())
+        .map_err(|_| bad_args(format!("invalid attachment id: {raw}")))
 }
 
 /// Parse optional command class (`test` / `e2e` / `build` / `server` / `other`).

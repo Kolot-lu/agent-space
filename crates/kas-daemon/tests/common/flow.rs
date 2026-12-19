@@ -130,6 +130,7 @@ pub(crate) async fn plan_spawn_and_capture_tokens(
         Command::SendInput {
             agent: backend.id.clone(),
             text: "echo-mcp-token".into(),
+            attachments: Vec::new(),
         },
         Some(&backend.id),
         backlog,
@@ -142,6 +143,7 @@ pub(crate) async fn plan_spawn_and_capture_tokens(
         Command::SendInput {
             agent: frontend.id.clone(),
             text: "echo-mcp-token".into(),
+            attachments: Vec::new(),
         },
         Some(&frontend.id),
         backlog,

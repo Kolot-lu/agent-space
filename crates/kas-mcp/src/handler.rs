@@ -12,6 +12,7 @@ use rmcp::{
 use std::sync::Arc;
 
 mod agents_read;
+mod attachments;
 mod commands;
 mod commands_access;
 mod common;
@@ -50,6 +51,7 @@ impl McpHandler {
     #[must_use]
     pub(crate) fn worker(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
         let tools = Self::common_router()
+            + Self::attachments_router()
             + Self::worker_router()
             + Self::commands_router()
             + stubs::worker_stubs();
@@ -74,6 +76,7 @@ impl McpHandler {
 
     fn coordinator_tool_router() -> ToolRouter<Self> {
         Self::common_router()
+            + Self::attachments_router()
             + Self::coord_agents_router()
             + Self::coord_tasks_router()
             + Self::coord_checkpoints_router()

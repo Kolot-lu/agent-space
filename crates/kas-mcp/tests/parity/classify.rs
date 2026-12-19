@@ -99,6 +99,12 @@ pub(crate) fn classify(command: &Command) -> Parity {
             Parity::UiOnly("device-wide data; restore replaces every project")
         }
         Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
+        Command::AddAttachment { .. }
+        | Command::AddAttachmentFromPath { .. }
+        | Command::GetAttachmentContent { .. } => {
+            Parity::UiOnly("uploads and previews come from the user")
+        }
+        Command::GetAttachments { .. } => Parity::Tool("get_attachment"),
     }
 }
 
@@ -175,5 +181,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::RestoreBackup { .. } => "RestoreBackup",
         Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
         Command::ListLimits => "ListLimits",
+        Command::AddAttachment { .. } => "AddAttachment",
+        Command::AddAttachmentFromPath { .. } => "AddAttachmentFromPath",
+        Command::GetAttachments { .. } => "GetAttachments",
+        Command::GetAttachmentContent { .. } => "GetAttachmentContent",
     }
 }

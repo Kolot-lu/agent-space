@@ -13,7 +13,14 @@ pub(crate) fn format_agent_event(event: &AgentEvent) -> String {
 pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
     match kind {
         AgentEventKind::Started => "started".into(),
-        AgentEventKind::UserMessage { text, .. } => format!("user {}", truncate(text, 80)),
+        AgentEventKind::UserMessage { text, attachments } => {
+            let line = format!("user {}", truncate(text, 80));
+            if attachments.is_empty() {
+                line
+            } else {
+                format!("{line} (+{} attachments)", attachments.len())
+            }
+        }
         AgentEventKind::AssistantText { text } => format!("assistant {}", truncate(text, 80)),
         AgentEventKind::Thought { text } => format!("thought {}", truncate(text, 80)),
         AgentEventKind::ToolCall {

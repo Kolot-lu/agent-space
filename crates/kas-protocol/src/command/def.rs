@@ -5,7 +5,9 @@ use crate::dto::{
     AgentKind, CommandLimits, IsolationMode, ModelChoice, ModelDefaults, PermissionMode,
     ProjectIconInput,
 };
-use crate::ids::{AgentId, CommandId, PermissionRequestId, ProjectId, RepoId, TaskId};
+use crate::ids::{
+    AgentId, AttachmentId, CommandId, PermissionRequestId, ProjectId, RepoId, TaskId,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -135,6 +137,11 @@ pub enum Command {
         agent: AgentId,
         /// Input text.
         text: String,
+        /// Attachment ids to send with the message. Omitted JSON is treated as empty.
+        #[serde(default)]
+        #[ts(as = "Option<Vec<AttachmentId>>")]
+        #[ts(optional)]
+        attachments: Vec<AttachmentId>,
     },
     /// Pauses an agent. Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
     PauseAgent {
@@ -486,6 +493,40 @@ pub enum Command {
     /// Lists active provider limits. UI-only (device-wide).
     /// Returns [`CommandOutput::Limits`](crate::CommandOutput::Limits).
     ListLimits,
+    /// Stores a pasted attachment from base64 bytes.
+    /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
+    AddAttachment {
+        /// Project that owns the attachment.
+        project: ProjectId,
+        /// File name (no path separators).
+        name: String,
+        /// Optional media type; guessed from the name when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        mime: Option<String>,
+        /// Attachment bytes. Redacted in `Debug`.
+        data_base64: SensitiveString,
+    },
+    /// Copies a local file into the project attachment store.
+    /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
+    AddAttachmentFromPath {
+        /// Project that owns the attachment.
+        project: ProjectId,
+        /// Absolute path of a local file (the daemon is local in v1).
+        path: String,
+    },
+    /// Loads attachment metadata for message chips. Unknown ids are skipped.
+    /// Returns [`CommandOutput::Attachments`](crate::CommandOutput::Attachments).
+    GetAttachments {
+        /// Attachment ids to load, in request order.
+        ids: Vec<AttachmentId>,
+    },
+    /// Loads image bytes for thumbnails and the lightbox.
+    /// Returns [`CommandOutput::AttachmentContent`](crate::CommandOutput::AttachmentContent).
+    GetAttachmentContent {
+        /// Attachment whose image bytes to load.
+        id: AttachmentId,
+    },
     /// Resumes a `waiting_limit` agent immediately (probe). Returns
     /// [`CommandOutput::Agent`](crate::CommandOutput::Agent).
     ResumeAgentNow {

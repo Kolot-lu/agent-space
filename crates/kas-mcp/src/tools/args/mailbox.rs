@@ -14,6 +14,24 @@ pub(crate) struct SendMessageArgs {
     pub subject: String,
     /// Body text.
     pub body: String,
+    /// Attachment ids in this project to forward with the message.
+    #[serde(default)]
+    pub attachments: Vec<String>,
+}
+
+/// `list_attachments` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ListAttachmentsArgs {
+    /// Maximum number of attachments (default 20, max 100).
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+/// `get_attachment` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct GetAttachmentArgs {
+    /// Attachment id in the caller's project.
+    pub id: String,
 }
 
 /// `read_inbox` arguments.

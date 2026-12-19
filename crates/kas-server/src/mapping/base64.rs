@@ -1,40 +1,23 @@
-//! Minimal base64 encoder (no extra crate; protocol payloads only).
+//! Standard base64 encode/decode for protocol payloads.
 
-const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use kas_app::AppError;
 
 /// Encodes bytes as standard base64 (with `=` padding).
 #[must_use]
 pub(crate) fn encode(input: &[u8]) -> String {
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    let mut index = 0;
-    while index + 3 <= input.len() {
-        let n = (u32::from(input[index]) << 16)
-            | (u32::from(input[index + 1]) << 8)
-            | u32::from(input[index + 2]);
-        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
-        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
-        out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
-        out.push(TABLE[(n & 0x3F) as usize] as char);
-        index += 3;
-    }
-    match input.len() - index {
-        1 => {
-            let n = u32::from(input[index]) << 16;
-            out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
-            out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
-            out.push('=');
-            out.push('=');
-        }
-        2 => {
-            let n = (u32::from(input[index]) << 16) | (u32::from(input[index + 1]) << 8);
-            out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
-            out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
-            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
-            out.push('=');
-        }
-        _ => {}
-    }
-    out
+    STANDARD.encode(input)
+}
+
+/// Decodes standard base64.
+///
+/// # Errors
+/// [`AppError::Validation`] when `input` is not valid base64.
+pub(crate) fn decode(input: &str) -> Result<Vec<u8>, AppError> {
+    STANDARD
+        .decode(input)
+        .map_err(|_| AppError::Validation("Attachment data is not valid base64".into()))
 }
 
 #[cfg(test)]
@@ -50,5 +33,11 @@ mod tests {
         assert_eq!(encode(b"foob"), "Zm9vYg==");
         assert_eq!(encode(b"fooba"), "Zm9vYmE=");
         assert_eq!(encode(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn decode_rejects_invalid_text() {
+        assert!(decode("!!!").is_err());
+        assert_eq!(decode("Zm9v").expect("valid"), b"foo");
     }
 }

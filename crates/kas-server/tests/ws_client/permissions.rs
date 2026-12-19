@@ -11,6 +11,7 @@ async fn list_pending_permissions_then_gone_after_answer() {
         Command::SendInput {
             agent: agent.id.clone(),
             text: "need tool".into(),
+            attachments: Vec::new(),
         },
     )
     .await;

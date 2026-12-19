@@ -82,6 +82,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::SendInput {
             agent: agent.clone(),
             text: "hi".into(),
+            attachments: Vec::new(),
         },
         Command::PauseAgent {
             agent: agent.clone(),
@@ -169,7 +170,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             model: Some(model),
         },
         Command::ResolveModel {
-            project,
+            project: project.clone(),
             role: "core".into(),
             kind: WireAgentKind::Worker,
         },
@@ -256,6 +257,22 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::ListLimits,
         Command::ResumeAgentNow {
             agent: agent.clone(),
+        },
+        Command::AddAttachment {
+            project: project.clone(),
+            name: "shot.png".into(),
+            mime: Some("image/png".into()),
+            data_base64: kas_protocol::SensitiveString::new("AAAA"),
+        },
+        Command::AddAttachmentFromPath {
+            project: project.clone(),
+            path: "shot.png".into(),
+        },
+        Command::GetAttachments {
+            ids: vec![kas_protocol::AttachmentId::new("a1")],
+        },
+        Command::GetAttachmentContent {
+            id: kas_protocol::AttachmentId::new("a1"),
         },
     ]
 }

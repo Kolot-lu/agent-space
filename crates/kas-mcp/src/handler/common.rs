@@ -6,7 +6,7 @@ use crate::format::{
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_message_kind, parse_recipient};
+use crate::resolve::{caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient};
 use crate::tools::args::{ReadInboxArgs, SendMessageArgs};
 use kas_domain::Sender;
 
@@ -35,7 +35,9 @@ impl McpHandler {
     }
 
     /// Sends a mailbox message from the calling agent.
-    #[tool(description = "Send a mailbox message (to, kind, subject, body)")]
+    #[tool(
+        description = "Send a mailbox message (to, kind, subject, body). Optional attachments is a list of attachment ids in this project."
+    )]
     async fn send_message(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -44,10 +46,14 @@ impl McpHandler {
         let caller = caller_from_ctx(&ctx, &self.tokens)?;
         let to = parse_recipient(&args.to)?;
         let kind = parse_message_kind(&args.kind)?;
+        let mut attachments = Vec::with_capacity(args.attachments.len());
+        for raw in &args.attachments {
+            attachments.push(parse_attachment_id(raw)?);
+        }
         Ok(map_app_result(
             self.app
                 .mailbox()
-                .send(
+                .send_with_attachments(
                     caller.project_id,
                     Sender::Agent {
                         id: caller.agent_id,
@@ -57,6 +63,7 @@ impl McpHandler {
                     args.subject,
                     args.body,
                     None,
+                    attachments,
                 )
                 .await,
             |stored| text_ok(format!("sent {} message(s)", stored.len())),

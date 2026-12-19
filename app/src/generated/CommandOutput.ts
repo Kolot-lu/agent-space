@@ -3,6 +3,7 @@ import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { ApproveOutcome } from "./ApproveOutcome";
+import type { AttachmentDto } from "./AttachmentDto";
 import type { BackupInfo } from "./BackupInfo";
 import type { BackupList } from "./BackupList";
 import type { Checkpoint } from "./Checkpoint";
@@ -215,4 +216,20 @@ keep: number, } | { "type": "limits",
 /**
  * Active limits.
  */
-limits: Array<LimitState>, };
+limits: Array<LimitState>, } | { "type": "attachment", 
+/**
+ * Attachment metadata.
+ */
+attachment: AttachmentDto, } | { "type": "attachments", 
+/**
+ * Attachments found for the requested ids, in request order.
+ */
+attachments: Array<AttachmentDto>, } | { "type": "attachment_content", 
+/**
+ * MIME type of the stored attachment.
+ */
+mime: string, 
+/**
+ * Base64-encoded file bytes.
+ */
+data_base64: string, };

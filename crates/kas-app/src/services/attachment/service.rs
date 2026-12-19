@@ -3,7 +3,7 @@
 use super::mime::guess_mime;
 use crate::ports::StoredFile;
 use crate::{AppError, AppResult, Deps};
-use kas_domain::{Attachment, AttachmentId, ProjectId};
+use kas_domain::{Attachment, AttachmentId, AttachmentKind, ProjectId};
 use std::path::{Path, PathBuf};
 
 /// Maximum accepted attachment size (20 MiB).
@@ -74,6 +74,38 @@ impl AttachmentService {
             .get(id)
             .await?
             .ok_or_else(|| not_found_attachment(id))
+    }
+
+    /// Loads an attachment that belongs to `project`.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when missing or owned by another project.
+    pub async fn get_in_project(
+        &self,
+        project: ProjectId,
+        id: AttachmentId,
+    ) -> AppResult<Attachment> {
+        load_in_project(&self.deps, project, id).await
+    }
+
+    /// Loads image bytes for a preview.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when missing; [`AppError::Validation`] when the
+    /// attachment is not an image; storage failures when the file cannot be read.
+    pub async fn image_content(&self, id: AttachmentId) -> AppResult<(Attachment, Vec<u8>)> {
+        let attachment = self.get(id).await?;
+        if attachment.kind() != AttachmentKind::Image {
+            return Err(AppError::Validation(
+                "Preview is only available for images".into(),
+            ));
+        }
+        let bytes = self
+            .deps
+            .attachment_files
+            .read(attachment.project(), attachment.sha256(), attachment.name())
+            .await?;
+        Ok((attachment, bytes))
     }
 
     /// Newest `limit` attachments of `project`, newest first.

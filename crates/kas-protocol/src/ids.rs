@@ -66,6 +66,10 @@ wire_id!(
     /// Opaque command-run id string on the wire.
     CommandId
 );
+wire_id!(
+    /// Opaque attachment id string on the wire.
+    AttachmentId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

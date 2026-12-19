@@ -17,26 +17,26 @@ mod serde_opt;
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::{
     AccountLabel, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus, AgentWorkspace,
-    Answerer, ApproveOutcome, AuthMethod, BackupInfo, BackupList, BackupReason, BinarySource,
-    BranchReview, Checkpoint, CheckpointList, CheckpointTarget, CommandClass, CommandLimits,
-    CommandOrigin, CommandProgress, CommandRun, CommandStatus, DetectedRepo, DoctorReport,
-    FileChange, FolderScan, IconColor, InstallProgress, InstallStep, IsolationMode, Killer,
-    LimitState, MemoryPolicy, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption,
-    ModelSettings, PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest,
-    PermissionStatus, PlanEntry, PlanEntryStatus, Project, ProjectIcon, ProjectIconInput,
-    ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo,
-    ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient, RestoreOutcome, ResumeStatus,
-    ReviewTarget, RoleModel, RollbackOutcome, Sender, SetupProblem, SignInProgress, StopReason,
-    SystemLoad, SystemLoadSnapshot, Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
-    TokenUsage, ToolCallStatus, ToolCheck, ToolKind, WaitMode,
+    Answerer, ApproveOutcome, AttachmentDto, AttachmentKind, AuthMethod, BackupInfo, BackupList,
+    BackupReason, BinarySource, BranchReview, Checkpoint, CheckpointList, CheckpointTarget,
+    CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus,
+    DetectedRepo, DoctorReport, FileChange, FolderScan, IconColor, InstallProgress, InstallStep,
+    IsolationMode, Killer, LimitState, MemoryPolicy, Message, MessageKind, ModelChoice,
+    ModelDefaults, ModelOption, ModelSettings, PermissionMode, PermissionOption,
+    PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry, PlanEntryStatus, Project,
+    ProjectIcon, ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary,
+    ProviderCheck, ProviderInfo, ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient,
+    RestoreOutcome, ResumeStatus, ReviewTarget, RoleModel, RollbackOutcome, Sender, SetupProblem,
+    SignInProgress, StopReason, SystemLoad, SystemLoadSnapshot, Task, TaskCheckpoints, TaskReview,
+    TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, RequestId,
-    TaskId, UnixMillis,
+    AgentId, AttachmentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId,
+    RequestId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 

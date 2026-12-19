@@ -1,7 +1,7 @@
 //! Agent timeline / event DTOs on the wire.
 
 use crate::dto::agent::TokenUsage;
-use crate::ids::{AgentId, PermissionRequestId, UnixMillis};
+use crate::ids::{AgentId, AttachmentId, PermissionRequestId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -91,6 +91,11 @@ pub enum AgentEventKind {
     UserMessage {
         /// Message text as typed.
         text: String,
+        /// Attachment ids sent with the message. Omitted JSON is treated as empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<AttachmentId>>")]
+        #[ts(optional)]
+        attachments: Vec<AttachmentId>,
     },
     /// Assistant-visible text chunk.
     AssistantText {

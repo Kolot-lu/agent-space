@@ -17,6 +17,7 @@ kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
 axum = { workspace = true, features = ["ws"] }
+base64 = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

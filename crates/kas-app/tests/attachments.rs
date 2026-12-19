@@ -75,6 +75,38 @@ async fn add_path_ok_missing_directory_and_too_big() {
 }
 
 #[tokio::test]
+async fn image_content_returns_bytes_and_rejects_non_images() {
+    let (_hx, _git, project, service) = ready_files().await;
+    let image = service
+        .add_bytes(
+            project.id(),
+            "shot.png".into(),
+            Some("image/png".into()),
+            b"png-bytes".to_vec(),
+        )
+        .await
+        .unwrap();
+    let (loaded, bytes) = service.image_content(image.id()).await.unwrap();
+    assert_eq!(loaded.id(), image.id());
+    assert_eq!(bytes, b"png-bytes");
+
+    let text = service
+        .add_bytes(
+            project.id(),
+            "notes.txt".into(),
+            Some("text/plain".into()),
+            b"hello".to_vec(),
+        )
+        .await
+        .unwrap();
+    let err = service.image_content(text.id()).await.unwrap_err();
+    assert!(matches!(
+        err,
+        AppError::Validation(ref message) if message == "Preview is only available for images"
+    ));
+}
+
+#[tokio::test]
 async fn dedupe_returns_the_first_record() {
     let (_hx, _git, project, service) = ready_files().await;
     let first = service

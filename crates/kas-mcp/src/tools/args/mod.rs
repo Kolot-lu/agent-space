@@ -7,7 +7,9 @@ mod models;
 mod project;
 mod tasks;
 
-pub(crate) use mailbox::{ListMessagesArgs, ReadInboxArgs, SendMessageArgs};
+pub(crate) use mailbox::{
+    GetAttachmentArgs, ListAttachmentsArgs, ListMessagesArgs, ReadInboxArgs, SendMessageArgs,
+};
 
 pub(crate) use agents::{
     AgentRefArgs, GetAgentOutputArgs, SendInputArgs, SetPermissionModeArgs, SpawnAgentArgs,

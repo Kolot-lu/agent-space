@@ -246,6 +246,7 @@ pub(crate) async fn send_input_done(
         Command::SendInput {
             agent: agent.id.clone(),
             text: text.into(),
+            attachments: Vec::new(),
         },
         backlog,
     )

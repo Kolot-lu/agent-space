@@ -48,7 +48,11 @@ impl Handler {
             }
             Command::ListAgents { project } => self.list_agents(project).await,
             Command::SpawnAgent { project, agent } => self.spawn_agent(project, agent).await,
-            Command::SendInput { agent, text } => self.send_input(agent, text).await,
+            Command::SendInput {
+                agent,
+                text,
+                attachments,
+            } => self.send_input(agent, text, attachments).await,
             Command::PauseAgent { agent } => self.pause_agent(agent).await,
             Command::ResumeAgent { agent } => self.resume_agent(agent).await,
             Command::StopAgent { agent } => self.stop_agent(agent).await,
@@ -142,6 +146,17 @@ impl Handler {
             Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
             Command::ListLimits => self.list_limits().await,
             Command::ResumeAgentNow { agent } => self.resume_agent_now(agent).await,
+            Command::AddAttachment {
+                project,
+                name,
+                mime,
+                data_base64,
+            } => self.add_attachment(project, name, mime, data_base64).await,
+            Command::AddAttachmentFromPath { project, path } => {
+                self.add_attachment_from_path(project, path).await
+            }
+            Command::GetAttachments { ids } => self.get_attachments(ids).await,
+            Command::GetAttachmentContent { id } => self.get_attachment_content(id).await,
         }
     }
 }

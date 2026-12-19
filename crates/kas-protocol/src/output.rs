@@ -1,9 +1,9 @@
 //! Successful command payloads on the wire.
 
 use crate::dto::{
-    self, Agent, AgentEvent, CommandRun, DoctorReport, FolderScan, Message, ModelChoice,
-    ModelOption, ModelSettings, PermissionRequest, Project, ProviderInfo, ProviderSetupStatus,
-    SystemLoadSnapshot, Task,
+    self, Agent, AgentEvent, AttachmentDto, CommandRun, DoctorReport, FolderScan, Message,
+    ModelChoice, ModelOption, ModelSettings, PermissionRequest, Project, ProviderInfo,
+    ProviderSetupStatus, SystemLoadSnapshot, Task,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -213,5 +213,22 @@ pub enum CommandOutput {
     Limits {
         /// Active limits.
         limits: Vec<dto::LimitState>,
+    },
+    /// One stored chat attachment.
+    Attachment {
+        /// Attachment metadata.
+        attachment: AttachmentDto,
+    },
+    /// Attachment metadata for message chips.
+    Attachments {
+        /// Attachments found for the requested ids, in request order.
+        attachments: Vec<AttachmentDto>,
+    },
+    /// Image bytes for a chat attachment preview.
+    AttachmentContent {
+        /// MIME type of the stored attachment.
+        mime: String,
+        /// Base64-encoded file bytes.
+        data_base64: String,
     },
 }

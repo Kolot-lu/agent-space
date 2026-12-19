@@ -46,7 +46,7 @@ fn assert_user_message_once(frames: &VecDeque<ServerMessage>, agent: &AgentId, t
             } if event.agent_id == *agent => {
                 matches!(
                     &event.kind,
-                    AgentEventKind::UserMessage { text: body } if body == text
+                    AgentEventKind::UserMessage { text: body, .. } if body == text
                 )
             }
             _ => false,
@@ -155,6 +155,7 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         Command::SendInput {
             agent: worker.id.clone(),
             text: "echo-mcp-token".into(),
+            attachments: Vec::new(),
         },
         Some(&worker.id),
         &mut backlog,

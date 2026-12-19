@@ -53,6 +53,16 @@ pub(crate) fn parse_task_id(id: &wire::TaskId) -> Result<domain::TaskId, ApiErro
     parse_uuid_id(id.as_str(), "task")
 }
 
+/// Parses a wire attachment id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_attachment_id(
+    id: &wire::AttachmentId,
+) -> Result<domain::AttachmentId, ApiError> {
+    parse_uuid_id(id.as_str(), "attachment")
+}
+
 /// Domain agent id → wire.
 #[must_use]
 pub(crate) fn agent_id_out(id: domain::AgentId) -> wire::AgentId {
@@ -63,6 +73,12 @@ pub(crate) fn agent_id_out(id: domain::AgentId) -> wire::AgentId {
 #[must_use]
 pub(crate) fn project_id_out(id: domain::ProjectId) -> wire::ProjectId {
     wire::ProjectId::new(id.to_string())
+}
+
+/// Domain attachment id → wire.
+#[must_use]
+pub(crate) fn attachment_id_out(id: domain::AttachmentId) -> wire::AttachmentId {
+    wire::AttachmentId::new(id.to_string())
 }
 
 fn parse_uuid_id<T: std::str::FromStr>(raw: &str, label: &str) -> Result<T, ApiError> {

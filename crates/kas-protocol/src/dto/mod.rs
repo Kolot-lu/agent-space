@@ -1,6 +1,7 @@
 //! Re-exports of wire DTOs mirrored from the domain shape.
 
 mod agent;
+mod attachment;
 mod backup;
 mod command;
 mod doctor;
@@ -16,6 +17,7 @@ mod timeline;
 pub use agent::{
     Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
 };
+pub use attachment::{AttachmentDto, AttachmentKind};
 pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,

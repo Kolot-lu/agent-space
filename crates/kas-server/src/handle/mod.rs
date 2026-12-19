@@ -1,6 +1,7 @@
 //! Dispatch authenticated UI commands onto application services.
 
 mod agents;
+mod attachments;
 mod backup;
 mod checkpoint;
 mod commands;
@@ -19,9 +20,10 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, CheckpointService, CommandService, CoordinatorService,
-    DataService, Deps, LimitService, MailboxService, ModelCatalogService, PanicService,
-    ProjectService, ProviderSetupService, ReviewService, SettingsService, TaskService,
+    AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
+    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
+    PanicService, ProjectService, ProviderSetupService, ReviewService, SettingsService,
+    TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -36,6 +38,7 @@ pub(crate) struct Handler {
     deps: Deps,
     projects: ProjectService,
     tasks: TaskService,
+    attachments: AttachmentService,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
@@ -66,6 +69,7 @@ impl Handler {
         Self {
             projects: ProjectService::new(deps.clone()),
             tasks: TaskService::new(deps.clone()),
+            attachments: AttachmentService::new(deps.clone()),
             deps,
             agents,
             mailbox,

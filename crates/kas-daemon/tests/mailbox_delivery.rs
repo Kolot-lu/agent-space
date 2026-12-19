@@ -122,6 +122,7 @@ async fn put_agent_mid_turn(
         Command::SendInput {
             agent: agent.id.clone(),
             text: text.into(),
+            attachments: Vec::new(),
         },
     )
     .await;

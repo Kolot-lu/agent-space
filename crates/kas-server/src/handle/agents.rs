@@ -62,12 +62,21 @@ impl Handler {
         }
     }
 
-    pub(super) async fn send_input(&self, agent: kas_protocol::AgentId, text: String) -> Outcome {
+    pub(super) async fn send_input(
+        &self,
+        agent: kas_protocol::AgentId,
+        text: String,
+        attachments: Vec<kas_protocol::AttachmentId>,
+    ) -> Outcome {
         self.with_agent_id(agent, |id| async move {
-            if let Err(err) = self.agents.record_user_message(id, &text).await {
-                return failure(err);
+            let mut parsed = Vec::with_capacity(attachments.len());
+            for attachment in &attachments {
+                match mapping::parse_attachment_id(attachment) {
+                    Ok(id) => parsed.push(id),
+                    Err(error) => return Outcome::Failure { error },
+                }
             }
-            match self.agents.send_input(id, text).await {
+            match self.agents.send_user_input(id, text, parsed).await {
                 Ok(()) => done(),
                 Err(err) => failure(err),
             }

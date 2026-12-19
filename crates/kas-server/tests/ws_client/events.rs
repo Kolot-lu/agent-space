@@ -13,6 +13,7 @@ async fn send_input_records_one_user_message_event() {
         Command::SendInput {
             agent: agent.id.clone(),
             text: "typed in agent chat".into(),
+            attachments: Vec::new(),
         },
     )
     .await;
@@ -42,7 +43,7 @@ async fn send_input_records_one_user_message_event() {
     let user_texts: Vec<_> = events
         .iter()
         .filter_map(|event| match &event.kind {
-            kas_protocol::AgentEventKind::UserMessage { text } => Some(text.as_str()),
+            kas_protocol::AgentEventKind::UserMessage { text, .. } => Some(text.as_str()),
             _ => None,
         })
         .collect();

@@ -4,6 +4,8 @@
 
 mod common;
 
+#[path = "mcp_http/attachments.rs"]
+mod attachments;
 #[path = "mcp_http/auth.rs"]
 mod auth;
 #[path = "mcp_http/project.rs"]
