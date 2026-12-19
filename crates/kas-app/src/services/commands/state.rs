@@ -3,7 +3,7 @@
 use super::guard::GuardState;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
-use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, DomainError};
+use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Instant;
@@ -27,6 +27,9 @@ pub(super) struct State {
     pub(super) runs: HashMap<CommandId, CommandRun>,
     pub(super) outputs: HashMap<CommandId, VecDeque<String>>,
     pub(super) processes: HashMap<CommandId, LiveProcess>,
+    /// Kill intent recorded before `kill_tree` so the first finisher applies
+    /// [`CommandStep::Kill`] instead of racing an exit.
+    pub(super) kill_requests: HashMap<CommandId, (Killer, String)>,
     /// Env captured at `run` time (consumed when the process starts).
     pub(super) envs: HashMap<CommandId, Vec<(String, String)>>,
     /// Finished ids in completion order (capped).
@@ -50,6 +53,7 @@ impl State {
             runs: HashMap::new(),
             outputs: HashMap::new(),
             processes: HashMap::new(),
+            kill_requests: HashMap::new(),
             envs: HashMap::new(),
             finished: VecDeque::new(),
             result_notified: HashSet::new(),
@@ -140,6 +144,7 @@ impl State {
         self.runs.remove(&id);
         self.outputs.remove(&id);
         self.processes.remove(&id);
+        self.kill_requests.remove(&id);
         self.envs.remove(&id);
         self.starting.remove(&id);
         self.result_notified.remove(&id);
@@ -152,6 +157,21 @@ impl State {
             entity: "command",
             id: id.to_string(),
         })
+    }
+
+    /// Records kill intent so whichever path finishes the run applies [`CommandStep::Kill`].
+    pub(super) fn request_kill(&mut self, id: CommandId, by: Killer, reason: String) {
+        self.kill_requests.insert(id, (by, reason));
+    }
+
+    /// Drops a previously recorded kill intent (for example when `kill_tree` fails).
+    pub(super) fn clear_kill_request(&mut self, id: CommandId) {
+        self.kill_requests.remove(&id);
+    }
+
+    /// Takes the kill intent for `id`, if `kill()` recorded one.
+    pub(super) fn take_kill_request(&mut self, id: CommandId) -> Option<(Killer, String)> {
+        self.kill_requests.remove(&id)
     }
 }
 

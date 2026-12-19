@@ -56,11 +56,14 @@ impl CommandService {
 
     /// Kills a running command tree. Finished runs are returned unchanged.
     ///
+    /// Kill intent is recorded before [`crate::ports::RunningProcess::kill_tree`] so the
+    /// run task cannot finish the same id as a plain exit.
+    ///
     /// # Errors
     /// [`AppError::NotFound`] or kill failures from the process port.
     pub async fn kill(&self, id: CommandId, by: Killer, reason: String) -> AppResult<CommandRun> {
         let process = {
-            let state = self.lock_state();
+            let mut state = self.lock_state();
             let run = state.get_run(id)?;
             if run.status().is_finished() {
                 return Ok(run.clone());
@@ -70,32 +73,49 @@ impl CommandService {
                     "only a running command can be killed; cancel it while queued".to_owned(),
                 ));
             }
+            state.request_kill(id, by.clone(), reason.clone());
             state.processes.get(&id).cloned()
         };
-        if let Some(process) = process {
-            process.kill_tree().await?;
+        if let Some(process) = process
+            && let Err(err) = process.kill_tree().await
+        {
+            self.lock_state().clear_kill_request(id);
+            return Err(err);
         }
+        self.finish_killed(id, by, reason).await
+    }
+
+    /// Applies [`CommandStep::Kill`] unless the run task already finished the id.
+    async fn finish_killed(
+        &self,
+        id: CommandId,
+        by: Killer,
+        reason: String,
+    ) -> AppResult<CommandRun> {
         let now = self.deps.clock.now();
-        let run = {
+        let (run, kill) = {
             let mut state = self.lock_state();
             state.processes.remove(&id);
+            let kill = state
+                .take_kill_request(id)
+                .unwrap_or_else(|| (by.clone(), reason.clone()));
             let snapshot = state.finish(
                 id,
                 CommandStep::Kill {
-                    by: by.clone(),
-                    reason: reason.clone(),
+                    by: kill.0.clone(),
+                    reason: kill.1.clone(),
                 },
                 now,
             )?;
             match snapshot {
-                Some(snapshot) => snapshot,
+                Some(snapshot) => (snapshot, kill),
                 None => return state.get_run(id).cloned(),
             }
         };
         self.deps
             .bus
             .publish(AppEvent::CommandSaved { run: run.clone() });
-        self.on_run_finished(run.clone(), Some((by, reason))).await;
+        self.on_run_finished(run.clone(), Some(kill)).await;
         Ok(run)
     }
 

@@ -4,6 +4,7 @@
 
 mod guard;
 mod kill;
+mod kill_race;
 mod misc;
 mod notify;
 mod queue;

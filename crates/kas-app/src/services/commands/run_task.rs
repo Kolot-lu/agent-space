@@ -76,21 +76,29 @@ async fn read_output_loop(
 
 async fn finish_run(service: &CommandService, id: CommandId, exit: AppResult<i32>) {
     let now = service.deps.clock.now();
-    let step = match exit {
+    let exit_step = match exit {
         Ok(code) => CommandStep::Exit { code },
         Err(err) => CommandStep::Fail {
             message: plain_fail_message(&err),
         },
     };
-    let just_finished = {
+    let (just_finished, kill) = {
         let mut state = service.lock_state();
         state.processes.remove(&id);
         state.last_progress_at.remove(&id);
+        let kill = state.take_kill_request(id);
+        let step = match &kill {
+            Some((by, reason)) => CommandStep::Kill {
+                by: by.clone(),
+                reason: reason.clone(),
+            },
+            None => exit_step,
+        };
         match state.finish(id, step, now) {
-            Ok(snapshot) => snapshot,
+            Ok(snapshot) => (snapshot, kill),
             Err(err) => {
                 tracing::warn!(%id, %err, "command finish transition failed");
-                None
+                (None, None)
             }
         }
     };
@@ -99,7 +107,7 @@ async fn finish_run(service: &CommandService, id: CommandId, exit: AppResult<i32
             .deps
             .bus
             .publish(AppEvent::CommandSaved { run: run.clone() });
-        service.on_run_finished(run, None).await;
+        service.on_run_finished(run, kill).await;
     }
 }
 
