@@ -35,6 +35,10 @@ async fn add_bytes_ok_empty_and_too_big() {
     assert_eq!(stored.name(), "shot.png");
     assert_eq!(stored.mime(), "image/png");
     assert_eq!(stored.size(), 9);
+    assert_eq!(
+        stored.sha256(),
+        "ea80334363eed145dfeee51ebae7dc3f1cd7d0c7879f8bfd2070c061d3c33f56"
+    );
 
     let empty = service
         .add_bytes(project.id(), "empty.txt".into(), None, Vec::new())

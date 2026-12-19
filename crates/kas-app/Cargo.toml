@@ -18,9 +18,10 @@ tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
 sha2 = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
 
 [features]
-testing = ["dep:sha2"]
+testing = ["dep:sha2", "dep:hex"]
 
 [dev-dependencies]
 kas-domain = { path = "../kas-domain", version = "0.0.0" }

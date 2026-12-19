@@ -34,7 +34,7 @@ impl AttachmentFiles for FakeAttachmentFiles {
         bytes: &[u8],
     ) -> AppResult<StoredFile> {
         validate_store_name(name)?;
-        let sha256 = format!("{:x}", Sha256::digest(bytes));
+        let sha256 = hex::encode(Sha256::digest(bytes));
         let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         lock(&self.files).insert((project, sha256.clone(), name.to_owned()), bytes.to_vec());
         Ok(StoredFile { sha256, size })

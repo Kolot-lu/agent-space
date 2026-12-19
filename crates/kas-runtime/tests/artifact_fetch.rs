@@ -54,7 +54,12 @@ async fn spawn_fixture() -> SocketAddr {
 }
 
 fn good_digest() -> String {
-    hex::encode(Sha256::digest(b"hello-provider"))
+    let digest = hex::encode(Sha256::digest(b"hello-provider"));
+    assert_eq!(
+        digest,
+        "b03a4bfc27017fc33857598a9e3de32b37031a6ab3eb2b810c0bc428efba6b7b"
+    );
+    digest
 }
 
 fn progress_log() -> (

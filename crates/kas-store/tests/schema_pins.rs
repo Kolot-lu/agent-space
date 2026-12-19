@@ -8,6 +8,14 @@ use hex::encode as hex_encode;
 use kas_store::{LATEST, version_sql};
 use sha2::{Digest, Sha256};
 
+#[test]
+fn sha256_abc_hex_is_stable() {
+    assert_eq!(
+        hex_encode(Sha256::digest(b"abc")),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+}
+
 /// Pinned SHA-256 of every shipped `Vn` SQL text. Editing an old migration must fail this test
 /// (add a new version instead).
 #[test]

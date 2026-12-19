@@ -165,7 +165,7 @@ mod tests {
         let zone = Path::new("/zones/alpha/.kas");
         let agent = AgentName::new("worker").expect("agent");
         let short = zone_short_id(zone);
-        assert_eq!(short.len(), 8);
+        assert_eq!(short, "f415e167");
         assert_eq!(
             worktree_branch_name(zone, &agent),
             format!("kas/{short}/worker")

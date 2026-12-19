@@ -48,6 +48,10 @@ async fn store_bytes_writes_and_dedupes() {
     let first = files.store_bytes(project, "a.txt", b"hello").await.unwrap();
     let second = files.store_bytes(project, "a.txt", b"hello").await.unwrap();
     assert_eq!(first.sha256, second.sha256);
+    assert_eq!(
+        first.sha256,
+        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    );
     assert_eq!(first.size, 5);
     let path = files.path(project, &first.sha256, "a.txt");
     assert_eq!(std::fs::read(&path).unwrap(), b"hello");

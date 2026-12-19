@@ -2593,8 +2593,9 @@ name = "kas-app"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "hex",
  "kas-domain",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "tempfile",
  "thiserror",
  "time",
@@ -2719,7 +2720,7 @@ version = "0.0.0"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures",
  "hex",
  "insta",
@@ -2758,7 +2759,7 @@ dependencies = [
  "kas-domain",
  "keyring",
  "reqwest",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "sysinfo",
  "tar",
  "tempfile",
@@ -2775,7 +2776,7 @@ name = "kas-server"
 version = "0.0.0"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "kas-app",
  "kas-domain",
@@ -2801,7 +2802,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "sqlite-vec",
  "tempfile",
  "thiserror",
