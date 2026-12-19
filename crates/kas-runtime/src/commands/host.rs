@@ -217,9 +217,7 @@ fn container_hint() -> bool {
         if Path::new("/.dockerenv").exists() {
             return true;
         }
-        std::fs::read_to_string("/proc/1/cgroup")
-            .ok()
-            .is_some_and(|text| parse_cgroup_container(&text))
+        std::fs::read_to_string("/proc/1/cgroup").is_ok_and(|text| parse_cgroup_container(&text))
     }
     #[cfg(not(target_os = "linux"))]
     {
