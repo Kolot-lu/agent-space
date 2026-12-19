@@ -24,6 +24,11 @@ allow = [
     "CC0-1.0",
 ]
 confidence-threshold = 0.8
+# Permissive licenses accepted only for these crates (pulled in by fastembed).
+exceptions = [
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+    { allow = ["BSL-1.0"], crate = "xxhash-rust" },
+]
 
 [licenses.private]
 ignore = true
