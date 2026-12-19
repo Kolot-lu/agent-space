@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import type { Outcome } from "../generated";
 import { DaemonError } from "./errors";
+import { expectDaemonError } from "./fake-client";
 import { expectOutput } from "./expect-output";
 
 test("expectOutput returns the matching success payload", () => {
@@ -38,8 +39,7 @@ test("expectOutput throws on unexpected output type", () => {
     expectOutput(outcome, "messages", "list_messages");
     expect(false).toBe(true);
   } catch (err) {
-    expect(err instanceof DaemonError).toBe(true);
-    expect((err as DaemonError).message).toContain("list_messages");
-    expect((err as DaemonError).message).toContain("done");
+    expectDaemonError(err, "list_messages", "contains");
+    expectDaemonError(err, "done", "contains");
   }
 });

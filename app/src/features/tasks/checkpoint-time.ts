@@ -1,3 +1,4 @@
+import { formatClockHm } from "../../ui";
 import { countLabel } from "./plural";
 
 /**
@@ -9,9 +10,7 @@ export function formatCheckpointTime(
   nowMs: number = Date.now(),
 ): string {
   const date = new Date(createdAt * 1000);
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  const time = `${hours}:${minutes}`;
+  const time = formatClockHm(date.getTime());
   const now = new Date(nowMs);
   if (
     date.getFullYear() === now.getFullYear() &&

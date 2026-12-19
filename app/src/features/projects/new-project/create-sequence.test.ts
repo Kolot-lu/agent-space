@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import {
   runCreateSequence,
   type CreateProjectApis,
+  type CreateSequenceInput,
 } from "./create-sequence";
 import {
   COORDINATOR_SETUP_MESSAGE_ASK,
@@ -29,6 +30,20 @@ function plainScan() {
 
 function gitScan() {
   return demoGitScan();
+}
+
+function demoInput(
+  overrides: Partial<CreateSequenceInput> = {},
+): CreateSequenceInput {
+  return {
+    name: "demo",
+    path: "/tmp/demo",
+    description: "",
+    scan: gitScan(),
+    createFirstCommitChosen: false,
+    openFeed: false,
+    ...overrides,
+  };
 }
 
 function recordingApis(handlers: Partial<CreateProjectApis> = {}): {
@@ -117,14 +132,10 @@ test("openFeed with identity edit off sends the ask-before-change setup", async 
 
 test("plain create skips isolation and coordinator when openFeed is false", async () => {
   const { apis, calls } = recordingApis();
-  const result = await runCreateSequence(apis, {
-    name: "demo",
-    path: "/tmp/demo",
-    description: "",
-    scan: plainScan(),
-    createFirstCommitChosen: false,
-    openFeed: false,
-  });
+  const result = await runCreateSequence(
+    apis,
+    demoInput({ scan: plainScan() }),
+  );
   expect(result.followUpError).toBe(undefined);
   expect(calls).toEqual(["createProject:demo:"]);
   expect(result.calls).toEqual(["createProject"]);
@@ -132,14 +143,10 @@ test("plain create skips isolation and coordinator when openFeed is false", asyn
 
 test("no-commits with choice runs createFirstCommit then worktrees", async () => {
   const { apis, calls } = recordingApis();
-  const result = await runCreateSequence(apis, {
-    name: "demo",
-    path: "/tmp/demo",
-    description: "",
-    scan: noCommitsScan(),
-    createFirstCommitChosen: true,
-    openFeed: false,
-  });
+  const result = await runCreateSequence(
+    apis,
+    demoInput({ scan: noCommitsScan(), createFirstCommitChosen: true }),
+  );
   expect(result.followUpError).toBe(undefined);
   expect(calls).toEqual([
     "createProject:demo:",

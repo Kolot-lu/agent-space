@@ -7,11 +7,13 @@
 mod deps;
 mod error;
 mod events;
+mod path_check;
 pub mod ports;
 pub mod prompts;
 pub mod services;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod unix_secs;
 
 pub use deps::Deps;
 pub use error::{AppError, AppResult, provider_not_supported_yet};

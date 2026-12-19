@@ -8,6 +8,7 @@
 
 mod fixture_seed;
 mod fixtures;
+mod sample;
 
 use rusqlite::Connection;
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ pub(crate) use fixtures::{
     build_versioned_db, dump_sql, fixture_path, load_fixture_sql, normalized_master,
     normalized_master_of_fresh_db, table_counts,
 };
+pub(crate) use sample::sample_task;
 
 /// Creates a uniquely named temp directory under the system temp path.
 #[allow(dead_code)]

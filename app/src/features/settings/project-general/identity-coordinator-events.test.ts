@@ -3,9 +3,9 @@ import { effect, signal } from "nsh";
 import type { Event, Project } from "../../../generated";
 import type { DaemonClient } from "../../../api";
 import { createCoordinatorActions } from "./identity-coordinator-actions";
-import type { IdentityFieldMarks } from "./identity-diff";
 import type { EditorSignal } from "./identity-editor-signals";
 import { createIdentitySaveStatus } from "./identity-save-status";
+import { identityTestSignals } from "./identity-test-signals";
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -37,17 +37,10 @@ test("coordinator identity event marks fields for Undo after project_saved", () 
   } as unknown as DaemonClient;
   const project = signal(BASE) as EditorSignal<Project>;
   const baseline = signal(BASE) as EditorSignal<Project>;
-  const marks = signal<IdentityFieldMarks | null>(
-    null,
-  ) as EditorSignal<IdentityFieldMarks | null>;
+  const signals = identityTestSignals();
   const actions = createCoordinatorActions({
     project,
-    nameError: signal<string | null>(null) as EditorSignal<string | null>,
-    descError: signal<string | null>(null) as EditorSignal<string | null>,
-    iconError: signal<string | null>(null) as EditorSignal<string | null>,
-    switchError: signal<string | null>(null) as EditorSignal<string | null>,
-    marks,
-    restored: signal(false) as EditorSignal<boolean>,
+    ...signals,
     baseline,
     client,
     getIconCache: () => undefined,
@@ -68,15 +61,15 @@ test("coordinator identity event marks fields for Undo after project_saved", () 
   listeners[0]!({ type: "project_saved", project: UPDATED });
   // project_saved must not reset the undo baseline here.
   expect(baseline()).toEqual(BASE);
-  expect(marks()).toBe(null);
+  expect(signals.marks()).toBe(null);
   listeners[0]!({
     type: "project_identity_changed_by_coordinator",
     project: UPDATED,
   });
   expect(project().name).toBe("demo-renamed");
   expect(project().description).toBe("Set by coordinator");
-  expect(marks()?.name).toBe(true);
-  expect(marks()?.description).toBe(true);
-  expect(marks()?.icon).toBe(true);
+  expect(signals.marks()?.name).toBe(true);
+  expect(signals.marks()?.description).toBe(true);
+  expect(signals.marks()?.icon).toBe(true);
   expect(baseline()).toEqual(BASE);
 });

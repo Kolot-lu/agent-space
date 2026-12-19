@@ -75,8 +75,7 @@ async fn unknown_model_suggests_prefix_matches() {
 
 #[tokio::test]
 async fn rejects_unsupported_effort_without_persisting() {
-    let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let (repo, service) = loaded_empty().await;
     let err = service
         .set_role_override(
             project_id(6),
@@ -92,8 +91,7 @@ async fn rejects_unsupported_effort_without_persisting() {
 
 #[tokio::test]
 async fn rejects_coordinator_without_mcp_without_persisting() {
-    let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let (_repo, service) = loaded_empty().await;
     let err = service
         .set_project_defaults(
             project_id(7),
@@ -109,8 +107,7 @@ async fn rejects_coordinator_without_mcp_without_persisting() {
 
 #[tokio::test]
 async fn valid_global_defaults_persist() {
-    let repo = Arc::new(FakeSettingsRepo::new());
-    let service = load(Arc::clone(&repo), sample_global()).await;
+    let (repo, service) = loaded_empty().await;
     let defaults = ModelDefaults {
         coordinator: choice_with_effort("fake", "reasoner", "high"),
         worker: choice("claude", "haiku"),

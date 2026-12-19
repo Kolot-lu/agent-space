@@ -1,5 +1,11 @@
 import { signal } from "nsh";
-import { errorMessage, type DaemonClient } from "../../api";
+import {
+  DAEMON_UNREACHABLE,
+  beginDaemonCommand,
+  errorMessage,
+  openDaemonClient,
+  type DaemonClient,
+} from "../../api";
 import { getPanicPreview, panic } from "../../api/panic";
 import type { Project } from "../../generated";
 import { panicPreviewView, panicResultView } from "./map";
@@ -33,9 +39,9 @@ export function createPanicController(deps: PanicControllerDeps) {
     busy.set(false);
     preview.set(null);
     open.set(true);
-    const client = deps.getClient();
-    if (client == null || client.status !== "open") {
-      error.set("daemon unreachable");
+    const client = openDaemonClient(deps.getClient());
+    if (client == null) {
+      error.set(DAEMON_UNREACHABLE);
       preview.set(emptyPreview());
       return;
     }
@@ -49,13 +55,10 @@ export function createPanicController(deps: PanicControllerDeps) {
   }
 
   async function confirm(): Promise<void> {
-    const client = deps.getClient();
-    if (client == null || client.status !== "open") {
-      error.set("daemon unreachable");
+    const client = beginDaemonCommand(deps.getClient(), busy, error);
+    if (client == null) {
       return;
     }
-    busy.set(true);
-    error.set(null);
     try {
       const report = await panic(client);
       result.set(panicResultView(report));

@@ -71,16 +71,11 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
   );
 }
 
-type LoadedProps = {
-  readonly status: TaskStatus;
+type LoadedProps = Omit<
+  TaskDetailReviewProps,
+  "loading" | "error" | "actionError" | "target"
+> & {
   readonly target: ReviewTarget;
-  readonly outcome: ApproveOutcome | null;
-  readonly comment: string;
-  readonly onCommentChange: (value: string) => void;
-  readonly onApprove: () => void;
-  readonly onSendBack: () => void;
-  readonly busy: boolean;
-  readonly sendError: string | null;
 };
 
 function ReviewLoaded(props: LoadedProps) {
@@ -106,18 +101,9 @@ function ReviewLoaded(props: LoadedProps) {
         <WaitingCopy target={props.target} />
       </If>
       <If when={inReview() || isDone()}>
-        <If when={props.target.type === "no_assignee"}>
+        <If when={inPlaceReviewText(props.target) != null}>
           <InPlaceBlock
-            text="Approving only marks the task done."
-            showApprove={showActions()}
-            disabled={approveDisabled()}
-            busy={props.busy}
-            onApprove={props.onApprove}
-          />
-        </If>
-        <If when={props.target.type === "in_place"}>
-          <InPlaceBlock
-            text="This agent works in the project folder; approving only marks the task done."
+            text={inPlaceReviewText(props.target)!}
             showApprove={showActions()}
             disabled={approveDisabled()}
             busy={props.busy}
@@ -200,6 +186,16 @@ function InPlaceBlock(props: {
       </If>
     </View>
   );
+}
+
+function inPlaceReviewText(target: ReviewTarget): string | null {
+  if (target.type === "no_assignee") {
+    return "Approving only marks the task done.";
+  }
+  if (target.type === "in_place") {
+    return "This agent works in the project folder; approving only marks the task done.";
+  }
+  return null;
 }
 
 function mergeTargetOf(target: ReviewTarget | null): string {

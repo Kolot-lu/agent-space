@@ -4,6 +4,7 @@ import type { ProjectIconCache } from "../api";
 import type { Project, ProjectId } from "../generated";
 import { ResolvedProjectIcon } from "../features/projects";
 import { Button, Icon, TextInput } from "../ui";
+import { createControlledOpen } from "../ui/controlled-open";
 
 export type TopBarSwitcherProps = {
   readonly project: Project;
@@ -20,14 +21,10 @@ export type TopBarSwitcherProps = {
  * Project switcher trigger + menu (design TopBar, state I).
  */
 export function TopBarSwitcher(props: TopBarSwitcherProps) {
-  const localOpen = signal(false);
   const query = signal("");
-  const isOpen = () => props.open ?? localOpen();
+  const { isOpen, setOpen: setOpenFlag } = createControlledOpen(props);
   const setOpen = (next: boolean): void => {
-    if (props.open === undefined) {
-      localOpen.set(next);
-    }
-    props.onOpenChange?.(next);
+    setOpenFlag(next);
     if (!next) {
       query.set("");
     }

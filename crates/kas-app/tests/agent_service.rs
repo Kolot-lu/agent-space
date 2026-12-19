@@ -5,7 +5,7 @@
 pub(crate) use kas_app::ports::{McpToolset, PermissionPrompt};
 pub(crate) use kas_app::testing::{
     FakeConnector, FakeMcpAccess, FakeWorkspace, RecordingDeliverer, RecordingEventBus,
-    memory_deps_with_mcp, sample_model, write_bare_git_dir,
+    memory_deps_with_mcp, monogram_new_project, sample_model, write_bare_git_dir,
 };
 pub(crate) use kas_app::{
     AgentService, AppEvent, AppResult, Deps, MailboxService, MessageDeliverer, NewProject,
@@ -76,12 +76,7 @@ pub(crate) async fn create_project(
     let git = make_git_dir();
     let projects = ProjectService::new(fx.deps.clone());
     let project = projects
-        .create(NewProject {
-            name: ProjectName::new("Demo").unwrap(),
-            root: git.path().to_path_buf(),
-            description: None,
-            icon: ProjectIcon::Monogram,
-        })
+        .create(monogram_new_project("Demo", git.path().to_path_buf()))
         .await?;
     Ok((git, project))
 }
@@ -111,6 +106,29 @@ pub(crate) async fn spawn_worker_prompted(
     let (service, agent) = spawn_worker(fx, project.id(), mode).await;
     service.send_input(agent.id(), prompt.into()).await.unwrap();
     (git, service, agent)
+}
+
+pub(crate) async fn spawn_manual_worker(
+    fx: &Fixture,
+) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
+    let (git, project) = create_project(fx).await.unwrap();
+    let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
+    (git, service, agent)
+}
+
+pub(crate) async fn assert_policy_allow(fx: &Fixture, request_id: PermissionRequestId) {
+    let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
+    assert!(matches!(
+        request.status(),
+        PermissionStatus::Answered {
+            option_id,
+            by: Answerer::Policy,
+        } if option_id == "allow"
+    ));
+}
+
+pub(crate) fn session_cancels(fx: &Fixture, agent_id: AgentId) -> u32 {
+    fx.connector.session(agent_id).unwrap().record().cancels
 }
 
 pub(crate) async fn spawn_worker(

@@ -1,8 +1,9 @@
 //! Working-directory resolution and validation for command runs.
 
+use crate::path_check::has_dot_components;
 use crate::{AppError, AppResult};
 use kas_domain::{Agent, AgentId, Project};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 /// Resolves `cwd` to an absolute path inside the project root or the agent's workspace.
 ///
@@ -67,9 +68,4 @@ pub(super) async fn load_agent_opt(
 
 fn is_under(path: &Path, root: &Path) -> bool {
     path.starts_with(root)
-}
-
-fn has_dot_components(path: &Path) -> bool {
-    path.components()
-        .any(|component| matches!(component, Component::ParentDir | Component::CurDir))
 }

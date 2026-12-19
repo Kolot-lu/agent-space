@@ -1,5 +1,6 @@
 //! SQLite [`LimitTimerRepo`](kas_app::LimitTimerRepo).
 
+use crate::codec::{decode_id_list, encode_id_list};
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows, execute_unit};
@@ -159,14 +160,9 @@ fn parse_time(raw: &str) -> AppResult<OffsetDateTime> {
 }
 
 fn encode_agents(agents: &[AgentId]) -> AppResult<String> {
-    let ids: Vec<String> = agents.iter().map(ToString::to_string).collect();
-    serde_json::to_string(&ids).map_err(|err| AppError::Storage(err.to_string()))
+    encode_id_list(agents)
 }
 
 fn decode_agents(raw: &str) -> AppResult<Vec<AgentId>> {
-    let ids: Vec<String> =
-        serde_json::from_str(raw).map_err(|err| AppError::Storage(err.to_string()))?;
-    ids.into_iter()
-        .map(|id| id.parse::<AgentId>().map_err(AppError::from))
-        .collect()
+    decode_id_list(raw)
 }

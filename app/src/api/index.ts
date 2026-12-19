@@ -22,6 +22,11 @@ export {
 export { isBusyAgentStatus } from "./agent-busy";
 export { expectOutput } from "./expect-output";
 export {
+  DAEMON_UNREACHABLE,
+  beginDaemonCommand,
+  openDaemonClient,
+} from "./open-client";
+export {
   listAgents,
   spawnAgent,
   pauseAgent,

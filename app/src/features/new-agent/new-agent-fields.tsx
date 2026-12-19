@@ -6,7 +6,7 @@ import type {
   ProviderInfo,
 } from "../../generated";
 import { DEFAULT_PERMISSION_MODE, PermissionModeSelect } from "../permissions";
-import { ModelPicker } from "../settings";
+import { ModelPicker, type ModelSetupCallbacks } from "../settings";
 import { Button, TextInput } from "../../ui";
 
 export type NewAgentFieldsProps = {
@@ -23,11 +23,8 @@ export type NewAgentFieldsProps = {
   readonly onRoleChange: (value: string) => void;
   readonly onRoleBlur: () => void;
   readonly onModelChange: (value: ModelChoice) => void;
-  readonly onProviderChange: (provider: string) => void;
-  readonly isReady?: (provider: string) => boolean;
-  readonly onSetup?: (provider: string) => void;
   readonly onPermissionModeChange: (mode: PermissionMode) => void;
-};
+} & Pick<ModelSetupCallbacks, "onProviderChange" | "isReady" | "onSetup">;
 
 /**
  * Name, role, model and permission mode for the new-agent sheet.

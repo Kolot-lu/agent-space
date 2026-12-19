@@ -1,5 +1,5 @@
 import type { BackupReason } from "../../../generated";
-import { formatByteSize, type IconName } from "../../../ui";
+import { formatByteSize, formatClockHm, type IconName } from "../../../ui";
 
 export { formatByteSize };
 
@@ -42,18 +42,12 @@ export function formatBackupWhen(
 ): string {
   const date = new Date(createdAtUnix * 1000);
   const now = new Date(nowMs);
-  const time = formatHm(date);
+  const time = formatClockHm(date.getTime());
   if (sameCalendarDay(date, now)) {
     return `Today ${time}`;
   }
   const month = date.toLocaleString(undefined, { month: "short" });
   return `${month} ${date.getDate()} ${time}`;
-}
-
-function formatHm(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
 }
 
 function sameCalendarDay(a: Date, b: Date): boolean {

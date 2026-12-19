@@ -1,4 +1,5 @@
-import type { Agent, AgentId, AgentStatus, Task, TaskId, TaskStatus } from "../../generated";
+import type { Agent, AgentId, AgentStatus, Task, TaskId } from "../../generated";
+import { taskStatusLabel } from "../tasks/task-status-kind";
 import { mapAgentStatus } from "../workspace/agent-status";
 import { sortAgents } from "../workspace/sort-agents";
 
@@ -137,25 +138,6 @@ function itemMatches(item: SwitcherItem, needle: string): boolean {
     return true;
   }
   return item.keywords.some((word) => word.toLowerCase().includes(needle));
-}
-
-function taskStatusLabel(status: TaskStatus): string {
-  switch (status.type) {
-    case "todo":
-      return "Todo";
-    case "in_progress":
-      return "In progress";
-    case "review":
-      return "Review";
-    case "done":
-      return "Done";
-    case "blocked":
-      return "Blocked";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
 }
 
 /** Stable command id for a switcher row (unique across kinds). */

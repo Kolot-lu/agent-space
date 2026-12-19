@@ -89,15 +89,7 @@ impl ProviderSetupService {
         if cancel.is_cancelled() {
             return Err(AppError::Validation("install cancelled".into()));
         }
-        {
-            let mut installs = self
-                .installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(slot) = installs.get_mut(provider.as_str()) {
-                slot.previous = previous.clone();
-            }
-        }
+        self.remember_busy_previous(provider, previous.clone());
         let plan = self.planner.latest(provider).await?;
         if cancel.is_cancelled() {
             return Err(AppError::Validation("install cancelled".into()));

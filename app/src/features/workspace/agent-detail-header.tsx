@@ -7,6 +7,7 @@ import {
 import { PermissionModeSelect } from "../permissions";
 import { Badge, Chip, ProviderModelChip } from "../../ui";
 import { AgentDetailActions } from "./agent-detail-actions";
+import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 import { AgentLimitPill } from "./agent-limit-pill";
 import { isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
@@ -30,14 +31,8 @@ export type AgentDetailHeaderProps = {
   readonly modeBusy: boolean;
   readonly modeError: string | null;
   readonly onChangeMode: (mode: PermissionMode) => void;
-  readonly onPause?: (agent: Agent) => void | Promise<void>;
-  readonly onResume?: (agent: Agent) => void | Promise<void>;
-  readonly onStop?: (agent: Agent) => void | Promise<void>;
-  readonly runAction: (
-    action: ((agent: Agent) => void | Promise<void>) | undefined,
-    agent: Agent,
-  ) => Promise<void>;
-};
+  readonly runAction: AgentRunAction;
+} & AgentActionHandlers;
 
 /**
  * Agent name, status, permission mode, and pause/resume/stop in the chat header.

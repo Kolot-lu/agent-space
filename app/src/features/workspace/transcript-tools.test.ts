@@ -11,6 +11,7 @@ import {
   truncateAtCharBoundary,
   transcriptItemText,
   visibleTranscriptItems,
+  type TranscriptItem,
 } from "./transcript";
 
 test("tool call plus result becomes one completed tool item", () => {
@@ -69,9 +70,8 @@ test("tool call with no result after turn_finished has no status badge", () => {
     kindEvent(2, { type: "turn_finished", stop_reason: "end_turn" }),
   ]);
   expect(items).toHaveLength(1);
-  expect(items[0]?.type).toBe("tool");
+  expectToolWithoutStatus(items[0]);
   if (items[0]?.type === "tool") {
-    expect(items[0].status).toBeUndefined();
     expect(transcriptItemText(items[0])).toBe("Edit · edit");
     expect(transcriptItemText(items[0])).not.toContain("running");
   }
@@ -87,10 +87,7 @@ test("tool call with no result after exited or error has no status", () => {
     }),
     kindEvent(2, { type: "exited", exit_code: 1 }),
   ]);
-  expect(afterExit[0]?.type).toBe("tool");
-  if (afterExit[0]?.type === "tool") {
-    expect(afterExit[0].status).toBeUndefined();
-  }
+  expectToolWithoutStatus(afterExit[0]);
   const afterError = buildTranscriptItems([
     kindEvent(1, {
       type: "tool_call",
@@ -100,10 +97,7 @@ test("tool call with no result after exited or error has no status", () => {
     }),
     kindEvent(2, { type: "error", message: "boom" }),
   ]);
-  expect(afterError[0]?.type).toBe("tool");
-  if (afterError[0]?.type === "tool") {
-    expect(afterError[0].status).toBeUndefined();
-  }
+  expectToolWithoutStatus(afterError[0]);
 });
 
 test("limit_hit maps to a muted limit row and ends the turn", () => {
@@ -122,10 +116,7 @@ test("limit_hit maps to a muted limit row and ends the turn", () => {
     }),
   ]);
   expect(items).toHaveLength(2);
-  expect(items[0]?.type).toBe("tool");
-  if (items[0]?.type === "tool") {
-    expect(items[0].status).toBeUndefined();
-  }
+  expectToolWithoutStatus(items[0]);
   expect(items[1]).toEqual({
     type: "limit",
     id: "2",
@@ -212,3 +203,10 @@ test("tool kind label hides other", () => {
     expect(toolKindLabel(row.kind)).toBe(row.label);
   }
 });
+
+function expectToolWithoutStatus(item: TranscriptItem | undefined): void {
+  expect(item?.type).toBe("tool");
+  if (item?.type === "tool") {
+    expect(item.status).toBeUndefined();
+  }
+}

@@ -1,4 +1,5 @@
 import type { AgentId, CommandClass, ProjectId, QueueReason } from "../../../generated";
+import { formatClockHm } from "../../../ui/format-clock";
 
 const CLASS_LABEL: Record<CommandClass, string> = {
   test: "Test",
@@ -96,8 +97,5 @@ export function formatEndedAt(finishedAt: number | undefined): string {
   if (finishedAt == null) {
     return "";
   }
-  const date = new Date(finishedAt);
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
+  return formatClockHm(finishedAt);
 }

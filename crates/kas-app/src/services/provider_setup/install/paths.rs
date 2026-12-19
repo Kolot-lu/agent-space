@@ -1,6 +1,7 @@
 //! Path helpers for app-managed provider installs.
 
-use std::path::{Component, Path};
+use crate::path_check::has_dot_components;
+use std::path::Path;
 
 /// True when `path` is inside the app-managed providers tree.
 ///
@@ -12,11 +13,6 @@ pub(crate) fn is_under_providers_root(path: &Path, providers_root: &Path) -> boo
         return false;
     }
     path.starts_with(providers_root)
-}
-
-fn has_dot_components(path: &Path) -> bool {
-    path.components()
-        .any(|component| matches!(component, Component::ParentDir | Component::CurDir))
 }
 
 #[cfg(test)]

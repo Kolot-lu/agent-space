@@ -9,7 +9,11 @@ export {
   normalizeChoice,
   type ModelCatalog,
 } from "./model-catalog";
-export { ModelPicker, type ModelPickerProps } from "./model-picker";
+export {
+  ModelPicker,
+  type ModelPickerProps,
+  type ModelSetupCallbacks,
+} from "./model-picker";
 export { ModelsSettingsScreen, type ModelsSettingsScreenProps } from "./models-settings-screen";
 export {
   AppSettingsNav,

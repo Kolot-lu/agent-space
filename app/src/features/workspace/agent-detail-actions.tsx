@@ -1,18 +1,13 @@
 import type { Agent } from "../../generated";
 import { Button } from "../../ui";
 import { agentActionFlags } from "./agent-actions";
+import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 
 export type AgentDetailActionsProps = {
   readonly agent: Agent;
   readonly busy?: boolean;
-  readonly onPause?: (agent: Agent) => void | Promise<void>;
-  readonly onResume?: (agent: Agent) => void | Promise<void>;
-  readonly onStop?: (agent: Agent) => void | Promise<void>;
-  readonly runAction: (
-    action: ((agent: Agent) => void | Promise<void>) | undefined,
-    agent: Agent,
-  ) => Promise<void>;
-};
+  readonly runAction: AgentRunAction;
+} & AgentActionHandlers;
 
 /**
  * Pause / Resume / Stop controls for the agent detail header.

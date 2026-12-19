@@ -61,16 +61,10 @@ impl ProviderSetupService {
                 return Ok(self.fail_sign_in(provider, previous, &err));
             }
         }
-        {
-            let mut installs = self
-                .installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(slot) = installs.get_mut(provider.as_str()) {
-                slot.login_url.clone_from(&started.login_url);
-                slot.previous = previous.clone();
-            }
-        }
+        self.update_busy_slot(provider, |slot| {
+            slot.login_url.clone_from(&started.login_url);
+            slot.previous = previous.clone();
+        });
         let signing = signing_in_status(provider, &previous, started.login_url.clone());
         self.clear_last_problem(provider);
         self.publish(signing.clone());

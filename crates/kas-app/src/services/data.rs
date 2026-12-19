@@ -4,10 +4,10 @@ use crate::ports::{
     AgentRepo, BackupInfo, BackupList, BackupReason, BackupStore, ProjectRepo, RestoreOutcome,
     SettingsRepo,
 };
+use crate::unix_secs::unix_now;
 use crate::{AppError, AppResult};
 use kas_domain::AgentStatus;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Default number of daily backups to retain.
 pub const DEFAULT_KEEP_DAILY: u32 = 7;
@@ -207,10 +207,4 @@ fn is_restore_blocking(status: &AgentStatus) -> bool {
             | AgentStatus::WaitingPermission
             | AgentStatus::Pausing
     )
-}
-
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }

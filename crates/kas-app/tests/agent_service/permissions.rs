@@ -53,14 +53,7 @@ async fn permission_auto_allows() {
     let (_git, service, agent) =
         spawn_worker_prompted(&fx, PermissionMode::Auto, "need tool").await;
     let request_id = prompt_bash(&fx, agent.id()).await;
-    let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
-    assert!(matches!(
-        request.status(),
-        PermissionStatus::Answered {
-            option_id,
-            by: Answerer::Policy,
-        } if option_id == "allow"
-    ));
+    assert_policy_allow(&fx, request_id).await;
     assert_eq!(
         service.get(agent.id()).await.unwrap().status(),
         &AgentStatus::Running

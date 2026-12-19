@@ -243,6 +243,32 @@ impl ProviderSetupService {
         self.bus.publish(AppEvent::ProviderStateChanged { status });
     }
 
+    /// Updates the in-flight busy slot for `provider` when one exists.
+    pub(super) fn update_busy_slot(
+        &self,
+        provider: &ProviderId,
+        update: impl FnOnce(&mut ActiveInstall),
+    ) {
+        let mut installs = self
+            .installs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(slot) = installs.get_mut(provider.as_str()) {
+            update(slot);
+        }
+    }
+
+    /// Stores the pre-busy snapshot on the in-flight slot.
+    pub(super) fn remember_busy_previous(
+        &self,
+        provider: &ProviderId,
+        previous: ProviderSetupStatus,
+    ) {
+        self.update_busy_slot(provider, |slot| {
+            slot.previous = previous;
+        });
+    }
+
     pub(super) fn clear_last_problem(&self, provider: &ProviderId) {
         self.last_problems
             .lock()

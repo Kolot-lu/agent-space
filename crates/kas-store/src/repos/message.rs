@@ -1,6 +1,6 @@
 //! SQLite [`MessageRepo`](kas_app::MessageRepo).
 
-use crate::codec::{from_json, time_to_nanos, to_json};
+use crate::codec::{decode_id_list, encode_id_list, from_json, time_to_nanos, to_json};
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows};
@@ -138,14 +138,9 @@ fn decode_message(payload: &str, attachments: &str) -> AppResult<Message> {
 }
 
 fn encode_attachment_ids(ids: &[AttachmentId]) -> AppResult<String> {
-    let text: Vec<String> = ids.iter().map(ToString::to_string).collect();
-    serde_json::to_string(&text).map_err(|err| AppError::Storage(err.to_string()))
+    encode_id_list(ids)
 }
 
 fn decode_attachment_ids(raw: &str) -> AppResult<Vec<AttachmentId>> {
-    let ids: Vec<String> =
-        serde_json::from_str(raw).map_err(|err| AppError::Storage(err.to_string()))?;
-    ids.into_iter()
-        .map(|id| id.parse::<AttachmentId>().map_err(AppError::from))
-        .collect()
+    decode_id_list(raw)
 }

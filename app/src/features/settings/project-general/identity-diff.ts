@@ -1,4 +1,5 @@
 import type { IconColor, Project } from "../../../generated";
+import { formatClockHm } from "../../../ui/format-clock";
 import type { IconEditorMode } from "./identity-icon-editor";
 
 /** Which identity fields the coordinator changed in this session. */
@@ -67,10 +68,7 @@ export function identityFieldMarks(
  * Formats a local clock time as `HH:MM` for the coordinator marker.
  */
 export function formatCoordinatorTime(atMs: number): string {
-  const date = new Date(atMs);
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
+  return formatClockHm(atMs);
 }
 
 /** True when two project icons are the same kind and payload. */

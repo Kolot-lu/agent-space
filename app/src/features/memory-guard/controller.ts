@@ -1,5 +1,10 @@
 import { signal } from "nsh";
-import { errorMessage, killCommand, type DaemonClient } from "../../api";
+import {
+  beginDaemonCommand,
+  errorMessage,
+  killCommand,
+  type DaemonClient,
+} from "../../api";
 import type {
   Agent,
   CommandId,
@@ -156,13 +161,10 @@ export function createMemoryGuardController(deps: MemoryGuardControllerDeps) {
     if (ids.length === 0) {
       return;
     }
-    const client = deps.getClient();
-    if (client == null || client.status !== "open") {
-      error.set("daemon unreachable");
+    const client = beginDaemonCommand(deps.getClient(), busy, error);
+    if (client == null) {
       return;
     }
-    busy.set(true);
-    error.set(null);
     const failures: string[] = [];
     try {
       for (const id of ids) {

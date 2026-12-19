@@ -1,4 +1,5 @@
 import { Scroll, Text, View, signal } from "nsh";
+import { createControlledOpen } from "./controlled-open";
 import { Button as NshButton, Popover } from "nsh/base";
 import { visibleProviders } from "../dev-mode";
 import type { ProviderInfo } from "../generated";
@@ -41,16 +42,9 @@ export type ProviderSelectProps = {
  * List grows up to {@link PROVIDER_SELECT_MAX_HEIGHT} and scrolls inside.
  */
 export function ProviderSelect(props: ProviderSelectProps) {
-  const localOpen = signal(false);
+  const { isOpen, setOpen } = createControlledOpen(props);
   const highlight = signal(0);
   const roomCap = signal(PROVIDER_SELECT_MAX_HEIGHT);
-  const isOpen = () => props.open ?? localOpen();
-  const setOpen = (next: boolean): void => {
-    if (props.open === undefined) {
-      localOpen.set(next);
-    }
-    props.onOpenChange?.(next);
-  };
   const testID = () => props.testID ?? "provider-select";
   const catalog = () => visibleProviders(props.providers);
   const available = () => availableProviders(catalog());

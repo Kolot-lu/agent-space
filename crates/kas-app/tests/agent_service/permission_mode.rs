@@ -102,14 +102,7 @@ async fn set_permission_mode_auto_answers_pending_by_policy() {
         .await
         .unwrap();
     for request_id in [first, second] {
-        let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
-        assert!(matches!(
-            request.status(),
-            PermissionStatus::Answered {
-                option_id,
-                by: Answerer::Policy,
-            } if option_id == "allow"
-        ));
+        assert_policy_allow(&fx, request_id).await;
     }
     let answers = fx.connector.session(agent.id()).unwrap().record().answers;
     assert_eq!(

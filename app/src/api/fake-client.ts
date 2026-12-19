@@ -75,7 +75,21 @@ export async function expectDaemonFailure(
     await pending;
     expect(false).toBe(true);
   } catch (err) {
-    expect(err instanceof DaemonError).toBe(true);
-    expect((err as DaemonError).message).toBe(message);
+    expectDaemonError(err, message);
   }
+}
+
+/** Asserts `err` is a {@link DaemonError} whose message equals or contains `expected`. */
+export function expectDaemonError(
+  err: unknown,
+  expected: string,
+  mode: "equals" | "contains" = "equals",
+): void {
+  expect(err instanceof DaemonError).toBe(true);
+  const text = (err as DaemonError).message;
+  if (mode === "contains") {
+    expect(text).toContain(expected);
+    return;
+  }
+  expect(text).toBe(expected);
 }

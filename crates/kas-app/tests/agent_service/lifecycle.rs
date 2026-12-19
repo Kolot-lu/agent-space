@@ -121,24 +121,13 @@ async fn spawn_busy_manual(
     (git, service, agent)
 }
 
-async fn spawn_manual_worker(
-    fx: &Fixture,
-) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
-    let (git, project) = create_project(fx).await.unwrap();
-    let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
-    (git, service, agent)
-}
-
 #[tokio::test]
 async fn pause_and_resume() {
     let fx = fixture();
     let (_git, service, agent) = spawn_busy_manual(&fx).await;
     let paused = service.pause(agent.id()).await.unwrap();
     assert_eq!(paused.status(), &AgentStatus::Paused);
-    assert_eq!(
-        fx.connector.session(agent.id()).unwrap().record().cancels,
-        1
-    );
+    assert_eq!(session_cancels(&fx, agent.id()), 1);
     let resumed = service.resume(agent.id()).await.unwrap();
     assert_eq!(resumed.status(), &AgentStatus::Running);
 }
@@ -161,10 +150,7 @@ async fn pause_from_waiting_limit() {
     ));
     let paused = service.pause(agent.id()).await.unwrap();
     assert_eq!(paused.status(), &AgentStatus::Paused);
-    assert_eq!(
-        fx.connector.session(agent.id()).unwrap().record().cancels,
-        1
-    );
+    assert_eq!(session_cancels(&fx, agent.id()), 1);
 }
 
 #[tokio::test]

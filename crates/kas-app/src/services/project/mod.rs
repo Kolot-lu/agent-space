@@ -116,14 +116,7 @@ impl ProjectService {
     /// # Errors
     /// Returns [`AppError::NotFound`] when missing, or storage failures.
     pub async fn get(&self, id: ProjectId) -> AppResult<Project> {
-        self.deps
-            .projects
-            .get(id)
-            .await?
-            .ok_or_else(|| AppError::NotFound {
-                entity: "project",
-                id: id.to_string(),
-            })
+        crate::services::lookup::load_project(&self.deps, id).await
     }
 
     /// Sets the project's isolation mode. Switching does not touch running agents.

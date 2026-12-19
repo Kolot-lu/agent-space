@@ -8,9 +8,9 @@ import { createIdentityEditor } from "./identity-editor-controller";
 import { createIconActions, DEFAULT_EMOJI } from "./identity-icon-actions";
 import { createTextActions } from "./identity-text-actions";
 import { createIdentitySaveStatus } from "./identity-save-status";
-import type { IdentityFieldMarks } from "./identity-diff";
 import type { EditorSignal } from "./identity-editor-signals";
 import type { IconEditorMode } from "./identity-icon-editor";
+import { identityTestSignals } from "./identity-test-signals";
 
 const BASE = sampleProject({ description: "Orders" });
 
@@ -81,14 +81,7 @@ test("emoji mode with empty field and swatch saves default emoji once", async ()
     colorDraft,
     mode,
     imageData: signal<string | null>(null) as EditorSignal<string | null>,
-    nameError: signal<string | null>(null) as EditorSignal<string | null>,
-    descError: signal<string | null>(null) as EditorSignal<string | null>,
-    iconError: signal<string | null>(null) as EditorSignal<string | null>,
-    switchError: signal<string | null>(null) as EditorSignal<string | null>,
-    marks: signal<IdentityFieldMarks | null>(
-      null,
-    ) as EditorSignal<IdentityFieldMarks | null>,
-    restored: signal(false) as EditorSignal<boolean>,
+    ...identityTestSignals(),
     baseline: signal(BASE) as EditorSignal<Project>,
     client,
     pickImage: async () => null,

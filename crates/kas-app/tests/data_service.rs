@@ -17,6 +17,17 @@ use std::sync::Arc;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+fn empty_data() -> (Arc<FakeBackupStore>, Arc<DataService>) {
+    let backups = Arc::new(FakeBackupStore::new("/data"));
+    let data = service(
+        Arc::clone(&backups),
+        Arc::new(FakeSettingsRepo::new()),
+        Arc::new(InMemoryProjectRepo::new()),
+        Arc::new(InMemoryAgentRepo::new()),
+    );
+    (backups, data)
+}
+
 fn service(
     backups: Arc<FakeBackupStore>,
     settings: Arc<FakeSettingsRepo>,
@@ -50,13 +61,7 @@ async fn retention_keeps_manual_cap() {
 
 #[tokio::test]
 async fn run_daily_skips_when_newest_under_24h() {
-    let backups = Arc::new(FakeBackupStore::new("/data"));
-    let data = service(
-        Arc::clone(&backups),
-        Arc::new(FakeSettingsRepo::new()),
-        Arc::new(InMemoryProjectRepo::new()),
-        Arc::new(InMemoryAgentRepo::new()),
-    );
+    let (_backups, data) = empty_data();
     let first = data.run_daily().await.expect("first").expect("created");
     let second = data.run_daily().await.expect("second");
     assert!(second.is_none());
@@ -135,12 +140,7 @@ async fn restore_refusals() {
 
 #[tokio::test]
 async fn keep_daily_bounds() {
-    let data = service(
-        Arc::new(FakeBackupStore::new("/data")),
-        Arc::new(FakeSettingsRepo::new()),
-        Arc::new(InMemoryProjectRepo::new()),
-        Arc::new(InMemoryAgentRepo::new()),
-    );
+    let (_backups, data) = empty_data();
     let err = data.set_keep_daily(0).await.expect_err("low");
     assert!(matches!(err, AppError::Validation(_)));
     let err = data

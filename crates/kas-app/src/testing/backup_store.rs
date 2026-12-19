@@ -2,12 +2,12 @@
 
 use crate::ports::{BackupInfo, BackupReason, BackupStore};
 use crate::testing::util::lock;
+use crate::unix_secs::unix_now;
 use crate::{AppError, AppResult};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// In-memory backup adapter with optional failure injection.
 #[derive(Default)]
@@ -119,10 +119,4 @@ impl BackupStore for FakeBackupStore {
     fn db_path(&self) -> &Path {
         &self.db_path
     }
-}
-
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }

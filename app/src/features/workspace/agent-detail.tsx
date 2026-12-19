@@ -24,6 +24,7 @@ import type { ComposerHandle } from "../../ui";
 import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { agentActionFlags } from "./agent-actions";
+import type { AgentActionHandlers } from "./agent-actions-props";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
 export type AgentDetailProps = {
@@ -36,9 +37,6 @@ export type AgentDetailProps = {
   readonly answerError?: string | null;
   readonly commandsStore?: CommandsStore;
   readonly onSelectCommands?: () => void;
-  readonly onPause?: (agent: Agent) => void | Promise<void>;
-  readonly onResume?: (agent: Agent) => void | Promise<void>;
-  readonly onStop?: (agent: Agent) => void | Promise<void>;
   readonly onSend?: (
     agent: Agent,
     text: string,
@@ -61,7 +59,7 @@ export type AgentDetailProps = {
   readonly limits?: readonly LimitState[];
   /** Clock for relative "in N min" text (minute tick). */
   readonly nowMs?: number;
-};
+} & AgentActionHandlers;
 
 /**
  * Agent header, activity stream, Pause / Resume / Stop, and Send input.

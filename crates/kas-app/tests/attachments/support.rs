@@ -4,13 +4,13 @@
 
 use kas_app::testing::{
     FakeConnector, FakeMcpAccess, FakeWorkspace, RecordingDeliverer, RecordingEventBus,
-    memory_deps, memory_deps_with_mcp, sample_model, write_bare_git_dir,
+    memory_deps, memory_deps_with_mcp, monogram_new_project, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     ATTACHMENT_MAX_BYTES, AgentService, AppError, AttachmentService, Deps, MailboxService,
-    MessageDeliverer, NewProject, ProjectService,
+    MessageDeliverer, ProjectService,
 };
-use kas_domain::{AgentKind, AgentName, PermissionMode, ProjectIcon, ProjectName, RoleName};
+use kas_domain::{AgentKind, AgentName, PermissionMode, RoleName};
 use std::sync::Arc;
 
 pub(crate) struct Harness {
@@ -49,12 +49,7 @@ pub(crate) async fn ready_files() -> (
     let git = tempfile::tempdir().expect("tempdir");
     write_bare_git_dir(git.path(), "main");
     let project = ProjectService::new(hx.deps.clone())
-        .create(NewProject {
-            name: ProjectName::new("Demo").unwrap(),
-            root: git.path().to_path_buf(),
-            description: None,
-            icon: ProjectIcon::Monogram,
-        })
+        .create(monogram_new_project("Demo", git.path().to_path_buf()))
         .await
         .unwrap();
     let service = AttachmentService::new(hx.deps.clone());

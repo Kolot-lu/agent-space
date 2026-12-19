@@ -1,34 +1,22 @@
 import { expect, test } from "nsh/test";
-import type { Agent, Task } from "../../generated";
+import type { Task } from "../../generated";
+import { sampleAgent } from "../../api/sample-agent";
 import {
   buildSwitcherItems,
   filterSwitcherItems,
   type SwitcherItem,
 } from "./switcher-items";
 
-const AGENTS: readonly Agent[] = [
-  {
-    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    project_id: "11111111-1111-4111-8111-111111111111",
-    name: "frontend",
-    role: "frontend",
-    kind: "worker",
-    model: { provider: "cursor", model: "gpt-5" },
-    permission_mode: "manual",
-    status: { type: "running" },
-    token_usage: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
-  },
-  {
+const AGENTS = [
+  sampleAgent(),
+  sampleAgent({
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-    project_id: "11111111-1111-4111-8111-111111111111",
     name: "coordinator",
     role: "coordinator",
     kind: "coordinator",
     model: { provider: "claude", model: "opus" },
-    permission_mode: "manual",
     status: { type: "idle" },
-    token_usage: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
-  },
+  }),
 ];
 
 function emptySpec(): Task["spec"] {

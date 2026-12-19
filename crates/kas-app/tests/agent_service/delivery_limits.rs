@@ -52,11 +52,3 @@ async fn limit_hit_while_idle_is_dropped() {
     let after = service.get(agent.id()).await.unwrap();
     assert_eq!(after.status(), &AgentStatus::Idle);
 }
-
-async fn spawn_manual_worker(
-    fx: &Fixture,
-) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
-    let (git, project) = create_project(fx).await.unwrap();
-    let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
-    (git, service, agent)
-}

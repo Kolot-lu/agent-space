@@ -11,26 +11,38 @@ const PROJECT = sampleProject({
   root: "/tmp/projects/shop-api",
 });
 
+function openRemoveController(args: {
+  readonly onRemoved?: () => void;
+  readonly deleteProject: (
+    client: DaemonClient,
+    id: string,
+  ) => Promise<void>;
+}) {
+  const controller = createRemoveProjectController({
+    client: {} as DaemonClient,
+    getProject: () => PROJECT,
+    onRemoved: args.onRemoved ?? (() => undefined),
+    apis: { deleteProject: args.deleteProject },
+  });
+  controller.openSheet();
+  return controller;
+}
+
 test("confirm calls deleteProject with the id and navigates on success", async () => {
   const deleted: string[] = [];
   let removed = false;
   const gate: { release: (() => void) | null } = { release: null };
-  const controller = createRemoveProjectController({
-    client: {} as DaemonClient,
-    getProject: () => PROJECT,
+  const controller = openRemoveController({
     onRemoved: () => {
       removed = true;
     },
-    apis: {
-      deleteProject: async (_client, id) => {
-        deleted.push(id);
-        await new Promise<void>((resolve) => {
-          gate.release = resolve;
-        });
-      },
+    deleteProject: async (_client, id) => {
+      deleted.push(id);
+      await new Promise<void>((resolve) => {
+        gate.release = resolve;
+      });
     },
   });
-  controller.openSheet();
   expect(controller.open()).toBe(true);
   const pending = controller.confirmRemove();
   await wait(0);
@@ -46,19 +58,14 @@ test("confirm calls deleteProject with the id and navigates on success", async (
 
 test("failure shows the error and keeps the sheet open", async () => {
   let removed = false;
-  const controller = createRemoveProjectController({
-    client: {} as DaemonClient,
-    getProject: () => PROJECT,
+  const controller = openRemoveController({
     onRemoved: () => {
       removed = true;
     },
-    apis: {
-      deleteProject: async () => {
-        throw new Error("project is locked");
-      },
+    deleteProject: async () => {
+      throw new Error("project is locked");
     },
   });
-  controller.openSheet();
   await controller.confirmRemove();
   expect(controller.open()).toBe(true);
   expect(controller.error()).toBe("project is locked");
@@ -67,17 +74,11 @@ test("failure shows the error and keeps the sheet open", async () => {
 
 test("Cancel never calls the API", async () => {
   let calls = 0;
-  const controller = createRemoveProjectController({
-    client: {} as DaemonClient,
-    getProject: () => PROJECT,
-    onRemoved: () => undefined,
-    apis: {
-      deleteProject: async () => {
-        calls += 1;
-      },
+  const controller = openRemoveController({
+    deleteProject: async () => {
+      calls += 1;
     },
   });
-  controller.openSheet();
   controller.closeSheet();
   await wait(10);
   expect(calls).toBe(0);

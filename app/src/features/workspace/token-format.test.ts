@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
-import type { Agent, TokenUsage } from "../../generated";
+import type { TokenUsage } from "../../generated";
+import { sampleAgent } from "../../api/sample-agent";
 import {
   formatTokenCount,
   formatTokenUsageDetail,
@@ -65,16 +66,6 @@ test("formatTokenUsageDetail omits zero parts", () => {
   expect(formatTokenUsageDetail(EMPTY)).toBe("");
 });
 
-function agentWith(usage: TokenUsage): Agent {
-  return {
-    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    project_id: "11111111-1111-4111-8111-111111111111",
-    name: "frontend",
-    role: "frontend",
-    kind: "worker",
-    model: { provider: "cursor", model: "gpt-5" },
-    permission_mode: "manual",
-    status: { type: "running" },
-    token_usage: usage,
-  };
+function agentWith(usage: TokenUsage) {
+  return sampleAgent({ token_usage: usage });
 }

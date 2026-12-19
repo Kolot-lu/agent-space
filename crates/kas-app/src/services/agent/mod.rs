@@ -81,14 +81,7 @@ impl AgentService {
     }
 
     async fn load_project(&self, id: ProjectId) -> AppResult<kas_domain::Project> {
-        self.deps
-            .projects
-            .get(id)
-            .await?
-            .ok_or_else(|| AppError::NotFound {
-                entity: "project",
-                id: id.to_string(),
-            })
+        crate::services::lookup::load_project(&self.deps, id).await
     }
 
     async fn load_agent(&self, id: AgentId) -> AppResult<Agent> {
@@ -158,13 +151,7 @@ fn session_from_map(
 }
 
 async fn load_agent(deps: &Deps, id: AgentId) -> AppResult<Agent> {
-    deps.agents
-        .get(id)
-        .await?
-        .ok_or_else(|| AppError::NotFound {
-            entity: "agent",
-            id: id.to_string(),
-        })
+    crate::services::lookup::not_found("agent", id.to_string(), deps.agents.get(id).await?)
 }
 
 async fn save_agent(deps: &Deps, agent: Agent) -> AppResult<Agent> {

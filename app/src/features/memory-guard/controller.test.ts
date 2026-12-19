@@ -11,6 +11,15 @@ import {
 } from "./test-fixtures";
 import type { MemoryGuardController } from "./controller";
 
+function openAsk(
+  now: () => number = () => 1_000,
+): { guard: MemoryGuardController; runs: CommandRun[] } {
+  const guard = bindGuard(now);
+  const runs = [guardHeavy("a", 10)];
+  syncRam(guard, 96, runs);
+  return { guard, runs };
+}
+
 function syncRam(
   guard: MemoryGuardController,
   ram: number,
@@ -52,9 +61,7 @@ test("ask dialog opens at act with Ask, not Warn/Auto, not while snoozed", () =>
 
 test("snooze expires after 10 min at act and reopens the ask dialog", () => {
   let now = 1_000;
-  const guard = bindGuard(() => now);
-  const runs = [guardHeavy("a", 10)];
-  syncRam(guard, 96, runs);
+  const { guard, runs } = openAsk(() => now);
   expect(guard.dialogOpen()).toBe(true);
   guard.snooze();
   expect(guard.dialogOpen()).toBe(false);
@@ -64,9 +71,7 @@ test("snooze expires after 10 min at act and reopens the ask dialog", () => {
 });
 
 test("dropping below act during snooze clears it and reopens on the next climb", () => {
-  const guard = bindGuard(() => 1_000);
-  const runs = [guardHeavy("a", 10)];
-  syncRam(guard, 96, runs);
+  const { guard, runs } = openAsk();
   expect(guard.dialogOpen()).toBe(true);
   guard.snooze();
   expect(guard.dialogOpen()).toBe(false);

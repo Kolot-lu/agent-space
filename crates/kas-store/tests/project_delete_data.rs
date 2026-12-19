@@ -8,11 +8,13 @@ use kas_domain::{
     Agent, AgentEventKind, AgentId, AgentKind, AgentName, Message, MessageId, MessageKind,
     ModelChoice, ModelId, PermissionMode, PermissionOption, PermissionOptionKind,
     PermissionRequest, PermissionRequestId, Project, ProjectId, ProjectName, ProviderId, Recipient,
-    RoleName, Sender, Task, TaskId, TaskSpec, TaskTitle,
+    RoleName, Sender,
 };
 use kas_store::Store;
 use time::OffsetDateTime;
 use uuid::Uuid;
+
+mod common;
 
 #[tokio::test]
 async fn delete_data_removes_only_that_projects_rows() {
@@ -62,7 +64,7 @@ async fn seed_project(store: &Store, n: u128, name: &str) -> (ProjectId, AgentId
         .expect("agent");
     store
         .tasks()
-        .save(&sample_task(n + 20, project, name))
+        .save(&common::sample_task(n + 20, project, name))
         .await
         .expect("task");
     store
@@ -172,16 +174,6 @@ fn sample_agent(id: AgentId, project: ProjectId, name: &str) -> Agent {
             reasoning_effort: None,
         },
         PermissionMode::Manual,
-    )
-}
-
-fn sample_task(n: u128, project: ProjectId, title: &str) -> Task {
-    Task::new(
-        TaskId::from_uuid(Uuid::from_u128(n)),
-        project,
-        TaskTitle::new(title).expect("title"),
-        TaskSpec::default(),
-        RoleName::new("core").expect("role"),
     )
 }
 

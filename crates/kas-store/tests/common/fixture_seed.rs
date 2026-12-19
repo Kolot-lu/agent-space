@@ -8,7 +8,7 @@ use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, Message, MessageId, MessageKind,
     ModelChoice, ModelId, PermissionMode, PermissionOption, PermissionOptionKind,
     PermissionRequest, PermissionRequestId, ProjectId, ProviderId, Recipient, Repo, RepoId,
-    RepoName, RoleName, Sender, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
+    RepoName, RoleName, Sender, TaskCommand,
 };
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -121,7 +121,6 @@ pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
 }
 
 fn seed_tasks(conn: &Connection, project: ProjectId) {
-    let role = RoleName::new("core").expect("role");
     let task_specs: &[(u128, &str, &[TaskCommand])] = &[
         (0x5555_5555_5555_4555_8555_5555_5555_5501, "Todo", &[]),
         (
@@ -150,13 +149,7 @@ fn seed_tasks(conn: &Connection, project: ProjectId) {
         ),
     ];
     for &(n, title, commands) in task_specs {
-        let mut task = Task::new(
-            TaskId::from_uuid(Uuid::from_u128(n)),
-            project,
-            TaskTitle::new(title).expect("title"),
-            TaskSpec::default(),
-            role.clone(),
-        );
+        let mut task = super::sample_task(n, project, title);
         for command in commands {
             task.apply(*command).expect("apply");
         }

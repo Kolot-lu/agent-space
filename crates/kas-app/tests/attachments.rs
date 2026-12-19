@@ -13,18 +13,25 @@ use support::{
 };
 use uuid::Uuid;
 
-#[tokio::test]
-async fn add_bytes_ok_empty_and_too_big() {
-    let (_hx, _git, project, service) = ready_files().await;
-    let stored = service
+async fn store_shot(
+    service: &AttachmentService,
+    project: kas_domain::ProjectId,
+) -> kas_domain::Attachment {
+    service
         .add_bytes(
-            project.id(),
+            project,
             "shot.png".into(),
             Some("image/png".into()),
             b"png-bytes".to_vec(),
         )
         .await
-        .unwrap();
+        .unwrap()
+}
+
+#[tokio::test]
+async fn add_bytes_ok_empty_and_too_big() {
+    let (_hx, _git, project, service) = ready_files().await;
+    let stored = store_shot(&service, project.id()).await;
     assert_eq!(stored.name(), "shot.png");
     assert_eq!(stored.mime(), "image/png");
     assert_eq!(stored.size(), 9);
@@ -77,15 +84,7 @@ async fn add_path_ok_missing_directory_and_too_big() {
 #[tokio::test]
 async fn image_content_returns_bytes_and_rejects_non_images() {
     let (_hx, _git, project, service) = ready_files().await;
-    let image = service
-        .add_bytes(
-            project.id(),
-            "shot.png".into(),
-            Some("image/png".into()),
-            b"png-bytes".to_vec(),
-        )
-        .await
-        .unwrap();
+    let image = store_shot(&service, project.id()).await;
     let (loaded, bytes) = service.image_content(image.id()).await.unwrap();
     assert_eq!(loaded.id(), image.id());
     assert_eq!(bytes, b"png-bytes");

@@ -13,12 +13,17 @@ import {
 const PROJECT = demoProject();
 const GIT_SCAN = demoGitScan();
 
-test("applyFolder prefills name and maps the scan kind", async () => {
+function openDemoSheet() {
   const sheet = createProjectSheetState({
     inspectFolder: async () => GIT_SCAN,
     pickFolder: async () => "/tmp/demo",
   });
   sheet.openSheet();
+  return sheet;
+}
+
+test("applyFolder prefills name and maps the scan kind", async () => {
+  const sheet = openDemoSheet();
   await sheet.applyFolder("/tmp/demo");
   expect(sheet.draftName()).toBe("demo");
   const phase = sheet.phase();
@@ -27,11 +32,7 @@ test("applyFolder prefills name and maps the scan kind", async () => {
 });
 
 test("browseFolder picks a path and inspects it", async () => {
-  const sheet = createProjectSheetState({
-    inspectFolder: async () => GIT_SCAN,
-    pickFolder: async () => "/tmp/demo",
-  });
-  sheet.openSheet();
+  const sheet = openDemoSheet();
   await sheet.browseFolder();
   expect(sheet.phase().kind).toBe("ready");
   expect(sheet.draftName()).toBe("demo");
