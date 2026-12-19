@@ -53,7 +53,7 @@ export function DataSettings(props: DataSettingsProps) {
     }
   });
 
-  const nowMs = signal(Date.now());
+  const nowMs = signal(controller.nowMs());
 
   return (
     <SettingsPage

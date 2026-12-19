@@ -291,5 +291,6 @@ export function createDataSettingsController(
     seed,
     seedPhase,
     findBackup,
+    nowMs: now,
   };
 }
