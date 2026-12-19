@@ -320,3 +320,32 @@ fn resources_line_formats_paused_gate() {
         "Resources: personal (detected) · 10 CPUs · 32 GB · heavy cap 1 · background paused (on battery)"
     );
 }
+
+#[test]
+fn storage_line_without_cached_report() {
+    assert_eq!(
+        crate::doctor_storage::format_storage_line("Demo", None),
+        "Storage Demo: not scanned yet"
+    );
+}
+
+#[test]
+fn storage_line_with_cached_report() {
+    let report = kas_domain::StorageReport {
+        project: kas_domain::ProjectId::from_uuid(uuid::Uuid::from_u128(1)),
+        root: std::path::PathBuf::from("/tmp/demo/.kas"),
+        total_bytes: 12_400_000_000,
+        free_bytes: 9_100_000_000,
+        auto_bytes: 1_200_000_000,
+        keep_bytes: 2_100_000_000,
+        items: Vec::new(),
+        scanned_at: time::OffsetDateTime::UNIX_EPOCH,
+        volume_free_bytes: 0,
+        volume_total_bytes: 0,
+        scanning: false,
+    };
+    assert_eq!(
+        crate::doctor_storage::format_storage_line("Demo", Some(&report)),
+        "Storage Demo: 12.4 GB (free 9.1 GB, auto 1.2 GB, keep 2.1 GB)"
+    );
+}

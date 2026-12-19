@@ -130,6 +130,7 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
     if let Some(line) = resources_line().await {
         lines.push(line);
     }
+    lines.extend(crate::doctor_storage::storage_lines().await);
     Ok((lines, ok))
 }
 

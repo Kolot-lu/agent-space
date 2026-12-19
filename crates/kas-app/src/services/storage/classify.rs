@@ -36,7 +36,9 @@ async fn classify_one(
     now: OffsetDateTime,
 ) -> AppResult<StorageItem> {
     let hint = hint_for(&node, agents, now);
-    let stored = marks.get(&node.rel_path).and_then(|mark| mark.auto_since);
+    let (stored, approval_requested_by) = marks.get(&node.rel_path).map_or((None, None), |mark| {
+        (mark.auto_since, mark.approval_requested_by)
+    });
     sync_auto_mark(service, project, &node.rel_path, hint, stored, now).await?;
     let auto_since = if matches!(hint, ClassHint::Auto) {
         Some(stored.unwrap_or(now))
@@ -55,6 +57,7 @@ async fn classify_one(
         bytes: node.bytes,
         class: hint.into_class(auto_since, now),
         agent: owner_agent(&node.abs_path, agents),
+        approval_requested_by,
         modified_at: node.modified_at,
         children,
     })

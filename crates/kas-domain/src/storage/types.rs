@@ -139,6 +139,8 @@ pub struct StorageItem {
     pub class: StorageClass,
     /// Agent that owns this path, when known.
     pub agent: Option<AgentId>,
+    /// Agent that asked the user to remove this Keep item.
+    pub approval_requested_by: Option<AgentId>,
     /// Last modification time of the path.
     pub modified_at: OffsetDateTime,
     /// Nested cache directories of a worktree.

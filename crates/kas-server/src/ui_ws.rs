@@ -17,7 +17,7 @@ use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SettingsService,
+    ResourceGovernor, ReviewService, SettingsService, StorageService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -41,6 +41,7 @@ pub(crate) struct UiState {
     pub(crate) model_catalog: Arc<ModelCatalogService>,
     pub(crate) memory: Arc<MemoryService>,
     pub(crate) governor: Arc<ResourceGovernor>,
+    pub(crate) storage: Arc<StorageService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
     pub(crate) identity: DaemonIdentity,
@@ -88,6 +89,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             model_catalog: Arc::clone(&state.model_catalog),
             memory: Arc::clone(&state.memory),
             governor: Arc::clone(&state.governor),
+            storage: Arc::clone(&state.storage),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             doctor: Arc::clone(&state.doctor),
             identity: state.identity.clone(),
@@ -189,9 +191,7 @@ async fn serve_authenticated(
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
-                        let Some(event) = mapping::event(app_event) else {
-                            continue;
-                        };
+                        let event = mapping::event(app_event);
                         let message = ServerMessage::Event { event };
                         if out_tx.send(message).is_err() {
                             break;

@@ -26,7 +26,11 @@ impl Handler {
                 name,
                 description,
                 icon,
-            } => self.update_project(id, name, description, icon).await,
+                storage_path,
+            } => {
+                self.update_project(id, name, description, icon, storage_path)
+                    .await
+            }
             Command::SetProjectIconImage { id, path } => {
                 self.set_project_icon_image(id, path).await
             }
@@ -163,6 +167,12 @@ impl Handler {
             Command::GetResources => self.get_resources(),
             Command::SetDeviceProfile { profile } => self.set_device_profile(profile).await,
             Command::UseAutomaticLimits => self.use_automatic_limits().await,
+            Command::GetStorage { project_id } => self.get_storage(project_id).await,
+            Command::CleanupStorage {
+                project_id,
+                request,
+                confirmed,
+            } => self.cleanup_storage(project_id, request, confirmed).await,
         }
     }
 }

@@ -128,4 +128,9 @@ pub enum Event {
         /// Snapshot after the change.
         view: ResourceView,
     },
+    /// Cached storage report for a project changed. Clients refetch with `GetStorage`.
+    StorageChanged {
+        /// Project whose zone changed.
+        project_id: ProjectId,
+    },
 }

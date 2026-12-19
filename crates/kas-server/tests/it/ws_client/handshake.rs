@@ -206,6 +206,7 @@ async fn update_project_and_get_project_icon() {
                 emoji: "🚀".into(),
                 color: kas_protocol::IconColor::Blue,
             }),
+            storage_path: None,
         },
     )
     .await;

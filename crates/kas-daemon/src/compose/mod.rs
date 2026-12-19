@@ -200,7 +200,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&governor),
     )
     .await?;
-    spawn_storage_jobs(storage);
+    spawn_storage_jobs(Arc::clone(&storage));
     tracing::info!(
         profile = governor.budget().profile.as_str(),
         heavy_cap = governor.budget().heavy_cap,
@@ -269,6 +269,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         mailbox: Arc::clone(&mailbox),
         commands: Arc::clone(&commands),
         governor,
+        storage,
         panic,
         review,
         checkpoints,

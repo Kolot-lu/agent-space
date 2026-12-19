@@ -24,6 +24,7 @@ mod memory_records;
 mod models;
 mod project_identity;
 mod project_ops;
+mod storage;
 mod worker;
 
 /// Shared rmcp imports for `#[tool]` handler modules (avoids duplicated use-blocks).
@@ -61,6 +62,7 @@ impl McpHandler {
             + Self::memory_context_router()
             + Self::worker_router()
             + Self::commands_router()
+            + Self::storage_router()
             + stubs::worker_stubs();
         Self::with_router(tokens, app, tools)
     }
@@ -98,6 +100,7 @@ impl McpHandler {
             + Self::models_router()
             + Self::commands_router()
             + Self::commands_coord_router()
+            + Self::storage_router()
             + stubs::coordinator_stubs()
     }
 

@@ -4,7 +4,7 @@ use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
     MailboxService, ModelCatalogService, ProjectService, ResourceGovernor, ReviewService,
-    SettingsService, TaskService,
+    SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -20,6 +20,7 @@ pub struct McpApp {
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
     governor: Arc<ResourceGovernor>,
+    storage: Arc<StorageService>,
     settings: Arc<SettingsService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
@@ -41,6 +42,7 @@ impl Clone for McpApp {
             mailbox: Arc::clone(&self.mailbox),
             commands: Arc::clone(&self.commands),
             governor: Arc::clone(&self.governor),
+            storage: Arc::clone(&self.storage),
             settings: Arc::clone(&self.settings),
             model_catalog: Arc::clone(&self.model_catalog),
             memory: Arc::clone(&self.memory),
@@ -68,6 +70,7 @@ impl McpApp {
         mailbox: Arc<MailboxService>,
         commands: Arc<CommandService>,
         governor: Arc<ResourceGovernor>,
+        storage: Arc<StorageService>,
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
@@ -89,6 +92,7 @@ impl McpApp {
             mailbox,
             commands,
             governor,
+            storage,
             settings,
             model_catalog,
             memory,
@@ -119,6 +123,12 @@ impl McpApp {
     #[must_use]
     pub fn governor(&self) -> &ResourceGovernor {
         &self.governor
+    }
+
+    /// Project storage zone, cached reports and cleanup.
+    #[must_use]
+    pub fn storage(&self) -> &StorageService {
+        &self.storage
     }
 
     /// In-memory model defaults and last-used choices.

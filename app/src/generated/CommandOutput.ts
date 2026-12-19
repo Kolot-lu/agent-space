@@ -8,6 +8,7 @@ import type { AttachmentDto } from "./AttachmentDto";
 import type { BackupInfo } from "./BackupInfo";
 import type { BackupList } from "./BackupList";
 import type { Checkpoint } from "./Checkpoint";
+import type { CleanupOutcome } from "./CleanupOutcome";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
 import type { FileChange } from "./FileChange";
@@ -27,6 +28,7 @@ import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
+import type { StorageReport } from "./StorageReport";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
 import type { TaskCheckpoints } from "./TaskCheckpoints";
@@ -252,4 +254,12 @@ status: SemanticSearchStatus, } | { "type": "resources",
 /**
  * Facts, budget, limits and background gate.
  */
-view: ResourceView, };
+view: ResourceView, } | { "type": "storage", 
+/**
+ * Accounting snapshot.
+ */
+report: StorageReport, } | { "type": "cleanup", 
+/**
+ * Removed, kept and needs-approval items plus freed bytes.
+ */
+outcome: CleanupOutcome, };

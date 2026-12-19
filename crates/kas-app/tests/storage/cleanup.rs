@@ -64,6 +64,31 @@ async fn agent_removes_free_and_asks_approval_for_keep() {
     assert!(marks.iter().any(|mark| {
         mark.rel_path == "worktrees/worker/repo" && mark.approval_requested_by == Some(agent)
     }));
+    let report = fx.storage.report(fx.project.id()).await.unwrap();
+    let keep_item = report
+        .items
+        .iter()
+        .find(|item| item.rel_path == "worktrees/worker/repo")
+        .unwrap();
+    assert_eq!(keep_item.approval_requested_by, Some(agent));
+    fx.storage
+        .cleanup(
+            fx.project.id(),
+            CleanupRequest::Item(keep_id),
+            Actor::User,
+            true,
+        )
+        .await
+        .unwrap();
+    fx.plant(Vec::new());
+    fx.scan().await;
+    let after = fx.storage.report(fx.project.id()).await.unwrap();
+    assert!(
+        after
+            .items
+            .iter()
+            .all(|item| item.rel_path != "worktrees/worker/repo")
+    );
 }
 
 #[tokio::test]

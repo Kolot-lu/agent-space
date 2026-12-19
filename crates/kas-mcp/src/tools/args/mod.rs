@@ -6,6 +6,7 @@ mod mailbox;
 mod memory;
 mod models;
 mod project;
+mod storage;
 mod tasks;
 
 pub(crate) use mailbox::{
@@ -33,6 +34,8 @@ pub(crate) use commands::{
     CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
     SetCommandLimitsArgs,
 };
+
+pub(crate) use storage::{CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceArgs};
 
 pub(crate) use memory::{
     GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,

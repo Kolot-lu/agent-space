@@ -116,6 +116,7 @@ impl Handler {
         name: Option<String>,
         description: Option<Option<String>>,
         icon: Option<kas_protocol::ProjectIconInput>,
+        storage_path: Option<Option<String>>,
     ) -> Outcome {
         let name = match name {
             Some(text) => match ProjectName::new(text) {
@@ -139,11 +140,17 @@ impl Handler {
                 Err(err) => return domain_failure(err),
             },
         };
+        let storage_path = match storage_path_patch(storage_path) {
+            Ok(path) => path,
+            Err(reason) => {
+                return failure(kas_app::AppError::Validation(reason));
+            }
+        };
         let patch = ProjectPatch {
             name,
             description,
             icon,
-            storage_path: None,
+            storage_path,
         };
         self.with_project_id(project, |id| async move {
             map_project(self.projects.update(id, patch, EditOrigin::User).await)
@@ -201,6 +208,23 @@ impl Handler {
             )
         })
         .await
+    }
+}
+
+#[allow(clippy::option_option)]
+fn storage_path_patch(
+    storage_path: Option<Option<String>>,
+) -> Result<Option<Option<PathBuf>>, String> {
+    match storage_path {
+        None => Ok(None),
+        Some(None) => Ok(Some(None)),
+        Some(Some(text)) => {
+            let path = PathBuf::from(text);
+            if !path.is_absolute() {
+                return Err("storage_path must be an absolute path".into());
+            }
+            Ok(Some(Some(path)))
+        }
     }
 }
 

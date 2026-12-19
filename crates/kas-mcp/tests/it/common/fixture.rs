@@ -9,15 +9,15 @@ use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
-    FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore, RecordingDeliverer,
-    RecordingEventBus, ScriptedProviderSetup, manual_governor, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore,
+    InMemoryStorageMarks, RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup,
+    manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
     MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
     ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService,
+    SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -34,6 +34,9 @@ pub(crate) struct Fixture {
     pub limits: Arc<LimitService>,
     pub commands: Arc<CommandService>,
     pub command_runner: Arc<FakeCommandRunner>,
+    pub storage: Arc<StorageService>,
+    pub storage_scanner: Arc<FakeStorageScanner>,
+    pub project_root: std::path::PathBuf,
     pub settings: Arc<SettingsService>,
     pub bus: Arc<RecordingEventBus>,
     pub project_id: kas_domain::ProjectId,
@@ -125,10 +128,11 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let workspace = Arc::new(FakeWorkspace::new(
         std::env::temp_dir().join(workspace_leaf),
     ));
+    let workspace_port = Arc::clone(&workspace) as Arc<dyn kas_app::Workspace>;
     let deps = memory_deps(
         Arc::clone(&bus) as Arc<dyn EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
-        workspace as Arc<dyn kas_app::Workspace>,
+        Arc::clone(&workspace_port),
     );
     let mailbox = Arc::new(MailboxService::new(
         deps.clone(),
@@ -205,6 +209,9 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
     let (commands, command_runner, governor) = mcp_command_service(&deps, &agents, &bus);
+    let (storage, storage_scanner) =
+        mcp_storage_service(&deps, Arc::clone(&workspace_port), Arc::clone(&governor));
+    agents.bind_storage(Arc::clone(&storage));
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
@@ -219,6 +226,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         mailbox,
         Arc::clone(&commands),
         governor,
+        Arc::clone(&storage),
         Arc::clone(&settings),
         catalog,
         review,
@@ -235,6 +243,9 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         limits,
         commands,
         command_runner,
+        storage,
+        storage_scanner,
+        project_root: git.path().to_path_buf(),
         settings,
         bus,
         project_id: project.id(),
@@ -285,6 +296,27 @@ fn mcp_command_service(
         Arc::clone(&governor),
     );
     (service, runner, governor)
+}
+
+fn mcp_storage_service(
+    deps: &kas_app::Deps,
+    workspace: Arc<dyn kas_app::Workspace>,
+    governor: Arc<kas_app::ResourceGovernor>,
+) -> (Arc<StorageService>, Arc<FakeStorageScanner>) {
+    let scanner = Arc::new(FakeStorageScanner::new());
+    let storage = StorageService::new(StorageDeps {
+        projects: Arc::clone(&deps.projects),
+        agents: Arc::clone(&deps.agents),
+        workspace,
+        scanner: Arc::clone(&scanner) as Arc<dyn StorageScanner>,
+        marks: Arc::new(InMemoryStorageMarks::new()) as Arc<dyn StorageMarks>,
+        clock: Arc::clone(&deps.clock),
+        bus: Arc::clone(&deps.bus),
+        governor,
+        data_dir: std::env::temp_dir().join("kas-mcp-storage"),
+        deliverer: Arc::new(kas_app::NoopDeliverer) as Arc<dyn kas_app::MessageDeliverer>,
+    });
+    (storage, scanner)
 }
 
 /// Creates a second project named `Other` with its own git temp dir.

@@ -2,6 +2,7 @@
 import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AttachmentId } from "./AttachmentId";
+import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
@@ -78,7 +79,11 @@ description?: string | null,
 /**
  * New icon (monogram or emoji).
  */
-icon?: ProjectIconInput, } | { "type": "set_project_icon_image", 
+icon?: ProjectIconInput, 
+/**
+ * Absolute storage-zone path, or `null` to clear the override.
+ */
+storage_path?: string | null, } | { "type": "set_project_icon_image", 
 /**
  * Project to update.
  */
@@ -447,4 +452,20 @@ enabled: boolean, } | { "type": "get_resources" } | { "type": "set_device_profil
 /**
  * Profile override, or `null` to detect.
  */
-profile: DeviceProfile | null, } | { "type": "use_automatic_limits" };
+profile: DeviceProfile | null, } | { "type": "use_automatic_limits" } | { "type": "get_storage", 
+/**
+ * Project whose zone to describe.
+ */
+project_id: ProjectId, } | { "type": "cleanup_storage", 
+/**
+ * Project whose items to clean.
+ */
+project_id: ProjectId, 
+/**
+ * One item, every free item, or every free and auto item.
+ */
+request: CleanupRequest, 
+/**
+ * Required to remove a dirty or unmerged Keep worktree.
+ */
+confirmed: boolean, };

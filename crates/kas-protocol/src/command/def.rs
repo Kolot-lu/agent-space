@@ -62,9 +62,10 @@ pub enum Command {
         /// Repository to commit.
         repo: RepoId,
     },
-    /// Updates project name, description and/or icon.
+    /// Updates project name, description, icon and/or storage-zone path.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
-    /// `description: null` clears the description; omitted fields are unchanged.
+    /// `description: null` clears the description; `storage_path: null` clears the override.
+    /// Omitted fields are unchanged.
     UpdateProject {
         /// Project to update.
         id: ProjectId,
@@ -85,6 +86,15 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         icon: Option<ProjectIconInput>,
+        /// Absolute storage-zone path, or `null` to clear the override.
+        #[allow(clippy::option_option)]
+        #[serde(
+            default,
+            deserialize_with = "crate::serde_opt::deserialize_optional_nullable",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional, type = "string | null")]
+        storage_path: Option<Option<String>>,
     },
     /// Sets the project icon from a local PNG/JPEG path.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
@@ -561,4 +571,20 @@ pub enum Command {
     /// Switches command limits back to automatic. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     UseAutomaticLimits,
+    /// Cached storage report for a project.
+    /// Returns [`CommandOutput::Storage`](crate::CommandOutput::Storage).
+    GetStorage {
+        /// Project whose zone to describe.
+        project_id: ProjectId,
+    },
+    /// Removes storage items according to actor rules. The UI is the user actor.
+    /// Returns [`CommandOutput::Cleanup`](crate::CommandOutput::Cleanup).
+    CleanupStorage {
+        /// Project whose items to clean.
+        project_id: ProjectId,
+        /// One item, every free item, or every free and auto item.
+        request: crate::CleanupRequest,
+        /// Required to remove a dirty or unmerged Keep worktree.
+        confirmed: bool,
+    },
 }

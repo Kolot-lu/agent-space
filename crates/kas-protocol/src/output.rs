@@ -251,4 +251,14 @@ pub enum CommandOutput {
         /// Facts, budget, limits and background gate.
         view: dto::ResourceView,
     },
+    /// Cached project storage report.
+    Storage {
+        /// Accounting snapshot.
+        report: dto::StorageReport,
+    },
+    /// Result of a storage cleanup pass.
+    Cleanup {
+        /// Removed, kept and needs-approval items plus freed bytes.
+        outcome: dto::CleanupOutcome,
+    },
 }

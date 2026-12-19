@@ -141,4 +141,8 @@ pub struct Project {
     pub coordinator_can_edit_identity: bool,
     /// Repositories attached to the project (the first one is the primary).
     pub repos: Vec<ProjectRepo>,
+    /// Absolute storage-zone override; omitted when the zone is `<root>/.kas`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub storage_path: Option<String>,
 }

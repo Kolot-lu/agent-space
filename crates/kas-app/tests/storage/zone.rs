@@ -40,6 +40,17 @@ async fn zone_root_uses_storage_path_override() {
 }
 
 #[tokio::test]
+async fn cached_report_never_schedules_a_scan() {
+    let fx = fx().await;
+    assert!(fx.storage.cached_report(fx.project.id()).is_none());
+    assert_eq!(fx.scanner.scan_count(), 0);
+    fx.scan().await;
+    let cached = fx.storage.cached_report(fx.project.id()).unwrap();
+    assert!(!cached.scanning);
+    assert_eq!(fx.scanner.scan_count(), 1);
+}
+
+#[tokio::test]
 async fn report_does_not_walk_on_the_request_path() {
     let fx = fx().await;
     let report = fx.storage.report(fx.project.id()).await.unwrap();

@@ -47,6 +47,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             name: None,
             description: None,
             icon: None::<ProjectIconInput>,
+            storage_path: None,
         },
         Command::SetProjectIconImage {
             id: project.clone(),
@@ -284,5 +285,13 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),
         },
         Command::UseAutomaticLimits,
+        Command::GetStorage {
+            project_id: project.clone(),
+        },
+        Command::CleanupStorage {
+            project_id: project,
+            request: kas_protocol::CleanupRequest::All(kas_protocol::CleanupAll::AllFree),
+            confirmed: false,
+        },
     ]
 }

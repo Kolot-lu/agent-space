@@ -15,12 +15,13 @@ mod ws;
 use crate::DoctorRunner;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, manual_governor,
+    FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeStorageScanner,
+    FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, CoordinatorService, Deps,
     DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ResourceGovernor, SettingsRepo,
-    SettingsService, ToolHealth,
+    SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -131,6 +132,33 @@ fn fake_command_deps(
         settings,
         storage: None,
     }
+}
+
+/// Storage ports returned by [`test_storage_service`].
+pub struct TestStorage {
+    /// Shared storage service.
+    pub service: Arc<StorageService>,
+    /// Planted scan snapshot.
+    pub scanner: Arc<FakeStorageScanner>,
+}
+
+/// Builds a [`StorageService`] on fakes for UI harnesses.
+#[must_use]
+pub fn test_storage_service(deps: &Deps, governor: Arc<ResourceGovernor>) -> TestStorage {
+    let scanner = Arc::new(FakeStorageScanner::new());
+    let service = StorageService::new(StorageDeps {
+        projects: Arc::clone(&deps.projects),
+        agents: Arc::clone(&deps.agents),
+        workspace: Arc::clone(&deps.workspace),
+        scanner: Arc::clone(&scanner) as Arc<dyn StorageScanner>,
+        marks: Arc::new(InMemoryStorageMarks::new()) as Arc<dyn StorageMarks>,
+        clock: Arc::clone(&deps.clock),
+        bus: Arc::clone(&deps.bus),
+        governor,
+        data_dir: std::env::temp_dir().join("kas-server-storage"),
+        deliverer: Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
+    });
+    TestStorage { service, scanner }
 }
 
 /// Static doctor runner that reports the fake provider as healthy (WS tests).

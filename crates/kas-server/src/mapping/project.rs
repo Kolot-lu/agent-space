@@ -21,6 +21,9 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         isolation: isolation_mode_out(project.isolation()),
         coordinator_can_edit_identity: project.coordinator_can_edit_identity(),
         repos: project.repos().iter().map(project_repo).collect(),
+        storage_path: project
+            .storage_path()
+            .map(|path| path.to_string_lossy().into_owned()),
     }
 }
 

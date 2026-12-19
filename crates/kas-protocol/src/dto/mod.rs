@@ -14,6 +14,7 @@ mod project;
 mod provider_setup;
 mod resources;
 mod settings;
+mod storage;
 mod task;
 mod timeline;
 
@@ -51,6 +52,10 @@ pub use resources::{
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
+};
+pub use storage::{
+    CleanupAll, CleanupOutcome, CleanupRequest, KeepReason, KeptItem, StorageClass, StorageItem,
+    StorageItemKind, StorageReport,
 };
 pub use task::{
     ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange,

@@ -7,6 +7,7 @@ mod events;
 mod memory;
 mod models;
 mod result;
+mod storage;
 mod summary;
 
 #[cfg(test)]
@@ -27,6 +28,7 @@ pub(crate) use models::{format_model_catalog, format_model_settings, format_prov
 pub(crate) use result::{
     app_err, bad_args, map_app_list, map_app_result, text_err, text_lines_or_empty, text_ok,
 };
+pub(crate) use storage::{format_cleanup_outcome, format_storage_report, format_sync_outcome};
 pub(crate) use summary::{
     format_icon, format_message, format_permission, format_project_overview, format_task,
 };

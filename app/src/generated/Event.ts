@@ -118,4 +118,8 @@ total: number, } | { "type": "resources_changed",
 /**
  * Snapshot after the change.
  */
-view: ResourceView, };
+view: ResourceView, } | { "type": "storage_changed", 
+/**
+ * Project whose zone changed.
+ */
+project_id: ProjectId, };

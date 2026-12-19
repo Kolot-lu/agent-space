@@ -157,3 +157,5 @@ mod permissions;
 mod resources;
 #[path = "ws_client/shutdown.rs"]
 mod shutdown;
+#[path = "ws_client/storage.rs"]
+mod storage;

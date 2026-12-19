@@ -1,6 +1,9 @@
 //! Live `/ui` WebSocket harness for integration tests.
 
-use super::{TestCommands, fake_doctor_runner, test_agent_service, test_command_service};
+use super::{
+    TestCommands, TestStorage, fake_doctor_runner, test_agent_service, test_command_service,
+    test_storage_service,
+};
 use crate::{DaemonIdentity, MemoryService, SetSemanticSearch, ShutdownHandle, UiServer};
 use kas_app::ports::EmbedderStatus;
 use kas_app::testing::{
@@ -37,6 +40,10 @@ pub struct UiHarness {
     pub commands: Arc<CommandService>,
     /// Resource governor shared with the server.
     pub governor: Arc<kas_app::ResourceGovernor>,
+    /// Storage service shared with the server.
+    pub storage: Arc<kas_app::StorageService>,
+    /// Planted storage scan snapshot.
+    pub storage_scanner: Arc<kas_app::testing::FakeStorageScanner>,
     /// Scripted command runner behind [`Self::commands`].
     pub command_runner: Arc<FakeCommandRunner>,
     /// Model discovery double (for refresh_models tests).
@@ -81,6 +88,11 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         monitor: _,
         governor,
     } = test_command_service(&deps, &mailbox);
+    let TestStorage {
+        service: storage,
+        scanner: storage_scanner,
+    } = test_storage_service(&deps, Arc::clone(&governor));
+    agents.bind_storage(Arc::clone(&storage));
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
@@ -145,6 +157,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             model_catalog,
             memory,
             governor: Arc::clone(&governor),
+            storage: Arc::clone(&storage),
             set_semantic_search,
             doctor: fake_doctor_runner(),
             identity: DaemonIdentity::for_tests(),
@@ -174,6 +187,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         mailbox,
         commands,
         governor,
+        storage,
+        storage_scanner,
         command_runner,
         discovery,
         setup_probe,

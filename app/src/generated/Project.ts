@@ -44,4 +44,8 @@ coordinator_can_edit_identity: boolean,
 /**
  * Repositories attached to the project (the first one is the primary).
  */
-repos: Array<ProjectRepo>, };
+repos: Array<ProjectRepo>, 
+/**
+ * Absolute storage-zone override; omitted when the zone is `<root>/.kas`.
+ */
+storage_path?: string, };

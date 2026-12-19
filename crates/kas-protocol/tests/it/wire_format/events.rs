@@ -95,6 +95,7 @@ fn project_includes_repos() {
             path: "/tmp/demo".into(),
             default_branch: "main".into(),
         }],
+        storage_path: None,
     };
     assert_wire(
         &project,

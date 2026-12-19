@@ -15,6 +15,7 @@ pub(crate) fn classify(command: &Command) -> Parity {
 
 fn classify_tool(command: &Command) -> Option<Parity> {
     Some(match command {
+        // storage_path on UpdateProject is UI-only: a user setting, not an identity edit.
         Command::UpdateProject { .. } => Parity::Tool("update_project"),
         Command::UndoProjectIdentity { .. } => Parity::Tool("undo_project_identity"),
         Command::RescanProject { .. } => Parity::Tool("rescan_project"),
@@ -53,6 +54,8 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
         Command::GetSystemLoad => Parity::Tool("get_system_load"),
         Command::GetAttachments { .. } => Parity::Tool("get_attachment"),
+        Command::GetStorage { .. } => Parity::Tool("get_storage"),
+        Command::CleanupStorage { .. } => Parity::Tool("cleanup_storage"),
         _ => return None,
     })
 }
@@ -213,5 +216,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::GetResources => "GetResources",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::UseAutomaticLimits => "UseAutomaticLimits",
+        Command::GetStorage { .. } => "GetStorage",
+        Command::CleanupStorage { .. } => "CleanupStorage",
     }
 }

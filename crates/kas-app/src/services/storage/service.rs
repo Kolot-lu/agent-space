@@ -92,6 +92,15 @@ impl StorageService {
         Ok(tmp)
     }
 
+    /// Cached report for `project`, if a scan has stored one.
+    ///
+    /// Never schedules a scan. Returns `None` when the project has never been scanned
+    /// (or the last scan has not finished storing a report).
+    #[must_use]
+    pub fn cached_report(&self, project: ProjectId) -> Option<StorageReport> {
+        self.cached(project)
+    }
+
     /// Cached report. A never-scanned project schedules a scan and returns an empty
     /// report with `scanning: true`. Never walks the disk on this path.
     ///
