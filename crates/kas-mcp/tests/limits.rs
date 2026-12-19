@@ -4,7 +4,8 @@
 
 mod common;
 
-use common::{Fixture, call_coord_tool, fixture};
+use common::fixture::{Fixture, fixture};
+use common::http::call_coord_tool;
 use kas_app::testing::{force_waiting_limit, sample_model, write_bare_git_dir};
 use kas_app::{NewProject, ProjectService};
 use kas_domain::{

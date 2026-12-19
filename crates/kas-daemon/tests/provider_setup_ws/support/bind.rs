@@ -1,0 +1,237 @@
+//! Server bind helpers for provider setup WS tests.
+
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::too_many_lines
+)]
+
+use kas_app::testing::{
+    FakeArtifactFetcher, FakeConnector, FakeInstallPlanner, FakeProviderAuth, FakeSettingsRepo,
+    FakeWorkspace, InMemorySecretStore, RecordingUrlOpener, ScriptedProviderSetup, memory_deps,
+    write_bare_git_dir,
+};
+use kas_app::{
+    BroadcastEventBus, EventBus, InstallPlanner, ProviderAuthPorts, ProviderInstallPorts,
+    ProviderSetupService, SecretStore, SettingsRepo,
+};
+use kas_domain::ProviderId;
+use kas_protocol::{
+    AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
+    RequestId,
+};
+use kas_providers::{ProviderLaunchPrep, SearchRoots};
+use kas_server::testing::{
+    WsStream, connect, expect_agent_response, expect_project_response, expect_welcome, send_client,
+    send_request,
+};
+use kas_server::{UiHost, UiServer};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+pub(crate) const API_KEY: &str = "placeholder-api-key";
+
+pub(crate) async fn start_server() -> (WsStream, Arc<FakeConnector>) {
+    let root = tempfile::tempdir().expect("temp");
+    let connector = Arc::new(FakeConnector::new());
+    connector.register_provider(ProviderId::new("claude").expect("id"), true);
+    connector.register_provider(ProviderId::new("cursor").expect("id"), true);
+    connector
+        .register_planned("codex", "Codex")
+        .expect("planned");
+    let secrets = Arc::new(InMemorySecretStore::new());
+    let settings = Arc::new(FakeSettingsRepo::new());
+    let ws = bind_ui(
+        root.path(),
+        Arc::clone(&connector),
+        secrets,
+        settings,
+        Arc::new(FakeInstallPlanner::new()) as Arc<dyn InstallPlanner>,
+    )
+    .await;
+    (ws, connector)
+}
+
+pub(crate) struct UiBind {
+    pub(crate) root: PathBuf,
+    pub(crate) connector: Arc<FakeConnector>,
+    pub(crate) secrets: Arc<InMemorySecretStore>,
+    pub(crate) settings: Arc<FakeSettingsRepo>,
+    pub(crate) planner: Arc<dyn InstallPlanner>,
+    pub(crate) scripted: Arc<ScriptedProviderSetup>,
+    pub(crate) auth: Arc<FakeProviderAuth>,
+    pub(crate) opener: Arc<RecordingUrlOpener>,
+}
+
+pub(crate) async fn bind_ui(
+    root: &Path,
+    connector: Arc<FakeConnector>,
+    secrets: Arc<InMemorySecretStore>,
+    settings: Arc<FakeSettingsRepo>,
+    planner: Arc<dyn InstallPlanner>,
+) -> WsStream {
+    bind_ui_parts(UiBind {
+        root: root.to_path_buf(),
+        connector,
+        secrets,
+        settings,
+        planner,
+        scripted: Arc::new(ScriptedProviderSetup::new()),
+        auth: Arc::new(FakeProviderAuth::new()),
+        opener: Arc::new(RecordingUrlOpener::new()),
+    })
+    .await
+}
+
+pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
+    let UiBind {
+        root,
+        connector,
+        secrets,
+        settings,
+        planner,
+        scripted,
+        auth,
+        opener,
+    } = parts;
+    let bus = Arc::new(BroadcastEventBus::new(64));
+    let mut deps = memory_deps(
+        Arc::clone(&bus) as Arc<dyn EventBus>,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeWorkspace::new(root.join("worktrees"))),
+    );
+    deps.launch = Arc::new(ProviderLaunchPrep::new(
+        Arc::clone(&settings) as Arc<dyn SettingsRepo>,
+        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+        SearchRoots::new(root.join("empty-home"), Vec::new()),
+    ));
+    let setup = Arc::new(
+        ProviderSetupService::new(
+            Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+            Arc::clone(&scripted) as Arc<dyn kas_app::ProviderSetup>,
+            Arc::clone(&secrets) as Arc<dyn SecretStore>,
+            Arc::clone(&settings) as Arc<dyn SettingsRepo>,
+            Arc::clone(&deps.bus),
+            ProviderInstallPorts {
+                planner,
+                fetcher: Arc::new(FakeArtifactFetcher::new()) as Arc<dyn kas_app::ArtifactFetcher>,
+                providers_root: root.join("providers"),
+            },
+        )
+        .with_auth(ProviderAuthPorts::new(
+            Arc::clone(&auth) as Arc<dyn kas_app::ProviderAuth>,
+            Arc::clone(&opener) as Arc<dyn kas_app::UrlOpener>,
+        ))
+        .with_sign_in_timing(Duration::from_millis(20), Duration::from_secs(2)),
+    );
+    let (agents, mailbox, coordinator, settings_service) =
+        kas_server::testing::test_agent_service(deps.clone()).await;
+    let commands = kas_server::testing::test_command_service(&deps, &mailbox).service;
+    let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
+    let checkpoints =
+        kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
+        .with_checkpoints(Arc::clone(&checkpoints));
+    let model_catalog = Arc::new(kas_app::ModelCatalogService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(kas_app::testing::FakeModelCatalogRepo::new()),
+        Arc::new(kas_app::testing::FakeModelDiscovery::new()),
+        Arc::clone(&setup),
+        Arc::clone(&deps.clock),
+        Arc::clone(&deps.bus),
+    ));
+    let data = kas_app::DataService::new(
+        Arc::new(kas_app::testing::FakeBackupStore::new(root.clone())),
+        Arc::clone(&settings) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.projects),
+        Arc::clone(&deps.agents),
+        9,
+    );
+    let limits = kas_app::testing::utc_limit_service(
+        deps.clone(),
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+    );
+    let host = UiHost {
+        commands,
+        panic,
+        review,
+        checkpoints,
+        data,
+        limits,
+        setup,
+        model_catalog,
+        doctor: kas_server::testing::fake_doctor_runner(),
+        identity: kas_server::DaemonIdentity::for_tests(),
+        shutdown: kas_server::ShutdownHandle::new(),
+    };
+    let app = UiServer::new(
+        deps,
+        agents,
+        mailbox,
+        coordinator,
+        settings_service,
+        host,
+        "test-token".into(),
+    )
+    .router();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("serve");
+    });
+    let mut ws = connect(&format!("ws://{addr}/ui")).await;
+    send_client(
+        &mut ws,
+        &ClientMessage::Hello {
+            protocol_version: PROTOCOL_VERSION,
+            token: "test-token".into(),
+            client: "kas-daemon-test".into(),
+        },
+    )
+    .await;
+    expect_welcome(&mut ws).await;
+    ws
+}
+
+pub(crate) async fn spawn_claude(ws: &mut WsStream) {
+    let git = tempfile::tempdir().expect("git");
+    write_bare_git_dir(git.path(), "main");
+    send_request(
+        ws,
+        RequestId(3),
+        Command::CreateProject {
+            name: "Demo".into(),
+            path: git.path().to_string_lossy().into_owned(),
+            description: None,
+            icon: None,
+        },
+    )
+    .await;
+    let project = expect_project_response(ws, RequestId(3)).await;
+    send_request(
+        ws,
+        RequestId(4),
+        Command::SpawnAgent {
+            project,
+            agent: NewAgent {
+                name: "worker".into(),
+                role: "core".into(),
+                kind: AgentKind::Worker,
+                model: ModelChoice {
+                    provider: "claude".into(),
+                    model: "opus".into(),
+                    reasoning_effort: None,
+                },
+                permission_mode: PermissionMode::Manual,
+                task: None,
+            },
+        },
+    )
+    .await;
+    expect_agent_response(ws, RequestId(4)).await;
+}

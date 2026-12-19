@@ -1,39 +1,13 @@
-//! Client commands and spawn payload on the wire.
+//! Wire [`Command`] request body.
 
+use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, CommandLimits, IsolationMode, ModelChoice, ModelDefaults, PermissionMode,
     ProjectIconInput,
 };
 use crate::ids::{AgentId, CommandId, PermissionRequestId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
-use std::fmt;
 use ts_rs::TS;
-
-/// API key on the wire. `Debug` is always `***`.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(transparent)]
-#[ts(type = "string")]
-pub struct SensitiveString(String);
-
-impl SensitiveString {
-    /// Wraps a secret the client sent. Callers must not log [`Self::as_str`].
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
-    }
-
-    /// Borrows the raw secret for keychain storage.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for SensitiveString {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("***")
-    }
-}
 
 /// Request body inside a client `request` frame.
 ///
@@ -518,23 +492,4 @@ pub enum Command {
         /// Agent to resume now.
         agent: AgentId,
     },
-}
-
-/// Parameters for spawning a new agent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct NewAgent {
-    /// Agent name.
-    pub name: String,
-    /// Role name.
-    pub role: String,
-    /// Coordinator or worker.
-    pub kind: AgentKind,
-    /// Model selection.
-    pub model: ModelChoice,
-    /// Permission handling mode.
-    pub permission_mode: PermissionMode,
-    /// Optional task to assign on spawn.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub task: Option<TaskId>,
 }

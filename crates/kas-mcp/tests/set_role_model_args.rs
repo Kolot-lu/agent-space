@@ -4,7 +4,9 @@
 
 mod common;
 
-use common::{INIT_BODY, LIST_BODY, call_coord_tool, fixture, post_ok, router_for, tool_schema};
+use common::fixture::fixture;
+use common::http::{call_coord_tool, post_ok, router_for, tool_schema};
+use common::{INIT_BODY, LIST_BODY};
 use kas_domain::PROJECT_DESCRIPTION_MAX_CHARS;
 use kas_mcp::ToolsetKind;
 

@@ -1,0 +1,32 @@
+//! JSON-schema argument structs for MCP tools.
+
+mod agents;
+mod commands;
+mod mailbox;
+mod models;
+mod project;
+mod tasks;
+
+pub(crate) use mailbox::{ListMessagesArgs, ReadInboxArgs, SendMessageArgs};
+
+pub(crate) use agents::{
+    AgentRefArgs, GetAgentOutputArgs, SendInputArgs, SetPermissionModeArgs, SpawnAgentArgs,
+};
+
+pub(crate) use tasks::{
+    AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs, CheckpointTaskArgs,
+    CreateCheckpointArgs, CreateTaskArgs, GetTaskReviewArgs, UpdateTaskArgs,
+};
+
+pub(crate) use project::{
+    AskCoordinatorArgs, CompleteTaskArgs, NoteArgs, SetProjectIsolationArgs, UpdateProjectArgs,
+};
+
+pub(crate) use models::{
+    ListModelsArgs, ModelChoiceArgs, ModelDefaultsArgs, SetProjectModelsArgs, SetRoleModelArgs,
+};
+
+pub(crate) use commands::{
+    CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
+    SetCommandLimitsArgs,
+};

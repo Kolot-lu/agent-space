@@ -1,0 +1,271 @@
+//! MCP test fixture wiring.
+
+#![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
+
+use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::testing::utc_limit_service;
+use kas_app::testing::{
+    FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
+    FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
+    FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore, RecordingDeliverer,
+    RecordingEventBus, ScriptedProviderSetup, memory_deps, sample_model, write_bare_git_dir,
+};
+use kas_app::{
+    AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
+    MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
+    ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
+    SettingsService,
+};
+use kas_domain::{
+    AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
+    ProjectName, ProviderId, RoleName,
+};
+use kas_mcp::{McpApp, McpCaller, TokenRegistry, ToolsetKind};
+use std::sync::Arc;
+use time::{Duration, OffsetDateTime, UtcOffset};
+
+pub(crate) struct Fixture {
+    pub tokens: Arc<TokenRegistry>,
+    pub app: McpApp,
+    pub agents: Arc<AgentService>,
+    pub limits: Arc<LimitService>,
+    pub commands: Arc<CommandService>,
+    pub command_runner: Arc<FakeCommandRunner>,
+    pub settings: Arc<SettingsService>,
+    pub bus: Arc<RecordingEventBus>,
+    pub project_id: kas_domain::ProjectId,
+    pub coord_id: AgentId,
+    pub worker_id: AgentId,
+    pub _git: tempfile::TempDir,
+}
+
+pub(crate) fn settings_model(provider: &str, model: &str) -> ModelChoice {
+    ModelChoice {
+        provider: ProviderId::new(provider).unwrap(),
+        model: ModelId::new(model).unwrap(),
+        reasoning_effort: None,
+    }
+}
+
+pub(crate) fn register_catalog(connector: &FakeConnector, provider: &str, models: &[&str]) {
+    let id = ProviderId::new(provider).unwrap();
+    connector.register_provider(id.clone(), true);
+    connector.set_models(
+        id,
+        models
+            .iter()
+            .map(|model| ModelOption {
+                id: ModelId::new(*model).unwrap(),
+                display_name: None,
+                reasoning_efforts: Vec::new(),
+            })
+            .collect(),
+    );
+}
+
+pub(crate) fn model_catalog(
+    connector: &Arc<FakeConnector>,
+    bus: &Arc<RecordingEventBus>,
+    providers_root: &str,
+) -> Arc<ModelCatalogService> {
+    let settings_repo = Arc::new(FakeSettingsRepo::new());
+    let setup = Arc::new(ProviderSetupService::new(
+        Arc::clone(connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(ScriptedProviderSetup::new()) as Arc<dyn kas_app::ProviderSetup>,
+        Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
+        Arc::clone(&settings_repo) as Arc<dyn SettingsRepo>,
+        Arc::clone(bus) as Arc<dyn EventBus>,
+        ProviderInstallPorts {
+            planner: Arc::new(FakeInstallPlanner::new()),
+            fetcher: Arc::new(FakeArtifactFetcher::new()),
+            providers_root: std::env::temp_dir().join(providers_root),
+        },
+    ));
+    Arc::new(ModelCatalogService::new(
+        Arc::clone(connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeModelCatalogRepo::new()) as Arc<dyn ModelCatalogRepo>,
+        Arc::new(FakeModelDiscovery::new()) as Arc<dyn kas_app::ModelDiscovery>,
+        setup,
+        Arc::new(FixedClock::new(
+            OffsetDateTime::UNIX_EPOCH + Duration::hours(1),
+        )) as Arc<dyn kas_app::Clock>,
+        Arc::clone(bus) as Arc<dyn EventBus>,
+    ))
+}
+
+fn insert_token(
+    tokens: &TokenRegistry,
+    token: &str,
+    agent_id: AgentId,
+    project_id: kas_domain::ProjectId,
+    toolset: ToolsetKind,
+) {
+    tokens
+        .insert(
+            token,
+            McpCaller {
+                agent_id,
+                project_id,
+                toolset,
+            },
+        )
+        .unwrap();
+}
+
+#[allow(clippy::too_many_lines)]
+pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
+    let bus = Arc::new(RecordingEventBus::new());
+    let connector = Arc::new(FakeConnector::new());
+    register_catalog(&connector, "claude", &["opus"]);
+    register_catalog(&connector, "fake", &["resolved-worker", "role-model"]);
+    let workspace = Arc::new(FakeWorkspace::new(
+        std::env::temp_dir().join(workspace_leaf),
+    ));
+    let deps = memory_deps(
+        Arc::clone(&bus) as Arc<dyn EventBus>,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        workspace as Arc<dyn kas_app::Workspace>,
+    );
+    let mailbox = Arc::new(MailboxService::new(
+        deps.clone(),
+        Arc::new(RecordingDeliverer::new()) as Arc<dyn MessageDeliverer>,
+    ));
+    let agents = Arc::new(AgentService::new(deps.clone(), Arc::clone(&mailbox)));
+    let git = tempfile::tempdir().expect("tempdir");
+    write_bare_git_dir(git.path(), "main");
+    let project = ProjectService::new(deps.clone())
+        .create(kas_app::NewProject {
+            name: ProjectName::new("Demo").unwrap(),
+            root: git.path().to_path_buf(),
+            description: None,
+            icon: kas_domain::ProjectIcon::Monogram,
+        })
+        .await
+        .unwrap();
+    let coord = agents
+        .spawn(
+            project.id(),
+            AgentName::new("coord").unwrap(),
+            RoleName::new("lead").unwrap(),
+            AgentKind::Coordinator,
+            sample_model(),
+            PermissionMode::Manual,
+        )
+        .await
+        .unwrap();
+    let worker = agents
+        .spawn(
+            project.id(),
+            AgentName::new("worker").unwrap(),
+            RoleName::new("core").unwrap(),
+            AgentKind::Worker,
+            sample_model(),
+            PermissionMode::Manual,
+        )
+        .await
+        .unwrap();
+    let tokens = Arc::new(TokenRegistry::new());
+    insert_token(
+        &tokens,
+        "tok-coord",
+        coord.id(),
+        project.id(),
+        ToolsetKind::Coordinator,
+    );
+    insert_token(
+        &tokens,
+        "tok-worker",
+        worker.id(),
+        project.id(),
+        ToolsetKind::Worker,
+    );
+    insert_token(
+        &tokens,
+        "tok",
+        coord.id(),
+        project.id(),
+        ToolsetKind::Coordinator,
+    );
+    let settings = Arc::new(
+        SettingsService::load(
+            Arc::new(FakeSettingsRepo::new()),
+            Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+            Arc::clone(&bus) as Arc<dyn EventBus>,
+            ModelDefaults {
+                coordinator: settings_model("claude", "opus"),
+                worker: settings_model("fake", "resolved-worker"),
+            },
+        )
+        .await
+        .expect("load settings"),
+    );
+    let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
+    let (commands, command_runner) = mcp_command_service(&deps, &agents, &bus);
+    let checkpoints =
+        kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
+        .with_checkpoints(Arc::clone(&checkpoints));
+    let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let app = McpApp::new(
+        deps,
+        Arc::clone(&agents),
+        mailbox,
+        Arc::clone(&commands),
+        Arc::clone(&settings),
+        catalog,
+        review,
+        checkpoints,
+        Arc::clone(&limits),
+        UtcOffset::UTC,
+    );
+    Fixture {
+        tokens,
+        app,
+        agents,
+        limits,
+        commands,
+        command_runner,
+        settings,
+        bus,
+        project_id: project.id(),
+        coord_id: coord.id(),
+        worker_id: worker.id(),
+        _git: git,
+    }
+}
+
+fn mcp_command_service(
+    deps: &kas_app::Deps,
+    agents: &Arc<AgentService>,
+    bus: &Arc<RecordingEventBus>,
+) -> (Arc<CommandService>, Arc<FakeCommandRunner>) {
+    let runner = Arc::new(FakeCommandRunner::new());
+    let monitor = Arc::new(FakeSystemMonitor::new());
+    monitor.set_load(SystemLoad {
+        ram_used_percent: 42,
+        ram_total_bytes: 32 << 30,
+        ram_available_bytes: 18 << 30,
+        swap_used_percent: 1,
+        cpu_percent: 18,
+        sampled_at: OffsetDateTime::UNIX_EPOCH + Duration::minutes(3),
+    });
+    let limits = CommandLimits::default();
+    let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
+    let deliverer = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
+    let service = CommandService::new(
+        CommandDeps {
+            clock: Arc::clone(&deps.clock),
+            ids: Arc::clone(&deps.ids),
+            bus: Arc::clone(bus) as Arc<dyn EventBus>,
+            agents: Arc::clone(&deps.agents),
+            projects: Arc::clone(&deps.projects),
+            deliverer,
+            runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
+            monitor: monitor as Arc<dyn SystemMonitor>,
+            parsers,
+            settings: Arc::new(FakeSettingsRepo::new()) as Arc<dyn SettingsRepo>,
+        },
+        limits,
+    );
+    (service, runner)
+}

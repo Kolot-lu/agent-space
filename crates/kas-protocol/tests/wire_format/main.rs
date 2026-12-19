@@ -1,0 +1,9 @@
+//! Exact JSON shapes for the UI wire protocol.
+
+#![allow(clippy::unwrap_used)]
+
+mod commands;
+mod envelope;
+mod events;
+mod helpers;
+mod limits;

@@ -4,6 +4,7 @@ mod agents;
 mod backup;
 mod checkpoint;
 mod commands;
+mod dispatch;
 mod limits;
 mod mailbox;
 mod panic;
@@ -23,7 +24,7 @@ use kas_app::{
     ProjectService, ProviderSetupService, ReviewService, SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
-use kas_protocol::{Command, CommandOutput, Outcome};
+use kas_protocol::{CommandOutput, Outcome};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -91,147 +92,6 @@ impl Handler {
         match mapping::parse_task_id(&task) {
             Ok(id) => f(id).await,
             Err(error) => Outcome::Failure { error },
-        }
-    }
-
-    /// Runs one command and returns a success or failure outcome.
-    #[allow(clippy::too_many_lines)]
-    pub(crate) async fn handle(&self, command: Command) -> Outcome {
-        match command {
-            Command::ListProjects => self.list_projects().await,
-            Command::CreateProject {
-                name,
-                path,
-                description,
-                icon,
-            } => self.create_project(name, path, description, icon).await,
-            Command::InspectFolder { path } => self.inspect_folder(path).await,
-            Command::RescanProject { id } => self.rescan_project(id).await,
-            Command::SetProjectIsolation { id, isolation } => {
-                self.set_project_isolation(id, isolation).await
-            }
-            Command::CreateFirstCommit { id, repo } => self.create_first_commit(id, repo).await,
-            Command::UpdateProject {
-                id,
-                name,
-                description,
-                icon,
-            } => self.update_project(id, name, description, icon).await,
-            Command::SetProjectIconImage { id, path } => {
-                self.set_project_icon_image(id, path).await
-            }
-            Command::GetProjectIcon { id } => self.get_project_icon(id).await,
-            Command::UndoProjectIdentity { id } => self.undo_project_identity(id).await,
-            Command::SetProjectCoordinatorEdits { id, enabled } => {
-                self.set_project_coordinator_edits(id, enabled).await
-            }
-            Command::DeleteProject { project } => self.delete_project(project).await,
-            Command::ListTasks { project } => self.list_tasks(project).await,
-            Command::GetTaskReview { task } => self.get_task_review(task).await,
-            Command::ApproveTask { task } => self.approve_task(task).await,
-            Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,
-            Command::ListCheckpoints { task } => self.list_checkpoints(task).await,
-            Command::CreateCheckpoint { task, label } => self.create_checkpoint(task, label).await,
-            Command::CheckpointDiff { task, number } => self.checkpoint_diff(task, number).await,
-            Command::RollbackCheckpoint { task, number } => {
-                self.rollback_checkpoint(task, number).await
-            }
-            Command::ListAgents { project } => self.list_agents(project).await,
-            Command::SpawnAgent { project, agent } => self.spawn_agent(project, agent).await,
-            Command::SendInput { agent, text } => self.send_input(agent, text).await,
-            Command::PauseAgent { agent } => self.pause_agent(agent).await,
-            Command::ResumeAgent { agent } => self.resume_agent(agent).await,
-            Command::StopAgent { agent } => self.stop_agent(agent).await,
-            Command::AnswerPermission { request, option_id } => {
-                self.answer_permission(request, option_id).await
-            }
-            Command::SetPermissionMode { agent, mode } => {
-                self.set_permission_mode(agent, mode).await
-            }
-            Command::TailEvents {
-                agent,
-                after_seq,
-                limit,
-            } => self.tail_events(agent, after_seq, limit).await,
-            Command::SendToCoordinator {
-                project,
-                text,
-                permission_mode,
-            } => {
-                self.send_to_coordinator(project, text, permission_mode)
-                    .await
-            }
-            Command::ListMessages { project, limit } => self.list_messages(project, limit).await,
-            Command::ListPendingPermissions { project } => {
-                self.list_pending_permissions(project).await
-            }
-            Command::Doctor => self.doctor().await,
-            Command::ListProviders => self.list_providers(),
-            Command::ListModels { provider } => self.list_models(provider).await,
-            Command::RefreshModels { provider } => self.refresh_models(provider).await,
-            Command::GetModelSettings { project } => self.get_model_settings(project).await,
-            Command::SetGlobalModels { defaults } => self.set_global_models(defaults).await,
-            Command::SetProjectModels { project, defaults } => {
-                self.set_project_models(project, defaults).await
-            }
-            Command::SetRoleModel {
-                project,
-                role,
-                model,
-            } => self.set_role_model(project, role, model).await,
-            Command::ResolveModel {
-                project,
-                role,
-                kind,
-            } => self.resolve_model(project, role, kind).await,
-            Command::ProviderStatuses => self.provider_statuses().await,
-            Command::ProviderStatus { provider } => self.provider_status(provider).await,
-            Command::ProviderUseBinary { provider, path } => {
-                self.provider_use_binary(provider, path).await
-            }
-            Command::ProviderSetApiKey { provider, key } => {
-                self.provider_set_api_key(provider, key.as_str()).await
-            }
-            Command::ProviderClearApiKey { provider } => {
-                self.provider_clear_api_key(provider).await
-            }
-            Command::ProviderInstall { provider } => self.provider_install(provider).await,
-            Command::ProviderCancelInstall { provider } => {
-                self.provider_cancel_install(provider).await
-            }
-            Command::ProviderUpdate { provider } => self.provider_update(provider).await,
-            Command::ProviderRemove { provider } => self.provider_remove(provider).await,
-            Command::ProviderSignIn { provider } => self.provider_sign_in(provider).await,
-            Command::ProviderSignInReopen { provider } => {
-                self.provider_sign_in_reopen(provider).await
-            }
-            Command::ProviderSignInCancel { provider } => {
-                self.provider_sign_in_cancel(provider).await
-            }
-            Command::ProviderSignOut { provider } => self.provider_sign_out(provider).await,
-            Command::ProviderSignOutEverywhere { provider } => {
-                self.provider_sign_out_everywhere(provider).await
-            }
-            Command::Shutdown => self.shutdown().await,
-            Command::ListCommands {
-                ref project,
-                ref agent,
-                include_finished,
-            } => self.list_commands(project.as_ref(), agent.as_ref(), include_finished),
-            Command::GetCommandOutput { ref id, tail } => self.get_command_output(id, tail),
-            Command::KillCommand { ref id, reason } => self.kill_command(id, reason).await,
-            Command::CancelCommand { ref id } => self.cancel_command(id),
-            Command::MoveCommandToFront { ref id } => self.move_command_to_front(id),
-            Command::SetCommandLimits { ref limits } => self.set_command_limits(limits).await,
-            Command::GetSystemLoad => self.get_system_load(),
-            Command::GetPanicPreview => self.get_panic_preview().await,
-            Command::Panic => self.panic_all().await,
-            Command::ListBackups => self.list_backups().await,
-            Command::CreateBackup => self.create_backup().await,
-            Command::RestoreBackup { name } => self.restore_backup(name).await,
-            Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
-            Command::ListLimits => self.list_limits().await,
-            Command::ResumeAgentNow { agent } => self.resume_agent_now(agent).await,
         }
     }
 

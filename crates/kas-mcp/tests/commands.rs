@@ -4,7 +4,9 @@
 
 mod common;
 
-use common::{LIST_BODY, call_coord_tool, fixture, post_ok, router_for, tool_names, tool_text};
+use common::LIST_BODY;
+use common::fixture::{Fixture, fixture};
+use common::http::{call_coord_tool, post_ok, router_for, tool_names, tool_text};
 use kas_app::testing::FakeProcessScript;
 use kas_app::{CommandLimits, RunCommandRequest};
 use kas_domain::{CommandClass, WaitMode};
@@ -21,7 +23,7 @@ fn long_script() -> FakeProcessScript {
     }
 }
 
-async fn call_worker_tool(fx: &common::Fixture, name: &str, args: &str) -> String {
+async fn call_worker_tool(fx: &Fixture, name: &str, args: &str) -> String {
     let router = router_for(fx, ToolsetKind::Worker);
     let body = format!(
         r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#

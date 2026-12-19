@@ -1,0 +1,111 @@
+//! HTTP helpers for MCP integration tests.
+
+#![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
+
+use super::fixture::Fixture;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use http_body_util::BodyExt;
+use kas_mcp::{McpSurface, ToolsetKind};
+use rmcp::transport::StreamableHttpServerConfig;
+use serde_json::Value;
+use std::sync::Arc;
+use tower::ServiceExt;
+
+pub(crate) fn json_config() -> StreamableHttpServerConfig {
+    StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_json_response(true)
+        .with_sse_keep_alive(None)
+}
+
+pub(crate) fn router_for(fx: &Fixture, kind: ToolsetKind) -> axum::Router {
+    McpSurface::new(Arc::clone(&fx.tokens), fx.app.clone())
+        .with_config(json_config())
+        .into_router_for(kind)
+}
+
+pub(crate) fn combined_router(fx: &Fixture) -> axum::Router {
+    McpSurface::new(Arc::clone(&fx.tokens), fx.app.clone())
+        .with_config(json_config())
+        .into_router()
+}
+
+pub(crate) async fn post_ok(router: axum::Router, token: &str, body: &str) -> Value {
+    let (status, value) = post_json(router, Some(token), body).await;
+    assert_eq!(status, StatusCode::OK, "{value}");
+    value
+}
+
+pub(crate) async fn post_json(
+    router: axum::Router,
+    token: Option<&str>,
+    body: &str,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri("http://127.0.0.1/mcp")
+        .header(header::HOST, "127.0.0.1")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::ACCEPT, "application/json, text/event-stream");
+    if let Some(token) = token {
+        builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let request = builder.body(Body::from(body.to_owned())).unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes)
+            .unwrap_or(Value::String(String::from_utf8_lossy(&bytes).into_owned()))
+    };
+    (status, value)
+}
+
+pub(crate) fn tool_names(response: &Value) -> Vec<String> {
+    response
+        .pointer("/result/tools")
+        .and_then(|tools| tools.as_array())
+        .map_or_default(|tools| {
+            tools
+                .iter()
+                .filter_map(|tool| tool.get("name")?.as_str().map(str::to_owned))
+                .collect()
+        })
+}
+
+pub(crate) fn tool_text(response: &Value) -> String {
+    response
+        .pointer("/result/content")
+        .and_then(|content| content.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|block| block.get("text")?.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Calls a coordinator tool and returns concatenated text content.
+pub(crate) async fn call_coord_tool(fx: &Fixture, name: &str, args: &str) -> String {
+    let router = router_for(fx, ToolsetKind::Coordinator);
+    let body = format!(
+        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+    );
+    tool_text(&post_ok(router, "tok-coord", &body).await)
+}
+
+/// Finds a tool's `inputSchema` (and top-level description) from a tools/list response.
+pub(crate) fn tool_schema<'a>(listed: &'a Value, name: &str) -> Option<&'a Value> {
+    tools_array(listed)
+        .iter()
+        .find(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
+}
+
+pub(crate) fn tools_array(response: &Value) -> &[Value] {
+    response
+        .pointer("/result/tools")
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}

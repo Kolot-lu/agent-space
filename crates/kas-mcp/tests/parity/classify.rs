@@ -1,0 +1,179 @@
+//! Maps each UI [`Command`] to an MCP tool or UI-only reason.
+
+use kas_protocol::Command;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Parity {
+    Tool(&'static str),
+    UiOnly(&'static str),
+}
+
+/// Exhaustive classification: a new [`Command`] variant fails to compile until listed.
+pub(crate) fn classify(command: &Command) -> Parity {
+    match command {
+        Command::UpdateProject { .. } => Parity::Tool("update_project"),
+        Command::UndoProjectIdentity { .. } => Parity::Tool("undo_project_identity"),
+        Command::RescanProject { .. } => Parity::Tool("rescan_project"),
+        Command::SetProjectIsolation { .. } => Parity::Tool("set_project_isolation"),
+        Command::ListAgents { .. } => Parity::Tool("list_agents"),
+        Command::SpawnAgent { .. } => Parity::Tool("spawn_agent"),
+        Command::SendInput { .. } => Parity::Tool("send_input"),
+        Command::PauseAgent { .. } => Parity::Tool("pause_agent"),
+        Command::ResumeAgent { .. } => Parity::Tool("resume_agent"),
+        Command::ResumeAgentNow { .. } => Parity::Tool("resume_agent_now"),
+        Command::StopAgent { .. } => Parity::Tool("stop_agent"),
+        Command::TailEvents { .. } => Parity::Tool("get_agent_output"),
+        Command::SetPermissionMode { .. } => Parity::Tool("set_permission_mode"),
+        Command::ListTasks { .. } => Parity::Tool("list_tasks"),
+        Command::GetTaskReview { .. } => Parity::Tool("get_task_review"),
+        Command::ApproveTask { .. } | Command::SendBackTask { .. } => Parity::Tool("update_task"),
+        Command::ListCheckpoints { .. } => Parity::Tool("list_checkpoints"),
+        Command::CreateCheckpoint { .. } => Parity::Tool("create_checkpoint"),
+        Command::CheckpointDiff { .. } => Parity::Tool("get_checkpoint_diff"),
+        Command::RollbackCheckpoint { .. } => Parity::Tool("rollback_task"),
+        Command::ListMessages { .. } => Parity::Tool("list_messages"),
+        Command::ListPendingPermissions { .. } => Parity::Tool("list_permission_requests"),
+        Command::AnswerPermission { .. } => Parity::Tool("answer_permission"),
+        Command::ListProviders | Command::ProviderStatuses | Command::ProviderStatus { .. } => {
+            Parity::Tool("list_providers")
+        }
+        Command::ListModels { .. } | Command::RefreshModels { .. } => Parity::Tool("list_models"),
+        Command::GetModelSettings { .. } => Parity::Tool("get_model_settings"),
+        Command::SetProjectModels { .. } => Parity::Tool("set_project_models"),
+        Command::SetRoleModel { .. } => Parity::Tool("set_role_model"),
+        Command::ListProjects | Command::CreateProject { .. } | Command::InspectFolder { .. } => {
+            Parity::UiOnly("outside one project's scope; client toolset later")
+        }
+        Command::DeleteProject { .. } => Parity::UiOnly("destructive; user only"),
+        Command::SetProjectCoordinatorEdits { .. } => {
+            Parity::UiOnly("user consent switch; an agent must not grant itself rights")
+        }
+        Command::SetProjectIconImage { .. } => {
+            Parity::UiOnly("binary upload from the user's disk; the coordinator uses emoji icons")
+        }
+        Command::GetProjectIcon { .. } => {
+            Parity::UiOnly("binary fetch for rendering; get_project describes the icon")
+        }
+        Command::CreateFirstCommit { .. } => {
+            Parity::UiOnly("writes a commit in the user's repo; user consent")
+        }
+        Command::SendToCoordinator { .. } => {
+            Parity::UiOnly("the user's own channel to the coordinator")
+        }
+        Command::Doctor => Parity::UiOnly("diagnostics screen; list_providers covers the facts"),
+        Command::SetGlobalModels { .. } => {
+            Parity::UiOnly("machine-wide setting, outside one project")
+        }
+        Command::ResolveModel { .. } => {
+            Parity::UiOnly("derived view; get_model_settings shows resolved models")
+        }
+        Command::ProviderUseBinary { .. }
+        | Command::ProviderSetApiKey { .. }
+        | Command::ProviderClearApiKey { .. }
+        | Command::ProviderInstall { .. }
+        | Command::ProviderCancelInstall { .. }
+        | Command::ProviderUpdate { .. }
+        | Command::ProviderRemove { .. }
+        | Command::ProviderSignIn { .. }
+        | Command::ProviderSignInReopen { .. }
+        | Command::ProviderSignInCancel { .. }
+        | Command::ProviderSignOut { .. }
+        | Command::ProviderSignOutEverywhere { .. } => {
+            Parity::UiOnly("machine-level installs and accounts; user consent")
+        }
+        Command::Shutdown => Parity::UiOnly("stops the daemon the coordinator runs in"),
+        Command::ListCommands { .. } => Parity::Tool("list_commands"),
+        Command::GetCommandOutput { .. } => Parity::Tool("command_output"),
+        Command::KillCommand { .. } => Parity::Tool("kill_command"),
+        Command::CancelCommand { .. } => Parity::Tool("cancel_command"),
+        Command::MoveCommandToFront { .. } => Parity::Tool("move_command_to_front"),
+        Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
+        Command::GetSystemLoad => Parity::Tool("get_system_load"),
+        Command::GetPanicPreview | Command::Panic => {
+            Parity::UiOnly("destructive device-wide stop; UI-only")
+        }
+        Command::ListBackups
+        | Command::CreateBackup
+        | Command::RestoreBackup { .. }
+        | Command::SetBackupKeepDaily { .. } => {
+            Parity::UiOnly("device-wide data; restore replaces every project")
+        }
+        Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
+    }
+}
+
+pub(crate) fn command_kind_name(command: &Command) -> &'static str {
+    match command {
+        Command::ListProjects => "ListProjects",
+        Command::CreateProject { .. } => "CreateProject",
+        Command::InspectFolder { .. } => "InspectFolder",
+        Command::RescanProject { .. } => "RescanProject",
+        Command::SetProjectIsolation { .. } => "SetProjectIsolation",
+        Command::CreateFirstCommit { .. } => "CreateFirstCommit",
+        Command::UpdateProject { .. } => "UpdateProject",
+        Command::SetProjectIconImage { .. } => "SetProjectIconImage",
+        Command::GetProjectIcon { .. } => "GetProjectIcon",
+        Command::UndoProjectIdentity { .. } => "UndoProjectIdentity",
+        Command::SetProjectCoordinatorEdits { .. } => "SetProjectCoordinatorEdits",
+        Command::DeleteProject { .. } => "DeleteProject",
+        Command::ListAgents { .. } => "ListAgents",
+        Command::SpawnAgent { .. } => "SpawnAgent",
+        Command::SendInput { .. } => "SendInput",
+        Command::PauseAgent { .. } => "PauseAgent",
+        Command::ResumeAgent { .. } => "ResumeAgent",
+        Command::ResumeAgentNow { .. } => "ResumeAgentNow",
+        Command::StopAgent { .. } => "StopAgent",
+        Command::TailEvents { .. } => "TailEvents",
+        Command::SetPermissionMode { .. } => "SetPermissionMode",
+        Command::SendToCoordinator { .. } => "SendToCoordinator",
+        Command::ListTasks { .. } => "ListTasks",
+        Command::GetTaskReview { .. } => "GetTaskReview",
+        Command::ApproveTask { .. } => "ApproveTask",
+        Command::SendBackTask { .. } => "SendBackTask",
+        Command::ListCheckpoints { .. } => "ListCheckpoints",
+        Command::CreateCheckpoint { .. } => "CreateCheckpoint",
+        Command::CheckpointDiff { .. } => "CheckpointDiff",
+        Command::RollbackCheckpoint { .. } => "RollbackCheckpoint",
+        Command::ListMessages { .. } => "ListMessages",
+        Command::ListPendingPermissions { .. } => "ListPendingPermissions",
+        Command::AnswerPermission { .. } => "AnswerPermission",
+        Command::Doctor => "Doctor",
+        Command::ListProviders => "ListProviders",
+        Command::ListModels { .. } => "ListModels",
+        Command::RefreshModels { .. } => "RefreshModels",
+        Command::GetModelSettings { .. } => "GetModelSettings",
+        Command::SetGlobalModels { .. } => "SetGlobalModels",
+        Command::SetProjectModels { .. } => "SetProjectModels",
+        Command::SetRoleModel { .. } => "SetRoleModel",
+        Command::ResolveModel { .. } => "ResolveModel",
+        Command::ProviderStatuses => "ProviderStatuses",
+        Command::ProviderStatus { .. } => "ProviderStatus",
+        Command::ProviderUseBinary { .. } => "ProviderUseBinary",
+        Command::ProviderSetApiKey { .. } => "ProviderSetApiKey",
+        Command::ProviderClearApiKey { .. } => "ProviderClearApiKey",
+        Command::ProviderInstall { .. } => "ProviderInstall",
+        Command::ProviderCancelInstall { .. } => "ProviderCancelInstall",
+        Command::ProviderUpdate { .. } => "ProviderUpdate",
+        Command::ProviderRemove { .. } => "ProviderRemove",
+        Command::ProviderSignIn { .. } => "ProviderSignIn",
+        Command::ProviderSignInReopen { .. } => "ProviderSignInReopen",
+        Command::ProviderSignInCancel { .. } => "ProviderSignInCancel",
+        Command::ProviderSignOut { .. } => "ProviderSignOut",
+        Command::ProviderSignOutEverywhere { .. } => "ProviderSignOutEverywhere",
+        Command::Shutdown => "Shutdown",
+        Command::ListCommands { .. } => "ListCommands",
+        Command::GetCommandOutput { .. } => "GetCommandOutput",
+        Command::KillCommand { .. } => "KillCommand",
+        Command::CancelCommand { .. } => "CancelCommand",
+        Command::MoveCommandToFront { .. } => "MoveCommandToFront",
+        Command::SetCommandLimits { .. } => "SetCommandLimits",
+        Command::GetSystemLoad => "GetSystemLoad",
+        Command::GetPanicPreview => "GetPanicPreview",
+        Command::Panic => "Panic",
+        Command::ListBackups => "ListBackups",
+        Command::CreateBackup => "CreateBackup",
+        Command::RestoreBackup { .. } => "RestoreBackup",
+        Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
+        Command::ListLimits => "ListLimits",
+    }
+}

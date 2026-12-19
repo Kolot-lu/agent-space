@@ -74,7 +74,11 @@ impl McpHandler {
 
     fn coordinator_tool_router() -> ToolRouter<Self> {
         Self::common_router()
-            + Self::coordinator_router()
+            + Self::coord_agents_router()
+            + Self::coord_tasks_router()
+            + Self::coord_checkpoints_router()
+            + Self::coord_permissions_router()
+            + Self::coord_project_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()

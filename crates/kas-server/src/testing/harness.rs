@@ -1,0 +1,162 @@
+//! Live `/ui` WebSocket harness for integration tests.
+
+use super::{TestCommands, fake_doctor_runner, test_agent_service, test_command_service};
+use crate::{DaemonIdentity, ShutdownHandle, UiServer};
+use kas_app::testing::{
+    FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
+    FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, ScriptedProviderSetup, memory_deps,
+    utc_limit_service,
+};
+use kas_app::{
+    AgentService, BroadcastEventBus, CommandService, DataService, Deps, EventBus, LimitService,
+    MailboxService, ModelCatalogService, ProviderSetupService, SecretStore, SettingsRepo,
+};
+use std::sync::Arc;
+use tokio::net::TcpListener;
+
+/// Live `/ui` test server handles.
+pub struct UiHarness {
+    /// WebSocket URL (`ws://127.0.0.1:<port>/ui`).
+    pub url: String,
+    /// Bound TCP address (for port-free checks after shutdown).
+    pub addr: std::net::SocketAddr,
+    /// Shared application ports (tests may seed busy agents via the agent repo).
+    pub deps: Deps,
+    /// Connector double shared with the server.
+    pub connector: Arc<FakeConnector>,
+    /// Process-wide agent service (tests may drive status transitions).
+    pub agents: Arc<AgentService>,
+    /// Provider limit timers / resume-now.
+    pub limits: Arc<LimitService>,
+    /// Mailbox service shared with the server.
+    pub mailbox: Arc<MailboxService>,
+    /// Command queue service shared with the server.
+    pub commands: Arc<CommandService>,
+    /// Scripted command runner behind [`Self::commands`].
+    pub command_runner: Arc<FakeCommandRunner>,
+    /// Model discovery double (for refresh_models tests).
+    pub discovery: Arc<FakeModelDiscovery>,
+    /// Provider setup probe double.
+    pub setup_probe: Arc<ScriptedProviderSetup>,
+    /// Settings repo (chosen binaries).
+    pub settings_repo: Arc<FakeSettingsRepo>,
+    /// Secret store (API keys for Ready).
+    pub secrets: Arc<InMemorySecretStore>,
+    /// Shutdown handle wired into graceful serve.
+    pub shutdown: ShutdownHandle,
+}
+
+/// Spawns a [`UiServer`] on a random localhost port with the given connector and token.
+///
+/// # Panics
+/// Panics when binding or serving fails.
+pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
+    let bus = Arc::new(BroadcastEventBus::new(64));
+    let workspace_root = std::env::temp_dir().join(format!(
+        "kas-server-ws-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    let deps = memory_deps(
+        Arc::clone(&bus) as Arc<dyn EventBus>,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeWorkspace::new(workspace_root.clone())),
+    );
+    let (agents, mailbox, coordinator, settings) = test_agent_service(deps.clone()).await;
+    let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let TestCommands {
+        service: commands,
+        runner: command_runner,
+        monitor: _,
+    } = test_command_service(&deps, &mailbox);
+    let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
+    let checkpoints =
+        kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
+        .with_checkpoints(Arc::clone(&checkpoints));
+    let setup_probe = Arc::new(ScriptedProviderSetup::new());
+    let settings_repo = Arc::new(FakeSettingsRepo::new());
+    let data = DataService::new(
+        Arc::new(FakeBackupStore::new(workspace_root.clone())),
+        Arc::clone(&settings_repo) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.projects),
+        Arc::clone(&deps.agents),
+        9,
+    );
+    let secrets = Arc::new(InMemorySecretStore::new());
+    let setup = Arc::new(ProviderSetupService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::clone(&setup_probe) as Arc<dyn kas_app::ProviderSetup>,
+        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+        Arc::clone(&settings_repo) as Arc<dyn SettingsRepo>,
+        Arc::clone(&deps.bus),
+        kas_app::ProviderInstallPorts {
+            planner: Arc::new(kas_app::testing::FakeInstallPlanner::new())
+                as Arc<dyn kas_app::InstallPlanner>,
+            fetcher: Arc::new(kas_app::testing::FakeArtifactFetcher::new())
+                as Arc<dyn kas_app::ArtifactFetcher>,
+            providers_root: workspace_root.join("providers"),
+        },
+    ));
+    let discovery = Arc::new(FakeModelDiscovery::new());
+    let model_catalog = Arc::new(ModelCatalogService::new(
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        Arc::new(FakeModelCatalogRepo::new()) as Arc<dyn kas_app::ModelCatalogRepo>,
+        Arc::clone(&discovery) as Arc<dyn kas_app::ModelDiscovery>,
+        Arc::clone(&setup),
+        Arc::clone(&deps.clock),
+        Arc::clone(&deps.bus),
+    ));
+    let shutdown = ShutdownHandle::new();
+    let app = UiServer::new(
+        deps.clone(),
+        Arc::clone(&agents),
+        Arc::clone(&mailbox),
+        coordinator,
+        settings,
+        crate::UiHost {
+            commands: Arc::clone(&commands),
+            panic,
+            review,
+            checkpoints,
+            data,
+            limits: Arc::clone(&limits),
+            setup,
+            model_catalog,
+            doctor: fake_doctor_runner(),
+            identity: DaemonIdentity::for_tests(),
+            shutdown: shutdown.clone(),
+        },
+        token.to_owned(),
+    )
+    .router();
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let shutdown_wait = shutdown.clone();
+    tokio::spawn(async move {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                shutdown_wait.wait().await;
+            })
+            .await
+            .expect("serve");
+    });
+    UiHarness {
+        url: format!("ws://{addr}/ui"),
+        addr,
+        deps,
+        connector,
+        agents,
+        limits,
+        mailbox,
+        commands,
+        command_runner,
+        discovery,
+        setup_probe,
+        settings_repo,
+        secrets,
+        shutdown,
+    }
+}

@@ -1,0 +1,92 @@
+//! Process-wide service graph assembled during compose.
+
+use super::Composed;
+use super::wiring::build_mcp_surface;
+use crate::doctor::collect_report_with_setup;
+use kas_app::{
+    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
+    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
+    ReviewService, SettingsService,
+};
+use kas_mcp::TokenRegistry;
+use kas_server::{DaemonIdentity, DoctorRunner, ShutdownHandle, UiHost, UiServer};
+use std::sync::Arc;
+use time::UtcOffset;
+use tokio::net::TcpListener;
+
+/// Process-wide services built before mounting `/ui` and `/mcp`.
+pub(super) struct AppServices {
+    pub(super) agents: Arc<AgentService>,
+    pub(super) mailbox: Arc<MailboxService>,
+    pub(super) commands: Arc<CommandService>,
+    pub(super) panic: Arc<PanicService>,
+    pub(super) review: Arc<ReviewService>,
+    pub(super) checkpoints: Arc<CheckpointService>,
+    pub(super) data: Arc<DataService>,
+    pub(super) limits: Arc<LimitService>,
+    pub(super) settings: Arc<SettingsService>,
+    pub(super) provider_setup: Arc<ProviderSetupService>,
+    pub(super) model_catalog: Arc<ModelCatalogService>,
+    pub(super) coordinator: Arc<CoordinatorService>,
+    pub(super) local_offset: UtcOffset,
+}
+
+impl AppServices {
+    pub(super) fn into_composed(
+        self,
+        deps: Deps,
+        mcp_tokens: Arc<TokenRegistry>,
+        listener: TcpListener,
+        ui_token: String,
+    ) -> Composed {
+        let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
+        let shutdown = ShutdownHandle::new();
+        let doctor_connector = Arc::clone(&deps.connector);
+        let doctor_setup = Arc::clone(&self.provider_setup);
+        let doctor: DoctorRunner = Arc::new(move || {
+            let connector = Arc::clone(&doctor_connector);
+            let setup = Arc::clone(&doctor_setup);
+            Box::pin(async move {
+                collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
+            })
+        });
+        let server = UiServer::new(
+            deps.clone(),
+            Arc::clone(&self.agents),
+            Arc::clone(&self.mailbox),
+            Arc::clone(&self.coordinator),
+            Arc::clone(&self.settings),
+            UiHost {
+                commands: Arc::clone(&self.commands),
+                panic: Arc::clone(&self.panic),
+                review: Arc::clone(&self.review),
+                checkpoints: Arc::clone(&self.checkpoints),
+                data: Arc::clone(&self.data),
+                limits: Arc::clone(&self.limits),
+                setup: Arc::clone(&self.provider_setup),
+                model_catalog: Arc::clone(&self.model_catalog),
+                doctor,
+                identity: DaemonIdentity {
+                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    build_id: crate::process_identity(),
+                },
+                shutdown: shutdown.clone(),
+            },
+            ui_token,
+        );
+        Composed {
+            deps,
+            agents: self.agents,
+            mailbox: self.mailbox,
+            commands: self.commands,
+            settings: self.settings,
+            provider_setup: self.provider_setup,
+            model_catalog: self.model_catalog,
+            mcp_tokens,
+            listener,
+            shutdown,
+            server,
+            mcp,
+        }
+    }
+}

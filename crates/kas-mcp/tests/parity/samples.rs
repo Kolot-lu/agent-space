@@ -1,0 +1,261 @@
+//! One sample [`Command`] per variant for the parity table.
+
+use kas_protocol::{
+    AgentId as WireAgentId, AgentKind as WireAgentKind, Command, CommandId, CommandLimits,
+    IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
+    PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
+    ProjectId as WireProjectId, RepoId, TaskId,
+};
+
+#[allow(clippy::too_many_lines)]
+pub(crate) fn sample_commands() -> Vec<Command> {
+    let project = WireProjectId::new("00000000-0000-0000-0000-000000000001");
+    let agent = WireAgentId::new("00000000-0000-0000-0000-000000000002");
+    let model = ModelChoice {
+        provider: "fake".into(),
+        model: "m".into(),
+        reasoning_effort: None,
+    };
+    let defaults = WireDefaults {
+        coordinator: model.clone(),
+        worker: model.clone(),
+    };
+    vec![
+        Command::ListProjects,
+        Command::CreateProject {
+            name: "n".into(),
+            path: "/tmp".into(),
+            description: None,
+            icon: None,
+        },
+        Command::InspectFolder {
+            path: "/tmp".into(),
+        },
+        Command::RescanProject {
+            id: project.clone(),
+        },
+        Command::SetProjectIsolation {
+            id: project.clone(),
+            isolation: IsolationMode::InPlace,
+        },
+        Command::CreateFirstCommit {
+            id: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
+        },
+        Command::UpdateProject {
+            id: project.clone(),
+            name: None,
+            description: None,
+            icon: None::<ProjectIconInput>,
+        },
+        Command::SetProjectIconImage {
+            id: project.clone(),
+            path: "/tmp/x.png".into(),
+        },
+        Command::GetProjectIcon {
+            id: project.clone(),
+        },
+        Command::UndoProjectIdentity {
+            id: project.clone(),
+        },
+        Command::SetProjectCoordinatorEdits {
+            id: project.clone(),
+            enabled: true,
+        },
+        Command::DeleteProject {
+            project: project.clone(),
+        },
+        Command::ListAgents {
+            project: project.clone(),
+        },
+        Command::SpawnAgent {
+            project: project.clone(),
+            agent: NewAgent {
+                name: "a".into(),
+                role: "r".into(),
+                kind: WireAgentKind::Worker,
+                model: model.clone(),
+                permission_mode: WirePermissionMode::Manual,
+                task: None::<TaskId>,
+            },
+        },
+        Command::SendInput {
+            agent: agent.clone(),
+            text: "hi".into(),
+        },
+        Command::PauseAgent {
+            agent: agent.clone(),
+        },
+        Command::ResumeAgent {
+            agent: agent.clone(),
+        },
+        Command::StopAgent {
+            agent: agent.clone(),
+        },
+        Command::TailEvents {
+            agent: agent.clone(),
+            after_seq: 0,
+            limit: 10,
+        },
+        Command::SetPermissionMode {
+            agent: agent.clone(),
+            mode: WirePermissionMode::Manual,
+        },
+        Command::SendToCoordinator {
+            project: project.clone(),
+            text: "hi".into(),
+            permission_mode: None,
+        },
+        Command::ListTasks {
+            project: project.clone(),
+        },
+        Command::GetTaskReview {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::ApproveTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::SendBackTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            comment: "please fix".into(),
+        },
+        Command::ListCheckpoints {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::CreateCheckpoint {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            label: "Manual checkpoint".into(),
+        },
+        Command::CheckpointDiff {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            number: 1,
+        },
+        Command::RollbackCheckpoint {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            number: 1,
+        },
+        Command::ListMessages {
+            project: project.clone(),
+            limit: 10,
+        },
+        Command::ListPendingPermissions {
+            project: project.clone(),
+        },
+        Command::AnswerPermission {
+            request: PermissionRequestId::new("00000000-0000-0000-0000-000000000004"),
+            option_id: "allow".into(),
+        },
+        Command::Doctor,
+        Command::ListProviders,
+        Command::ListModels {
+            provider: "fake".into(),
+        },
+        Command::RefreshModels {
+            provider: "fake".into(),
+        },
+        Command::GetModelSettings {
+            project: Some(project.clone()),
+        },
+        Command::SetGlobalModels {
+            defaults: defaults.clone(),
+        },
+        Command::SetProjectModels {
+            project: project.clone(),
+            defaults: Some(defaults),
+        },
+        Command::SetRoleModel {
+            project: project.clone(),
+            role: "core".into(),
+            model: Some(model),
+        },
+        Command::ResolveModel {
+            project,
+            role: "core".into(),
+            kind: WireAgentKind::Worker,
+        },
+        Command::ProviderStatuses,
+        Command::ProviderStatus {
+            provider: "fake".into(),
+        },
+        Command::ProviderUseBinary {
+            provider: "fake".into(),
+            path: "/bin/x".into(),
+        },
+        Command::ProviderSetApiKey {
+            provider: "fake".into(),
+            key: kas_protocol::SensitiveString::new("k"),
+        },
+        Command::ProviderClearApiKey {
+            provider: "fake".into(),
+        },
+        Command::ProviderInstall {
+            provider: "fake".into(),
+        },
+        Command::ProviderCancelInstall {
+            provider: "fake".into(),
+        },
+        Command::ProviderUpdate {
+            provider: "fake".into(),
+        },
+        Command::ProviderRemove {
+            provider: "fake".into(),
+        },
+        Command::ProviderSignIn {
+            provider: "fake".into(),
+        },
+        Command::ProviderSignInReopen {
+            provider: "fake".into(),
+        },
+        Command::ProviderSignInCancel {
+            provider: "fake".into(),
+        },
+        Command::ProviderSignOut {
+            provider: "fake".into(),
+        },
+        Command::ProviderSignOutEverywhere {
+            provider: "fake".into(),
+        },
+        Command::Shutdown,
+        Command::ListCommands {
+            project: Some(WireProjectId::new("00000000-0000-0000-0000-000000000001")),
+            agent: None,
+            include_finished: false,
+        },
+        Command::GetCommandOutput {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+            tail: Some(50),
+        },
+        Command::KillCommand {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+            reason: None,
+        },
+        Command::CancelCommand {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::MoveCommandToFront {
+            id: CommandId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::SetCommandLimits {
+            limits: CommandLimits {
+                heavy_cap: 2,
+                min_ram_available_percent: 15,
+                max_cpu_percent: 90,
+                act_ram_percent: 95,
+                memory_policy: kas_protocol::MemoryPolicy::Ask,
+            },
+        },
+        Command::GetSystemLoad,
+        Command::GetPanicPreview,
+        Command::Panic,
+        Command::ListBackups,
+        Command::CreateBackup,
+        Command::RestoreBackup {
+            name: "kas-20200101-000000-manual-v9.db".into(),
+        },
+        Command::SetBackupKeepDaily { keep: 7 },
+        Command::ListLimits,
+        Command::ResumeAgentNow {
+            agent: agent.clone(),
+        },
+    ]
+}
