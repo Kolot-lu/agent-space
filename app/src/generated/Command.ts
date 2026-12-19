@@ -468,4 +468,16 @@ request: CleanupRequest,
 /**
  * Required to remove a dirty or unmerged Keep worktree.
  */
-confirmed: boolean, };
+confirmed: boolean, } | { "type": "rescan_storage", 
+/**
+ * Project whose zone to rescan.
+ */
+project_id: ProjectId, } | { "type": "dismiss_storage_request", 
+/**
+ * Project that owns the item.
+ */
+project_id: ProjectId, 
+/**
+ * Storage item id.
+ */
+item_id: string, };

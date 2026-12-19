@@ -8,9 +8,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use time::OffsetDateTime;
+use tokio::sync::Notify;
 
 /// In-memory [`StorageMarks`].
 #[derive(Default)]
@@ -23,6 +25,17 @@ impl InMemoryStorageMarks {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    fn clear_mark_field(
+        &self,
+        project: ProjectId,
+        rel_path: &str,
+        clear: impl FnOnce(&mut StorageMark),
+    ) {
+        if let Some(mark) = lock(&self.rows).get_mut(&(project, rel_path.to_owned())) {
+            clear(mark);
+        }
     }
 }
 
@@ -53,9 +66,7 @@ impl StorageMarks for InMemoryStorageMarks {
     }
 
     async fn clear_auto_since(&self, project: ProjectId, rel_path: &str) -> AppResult<()> {
-        if let Some(mark) = lock(&self.rows).get_mut(&(project, rel_path.to_owned())) {
-            mark.auto_since = None;
-        }
+        self.clear_mark_field(project, rel_path, |mark| mark.auto_since = None);
         Ok(())
     }
 
@@ -67,6 +78,13 @@ impl StorageMarks for InMemoryStorageMarks {
     ) -> AppResult<()> {
         let mut rows = lock(&self.rows);
         mark_entry(&mut rows, project, rel_path).approval_requested_by = Some(agent);
+        Ok(())
+    }
+
+    async fn clear_approval(&self, project: ProjectId, rel_path: &str) -> AppResult<()> {
+        self.clear_mark_field(project, rel_path, |mark| {
+            mark.approval_requested_by = None;
+        });
         Ok(())
     }
 
@@ -95,8 +113,10 @@ pub struct FakeStorageScanner {
     snapshot: Mutex<ScanSnapshot>,
     removed: Mutex<Vec<PathBuf>>,
     scans: AtomicUsize,
-    fail_next: std::sync::atomic::AtomicBool,
+    fail_next: AtomicBool,
     volume: Mutex<(u64, u64)>,
+    hold: AtomicBool,
+    released: Notify,
 }
 
 impl FakeStorageScanner {
@@ -111,8 +131,10 @@ impl FakeStorageScanner {
             }),
             removed: Mutex::new(Vec::new()),
             scans: AtomicUsize::new(0),
-            fail_next: std::sync::atomic::AtomicBool::new(false),
+            fail_next: AtomicBool::new(false),
             volume: Mutex::new((0, 0)),
+            hold: AtomicBool::new(false),
+            released: Notify::new(),
         }
     }
 
@@ -130,6 +152,17 @@ impl FakeStorageScanner {
     #[must_use]
     pub fn scan_count(&self) -> usize {
         self.scans.load(Ordering::SeqCst)
+    }
+
+    /// Makes [`StorageScanner::scan`] wait until [`Self::release_scans`].
+    pub fn hold_scans(&self) {
+        self.hold.store(true, Ordering::SeqCst);
+    }
+
+    /// Unblocks scans paused by [`Self::hold_scans`].
+    pub fn release_scans(&self) {
+        self.hold.store(false, Ordering::SeqCst);
+        self.released.notify_waiters();
     }
 
     /// Replaces the snapshot returned by [`StorageScanner::scan`].
@@ -153,6 +186,7 @@ impl StorageScanner for FakeStorageScanner {
         _default_branch: Option<&str>,
     ) -> AppResult<ScanSnapshot> {
         self.scans.fetch_add(1, Ordering::SeqCst);
+        self.wait_if_held().await;
         if self.fail_next.swap(false, Ordering::SeqCst) {
             return Err(AppError::Runtime("scan failed".into()));
         }
@@ -167,8 +201,9 @@ impl StorageScanner for FakeStorageScanner {
                 target.display()
             )));
         }
+        let bytes = bytes_for(&lock(&self.snapshot).items, target);
         lock(&self.removed).push(target.to_path_buf());
-        Ok(0)
+        Ok(bytes)
     }
 
     async fn ensure_dir(&self, path: &Path) -> AppResult<()> {
@@ -184,6 +219,34 @@ impl StorageScanner for FakeStorageScanner {
     async fn volume_space(&self, _path: &Path) -> (u64, u64) {
         *lock(&self.volume)
     }
+}
+
+impl FakeStorageScanner {
+    async fn wait_if_held(&self) {
+        loop {
+            if !self.hold.load(Ordering::SeqCst) {
+                return;
+            }
+            let notified = self.released.notified();
+            if !self.hold.load(Ordering::SeqCst) {
+                return;
+            }
+            notified.await;
+        }
+    }
+}
+
+fn bytes_for(items: &[ScannedNode], target: &Path) -> u64 {
+    for item in items {
+        if item.abs_path == target {
+            return item.bytes;
+        }
+        let nested = bytes_for(&item.children, target);
+        if nested != 0 {
+            return nested;
+        }
+    }
+    0
 }
 
 /// Empty scanned node helper for tests.

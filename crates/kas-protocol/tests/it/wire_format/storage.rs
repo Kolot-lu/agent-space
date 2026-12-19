@@ -41,6 +41,37 @@ fn get_storage_and_cleanup_command_shapes() {
             }
         }),
     );
+    assert_wire(
+        &ClientMessage::Request {
+            id: RequestId(13),
+            command: Command::RescanStorage {
+                project_id: ProjectId::new("p1"),
+            },
+        },
+        json!({
+            "type": "request",
+            "id": 13,
+            "command": { "type": "rescan_storage", "project_id": "p1" }
+        }),
+    );
+    assert_wire(
+        &ClientMessage::Request {
+            id: RequestId(14),
+            command: Command::DismissStorageRequest {
+                project_id: ProjectId::new("p1"),
+                item_id: "item-1".into(),
+            },
+        },
+        json!({
+            "type": "request",
+            "id": 14,
+            "command": {
+                "type": "dismiss_storage_request",
+                "project_id": "p1",
+                "item_id": "item-1"
+            }
+        }),
+    );
     assert_wire(&CleanupRequest::All(CleanupAll::AllFree), json!("all_free"));
     assert_wire(
         &CleanupRequest::All(CleanupAll::AllFreeAndAuto),
@@ -73,6 +104,11 @@ fn storage_report_and_cleanup_output_shapes() {
         volume_free_bytes: 9,
         volume_total_bytes: 10,
         scanning: false,
+        disk: StorageDisk {
+            level: DiskLevel::Ok,
+            free_percent: 90,
+        },
+        last_auto_cleanup: None,
     };
     assert_wire(
         &CommandOutput::Storage {
@@ -100,7 +136,8 @@ fn storage_report_and_cleanup_output_shapes() {
                 "scanned_at": 1_700_000_000_000_i64,
                 "volume_free_bytes": 9,
                 "volume_total_bytes": 10,
-                "scanning": false
+                "scanning": false,
+                "disk": { "level": "ok", "free_percent": 90 }
             }
         }),
     );
@@ -127,6 +164,31 @@ fn storage_report_and_cleanup_output_shapes() {
         }),
     );
     let _ = report;
+}
+
+#[test]
+fn storage_disk_and_auto_cleanup_shapes() {
+    assert_wire(
+        &StorageDisk {
+            level: DiskLevel::Warn,
+            free_percent: 8,
+        },
+        json!({ "level": "warn", "free_percent": 8 }),
+    );
+    assert_wire(
+        &StorageDisk {
+            level: DiskLevel::Pause,
+            free_percent: 4,
+        },
+        json!({ "level": "pause", "free_percent": 4 }),
+    );
+    assert_wire(
+        &AutoCleanup {
+            at: UnixMillis(1_700_000_000_000),
+            freed_bytes: 42,
+        },
+        json!({ "at": 1_700_000_000_000_i64, "freed_bytes": 42 }),
+    );
 }
 
 #[test]

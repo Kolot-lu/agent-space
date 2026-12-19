@@ -112,6 +112,12 @@ pub trait StorageMarks: Send + Sync {
         agent: AgentId,
     ) -> AppResult<()>;
 
+    /// Clears `approval_requested_by` for `rel_path`. No-op when the mark is missing.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn clear_approval(&self, project: ProjectId, rel_path: &str) -> AppResult<()>;
+
     /// Drops the mark row for `rel_path`.
     ///
     /// # Errors

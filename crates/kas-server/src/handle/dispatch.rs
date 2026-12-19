@@ -173,6 +173,11 @@ impl Handler {
                 request,
                 confirmed,
             } => self.cleanup_storage(project_id, request, confirmed).await,
+            Command::RescanStorage { project_id } => self.rescan_storage(project_id).await,
+            Command::DismissStorageRequest {
+                project_id,
+                item_id,
+            } => self.dismiss_storage_request(project_id, item_id).await,
         }
     }
 }

@@ -289,9 +289,16 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             project_id: project.clone(),
         },
         Command::CleanupStorage {
-            project_id: project,
+            project_id: project.clone(),
             request: kas_protocol::CleanupRequest::All(kas_protocol::CleanupAll::AllFree),
             confirmed: false,
+        },
+        Command::RescanStorage {
+            project_id: project.clone(),
+        },
+        Command::DismissStorageRequest {
+            project_id: project,
+            item_id: "00000000-0000-0000-0000-000000000008".into(),
         },
     ]
 }

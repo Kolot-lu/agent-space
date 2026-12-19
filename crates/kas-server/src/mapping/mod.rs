@@ -51,5 +51,7 @@ pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,
 };
-pub(crate) use storage::{cleanup_outcome, cleanup_request_in, storage_report};
+pub(crate) use storage::{
+    cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in, storage_report,
+};
 pub(crate) use task::task;

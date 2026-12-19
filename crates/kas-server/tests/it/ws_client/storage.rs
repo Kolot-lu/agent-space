@@ -9,14 +9,8 @@ use std::time::Duration;
 
 #[tokio::test]
 async fn get_storage_returns_cached_report_shape() {
-    let (mut ws, harness) = connect_welcomed("secret").await;
-    let git = make_git_dir();
-    let path = git.path().to_string_lossy().into_owned();
-    let project = create_project(&mut ws, "Store", path.clone()).await;
-    plant_free_item(&harness, &path, 128);
-    scan_project(&harness, &project).await;
-
-    send_request(
+    let (mut ws, _harness, _git, project) = scanned_scratch(128).await;
+    let report = storage_report(
         &mut ws,
         RequestId(10),
         Command::GetStorage {
@@ -24,18 +18,46 @@ async fn get_storage_returns_cached_report_shape() {
         },
     )
     .await;
-    let Outcome::Success {
-        output: CommandOutput::Storage { report },
-    } = expect_success(&mut ws, RequestId(10)).await
-    else {
-        panic!("expected Storage");
-    };
     assert_eq!(report.project_id, project);
     assert!(!report.scanning);
     assert_eq!(report.items.len(), 1);
     assert_eq!(report.items[0].rel_path, "scratch");
     assert_eq!(report.items[0].bytes, 128);
     assert_eq!(report.free_bytes, 128);
+    assert_eq!(report.disk.free_percent, 90);
+}
+
+#[tokio::test]
+async fn rescan_storage_returns_a_fresh_report() {
+    let (mut ws, harness, git, project) = scanned_scratch(128).await;
+    plant_free_item(&harness, &git.path().to_string_lossy(), 256);
+    let report = storage_report(
+        &mut ws,
+        RequestId(20),
+        Command::RescanStorage {
+            project_id: project.clone(),
+        },
+    )
+    .await;
+    assert_eq!(report.project_id, project);
+    assert!(!report.scanning);
+    assert_eq!(report.items[0].bytes, 256);
+}
+
+#[tokio::test]
+async fn dismiss_storage_request_clears_the_flag() {
+    let (mut ws, harness, _git, project, item_id) = scanned_keep().await;
+    ask_agent_approval(&harness, &project, &item_id).await;
+    let report = storage_report(
+        &mut ws,
+        RequestId(21),
+        Command::DismissStorageRequest {
+            project_id: project,
+            item_id,
+        },
+    )
+    .await;
+    assert_eq!(report.items[0].approval_requested_by, None);
 }
 
 #[tokio::test]
@@ -100,20 +122,8 @@ async fn cleanup_keep_worktree_without_confirmed_is_refused() {
 #[tokio::test]
 async fn get_storage_includes_approval_requested_by() {
     let (mut ws, harness, _git, project, item_id) = scanned_keep().await;
-    let project_id = project.as_str().parse().expect("project id");
-    let agent = AgentId::from_uuid(uuid::Uuid::from_u128(7));
-    harness
-        .storage
-        .cleanup(
-            project_id,
-            DomainCleanup::Item(item_id.parse::<StorageItemId>().expect("item id")),
-            Actor::Agent(agent),
-            false,
-        )
-        .await
-        .expect("agent cleanup");
-
-    send_request(
+    let agent = ask_agent_approval(&harness, &project, &item_id).await;
+    let report = storage_report(
         &mut ws,
         RequestId(13),
         Command::GetStorage {
@@ -121,16 +131,27 @@ async fn get_storage_includes_approval_requested_by() {
         },
     )
     .await;
-    let Outcome::Success {
-        output: CommandOutput::Storage { report },
-    } = expect_success(&mut ws, RequestId(13)).await
-    else {
-        panic!("expected Storage");
-    };
     assert_eq!(
         report.items[0].approval_requested_by,
         Some(kas_protocol::AgentId::new(agent.to_string()))
     );
+}
+
+async fn scanned_scratch(
+    bytes: u64,
+) -> (
+    kas_server::testing::WsStream,
+    UiHarness,
+    tempfile::TempDir,
+    kas_protocol::ProjectId,
+) {
+    let (mut ws, harness) = connect_welcomed("secret").await;
+    let git = make_git_dir();
+    let path = git.path().to_string_lossy().into_owned();
+    let project = create_project(&mut ws, "Store", path.clone()).await;
+    plant_free_item(&harness, &path, bytes);
+    scan_project(&harness, &project).await;
+    (ws, harness, git, project)
 }
 
 async fn scanned_keep() -> (
@@ -148,6 +169,41 @@ async fn scanned_keep() -> (
     scan_project(&harness, &project).await;
     let item_id = cached_item_id(&harness, &project);
     (ws, harness, git, project, item_id)
+}
+
+async fn ask_agent_approval(
+    harness: &UiHarness,
+    project: &kas_protocol::ProjectId,
+    item_id: &str,
+) -> AgentId {
+    let project_id = project.as_str().parse().expect("project id");
+    let agent = AgentId::from_uuid(uuid::Uuid::from_u128(7));
+    harness
+        .storage
+        .cleanup(
+            project_id,
+            DomainCleanup::Item(item_id.parse::<StorageItemId>().expect("item id")),
+            Actor::Agent(agent),
+            false,
+        )
+        .await
+        .expect("agent cleanup");
+    agent
+}
+
+async fn storage_report(
+    ws: &mut kas_server::testing::WsStream,
+    id: RequestId,
+    command: Command,
+) -> kas_protocol::StorageReport {
+    send_request(ws, id, command).await;
+    let Outcome::Success {
+        output: CommandOutput::Storage { report },
+    } = expect_success(ws, id).await
+    else {
+        panic!("expected Storage");
+    };
+    report
 }
 
 #[tokio::test]

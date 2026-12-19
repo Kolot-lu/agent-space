@@ -91,12 +91,7 @@ async fn failed_scan_can_be_retried() {
     assert_eq!(fx.scanner.scan_count(), 1);
     tokio::time::sleep(Duration::from_millis(50)).await;
     fx.storage.schedule_scan(fx.project.id());
-    for _ in 0..50 {
-        if fx.scanner.scan_count() >= 2 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    fx.wait_for_scans(2).await;
     assert!(fx.scanner.scan_count() >= 2);
     let mut report = fx.storage.report(fx.project.id()).await.unwrap();
     for _ in 0..50 {

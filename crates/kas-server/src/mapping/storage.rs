@@ -1,13 +1,14 @@
 //! Storage report and cleanup DTOs.
 
+use kas_app::{DiskLevel as AppDiskLevel, LastAutoCleanup};
 use kas_domain::{
     CleanupOutcome as AppOutcome, CleanupRequest as AppRequest, KeepReason as AppReason,
     StorageClass as AppClass, StorageItem as AppItem, StorageItemId, StorageItemKind as AppKind,
     StorageReport as AppReport,
 };
 use kas_protocol::{
-    CleanupAll, CleanupOutcome, CleanupRequest, KeepReason, KeptItem, StorageClass, StorageItem,
-    StorageItemKind, StorageReport,
+    AutoCleanup, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason, KeptItem,
+    StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
 };
 
 use super::ids::{agent_id_out, project_id_out};
@@ -15,7 +16,11 @@ use super::time::unix_millis;
 
 /// Maps a domain storage report onto the wire DTO.
 #[must_use]
-pub(crate) fn storage_report(report: &AppReport) -> StorageReport {
+pub(crate) fn storage_report(
+    report: &AppReport,
+    disk: StorageDisk,
+    last_auto_cleanup: Option<LastAutoCleanup>,
+) -> StorageReport {
     StorageReport {
         project_id: project_id_out(report.project),
         root: report.root.to_string_lossy().into_owned(),
@@ -28,7 +33,26 @@ pub(crate) fn storage_report(report: &AppReport) -> StorageReport {
         volume_free_bytes: report.volume_free_bytes,
         volume_total_bytes: report.volume_total_bytes,
         scanning: report.scanning,
+        disk,
+        last_auto_cleanup: last_auto_cleanup.map(auto_cleanup),
     }
+}
+
+/// Maps a sampled disk level and free percent onto the wire DTO.
+#[must_use]
+pub(crate) fn storage_disk(level: AppDiskLevel, free_percent: u8) -> StorageDisk {
+    StorageDisk {
+        level: disk_level(level),
+        free_percent,
+    }
+}
+
+/// Parses a wire storage item id.
+///
+/// # Errors
+/// Returns a domain error when `raw` is not a UUID.
+pub(crate) fn storage_item_id_in(raw: &str) -> Result<StorageItemId, kas_domain::DomainError> {
+    parse_item_id(raw)
 }
 
 /// Maps a wire cleanup request onto the domain type.
@@ -116,4 +140,19 @@ fn item_kind(kind: AppKind) -> StorageItemKind {
 
 fn parse_item_id(raw: &str) -> Result<StorageItemId, kas_domain::DomainError> {
     raw.parse()
+}
+
+fn disk_level(level: AppDiskLevel) -> DiskLevel {
+    match level {
+        AppDiskLevel::Ok => DiskLevel::Ok,
+        AppDiskLevel::Warn => DiskLevel::Warn,
+        AppDiskLevel::Pause => DiskLevel::Pause,
+    }
+}
+
+fn auto_cleanup(last: LastAutoCleanup) -> AutoCleanup {
+    AutoCleanup {
+        at: unix_millis(last.at),
+        freed_bytes: last.freed_bytes,
+    }
 }

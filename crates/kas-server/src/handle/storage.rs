@@ -1,23 +1,23 @@
-//! Project storage report and cleanup UI commands.
+//! Project storage report, cleanup, rescan and dismiss UI commands.
 
 use super::{Handler, failure};
 use crate::mapping;
-use kas_domain::Actor;
+use kas_domain::{Actor, ProjectId as DomainProjectId, StorageReport as AppReport};
 use kas_protocol::{CleanupRequest, CommandOutput, Outcome, ProjectId};
+
+#[derive(Clone, Copy)]
+enum ReportView {
+    Cached,
+    Fresh,
+}
 
 impl Handler {
     pub(super) async fn get_storage(&self, project_id: ProjectId) -> Outcome {
-        self.with_project_id(project_id, |id| async move {
-            match self.storage.report(id).await {
-                Ok(report) => Outcome::Success {
-                    output: CommandOutput::Storage {
-                        report: mapping::storage_report(&report),
-                    },
-                },
-                Err(err) => failure(err),
-            }
-        })
-        .await
+        self.storage_view(project_id, ReportView::Cached).await
+    }
+
+    pub(super) async fn rescan_storage(&self, project_id: ProjectId) -> Outcome {
+        self.storage_view(project_id, ReportView::Fresh).await
     }
 
     pub(super) async fn cleanup_storage(
@@ -45,5 +45,50 @@ impl Handler {
             }
         })
         .await
+    }
+
+    pub(super) async fn dismiss_storage_request(
+        &self,
+        project_id: ProjectId,
+        item_id: String,
+    ) -> Outcome {
+        let item = match mapping::storage_item_id_in(&item_id) {
+            Ok(item) => item,
+            Err(err) => return super::domain_failure(err),
+        };
+        self.with_project_id(project_id, |id| async move {
+            match self.storage.dismiss_request(id, item).await {
+                Ok(report) => self.storage_success(id, report).await,
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn storage_view(&self, project_id: ProjectId, view: ReportView) -> Outcome {
+        self.with_project_id(project_id, |id| async move {
+            let result = match view {
+                ReportView::Cached => self.storage.report(id).await,
+                ReportView::Fresh => self.storage.rescan(id).await,
+            };
+            match result {
+                Ok(report) => self.storage_success(id, report).await,
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn storage_success(&self, project: DomainProjectId, report: AppReport) -> Outcome {
+        let (level, free_percent) = self.storage.disk_banner(project).await;
+        Outcome::Success {
+            output: CommandOutput::Storage {
+                report: mapping::storage_report(
+                    &report,
+                    mapping::storage_disk(level, free_percent),
+                    self.storage.last_auto_cleanup(project),
+                ),
+            },
+        }
     }
 }

@@ -587,4 +587,18 @@ pub enum Command {
         /// Required to remove a dirty or unmerged Keep worktree.
         confirmed: bool,
     },
+    /// Walks the project zone now and returns a fresh report. UI-only.
+    /// Returns [`CommandOutput::Storage`](crate::CommandOutput::Storage).
+    RescanStorage {
+        /// Project whose zone to rescan.
+        project_id: ProjectId,
+    },
+    /// Dismisses an agent's request to remove a Keep item. UI-only.
+    /// Returns [`CommandOutput::Storage`](crate::CommandOutput::Storage).
+    DismissStorageRequest {
+        /// Project that owns the item.
+        project_id: ProjectId,
+        /// Storage item id.
+        item_id: String,
+    },
 }

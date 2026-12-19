@@ -44,9 +44,10 @@ pub struct StorageDeps {
 /// Owns the project storage zone, cached reports and cleanup.
 pub struct StorageService {
     pub(super) deps: StorageDeps,
-    reports: Mutex<HashMap<ProjectId, StorageReport>>,
-    scanning: Mutex<HashSet<ProjectId>>,
+    pub(super) reports: Mutex<HashMap<ProjectId, StorageReport>>,
+    pub(super) scanning: Mutex<HashSet<ProjectId>>,
     pub(super) disk: Mutex<HashMap<ProjectId, ProjectDisk>>,
+    pub(super) last_cleanup: Mutex<HashMap<ProjectId, super::screen::LastAutoCleanup>>,
     self_weak: Weak<Self>,
 }
 
@@ -59,6 +60,7 @@ impl StorageService {
             reports: Mutex::new(HashMap::new()),
             scanning: Mutex::new(HashSet::new()),
             disk: Mutex::new(HashMap::new()),
+            last_cleanup: Mutex::new(HashMap::new()),
             self_weak: weak.clone(),
         })
     }
@@ -189,11 +191,8 @@ impl StorageService {
 
     /// Schedules a background scan without walking on the caller.
     pub fn schedule_scan(&self, project: ProjectId) {
-        {
-            let mut scanning = lock(&self.scanning);
-            if !scanning.insert(project) {
-                return;
-            }
+        if !self.try_begin_scan(project) {
+            return;
         }
         let Some(this) = self.self_weak.upgrade() else {
             self.clear_scanning(project);

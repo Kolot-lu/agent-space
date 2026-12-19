@@ -5,4 +5,5 @@
 mod cleanup;
 mod disk;
 mod fx;
+mod screen;
 mod zone;

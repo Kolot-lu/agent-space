@@ -59,6 +59,12 @@ pub async fn run(projects: &dyn ProjectRepo, marks: &dyn StorageMarks) {
     let tmp = approved.iter().find(|mark| mark.rel_path == "tmp/worker");
     assert_eq!(tmp.and_then(|mark| mark.approval_requested_by), Some(agent));
 
+    assert!(marks.clear_approval(project, "tmp/worker").await.is_ok());
+    let dismissed = unwrap_ok(marks.get_all(project).await).unwrap_or_default();
+    let tmp = dismissed.iter().find(|mark| mark.rel_path == "tmp/worker");
+    assert_eq!(tmp.and_then(|mark| mark.approval_requested_by), None);
+    assert!(marks.clear_approval(project, "missing/path").await.is_ok());
+
     assert!(marks.remove(project, "worktrees/a/repo").await.is_ok());
     assert!(marks.remove(project, "tmp/worker").await.is_ok());
     assert!(matches!(unwrap_ok(marks.get_all(project).await), Some(list) if list.is_empty()));

@@ -83,6 +83,36 @@ pub struct StorageItem {
     pub children: Vec<StorageItem>,
 }
 
+/// Free-space severity of the volume that holds a project's zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DiskLevel {
+    /// Above the warn line.
+    Ok,
+    /// Below the warn line; the UI shows a banner.
+    Warn,
+    /// Below the pause line; new worktrees and heavy commands wait.
+    Pause,
+}
+
+/// Last sampled free-space state of a project's volume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct StorageDisk {
+    /// Current warn/pause level (with hysteresis).
+    pub level: DiskLevel,
+    /// Free space as a percent of the volume, `0..=100`.
+    pub free_percent: u8,
+}
+
+/// Last Dedicated-profile pause cleanup that freed space for this project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AutoCleanup {
+    /// When the cleanup finished (Unix millis).
+    pub at: UnixMillis,
+    /// Bytes freed for this project.
+    pub freed_bytes: u64,
+}
+
 /// Cached accounting snapshot for one project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StorageReport {
@@ -108,6 +138,12 @@ pub struct StorageReport {
     pub volume_total_bytes: u64,
     /// A scan is running or has never completed.
     pub scanning: bool,
+    /// Volume free-space banner for this project.
+    pub disk: StorageDisk,
+    /// Last Dedicated pause cleanup that freed space, if any (lost on restart).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_auto_cleanup: Option<AutoCleanup>,
 }
 
 /// Bulk cleanup selector on the wire.

@@ -93,6 +93,16 @@ impl StorageMarks for SqliteStorageMarks {
         .await
     }
 
+    async fn clear_approval(&self, project: ProjectId, rel_path: &str) -> AppResult<()> {
+        self.apply_path(
+            project,
+            rel_path,
+            "UPDATE storage_marks SET approval_requested_by = NULL
+             WHERE project_id = ?1 AND rel_path = ?2",
+        )
+        .await
+    }
+
     async fn remove(&self, project: ProjectId, rel_path: &str) -> AppResult<()> {
         self.apply_path(
             project,

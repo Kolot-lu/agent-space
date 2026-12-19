@@ -30,6 +30,7 @@ pub(crate) struct Fx {
     pub(crate) project: Project,
     pub(crate) governor: Arc<kas_app::ResourceGovernor>,
     pub(crate) deliverer: Arc<RecordingDeliverer>,
+    pub(crate) bus: Arc<RecordingEventBus>,
 }
 
 pub(crate) async fn fx() -> Fx {
@@ -76,6 +77,7 @@ pub(crate) async fn fx() -> Fx {
         deliverer: Arc::clone(&deliverer) as Arc<dyn kas_app::MessageDeliverer>,
     });
     Fx {
+        bus: Arc::clone(&bus),
         _root: root,
         deps,
         connector,
@@ -101,6 +103,15 @@ impl Fx {
 
     pub(crate) async fn scan(&self) {
         self.storage.scan_now(self.project.id()).await.unwrap();
+    }
+
+    pub(crate) async fn wait_for_scans(&self, count: usize) {
+        for _ in 0..50 {
+            if self.scanner.scan_count() >= count {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
     }
 
     pub(crate) async fn item_id(&self, rel_path: &str) -> StorageItemId {

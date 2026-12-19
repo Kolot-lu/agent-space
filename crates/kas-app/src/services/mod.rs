@@ -49,9 +49,9 @@ pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
 pub use resources::{
-    ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
+    DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
 };
 pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use settings::{SettingsService, resolve_model};
-pub use storage::{StorageDeps, StorageService, resolve_zone};
+pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;

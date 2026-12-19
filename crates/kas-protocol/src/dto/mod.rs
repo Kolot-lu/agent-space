@@ -54,8 +54,8 @@ pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };
 pub use storage::{
-    CleanupAll, CleanupOutcome, CleanupRequest, KeepReason, KeptItem, StorageClass, StorageItem,
-    StorageItemKind, StorageReport,
+    AutoCleanup, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason, KeptItem,
+    StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
 };
 pub use task::{
     ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange,

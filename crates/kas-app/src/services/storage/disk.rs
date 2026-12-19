@@ -52,6 +52,14 @@ impl StorageService {
             .map_or(0, |state| state.free_percent)
     }
 
+    fn publish_projects(&self, projects: &[Project]) {
+        for project in projects {
+            self.deps.bus.publish(AppEvent::StorageChanged {
+                project: project.id(),
+            });
+        }
+    }
+
     fn group_by_volume(&self, projects: &[Project]) -> Vec<VolumeGroup> {
         let mut groups: Vec<VolumeGroup> = Vec::new();
         for project in projects {
@@ -84,11 +92,12 @@ impl StorageService {
     async fn check_volume(&self, group: VolumeGroup) {
         let (free, total) = self.deps.scanner.volume_space(&group.path).await;
         let profile = self.deps.governor.budget().profile;
-        let mut level = disk_level(profile, free, total, group.previous);
+        let level = disk_level(profile, free, total, group.previous);
         self.store_volume(&group.projects, level, disk_free_percent(free, total));
         if level == group.previous {
             return;
         }
+        self.publish_projects(&group.projects);
         if matches!((group.previous, level), (DiskLevel::Ok, DiskLevel::Warn)) {
             self.warn_volume(&group.projects, free, disk_free_percent(free, total))
                 .await;
@@ -97,8 +106,11 @@ impl StorageService {
             self.pause_volume(&group, free, disk_free_percent(free, total))
                 .await;
             let (free, total) = self.deps.scanner.volume_space(&group.path).await;
-            level = disk_level(profile, free, total, DiskLevel::Pause);
-            self.store_volume(&group.projects, level, disk_free_percent(free, total));
+            let recovered = disk_level(profile, free, total, DiskLevel::Pause);
+            self.store_volume(&group.projects, recovered, disk_free_percent(free, total));
+            if recovered != level {
+                self.publish_projects(&group.projects);
+            }
         }
     }
 
@@ -140,9 +152,6 @@ impl StorageService {
                 format_bytes(free)
             );
             self.note_coordinator(project.id(), body).await;
-            self.deps.bus.publish(AppEvent::StorageChanged {
-                project: project.id(),
-            });
         }
     }
 
@@ -157,12 +166,15 @@ impl StorageService {
                 )
                 .await
             {
-                Ok(outcome) => tracing::info!(
-                    project = %project.id(),
-                    bytes = outcome.freed_bytes,
-                    actor = "auto",
-                    "disk pause cleanup"
-                ),
+                Ok(outcome) => {
+                    self.record_auto_cleanup(project.id(), outcome.freed_bytes);
+                    tracing::info!(
+                        project = %project.id(),
+                        bytes = outcome.freed_bytes,
+                        actor = "auto",
+                        "disk pause cleanup"
+                    );
+                }
                 Err(err) => tracing::warn!(
                     project = %project.id(),
                     %err,
@@ -210,7 +222,7 @@ impl StorageService {
     }
 }
 
-fn sample_path(project: &Project) -> PathBuf {
+pub(super) fn sample_path(project: &Project) -> PathBuf {
     let zone = resolve_zone(project);
     if zone.exists() {
         zone

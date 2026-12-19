@@ -5,7 +5,7 @@ use crate::ports::DeviceProfile;
 
 /// Free-space severity for one volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DiskLevel {
+pub enum DiskLevel {
     /// Above the warn line (after hysteresis).
     Ok,
     /// Below the warn line; coordinators are notified.

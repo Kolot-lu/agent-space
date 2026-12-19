@@ -128,6 +128,12 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::GetResources | Command::SetDeviceProfile { .. } | Command::UseAutomaticLimits => {
             Parity::UiOnly("device profile and automatic limits; like semantic search")
         }
+        Command::RescanStorage { .. } => {
+            Parity::UiOnly("storage screen refresh; agents use the cached get_storage report")
+        }
+        Command::DismissStorageRequest { .. } => {
+            Parity::UiOnly("user declines an agent's cleanup request")
+        }
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
@@ -218,5 +224,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::UseAutomaticLimits => "UseAutomaticLimits",
         Command::GetStorage { .. } => "GetStorage",
         Command::CleanupStorage { .. } => "CleanupStorage",
+        Command::RescanStorage { .. } => "RescanStorage",
+        Command::DismissStorageRequest { .. } => "DismissStorageRequest",
     }
 }
