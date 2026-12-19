@@ -310,11 +310,12 @@ async fn leftover_checkout_is_reused_or_refused_without_force() {
     let rel = path
         .strip_prefix(fx.base.path())
         .expect("zone-relative")
-        .to_string_lossy();
+        .to_string_lossy()
+        .replace('\\', "/");
     assert!(matches!(
         busy,
         AppError::Validation(msg)
-            if msg.contains("uncommitted changes") && msg.contains(rel.as_ref())
+            if msg.contains("uncommitted changes") && msg.contains(rel.as_str())
     ));
     assert!(path.join("keep.txt").exists());
     std::fs::remove_file(path.join("keep.txt")).expect("clean");
