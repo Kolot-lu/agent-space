@@ -5,21 +5,29 @@ mod agent;
 mod attachment_files;
 mod attachments;
 mod backup_store;
+mod code_indexer;
+mod code_map;
 mod commands;
 mod delivery;
 mod doctor;
+mod embedder;
 mod event_log;
 mod folder_scan;
 mod launch_prep;
 mod limit_timers;
 mod mcp_access;
+mod memory;
 mod model_catalog;
 mod project_assets;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
+mod repo_files;
 mod repos;
+mod search_index;
 mod settings_repo;
+mod summaries;
+mod summarizer;
 mod system;
 mod workspace;
 
@@ -32,17 +40,21 @@ pub use agent::{
 pub use attachment_files::{AttachmentFiles, StoredFile};
 pub use attachments::AttachmentRepo;
 pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};
+pub use code_indexer::CodeIndexer;
+pub use code_map::CodeMapRepo;
 pub use commands::{
     CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,
     SystemLoad, SystemMonitor,
 };
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};
+pub use embedder::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
 pub use event_log::EventLog;
 pub use folder_scan::{DetectedRepo, FolderScan, FolderScanner};
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use limit_timers::{LimitState, LimitTimerRepo};
 pub use mcp_access::{McpAccess, McpToolset};
+pub use memory::{MemoryRepo, RecordFilter};
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };
@@ -56,10 +68,14 @@ pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderSetup,
     ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
 };
+pub use repo_files::RepoFiles;
 pub use repos::{
     AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
 };
+pub use search_index::SearchIndex;
 pub use settings_repo::{SettingsRepo, StoredSettings};
+pub use summaries::SummaryRepo;
+pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
 pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, Workspace, WorktreeRemoval,

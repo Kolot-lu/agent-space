@@ -12,6 +12,7 @@ pub mod command;
 mod error;
 mod event;
 mod ids;
+mod memory;
 mod message;
 mod model;
 mod model_defaults;
@@ -21,6 +22,8 @@ mod project;
 mod repo;
 mod secret;
 mod task;
+/// Token-count estimate used by context-pack budgeting.
+pub mod tokens;
 mod usage;
 
 /// Test-only path helpers shared across workspace crates.
@@ -43,8 +46,14 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, AttachmentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId,
-    TaskId,
+    AgentId, AttachmentId, CommandId, MemoryRecordId, MessageId, PermissionRequestId, PhaseId,
+    ProjectId, RepoId, TaskId,
+};
+pub use memory::{
+    BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
+    MemoryQuery, MemoryRecord, ModuleSummary, NewRecord, PackItem, PackSection, PackSectionKind,
+    PackSource, RecordLink, RecordStatus, SearchHit, SearchKind, SearchMode, SearchResults,
+    SummaryView, Symbol, SymbolKind, fit_pack,
 };
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;

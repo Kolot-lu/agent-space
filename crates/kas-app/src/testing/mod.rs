@@ -11,6 +11,7 @@ mod event_log;
 mod folder_scan;
 mod limits;
 mod mcp_access;
+pub mod memory;
 mod model_catalog;
 mod project_assets;
 mod provider_auth;
@@ -40,6 +41,10 @@ pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
 pub use limits::{force_waiting_limit, utc_limit_service};
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};
+pub use memory::{
+    FakeCodeIndexer, FakeEmbedder, FakeRepoFiles, FakeSummarizer, InMemoryCodeMapRepo,
+    InMemoryMemoryRepo, InMemorySearchIndex, InMemorySummaryRepo,
+};
 pub use model_catalog::{FakeModelCatalogRepo, FakeModelDiscovery};
 pub use project_assets::FakeProjectAssets;
 pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};

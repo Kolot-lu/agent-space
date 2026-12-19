@@ -1,0 +1,135 @@
+//! Behaviour suite for [`CodeMapRepo`].
+
+use crate::ports::{CodeMapRepo, ProjectRepo};
+use crate::testing::suites::helpers::unwrap_ok;
+use kas_domain::test_support::abs_path;
+use kas_domain::{
+    BlobHash, FileIndex, Language, Project, ProjectId, ProjectName, Repo, RepoId, RepoName, Symbol,
+    SymbolKind,
+};
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+const BLOB_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const BLOB_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+/// Runs the generic code-map checks against `repo`.
+///
+/// # Panics
+/// Panics when an assertion fails.
+pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
+    let project = ProjectId::from_uuid(Uuid::from_u128(31));
+    let repo_id = RepoId::from_uuid(Uuid::from_u128(32));
+    save_project_with_repo(projects, project, repo_id).await;
+
+    assert!(matches!(repo.file_blobs(project, repo_id).await, Ok(list) if list.is_empty()));
+
+    let file_a = file("src/a.rs", BLOB_A, "alpha", 10);
+    let file_b = file("src/b.rs", BLOB_B, "beta", 4);
+    let (Some(file_a), Some(file_b)) = (file_a, file_b) else {
+        return;
+    };
+    assert!(repo.save_file(project, repo_id, &file_a).await.is_ok());
+    assert!(repo.save_file(project, repo_id, &file_b).await.is_ok());
+
+    let blobs = repo.file_blobs(project, repo_id).await.ok();
+    assert_eq!(
+        blobs.as_ref().map(|rows| rows
+            .iter()
+            .map(|(path, blob)| (path.as_str(), blob.as_str()))
+            .collect::<Vec<_>>()),
+        Some(vec![("src/a.rs", BLOB_A), ("src/b.rs", BLOB_B)])
+    );
+
+    assert!(
+        repo.set_ranks(
+            project,
+            &[
+                ("src/a.rs".into(), "alpha".into(), 0.2),
+                ("src/b.rs".into(), "beta".into(), 0.8),
+            ],
+        )
+        .await
+        .is_ok()
+    );
+
+    let ranked = repo.symbols(project, None, 10).await.ok();
+    assert_eq!(
+        ranked.as_ref().map(|rows| rows
+            .iter()
+            .map(|symbol| symbol.qualified.as_str())
+            .collect::<Vec<_>>()),
+        Some(vec!["beta", "alpha"])
+    );
+
+    let prefixed = repo.symbols(project, Some("src/a"), 10).await.ok();
+    assert_eq!(
+        prefixed.as_ref().map(|rows| rows
+            .iter()
+            .map(|symbol| symbol.path.as_str())
+            .collect::<Vec<_>>()),
+        Some(vec!["src/a.rs"])
+    );
+
+    assert!(
+        repo.remove_files(project, repo_id, &["src/a.rs".into()])
+            .await
+            .is_ok()
+    );
+    let after = repo.file_blobs(project, repo_id).await.ok();
+    assert_eq!(after.as_ref().map(Vec::len), Some(1));
+    let left = repo.symbols(project, None, 10).await.ok();
+    assert_eq!(
+        left.as_ref().map(|rows| rows
+            .iter()
+            .map(|symbol| symbol.qualified.as_str())
+            .collect::<Vec<_>>()),
+        Some(vec!["beta"])
+    );
+}
+
+fn file(path: &str, blob: &str, qualified: &str, line: u32) -> Option<FileIndex> {
+    let blob = unwrap_ok(BlobHash::new(blob))?;
+    Some(FileIndex {
+        path: path.into(),
+        blob,
+        language: Language::Rust,
+        symbols: vec![Symbol {
+            name: qualified.into(),
+            qualified: qualified.into(),
+            kind: SymbolKind::Function,
+            path: path.into(),
+            line_start: line,
+            line_end: line,
+            signature: format!("fn {qualified}()"),
+            doc: None,
+            body: String::new(),
+            rank: 0.0,
+        }],
+        references: Vec::new(),
+    })
+}
+
+async fn save_project_with_repo(projects: &dyn ProjectRepo, project: ProjectId, repo_id: RepoId) {
+    let Some(name) = unwrap_ok(ProjectName::new("CodeMap")) else {
+        return;
+    };
+    let Some(repo_name) = unwrap_ok(RepoName::new("main")) else {
+        return;
+    };
+    let Ok(attached) = Repo::new(
+        repo_id,
+        project,
+        repo_name,
+        abs_path("code-map-suite"),
+        "main".into(),
+        None,
+        Vec::new(),
+    ) else {
+        return;
+    };
+    let mut stored = Project::new(project, name, OffsetDateTime::UNIX_EPOCH);
+    assert!(stored.set_root(abs_path("code-map-suite")).is_ok());
+    assert!(stored.set_repos(vec![attached]).is_ok());
+    assert!(projects.save(&stored).await.is_ok());
+}

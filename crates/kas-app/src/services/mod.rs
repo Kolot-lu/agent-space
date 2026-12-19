@@ -11,6 +11,7 @@ mod limit;
 mod lookup;
 mod mailbox;
 mod mailbox_notifier;
+mod memory;
 mod model_catalog;
 mod panic;
 mod project;
@@ -35,6 +36,9 @@ pub use limit::{
 };
 pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use mailbox_notifier::MailboxNotifier;
+pub use memory::{
+    MemoryDeps, RRF_K, RecordMeta, ScoredChunk, apply_boosts, filter_live, rrf_merge,
+};
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use project::{EditOrigin, NewProject, ProjectService};

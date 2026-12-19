@@ -86,6 +86,10 @@ define_id!(
     /// Identifies an [`Attachment`](crate::Attachment).
     AttachmentId
 );
+define_id!(
+    /// Identifies a [`MemoryRecord`](crate::MemoryRecord).
+    MemoryRecordId
+);
 
 #[cfg(test)]
 mod tests {

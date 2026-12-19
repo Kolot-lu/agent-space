@@ -2,9 +2,10 @@
 
 use kas_app::testing::suites;
 use kas_app::testing::{
-    FakeFolderScanner, FakeModelCatalogRepo, FakeSettingsRepo, InMemoryAgentRepo, InMemoryEventLog,
-    InMemoryIdentityUndoRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
-    InMemorySecretStore, InMemoryTaskRepo,
+    FakeFolderScanner, FakeModelCatalogRepo, FakeSettingsRepo, InMemoryAgentRepo,
+    InMemoryCodeMapRepo, InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMemoryRepo,
+    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemorySearchIndex,
+    InMemorySecretStore, InMemorySummaryRepo, InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -64,4 +65,24 @@ async fn identity_undo_repo_suite() {
         &InMemoryIdentityUndoRepo::new(),
     )
     .await;
+}
+
+#[tokio::test]
+async fn memory_repo_suite() {
+    suites::memory_repo::run(&InMemoryProjectRepo::new(), &InMemoryMemoryRepo::new()).await;
+}
+
+#[tokio::test]
+async fn code_map_repo_suite() {
+    suites::code_map_repo::run(&InMemoryProjectRepo::new(), &InMemoryCodeMapRepo::new()).await;
+}
+
+#[tokio::test]
+async fn summary_repo_suite() {
+    suites::summary_repo::run(&InMemoryProjectRepo::new(), &InMemorySummaryRepo::new()).await;
+}
+
+#[tokio::test]
+async fn search_index_suite() {
+    suites::search_index::run(&InMemoryProjectRepo::new(), &InMemorySearchIndex::new()).await;
 }
