@@ -275,5 +275,9 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::GetAttachmentContent {
             id: kas_protocol::AttachmentId::new("a1"),
         },
+        Command::MemoryStatus {
+            project_id: project.clone(),
+        },
+        Command::SetSemanticSearch { enabled: false },
     ]
 }

@@ -158,6 +158,8 @@ impl Handler {
             }
             Command::GetAttachments { ids } => self.get_attachments(ids).await,
             Command::GetAttachmentContent { id } => self.get_attachment_content(id).await,
+            Command::MemoryStatus { project_id } => self.memory_status(project_id).await,
+            Command::SetSemanticSearch { enabled } => self.set_semantic_search(enabled).await,
         }
     }
 }

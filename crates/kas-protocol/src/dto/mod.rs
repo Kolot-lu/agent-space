@@ -7,6 +7,7 @@ mod backup;
 mod command;
 mod doctor;
 mod limit;
+mod memory;
 mod message;
 mod permission;
 mod project;
@@ -30,6 +31,7 @@ pub use command::{
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use limit::LimitState;
+pub use memory::{EmbedderState, MemoryStatus, SemanticSearchStatus};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,

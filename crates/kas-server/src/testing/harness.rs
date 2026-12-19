@@ -1,16 +1,19 @@
 //! Live `/ui` WebSocket harness for integration tests.
 
 use super::{TestCommands, fake_doctor_runner, test_agent_service, test_command_service};
-use crate::{DaemonIdentity, ShutdownHandle, UiServer};
+use crate::{DaemonIdentity, MemoryService, SetSemanticSearch, ShutdownHandle, UiServer};
+use kas_app::ports::EmbedderStatus;
 use kas_app::testing::{
     FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
-    FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, ScriptedProviderSetup, memory_deps,
-    utc_limit_service,
+    FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes, ScriptedProviderSetup,
+    memory_deps, utc_limit_service,
 };
 use kas_app::{
-    AgentService, BroadcastEventBus, CommandService, DataService, Deps, EventBus, LimitService,
-    MailboxService, ModelCatalogService, ProviderSetupService, SecretStore, SettingsRepo,
+    AgentService, AppError, AppResult, BroadcastEventBus, CommandService, DataService, Deps,
+    EventBus, LimitService, MailboxService, ModelCatalogService, ProviderSetupService, SecretStore,
+    SettingsRepo,
 };
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
@@ -42,6 +45,10 @@ pub struct UiHarness {
     pub settings_repo: Arc<FakeSettingsRepo>,
     /// Secret store (API keys for Ready).
     pub secrets: Arc<InMemorySecretStore>,
+    /// Memory fakes behind the test embedder switch.
+    pub memory_fakes: MemoryFakes,
+    /// File that stores `{ "semantic_search": bool }` for this harness.
+    pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
     pub shutdown: ShutdownHandle,
 }
@@ -86,6 +93,14 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         9,
     );
     let secrets = Arc::new(InMemorySecretStore::new());
+    let memory_fakes = MemoryFakes::new();
+    memory_fakes.embedder.set_status(EmbedderStatus::Disabled);
+    let semantic_settings = workspace_root.join("memory").join("settings.json");
+    let memory = Arc::new(MemoryService::new(deps.clone(), memory_fakes.deps()));
+    let set_semantic_search = test_semantic_switch(
+        Arc::clone(&memory_fakes.embedder),
+        semantic_settings.clone(),
+    );
     let setup = Arc::new(ProviderSetupService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         Arc::clone(&setup_probe) as Arc<dyn kas_app::ProviderSetup>,
@@ -125,6 +140,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             limits: Arc::clone(&limits),
             setup,
             model_catalog,
+            memory,
+            set_semantic_search,
             doctor: fake_doctor_runner(),
             identity: DaemonIdentity::for_tests(),
             shutdown: shutdown.clone(),
@@ -157,6 +174,44 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         setup_probe,
         settings_repo,
         secrets,
+        memory_fakes,
+        semantic_settings,
         shutdown,
     }
+}
+
+fn test_semantic_switch(
+    embedder: Arc<kas_app::testing::FakeEmbedder>,
+    settings_path: PathBuf,
+) -> SetSemanticSearch {
+    Arc::new(move |on| {
+        let embedder = Arc::clone(&embedder);
+        let settings_path = settings_path.clone();
+        Box::pin(async move {
+            persist_flag(&settings_path, on)?;
+            if on {
+                embedder.set_status(EmbedderStatus::Ready);
+            } else {
+                embedder.set_status(EmbedderStatus::Disabled);
+            }
+            Ok((
+                on,
+                kas_app::ports::Embedder::status(embedder.as_ref()).await,
+            ))
+        })
+    })
+}
+
+fn persist_flag(path: &Path, enabled: bool) -> AppResult<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|err| AppError::Provider(format!("create memory settings: {err}")))?;
+    }
+    let temp = path.with_extension("json.tmp");
+    let body = serde_json::json!({ "semantic_search": enabled }).to_string();
+    std::fs::write(&temp, body.as_bytes())
+        .map_err(|err| AppError::Provider(format!("write memory settings: {err}")))?;
+    std::fs::rename(&temp, path)
+        .map_err(|err| AppError::Provider(format!("replace memory settings: {err}")))?;
+    Ok(())
 }

@@ -9,6 +9,7 @@ mod doctor;
 mod error;
 mod handle;
 mod mapping;
+mod memory;
 mod shutdown;
 mod ui_ws;
 
@@ -17,8 +18,10 @@ pub mod testing;
 
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
+pub use memory::SetSemanticSearch;
 pub use shutdown::ShutdownHandle;
 
+pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
@@ -65,6 +68,10 @@ pub struct UiHost {
     pub setup: Arc<ProviderSetupService>,
     /// Live / stored model catalogs.
     pub model_catalog: Arc<ModelCatalogService>,
+    /// Project memory (index, search, records, status).
+    pub memory: Arc<MemoryService>,
+    /// Persists the semantic-search flag and flips the embedder switch.
+    pub set_semantic_search: SetSemanticSearch,
     /// Health report runner, so this crate never depends on the daemon.
     pub doctor: DoctorRunner,
     /// Process identity for the welcome frame.
@@ -88,6 +95,8 @@ pub struct UiServer {
     limits: Arc<LimitService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
+    memory: Arc<MemoryService>,
+    set_semantic_search: SetSemanticSearch,
     doctor: DoctorRunner,
     identity: DaemonIdentity,
     shutdown: ShutdownHandle,
@@ -126,6 +135,8 @@ impl UiServer {
             limits: host.limits,
             setup: host.setup,
             model_catalog: host.model_catalog,
+            memory: host.memory,
+            set_semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             identity: host.identity,
             shutdown: host.shutdown,
@@ -149,6 +160,8 @@ impl UiServer {
             settings: self.settings,
             setup: self.setup,
             model_catalog: self.model_catalog,
+            memory: self.memory,
+            set_semantic_search: self.set_semantic_search,
             doctor: self.doctor,
             identity: self.identity,
             shutdown: self.shutdown,

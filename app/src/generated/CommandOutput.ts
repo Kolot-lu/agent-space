@@ -13,6 +13,7 @@ import type { DoctorReport } from "./DoctorReport";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { LimitState } from "./LimitState";
+import type { MemoryStatus } from "./MemoryStatus";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
@@ -24,6 +25,7 @@ import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
+import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
 import type { TaskCheckpoints } from "./TaskCheckpoints";
@@ -237,4 +239,12 @@ mime: string,
 /**
  * Base64-encoded file bytes.
  */
-data_base64: string, };
+data_base64: string, } | { "type": "memory_status", 
+/**
+ * Status snapshot.
+ */
+status: MemoryStatus, } | { "type": "semantic_search", 
+/**
+ * New switch and embedder state.
+ */
+status: SemanticSearchStatus, };

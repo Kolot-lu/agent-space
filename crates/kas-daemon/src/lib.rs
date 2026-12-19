@@ -11,9 +11,11 @@ mod config;
 mod doctor;
 #[cfg(test)]
 mod doctor_tests;
+mod embed_jobs;
 mod fake_binary;
 mod identity;
 mod memory_jobs;
+mod memory_settings;
 mod migrate;
 mod model_catalog_jobs;
 mod system;

@@ -236,4 +236,14 @@ pub enum CommandOutput {
         /// Base64-encoded file bytes.
         data_base64: String,
     },
+    /// Project memory size and embedder health.
+    MemoryStatus {
+        /// Status snapshot.
+        status: dto::MemoryStatus,
+    },
+    /// Semantic-search switch after a change.
+    SemanticSearch {
+        /// New switch and embedder state.
+        status: dto::SemanticSearchStatus,
+    },
 }

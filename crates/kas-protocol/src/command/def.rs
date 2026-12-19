@@ -536,4 +536,16 @@ pub enum Command {
         /// Agent to resume now.
         agent: AgentId,
     },
+    /// Size and health of a project's memory.
+    /// Returns [`CommandOutput::MemoryStatus`](crate::CommandOutput::MemoryStatus).
+    MemoryStatus {
+        /// Project whose memory to inspect.
+        project_id: ProjectId,
+    },
+    /// Turns semantic search on or off. Persists the flag; does not download the model.
+    /// Returns [`CommandOutput::SemanticSearch`](crate::CommandOutput::SemanticSearch).
+    SetSemanticSearch {
+        /// Whether semantic search should be on.
+        enabled: bool,
+    },
 }

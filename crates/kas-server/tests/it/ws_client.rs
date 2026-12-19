@@ -93,6 +93,25 @@ pub(crate) async fn connect_with_idle_agent(
     (ws, harness, git, agent)
 }
 
+pub(crate) async fn create_project(
+    ws: &mut kas_server::testing::WsStream,
+    name: &str,
+    path: String,
+) -> kas_protocol::ProjectId {
+    send_request(
+        ws,
+        RequestId(1),
+        Command::CreateProject {
+            name: name.to_owned(),
+            path,
+            description: None,
+            icon: None,
+        },
+    )
+    .await;
+    expect_project_response(ws, RequestId(1)).await
+}
+
 pub(crate) async fn connect_welcomed(token: &str) -> (kas_server::testing::WsStream, UiHarness) {
     let harness = serve(token).await;
     let mut ws = connect(&harness.url).await;
@@ -144,6 +163,8 @@ mod flow;
 mod handshake;
 #[path = "ws_client/limits.rs"]
 mod limits;
+#[path = "ws_client/memory.rs"]
+mod memory;
 #[path = "ws_client/messages.rs"]
 mod messages;
 #[path = "ws_client/permissions.rs"]

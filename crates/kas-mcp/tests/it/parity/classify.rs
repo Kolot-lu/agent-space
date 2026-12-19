@@ -10,7 +10,11 @@ pub(crate) enum Parity {
 
 /// Exhaustive classification: a new [`Command`] variant fails to compile until listed.
 pub(crate) fn classify(command: &Command) -> Parity {
-    match command {
+    classify_tool(command).unwrap_or_else(|| classify_ui_only(command))
+}
+
+fn classify_tool(command: &Command) -> Option<Parity> {
+    Some(match command {
         Command::UpdateProject { .. } => Parity::Tool("update_project"),
         Command::UndoProjectIdentity { .. } => Parity::Tool("undo_project_identity"),
         Command::RescanProject { .. } => Parity::Tool("rescan_project"),
@@ -41,6 +45,20 @@ pub(crate) fn classify(command: &Command) -> Parity {
         Command::GetModelSettings { .. } => Parity::Tool("get_model_settings"),
         Command::SetProjectModels { .. } => Parity::Tool("set_project_models"),
         Command::SetRoleModel { .. } => Parity::Tool("set_role_model"),
+        Command::ListCommands { .. } => Parity::Tool("list_commands"),
+        Command::GetCommandOutput { .. } => Parity::Tool("command_output"),
+        Command::KillCommand { .. } => Parity::Tool("kill_command"),
+        Command::CancelCommand { .. } => Parity::Tool("cancel_command"),
+        Command::MoveCommandToFront { .. } => Parity::Tool("move_command_to_front"),
+        Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
+        Command::GetSystemLoad => Parity::Tool("get_system_load"),
+        Command::GetAttachments { .. } => Parity::Tool("get_attachment"),
+        _ => return None,
+    })
+}
+
+fn classify_ui_only(command: &Command) -> Parity {
+    match command {
         Command::ListProjects | Command::CreateProject { .. } | Command::InspectFolder { .. } => {
             Parity::UiOnly("outside one project's scope; client toolset later")
         }
@@ -82,13 +100,6 @@ pub(crate) fn classify(command: &Command) -> Parity {
             Parity::UiOnly("machine-level installs and accounts; user consent")
         }
         Command::Shutdown => Parity::UiOnly("stops the daemon the coordinator runs in"),
-        Command::ListCommands { .. } => Parity::Tool("list_commands"),
-        Command::GetCommandOutput { .. } => Parity::Tool("command_output"),
-        Command::KillCommand { .. } => Parity::Tool("kill_command"),
-        Command::CancelCommand { .. } => Parity::Tool("cancel_command"),
-        Command::MoveCommandToFront { .. } => Parity::Tool("move_command_to_front"),
-        Command::SetCommandLimits { .. } => Parity::Tool("set_command_limits"),
-        Command::GetSystemLoad => Parity::Tool("get_system_load"),
         Command::GetPanicPreview | Command::Panic => {
             Parity::UiOnly("destructive device-wide stop; UI-only")
         }
@@ -105,7 +116,14 @@ pub(crate) fn classify(command: &Command) -> Parity {
         | Command::GetAttachmentContent { .. } => {
             Parity::UiOnly("uploads and previews come from the user")
         }
-        Command::GetAttachments { .. } => Parity::Tool("get_attachment"),
+        Command::MemoryStatus { .. } => {
+            Parity::UiOnly("memory health for the settings screen; agents use get_project_overview")
+        }
+        Command::SetSemanticSearch { .. } => {
+            Parity::UiOnly("user consent for a large model download; agents must not toggle it")
+        }
+        other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
+        _ => Parity::UiOnly("unclassified"),
     }
 }
 
@@ -187,5 +205,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::AddAttachmentFromPath { .. } => "AddAttachmentFromPath",
         Command::GetAttachments { .. } => "GetAttachments",
         Command::GetAttachmentContent { .. } => "GetAttachmentContent",
+        Command::MemoryStatus { .. } => "MemoryStatus",
+        Command::SetSemanticSearch { .. } => "SetSemanticSearch",
     }
 }

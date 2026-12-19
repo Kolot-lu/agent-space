@@ -3,14 +3,20 @@
 use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
+use crate::memory_settings::save_semantic_search;
+use kas_app::ports::Embedder;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
     ReviewService, SettingsService,
 };
+use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
-use kas_server::{DaemonIdentity, DoctorRunner, ShutdownHandle, UiHost, UiServer};
+use kas_server::{
+    DaemonIdentity, DoctorRunner, SetSemanticSearch, ShutdownHandle, UiHost, UiServer,
+};
+use std::path::PathBuf;
 use std::sync::Arc;
 use time::UtcOffset;
 use tokio::net::TcpListener;
@@ -30,6 +36,8 @@ pub(super) struct AppServices {
     pub(super) model_catalog: Arc<ModelCatalogService>,
     pub(super) memory: Arc<MemoryService>,
     pub(super) context: Arc<ContextService>,
+    pub(super) embedder: Arc<SwitchableEmbedder>,
+    pub(super) data_dir: PathBuf,
     pub(super) coordinator: Arc<CoordinatorService>,
     pub(super) local_offset: UtcOffset,
 }
@@ -53,6 +61,8 @@ impl AppServices {
                 collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
             })
         });
+        let set_semantic_search =
+            semantic_search_control(self.data_dir.clone(), Arc::clone(&self.embedder));
         let server = UiServer::new(
             deps.clone(),
             Arc::clone(&self.agents),
@@ -68,6 +78,8 @@ impl AppServices {
                 limits: Arc::clone(&self.limits),
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
+                memory: Arc::clone(&self.memory),
+                set_semantic_search,
                 doctor,
                 identity: DaemonIdentity {
                     version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -94,4 +106,21 @@ impl AppServices {
             mcp,
         }
     }
+}
+
+fn semantic_search_control(
+    data_dir: PathBuf,
+    embedder: Arc<SwitchableEmbedder>,
+) -> SetSemanticSearch {
+    Arc::new(move |enabled| {
+        let data_dir = data_dir.clone();
+        let embedder = Arc::clone(&embedder);
+        Box::pin(async move {
+            save_semantic_search(&data_dir, enabled)
+                .map_err(|err| kas_app::AppError::Provider(err.to_string()))?;
+            embedder.set_enabled(enabled);
+            let status = Embedder::status(embedder.as_ref()).await;
+            Ok((enabled, status))
+        })
+    })
 }

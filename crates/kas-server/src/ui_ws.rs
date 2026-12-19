@@ -1,6 +1,7 @@
 //! Axum WebSocket upgrade and authenticated connection loop for `/ui`.
 
 use crate::DaemonIdentity;
+use crate::MemoryService;
 use crate::ShutdownHandle;
 use crate::auth;
 use crate::doctor::DoctorRunner;
@@ -38,6 +39,8 @@ pub(crate) struct UiState {
     pub(crate) settings: Arc<SettingsService>,
     pub(crate) setup: Arc<ProviderSetupService>,
     pub(crate) model_catalog: Arc<ModelCatalogService>,
+    pub(crate) memory: Arc<MemoryService>,
+    pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
     pub(crate) identity: DaemonIdentity,
     pub(crate) shutdown: ShutdownHandle,
@@ -82,6 +85,8 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             limits: Arc::clone(&state.limits),
             setup: Arc::clone(&state.setup),
             model_catalog: Arc::clone(&state.model_catalog),
+            memory: Arc::clone(&state.memory),
+            set_semantic_search: Arc::clone(&state.set_semantic_search),
             doctor: Arc::clone(&state.doctor),
             identity: state.identity.clone(),
             shutdown: state.shutdown.clone(),

@@ -8,6 +8,7 @@ mod services;
 mod wiring;
 
 use crate::config::Config;
+use crate::embed_jobs::spawn_embed_jobs;
 use crate::fake_binary::resolve_fake_binary;
 use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
@@ -202,8 +203,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
-    let memory_stack = memory::build_memory(&deps, &store)?;
+    let memory_stack = memory::build_memory(&deps, &store, &config.data_dir)?;
     spawn_memory_jobs(Arc::clone(&memory_stack.memory), deps.clone());
+    spawn_embed_jobs(
+        Arc::clone(&memory_stack.memory),
+        deps.clone(),
+        Arc::clone(&memory_stack.embedder),
+    );
     let limits = limits::wire_limit_service(
         &deps,
         Arc::clone(&agents),
@@ -224,6 +230,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         model_catalog,
         memory: memory_stack.memory,
         context: memory_stack.context,
+        embedder: memory_stack.embedder,
+        data_dir: config.data_dir,
         coordinator: Arc::new(CoordinatorService::new(
             deps.clone(),
             agents,

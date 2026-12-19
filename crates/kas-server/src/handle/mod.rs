@@ -9,6 +9,7 @@ mod commands;
 mod dispatch;
 mod limits;
 mod mailbox;
+mod memory;
 mod panic;
 mod projects;
 mod provider_setup;
@@ -16,6 +17,7 @@ mod review;
 mod settings;
 mod shutdown;
 
+use crate::MemoryService;
 use crate::ShutdownHandle;
 use crate::UiHost;
 use crate::doctor::DoctorRunner;
@@ -52,6 +54,8 @@ pub(crate) struct Handler {
     settings: Arc<SettingsService>,
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
+    memory: Arc<MemoryService>,
+    semantic_search: crate::SetSemanticSearch,
     doctor: DoctorRunner,
     shutdown: ShutdownHandle,
 }
@@ -84,6 +88,8 @@ impl Handler {
             settings,
             setup: host.setup,
             model_catalog: host.model_catalog,
+            memory: host.memory,
+            semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             shutdown: host.shutdown,
         }

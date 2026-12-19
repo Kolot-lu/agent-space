@@ -13,6 +13,7 @@ mod event;
 mod files;
 mod ids;
 mod limit;
+mod memory;
 mod message;
 mod permission;
 mod project;
@@ -38,6 +39,7 @@ pub(crate) use ids::{
     parse_permission_request_id, parse_project_id, parse_repo_id, parse_task_id, project_id_out,
 };
 pub(crate) use limit::limit_state;
+pub(crate) use memory::{memory_status, semantic_search_status};
 pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};

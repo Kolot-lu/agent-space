@@ -126,7 +126,45 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
     if let Some(line) = data_safety_line() {
         lines.push(line);
     }
+    lines.push(semantic_search_line().await);
     Ok((lines, ok))
+}
+
+/// Doctor line for the persisted semantic-search flag and local model state.
+pub(crate) async fn semantic_search_line() -> String {
+    match crate::config::default_data_dir() {
+        Ok(data_dir) => semantic_search_line_for(&data_dir).await,
+        Err(_) => "Semantic search: off".to_owned(),
+    }
+}
+
+/// Same as [`semantic_search_line`] for a given data directory (tests pass a temp dir).
+pub(crate) async fn semantic_search_line_for(data_dir: &std::path::Path) -> String {
+    if !crate::memory_settings::load_semantic_search(data_dir) {
+        return "Semantic search: off".to_owned();
+    }
+    let embedder = kas_embed::LocalEmbedder::new(kas_embed::LocalEmbedderConfig {
+        cache_dir: data_dir.join("models"),
+        model: kas_embed::LocalModel::default(),
+        threads: 0,
+    });
+    format_semantic_status(&kas_app::ports::Embedder::status(&embedder).await)
+}
+
+fn format_semantic_status(status: &kas_app::ports::EmbedderStatus) -> String {
+    match status {
+        kas_app::ports::EmbedderStatus::Disabled => "Semantic search: off".to_owned(),
+        kas_app::ports::EmbedderStatus::NotDownloaded => {
+            "Semantic search: on (model not downloaded)".to_owned()
+        }
+        kas_app::ports::EmbedderStatus::Downloading { .. } => {
+            "Semantic search: downloading".to_owned()
+        }
+        kas_app::ports::EmbedderStatus::Ready => "Semantic search: ready".to_owned(),
+        kas_app::ports::EmbedderStatus::Failed { reason } => {
+            format!("Semantic search: failed: {reason}")
+        }
+    }
 }
 
 fn data_safety_line() -> Option<String> {

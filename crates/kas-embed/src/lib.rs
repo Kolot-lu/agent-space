@@ -10,7 +10,9 @@ mod local;
 mod lock;
 mod model;
 mod prefix;
+mod switch;
 mod vector;
 
 pub use http::{HttpEmbedder, HttpEmbedderConfig};
 pub use local::{LocalEmbedder, LocalEmbedderConfig, LocalModel};
+pub use switch::SwitchableEmbedder;

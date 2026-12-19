@@ -163,6 +163,8 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         limits,
         setup,
         model_catalog,
+        memory: test_memory(&deps),
+        set_semantic_search: test_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),
         identity: kas_server::DaemonIdentity::for_tests(),
         shutdown: kas_server::ShutdownHandle::new(),
@@ -196,6 +198,30 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
     .await;
     expect_welcome(&mut ws).await;
     ws
+}
+
+fn test_memory(deps: &kas_app::Deps) -> Arc<kas_app::services::MemoryService> {
+    let fakes = kas_app::testing::MemoryFakes::new();
+    fakes
+        .embedder
+        .set_status(kas_app::ports::EmbedderStatus::Disabled);
+    Arc::new(kas_app::services::MemoryService::new(
+        deps.clone(),
+        fakes.deps(),
+    ))
+}
+
+fn test_semantic_search() -> kas_server::SetSemanticSearch {
+    Arc::new(|enabled| {
+        Box::pin(async move {
+            let status = if enabled {
+                kas_app::ports::EmbedderStatus::Ready
+            } else {
+                kas_app::ports::EmbedderStatus::Disabled
+            };
+            Ok((enabled, status))
+        })
+    })
 }
 
 pub(crate) async fn spawn_claude(ws: &mut WsStream) {

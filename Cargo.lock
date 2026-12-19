@@ -2616,6 +2616,7 @@ dependencies = [
  "http-body-util",
  "kas-app",
  "kas-domain",
+ "kas-embed",
  "kas-index",
  "kas-mcp",
  "kas-protocol",

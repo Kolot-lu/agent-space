@@ -239,3 +239,18 @@ async fn collect_report_with_setup_fills_logged_in_and_version() {
     assert_eq!(health.logged_in, Some(true));
     assert_eq!(health.version.as_deref(), Some("2.1.4"));
 }
+
+#[tokio::test]
+async fn semantic_search_line_is_off_without_settings() {
+    let dir = tempfile::tempdir().expect("temp");
+    let line = crate::doctor::semantic_search_line_for(dir.path()).await;
+    assert_eq!(line, "Semantic search: off");
+}
+
+#[tokio::test]
+async fn semantic_search_line_is_on_before_download() {
+    let dir = tempfile::tempdir().expect("temp");
+    crate::memory_settings::save_semantic_search(dir.path(), true).expect("save");
+    let line = crate::doctor::semantic_search_line_for(dir.path()).await;
+    assert_eq!(line, "Semantic search: on (model not downloaded)");
+}

@@ -434,4 +434,12 @@ id: AttachmentId, } | { "type": "resume_agent_now",
 /**
  * Agent to resume now.
  */
-agent: AgentId, };
+agent: AgentId, } | { "type": "memory_status", 
+/**
+ * Project whose memory to inspect.
+ */
+project_id: ProjectId, } | { "type": "set_semantic_search", 
+/**
+ * Whether semantic search should be on.
+ */
+enabled: boolean, };
