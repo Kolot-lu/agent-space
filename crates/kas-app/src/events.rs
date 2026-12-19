@@ -103,6 +103,20 @@ pub enum AppEvent {
         /// Active admission limits.
         limits: CommandLimits,
     },
+    /// Project memory records or the code map changed.
+    MemoryChanged {
+        /// Project whose memory changed.
+        project: ProjectId,
+    },
+    /// Embedding coverage of a project's search index moved forward.
+    MemoryIndexProgress {
+        /// Project being embedded.
+        project: ProjectId,
+        /// Chunks that already have a vector for the current model.
+        embedded: u64,
+        /// Chunks in the project's search index.
+        total: u64,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

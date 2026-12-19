@@ -2,7 +2,7 @@
 
 use super::{MemoryService, lookup_project};
 use crate::services::lookup::not_found;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{
     Chunk, ChunkSource, MemoryRecord, MemoryRecordId, NewRecord, ProjectId, RecordLink, SearchKind,
     Sender,
@@ -30,6 +30,7 @@ impl MemoryService {
         )?;
         self.memory.records.save(&record).await?;
         self.upsert_record_chunk(project, &record).await?;
+        self.publish_changed(project);
         Ok(record)
     }
 
@@ -59,6 +60,7 @@ impl MemoryService {
         old.mark_superseded(successor.id())?;
         self.memory.records.save(&old).await?;
         self.upsert_record_chunk(project, &successor).await?;
+        self.publish_changed(project);
         Ok(successor)
     }
 
@@ -100,6 +102,10 @@ impl MemoryService {
             .search
             .upsert_chunks(project, &[record_chunk(record)])
             .await
+    }
+
+    fn publish_changed(&self, project: ProjectId) {
+        self.deps.bus.publish(AppEvent::MemoryChanged { project });
     }
 }
 

@@ -14,6 +14,7 @@ use time::OffsetDateTime;
 
 pub(crate) struct Fixture {
     pub(crate) deps: Deps,
+    pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) fakes: MemoryFakes,
     pub(crate) service: MemoryService,
     pub(crate) project: ProjectId,
@@ -29,12 +30,13 @@ pub(crate) async fn fixture_with_repo() -> Fixture {
 
 async fn fixture_named(name: &str, with_repo: bool) -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
-    let deps = rejecting_memory_deps(bus);
+    let deps = rejecting_memory_deps(Arc::clone(&bus) as Arc<dyn kas_app::EventBus>);
     let fakes = MemoryFakes::new();
     let service = MemoryService::new(deps.clone(), fakes.deps());
     let project = save_project(&deps, name, with_repo).await;
     Fixture {
         deps,
+        bus,
         fakes,
         service,
         project,
@@ -150,4 +152,17 @@ pub(crate) async fn save_symbols(fx: &Fixture, repo: RepoId, file: &FileIndex) {
 
 pub(crate) fn dummy_repo() -> RepoId {
     RepoId::from_uuid(uuid::Uuid::from_u128(7))
+}
+
+pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {
+    fx.bus
+        .published()
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                kas_app::AppEvent::MemoryChanged { project } if *project == fx.project
+            )
+        })
+        .count()
 }

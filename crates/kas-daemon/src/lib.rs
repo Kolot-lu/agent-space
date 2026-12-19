@@ -13,6 +13,7 @@ mod doctor;
 mod doctor_tests;
 mod fake_binary;
 mod identity;
+mod memory_jobs;
 mod migrate;
 mod model_catalog_jobs;
 mod system;

@@ -3,13 +3,16 @@
 mod commands;
 mod data;
 mod limits;
+mod memory;
 mod services;
 mod wiring;
 
 use crate::config::Config;
 use crate::fake_binary::resolve_fake_binary;
+use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
 use commands::build_command_service;
+use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
     ModelCatalogService, PanicService, ProviderSetupService, ReviewService, SecretStore,
@@ -60,6 +63,10 @@ pub struct Composed {
     pub provider_setup: Arc<ProviderSetupService>,
     /// Live / stored provider model catalogs.
     pub model_catalog: Arc<ModelCatalogService>,
+    /// Project memory (index, search, records), shared with `/mcp` in a later step.
+    pub memory: Arc<MemoryService>,
+    /// Task context packs, shared with `/mcp` in a later step.
+    pub context: Arc<ContextService>,
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
@@ -195,6 +202,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
+    let memory_stack = memory::build_memory(&deps, &store)?;
+    spawn_memory_jobs(Arc::clone(&memory_stack.memory), deps.clone());
     let limits = limits::wire_limit_service(
         &deps,
         Arc::clone(&agents),
@@ -213,6 +222,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         settings: Arc::clone(&settings),
         provider_setup,
         model_catalog,
+        memory: memory_stack.memory,
+        context: memory_stack.context,
         coordinator: Arc::new(CoordinatorService::new(
             deps.clone(),
             agents,

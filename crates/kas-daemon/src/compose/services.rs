@@ -3,6 +3,7 @@
 use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
+use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
@@ -27,6 +28,8 @@ pub(super) struct AppServices {
     pub(super) settings: Arc<SettingsService>,
     pub(super) provider_setup: Arc<ProviderSetupService>,
     pub(super) model_catalog: Arc<ModelCatalogService>,
+    pub(super) memory: Arc<MemoryService>,
+    pub(super) context: Arc<ContextService>,
     pub(super) coordinator: Arc<CoordinatorService>,
     pub(super) local_offset: UtcOffset,
 }
@@ -82,6 +85,8 @@ impl AppServices {
             settings: self.settings,
             provider_setup: self.provider_setup,
             model_catalog: self.model_catalog,
+            memory: self.memory,
+            context: self.context,
             mcp_tokens,
             listener,
             shutdown,

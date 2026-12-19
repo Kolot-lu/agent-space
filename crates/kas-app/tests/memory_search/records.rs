@@ -1,6 +1,6 @@
 //! Remember, supersede and record isolation.
 
-use super::support::{fact, fixture, query, remember_fact, save_project};
+use super::support::{fact, fixture, memory_changed_count, query, remember_fact, save_project};
 use kas_app::AppError;
 use kas_domain::{RecordStatus, Sender};
 
@@ -89,4 +89,43 @@ async fn record_from_other_project_is_not_found() {
         .expect_err("cross project");
     assert!(matches!(err, AppError::NotFound { .. }));
     remember_fact(&fx, "Keep", "still searchable after the miss", None).await;
+}
+
+#[tokio::test]
+async fn remember_publishes_memory_changed() {
+    let fx = fixture().await;
+    fx.service
+        .remember(
+            fx.project,
+            Sender::User,
+            fact("Note", "remember publishes an event", None),
+        )
+        .await
+        .expect("remember");
+    assert_eq!(memory_changed_count(&fx), 1);
+}
+
+#[tokio::test]
+async fn supersede_publishes_memory_changed() {
+    let fx = fixture().await;
+    let original = fx
+        .service
+        .remember(
+            fx.project,
+            Sender::User,
+            fact("Note", "original body", None),
+        )
+        .await
+        .expect("remember");
+    assert_eq!(memory_changed_count(&fx), 1);
+    fx.service
+        .supersede(
+            fx.project,
+            original.id(),
+            "successor body".into(),
+            Sender::User,
+        )
+        .await
+        .expect("supersede");
+    assert_eq!(memory_changed_count(&fx), 2);
 }

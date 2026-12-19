@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 pub(crate) struct Fixture {
     pub(crate) _dir: tempfile::TempDir,
+    pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) fakes: MemoryFakes,
     pub(crate) service: MemoryService,
     pub(crate) project: ProjectId,
@@ -19,7 +20,7 @@ pub(crate) struct Fixture {
 
 pub(crate) async fn fixture() -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
-    let deps = rejecting_memory_deps(bus);
+    let deps = rejecting_memory_deps(Arc::clone(&bus) as Arc<dyn kas_app::EventBus>);
     let dir = tempfile::tempdir().expect("tempdir");
     write_bare_git_dir(dir.path(), "main");
     let created = ProjectService::new(deps.clone())
@@ -30,6 +31,7 @@ pub(crate) async fn fixture() -> Fixture {
     let service = MemoryService::new(deps.clone(), fakes.deps());
     Fixture {
         _dir: dir,
+        bus,
         fakes,
         service,
         project: created.id(),
@@ -108,4 +110,17 @@ pub(crate) async fn coverage(fx: &Fixture) -> (u64, u64) {
 
 pub(crate) fn symbol_key(hash: &BlobHash, qualified: &str) -> String {
     format!("sym:{}:{qualified}", hash.as_str())
+}
+
+pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {
+    fx.bus
+        .published()
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                kas_app::AppEvent::MemoryChanged { project } if *project == fx.project
+            )
+        })
+        .count()
 }

@@ -1,7 +1,8 @@
 //! Incremental `refresh_index` behaviour on fakes.
 
 use super::support::{
-    blob, chunk_keys, fixture, keyword_keys, seed_file, symbol_key, unknown_project,
+    blob, chunk_keys, fixture, keyword_keys, memory_changed_count, seed_file, symbol_key,
+    unknown_project,
 };
 use kas_app::AppError;
 use kas_app::ports::CodeMapRepo;
@@ -184,4 +185,30 @@ async fn unknown_project_is_not_found() {
             ..
         }
     ));
+}
+
+#[tokio::test]
+async fn refresh_that_indexes_files_publishes_memory_changed() {
+    let fx = fixture().await;
+    let hash_a = blob(1);
+    seed_file(&fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
+    fx.fakes
+        .files
+        .set_tracked(vec![("src/alpha.rs".into(), hash_a)]);
+    fx.service.refresh_index(fx.project).await.expect("refresh");
+    assert_eq!(memory_changed_count(&fx), 1);
+}
+
+#[tokio::test]
+async fn unchanged_refresh_publishes_nothing() {
+    let fx = fixture().await;
+    let hash_a = blob(1);
+    seed_file(&fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
+    fx.fakes
+        .files
+        .set_tracked(vec![("src/alpha.rs".into(), hash_a)]);
+    fx.service.refresh_index(fx.project).await.expect("first");
+    assert_eq!(memory_changed_count(&fx), 1);
+    fx.service.refresh_index(fx.project).await.expect("second");
+    assert_eq!(memory_changed_count(&fx), 1);
 }

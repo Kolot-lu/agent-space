@@ -4,7 +4,7 @@ use super::MemoryService;
 use super::lookup_project;
 use super::service::IndexReport;
 use crate::ports::CodeIndexer;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{BlobHash, Chunk, ChunkSource, FileIndex, ProjectId, Repo, SearchKind, Symbol};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -45,6 +45,9 @@ impl MemoryService {
         }
         report.took_ms = elapsed_ms(started, self.deps.clock.now());
         self.mark_indexed(project, self.deps.clock.now());
+        if report.files_indexed.saturating_add(report.files_removed) > 0 {
+            self.deps.bus.publish(AppEvent::MemoryChanged { project });
+        }
         Ok(report)
     }
 

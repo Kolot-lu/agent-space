@@ -77,6 +77,18 @@ pub(crate) fn event(event: AppEvent) -> Event {
             running_heavy,
             limits: command_limits(&limits),
         },
+        AppEvent::MemoryChanged { project } => Event::MemoryChanged {
+            project: wire::ProjectId::new(project.to_string()),
+        },
+        AppEvent::MemoryIndexProgress {
+            project,
+            embedded,
+            total,
+        } => Event::MemoryIndexProgress {
+            project: wire::ProjectId::new(project.to_string()),
+            embedded,
+            total,
+        },
     }
 }
 
@@ -261,6 +273,36 @@ mod tests {
             wire,
             Event::AccountUsageChanged {
                 provider: "claude".into()
+            }
+        );
+    }
+
+    #[test]
+    fn memory_changed_maps_to_wire() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        let wire = event(AppEvent::MemoryChanged { project });
+        assert_eq!(
+            wire,
+            Event::MemoryChanged {
+                project: kas_protocol::ProjectId::new(project.to_string()),
+            }
+        );
+    }
+
+    #[test]
+    fn memory_index_progress_maps_to_wire() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        let wire = event(AppEvent::MemoryIndexProgress {
+            project,
+            embedded: 3,
+            total: 10,
+        });
+        assert_eq!(
+            wire,
+            Event::MemoryIndexProgress {
+                project: kas_protocol::ProjectId::new(project.to_string()),
+                embedded: 3,
+                total: 10,
             }
         );
     }

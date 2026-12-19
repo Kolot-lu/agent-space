@@ -8,6 +8,7 @@ mod coordinator_mcp;
 mod daemon_smoke;
 mod mailbox_delivery;
 mod mcp_streamable_session;
+mod memory_compose;
 mod model_settings_ws;
 mod panic_cli;
 mod pending_restore;

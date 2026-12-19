@@ -97,4 +97,20 @@ running_heavy: number,
 /**
  * Active admission limits.
  */
-limits: CommandLimits, };
+limits: CommandLimits, } | { "type": "memory_changed", 
+/**
+ * Project whose memory changed.
+ */
+project: ProjectId, } | { "type": "memory_index_progress", 
+/**
+ * Project being embedded.
+ */
+project: ProjectId, 
+/**
+ * Chunks that already have a vector for the current model.
+ */
+embedded: number, 
+/**
+ * Chunks in the project's search index.
+ */
+total: number, };
