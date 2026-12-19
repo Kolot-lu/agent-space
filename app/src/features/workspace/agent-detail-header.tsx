@@ -5,11 +5,16 @@ import {
   type AgentCommandHint,
 } from "../commands";
 import { PermissionModeSelect } from "../permissions";
-import { Badge, ProviderModelChip } from "../../ui";
+import { Badge, Chip, ProviderModelChip } from "../../ui";
 import { AgentDetailActions } from "./agent-detail-actions";
 import { AgentLimitPill } from "./agent-limit-pill";
 import { isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
+import {
+  formatTokenCount,
+  formatTokenUsageDetail,
+  totalTokens,
+} from "./token-format";
 
 export type AgentDetailHeaderProps = {
   readonly agent: Agent;
@@ -103,6 +108,15 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
           displayName={props.providerLabel}
           model={props.modelLabel}
         />
+        <If when={totalTokens(props.agent.token_usage) > 0}>
+          <Chip
+            testID="workspace-detail-tokens"
+            label="Tokens"
+            value={formatTokenCount(totalTokens(props.agent.token_usage))}
+            accessibilityLabel={formatTokenUsageDetail(props.agent.token_usage)}
+            tooltip={formatTokenUsageDetail(props.agent.token_usage)}
+          />
+        </If>
       </View>
     </View>
   );

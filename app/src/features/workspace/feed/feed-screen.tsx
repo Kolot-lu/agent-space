@@ -21,6 +21,7 @@ import {
 import { Composer, EmptyState } from "../../../ui";
 import { ActivityStream } from "../activity-stream";
 import { agentActionFlags } from "../agent-actions";
+import { FeedProjectTokens } from "./feed-project-tokens";
 
 export type FeedScreenProps = {
   readonly project: Project;
@@ -206,6 +207,7 @@ export function FeedScreen(props: FeedScreenProps) {
           onAnswer={props.onAnswer}
           onSelectAgent={props.onSelectAgent}
         />
+        <FeedProjectTokens agents={props.agents} />
       </View>
     </View>
   );
