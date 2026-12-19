@@ -493,6 +493,9 @@ pub enum Command {
     /// Lists active provider limits. UI-only (device-wide).
     /// Returns [`CommandOutput::Limits`](crate::CommandOutput::Limits).
     ListLimits,
+    /// Lists stored account-usage snapshots. UI-only (device-wide).
+    /// Returns [`CommandOutput::AccountUsage`](crate::CommandOutput::AccountUsage).
+    ListAccountUsage,
     /// Stores a pasted attachment from base64 bytes.
     /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
     AddAttachment {

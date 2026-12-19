@@ -20,9 +20,9 @@ pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
-    SqliteAgentRepo, SqliteAttachmentRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
-    SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo,
-    SqliteSettingsRepo, SqliteTaskRepo,
+    SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteIdentityUndoRepo,
+    SqliteLimitTimerRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
+    SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -103,6 +103,12 @@ impl Store {
     #[must_use]
     pub fn limit_timers(&self) -> SqliteLimitTimerRepo {
         SqliteLimitTimerRepo::new(self.db.clone())
+    }
+
+    /// Latest account-usage snapshot repository.
+    #[must_use]
+    pub fn account_usage(&self) -> SqliteAccountUsageRepo {
+        SqliteAccountUsageRepo::new(self.db.clone())
     }
 
     /// Agent repository handle sharing this store's connection.

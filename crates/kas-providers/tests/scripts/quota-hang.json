@@ -1,0 +1,30 @@
+{
+  "session_id": "sess-quota-hang",
+  "hang_on_quota_status": true,
+  "quota": {
+    "pools": [
+      {
+        "poolId": "plan",
+        "label": "Plan usage",
+        "state": "available",
+        "meters": [
+          {
+            "meterId": "five_hour",
+            "label": "5-hour limit",
+            "window": "PT5H",
+            "usedPercent": 62
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "on_prompt_contains": "hello",
+      "updates": [
+        { "type": "assistant_text", "text": "hi" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}

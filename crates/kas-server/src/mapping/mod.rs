@@ -1,5 +1,6 @@
 //! Domain / app ↔ protocol DTO mapping (only place this conversion is allowed).
 
+mod account_usage;
 mod agent;
 mod attachment;
 mod backup;
@@ -21,6 +22,7 @@ mod settings;
 mod task;
 mod time;
 
+pub(crate) use account_usage::account_usage;
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
 pub(crate) use attachment::attachment;
 pub(crate) use backup::{backup_info, backup_list, restore_outcome};

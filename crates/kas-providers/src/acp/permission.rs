@@ -1,0 +1,60 @@
+//! ACP permission requests: own MCP tools auto-allow, everything else waits on the sink.
+
+use super::map;
+use agent_client_protocol::v1::schema::{
+    PermissionOptionId, PermissionOptionKind as AcpOptionKind, RequestPermissionOutcome,
+    RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
+};
+use kas_app::EventSink;
+use kas_domain::PermissionRequestId;
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::{Mutex, oneshot};
+use uuid::Uuid;
+
+pub(super) async fn handle_permission_request(
+    request: RequestPermissionRequest,
+    responder: agent_client_protocol::v1::Responder<RequestPermissionResponse>,
+    sink: &Arc<dyn EventSink>,
+    pending: &Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+) -> Result<(), agent_client_protocol::Error> {
+    let prompt = map::map_permission_prompt(&request);
+    // Own MCP tools must never wait on the user, nor show up in Needs you: answer at the wire.
+    if prompt.is_own_mcp_tool()
+        && let Some(option_id) = first_allow_option_id(&request)
+    {
+        return responder.respond(selected_permission_response(option_id));
+    }
+    // Wait on the id before announcing it: the policy may answer before the sink returns.
+    let request_id = PermissionRequestId::from_uuid(Uuid::now_v7());
+    let (tx, rx) = oneshot::channel();
+    pending.lock().await.insert(request_id, tx);
+    if let Err(err) = sink.request_permission(request_id, prompt).await {
+        tracing::warn!(%err, "could not record a permission request; cancelling it");
+        pending.lock().await.remove(&request_id);
+        return responder.respond(RequestPermissionResponse::new(
+            RequestPermissionOutcome::Cancelled,
+        ));
+    }
+    let response = match rx.await {
+        Ok(option_id) => selected_permission_response(option_id),
+        Err(_) => RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled),
+    };
+    responder.respond(response)
+}
+
+fn first_allow_option_id(request: &RequestPermissionRequest) -> Option<String> {
+    request.options.iter().find_map(|option| {
+        matches!(
+            option.kind,
+            AcpOptionKind::AllowOnce | AcpOptionKind::AllowAlways
+        )
+        .then(|| option.option_id.0.to_string())
+    })
+}
+
+fn selected_permission_response(option_id: String) -> RequestPermissionResponse {
+    RequestPermissionResponse::new(RequestPermissionOutcome::Selected(
+        SelectedPermissionOutcome::new(PermissionOptionId::new(option_id)),
+    ))
+}

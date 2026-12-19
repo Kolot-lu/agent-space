@@ -1,5 +1,6 @@
 //! In-memory repository fakes shared by port suites and unit tests.
 
+mod account_usage;
 mod agent;
 mod attachments;
 mod identity_undo;
@@ -11,6 +12,7 @@ mod settings;
 mod table;
 mod task;
 
+pub use account_usage::InMemoryAccountUsageRepo;
 pub use agent::InMemoryAgentRepo;
 pub use attachments::InMemoryAttachmentRepo;
 pub use identity_undo::InMemoryIdentityUndoRepo;

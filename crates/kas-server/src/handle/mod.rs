@@ -1,5 +1,6 @@
 //! Dispatch authenticated UI commands onto application services.
 
+mod account_usage;
 mod agents;
 mod attachments;
 mod backup;

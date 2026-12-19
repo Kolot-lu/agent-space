@@ -57,6 +57,10 @@ fn migration_sql_hashes_are_pinned() {
             "V11",
             "cabd08436060fec479c30beaa6ddf6806329d7fbb20f12ab9916be27b64ba644",
         ),
+        (
+            "V12",
+            "cbd4df7ca66be341885369d50d1ce5a39dcedaf6cca6e9c224204e8a5fff55cb",
+        ),
     ];
     let actual = version_sql();
     assert_eq!(

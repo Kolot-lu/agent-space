@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod account_usage;
 mod attachments;
 mod commands;
 mod envelope;

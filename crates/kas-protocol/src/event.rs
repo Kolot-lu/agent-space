@@ -81,6 +81,12 @@ pub enum Event {
         /// Provider whose catalog was refreshed.
         provider: String,
     },
+    /// The stored account-usage snapshot for a provider changed. Clients refetch with
+    /// [`Command::ListAccountUsage`](crate::Command::ListAccountUsage).
+    AccountUsageChanged {
+        /// Provider whose snapshot changed.
+        provider: String,
+    },
     /// Model defaults or role overrides changed. `None`: global defaults; `Some`: that project's
     /// defaults or role overrides. Clients refetch with `GetModelSettings`.
     ModelSettingsChanged {

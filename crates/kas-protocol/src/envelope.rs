@@ -31,7 +31,7 @@ pub enum ClientMessage {
 }
 
 /// Frame sent from the daemon to the UI.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
     /// Handshake succeeded.
@@ -65,7 +65,7 @@ pub enum ServerMessage {
 }
 
 /// Result of a request, tagged with `status`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[allow(clippy::large_enum_variant)]
 pub enum Outcome {

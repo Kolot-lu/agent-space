@@ -1,5 +1,6 @@
 //! Re-exports of wire DTOs mirrored from the domain shape.
 
+mod account_usage;
 mod agent;
 mod attachment;
 mod backup;
@@ -14,6 +15,10 @@ mod settings;
 mod task;
 mod timeline;
 
+pub use account_usage::{
+    AccountUsageDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
+    UsageSource,
+};
 pub use agent::{
     Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
 };

@@ -5,13 +5,15 @@
 //! Pass a JSON file as the first argv, or set `FAKE_ACP_SCRIPT` to its path.
 //! See [`script`] for the JSON schema.
 
+mod quota;
 mod script;
 mod turn;
 
 use agent_client_protocol::v1::schema::{
     AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
     NewSessionRequest, NewSessionResponse, PromptCapabilities, PromptRequest, PromptResponse,
-    SessionConfigOption, SessionId, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
+    QuotaStatusRequest, SessionConfigOption, SessionId, SetSessionConfigOptionRequest,
+    SetSessionConfigOptionResponse,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
@@ -48,6 +50,7 @@ async fn main() -> Result<()> {
     let state_prompt = Arc::clone(&state);
     let state_cancel = Arc::clone(&state);
     let state_config = Arc::clone(&state);
+    let state_quota = Arc::clone(&state);
     Agent
         .v1()
         .name("fake-acp-agent")
@@ -61,7 +64,9 @@ async fn main() -> Result<()> {
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |request: NewSessionRequest, responder, _cx| {
+            async move |request: NewSessionRequest,
+                        responder,
+                        cx: agent_client_protocol::v1::ConnectionTo<Client>| {
                 *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
                 if state_new.script.hang_on_session_new {
                     std::future::pending::<()>().await;
@@ -75,7 +80,20 @@ async fn main() -> Result<()> {
                 {
                     response = response.config_options(parsed);
                 }
-                responder.respond(response)
+                responder.respond(response)?;
+                quota::send_update_after_session_new(&state_new.script, &cx)
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: QuotaStatusRequest, responder, _cx| {
+                // Forget the responder so quota/status never answers without blocking
+                // the agent's receive loop (pending().await would starve prompts).
+                if state_quota.script.hang_on_quota_status {
+                    std::mem::forget(responder);
+                    return Ok(());
+                }
+                quota::handle_quota_status(&state_quota, request, responder)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -119,6 +137,9 @@ fn agent_capabilities(script: &script::Script) -> AgentCapabilities {
                 .image(prompt.image)
                 .embedded_context(prompt.embedded_context),
         );
+    }
+    if let Some(quota) = quota::quota_capabilities(script) {
+        capabilities = capabilities.quota(quota);
     }
     capabilities
 }
@@ -167,7 +188,7 @@ fn append_prompt_log() {
     append_env_bytes("FAKE_ACP_PROMPT_LOG", b"prompt\n");
 }
 
-fn append_env_bytes(env: &str, bytes: &[u8]) {
+pub(crate) fn append_env_bytes(env: &str, bytes: &[u8]) {
     let Some(path) = std::env::var_os(env).map(PathBuf::from) else {
         return;
     };

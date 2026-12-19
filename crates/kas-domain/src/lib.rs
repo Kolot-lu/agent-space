@@ -5,6 +5,7 @@
 //! go through domain transitions only; adapters and use cases consume these types, they do not
 //! redefine them.
 
+mod account_usage;
 mod agent;
 mod attachment;
 pub mod command;
@@ -26,6 +27,10 @@ mod usage;
 #[doc(hidden)]
 pub mod test_support;
 
+pub use account_usage::{
+    AccountUsage, UsageMeter, UsageMeterKind, UsageMeterStatus, UsagePool, UsagePoolState,
+    UsageSource,
+};
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use attachment::{Attachment, AttachmentKind};
 pub use command::{

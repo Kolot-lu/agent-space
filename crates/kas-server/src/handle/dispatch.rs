@@ -145,6 +145,7 @@ impl Handler {
             Command::RestoreBackup { name } => self.restore_backup(name).await,
             Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
             Command::ListLimits => self.list_limits().await,
+            Command::ListAccountUsage => self.list_account_usage().await,
             Command::ResumeAgentNow { agent } => self.resume_agent_now(agent).await,
             Command::AddAttachment {
                 project,

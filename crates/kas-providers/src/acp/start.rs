@@ -2,7 +2,11 @@
 
 use super::config::mode_config_value;
 use super::map;
-use super::session::{AcpSession, LimitContext, SessionCommand, session_command_loop};
+use super::permission::handle_permission_request;
+use super::quota;
+use super::session::{
+    AcpSession, LimitContext, SessionCommand, SessionLoopCtx, session_command_loop,
+};
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
@@ -11,9 +15,8 @@ use crate::profiles::{claude_model_config_value, cursor_model_config_value};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    HttpHeader, InitializeRequest, McpServer, McpServerHttp, NewSessionRequest, PermissionOptionId,
-    PromptCapabilities, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification,
+    HttpHeader, InitializeRequest, McpServer, McpServerHttp, NewSessionRequest, PromptCapabilities,
+    QuotaStatusUpdateNotification, RequestPermissionRequest, SessionNotification,
     SetSessionConfigOptionRequest,
 };
 use agent_client_protocol::{Agent, Client};
@@ -22,14 +25,15 @@ use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 use time::UtcOffset;
 use tokio::sync::{Mutex, mpsc, oneshot};
-use uuid::Uuid;
 
 pub(super) async fn start_session(
     registry: &ProviderRegistry,
     spec: LaunchSpec,
     sink: Arc<dyn EventSink>,
+    quota_refresh: Duration,
 ) -> ProviderResult<Arc<dyn AgentSession>> {
     if spec.resume_session.is_some() {
         return Err(ProviderError::provider(
@@ -71,6 +75,7 @@ pub(super) async fn start_session(
             pending_for_handlers,
             cmd_rx,
             ready_tx,
+            quota_refresh,
         )
         .await;
         if let Err(_err) = run {
@@ -107,10 +112,13 @@ async fn run_connection(
     pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
     ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
+    quota_refresh: Duration,
 ) -> ProviderResult<()> {
     let sink_n = Arc::clone(&sink);
+    let sink_q = Arc::clone(&sink);
     let sink_p = Arc::clone(&sink);
     let pending_p = Arc::clone(&pending);
+    let provider_quota = provider_name.clone();
     let outcome = Client
         .v1()
         .name("kas")
@@ -119,6 +127,13 @@ async fn run_connection(
                 for kind in map::map_session_update(notification.update) {
                     sink_n.emit(kind).await;
                 }
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
+        .on_receive_notification(
+            async move |update: QuotaStatusUpdateNotification, _cx| {
+                quota::ingest(&sink_q, &provider_quota, update.pools).await;
                 Ok(())
             },
             agent_client_protocol::on_receive_notification!(),
@@ -137,6 +152,7 @@ async fn run_connection(
                     .block_task()
                     .await?;
                 let prompt_caps = init.agent_capabilities.prompt_capabilities;
+                let quota_supported = init.agent_capabilities.quota.is_some();
                 let mut new_session = NewSessionRequest::new(cwd);
                 if let Some(endpoint) = mcp {
                     let server =
@@ -170,20 +186,24 @@ async fn run_connection(
                     permission_mode,
                 )
                 .await?;
-                if ready_tx.send(Ok((session_id, prompt_caps))).is_err() {
-                    return Ok(());
-                }
-                session_command_loop(
-                    cx,
-                    acp_session_id,
-                    provider_name,
-                    LimitContext {
-                        dialect: limit_dialect,
-                        local_offset,
-                    },
-                    sink,
-                    pending,
+                start_ready_loop(
+                    ready_tx,
+                    session_id,
+                    prompt_caps,
+                    SessionLoopCtx::new(
+                        cx,
+                        acp_session_id,
+                        provider_name,
+                        LimitContext {
+                            dialect: limit_dialect,
+                            local_offset,
+                        },
+                        sink,
+                        pending,
+                        quota_supported.then_some(quota_refresh),
+                    ),
                     &mut cmd_rx,
+                    quota_supported,
                 )
                 .await?;
                 Ok(())
@@ -193,52 +213,24 @@ async fn run_connection(
     outcome.map_err(ProviderError::from)
 }
 
-fn first_allow_option_id(request: &RequestPermissionRequest) -> Option<String> {
-    use agent_client_protocol::v1::schema::PermissionOptionKind as AcpOptionKind;
-    request.options.iter().find_map(|option| {
-        matches!(
-            option.kind,
-            AcpOptionKind::AllowOnce | AcpOptionKind::AllowAlways
-        )
-        .then(|| option.option_id.0.to_string())
-    })
-}
-
-fn selected_permission_response(option_id: String) -> RequestPermissionResponse {
-    RequestPermissionResponse::new(RequestPermissionOutcome::Selected(
-        SelectedPermissionOutcome::new(PermissionOptionId::new(option_id)),
-    ))
-}
-
-async fn handle_permission_request(
-    request: RequestPermissionRequest,
-    responder: agent_client_protocol::v1::Responder<RequestPermissionResponse>,
-    sink: &Arc<dyn EventSink>,
-    pending: &Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+async fn start_ready_loop(
+    ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
+    session_id: SessionId,
+    prompt_caps: PromptCapabilities,
+    ctx: SessionLoopCtx,
+    cmd_rx: &mut mpsc::Receiver<SessionCommand>,
+    quota_supported: bool,
 ) -> Result<(), agent_client_protocol::Error> {
-    let prompt = map::map_permission_prompt(&request);
-    // Own MCP tools must never wait on the user, nor show up in Needs you: answer at the wire.
-    if prompt.is_own_mcp_tool()
-        && let Some(option_id) = first_allow_option_id(&request)
-    {
-        return responder.respond(selected_permission_response(option_id));
+    if ready_tx.send(Ok((session_id, prompt_caps))).is_err() {
+        return Ok(());
     }
-    // Wait on the id before announcing it: the policy may answer before the sink returns.
-    let request_id = PermissionRequestId::from_uuid(Uuid::now_v7());
-    let (tx, rx) = oneshot::channel();
-    pending.lock().await.insert(request_id, tx);
-    if let Err(err) = sink.request_permission(request_id, prompt).await {
-        tracing::warn!(%err, "could not record a permission request; cancelling it");
-        pending.lock().await.remove(&request_id);
-        return responder.respond(RequestPermissionResponse::new(
-            RequestPermissionOutcome::Cancelled,
-        ));
-    }
-    let response = match rx.await {
-        Ok(option_id) => selected_permission_response(option_id),
-        Err(_) => RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled),
-    };
-    responder.respond(response)
+    quota::request_if_supported(
+        quota_supported,
+        ctx.cx.clone(),
+        Arc::clone(&ctx.sink),
+        ctx.provider_name.clone(),
+    );
+    session_command_loop(ctx, cmd_rx).await
 }
 
 async fn apply_provider_session_config(

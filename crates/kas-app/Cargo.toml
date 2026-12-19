@@ -135,5 +135,15 @@ name = "attachments"
 path = "tests/attachments.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "account_usage_suite"
+path = "tests/account_usage_suite.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "account_usage"
+path = "tests/account_usage.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

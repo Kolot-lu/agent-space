@@ -82,6 +82,12 @@ async fn attachments_repo_suite() {
 }
 
 #[tokio::test]
+async fn account_usage_repo_suite() {
+    let store = memory_store();
+    suites::account_usage::run(&store.account_usage()).await;
+}
+
+#[tokio::test]
 async fn open_twice_keeps_schema() {
     let dir = std::env::temp_dir().join(format!(
         "kas-store-migrate-{}",

@@ -398,7 +398,7 @@ name: string, } | { "type": "set_backup_keep_daily",
 /**
  * Number of daily backups to retain.
  */
-keep: number, } | { "type": "list_limits" } | { "type": "add_attachment", 
+keep: number, } | { "type": "list_limits" } | { "type": "list_account_usage" } | { "type": "add_attachment", 
 /**
  * Project that owns the attachment.
  */

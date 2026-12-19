@@ -17,20 +17,20 @@ pub use deps::Deps;
 pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
 pub use ports::{
-    AccountLabel, AgentConnector, AgentRepo, AgentSession, Artifact, ArtifactFetcher,
-    AttachmentFiles, AttachmentRepo, AuthMethod, BackupInfo, BackupList, BackupReason, BackupStore,
-    BinarySource, BranchReview, CancelFlag, Checkpoint, CheckpointList, Clock, CommandRunner,
-    DetectedRepo, DoctorReport, EventLog, EventSink, FileChange, FolderScan, FolderScanner, IdGen,
-    InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep, LaunchSpec, LimitState,
-    LimitTimerRepo, McpAccess, McpEndpoint, McpToolset, MergeOutcome, MessageDeliverer,
-    MessageRepo, ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption, NoopDeliverer,
-    NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt, PermissionRepo, ProcessEnv, ProgressParser,
-    ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, PromptAttachment,
-    PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth, ProviderInfo, ProviderSetup,
-    ProviderSetupState, ProviderSetupStatus, RestoreOutcome, RunningProcess, SecretStore,
-    SettingsRepo, SetupProblem, SignInProgress, SignInStart, StoredFile, StoredModelCatalog,
-    StoredSettings, SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener,
-    Verify, Workspace, WorktreeRemoval, validate_version,
+    AccountLabel, AccountUsageRepo, AgentConnector, AgentRepo, AgentSession, Artifact,
+    ArtifactFetcher, AttachmentFiles, AttachmentRepo, AuthMethod, BackupInfo, BackupList,
+    BackupReason, BackupStore, BinarySource, BranchReview, CancelFlag, Checkpoint, CheckpointList,
+    Clock, CommandRunner, DetectedRepo, DoctorReport, EventLog, EventSink, FileChange, FolderScan,
+    FolderScanner, IdGen, InstallPlan, InstallPlanner, InstallProgress, InstallStep, LaunchPrep,
+    LaunchSpec, LimitState, LimitTimerRepo, McpAccess, McpEndpoint, McpToolset, MergeOutcome,
+    MessageDeliverer, MessageRepo, ModelCatalogRepo, ModelCatalogSource, ModelDiscovery,
+    ModelOption, NoopDeliverer, NoopLaunchPrep, OWN_MCP_SERVER, PermissionPrompt, PermissionRepo,
+    ProcessEnv, ProgressParser, ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo,
+    ProjectRepo, PromptAttachment, PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth,
+    ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, RestoreOutcome,
+    RunningProcess, SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart,
+    StoredFile, StoredModelCatalog, StoredSettings, SystemLoad, SystemMonitor, TaskRepo, Timestamp,
+    ToolHealth, Unpack, UrlOpener, Verify, Workspace, WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{

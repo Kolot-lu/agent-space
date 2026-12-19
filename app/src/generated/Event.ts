@@ -73,6 +73,10 @@ progress: InstallProgress, } | { "type": "provider_models_changed",
 /**
  * Provider whose catalog was refreshed.
  */
+provider: string, } | { "type": "account_usage_changed", 
+/**
+ * Provider whose snapshot changed.
+ */
 provider: string, } | { "type": "model_settings_changed", 
 /**
  * Project whose settings changed, or omitted for global defaults.

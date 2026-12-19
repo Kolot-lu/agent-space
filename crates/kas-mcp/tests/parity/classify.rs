@@ -99,6 +99,7 @@ pub(crate) fn classify(command: &Command) -> Parity {
             Parity::UiOnly("device-wide data; restore replaces every project")
         }
         Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
+        Command::ListAccountUsage => Parity::UiOnly("device-wide account usage"),
         Command::AddAttachment { .. }
         | Command::AddAttachmentFromPath { .. }
         | Command::GetAttachmentContent { .. } => {
@@ -181,6 +182,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::RestoreBackup { .. } => "RestoreBackup",
         Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
         Command::ListLimits => "ListLimits",
+        Command::ListAccountUsage => "ListAccountUsage",
         Command::AddAttachment { .. } => "AddAttachment",
         Command::AddAttachmentFromPath { .. } => "AddAttachmentFromPath",
         Command::GetAttachments { .. } => "GetAttachments",

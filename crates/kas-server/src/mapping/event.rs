@@ -59,6 +59,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ProviderModelsChanged { provider } => Event::ProviderModelsChanged {
             provider: provider.as_str().to_owned(),
         },
+        AppEvent::AccountUsageChanged { provider } => Event::AccountUsageChanged {
+            provider: provider.as_str().to_owned(),
+        },
         AppEvent::ModelSettingsChanged { project } => Event::ModelSettingsChanged {
             project: project.map(|id| wire::ProjectId::new(id.to_string())),
         },
@@ -248,5 +251,17 @@ mod tests {
             }
             other => panic!("expected LimitHit, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn account_usage_changed_maps_to_wire() {
+        let provider = kas_domain::ProviderId::new("claude").expect("provider");
+        let wire = event(AppEvent::AccountUsageChanged { provider });
+        assert_eq!(
+            wire,
+            Event::AccountUsageChanged {
+                provider: "claude".into()
+            }
+        );
     }
 }

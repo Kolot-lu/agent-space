@@ -6,9 +6,9 @@ use super::stubs::{RejectingConnector, RejectingWorkspace};
 use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
     FakeAttachmentFiles, FakeFolderScanner, FakeMcpAccess, FakeProjectAssets, FixedClock,
-    InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryEventLog, InMemoryIdentityUndoRepo,
-    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
-    InMemoryTaskRepo, SequentialIdGen,
+    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryEventLog,
+    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
+    InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
 use crate::{Deps, EventBus, NewProject};
 use kas_domain::{ModelChoice, ModelId, ProjectIcon, ProjectName, ProviderId};
@@ -78,6 +78,7 @@ pub fn memory_deps_with_mcp(
         permissions,
         identity_undo: Arc::new(InMemoryIdentityUndoRepo::new()),
         limit_timers: Arc::new(InMemoryLimitTimerRepo::new()),
+        account_usage: Arc::new(InMemoryAccountUsageRepo::new()),
         project_assets: Arc::new(FakeProjectAssets::new()),
         attachments: Arc::new(InMemoryAttachmentRepo::new()),
         attachment_files: Arc::new(FakeAttachmentFiles::new()),

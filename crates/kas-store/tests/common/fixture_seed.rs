@@ -258,4 +258,12 @@ fn seed_settings(conn: &Connection, version: u32) {
         )
         .expect("keep_daily");
     }
+    if version >= 12 {
+        conn.execute(
+            "INSERT INTO account_usage (provider, observed_at, snapshot)
+             VALUES ('claude', '0', '{\"provider\":\"claude\",\"source\":\"acp_quota\",\"observed_at\":[1970,1,0,0,0,0,0,0,0],\"pools\":[{\"id\":\"plan\",\"label\":\"Plan usage\",\"state\":\"available\",\"description\":null,\"scope\":null,\"meters\":[{\"id\":\"five_hour\",\"label\":\"5-hour limit\",\"kind\":\"window_5h\",\"window\":\"PT5H\",\"used_percent\":62.0,\"resets_at\":null,\"status\":\"ok\"}]}]}')",
+            [],
+        )
+        .expect("account_usage");
+    }
 }

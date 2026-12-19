@@ -205,8 +205,17 @@ CREATE INDEX attachments_project_sha256 ON attachments (project_id, sha256);
 ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]';
 ";
 
+/// Schema V12: latest account-usage snapshot per provider.
+pub(crate) const V12: &str = r"
+CREATE TABLE account_usage (
+    provider TEXT PRIMARY KEY NOT NULL,
+    observed_at TEXT NOT NULL,
+    snapshot TEXT NOT NULL
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 11;
+pub const LATEST: u32 = 12;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -226,6 +235,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V9", V9),
         ("V10", V10),
         ("V11", V11),
+        ("V12", V12),
     ]
 }
 
@@ -260,6 +270,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (9, V9),
         (10, V10),
         (11, V11),
+        (12, V12),
     ];
     for &(version, sql) in steps {
         if version > target {

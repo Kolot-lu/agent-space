@@ -255,6 +255,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         },
         Command::SetBackupKeepDaily { keep: 7 },
         Command::ListLimits,
+        Command::ListAccountUsage,
         Command::ResumeAgentNow {
             agent: agent.clone(),
         },

@@ -106,6 +106,7 @@ pub(super) fn app_deps(
         permissions: Arc::new(store.permissions()),
         identity_undo: Arc::new(store.identity_undo()),
         limit_timers: Arc::new(store.limit_timers()),
+        account_usage: Arc::new(store.account_usage()),
         project_assets: Arc::new(project_assets),
         attachments: Arc::new(store.attachments()),
         attachment_files: Arc::new(attachment_files),

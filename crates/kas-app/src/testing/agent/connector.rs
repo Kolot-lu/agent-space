@@ -7,7 +7,7 @@ use crate::ports::{
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult, provider_not_supported_yet};
-use kas_domain::{AgentId, ModelId, ProviderId, ReasoningEffort, SessionId};
+use kas_domain::{AccountUsage, AgentId, ModelId, ProviderId, ReasoningEffort, SessionId};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,6 +25,8 @@ pub struct FakeConnector {
     catalogs: Mutex<HashMap<ProviderId, Vec<ModelOption>>>,
     /// Launch specs passed to [`AgentConnector::start`], oldest first.
     launches: Mutex<Vec<LaunchSpec>>,
+    /// Snapshot published to the sink after a successful [`AgentConnector::start`].
+    usage_on_start: Mutex<Option<AccountUsage>>,
 }
 
 impl FakeConnector {
@@ -132,6 +134,11 @@ impl FakeConnector {
     pub fn launches(&self) -> Vec<LaunchSpec> {
         lock(&self.launches).clone()
     }
+
+    /// Publishes `usage` on the session sink after each successful start.
+    pub fn emit_account_usage_on_start(&self, usage: AccountUsage) {
+        *lock(&self.usage_on_start) = Some(usage);
+    }
 }
 
 #[async_trait::async_trait]
@@ -145,6 +152,10 @@ impl AgentConnector for FakeConnector {
             && info.availability == ProviderAvailability::Planned
         {
             return Err(provider_not_supported_yet(&spec.model.provider));
+        }
+        let usage = lock(&self.usage_on_start).clone();
+        if let Some(usage) = usage {
+            sink.account_usage(usage).await;
         }
         let n = self.next_session.fetch_add(1, Ordering::SeqCst) + 1;
         let id = SessionId::new(format!("fake-session-{n}"))

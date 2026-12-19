@@ -16,7 +16,7 @@ path = "src/bin/fake_acp_agent/main.rs"
 [dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
-agent-client-protocol = { workspace = true, features = ["stdio"] }
+agent-client-protocol = { workspace = true, features = ["stdio", "unstable_quota"] }
 async-trait = { workspace = true }
 base64 = { workspace = true }
 futures = { version = "0.3.32", default-features = false, features = ["std", "async-await"] }

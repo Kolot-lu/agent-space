@@ -26,6 +26,11 @@
 //! Optional `prompt_capabilities: { "image": bool, "embedded_context": bool }` is returned on
 //! `initialize`. Optional turn field `echo_blocks: true` answers with one assistant text
 //! `blocks: text,image(image/png),resource(text/plain)` listing the received block kinds in order.
+//!
+//! Optional `quota: { "pools": [...] }` uses the ACP quota wire shape. When present the agent
+//! advertises `quota: {}` on initialize, answers `quota/status` with that snapshot, and sends
+//! one `quota/status_update` after `session/new`. `hang_on_quota_status: true` never answers
+//! `quota/status` and keeps other requests unblocked.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -52,6 +57,12 @@ pub(crate) struct Script {
     /// Prompt capabilities advertised in `initialize`. Omitted means both flags false.
     #[serde(default)]
     pub(crate) prompt_capabilities: Option<PromptCapabilitiesScript>,
+    /// ACP quota snapshot (`{ "pools": [...] }`). Omitted means the agent has no quota support.
+    #[serde(default)]
+    pub(crate) quota: Option<Value>,
+    /// When true, `quota/status` never responds (non-blocking usage-read tests).
+    #[serde(default)]
+    pub(crate) hang_on_quota_status: bool,
 }
 
 /// Fake-agent `prompt_capabilities` advertised at `initialize`.

@@ -2,6 +2,7 @@
 
 use super::super::config::mode_config_value;
 use super::super::map;
+use super::super::quota;
 use super::acp_error_message;
 use super::handle::{APPLY_LIVE_MODE_TIMEOUT, LimitContext, SessionCommand};
 use crate::limits::{ErrorPayload, event_for_error};
@@ -13,110 +14,210 @@ use kas_app::{AppError, AppResult, EventSink};
 use kas_domain::{PermissionMode, PermissionRequestId};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 use time::OffsetDateTime;
 use tokio::sync::{Mutex, mpsc, oneshot};
+use tokio::time::{Instant, MissedTickBehavior};
+
+type PromptTask = tokio::task::JoinHandle<Result<(), agent_client_protocol::Error>>;
+type PendingPermissions = Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>;
+
+/// State owned by the ACP session command loop.
+pub(in crate::acp) struct SessionLoopCtx {
+    pub(in crate::acp) cx: agent_client_protocol::v1::ConnectionTo<Agent>,
+    pub(in crate::acp) acp_session_id: agent_client_protocol::v1::schema::SessionId,
+    pub(in crate::acp) provider_name: String,
+    pub(in crate::acp) limit: LimitContext,
+    pub(in crate::acp) sink: Arc<dyn EventSink>,
+    pub(in crate::acp) pending: PendingPermissions,
+    pub(in crate::acp) quota_refresh: Option<Duration>,
+}
+
+impl SessionLoopCtx {
+    pub(in crate::acp) fn new(
+        cx: agent_client_protocol::v1::ConnectionTo<Agent>,
+        acp_session_id: agent_client_protocol::v1::schema::SessionId,
+        provider_name: String,
+        limit: LimitContext,
+        sink: Arc<dyn EventSink>,
+        pending: PendingPermissions,
+        quota_refresh: Option<Duration>,
+    ) -> Self {
+        Self {
+            cx,
+            acp_session_id,
+            provider_name,
+            limit,
+            sink,
+            pending,
+            quota_refresh,
+        }
+    }
+}
+
+enum LoopAction {
+    Continue,
+    Stop,
+}
 
 pub(in crate::acp) async fn session_command_loop(
-    cx: agent_client_protocol::v1::ConnectionTo<Agent>,
-    acp_session_id: agent_client_protocol::v1::schema::SessionId,
-    provider_name: String,
-    limit: LimitContext,
-    sink: Arc<dyn EventSink>,
-    pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+    ctx: SessionLoopCtx,
     cmd_rx: &mut mpsc::Receiver<SessionCommand>,
 ) -> Result<(), agent_client_protocol::Error> {
-    let mut prompt_task: Option<tokio::task::JoinHandle<Result<(), agent_client_protocol::Error>>> =
-        None;
+    let mut prompt_task: Option<PromptTask> = None;
+    let mut quota_ticker = quota_ticker(ctx.quota_refresh);
     loop {
         tokio::select! {
             command = cmd_rx.recv() => {
                 let Some(command) = command else {
                     break;
                 };
-                match command {
-                    SessionCommand::Prompt { blocks, reply } => {
-                        if prompt_task.is_some() {
-                            let _ = reply.send(Err(AppError::Busy(
-                                "a prompt is already in flight".to_owned(),
-                            )));
-                            continue;
-                        }
-                        let cx2 = cx.clone();
-                        let sid = acp_session_id.clone();
-                        let sink2 = Arc::clone(&sink);
-                        let handle = tokio::spawn(async move {
-                            let response = cx2
-                                .send_request(PromptRequest::new(sid, blocks))
-                                .block_task()
-                                .await?;
-                            sink2
-                                .emit(kas_domain::AgentEventKind::TurnFinished {
-                                    stop_reason: map::map_stop_reason(response.stop_reason),
-                                })
-                                .await;
-                            Ok(())
-                        });
-                        prompt_task = Some(handle);
-                        let _ = reply.send(Ok(()));
-                    }
-                    SessionCommand::Cancel { reply } => {
-                        let result = cx
-                            .send_notification(CancelNotification::new(acp_session_id.clone()))
-                            .map_err(|err| AppError::Provider(err.to_string()));
-                        let _ = reply.send(result);
-                    }
-                    SessionCommand::AnswerPermission {
-                        request,
-                        option_id,
-                        reply,
-                    } => {
-                        let result = deliver_permission_answer(&pending, request, option_id).await;
-                        let _ = reply.send(result);
-                    }
-                    SessionCommand::SetPermissionMode { mode, reply } => {
-                        spawn_apply_live_mode(
-                            cx.clone(),
-                            acp_session_id.clone(),
-                            provider_name.clone(),
-                            mode,
-                        );
-                        let _ = reply.send(Ok(()));
-                    }
-                    SessionCommand::Close { reply } => {
-                        for (_, tx) in pending.lock().await.drain() {
-                            let _ = tx.send(String::new());
-                        }
-                        if let Some(handle) = prompt_task.take() {
-                            handle.abort();
-                        }
-                        let _ = reply.send(Ok(()));
-                        break;
-                    }
+                if matches!(
+                    handle_session_command(&ctx, command, &mut prompt_task).await,
+                    LoopAction::Stop
+                ) {
+                    break;
                 }
             }
-            join = async {
-                match prompt_task.as_mut() {
-                    Some(handle) => handle.await,
-                    None => std::future::pending().await,
-                }
-            } => {
+            join = wait_prompt(&mut prompt_task) => {
                 prompt_task = None;
-                if let Ok(Err(err)) = join {
-                    let now = OffsetDateTime::now_utc().to_offset(limit.local_offset);
-                    let message = acp_error_message(&err);
-                    let payload = ErrorPayload {
-                        message: &message,
-                        code: Some(i64::from(err.code.value())),
-                        http_status: None,
-                        retry_after: None,
-                    };
-                    sink.emit(event_for_error(limit.dialect, &payload, now))
-                        .await;
-                }
+                emit_prompt_error(&ctx, join).await;
+            }
+            () = wait_quota_refresh(&mut quota_ticker) => {
+                quota::request_status(
+                    ctx.cx.clone(),
+                    Arc::clone(&ctx.sink),
+                    ctx.provider_name.clone(),
+                );
             }
         }
     }
     Ok(())
+}
+
+fn quota_ticker(interval: Option<Duration>) -> Option<tokio::time::Interval> {
+    interval.map(|interval| {
+        let mut ticker = tokio::time::interval_at(Instant::now() + interval, interval);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        ticker
+    })
+}
+
+async fn wait_quota_refresh(ticker: &mut Option<tokio::time::Interval>) {
+    match ticker.as_mut() {
+        Some(ticker) => {
+            ticker.tick().await;
+        }
+        None => std::future::pending().await,
+    }
+}
+
+async fn wait_prompt(
+    prompt_task: &mut Option<PromptTask>,
+) -> Result<Result<(), agent_client_protocol::Error>, tokio::task::JoinError> {
+    match prompt_task.as_mut() {
+        Some(handle) => handle.await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn emit_prompt_error(
+    ctx: &SessionLoopCtx,
+    join: Result<Result<(), agent_client_protocol::Error>, tokio::task::JoinError>,
+) {
+    if let Ok(Err(err)) = join {
+        let now = OffsetDateTime::now_utc().to_offset(ctx.limit.local_offset);
+        let message = acp_error_message(&err);
+        let payload = ErrorPayload {
+            message: &message,
+            code: Some(i64::from(err.code.value())),
+            http_status: None,
+            retry_after: None,
+        };
+        ctx.sink
+            .emit(event_for_error(ctx.limit.dialect, &payload, now))
+            .await;
+    }
+}
+
+async fn handle_session_command(
+    ctx: &SessionLoopCtx,
+    command: SessionCommand,
+    prompt_task: &mut Option<PromptTask>,
+) -> LoopAction {
+    match command {
+        SessionCommand::Prompt { blocks, reply } => {
+            start_prompt(ctx, blocks, reply, prompt_task);
+            LoopAction::Continue
+        }
+        SessionCommand::Cancel { reply } => {
+            let result = ctx
+                .cx
+                .send_notification(CancelNotification::new(ctx.acp_session_id.clone()))
+                .map_err(|err| AppError::Provider(err.to_string()));
+            let _ = reply.send(result);
+            LoopAction::Continue
+        }
+        SessionCommand::AnswerPermission {
+            request,
+            option_id,
+            reply,
+        } => {
+            let result = deliver_permission_answer(&ctx.pending, request, option_id).await;
+            let _ = reply.send(result);
+            LoopAction::Continue
+        }
+        SessionCommand::SetPermissionMode { mode, reply } => {
+            spawn_apply_live_mode(
+                ctx.cx.clone(),
+                ctx.acp_session_id.clone(),
+                ctx.provider_name.clone(),
+                mode,
+            );
+            let _ = reply.send(Ok(()));
+            LoopAction::Continue
+        }
+        SessionCommand::Close { reply } => {
+            for (_, tx) in ctx.pending.lock().await.drain() {
+                let _ = tx.send(String::new());
+            }
+            if let Some(handle) = prompt_task.take() {
+                handle.abort();
+            }
+            let _ = reply.send(Ok(()));
+            LoopAction::Stop
+        }
+    }
+}
+
+fn start_prompt(
+    ctx: &SessionLoopCtx,
+    blocks: Vec<agent_client_protocol::v1::schema::ContentBlock>,
+    reply: oneshot::Sender<AppResult<()>>,
+    prompt_task: &mut Option<PromptTask>,
+) {
+    if prompt_task.is_some() {
+        let _ = reply.send(Err(AppError::Busy(
+            "a prompt is already in flight".to_owned(),
+        )));
+        return;
+    }
+    let cx = ctx.cx.clone();
+    let sid = ctx.acp_session_id.clone();
+    let sink = Arc::clone(&ctx.sink);
+    let handle = tokio::spawn(async move {
+        let response = cx
+            .send_request(PromptRequest::new(sid, blocks))
+            .block_task()
+            .await?;
+        sink.emit(kas_domain::AgentEventKind::TurnFinished {
+            stop_reason: map::map_stop_reason(response.stop_reason),
+        })
+        .await;
+        Ok(())
+    });
+    *prompt_task = Some(handle);
+    let _ = reply.send(Ok(()));
 }
 
 async fn deliver_permission_answer(

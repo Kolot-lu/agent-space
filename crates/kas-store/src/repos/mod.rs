@@ -1,5 +1,6 @@
 //! SQLite implementations of repository ports.
 
+mod account_usage;
 mod agent;
 mod attachments;
 mod identity_undo;
@@ -11,6 +12,7 @@ mod project;
 mod settings;
 mod task;
 
+pub use account_usage::SqliteAccountUsageRepo;
 pub use agent::SqliteAgentRepo;
 pub use attachments::SqliteAttachmentRepo;
 pub use identity_undo::SqliteIdentityUndoRepo;

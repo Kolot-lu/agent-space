@@ -78,6 +78,11 @@ pub enum AppEvent {
         /// Provider whose catalog changed.
         provider: ProviderId,
     },
+    /// The stored account-usage snapshot for a provider was replaced.
+    AccountUsageChanged {
+        /// Provider whose snapshot changed.
+        provider: ProviderId,
+    },
     /// Model defaults or role overrides changed. `None`: global defaults; `Some`: that project's
     /// defaults or role overrides. Clients refetch with `GetModelSettings`.
     ModelSettingsChanged {

@@ -2,6 +2,7 @@
 
 mod helpers;
 
+pub mod account_usage;
 pub mod agent_repo;
 pub mod attachments;
 pub mod event_log;

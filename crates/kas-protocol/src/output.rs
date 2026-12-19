@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Successful result body inside a response `outcome`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[allow(clippy::large_enum_variant)]
 pub enum CommandOutput {
@@ -213,6 +213,11 @@ pub enum CommandOutput {
     Limits {
         /// Active limits.
         limits: Vec<dto::LimitState>,
+    },
+    /// Stored account-usage snapshots.
+    AccountUsage {
+        /// Snapshots sorted by provider id.
+        usage: Vec<dto::AccountUsageDto>,
     },
     /// One stored chat attachment.
     Attachment {

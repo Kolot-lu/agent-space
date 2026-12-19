@@ -1,5 +1,6 @@
 //! Application ports: traits that adapters implement.
 
+mod account_usage;
 mod agent;
 mod attachment_files;
 mod attachments;
@@ -22,6 +23,7 @@ mod settings_repo;
 mod system;
 mod workspace;
 
+pub use account_usage::AccountUsageRepo;
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
     PermissionPrompt, ProcessEnv, PromptAttachment, PromptInput, ProviderAvailability,

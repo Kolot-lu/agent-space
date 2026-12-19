@@ -2,9 +2,9 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, AttachmentFiles, AttachmentRepo, Clock, EventLog, FolderScanner,
-    IdGen, LaunchPrep, LimitTimerRepo, McpAccess, MessageRepo, PermissionRepo, ProjectAssets,
-    ProjectIdentityUndoRepo, ProjectRepo, TaskRepo, Workspace,
+    AccountUsageRepo, AgentConnector, AgentRepo, AttachmentFiles, AttachmentRepo, Clock, EventLog,
+    FolderScanner, IdGen, LaunchPrep, LimitTimerRepo, McpAccess, MessageRepo, PermissionRepo,
+    ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -25,6 +25,8 @@ pub struct Deps {
     pub identity_undo: Arc<dyn ProjectIdentityUndoRepo>,
     /// Persisted provider limit timers for auto-resume.
     pub limit_timers: Arc<dyn LimitTimerRepo>,
+    /// Latest account-usage snapshots, one per provider.
+    pub account_usage: Arc<dyn AccountUsageRepo>,
     /// Project asset files (icons) under the app data directory.
     pub project_assets: Arc<dyn ProjectAssets>,
     /// Chat attachment records.

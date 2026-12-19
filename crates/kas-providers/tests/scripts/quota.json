@@ -1,0 +1,30 @@
+{
+  "session_id": "sess-quota",
+  "quota": {
+    "pools": [
+      {
+        "poolId": "plan",
+        "label": "Plan usage",
+        "state": "available",
+        "meters": [
+          {
+            "meterId": "five_hour",
+            "label": "5-hour limit",
+            "window": "PT5H",
+            "usedPercent": 62,
+            "resetsAt": "2026-12-12T20:20:00.000Z",
+            "status": "ok"
+          },
+          {
+            "meterId": "seven_day",
+            "label": "Weekly limit",
+            "window": "P7D",
+            "usedPercent": 16,
+            "resetsAt": "2026-12-18T23:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  },
+  "turns": []
+}

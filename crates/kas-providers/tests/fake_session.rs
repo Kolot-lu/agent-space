@@ -6,8 +6,8 @@ pub(crate) use kas_app::{
     AgentConnector, AgentSession, AppResult, EventSink, LaunchSpec, PermissionPrompt, PromptInput,
 };
 pub(crate) use kas_domain::{
-    AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode, PermissionRequestId, ProviderId,
-    SessionId, StopReason,
+    AccountUsage, AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode,
+    PermissionRequestId, ProviderId, SessionId, StopReason, UsageMeterKind,
 };
 pub(crate) use kas_providers::AcpConnector;
 pub(crate) use std::collections::VecDeque;
@@ -20,6 +20,7 @@ pub(crate) use uuid::Uuid;
 pub(crate) struct RecordingSink {
     events: Mutex<Vec<AgentEventKind>>,
     permissions: Mutex<VecDeque<(PermissionRequestId, PermissionPrompt)>>,
+    usages: Mutex<Vec<AccountUsage>>,
 }
 
 impl RecordingSink {
@@ -31,6 +32,25 @@ impl RecordingSink {
         Self {
             events: Mutex::new(Vec::new()),
             permissions: Mutex::new(VecDeque::new()),
+            usages: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub(crate) async fn usages(&self) -> Vec<AccountUsage> {
+        self.usages.lock().await.clone()
+    }
+
+    pub(crate) async fn wait_for_usage(&self, timeout: Duration) -> Vec<AccountUsage> {
+        let start = tokio::time::Instant::now();
+        loop {
+            let snapshot = self.usages().await;
+            if !snapshot.is_empty() {
+                return snapshot;
+            }
+            if start.elapsed() > timeout {
+                return snapshot;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
 
@@ -83,6 +103,10 @@ impl EventSink for RecordingSink {
     ) -> AppResult<()> {
         self.permissions.lock().await.push_back((id, prompt));
         Ok(())
+    }
+
+    async fn account_usage(&self, usage: AccountUsage) {
+        self.usages.lock().await.push(usage);
     }
 }
 
@@ -213,5 +237,7 @@ mod instant_answer;
 mod mode;
 #[path = "fake_session/mode_hang.rs"]
 mod mode_hang;
+#[path = "fake_session/quota.rs"]
+mod quota;
 #[path = "fake_session/turns.rs"]
 mod turns;

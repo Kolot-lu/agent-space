@@ -2,8 +2,8 @@
 
 use crate::AppResult;
 use kas_domain::{
-    AgentEventKind, AgentId, AttachmentId, AttachmentKind, ModelChoice, ModelId, PermissionMode,
-    PermissionOption, PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
+    AccountUsage, AgentEventKind, AgentId, AttachmentId, AttachmentKind, ModelChoice, ModelId,
+    PermissionMode, PermissionOption, PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
 };
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter};
@@ -223,6 +223,11 @@ pub trait EventSink: Send + Sync {
         id: PermissionRequestId,
         prompt: PermissionPrompt,
     ) -> AppResult<()>;
+
+    /// Records a non-empty account-usage snapshot. Default: ignore.
+    async fn account_usage(&self, usage: AccountUsage) {
+        let _ = usage;
+    }
 }
 
 /// Starts agent sessions for any registered provider (routing by `spec.model.provider` is the

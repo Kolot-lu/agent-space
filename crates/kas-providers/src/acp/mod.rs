@@ -3,6 +3,8 @@
 mod config;
 mod discover;
 mod map;
+mod permission;
+mod quota;
 #[cfg(test)]
 mod replay;
 mod session;
@@ -20,6 +22,7 @@ use kas_app::{
 use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// ACP-backed [`AgentConnector`].
 ///
@@ -27,6 +30,7 @@ use std::sync::Arc;
 pub struct AcpConnector {
     registry: ProviderRegistry,
     settings: Option<Arc<dyn SettingsRepo>>,
+    quota_refresh: Duration,
 }
 
 impl AcpConnector {
@@ -36,6 +40,7 @@ impl AcpConnector {
         Self {
             registry,
             settings: None,
+            quota_refresh: quota::DEFAULT_QUOTA_REFRESH,
         }
     }
 
@@ -71,6 +76,13 @@ impl AcpConnector {
         *profile = profile.clone().with_script(script.into());
         Ok(self)
     }
+
+    /// Overrides the `quota/status` refresh interval (tests use a short value).
+    #[must_use]
+    pub fn with_quota_refresh(mut self, interval: Duration) -> Self {
+        self.quota_refresh = interval;
+        self
+    }
 }
 
 #[async_trait::async_trait]
@@ -81,7 +93,7 @@ impl AgentConnector for AcpConnector {
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<dyn AgentSession>> {
         crate::connector_catalog::reject_if_planned(&spec.model.provider)?;
-        into_app_result(start::start_session(&self.registry, spec, sink).await)
+        into_app_result(start::start_session(&self.registry, spec, sink, self.quota_refresh).await)
     }
 
     async fn check(&self, provider: &ProviderId) -> kas_app::ProviderHealth {

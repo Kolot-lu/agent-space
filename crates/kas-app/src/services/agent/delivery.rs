@@ -6,8 +6,8 @@ use super::{load_agent, save_agent};
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer, PermissionRequest,
-    PermissionRequestId,
+    AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
+    PermissionRequest, PermissionRequestId,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -164,6 +164,21 @@ impl EventSink for AgentEventSink {
             resolve_permission(&self.deps, &self.sessions, id, option_id, Answerer::Policy).await?;
         }
         Ok(())
+    }
+
+    async fn account_usage(&self, usage: AccountUsage) {
+        let provider = usage.provider.clone();
+        if let Err(err) = self.deps.account_usage.save(&usage).await {
+            tracing::warn!(
+                %err,
+                provider = %provider,
+                "could not store account usage snapshot"
+            );
+            return;
+        }
+        self.deps
+            .bus
+            .publish(AppEvent::AccountUsageChanged { provider });
     }
 }
 
