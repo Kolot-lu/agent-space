@@ -241,3 +241,5 @@ mod mode_hang;
 mod quota;
 #[path = "fake_session/turns.rs"]
 mod turns;
+#[path = "fake_session/usage.rs"]
+mod usage;

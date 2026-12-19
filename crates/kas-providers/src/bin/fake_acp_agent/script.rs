@@ -31,6 +31,10 @@
 //! advertises `quota: {}` on initialize, answers `quota/status` with that snapshot, and sends
 //! one `quota/status_update` after `session/new`. `hang_on_quota_status: true` never answers
 //! `quota/status` and keeps other requests unblocked.
+//!
+//! Optional per-turn `usage: { "input": 1200, "output": 340, "cache_read": 0, "cache_write": 0 }`
+//! emits one ACP `session/update` with `sessionUpdate: "usage_update"`. The client maps `used`
+//! from that update onto token input; `size` is the sum of the script fields (or 1 when 0).
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -86,6 +90,21 @@ pub(crate) struct TurnScript {
     /// When true, reply with `blocks: …` listing received prompt block kinds.
     #[serde(default)]
     pub(crate) echo_blocks: bool,
+    /// When set, emit one ACP `usage_update` after the turn's updates.
+    #[serde(default)]
+    pub(crate) usage: Option<UsageScript>,
+}
+
+/// Per-turn token counts for the fake agent's `usage_update`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct UsageScript {
+    pub(crate) input: u64,
+    #[serde(default)]
+    pub(crate) output: u64,
+    #[serde(default)]
+    pub(crate) cache_read: u64,
+    #[serde(default)]
+    pub(crate) cache_write: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -1,11 +1,11 @@
 //! Prompt-turn execution for the scripted fake agent.
 
-use crate::script::{PermissionScript, UpdateScript, match_turn};
+use crate::script::{PermissionScript, UpdateScript, UsageScript, match_turn};
 use agent_client_protocol::v1::schema::{
     ContentBlock, EmbeddedResourceResource, PermissionOption, PermissionOptionId,
     PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
     SessionId, SessionNotification, SessionUpdate, StopReason, TextContent, ToolCallUpdate,
-    ToolCallUpdateFields, ToolKind,
+    ToolCallUpdateFields, ToolKind, UsageUpdate,
 };
 use agent_client_protocol::{Client, Result};
 use std::sync::Arc;
@@ -43,7 +43,7 @@ pub(crate) async fn run_prompt_turn(
     if turn.echo_blocks {
         notify_text_chunk(&cx, &session_id, &describe_blocks(&request.prompt), true)?;
     }
-    if let Some(permission) = &turn.permission {
+    let finished = if let Some(permission) = &turn.permission {
         if state.cancelled.load(Ordering::SeqCst) {
             return Ok(StopReason::Cancelled);
         }
@@ -61,7 +61,7 @@ pub(crate) async fn run_prompt_turn(
             }
             Err(_) => return Ok(StopReason::Cancelled),
         }
-        if let Some(stop) = emit_updates(
+        emit_updates(
             &cx,
             &session_id,
             &turn.after_permission,
@@ -69,25 +69,23 @@ pub(crate) async fn run_prompt_turn(
             &state.mcp_bearer_token,
         )
         .await?
-        {
-            return Ok(stop);
-        }
-    } else if let Some(stop) = emit_updates(
-        &cx,
-        &session_id,
-        &turn.updates,
-        &state.cancelled,
-        &state.mcp_bearer_token,
-    )
-    .await?
-    {
-        return Ok(stop);
-    }
-    if state.cancelled.load(Ordering::SeqCst) {
-        Ok(StopReason::Cancelled)
     } else {
-        Ok(StopReason::EndTurn)
+        emit_updates(
+            &cx,
+            &session_id,
+            &turn.updates,
+            &state.cancelled,
+            &state.mcp_bearer_token,
+        )
+        .await?
+    };
+    if matches!(finished, Some(StopReason::Cancelled)) || state.cancelled.load(Ordering::SeqCst) {
+        return Ok(StopReason::Cancelled);
     }
+    if let Some(usage) = &turn.usage {
+        notify_usage(&cx, &session_id, usage)?;
+    }
+    Ok(finished.unwrap_or(StopReason::EndTurn))
 }
 
 fn describe_blocks(blocks: &[ContentBlock]) -> String {
@@ -223,4 +221,22 @@ fn notify_text_chunk(
         SessionUpdate::AgentThoughtChunk(chunk)
     };
     cx.send_notification(SessionNotification::new(session_id.clone(), update))
+}
+
+fn notify_usage(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+    usage: &UsageScript,
+) -> Result<()> {
+    let used = usage.input;
+    let size = usage
+        .input
+        .saturating_add(usage.output)
+        .saturating_add(usage.cache_read)
+        .saturating_add(usage.cache_write)
+        .max(1);
+    cx.send_notification(SessionNotification::new(
+        session_id.clone(),
+        SessionUpdate::UsageUpdate(UsageUpdate::new(used, size)),
+    ))
 }

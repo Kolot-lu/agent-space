@@ -1,0 +1,13 @@
+{
+  "session_id": "sess-1",
+  "turns": [
+    {
+      "on_prompt_contains": "hello",
+      "usage": { "input": 1200, "output": 340, "cache_read": 0, "cache_write": 0 },
+      "updates": [
+        { "type": "assistant_text", "text": "hi" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}
