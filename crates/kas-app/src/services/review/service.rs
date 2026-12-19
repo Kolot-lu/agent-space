@@ -1,64 +1,16 @@
-//! Task review: branch snapshot, approve-and-merge, send back with comment.
+//! [`ReviewService`] approve, send-back and target resolution.
 
-use super::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
-use super::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
-use crate::{AppError, AppEvent, AppResult, BranchReview, Deps, MailboxService, MergeOutcome};
+use super::notes::{approve_note, merge_message};
+use super::types::{ApproveOutcome, ReviewTarget, TaskReview};
+use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
+use crate::{AppError, AppResult, Deps, MailboxService, MergeOutcome};
 use kas_domain::{
-    AgentId, AgentKind, MessageKind, ProjectId, Recipient, RepoId, Sender, Task, TaskCommand,
-    TaskId, TaskStatus,
+    AgentKind, MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
 use std::sync::Arc;
 
 const SEND_BACK_COMMENT_MAX: usize = 4000;
-
-/// Where a review task's changes live.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReviewTarget {
-    /// Task has no assignee.
-    NoAssignee,
-    /// Assignee works in the project folder (nothing to merge).
-    InPlace,
-    /// Assignee has a worktree of one project repo.
-    Worktree {
-        /// Repository id.
-        repo: RepoId,
-        /// Repository display name.
-        repo_name: String,
-        /// Branch review snapshot.
-        review: BranchReview,
-    },
-}
-
-/// Task plus review target details.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TaskReview {
-    /// Task under review.
-    pub task: Task,
-    /// Assignee when present.
-    pub agent: Option<AgentId>,
-    /// Merge target classification.
-    pub target: ReviewTarget,
-}
-
-/// Outcome of [`ReviewService::approve`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ApproveOutcome {
-    /// Task marked done; optional merge commit id.
-    Done {
-        /// Full merge commit id when a worktree was merged.
-        merge: Option<String>,
-    },
-    /// Merge refused due to conflicts; task stays in Review.
-    Conflicts {
-        /// Conflicted paths.
-        files: Vec<String>,
-    },
-    /// User's checkout of the target is dirty; task stays in Review.
-    TargetDirty {
-        /// Dirty paths in the user repository.
-        files: Vec<String>,
-    },
-}
 
 /// Approves (and merges) or sends back tasks in Review.
 pub struct ReviewService {
@@ -240,11 +192,7 @@ impl ReviewService {
     async fn transition(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
         let mut task = self.load_task(id).await?;
         task.apply(command)?;
-        self.deps.tasks.save(&task).await?;
-        self.deps
-            .bus
-            .publish(AppEvent::TaskSaved { task: task.clone() });
-        Ok(task)
+        crate::services::lookup::save_task(&self.deps, task).await
     }
 
     async fn notify_coordinator(&self, project: ProjectId, body: String) {
@@ -282,28 +230,6 @@ impl ReviewService {
     }
 
     async fn load_task(&self, id: TaskId) -> AppResult<Task> {
-        super::lookup::not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
+        crate::services::lookup::not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
     }
-}
-
-fn merge_message(title: &str, branch: &str) -> String {
-    format!("{title}\n\nMerged from {branch}.")
-}
-
-fn approve_note(title: &str, target: Option<&str>, commit: Option<&str>) -> String {
-    match (target, commit) {
-        (Some(target), Some(commit)) => {
-            let short = short_sha(commit);
-            format!("{title}: approved and merged into {target} ({short}).")
-        }
-        _ => format!("{title}: approved."),
-    }
-}
-
-fn short_sha(commit: &str) -> &str {
-    let end = commit
-        .char_indices()
-        .nth(7)
-        .map_or(commit.len(), |(i, _)| i);
-    &commit[..end]
 }

@@ -13,10 +13,9 @@ use std::sync::{Arc, Mutex};
 
 type ProblemMap = HashMap<String, SetupProblem>;
 
-/// Ports both install and sign-in background tasks need.
-pub(super) struct BusyJobPorts {
-    pub(super) provider: ProviderId,
-    pub(super) cancel: CancelFlag,
+/// Ports cloned from [`super::ProviderSetupService`] for a background job.
+#[derive(Clone)]
+pub(super) struct SharedJobPorts {
     pub(super) providers_root: PathBuf,
     pub(super) setup: Arc<dyn ProviderSetup>,
     pub(super) secrets: Arc<dyn SecretStore>,
@@ -26,14 +25,24 @@ pub(super) struct BusyJobPorts {
     pub(super) last_problems: Arc<Mutex<ProblemMap>>,
 }
 
+/// Ports both install and sign-in background tasks need.
+pub(super) struct BusyJobPorts {
+    pub(super) provider: ProviderId,
+    pub(super) cancel: CancelFlag,
+    pub(super) shared: SharedJobPorts,
+}
+
 impl BusyJobPorts {
     pub(super) fn finish_ok(&self, status: ProviderSetupStatus) {
         self.clear_slot();
-        self.last_problems
+        self.shared
+            .last_problems
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(self.provider.as_str());
-        self.bus.publish(AppEvent::ProviderStateChanged { status });
+        self.shared
+            .bus
+            .publish(AppEvent::ProviderStateChanged { status });
     }
 
     pub(super) fn finish_problem(&self, mut status: ProviderSetupStatus, message: String) {
@@ -45,15 +54,19 @@ impl BusyJobPorts {
         status.problem = Some(problem.clone());
         status.install = None;
         status.sign_in = None;
-        self.last_problems
+        self.shared
+            .last_problems
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(self.provider.as_str().to_owned(), problem);
-        self.bus.publish(AppEvent::ProviderStateChanged { status });
+        self.shared
+            .bus
+            .publish(AppEvent::ProviderStateChanged { status });
     }
 
     pub(super) fn take_previous(&self) -> Option<ProviderSetupStatus> {
-        self.installs
+        self.shared
+            .installs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(self.provider.as_str())
@@ -61,13 +74,16 @@ impl BusyJobPorts {
     }
 
     pub(super) fn clear_slot(&self) {
-        self.installs
+        self.shared
+            .installs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(self.provider.as_str());
     }
 
     pub(super) fn publish_restored(&self, status: ProviderSetupStatus) {
-        self.bus.publish(AppEvent::ProviderStateChanged { status });
+        self.shared
+            .bus
+            .publish(AppEvent::ProviderStateChanged { status });
     }
 }

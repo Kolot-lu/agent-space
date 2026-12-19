@@ -8,9 +8,8 @@ use crate::ports::{
 };
 use crate::services::provider_setup::busy_job::BusyJobPorts;
 use kas_domain::{ProviderId, SecretKey};
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub(super) struct InstallTask {
@@ -35,8 +34,8 @@ impl InstallTask {
             if self.ports.cancel.is_cancelled() {
                 return Err(InstallFailure::Cancelled);
             }
-            let installs = Arc::clone(&self.ports.installs);
-            let bus = Arc::clone(&self.ports.bus);
+            let installs = Arc::clone(&self.ports.shared.installs);
+            let bus = Arc::clone(&self.ports.shared.bus);
             let provider = self.ports.provider.clone();
             let on_progress = move |progress: InstallProgress| {
                 emit_progress(&installs, &bus, &provider, progress);
@@ -63,6 +62,7 @@ impl InstallTask {
         self.promote_staging().await?;
         let entry = self.version_dir.join(&self.plan.entry);
         self.ports
+            .shared
             .settings
             .save_provider_binary(&self.ports.provider, &entry)
             .await
@@ -70,12 +70,14 @@ impl InstallTask {
         self.delete_other_versions().await?;
         let observed = self
             .ports
+            .shared
             .setup
             .use_binary(&self.ports.provider, entry.clone())
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
         let has_api_key = self
             .ports
+            .shared
             .secrets
             .get(&SecretKey::provider_api_key(&self.ports.provider))
             .map_err(|err| InstallFailure::Failed(err.to_string()))?
@@ -85,7 +87,7 @@ impl InstallTask {
             &observed,
             Some(entry.as_path()),
             has_api_key,
-            &self.ports.providers_root,
+            &self.ports.shared.providers_root,
         );
         status.binary = Some((entry, BinarySource::AppManaged));
         Ok(status)
@@ -123,7 +125,11 @@ impl InstallTask {
     }
 
     async fn delete_other_versions(&self) -> Result<(), InstallFailure> {
-        let provider_dir = self.ports.providers_root.join(self.ports.provider.as_str());
+        let provider_dir = self
+            .ports
+            .shared
+            .providers_root
+            .join(self.ports.provider.as_str());
         let mut entries = tokio::fs::read_dir(&provider_dir).await.map_err(|source| {
             InstallFailure::Failed(format!(
                 "list provider dir {}: {source}",
@@ -195,7 +201,7 @@ enum InstallFailure {
 }
 
 fn emit_progress(
-    installs: &Mutex<HashMap<String, ActiveInstall>>,
+    installs: &std::sync::Mutex<std::collections::HashMap<String, ActiveInstall>>,
     bus: &Arc<dyn crate::events::EventBus>,
     provider: &ProviderId,
     progress: InstallProgress,

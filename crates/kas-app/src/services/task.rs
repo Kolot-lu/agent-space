@@ -3,7 +3,7 @@
 use super::checkpoint::{
     LABEL_BEFORE_START, LABEL_SENT_BACK, LABEL_SUBMITTED, maybe_auto_checkpoint,
 };
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppResult, Deps};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
 };
@@ -143,10 +143,6 @@ impl TaskService {
     }
 
     async fn save_task(&self, task: Task) -> AppResult<Task> {
-        self.deps.tasks.save(&task).await?;
-        self.deps
-            .bus
-            .publish(AppEvent::TaskSaved { task: task.clone() });
-        Ok(task)
+        crate::services::lookup::save_task(&self.deps, task).await
     }
 }

@@ -51,14 +51,16 @@ impl SignInPollTask {
     }
 
     async fn assemble_now(&self) -> AppResult<crate::ports::ProviderSetupStatus> {
-        let observed = self.ports.setup.status(&self.ports.provider).await?;
+        let observed = self.ports.shared.setup.status(&self.ports.provider).await?;
         let chosen = self
             .ports
+            .shared
             .settings
             .provider_binary(&self.ports.provider)
             .await?;
         let has_api_key = self
             .ports
+            .shared
             .secrets
             .get(&SecretKey::provider_api_key(&self.ports.provider))?
             .is_some();
@@ -67,7 +69,7 @@ impl SignInPollTask {
             &observed,
             chosen.as_deref(),
             has_api_key,
-            &self.ports.providers_root,
+            &self.ports.shared.providers_root,
         ))
     }
 

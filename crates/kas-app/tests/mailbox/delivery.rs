@@ -1,0 +1,108 @@
+use super::*;
+
+#[tokio::test]
+async fn idle_delivers_immediately() {
+    let fx = fixture();
+    let (agent, service) = idle_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "hello", "please read").await;
+    let messages = service.inbox(agent.id(), false).await.unwrap();
+    assert_eq!(messages.len(), 1);
+    assert_one_delivery_to(&fx, agent.id());
+    let recorded = fx.deliverer.recorded();
+    assert!(recorded[0].1.contains("hello"));
+    assert!(recorded[0].1.contains("please read"));
+}
+
+#[tokio::test]
+async fn running_waits_until_turn_finished() {
+    let fx = fixture();
+    let (agent, service) = running_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "later", "wait for turn").await;
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_one_delivery_to(&fx, agent.id());
+}
+
+#[tokio::test]
+async fn paused_holds() {
+    let fx = fixture();
+    let agent = save_agent(&fx.deps, fx.project, "worker", "core", &paused_commands()).await;
+    let service = mailbox(&fx);
+    post_note(&service, &fx, agent.id(), "hold", "stay in inbox").await;
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    let inbox = service.inbox(agent.id(), true).await.unwrap();
+    assert_eq!(inbox.len(), 1);
+}
+
+#[tokio::test]
+async fn loop_guard_trips() {
+    let fx = fixture();
+    let (agent, _) = idle_worker(&fx).await;
+    let service = mailbox_with_policy(
+        &fx,
+        DeliveryPolicy {
+            max_auto_deliveries_per_hour: 2,
+        },
+    );
+    for i in 1..=3 {
+        service
+            .send(
+                fx.project,
+                Sender::User,
+                Recipient::Agent { id: agent.id() },
+                MessageKind::Note,
+                format!("msg-{i}"),
+                format!("body-{i}"),
+                None,
+            )
+            .await
+            .unwrap();
+    }
+    assert_eq!(fx.deliverer.recorded().len(), 2);
+}
+
+#[tokio::test]
+async fn delivered_messages_are_marked_read_once() {
+    let fx = fixture();
+    let (agent, service) = running_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "once", "deliver me").await;
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    service.on_turn_finished(agent.id()).await.unwrap();
+    service.on_turn_finished(agent.id()).await.unwrap();
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_inbox_cleared_after_delivery(&fx, &service, agent.id()).await;
+}
+
+#[tokio::test]
+async fn each_turn_delivers_only_new_unread_notes() {
+    let fx = fixture();
+    let (agent, service) = running_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "first", "note-a").await;
+    service.on_turn_finished(agent.id()).await.unwrap();
+    post_note(&service, &fx, agent.id(), "second", "note-b").await;
+    service.on_turn_finished(agent.id()).await.unwrap();
+    let recorded = fx.deliverer.recorded();
+    assert_eq!(recorded.len(), 2);
+    assert!(recorded[0].1.contains("note-a"));
+    assert!(!recorded[0].1.contains("note-b"));
+    assert!(recorded[1].1.contains("note-b"));
+    assert!(!recorded[1].1.contains("note-a"));
+}
+
+#[tokio::test]
+async fn failed_delivery_leaves_message_unread_for_retry() {
+    let fx = fixture();
+    let (agent, service) = running_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "retry", "keep unread").await;
+    fx.deliverer.fail_next();
+    let err = service
+        .on_turn_finished(agent.id())
+        .await
+        .expect_err("delivery must fail");
+    assert!(matches!(err, kas_app::AppError::Runtime(_)));
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+    assert_eq!(service.inbox(agent.id(), true).await.unwrap().len(), 1);
+    service.on_turn_finished(agent.id()).await.unwrap();
+    assert_inbox_cleared_after_delivery(&fx, &service, agent.id()).await;
+}

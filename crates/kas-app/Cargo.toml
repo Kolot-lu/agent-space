@@ -65,8 +65,18 @@ path = "tests/agent_service.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "coordinator_service"
+path = "tests/coordinator_service.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "settings_service"
 path = "tests/settings_service.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "settings_validation"
+path = "tests/settings_validation.rs"
 required-features = ["testing"]
 
 [[test]]

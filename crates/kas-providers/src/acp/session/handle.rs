@@ -1,0 +1,133 @@
+//! ACP session handle implementing [`AgentSession`].
+
+use super::super::config::mode_config_value;
+use crate::limits::LimitDialect;
+use kas_app::{AgentSession, AppError, AppResult, PromptInput};
+use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+use time::UtcOffset;
+use tokio::process::Child;
+use tokio::sync::{Mutex, mpsc, oneshot};
+
+/// Limit classification knobs threaded from the registry into the session loop.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::acp) struct LimitContext {
+    pub(in crate::acp) dialect: LimitDialect,
+    pub(in crate::acp) local_offset: UtcOffset,
+}
+
+/// Bound for ACP `session/set_config_option` when applying a live permission mode.
+///
+/// The session actor must not await this inline: the provider may already be blocked on a
+/// permission answer and will never confirm the config change, which would deadlock the loop.
+pub(super) const APPLY_LIVE_MODE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Commands sent from [`AcpSession`] into the connection task.
+pub(in crate::acp) enum SessionCommand {
+    Prompt {
+        text: String,
+        reply: oneshot::Sender<AppResult<()>>,
+    },
+    Cancel {
+        reply: oneshot::Sender<AppResult<()>>,
+    },
+    AnswerPermission {
+        request: PermissionRequestId,
+        option_id: String,
+        reply: oneshot::Sender<AppResult<()>>,
+    },
+    SetPermissionMode {
+        mode: PermissionMode,
+        reply: oneshot::Sender<AppResult<()>>,
+    },
+    Close {
+        reply: oneshot::Sender<AppResult<()>>,
+    },
+}
+
+pub(in crate::acp) struct AcpSession {
+    pub(in crate::acp) session_id: SessionId,
+    pub(in crate::acp) provider_name: String,
+    pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
+    pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+    pub(in crate::acp) child: Arc<Mutex<Option<Child>>>,
+}
+
+impl AcpSession {
+    async fn call(
+        &self,
+        kind: &str,
+        build: impl FnOnce(oneshot::Sender<AppResult<()>>) -> SessionCommand,
+    ) -> AppResult<()> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.cmd_tx
+            .send(build(reply_tx))
+            .await
+            .map_err(|_| AppError::Provider("ACP session closed".to_owned()))?;
+        reply_rx
+            .await
+            .map_err(|_| AppError::Provider(format!("ACP session dropped {kind} reply")))?
+    }
+}
+
+#[async_trait::async_trait]
+impl AgentSession for AcpSession {
+    fn session_id(&self) -> SessionId {
+        self.session_id.clone()
+    }
+
+    async fn prompt(&self, input: PromptInput) -> AppResult<()> {
+        self.call("prompt", |reply| SessionCommand::Prompt {
+            text: input.text,
+            reply,
+        })
+        .await
+    }
+
+    async fn cancel(&self) -> AppResult<()> {
+        self.call("cancel", |reply| SessionCommand::Cancel { reply })
+            .await
+    }
+
+    async fn answer_permission(
+        &self,
+        request: PermissionRequestId,
+        option_id: &str,
+    ) -> AppResult<()> {
+        self.call("permission", |reply| SessionCommand::AnswerPermission {
+            request,
+            option_id: option_id.to_owned(),
+            reply,
+        })
+        .await
+    }
+
+    async fn close(&self) -> AppResult<()> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        let _ = self
+            .cmd_tx
+            .send(SessionCommand::Close { reply: reply_tx })
+            .await;
+        let _ = reply_rx.await;
+        let mut guard = self.child.lock().await;
+        if let Some(mut child) = guard.take() {
+            let _ = child.kill().await;
+        }
+        let mut pending = self.pending.lock().await;
+        pending.clear();
+        Ok(())
+    }
+
+    async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
+        // Providers without a mode mapping are a no-op: app-level policy still reads the stored mode.
+        if mode_config_value(&self.provider_name, mode).is_none() {
+            return Ok(());
+        }
+        self.call("set_permission_mode", |reply| {
+            SessionCommand::SetPermissionMode { mode, reply }
+        })
+        .await
+    }
+}

@@ -1,9 +1,8 @@
 //! [`CheckpointService`] use cases.
 
 use super::super::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
-use crate::{
-    AgentService, AppError, AppResult, Checkpoint, CheckpointList, Deps, FileChange, MailboxService,
-};
+use super::types::{CheckpointTarget, RollbackOutcome, TaskCheckpoints};
+use crate::{AgentService, AppError, AppResult, Checkpoint, Deps, FileChange, MailboxService};
 use kas_domain::{AgentId, AgentStatus, MessageKind, Recipient, Sender, Task, TaskId, TaskStatus};
 use std::sync::Arc;
 use time::Duration;
@@ -12,40 +11,6 @@ const LABEL_MAX: usize = 200;
 const NEED_WORKTREE: &str = "checkpoints need an agent working in its own worktree";
 const DONE_MESSAGE: &str = "the task is merged; roll back is no longer available";
 const PRUNE_AFTER_DAYS: i64 = 14;
-
-/// Where checkpoints live for a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CheckpointTarget {
-    /// Task has no assignee.
-    NoAssignee,
-    /// Assignee works in the project folder.
-    InPlace,
-    /// Assignee has a worktree; list of snapshots.
-    Worktree {
-        /// Snapshots newest first.
-        list: CheckpointList,
-    },
-}
-
-/// Task plus checkpoint target details.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TaskCheckpoints {
-    /// Task id.
-    pub task: TaskId,
-    /// Assignee when present.
-    pub agent: Option<AgentId>,
-    /// Checkpoint availability.
-    pub target: CheckpointTarget,
-}
-
-/// Outcome of [`CheckpointService::rollback`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RollbackOutcome {
-    /// Backup checkpoint taken before restore.
-    pub backup: Checkpoint,
-    /// Whether the assignee was paused for the rollback.
-    pub paused_agent: bool,
-}
 
 /// Lists, creates, diffs and rolls back task worktree checkpoints.
 pub struct CheckpointService {

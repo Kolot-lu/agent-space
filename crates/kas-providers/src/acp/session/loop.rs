@@ -1,143 +1,22 @@
-//! Live ACP session handle and its command loop.
+//! Session command actor loop and live permission-mode updates.
 
-use super::config::mode_config_value;
-use super::map;
-use crate::limits::{ErrorPayload, LimitDialect, event_for_error};
-
-/// Limit classification knobs threaded from the registry into the session loop.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct LimitContext {
-    pub(super) dialect: LimitDialect,
-    pub(super) local_offset: UtcOffset,
-}
+use super::super::config::mode_config_value;
+use super::super::map;
+use super::acp_error_message;
+use super::handle::{APPLY_LIVE_MODE_TIMEOUT, LimitContext, SessionCommand};
+use crate::limits::{ErrorPayload, event_for_error};
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ContentBlock, PromptRequest, SetSessionConfigOptionRequest, TextContent,
 };
-use kas_app::{AgentSession, AppError, AppResult, EventSink, PromptInput};
-use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
+use kas_app::{AppError, AppResult, EventSink};
+use kas_domain::{PermissionMode, PermissionRequestId};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
-use time::{OffsetDateTime, UtcOffset};
-use tokio::process::Child;
+use time::OffsetDateTime;
 use tokio::sync::{Mutex, mpsc, oneshot};
 
-/// Bound for ACP `session/set_config_option` when applying a live permission mode.
-///
-/// The session actor must not await this inline: the provider may already be blocked on a
-/// permission answer and will never confirm the config change, which would deadlock the loop.
-const APPLY_LIVE_MODE_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Commands sent from [`AcpSession`] into the connection task.
-pub(super) enum SessionCommand {
-    Prompt {
-        text: String,
-        reply: oneshot::Sender<AppResult<()>>,
-    },
-    Cancel {
-        reply: oneshot::Sender<AppResult<()>>,
-    },
-    AnswerPermission {
-        request: PermissionRequestId,
-        option_id: String,
-        reply: oneshot::Sender<AppResult<()>>,
-    },
-    SetPermissionMode {
-        mode: PermissionMode,
-        reply: oneshot::Sender<AppResult<()>>,
-    },
-    Close {
-        reply: oneshot::Sender<AppResult<()>>,
-    },
-}
-
-pub(super) struct AcpSession {
-    pub(super) session_id: SessionId,
-    pub(super) provider_name: String,
-    pub(super) cmd_tx: mpsc::Sender<SessionCommand>,
-    pub(super) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
-    pub(super) child: Arc<Mutex<Option<Child>>>,
-}
-
-impl AcpSession {
-    async fn call(
-        &self,
-        kind: &str,
-        build: impl FnOnce(oneshot::Sender<AppResult<()>>) -> SessionCommand,
-    ) -> AppResult<()> {
-        let (reply_tx, reply_rx) = oneshot::channel();
-        self.cmd_tx
-            .send(build(reply_tx))
-            .await
-            .map_err(|_| AppError::Provider("ACP session closed".to_owned()))?;
-        reply_rx
-            .await
-            .map_err(|_| AppError::Provider(format!("ACP session dropped {kind} reply")))?
-    }
-}
-
-#[async_trait::async_trait]
-impl AgentSession for AcpSession {
-    fn session_id(&self) -> SessionId {
-        self.session_id.clone()
-    }
-
-    async fn prompt(&self, input: PromptInput) -> AppResult<()> {
-        self.call("prompt", |reply| SessionCommand::Prompt {
-            text: input.text,
-            reply,
-        })
-        .await
-    }
-
-    async fn cancel(&self) -> AppResult<()> {
-        self.call("cancel", |reply| SessionCommand::Cancel { reply })
-            .await
-    }
-
-    async fn answer_permission(
-        &self,
-        request: PermissionRequestId,
-        option_id: &str,
-    ) -> AppResult<()> {
-        self.call("permission", |reply| SessionCommand::AnswerPermission {
-            request,
-            option_id: option_id.to_owned(),
-            reply,
-        })
-        .await
-    }
-
-    async fn close(&self) -> AppResult<()> {
-        let (reply_tx, reply_rx) = oneshot::channel();
-        let _ = self
-            .cmd_tx
-            .send(SessionCommand::Close { reply: reply_tx })
-            .await;
-        let _ = reply_rx.await;
-        let mut guard = self.child.lock().await;
-        if let Some(mut child) = guard.take() {
-            let _ = child.kill().await;
-        }
-        let mut pending = self.pending.lock().await;
-        pending.clear();
-        Ok(())
-    }
-
-    async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
-        // Providers without a mode mapping are a no-op: app-level policy still reads the stored mode.
-        if mode_config_value(&self.provider_name, mode).is_none() {
-            return Ok(());
-        }
-        self.call("set_permission_mode", |reply| {
-            SessionCommand::SetPermissionMode { mode, reply }
-        })
-        .await
-    }
-}
-
-pub(super) async fn session_command_loop(
+pub(in crate::acp) async fn session_command_loop(
     cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     acp_session_id: agent_client_protocol::v1::schema::SessionId,
     provider_name: String,
@@ -241,17 +120,6 @@ pub(super) async fn session_command_loop(
         }
     }
     Ok(())
-}
-
-/// Combines JSON-RPC message and optional data text for limit classification.
-pub(crate) fn acp_error_message(err: &agent_client_protocol::Error) -> String {
-    match &err.data {
-        Some(serde_json::Value::String(data)) if !data.is_empty() => {
-            format!("{} {data}", err.message)
-        }
-        Some(data) => format!("{} {data}", err.message),
-        None => err.message.clone(),
-    }
 }
 
 async fn deliver_permission_answer(

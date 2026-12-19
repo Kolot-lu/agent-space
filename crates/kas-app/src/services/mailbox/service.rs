@@ -1,5 +1,7 @@
-//! Mailbox `send` / `inbox` / `mark_read` with delivery policy and loop guard.
+//! [`MailboxService`] send, inbox, mark-read and auto-delivery.
 
+use super::DeliveryPolicy;
+use super::digest::format_digest;
 use crate::ports::MessageDeliverer;
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
@@ -9,27 +11,6 @@ use kas_domain::{
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use time::{Duration, OffsetDateTime};
-
-/// Maximum characters of each message body included in a delivery digest.
-const DIGEST_BODY_CHARS: usize = 200;
-
-/// Configurable auto-delivery limits for [`MailboxService`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeliveryPolicy {
-    /// Maximum successful auto-deliveries per agent in a rolling one-hour window.
-    ///
-    /// When the count for an agent reaches this limit, further auto-deliveries are held in the
-    /// inbox until the window slides (loop guard). Default is 10.
-    pub max_auto_deliveries_per_hour: u32,
-}
-
-impl Default for DeliveryPolicy {
-    fn default() -> Self {
-        Self {
-            max_auto_deliveries_per_hour: 10,
-        }
-    }
-}
 
 /// Sends and delivers mailbox messages according to recipient agent status.
 pub struct MailboxService {
@@ -99,10 +80,7 @@ impl MailboxService {
                 reply_to,
                 created_at,
             )?;
-            self.deps.messages.save(&message).await?;
-            self.deps.bus.publish(AppEvent::MessageSaved {
-                message: message.clone(),
-            });
+            self.persist(&message).await?;
             stored.push(message);
             self.try_deliver_on_send(agent_id).await?;
         }
@@ -124,10 +102,7 @@ impl MailboxService {
     pub async fn mark_read(&self, id: MessageId) -> AppResult<Message> {
         let mut message = self.load_message(id).await?;
         message.mark_read(self.deps.clock.now());
-        self.deps.messages.save(&message).await?;
-        self.deps.bus.publish(AppEvent::MessageSaved {
-            message: message.clone(),
-        });
+        self.persist(&message).await?;
         Ok(message)
     }
 
@@ -273,6 +248,14 @@ impl MailboxService {
                 id: id.to_string(),
             })
     }
+
+    async fn persist(&self, message: &Message) -> AppResult<()> {
+        self.deps.messages.save(message).await?;
+        self.deps.bus.publish(AppEvent::MessageSaved {
+            message: message.clone(),
+        });
+        Ok(())
+    }
 }
 
 fn agents_with_role(agents: Vec<Agent>, role: &RoleName) -> Vec<AgentId> {
@@ -289,22 +272,4 @@ fn exclude_sender(from: &Sender, mut recipients: Vec<AgentId>) -> Option<Vec<Age
         recipients.retain(|agent| agent != id);
     }
     (!recipients.is_empty()).then_some(recipients)
-}
-
-fn format_digest(messages: &[Message]) -> String {
-    let mut lines = Vec::with_capacity(messages.len().saturating_add(1));
-    lines.push("Unread mailbox messages:".to_owned());
-    for message in messages {
-        let body = truncate_chars(message.body(), DIGEST_BODY_CHARS);
-        lines.push(format!("- {}: {}", message.subject(), body));
-    }
-    lines.join("\n")
-}
-
-fn truncate_chars(text: &str, max_chars: usize) -> String {
-    let mut truncated = text.chars().take(max_chars).collect::<String>();
-    if text.chars().count() > max_chars {
-        truncated.push('…');
-    }
-    truncated
 }

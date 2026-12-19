@@ -1,86 +1,14 @@
-//! Fakes for command ports: system monitor, runner, progress parsers.
+//! Scripted [`CommandRunner`] and [`RunningProcess`] fakes.
 
-use crate::ports::{
-    CommandRunner, ProgressParser, ProgressParsers, RunningProcess, SystemLoad, SystemMonitor,
-};
+use crate::ports::{CommandRunner, RunningProcess};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::CommandProgress;
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use time::OffsetDateTime;
 use tokio::sync::Notify;
-
-/// Controllable [`SystemMonitor`] with a settable load sample.
-#[derive(Debug)]
-pub struct FakeSystemMonitor {
-    load: Mutex<SystemLoad>,
-}
-
-impl FakeSystemMonitor {
-    /// Creates a monitor with a zeroed load at UNIX epoch.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            load: Mutex::new(SystemLoad {
-                ram_used_percent: 0,
-                ram_total_bytes: 0,
-                ram_available_bytes: 0,
-                swap_used_percent: 0,
-                cpu_percent: 0,
-                sampled_at: OffsetDateTime::UNIX_EPOCH,
-            }),
-        }
-    }
-
-    /// Replaces the sample returned by [`SystemMonitor::sample`].
-    pub fn set_load(&self, load: SystemLoad) {
-        *lock(&self.load) = load;
-    }
-
-    /// Load sample that admits heavy work under default [`crate::CommandLimits`].
-    #[must_use]
-    pub fn admitting_load() -> SystemLoad {
-        SystemLoad {
-            ram_used_percent: 40,
-            ram_total_bytes: 16 << 30,
-            ram_available_bytes: 10 << 30,
-            swap_used_percent: 0,
-            cpu_percent: 20,
-            sampled_at: OffsetDateTime::UNIX_EPOCH,
-        }
-    }
-
-    /// Load sample with the given used-RAM percent (16 GiB total, CPU 20 %).
-    #[must_use]
-    pub fn load_with_ram(ram_used_percent: u8) -> SystemLoad {
-        let mut load = Self::admitting_load();
-        load.ram_used_percent = ram_used_percent;
-        load.ram_available_bytes =
-            u64::from(100u8.saturating_sub(ram_used_percent)) * (load.ram_total_bytes / 100);
-        load
-    }
-
-    /// Sets [`Self::admitting_load`] as the current sample.
-    pub fn set_admitting_load(&self) {
-        self.set_load(Self::admitting_load());
-    }
-}
-
-impl Default for FakeSystemMonitor {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl SystemMonitor for FakeSystemMonitor {
-    fn sample(&self) -> SystemLoad {
-        lock(&self.load).clone()
-    }
-}
 
 /// Script describing one fake process returned by [`FakeCommandRunner`].
 #[derive(Debug, Clone)]
@@ -306,49 +234,5 @@ impl RunningProcess for FakeProcessHandle {
 
     fn tree_rss_bytes(&self) -> Option<u64> {
         self.process.tree_rss_bytes()
-    }
-}
-
-/// Parser that maps lines `progress P F S T` to [`CommandProgress::Tests`].
-#[derive(Debug, Default)]
-pub struct FakeProgressParser;
-
-impl ProgressParser for FakeProgressParser {
-    fn feed(&mut self, line: &str) -> Option<CommandProgress> {
-        let mut parts = line.split_whitespace();
-        if parts.next() != Some("progress") {
-            return None;
-        }
-        let passed = parts.next()?.parse().ok()?;
-        let failed = parts.next()?.parse().ok()?;
-        let skipped = parts.next()?.parse().ok()?;
-        let total = parts.next()?.parse().ok()?;
-        if parts.next().is_some() {
-            return None;
-        }
-        Some(CommandProgress::Tests {
-            passed,
-            failed,
-            skipped,
-            total: Some(total),
-        })
-    }
-}
-
-/// [`ProgressParsers`] that always returns a [`FakeProgressParser`].
-#[derive(Debug, Default, Clone, Copy)]
-pub struct FakeProgressParsers;
-
-impl FakeProgressParsers {
-    /// Creates the fake registry.
-    #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl ProgressParsers for FakeProgressParsers {
-    fn for_argv(&self, _argv: &[String]) -> Option<Box<dyn ProgressParser>> {
-        Some(Box::new(FakeProgressParser))
     }
 }
