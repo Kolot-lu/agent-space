@@ -11,6 +11,7 @@ mod event_log;
 mod migrations;
 mod repos;
 mod restore;
+mod vec_ext;
 
 pub use backup::{
     BackupNameParts, OfflineBackupStore, RESTORE_PENDING, SqliteBackupStore, backup_path,
@@ -20,9 +21,10 @@ pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
-    SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteIdentityUndoRepo,
-    SqliteLimitTimerRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
-    SqliteProjectRepo, SqliteSettingsRepo, SqliteTaskRepo,
+    SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
+    SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
+    SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo, SqliteSearchIndex,
+    SqliteSettingsRepo, SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -157,6 +159,30 @@ impl Store {
     #[must_use]
     pub fn event_log(&self) -> SqliteEventLog {
         SqliteEventLog::new(self.db.clone())
+    }
+
+    /// Memory-record repository handle sharing this store's connection.
+    #[must_use]
+    pub fn memory(&self) -> SqliteMemoryRepo {
+        SqliteMemoryRepo::new(self.db.clone())
+    }
+
+    /// Code-map repository handle sharing this store's connection.
+    #[must_use]
+    pub fn code_map(&self) -> SqliteCodeMapRepo {
+        SqliteCodeMapRepo::new(self.db.clone())
+    }
+
+    /// Module-summary repository handle sharing this store's connection.
+    #[must_use]
+    pub fn summaries(&self) -> SqliteSummaryRepo {
+        SqliteSummaryRepo::new(self.db.clone())
+    }
+
+    /// Keyword and vector search index sharing this store's connection.
+    #[must_use]
+    pub fn search_index(&self) -> SqliteSearchIndex {
+        SqliteSearchIndex::new(self.db.clone())
     }
 }
 

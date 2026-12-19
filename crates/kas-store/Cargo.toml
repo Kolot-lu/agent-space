@@ -18,6 +18,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 time = { workspace = true }
 rusqlite = { workspace = true }
+sqlite-vec = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "sync"] }
 
 [dev-dependencies]
@@ -28,5 +29,21 @@ tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 uuid = { workspace = true }
 
-[lints]
-workspace = true
+# Copied from the workspace tables so `unsafe_code` can be `deny` (D11 / sqlite-vec).
+# Workspace `forbid` cannot be overridden; nothing else in these tables changes.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+print_stderr = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"

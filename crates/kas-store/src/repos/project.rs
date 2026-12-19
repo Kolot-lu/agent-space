@@ -137,6 +137,10 @@ impl ProjectRepo for SqliteProjectRepo {
             "DELETE FROM agents WHERE project_id = ?1",
             "DELETE FROM tasks WHERE project_id = ?1",
             "DELETE FROM messages WHERE project_id = ?1",
+            "DELETE FROM memory_records WHERE project_id = ?1",
+            "DELETE FROM code_files WHERE project_id = ?1",
+            "DELETE FROM module_summaries WHERE project_id = ?1",
+            "DELETE FROM search_chunks WHERE project_id = ?1",
             "DELETE FROM projects WHERE id = ?1",
         ];
         let project_id = id.to_string();
@@ -157,6 +161,7 @@ impl ProjectRepo for SqliteProjectRepo {
                     id: project_id,
                 });
             }
+            crate::repos::memory::purge_project_vectors(&tx, project_id.as_str())?;
             for sql in STATEMENTS {
                 tx.execute(sql, params![project_id.as_str()])
                     .map_err(StoreError::from)?;

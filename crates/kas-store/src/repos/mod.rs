@@ -5,6 +5,7 @@ mod agent;
 mod attachments;
 mod identity_undo;
 mod limit_timers;
+mod memory;
 mod message;
 mod model_catalog;
 mod permission;
@@ -17,6 +18,7 @@ pub use agent::SqliteAgentRepo;
 pub use attachments::SqliteAttachmentRepo;
 pub use identity_undo::SqliteIdentityUndoRepo;
 pub use limit_timers::SqliteLimitTimerRepo;
+pub use memory::{SqliteCodeMapRepo, SqliteMemoryRepo, SqliteSearchIndex, SqliteSummaryRepo};
 pub use message::SqliteMessageRepo;
 pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;
@@ -135,4 +137,33 @@ pub(crate) fn execute_unit(
         .map(|_| ())
         .map_err(StoreError::from)
         .map_err(AppError::from)
+}
+
+/// Converts a `usize` limit into a SQLite integer, saturating at [`i64::MAX`].
+pub(crate) fn sql_limit(limit: usize) -> i64 {
+    i64::try_from(limit).unwrap_or(i64::MAX)
+}
+
+/// Prepares `sql` and maps every result row into `T`.
+pub(crate) fn query_mapped<T, P, F>(
+    conn: &Connection,
+    sql: &str,
+    params: P,
+    mapper: F,
+) -> AppResult<Vec<T>>
+where
+    P: rusqlite::Params,
+    F: FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+{
+    let mut stmt = conn.prepare(sql).map_err(StoreError::from)?;
+    let rows = stmt.query_map(params, mapper).map_err(StoreError::from)?;
+    collect_rows(rows)
+}
+
+/// Reads column `idx` from `row`.
+pub(crate) fn column<T>(row: &rusqlite::Row<'_>, idx: usize) -> rusqlite::Result<T>
+where
+    T: rusqlite::types::FromSql,
+{
+    row.get(idx)
 }

@@ -44,6 +44,7 @@ fn backup_before_restore(data_dir: &Path, db_path: &Path) -> Result<(), StoreErr
     if part_path.exists() {
         let _ = std::fs::remove_file(&part_path);
     }
+    crate::vec_ext::register();
     match Connection::open(db_path) {
         Ok(conn) => {
             let version: u32 = conn
@@ -70,6 +71,7 @@ fn backup_before_restore(data_dir: &Path, db_path: &Path) -> Result<(), StoreErr
 }
 
 fn read_user_version(db_path: &Path) -> Option<u32> {
+    crate::vec_ext::register();
     let conn = Connection::open(db_path).ok()?;
     conn.pragma_query_value(None, "user_version", |row| row.get(0))
         .ok()

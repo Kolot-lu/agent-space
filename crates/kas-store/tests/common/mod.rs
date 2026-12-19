@@ -33,6 +33,7 @@ pub(crate) fn temp_dir(prefix: &str) -> PathBuf {
 
 /// Reads `PRAGMA user_version` from the database at `path`.
 pub(crate) fn pragma_version(path: &std::path::Path) -> u32 {
+    let _ = kas_store::Store::open_in_memory();
     Connection::open(path)
         .expect("reopen")
         .pragma_query_value(None, "user_version", |row| row.get(0))

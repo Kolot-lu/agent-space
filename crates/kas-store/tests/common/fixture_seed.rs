@@ -118,6 +118,9 @@ pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
     )
     .expect("event");
     seed_settings(&conn, version);
+    if version >= 13 {
+        seed_memory(&conn, project);
+    }
 }
 
 fn seed_tasks(conn: &Connection, project: ProjectId) {
@@ -195,18 +198,7 @@ fn seed_permission(conn: &Connection, agent_run: AgentId) {
         agent_run,
         "Edit".into(),
         "write".into(),
-        vec![
-            PermissionOption {
-                id: "allow-once".into(),
-                label: "Allow once".into(),
-                kind: PermissionOptionKind::AllowOnce,
-            },
-            PermissionOption {
-                id: "reject".into(),
-                label: "Reject".into(),
-                kind: PermissionOptionKind::RejectOnce,
-            },
-        ],
+        seed_permission_options(),
         OffsetDateTime::UNIX_EPOCH,
     )
     .expect("permission");
@@ -221,6 +213,20 @@ fn seed_permission(conn: &Connection, agent_run: AgentId) {
         ],
     )
     .expect("permission row");
+}
+
+fn seed_permission_options() -> Vec<PermissionOption> {
+    [
+        ("allow-once", "Allow once", PermissionOptionKind::AllowOnce),
+        ("reject", "Reject", PermissionOptionKind::RejectOnce),
+    ]
+    .into_iter()
+    .map(|(id, label, kind)| PermissionOption {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        kind,
+    })
+    .collect()
 }
 
 fn seed_settings(conn: &Connection, version: u32) {
@@ -259,4 +265,34 @@ fn seed_settings(conn: &Connection, version: u32) {
         )
         .expect("account_usage");
     }
+}
+
+fn seed_memory(conn: &Connection, project: ProjectId) {
+    let record = "88888888-8888-4888-8888-888888888888";
+    conn.execute(
+        "INSERT INTO memory_records
+            (id, project_id, kind, status, title, body, tags, links, author, created_at,
+             supersedes, superseded_by)
+         VALUES (?1, ?2, 'fact', 'active', 'Fixture fact', 'Stored fixture body',
+                 '[\"core\"]', '[{\"type\":\"path\",\"path\":\"crates/kas-store\"}]',
+                 '{\"type\":\"user\"}', 0, NULL, NULL)",
+        rusqlite::params![record, project.to_string()],
+    )
+    .expect("memory record");
+    conn.execute(
+        "INSERT INTO module_summaries (project_id, path, text, source_hash, generated_at)
+         VALUES (?1, '', 'Fixture overview', 'tree', 0)",
+        [project.to_string()],
+    )
+    .expect("summary");
+    conn.execute(
+        "INSERT INTO search_chunks (project_id, key, kind, source, path, title, text)
+         VALUES (?1, ?2, 'fact', ?3, NULL, 'Fixture fact', 'Stored fixture body')",
+        rusqlite::params![
+            project.to_string(),
+            format!("rec:{record}"),
+            format!("{{\"type\":\"record\",\"id\":\"{record}\"}}")
+        ],
+    )
+    .expect("chunk");
 }

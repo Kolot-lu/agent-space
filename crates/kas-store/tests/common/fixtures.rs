@@ -55,14 +55,37 @@ pub(crate) fn load_fixture_sql(path: &Path, n: u32) {
         .expect("fixture db has a parent dir")
         .join("fixture-project");
     let sql = fill_root_tokens(&raw, &root);
+    register_sqlite_vec();
     let conn = Connection::open(path).expect("create");
+    conn.pragma_update(None, "foreign_keys", false)
+        .expect("fk off");
     conn.execute_batch(&sql).expect("apply fixture");
+    rebuild_fts_if_present(&conn);
     conn.pragma_update(None, "user_version", n)
         .expect("user_version");
 }
 
+fn rebuild_fts_if_present(conn: &Connection) {
+    let present: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = 'search_chunks_fts'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    if present > 0 {
+        conn.execute_batch("INSERT INTO search_chunks_fts(search_chunks_fts) VALUES('rebuild');")
+            .expect("rebuild fts");
+    }
+}
+
+fn register_sqlite_vec() {
+    kas_store::Store::open_in_memory().expect("register sqlite-vec");
+}
+
 /// Builds a DB by applying migrations V1..=`target` only.
 pub(crate) fn build_versioned_db(path: &Path, target: u32) {
+    register_sqlite_vec();
     let mut conn = Connection::open(path).expect("create");
     for (idx, (_name, sql)) in version_sql().iter().enumerate() {
         let version = u32::try_from(idx + 1).expect("version");
@@ -79,17 +102,9 @@ pub(crate) fn build_versioned_db(path: &Path, target: u32) {
 
 /// Row counts for every user table, keyed by table name.
 pub(crate) fn table_counts(path: &Path) -> BTreeMap<String, i64> {
+    register_sqlite_vec();
     let conn = Connection::open(path).expect("open");
-    let mut stmt = conn
-        .prepare(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-        )
-        .expect("tables");
-    let names: Vec<String> = stmt
-        .query_map([], |row| row.get(0))
-        .expect("map")
-        .map(|r| r.expect("name"))
-        .collect();
+    let names = user_tables(&conn);
     let mut out = BTreeMap::new();
     for name in names {
         let count: i64 = conn
@@ -104,6 +119,7 @@ pub(crate) fn table_counts(path: &Path) -> BTreeMap<String, i64> {
 
 /// Stable `sqlite_master` dump for schema comparison.
 pub(crate) fn normalized_master(path: &Path) -> String {
+    register_sqlite_vec();
     let conn = Connection::open(path).expect("open");
     let mut stmt = conn
         .prepare(
@@ -112,6 +128,7 @@ pub(crate) fn normalized_master(path: &Path) -> String {
              ORDER BY type, name",
         )
         .expect("prepare");
+    // Shadow tables of FTS5 / vec0 are compared through their virtual table SQL.
     let rows: Vec<String> = stmt
         .query_map([], |row| {
             Ok(format!(
@@ -138,9 +155,12 @@ pub(crate) fn normalized_master_of_fresh_db() -> String {
 
 /// SQL dump of schema + data for writing fixture files.
 pub(crate) fn dump_sql(path: &Path) -> String {
+    register_sqlite_vec();
     let conn = Connection::open(path).expect("open");
     let mut out =
         String::from("-- Generated schema fixture. Do not edit by hand unless reviewing.\n");
+    let shadows = shadow_tables(&conn);
+    let virtuals = virtual_tables(&conn);
     let mut stmt = conn
         .prepare(
             "SELECT type, name, sql FROM sqlite_master
@@ -151,25 +171,73 @@ pub(crate) fn dump_sql(path: &Path) -> String {
     let rows = stmt
         .query_map([], |row| {
             Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
+                row.get::<_, String>("type")?,
+                row.get::<_, String>("name")?,
+                row.get::<_, String>("sql")?,
             ))
         })
         .expect("query");
     let mut tables = Vec::new();
     for row in rows {
         let (kind, name, sql) = row.expect("row");
+        if shadows.contains(&name) {
+            continue;
+        }
         out.push_str(&sql);
         out.push_str(";\n");
-        if kind == "table" {
+        if kind == "table" && !virtuals.contains(&name) {
             tables.push(name);
         }
     }
+    tables.sort_by(|left, right| {
+        let left_rank = i32::from(left != "projects");
+        let right_rank = i32::from(right != "projects");
+        left_rank.cmp(&right_rank).then_with(|| left.cmp(right))
+    });
     for table in tables {
         append_table_inserts(&conn, &mut out, &table);
     }
     tokenize_root(&out, &fixture_root())
+}
+
+fn user_tables(conn: &Connection) -> Vec<String> {
+    let shadows = shadow_tables(conn);
+    let mut stmt = conn
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .expect("tables");
+    stmt.query_map([], |row| row.get(0))
+        .expect("map")
+        .map(|row| row.expect("name"))
+        .filter(|name: &String| !shadows.contains(name))
+        .collect()
+}
+
+fn virtual_tables(conn: &Connection) -> Vec<String> {
+    let mut stmt = conn
+        .prepare("SELECT name FROM sqlite_master WHERE sql LIKE 'CREATE VIRTUAL TABLE%'")
+        .expect("virtual");
+    stmt.query_map([], |row| row.get(0))
+        .expect("map")
+        .map(|row| row.expect("name"))
+        .collect()
+}
+
+fn shadow_tables(conn: &Connection) -> Vec<String> {
+    let virtuals = virtual_tables(conn);
+    let mut stmt = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+        .expect("tables");
+    stmt.query_map([], |row| row.get::<_, String>(0))
+        .expect("map")
+        .map(|row| row.expect("name"))
+        .filter(|name| {
+            virtuals
+                .iter()
+                .any(|virtual_name| name.starts_with(&format!("{virtual_name}_")))
+        })
+        .collect()
 }
 
 fn append_table_inserts(conn: &Connection, out: &mut String, table: &str) {

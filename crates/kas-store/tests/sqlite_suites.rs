@@ -88,6 +88,30 @@ async fn account_usage_repo_suite() {
 }
 
 #[tokio::test]
+async fn memory_repo_suite() {
+    let store = memory_store();
+    suites::memory_repo::run(&store.projects(), &store.memory()).await;
+}
+
+#[tokio::test]
+async fn code_map_repo_suite() {
+    let store = memory_store();
+    suites::code_map_repo::run(&store.projects(), &store.code_map()).await;
+}
+
+#[tokio::test]
+async fn summary_repo_suite() {
+    let store = memory_store();
+    suites::summary_repo::run(&store.projects(), &store.summaries()).await;
+}
+
+#[tokio::test]
+async fn search_index_suite() {
+    let store = memory_store();
+    suites::search_index::run(&store.projects(), &store.search_index()).await;
+}
+
+#[tokio::test]
 async fn open_twice_keeps_schema() {
     let dir = std::env::temp_dir().join(format!(
         "kas-store-migrate-{}",

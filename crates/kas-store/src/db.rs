@@ -49,6 +49,7 @@ impl Db {
 
     /// Opens (or creates) a file-backed database and runs migrations.
     pub(crate) fn open_path(path: &Path) -> Result<Self, StoreError> {
+        crate::vec_ext::register();
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
         {
@@ -61,6 +62,7 @@ impl Db {
 
     /// Opens an in-memory database and runs the same migrations.
     pub(crate) fn open_memory() -> Result<Self, StoreError> {
+        crate::vec_ext::register();
         let conn = Connection::open_in_memory()?;
         Self::from_connection(conn, None, None)
     }
