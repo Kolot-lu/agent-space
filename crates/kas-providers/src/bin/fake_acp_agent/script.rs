@@ -22,6 +22,10 @@
 //!
 //! Optional `session_new` adds `configOptions` / `models` to the `session/new` response
 //! (for model-discovery tests). `hang_on_session_new: true` never answers `session/new`.
+//!
+//! Optional `prompt_capabilities: { "image": bool, "embedded_context": bool }` is returned on
+//! `initialize`. Optional turn field `echo_blocks: true` answers with one assistant text
+//! `blocks: text,image(image/png),resource(text/plain)` listing the received block kinds in order.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -45,6 +49,18 @@ pub(crate) struct Script {
     /// When true, `session/set_config_option` never responds (mode-switch hang tests).
     #[serde(default)]
     pub(crate) hang_on_set_config_option: bool,
+    /// Prompt capabilities advertised in `initialize`. Omitted means both flags false.
+    #[serde(default)]
+    pub(crate) prompt_capabilities: Option<PromptCapabilitiesScript>,
+}
+
+/// Fake-agent `prompt_capabilities` advertised at `initialize`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct PromptCapabilitiesScript {
+    #[serde(default)]
+    pub(crate) image: bool,
+    #[serde(default)]
+    pub(crate) embedded_context: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -56,6 +72,9 @@ pub(crate) struct TurnScript {
     pub(crate) permission: Option<PermissionScript>,
     #[serde(default)]
     pub(crate) after_permission: Vec<UpdateScript>,
+    /// When true, reply with `blocks: …` listing received prompt block kinds.
+    #[serde(default)]
+    pub(crate) echo_blocks: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

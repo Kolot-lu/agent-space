@@ -168,7 +168,8 @@ impl AgentSession for HeadlessSession {
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
-        into_app_result(self.run_turn(input.text).await)
+        let text = crate::attachments::headless_prompt_text(&input.text, &input.attachments).await;
+        into_app_result(self.run_turn(text).await)
     }
 
     async fn cancel(&self) -> AppResult<()> {

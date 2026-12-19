@@ -12,8 +12,9 @@ use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     HttpHeader, InitializeRequest, McpServer, McpServerHttp, NewSessionRequest, PermissionOptionId,
-    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-    SelectedPermissionOutcome, SessionNotification, SetSessionConfigOptionRequest,
+    PromptCapabilities, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification,
+    SetSessionConfigOptionRequest,
 };
 use agent_client_protocol::{Agent, Client};
 use kas_app::{AgentSession, EventSink, LaunchSpec, OWN_MCP_SERVER};
@@ -40,7 +41,8 @@ pub(super) async fn start_session(
     let spawned = spawn_provider(&plan)?;
     let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
     let child = spawned.child;
-    let (ready_tx, ready_rx) = oneshot::channel::<ProviderResult<SessionId>>();
+    let (ready_tx, ready_rx) =
+        oneshot::channel::<ProviderResult<(SessionId, PromptCapabilities)>>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
     let pending = Arc::new(Mutex::new(HashMap::<
         PermissionRequestId,
@@ -78,7 +80,7 @@ pub(super) async fn start_session(
             }
         }
     });
-    let session_id = ready_rx
+    let (session_id, prompt_caps) = ready_rx
         .await
         .map_err(|_| ProviderError::provider("ACP connection task ended before ready"))??;
     Ok(Arc::new(AcpSession {
@@ -87,6 +89,7 @@ pub(super) async fn start_session(
         cmd_tx,
         pending,
         child,
+        prompt_caps,
     }))
 }
 
@@ -103,7 +106,7 @@ async fn run_connection(
     sink: Arc<dyn EventSink>,
     pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
-    ready_tx: oneshot::Sender<ProviderResult<SessionId>>,
+    ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
 ) -> ProviderResult<()> {
     let sink_n = Arc::clone(&sink);
     let sink_p = Arc::clone(&sink);
@@ -129,10 +132,11 @@ async fn run_connection(
         .connect_with(
             transport,
             |cx: agent_client_protocol::v1::ConnectionTo<Agent>| async move {
-                let _init = cx
+                let init = cx
                     .send_request(InitializeRequest::new(ProtocolVersion::V1))
                     .block_task()
                     .await?;
+                let prompt_caps = init.agent_capabilities.prompt_capabilities;
                 let mut new_session = NewSessionRequest::new(cwd);
                 if let Some(endpoint) = mcp {
                     let server =
@@ -166,7 +170,7 @@ async fn run_connection(
                     permission_mode,
                 )
                 .await?;
-                if ready_tx.send(Ok(session_id)).is_err() {
+                if ready_tx.send(Ok((session_id, prompt_caps))).is_err() {
                     return Ok(());
                 }
                 session_command_loop(

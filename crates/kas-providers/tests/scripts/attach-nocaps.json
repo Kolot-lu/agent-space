@@ -1,0 +1,10 @@
+{
+  "session_id": "sess-attach",
+  "turns": [
+    {
+      "on_prompt_contains": "shot.png",
+      "echo_blocks": true,
+      "updates": [{ "type": "turn_finished", "stop_reason": "end_turn" }]
+    }
+  ]
+}

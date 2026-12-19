@@ -10,8 +10,8 @@ mod turn;
 
 use agent_client_protocol::v1::schema::{
     AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
-    NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse, SessionConfigOption,
-    SessionId, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
+    NewSessionRequest, NewSessionResponse, PromptCapabilities, PromptRequest, PromptResponse,
+    SessionConfigOption, SessionId, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
@@ -43,6 +43,7 @@ async fn main() -> Result<()> {
         mcp_bearer_token: Mutex::new(None),
         config_options: Mutex::new(Vec::new()),
     });
+    let state_init = Arc::clone(&state);
     let state_new = Arc::clone(&state);
     let state_prompt = Arc::clone(&state);
     let state_cancel = Arc::clone(&state);
@@ -54,7 +55,7 @@ async fn main() -> Result<()> {
             async move |initialize: InitializeRequest, responder, _cx| {
                 responder.respond(
                     InitializeResponse::new(initialize.protocol_version)
-                        .agent_capabilities(AgentCapabilities::new()),
+                        .agent_capabilities(agent_capabilities(&state_init.script)),
                 )
             },
             agent_client_protocol::on_receive_request!(),
@@ -108,6 +109,18 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+fn agent_capabilities(script: &script::Script) -> AgentCapabilities {
+    let mut capabilities = AgentCapabilities::new();
+    if let Some(prompt) = &script.prompt_capabilities {
+        capabilities = capabilities.prompt_capabilities(
+            PromptCapabilities::new()
+                .image(prompt.image)
+                .embedded_context(prompt.embedded_context),
+        );
+    }
+    capabilities
 }
 
 async fn handle_set_config(

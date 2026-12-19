@@ -13,6 +13,7 @@
 //! connector; a shared process runner will take over later.
 
 mod acp;
+mod attachments;
 mod catalog;
 mod connector_catalog;
 mod error;

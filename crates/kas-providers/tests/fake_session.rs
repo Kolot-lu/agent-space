@@ -205,6 +205,8 @@ pub(crate) async fn wait_for_text_and_end_turn(
     .await
 }
 
+#[path = "fake_session/attachments.rs"]
+mod attachments;
 #[path = "fake_session/instant_answer.rs"]
 mod instant_answer;
 #[path = "fake_session/mode.rs"]

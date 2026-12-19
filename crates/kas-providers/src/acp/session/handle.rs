@@ -2,6 +2,7 @@
 
 use super::super::config::mode_config_value;
 use crate::limits::LimitDialect;
+use agent_client_protocol::v1::schema::{ContentBlock, PromptCapabilities};
 use kas_app::{AgentSession, AppError, AppResult, PromptInput};
 use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
@@ -27,7 +28,7 @@ pub(super) const APPLY_LIVE_MODE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Commands sent from [`AcpSession`] into the connection task.
 pub(in crate::acp) enum SessionCommand {
     Prompt {
-        text: String,
+        blocks: Vec<ContentBlock>,
         reply: oneshot::Sender<AppResult<()>>,
     },
     Cancel {
@@ -53,6 +54,8 @@ pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     pub(in crate::acp) child: Arc<Mutex<Option<Child>>>,
+    /// Prompt capabilities advertised by the agent at `initialize`.
+    pub(in crate::acp) prompt_caps: PromptCapabilities,
 }
 
 impl AcpSession {
@@ -79,11 +82,11 @@ impl AgentSession for AcpSession {
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
-        self.call("prompt", |reply| SessionCommand::Prompt {
-            text: input.text,
-            reply,
-        })
-        .await
+        let blocks =
+            crate::attachments::prompt_blocks(&input.text, &input.attachments, &self.prompt_caps)
+                .await;
+        self.call("prompt", |reply| SessionCommand::Prompt { blocks, reply })
+            .await
     }
 
     async fn cancel(&self) -> AppResult<()> {

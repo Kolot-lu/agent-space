@@ -43,5 +43,5 @@ pub use services::{
     PauseAll, ProjectService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
     RESET_GRACE, RecordingDelay, ReviewService, ReviewTarget, RollbackOutcome, RunCommandRequest,
     SettingsService, StopAllCommands, TaskCheckpoints, TaskReview, TaskService, TokioDelay, admit,
-    build_agent_graph, guard_decision, resolve_model, result_prompt,
+    append_prompt_fallback, build_agent_graph, guard_decision, resolve_model, result_prompt,
 };

@@ -21,7 +21,7 @@ mod task;
 
 pub use agent::{AgentService, PauseAll, build_agent_graph};
 pub(crate) use attachment::append_path_fallback;
-pub use attachment::{ATTACHMENT_MAX_BYTES, AttachmentService};
+pub use attachment::{ATTACHMENT_MAX_BYTES, AttachmentService, append_prompt_fallback};
 pub use checkpoint::{CheckpointService, CheckpointTarget, RollbackOutcome, TaskCheckpoints};
 pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,

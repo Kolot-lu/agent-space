@@ -1,0 +1,11 @@
+{
+  "session_id": "sess-attach",
+  "prompt_capabilities": { "image": true, "embedded_context": true },
+  "turns": [
+    {
+      "on_prompt_contains": "look at shot",
+      "echo_blocks": true,
+      "updates": [{ "type": "turn_finished", "stop_reason": "end_turn" }]
+    }
+  ]
+}

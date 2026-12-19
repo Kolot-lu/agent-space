@@ -7,7 +7,7 @@ use super::handle::{APPLY_LIVE_MODE_TIMEOUT, LimitContext, SessionCommand};
 use crate::limits::{ErrorPayload, event_for_error};
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
-    CancelNotification, ContentBlock, PromptRequest, SetSessionConfigOptionRequest, TextContent,
+    CancelNotification, PromptRequest, SetSessionConfigOptionRequest,
 };
 use kas_app::{AppError, AppResult, EventSink};
 use kas_domain::{PermissionMode, PermissionRequestId};
@@ -34,7 +34,7 @@ pub(in crate::acp) async fn session_command_loop(
                     break;
                 };
                 match command {
-                    SessionCommand::Prompt { text, reply } => {
+                    SessionCommand::Prompt { blocks, reply } => {
                         if prompt_task.is_some() {
                             let _ = reply.send(Err(AppError::Busy(
                                 "a prompt is already in flight".to_owned(),
@@ -46,10 +46,7 @@ pub(in crate::acp) async fn session_command_loop(
                         let sink2 = Arc::clone(&sink);
                         let handle = tokio::spawn(async move {
                             let response = cx2
-                                .send_request(PromptRequest::new(
-                                    sid,
-                                    vec![ContentBlock::Text(TextContent::new(text))],
-                                ))
+                                .send_request(PromptRequest::new(sid, blocks))
                                 .block_task()
                                 .await?;
                             sink2

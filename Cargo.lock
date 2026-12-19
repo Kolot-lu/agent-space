@@ -2266,6 +2266,7 @@ version = "0.0.0"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
+ "base64 0.22.1",
  "futures",
  "hex",
  "insta",

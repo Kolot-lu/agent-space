@@ -2,9 +2,10 @@
 
 use crate::script::{PermissionScript, UpdateScript, match_turn};
 use agent_client_protocol::v1::schema::{
-    ContentBlock, PermissionOption, PermissionOptionId, PermissionOptionKind, PromptRequest,
-    RequestPermissionOutcome, RequestPermissionRequest, SessionId, SessionNotification,
-    SessionUpdate, StopReason, TextContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
+    ContentBlock, EmbeddedResourceResource, PermissionOption, PermissionOptionId,
+    PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
+    SessionId, SessionNotification, SessionUpdate, StopReason, TextContent, ToolCallUpdate,
+    ToolCallUpdateFields, ToolKind,
 };
 use agent_client_protocol::{Client, Result};
 use std::sync::Arc;
@@ -39,6 +40,9 @@ pub(crate) async fn run_prompt_turn(
         return Ok(StopReason::EndTurn);
     };
     let session_id = request.session_id.clone();
+    if turn.echo_blocks {
+        notify_text_chunk(&cx, &session_id, &describe_blocks(&request.prompt), true)?;
+    }
     if let Some(permission) = &turn.permission {
         if state.cancelled.load(Ordering::SeqCst) {
             return Ok(StopReason::Cancelled);
@@ -84,6 +88,25 @@ pub(crate) async fn run_prompt_turn(
     } else {
         Ok(StopReason::EndTurn)
     }
+}
+
+fn describe_blocks(blocks: &[ContentBlock]) -> String {
+    let kinds = blocks
+        .iter()
+        .map(|block| match block {
+            ContentBlock::Text(_) => "text".to_owned(),
+            ContentBlock::Image(image) => format!("image({})", image.mime_type),
+            ContentBlock::Resource(resource) => match &resource.resource {
+                EmbeddedResourceResource::TextResourceContents(text) => {
+                    format!("resource({})", text.mime_type.as_deref().unwrap_or(""))
+                }
+                _ => "resource".to_owned(),
+            },
+            _ => "other".to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("blocks: {kinds}")
 }
 
 fn prompt_text(request: &PromptRequest) -> String {
