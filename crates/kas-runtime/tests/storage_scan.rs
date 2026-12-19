@@ -53,6 +53,9 @@ async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
         .find(|item| item.kind == StorageItemKind::Worktree)
         .unwrap();
     assert!(worktree_item.bytes > 0);
+    assert!(snapshot.volume_total_bytes > 0);
+    let space = FsStorageScanner::new().volume_space(zone.path()).await;
+    assert_eq!(space.1, snapshot.volume_total_bytes);
     assert!(
         worktree_item
             .children

@@ -1,10 +1,12 @@
 //! Device profile, load budget and the resource governor.
 
 mod budget;
+mod disk;
 mod gate;
 mod governor;
 mod profile_table;
 
 pub use budget::{derive_budget, derived_limits, detect_profile};
+pub(crate) use disk::{DiskLevel, disk_free_percent, disk_level};
 pub use gate::background_gate;
 pub use governor::ResourceGovernor;

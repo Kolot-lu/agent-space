@@ -67,6 +67,12 @@ pub trait StorageScanner: Send + Sync {
 
     /// True when `a` and `b` live on different volumes. Missing paths compare as the same volume.
     fn different_volume(&self, a: &Path, b: &Path) -> bool;
+
+    /// Free and total bytes of the volume that holds `path`.
+    ///
+    /// Returns `(0, 0)` when the volume cannot be determined. Blocking disk queries
+    /// run off the async runtime.
+    async fn volume_space(&self, path: &Path) -> (u64, u64);
 }
 
 /// Persisted Auto timers and agent approval requests.

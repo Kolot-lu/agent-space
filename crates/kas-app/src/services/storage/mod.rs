@@ -2,6 +2,7 @@
 
 mod classify;
 mod cleanup;
+mod disk;
 mod scan;
 mod service;
 mod zone;

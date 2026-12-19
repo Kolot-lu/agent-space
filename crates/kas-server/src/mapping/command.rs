@@ -149,6 +149,7 @@ fn queue_reason(reason: domain::QueueReason) -> QueueReason {
         domain::QueueReason::HeavyCap { running, cap } => QueueReason::HeavyCap { running, cap },
         domain::QueueReason::Memory { used_percent } => QueueReason::Memory { used_percent },
         domain::QueueReason::Load { load_percent } => QueueReason::Load { load_percent },
+        domain::QueueReason::Disk { free_percent } => QueueReason::Disk { free_percent },
     }
 }
 

@@ -16,10 +16,10 @@ use crate::storage_jobs::spawn_storage_jobs;
 use commands::build_command_service;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
-    ModelCatalogService, PanicService, ProviderSetupService, ResourceGovernor, ReviewService,
-    SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
-    StorageService, build_agent_graph,
+    AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxNotifier,
+    MailboxService, MessageDeliverer, ModelCatalogService, PanicService, ProviderSetupService,
+    ResourceGovernor, ReviewService, SecretStore, SettingsRepo, SettingsService, StorageDeps,
+    StorageMarks, StorageScanner, StorageService, build_agent_graph,
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, SearchRoots};
@@ -176,6 +176,9 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::new(probe) as Arc<dyn kas_app::HostProbe>,
     )
     .await?;
+    let (agents, mailbox) = build_agent_graph(deps.clone());
+    let deliverer: Arc<dyn MessageDeliverer> =
+        MailboxNotifier::new(Arc::clone(&mailbox), Arc::clone(&deps.agents));
     let storage = StorageService::new(StorageDeps {
         projects: Arc::clone(&deps.projects),
         agents: Arc::clone(&deps.agents),
@@ -186,12 +189,12 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         bus: Arc::clone(&deps.bus),
         governor: Arc::clone(&governor),
         data_dir: config.data_dir.clone(),
+        deliverer: Arc::clone(&deliverer),
     });
-    let (agents, mailbox) = build_agent_graph(deps.clone());
     agents.bind_storage(Arc::clone(&storage));
     let commands = build_command_service(
         &deps,
-        &mailbox,
+        deliverer,
         Arc::clone(&settings_repo),
         Arc::clone(&storage),
         Arc::clone(&governor),

@@ -56,6 +56,56 @@ pub(super) const RAM_RESUME_HEADROOM: u8 = 10;
 /// Bytes in one GiB.
 pub(super) const BYTES_PER_GIB: u64 = 1 << 30;
 
+/// Extra free-space headroom (percentage points) required to leave warn or pause.
+pub(super) const DISK_RESUME_POINTS: u8 = 5;
+/// Extra free-space headroom (GiB) required to leave warn or pause.
+pub(super) const DISK_RESUME_GIB: u64 = 5;
+
+/// Dedicated: warn when free space is below this percent.
+pub(super) const DEDICATED_DISK_WARN_PERCENT: u8 = 10;
+/// Dedicated: warn when free space is below this many GiB.
+pub(super) const DEDICATED_DISK_WARN_GIB: u64 = 10;
+/// Dedicated: pause when free space is below this percent.
+pub(super) const DEDICATED_DISK_PAUSE_PERCENT: u8 = 5;
+/// Dedicated: pause when free space is below this many GiB.
+pub(super) const DEDICATED_DISK_PAUSE_GIB: u64 = 5;
+
+/// Personal: warn when free space is below this percent.
+pub(super) const PERSONAL_DISK_WARN_PERCENT: u8 = 15;
+/// Personal: warn when free space is below this many GiB.
+pub(super) const PERSONAL_DISK_WARN_GIB: u64 = 20;
+/// Personal: pause when free space is below this percent.
+pub(super) const PERSONAL_DISK_PAUSE_PERCENT: u8 = 10;
+/// Personal: pause when free space is below this many GiB.
+pub(super) const PERSONAL_DISK_PAUSE_GIB: u64 = 10;
+
+/// Disk warn/pause lines for one device profile.
+pub(super) struct DiskPolicy {
+    pub(super) warn_percent: u8,
+    pub(super) warn_bytes: u64,
+    pub(super) pause_percent: u8,
+    pub(super) pause_bytes: u64,
+}
+
+/// Returns disk thresholds for `profile`.
+#[must_use]
+pub(super) fn disk_policy_for(profile: DeviceProfile) -> DiskPolicy {
+    match profile {
+        DeviceProfile::Dedicated => DiskPolicy {
+            warn_percent: DEDICATED_DISK_WARN_PERCENT,
+            warn_bytes: DEDICATED_DISK_WARN_GIB.saturating_mul(BYTES_PER_GIB),
+            pause_percent: DEDICATED_DISK_PAUSE_PERCENT,
+            pause_bytes: DEDICATED_DISK_PAUSE_GIB.saturating_mul(BYTES_PER_GIB),
+        },
+        DeviceProfile::Personal => DiskPolicy {
+            warn_percent: PERSONAL_DISK_WARN_PERCENT,
+            warn_bytes: PERSONAL_DISK_WARN_GIB.saturating_mul(BYTES_PER_GIB),
+            pause_percent: PERSONAL_DISK_PAUSE_PERCENT,
+            pause_bytes: PERSONAL_DISK_PAUSE_GIB.saturating_mul(BYTES_PER_GIB),
+        },
+    }
+}
+
 /// Per-profile numeric policy used by [`super::derive_budget`] and [`super::derived_limits`].
 pub(super) struct ProfilePolicy {
     pub(super) heavy_cpu_div: u32,

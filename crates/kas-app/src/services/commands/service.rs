@@ -91,7 +91,13 @@ impl CommandService {
                 );
             }
             state.was_busy = busy;
-            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            requeue_waiting(
+                &mut state,
+                &load,
+                now,
+                self.deps.bus.as_ref(),
+                self.deps.storage.as_deref(),
+            );
             let heavy = state.running_heavy_for_guard();
             let outcome = guard_decision(&load, &state.limits, &heavy, &state.guard, now);
             let warn_projects = if outcome.warn {
@@ -192,7 +198,13 @@ impl CommandService {
             self.refresh_limits();
             {
                 let mut state = self.lock_state();
-                requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+                requeue_waiting(
+                    &mut state,
+                    &load,
+                    now,
+                    self.deps.bus.as_ref(),
+                    self.deps.storage.as_deref(),
+                );
             }
             self.drain_queue().await;
         } else if let Some(arc) = self.upgrade() {
@@ -216,8 +228,14 @@ impl CommandService {
             self.refresh_limits();
             let next = {
                 let mut state = self.lock_state();
-                requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
-                next_admitted(&mut state, &load)
+                requeue_waiting(
+                    &mut state,
+                    &load,
+                    now,
+                    self.deps.bus.as_ref(),
+                    self.deps.storage.as_deref(),
+                );
+                next_admitted(&mut state, &load, self.deps.storage.as_deref())
             };
             let Some(id) = next else {
                 break;

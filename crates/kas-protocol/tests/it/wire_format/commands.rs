@@ -41,6 +41,14 @@ fn list_commands_and_get_load_shapes() {
 }
 
 #[test]
+fn queue_reason_disk_round_trip() {
+    assert_wire(
+        &QueueReason::Disk { free_percent: 4 },
+        json!({ "type": "disk", "free_percent": 4 }),
+    );
+}
+
+#[test]
 fn command_run_output_and_event_shapes() {
     let run = sample_command_run();
     let response = ServerMessage::Response {

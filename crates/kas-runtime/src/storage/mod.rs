@@ -62,6 +62,13 @@ impl StorageScanner for FsStorageScanner {
     fn different_volume(&self, a: &Path, b: &Path) -> bool {
         volume::different_volume(a, b)
     }
+
+    async fn volume_space(&self, path: &Path) -> (u64, u64) {
+        let path = path.to_path_buf();
+        tokio::task::spawn_blocking(move || volume::volume_space(&path))
+            .await
+            .unwrap_or((0, 0))
+    }
 }
 
 async fn fill_worktree_facts(items: &mut [ScannedNode], default_branch: Option<&str>) {

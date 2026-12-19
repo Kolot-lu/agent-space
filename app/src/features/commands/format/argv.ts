@@ -47,6 +47,8 @@ export function formatQueueReason(reason: QueueReason): string {
       return `RAM ${reason.used_percent} %`;
     case "load":
       return `CPU ${reason.load_percent} %`;
+    case "disk":
+      return `Disk ${reason.free_percent} %`;
     default: {
       const _exhaustive: never = reason;
       return _exhaustive;

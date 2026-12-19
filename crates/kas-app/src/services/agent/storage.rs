@@ -1,11 +1,23 @@
 //! Zone resolution and temp redirection for agent processes.
 
 use super::AgentService;
-use crate::AppResult;
 use crate::ports::LaunchSpec;
+use crate::{AppError, AppResult};
 use kas_domain::{Agent, Project};
 
 impl AgentService {
+    pub(super) fn refuse_if_disk_paused(&self, project: &Project) -> AppResult<()> {
+        let Some(storage) = self.storage() else {
+            return Ok(());
+        };
+        if storage.disk_paused(project.id()) {
+            return Err(AppError::Validation(
+                "disk space low: new worktrees are paused".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) async fn zone_for(&self, project: &Project) -> AppResult<std::path::PathBuf> {
         if let Some(storage) = self.storage() {
             return storage.zone_root(project).await;

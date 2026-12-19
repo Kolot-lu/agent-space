@@ -22,6 +22,7 @@ test("formatQueueReason covers cap, RAM and CPU", () => {
   ).toBe("2 of 2 heavy running");
   expect(formatQueueReason({ type: "memory", used_percent: 82 })).toBe("RAM 82 %");
   expect(formatQueueReason({ type: "load", load_percent: 95 })).toBe("CPU 95 %");
+  expect(formatQueueReason({ type: "disk", free_percent: 4 })).toBe("Disk 4 %");
 });
 
 test("formatProgress for tests and builds", () => {

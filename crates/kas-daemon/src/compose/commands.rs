@@ -2,8 +2,7 @@
 
 use kas_app::ports::{CommandRunner, HostProbe, ProgressParsers, SettingsRepo, SystemMonitor};
 use kas_app::{
-    CommandDeps, CommandLimits, CommandService, Deps, EventBus, MailboxNotifier, MailboxService,
-    MessageDeliverer, ResourceGovernor,
+    CommandDeps, CommandLimits, CommandService, Deps, EventBus, MessageDeliverer, ResourceGovernor,
 };
 use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoMonitor};
 use std::sync::Arc;
@@ -11,14 +10,14 @@ use std::time::Duration;
 
 /// Builds the process-wide command queue, resource governor and 2 s admission ticker.
 ///
-/// Notify goes through [`MailboxNotifier`] so Paused agents hold kill/result notices.
+/// Notify goes through the shared [`MessageDeliverer`] so Paused agents hold kill/result notices.
 /// Stored resources and command limits are loaded before the governor is built.
 ///
 /// # Errors
 /// Returns when the system monitor or host probe cannot be initialised or settings load fails.
 pub(super) async fn build_command_service(
     deps: &Deps,
-    mailbox: &Arc<MailboxService>,
+    deliverer: Arc<dyn MessageDeliverer>,
     settings: Arc<dyn SettingsRepo>,
     storage: Arc<kas_app::StorageService>,
     governor: Arc<ResourceGovernor>,
@@ -27,8 +26,6 @@ pub(super) async fn build_command_service(
     let parsers: Arc<dyn ProgressParsers> = Arc::new(RunnerProgressParsers::new());
     let runner: Arc<dyn CommandRunner> = Arc::new(ProcessCommandRunner::new());
     let monitor: Arc<dyn SystemMonitor> = Arc::new(sys);
-    let deliverer: Arc<dyn MessageDeliverer> =
-        MailboxNotifier::new(Arc::clone(mailbox), Arc::clone(&deps.agents));
     let service = CommandService::new(
         CommandDeps {
             parsers,

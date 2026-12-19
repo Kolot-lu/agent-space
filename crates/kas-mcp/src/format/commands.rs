@@ -18,6 +18,9 @@ pub(crate) fn format_command_status_line(run: &CommandRun) -> String {
             QueueReason::Load { load_percent } => {
                 format!("queued #{position}: CPU {load_percent} %")
             }
+            QueueReason::Disk { free_percent } => {
+                format!("queued #{position}: disk {free_percent} %")
+            }
         },
         CommandStatus::Running { .. } => "running".into(),
         CommandStatus::Exited { code } => format!("exited {code}"),

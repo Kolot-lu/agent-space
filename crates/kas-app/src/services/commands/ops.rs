@@ -146,7 +146,13 @@ impl CommandService {
                         id: id.to_string(),
                     })?;
             let load = self.deps.monitor.sample();
-            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            requeue_waiting(
+                &mut state,
+                &load,
+                now,
+                self.deps.bus.as_ref(),
+                self.deps.storage.as_deref(),
+            );
             snapshot
         };
         self.deps
@@ -177,7 +183,13 @@ impl CommandService {
         state.queue.retain(|queued| *queued != id);
         state.queue.push_front(id);
         let load = self.deps.monitor.sample();
-        requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+        requeue_waiting(
+            &mut state,
+            &load,
+            now,
+            self.deps.bus.as_ref(),
+            self.deps.storage.as_deref(),
+        );
         Ok(())
     }
 
@@ -217,7 +229,13 @@ impl CommandService {
         self.refresh_limits();
         {
             let mut state = self.lock_state();
-            requeue_waiting(&mut state, &load, now, self.deps.bus.as_ref());
+            requeue_waiting(
+                &mut state,
+                &load,
+                now,
+                self.deps.bus.as_ref(),
+                self.deps.storage.as_deref(),
+            );
         }
         if let Some(service) = self.upgrade() {
             tokio::spawn(async move {

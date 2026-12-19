@@ -19,4 +19,8 @@ used_percent: number, } | { "type": "load",
 /**
  * CPU percent (0–100).
  */
-load_percent: number, };
+load_percent: number, } | { "type": "disk", 
+/**
+ * Free space percent on that volume (0–100).
+ */
+free_percent: number, };

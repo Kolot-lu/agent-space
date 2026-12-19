@@ -96,6 +96,7 @@ pub struct FakeStorageScanner {
     removed: Mutex<Vec<PathBuf>>,
     scans: AtomicUsize,
     fail_next: std::sync::atomic::AtomicBool,
+    volume: Mutex<(u64, u64)>,
 }
 
 impl FakeStorageScanner {
@@ -111,7 +112,13 @@ impl FakeStorageScanner {
             removed: Mutex::new(Vec::new()),
             scans: AtomicUsize::new(0),
             fail_next: std::sync::atomic::AtomicBool::new(false),
+            volume: Mutex::new((0, 0)),
         }
+    }
+
+    /// Sets free and total bytes returned by [`StorageScanner::volume_space`].
+    pub fn set_volume_space(&self, free: u64, total: u64) {
+        *lock(&self.volume) = (free, total);
     }
 
     /// Makes the next [`StorageScanner::scan`] fail.
@@ -172,6 +179,10 @@ impl StorageScanner for FakeStorageScanner {
 
     fn different_volume(&self, _a: &Path, _b: &Path) -> bool {
         false
+    }
+
+    async fn volume_space(&self, _path: &Path) -> (u64, u64) {
+        *lock(&self.volume)
     }
 }
 

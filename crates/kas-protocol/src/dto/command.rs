@@ -67,6 +67,11 @@ pub enum QueueReason {
         /// CPU percent (0–100).
         load_percent: u8,
     },
+    /// Free disk space on the project's volume is below the pause line.
+    Disk {
+        /// Free space percent on that volume (0–100).
+        free_percent: u8,
+    },
 }
 
 /// Parsed progress for a running command.

@@ -6,6 +6,7 @@ use crate::AppEvent;
 use crate::EventBus;
 use crate::ports::CommandLimits;
 use crate::ports::SystemLoad;
+use crate::services::StorageService;
 use kas_domain::{CommandId, CommandStatus, CommandStep, QueueReason};
 use time::OffsetDateTime;
 
@@ -15,15 +16,10 @@ pub(super) fn requeue_waiting(
     load: &SystemLoad,
     now: OffsetDateTime,
     bus: &dyn EventBus,
+    storage: Option<&StorageService>,
 ) {
     let running = state.running_heavy();
-    let reason = match admit(load, running, &state.limits) {
-        Ok(()) => QueueReason::HeavyCap {
-            running,
-            cap: state.limits.heavy_cap,
-        },
-        Err(reason) => reason,
-    };
+    let admit_reason = admit(load, running, &state.limits).err();
     let ids: Vec<CommandId> = state.queue.iter().copied().collect();
     for (index, id) in ids.into_iter().enumerate() {
         let position = u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX);
@@ -33,6 +29,13 @@ pub(super) fn requeue_waiting(
         if !matches!(run.status(), CommandStatus::Queued { .. }) {
             continue;
         }
+        let reason = queue_reason(
+            admit_reason,
+            storage,
+            run.project(),
+            running,
+            state.limits.heavy_cap,
+        );
         if let Ok(()) = run.apply(CommandStep::Requeue { position, reason }, now) {
             bus.publish(AppEvent::CommandSaved { run: run.clone() });
         }
@@ -40,13 +43,23 @@ pub(super) fn requeue_waiting(
 }
 
 /// Pops the next heavy id that `admit` allows and records it in `starting` (counts toward the cap).
-pub(super) fn next_admitted(state: &mut State, load: &SystemLoad) -> Option<CommandId> {
+pub(super) fn next_admitted(
+    state: &mut State,
+    load: &SystemLoad,
+    storage: Option<&StorageService>,
+) -> Option<CommandId> {
     if state.queue.is_empty() {
         return None;
     }
     let running = state.running_heavy();
     admit(load, running, &state.limits).ok()?;
-    let id = state.queue.pop_front()?;
+    let index = state.queue.iter().position(|id| {
+        state
+            .runs
+            .get(id)
+            .is_none_or(|run| !disk_blocks(storage, run.project()))
+    })?;
+    let id = state.queue.remove(index)?;
     state.starting.insert(id);
     Some(id)
 }
@@ -62,4 +75,28 @@ pub(super) fn publish_load(
         running_heavy,
         limits,
     });
+}
+
+fn queue_reason(
+    admit_reason: Option<QueueReason>,
+    storage: Option<&StorageService>,
+    project: kas_domain::ProjectId,
+    running: u32,
+    cap: u32,
+) -> QueueReason {
+    if let Some(reason) = admit_reason {
+        return reason;
+    }
+    if let Some(storage) = storage
+        && storage.disk_paused(project)
+    {
+        return QueueReason::Disk {
+            free_percent: storage.disk_free_percent(project),
+        };
+    }
+    QueueReason::HeavyCap { running, cap }
+}
+
+fn disk_blocks(storage: Option<&StorageService>, project: kas_domain::ProjectId) -> bool {
+    storage.is_some_and(|storage| storage.disk_paused(project))
 }

@@ -1,10 +1,12 @@
 //! [`StorageService`]: zone root, cached reports, cleanup and auto removal.
 
 use super::cleanup::{run_auto, run_cleanup};
+use super::disk::ProjectDisk;
 use super::scan::scan_project;
 use super::zone::ensure_zone;
 use crate::ports::{
-    AgentRepo, BackgroundGate, Clock, ProjectRepo, StorageMarks, StorageScanner, Workspace,
+    AgentRepo, BackgroundGate, Clock, MessageDeliverer, ProjectRepo, StorageMarks, StorageScanner,
+    Workspace,
 };
 use crate::services::resources::ResourceGovernor;
 use crate::{AppError, AppEvent, AppResult, EventBus};
@@ -35,6 +37,8 @@ pub struct StorageDeps {
     pub governor: Arc<ResourceGovernor>,
     /// App data directory; legacy worktrees live under `<data_dir>/worktrees`.
     pub data_dir: PathBuf,
+    /// Coordinator notes for disk warn/pause (same path as command notices).
+    pub deliverer: Arc<dyn MessageDeliverer>,
 }
 
 /// Owns the project storage zone, cached reports and cleanup.
@@ -42,6 +46,7 @@ pub struct StorageService {
     pub(super) deps: StorageDeps,
     reports: Mutex<HashMap<ProjectId, StorageReport>>,
     scanning: Mutex<HashSet<ProjectId>>,
+    pub(super) disk: Mutex<HashMap<ProjectId, ProjectDisk>>,
     self_weak: Weak<Self>,
 }
 
@@ -53,6 +58,7 @@ impl StorageService {
             deps,
             reports: Mutex::new(HashMap::new()),
             scanning: Mutex::new(HashSet::new()),
+            disk: Mutex::new(HashMap::new()),
             self_weak: weak.clone(),
         })
     }

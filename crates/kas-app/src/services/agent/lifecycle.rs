@@ -100,6 +100,7 @@ impl AgentService {
                         })
                     })
                     .ok_or_else(|| AppError::Validation("repository has no commits yet".into()))?;
+                self.refuse_if_disk_paused(project)?;
                 let zone = self.zone_for(project).await?;
                 let cwd = self
                     .deps

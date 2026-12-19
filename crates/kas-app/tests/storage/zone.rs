@@ -1,14 +1,9 @@
 //! Zone root, cached reports and temp redirection.
 
 use super::fx::fx;
-use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
-use kas_app::testing::{
-    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor,
-    sample_model,
-};
-use kas_app::{CommandDeps, CommandService, RunCommandRequest, build_agent_graph};
-use kas_domain::{AgentKind, AgentName, CommandClass, PermissionMode, RoleName, WaitMode};
-use std::sync::Arc;
+use kas_app::RunCommandRequest;
+use kas_app::testing::FakeProcessScript;
+use kas_domain::{AgentKind, CommandClass, PermissionMode, WaitMode};
 use std::time::Duration;
 
 #[tokio::test]
@@ -106,17 +101,7 @@ async fn failed_scan_can_be_retried() {
 #[tokio::test]
 async fn spawned_agent_env_points_tmp_into_the_zone() {
     let fx = fx().await;
-    let (agents, _mailbox) = build_agent_graph(fx.deps.clone());
-    agents.bind_storage(Arc::clone(&fx.storage));
-    agents
-        .spawn(
-            fx.project.id(),
-            AgentName::new("worker").unwrap(),
-            RoleName::new("qa").unwrap(),
-            AgentKind::Worker,
-            sample_model(),
-            PermissionMode::Auto,
-        )
+    fx.spawn_agent("worker", "qa", AgentKind::Worker, PermissionMode::Auto)
         .await
         .unwrap();
     let spec = &fx.connector.launches()[0];
@@ -133,33 +118,13 @@ async fn spawned_agent_env_points_tmp_into_the_zone() {
 #[tokio::test]
 async fn command_env_points_tmp_into_the_zone() {
     let fx = fx().await;
-    let runner = Arc::new(FakeCommandRunner::new());
-    runner.push_script(FakeProcessScript {
+    let (commands, runner) = fx.commands_with(FakeProcessScript {
         pid: Some(1),
         delay: None,
         rss_bytes: None,
         exit_code: 0,
         lines: vec!["ok".into()],
     });
-    let monitor = Arc::new(FakeSystemMonitor::new());
-    monitor.set_admitting_load();
-    let settings = Arc::new(FakeSettingsRepo::new());
-    let commands = CommandService::new(
-        CommandDeps {
-            storage: Some(Arc::clone(&fx.storage)),
-            settings: settings as Arc<dyn kas_app::SettingsRepo>,
-            projects: Arc::clone(&fx.deps.projects),
-            agents: Arc::clone(&fx.deps.agents),
-            deliverer: Arc::new(kas_app::NoopDeliverer) as Arc<dyn kas_app::MessageDeliverer>,
-            bus: Arc::clone(&fx.deps.bus),
-            ids: Arc::clone(&fx.deps.ids),
-            clock: Arc::clone(&fx.clock) as Arc<dyn kas_app::Clock>,
-            parsers: Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>,
-            monitor: monitor as Arc<dyn SystemMonitor>,
-            runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
-        },
-        Arc::clone(&fx.governor),
-    );
     commands
         .run(RunCommandRequest {
             env: Vec::new(),
