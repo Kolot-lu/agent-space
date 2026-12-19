@@ -51,6 +51,16 @@ path = "tests/services.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "memory_index"
+path = "tests/memory_index/main.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "memory_search"
+path = "tests/memory_search/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "project_identity"
 path = "tests/project_identity.rs"
 required-features = ["testing"]

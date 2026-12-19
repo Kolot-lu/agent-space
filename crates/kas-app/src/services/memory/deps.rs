@@ -31,19 +31,6 @@ impl MemoryDeps {
     /// Wires every in-memory fake for tests.
     #[must_use]
     pub fn fake() -> Self {
-        use crate::testing::memory::{
-            FakeCodeIndexer, FakeEmbedder, FakeRepoFiles, FakeSummarizer, InMemoryCodeMapRepo,
-            InMemoryMemoryRepo, InMemorySearchIndex, InMemorySummaryRepo,
-        };
-        Self {
-            records: Arc::new(InMemoryMemoryRepo::new()),
-            code_map: Arc::new(InMemoryCodeMapRepo::new()),
-            summaries: Arc::new(InMemorySummaryRepo::new()),
-            search: Arc::new(InMemorySearchIndex::new()),
-            embedder: Arc::new(FakeEmbedder::new()),
-            indexer: Arc::new(FakeCodeIndexer::new()),
-            files: Arc::new(FakeRepoFiles::new()),
-            summarizer: Arc::new(FakeSummarizer::new()),
-        }
+        crate::testing::memory::MemoryFakes::new().deps()
     }
 }
