@@ -1,1 +1,9 @@
 //! Memory service: search, records, read views and status.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod records;
+mod search;
+mod status;
+mod support;
+mod views;
