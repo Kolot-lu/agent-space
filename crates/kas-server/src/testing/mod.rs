@@ -19,8 +19,8 @@ use kas_app::testing::{
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, CoordinatorService, Deps,
-    DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, SettingsRepo, SettingsService,
-    ToolHealth,
+    DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ResourceGovernor, SettingsRepo,
+    SettingsService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -77,6 +77,8 @@ pub struct TestCommands {
     pub runner: Arc<FakeCommandRunner>,
     /// Controllable load sample.
     pub monitor: Arc<FakeSystemMonitor>,
+    /// Same governor instance wired into [`Self::service`].
+    pub governor: Arc<ResourceGovernor>,
 }
 
 /// Builds a [`CommandService`] on fakes for UI harnesses (same ports as kas-app command tests).
@@ -97,12 +99,13 @@ pub fn test_command_service(deps: &Deps, mailbox: &Arc<MailboxService>) -> TestC
             Arc::clone(&monitor),
             settings,
         ),
-        governor,
+        Arc::clone(&governor),
     );
     TestCommands {
         service,
         runner,
         monitor,
+        governor,
     }
 }
 

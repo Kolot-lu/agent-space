@@ -204,7 +204,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .expect("load settings"),
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
-    let (commands, command_runner) = mcp_command_service(&deps, &agents, &bus);
+    let (commands, command_runner, governor) = mcp_command_service(&deps, &agents, &bus);
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
@@ -218,6 +218,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&agents),
         mailbox,
         Arc::clone(&commands),
+        governor,
         Arc::clone(&settings),
         catalog,
         review,
@@ -248,7 +249,11 @@ fn mcp_command_service(
     deps: &kas_app::Deps,
     agents: &Arc<AgentService>,
     bus: &Arc<RecordingEventBus>,
-) -> (Arc<CommandService>, Arc<FakeCommandRunner>) {
+) -> (
+    Arc<CommandService>,
+    Arc<FakeCommandRunner>,
+    Arc<kas_app::ResourceGovernor>,
+) {
     let runner = Arc::new(FakeCommandRunner::new());
     let monitor = Arc::new(FakeSystemMonitor::new());
     monitor.set_load(SystemLoad {
@@ -276,7 +281,7 @@ fn mcp_command_service(
             parsers,
             settings,
         },
-        governor,
+        Arc::clone(&governor),
     );
-    (service, runner)
+    (service, runner, governor)
 }

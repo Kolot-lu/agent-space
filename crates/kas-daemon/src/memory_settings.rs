@@ -12,6 +12,19 @@ fn settings_path(data_dir: &Path) -> PathBuf {
     memory_dir(data_dir).join(SETTINGS_FILE)
 }
 
+/// Local model cache and default model for this data directory.
+///
+/// `threads` is 0 so [`kas_embed::LocalEmbedder`] starts with its default until the embed job
+/// applies the governor budget.
+#[must_use]
+pub(crate) fn local_embedder_config(data_dir: &Path) -> kas_embed::LocalEmbedderConfig {
+    kas_embed::LocalEmbedderConfig {
+        cache_dir: data_dir.join("models"),
+        model: kas_embed::LocalModel::default(),
+        threads: 0,
+    }
+}
+
 /// Loads `{ "semantic_search": bool }`. Missing or corrupt files mean off.
 #[must_use]
 pub(crate) fn load_semantic_search(data_dir: &Path) -> bool {

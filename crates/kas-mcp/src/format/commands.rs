@@ -1,7 +1,7 @@
 //! Command run and system-load formatting.
 
 use crate::format::summary::truncate;
-use kas_app::ports::{CommandLimits, SystemLoad};
+use kas_app::ports::{BackgroundGate, CommandLimits, PauseReason, ResourceView, SystemLoad};
 use kas_domain::{CommandProgress, CommandRun, CommandStatus, QueueReason};
 
 /// Short status line for `run_command` / `command_status`.
@@ -49,16 +49,44 @@ pub(crate) fn format_system_load(
     running_heavy: u32,
     limits: &CommandLimits,
     queued: u32,
+    view: &ResourceView,
 ) -> String {
     format!(
-        "ram={}% available={} cpu={}% heavy={}/{} queued={}",
+        "ram={}% available={} cpu={}% heavy={}/{} queued={}\n{}",
         load.ram_used_percent,
         load.ram_available_bytes,
         load.cpu_percent,
         running_heavy,
         limits.heavy_cap,
-        queued
+        queued,
+        format_resources_load_line(view)
     )
+}
+
+/// Profile and background gate line appended to `get_system_load`.
+#[must_use]
+pub(crate) fn format_resources_load_line(view: &ResourceView) -> String {
+    let background = match &view.background {
+        BackgroundGate::Run { threads } => format!("running ({threads} threads)"),
+        BackgroundGate::Paused { reason } => {
+            format!("paused ({})", pause_reason_text(reason))
+        }
+    };
+    format!(
+        "profile: {} ({}) · heavy cap {} · background: {background}",
+        view.budget.profile.as_str(),
+        view.budget.source.as_str(),
+        view.budget.heavy_cap,
+    )
+}
+
+fn pause_reason_text(reason: &PauseReason) -> &'static str {
+    match reason {
+        PauseReason::OnBattery => "on battery",
+        PauseReason::CpuBusy { .. } => "CPU busy",
+        PauseReason::MemoryLow { .. } => "memory low",
+        PauseReason::HeavyRunning { .. } => "heavy running",
+    }
 }
 
 /// Progress fragment for `command_status`.

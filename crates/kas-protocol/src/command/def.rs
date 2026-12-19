@@ -548,4 +548,17 @@ pub enum Command {
         /// Whether semantic search should be on.
         enabled: bool,
     },
+    /// Reads the device resource view. UI-only.
+    /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
+    GetResources,
+    /// Sets or clears the device profile override. UI-only. `null` detects from hardware.
+    /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
+    SetDeviceProfile {
+        /// Profile override, or `null` to detect.
+        #[serde(default)]
+        profile: Option<crate::DeviceProfile>,
+    },
+    /// Switches command limits back to automatic. UI-only.
+    /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
+    UseAutomaticLimits,
 }

@@ -117,6 +117,11 @@ pub enum AppEvent {
         /// Chunks in the project's search index.
         total: u64,
     },
+    /// Device profile, budget, limits mode or background gate changed.
+    ResourcesChanged {
+        /// Snapshot after the change.
+        view: crate::ports::ResourceView,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

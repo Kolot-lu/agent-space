@@ -10,6 +10,7 @@ import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { ResourceView } from "./ResourceView";
 import type { SystemLoad } from "./SystemLoad";
 import type { Task } from "./Task";
 import type { TaskId } from "./TaskId";
@@ -113,4 +114,8 @@ embedded: number,
 /**
  * Chunks in the project's search index.
  */
-total: number, };
+total: number, } | { "type": "resources_changed", 
+/**
+ * Snapshot after the change.
+ */
+view: ResourceView, };

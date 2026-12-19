@@ -3,8 +3,8 @@
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
-    MailboxService, ModelCatalogService, ProjectService, ReviewService, SettingsService,
-    TaskService,
+    MailboxService, ModelCatalogService, ProjectService, ResourceGovernor, ReviewService,
+    SettingsService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -19,6 +19,7 @@ pub struct McpApp {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
+    governor: Arc<ResourceGovernor>,
     settings: Arc<SettingsService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
@@ -39,6 +40,7 @@ impl Clone for McpApp {
             agents: Arc::clone(&self.agents),
             mailbox: Arc::clone(&self.mailbox),
             commands: Arc::clone(&self.commands),
+            governor: Arc::clone(&self.governor),
             settings: Arc::clone(&self.settings),
             model_catalog: Arc::clone(&self.model_catalog),
             memory: Arc::clone(&self.memory),
@@ -65,6 +67,7 @@ impl McpApp {
         agents: Arc<AgentService>,
         mailbox: Arc<MailboxService>,
         commands: Arc<CommandService>,
+        governor: Arc<ResourceGovernor>,
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
@@ -85,6 +88,7 @@ impl McpApp {
             agents,
             mailbox,
             commands,
+            governor,
             settings,
             model_catalog,
             memory,
@@ -109,6 +113,12 @@ impl McpApp {
     #[must_use]
     pub fn commands(&self) -> &CommandService {
         &self.commands
+    }
+
+    /// Device profile, budget and background gate.
+    #[must_use]
+    pub fn governor(&self) -> &ResourceGovernor {
+        &self.governor
     }
 
     /// In-memory model defaults and last-used choices.

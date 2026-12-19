@@ -28,6 +28,7 @@ use std::sync::Arc;
 use time::UtcOffset;
 use tokio::net::TcpListener;
 
+pub(crate) use commands::load_resource_governor;
 pub use data::SchemaTooNewError;
 pub(crate) use wiring::doctor_connector;
 
@@ -213,11 +214,16 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
     let memory_stack = memory::build_memory(&deps, &store, &config.data_dir)?;
-    spawn_memory_jobs(Arc::clone(&memory_stack.memory), deps.clone());
+    spawn_memory_jobs(
+        Arc::clone(&memory_stack.memory),
+        deps.clone(),
+        Arc::clone(&governor),
+    );
     spawn_embed_jobs(
         Arc::clone(&memory_stack.memory),
         deps.clone(),
         Arc::clone(&memory_stack.embedder),
+        Arc::clone(&governor),
     );
     let limits = limits::wire_limit_service(
         &deps,

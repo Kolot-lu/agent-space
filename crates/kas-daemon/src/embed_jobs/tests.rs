@@ -1,31 +1,31 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use super::spawn_embed_jobs_with;
-use kas_app::ports::{Embedder, EmbedderStatus};
-use kas_app::services::MemoryService;
-use kas_app::testing::{MemoryFakes, RecordingEventBus, rejecting_memory_deps};
-use kas_app::{AppEvent, EventBus};
-use kas_domain::{MemoryKind, NewRecord, ProjectId, Sender};
+use super::EmbedTiming;
+use super::test_support::{
+    assert_still_unembedded, fixture, fixture_with_records, fixture_with_switch, flaky_fixture,
+    pause_on_battery, personal_governor, recording_switch, short_timing, spawn_short, spawn_timed,
+    started, wait_until_at_least, wait_until_calls, wait_until_embedded,
+};
+use kas_app::ports::EmbedderStatus;
+use kas_app::{AppEvent, BackgroundGate};
 use kas_embed::SwitchableEmbedder;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 #[tokio::test]
 async fn off_embeds_nothing() {
-    let (memory, project, _bus, switch, deps) = fixture(false).await;
-    spawn_embed_jobs_with(Arc::clone(&memory), deps, switch, Duration::from_millis(20));
-    tokio::time::sleep(Duration::from_millis(80)).await;
-    let status = memory.status(project).await.expect("status");
-    assert_eq!(status.vectors, (0, 1));
+    let fx = started(false).await;
+    assert_still_unembedded(&fx).await;
+    let status = fx.memory.status(fx.project).await.expect("status");
     assert_eq!(status.embedder, EmbedderStatus::Disabled);
 }
 
 #[tokio::test]
 async fn on_embeds_until_coverage_and_publishes_progress() {
-    let (memory, project, bus, switch, deps) = fixture(true).await;
-    spawn_embed_jobs_with(Arc::clone(&memory), deps, switch, Duration::from_millis(20));
-    wait_until_embedded(&memory, project, 1).await;
-    let published = bus.published();
+    let fx = started(true).await;
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+    let published = fx.bus.published();
     assert!(
         published.iter().any(|event| matches!(
             event,
@@ -33,63 +33,147 @@ async fn on_embeds_until_coverage_and_publishes_progress() {
                 project: id,
                 embedded: 1,
                 total: 1,
-            } if *id == project
+            } if *id == fx.project
         )),
         "expected MemoryIndexProgress, got {published:?}"
     );
 }
 
-async fn fixture(
-    enabled: bool,
-) -> (
-    Arc<MemoryService>,
-    ProjectId,
-    Arc<RecordingEventBus>,
-    Arc<SwitchableEmbedder>,
-    kas_app::Deps,
-) {
-    let bus = Arc::new(RecordingEventBus::new());
-    let deps = rejecting_memory_deps(Arc::clone(&bus) as Arc<dyn EventBus>);
-    let fakes = MemoryFakes::new();
-    let switch = Arc::new(SwitchableEmbedder::new(
-        Arc::clone(&fakes.embedder) as Arc<dyn Embedder>,
-        enabled,
-    ));
-    let mut memory_deps = fakes.deps();
-    memory_deps.embedder = Arc::clone(&switch) as Arc<dyn Embedder>;
-    let memory = Arc::new(MemoryService::new(deps.clone(), memory_deps));
-    let (project, _) = crate::memory_jobs::save_named_project(&deps, "EmbedJob", "embed-job-repo")
-        .await
-        .expect("save");
-    memory
+#[tokio::test]
+async fn paused_gate_embeds_nothing() {
+    let fx = fixture(true).await;
+    let (probe, governor) = personal_governor();
+    pause_on_battery(&probe, &governor);
+    spawn_short(&fx, governor);
+    assert_still_unembedded(&fx).await;
+}
+
+#[tokio::test]
+async fn gate_pause_mid_run_stops_after_current_batch() {
+    let fx = fixture_with_records(true, 20).await;
+    let (probe, governor) = personal_governor();
+    spawn_timed(
+        &fx,
+        Arc::clone(&governor),
+        EmbedTiming {
+            batch_yield: Duration::from_millis(250),
+            ..short_timing()
+        },
+    );
+    wait_until_at_least(&fx.memory, fx.project, 16).await;
+    pause_on_battery(&probe, &governor);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let status = fx.memory.status(fx.project).await.expect("status");
+    assert_eq!(status.vectors.1, 20);
+    assert!(
+        status.vectors.0 < 20,
+        "paused gate should stop remaining batches, got {:?}",
+        status.vectors
+    );
+}
+
+#[tokio::test]
+async fn failing_embedder_retries_with_growing_delays_then_resets() {
+    let (flaky, fx) = flaky_fixture(2).await;
+    spawn_timed(
+        &fx,
+        personal_governor().1,
+        EmbedTiming {
+            interval: Duration::from_millis(15),
+            batch_yield: Duration::from_millis(1),
+            ..short_timing()
+        },
+    );
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+    let stamps = flaky.stamps();
+    assert!(stamps.len() >= 3, "expected retries, got {stamps:?}");
+    let first_gap = stamps[1].duration_since(stamps[0]);
+    let second_gap = stamps[2].duration_since(stamps[1]);
+    assert!(
+        first_gap >= Duration::from_millis(30),
+        "first retry gap {first_gap:?}"
+    );
+    assert!(
+        second_gap >= Duration::from_millis(60),
+        "second retry gap {second_gap:?}"
+    );
+}
+
+#[tokio::test]
+async fn switch_off_and_on_resets_backoff() {
+    let (flaky, fx) = flaky_fixture(8).await;
+    spawn_timed(
+        &fx,
+        personal_governor().1,
+        EmbedTiming {
+            batch_yield: Duration::from_millis(1),
+            backoff_base: Duration::from_millis(300),
+            backoff_cap: Duration::from_millis(400),
+            ..short_timing()
+        },
+    );
+    wait_until_calls(&flaky, 1).await;
+    fx.switch.set_enabled(false);
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    flaky.allow_success();
+    fx.switch.set_enabled(true);
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+}
+
+#[tokio::test]
+async fn loader_receives_thread_count_from_the_gate() {
+    let (seen, _loads, switch) = recording_switch(None);
+    let fx = fixture_with_switch(switch, 1).await;
+    let governor = personal_governor().1;
+    let expected = match governor.background() {
+        BackgroundGate::Run { threads } => usize::from(threads),
+        BackgroundGate::Paused { reason } => {
+            panic!("expected a running gate, got {reason:?}")
+        }
+    };
+    spawn_short(&fx, governor);
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+    assert_eq!(seen.load(Ordering::SeqCst), expected);
+}
+
+#[tokio::test]
+async fn idle_cycle_with_nothing_to_embed_drops_the_model() {
+    let (_seen, loads, switch) = recording_switch(Some(Duration::from_millis(40)));
+    let fx = fixture_with_switch(Arc::clone(&switch), 1).await;
+    spawn_short(&fx, personal_governor().1);
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+    assert_eq!(loads.load(Ordering::SeqCst), 1);
+    assert!(switch.is_loaded());
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    wait_until_unloaded(&switch).await;
+    fx.memory
         .remember(
-            project,
-            Sender::User,
-            NewRecord {
-                kind: MemoryKind::Fact,
-                title: "Needle".into(),
-                body: "embed this chunk".into(),
+            fx.project,
+            kas_domain::Sender::User,
+            kas_domain::NewRecord {
+                kind: kas_domain::MemoryKind::Fact,
+                title: "Second".into(),
+                body: "embed after idle".into(),
                 tags: Vec::new(),
                 links: Vec::new(),
             },
         )
         .await
         .expect("remember");
-    (memory, project, bus, switch, deps)
+    wait_until_embedded(&fx.memory, fx.project, 2).await;
+    assert_eq!(loads.load(Ordering::SeqCst), 2);
 }
 
-async fn wait_until_embedded(memory: &MemoryService, project: ProjectId, embedded: u64) {
-    let started = Instant::now();
+async fn wait_until_unloaded(switch: &SwitchableEmbedder) {
+    let started = std::time::Instant::now();
     loop {
-        let status = memory.status(project).await.expect("status");
-        if status.vectors.0 == embedded && status.vectors.1 == embedded {
+        if !switch.is_loaded() {
             return;
         }
         assert!(
             started.elapsed() < Duration::from_secs(2),
-            "timed out waiting for embedded {embedded}, got {:?}",
-            status.vectors
+            "model stayed loaded after the idle period"
         );
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }

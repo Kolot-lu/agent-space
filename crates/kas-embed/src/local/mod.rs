@@ -8,11 +8,14 @@ use crate::vector::{empty_output, normalise_batch};
 use kas_app::AppResult;
 use kas_app::ports::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::sync::OnceCell;
+use std::time::{Duration, Instant};
+use tokio::sync::Mutex as AsyncMutex;
 
 const LOCAL_BATCH: usize = 16;
 const DEFAULT_THREADS: usize = 4;
+const IDLE_UNLOAD: Duration = Duration::from_mins(10);
 
 /// Local embedding model available without an API key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -52,14 +55,19 @@ pub struct LocalEmbedderConfig {
     pub threads: usize,
 }
 
-type ModelLoader = Arc<dyn Fn() -> Result<Arc<dyn TextModel>, EmbedError> + Send + Sync>;
+type ModelLoader = Arc<dyn Fn(usize) -> Result<Arc<dyn TextModel>, EmbedError> + Send + Sync>;
 
 /// Offline embedder backed by a local ONNX model.
 pub struct LocalEmbedder {
     config: LocalEmbedderConfig,
     loader: ModelLoader,
-    loaded: OnceCell<Arc<dyn TextModel>>,
+    threads: AtomicUsize,
+    idle: Duration,
+    loaded: Mutex<Option<Arc<dyn TextModel>>>,
+    last_used: Mutex<Option<Instant>>,
+    load_gate: AsyncMutex<()>,
     status: Mutex<EmbedderStatus>,
+    loaded_once: AtomicBool,
 }
 
 impl LocalEmbedder {
@@ -68,8 +76,7 @@ impl LocalEmbedder {
     pub fn new(config: LocalEmbedderConfig) -> Self {
         let cache_dir = config.cache_dir.clone();
         let model = config.model;
-        let threads = normalised_threads(config.threads);
-        let loader = Arc::new(move || load_fastembed(&cache_dir, model, threads));
+        let loader = Arc::new(move |threads| load_fastembed(&cache_dir, model, threads));
         Self::with_loader(config, loader)
     }
 
@@ -77,12 +84,49 @@ impl LocalEmbedder {
     #[must_use]
     pub(crate) fn with_loader(mut config: LocalEmbedderConfig, loader: ModelLoader) -> Self {
         config.threads = normalised_threads(config.threads);
+        let threads = config.threads;
         Self {
             config,
             loader,
-            loaded: OnceCell::new(),
+            threads: AtomicUsize::new(threads),
+            idle: IDLE_UNLOAD,
+            loaded: Mutex::new(None),
+            last_used: Mutex::new(None),
+            load_gate: AsyncMutex::new(()),
             status: Mutex::new(EmbedderStatus::NotDownloaded),
+            loaded_once: AtomicBool::new(false),
         }
+    }
+
+    /// Sets the ONNX thread count used the next time the model is loaded.
+    ///
+    /// A loaded model keeps the count it was started with. `0` restores the default of 4.
+    pub fn set_threads(&self, threads: usize) {
+        self.threads
+            .store(normalised_threads(threads), Ordering::SeqCst);
+    }
+
+    /// Drops the loaded model when it has been idle longer than the unload period.
+    ///
+    /// Status stays [`EmbedderStatus::Ready`] while the files remain on disk. The next
+    /// [`Embedder::embed`] loads the model again.
+    pub fn release_if_idle(&self) {
+        self.maybe_unload();
+    }
+
+    /// Shortens the idle unload period. Tests only.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_idle(mut self, idle: Duration) -> Self {
+        self.idle = idle;
+        self
+    }
+
+    /// Whether the ONNX session is currently held in memory.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn is_loaded(&self) -> bool {
+        lock(&self.loaded).is_some()
     }
 
     fn set_status(&self, status: EmbedderStatus) {
@@ -93,27 +137,61 @@ impl LocalEmbedder {
         lock(&self.status).clone()
     }
 
-    async fn ensure_loaded(&self) -> Result<Arc<dyn TextModel>, EmbedError> {
-        if let Some(model) = self.loaded.get() {
-            return Ok(Arc::clone(model));
+    fn current_threads(&self) -> usize {
+        normalised_threads(self.threads.load(Ordering::SeqCst))
+    }
+
+    fn cached_model(&self) -> Option<Arc<dyn TextModel>> {
+        lock(&self.loaded).clone()
+    }
+
+    fn maybe_unload(&self) {
+        let Some(at) = *lock(&self.last_used) else {
+            return;
+        };
+        if at.elapsed() < self.idle {
+            return;
         }
-        self.set_status(EmbedderStatus::Downloading {
-            done: 0,
-            total: None,
-        });
+        *lock(&self.loaded) = None;
+        *lock(&self.last_used) = None;
+    }
+
+    fn mark_used(&self) {
+        *lock(&self.last_used) = Some(Instant::now());
+    }
+
+    async fn ensure_loaded(&self) -> Result<Arc<dyn TextModel>, EmbedError> {
+        self.maybe_unload();
+        if let Some(model) = self.cached_model() {
+            return Ok(model);
+        }
+        let _gate = self.load_gate.lock().await;
+        self.maybe_unload();
+        if let Some(model) = self.cached_model() {
+            return Ok(model);
+        }
+        self.load_now().await
+    }
+
+    async fn load_now(&self) -> Result<Arc<dyn TextModel>, EmbedError> {
+        if !self.loaded_once.load(Ordering::SeqCst) {
+            self.set_status(EmbedderStatus::Downloading {
+                done: 0,
+                total: None,
+            });
+        }
         let loader = Arc::clone(&self.loader);
-        let result = self
-            .loaded
-            .get_or_try_init(|| async move {
-                tokio::task::spawn_blocking(move || loader())
-                    .await
-                    .map_err(|_| local_error("local embedding model load was cancelled"))?
-            })
-            .await;
-        match result {
+        let threads = self.current_threads();
+        let outcome = tokio::task::spawn_blocking(move || loader(threads))
+            .await
+            .map_err(|_| local_error("local embedding model load was cancelled"))?;
+        match outcome {
             Ok(model) => {
+                *lock(&self.loaded) = Some(Arc::clone(&model));
+                self.mark_used();
+                self.loaded_once.store(true, Ordering::SeqCst);
                 self.set_status(EmbedderStatus::Ready);
-                Ok(Arc::clone(model))
+                Ok(model)
             }
             Err(error) => {
                 self.set_status(EmbedderStatus::Failed {
@@ -130,6 +208,7 @@ impl LocalEmbedder {
         mode: EmbedMode,
     ) -> Result<Vec<Vec<f32>>, EmbedError> {
         let model = self.ensure_loaded().await?;
+        self.mark_used();
         let prepared: Vec<String> = texts
             .iter()
             .map(|text| apply_prefix(self.config.model, mode, text))
@@ -147,6 +226,7 @@ impl LocalEmbedder {
                 }
             }
         }
+        self.mark_used();
         match normalise_batch(output, texts.len(), dim) {
             Ok(vectors) => {
                 self.set_status(EmbedderStatus::Ready);
@@ -171,6 +251,7 @@ impl Embedder for LocalEmbedder {
     }
 
     async fn status(&self) -> EmbedderStatus {
+        self.maybe_unload();
         match self.current_status() {
             status @ (EmbedderStatus::Ready
             | EmbedderStatus::Downloading { .. }
@@ -199,3 +280,5 @@ fn normalised_threads(threads: usize) -> usize {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_idle;

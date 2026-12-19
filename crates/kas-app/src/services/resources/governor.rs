@@ -1,16 +1,17 @@
 //! Device profile, load budget and Auto/Manual command limits.
 
 use super::{background_gate, derive_budget, derived_limits, detect_profile};
-use crate::AppResult;
 use crate::ports::{
     BackgroundGate, CommandLimits, DeviceProfile, HostFacts, HostProbe, LimitsMode, ProfileSource,
     ResourceBudget, ResourceView, SettingsRepo, StoredResources, SystemLoad,
 };
+use crate::{AppEvent, AppResult, EventBus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use time::OffsetDateTime;
 
 /// Owns the device profile, limits mode and the last background-gate decision.
 pub struct ResourceGovernor {
+    bus: Arc<dyn EventBus>,
     settings: Arc<dyn SettingsRepo>,
     probe: Arc<dyn HostProbe>,
     state: Mutex<Inner>,
@@ -30,6 +31,7 @@ impl ResourceGovernor {
     /// Builds a governor from already-loaded stored resources and the manual limits seed.
     #[must_use]
     pub fn new(
+        bus: Arc<dyn EventBus>,
         settings: Arc<dyn SettingsRepo>,
         probe: Arc<dyn HostProbe>,
         stored: StoredResources,
@@ -38,6 +40,7 @@ impl ResourceGovernor {
         let facts = probe.facts();
         let inner = Inner::from_stored(facts, stored, manual_limits);
         Self {
+            bus,
             settings,
             probe,
             state: Mutex::new(inner),
@@ -75,13 +78,12 @@ impl ResourceGovernor {
     pub async fn set_manual_limits(&self, limits: CommandLimits) -> AppResult<()> {
         limits.validate()?;
         self.settings.save_command_limits(&limits).await?;
-        let stored = {
-            let mut inner = self.lock();
+        self.persist_resources(|inner| {
             inner.manual_limits = limits;
             inner.limits_mode = LimitsMode::Manual;
-            inner.stored()
-        };
-        self.settings.save_resources(&stored).await
+        })
+        .await?;
+        Ok(())
     }
 
     /// Switches to Auto limits, persists and returns the new view.
@@ -89,13 +91,10 @@ impl ResourceGovernor {
     /// # Errors
     /// Storage failures from the settings port.
     pub async fn use_automatic_limits(&self) -> AppResult<ResourceView> {
-        let stored = {
-            let mut inner = self.lock();
+        self.persist_resources(|inner| {
             inner.limits_mode = LimitsMode::Auto;
-            inner.stored()
-        };
-        self.settings.save_resources(&stored).await?;
-        Ok(self.view())
+        })
+        .await
     }
 
     /// Sets a profile override (`None` = detect), persists and returns the new view.
@@ -103,14 +102,23 @@ impl ResourceGovernor {
     /// # Errors
     /// Storage failures from the settings port.
     pub async fn set_profile(&self, profile: Option<DeviceProfile>) -> AppResult<ResourceView> {
-        let stored = {
-            let mut inner = self.lock();
+        self.persist_resources(|inner| {
             inner.profile_override = profile;
             inner.recompute_budget();
+        })
+        .await
+    }
+
+    async fn persist_resources(&self, mutate: impl FnOnce(&mut Inner)) -> AppResult<ResourceView> {
+        let stored = {
+            let mut inner = self.lock();
+            mutate(&mut inner);
             inner.stored()
         };
         self.settings.save_resources(&stored).await?;
-        Ok(self.view())
+        let view = self.view();
+        self.publish_view();
+        Ok(view)
     }
 
     /// Re-probes facts, recomputes the budget and updates the gate with hysteresis.
@@ -118,13 +126,24 @@ impl ResourceGovernor {
     /// Returns `true` when the budget or background gate differs from the last snapshot.
     pub fn on_sample(&self, load: &SystemLoad, running_heavy: u32) -> bool {
         let facts = self.probe.facts();
-        let mut inner = self.lock();
-        inner.facts = facts;
-        inner.recompute_budget();
-        let was_paused = matches!(inner.background, BackgroundGate::Paused { .. });
-        inner.background =
-            background_gate(&inner.budget, &inner.facts, load, running_heavy, was_paused);
-        inner.take_changed()
+        let changed = {
+            let mut inner = self.lock();
+            inner.facts = facts;
+            inner.recompute_budget();
+            let was_paused = matches!(inner.background, BackgroundGate::Paused { .. });
+            inner.background =
+                background_gate(&inner.budget, &inner.facts, load, running_heavy, was_paused);
+            inner.take_changed()
+        };
+        if changed {
+            self.publish_view();
+        }
+        changed
+    }
+
+    fn publish_view(&self) {
+        self.bus
+            .publish(AppEvent::ResourcesChanged { view: self.view() });
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {

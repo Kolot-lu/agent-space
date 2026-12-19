@@ -80,6 +80,7 @@ impl AppServices {
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 memory: Arc::clone(&self.memory),
+                governor: Arc::clone(&self.governor),
                 set_semantic_search,
                 doctor,
                 identity: DaemonIdentity {

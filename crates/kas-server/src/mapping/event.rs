@@ -89,6 +89,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
             embedded,
             total,
         },
+        AppEvent::ResourcesChanged { view } => Event::ResourcesChanged {
+            view: super::resource_view(&view),
+        },
     }
 }
 

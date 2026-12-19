@@ -246,4 +246,9 @@ pub enum CommandOutput {
         /// New switch and embedder state.
         status: dto::SemanticSearchStatus,
     },
+    /// Device resource snapshot.
+    Resources {
+        /// Facts, budget, limits and background gate.
+        view: dto::ResourceView,
+    },
 }

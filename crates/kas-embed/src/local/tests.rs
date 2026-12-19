@@ -59,25 +59,27 @@ impl TextModel for FakeModel {
     }
 }
 
-struct LoadProbe {
-    loads: AtomicUsize,
+pub(super) struct LoadProbe {
+    pub(super) loads: AtomicUsize,
     fail_times: AtomicUsize,
-    delay_ms: u64,
+    pub(super) delay_ms: u64,
+    pub(super) last_threads: AtomicUsize,
     model: Arc<FakeModel>,
 }
 
 impl LoadProbe {
-    fn new(fail_times: usize) -> Self {
+    pub(super) fn new(fail_times: usize) -> Self {
         Self {
             loads: AtomicUsize::new(0),
             fail_times: AtomicUsize::new(fail_times),
             delay_ms: 0,
+            last_threads: AtomicUsize::new(0),
             model: Arc::new(FakeModel::new(768)),
         }
     }
 }
 
-fn embedder_with(probe: &Arc<LoadProbe>, model: LocalModel) -> LocalEmbedder {
+pub(super) fn embedder_with(probe: &Arc<LoadProbe>, model: LocalModel) -> LocalEmbedder {
     let cache_dir = std::env::temp_dir().join("kas-embed-test-cache");
     let loader_probe = Arc::clone(probe);
     LocalEmbedder::with_loader(
@@ -86,8 +88,9 @@ fn embedder_with(probe: &Arc<LoadProbe>, model: LocalModel) -> LocalEmbedder {
             model,
             threads: 4,
         },
-        Arc::new(move || {
+        Arc::new(move |threads| {
             loader_probe.loads.fetch_add(1, Ordering::SeqCst);
+            loader_probe.last_threads.store(threads, Ordering::SeqCst);
             if loader_probe.delay_ms > 0 {
                 std::thread::sleep(Duration::from_millis(loader_probe.delay_ms));
             }

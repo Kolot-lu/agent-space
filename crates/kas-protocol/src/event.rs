@@ -2,7 +2,7 @@
 
 use crate::dto::{
     Agent, AgentEvent, CommandLimits, CommandRun, InstallProgress, Message, PermissionRequest,
-    Project, ProviderSetupStatus, SystemLoad, Task,
+    Project, ProviderSetupStatus, ResourceView, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -122,5 +122,10 @@ pub enum Event {
         embedded: u64,
         /// Chunks in the project's search index.
         total: u64,
+    },
+    /// Device profile, budget, limits mode or background gate changed.
+    ResourcesChanged {
+        /// Snapshot after the change.
+        view: ResourceView,
     },
 }

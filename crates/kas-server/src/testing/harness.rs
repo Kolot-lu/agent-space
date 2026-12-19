@@ -35,6 +35,8 @@ pub struct UiHarness {
     pub mailbox: Arc<MailboxService>,
     /// Command queue service shared with the server.
     pub commands: Arc<CommandService>,
+    /// Resource governor shared with the server.
+    pub governor: Arc<kas_app::ResourceGovernor>,
     /// Scripted command runner behind [`Self::commands`].
     pub command_runner: Arc<FakeCommandRunner>,
     /// Model discovery double (for refresh_models tests).
@@ -77,6 +79,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         service: commands,
         runner: command_runner,
         monitor: _,
+        governor,
     } = test_command_service(&deps, &mailbox);
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
@@ -141,6 +144,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             setup,
             model_catalog,
             memory,
+            governor: Arc::clone(&governor),
             set_semantic_search,
             doctor: fake_doctor_runner(),
             identity: DaemonIdentity::for_tests(),
@@ -169,6 +173,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         limits,
         mailbox,
         commands,
+        governor,
         command_runner,
         discovery,
         setup_probe,

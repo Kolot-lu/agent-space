@@ -12,6 +12,7 @@ mod message;
 mod permission;
 mod project;
 mod provider_setup;
+mod resources;
 mod settings;
 mod task;
 mod timeline;
@@ -43,6 +44,10 @@ pub use project::{
 pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
     ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
+};
+pub use resources::{
+    BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
+    ResourceBudget, ResourceView,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

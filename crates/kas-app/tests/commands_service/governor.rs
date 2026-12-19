@@ -4,7 +4,9 @@ use super::support::{fixture, fixture_with_limits};
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::ports::{LimitsMode, SystemLoad};
 use kas_app::testing::{FakeCommandRunner, FakeProgressParsers, FakeSystemMonitor};
-use kas_app::testing::{FakeHostProbe, FakeSettingsRepo, RecordingEventBus, auto_governor};
+use kas_app::testing::{
+    FakeHostProbe, FakeSettingsRepo, RecordingEventBus, auto_governor, auto_governor_on,
+};
 use kas_app::{
     BackgroundGate, CommandDeps, CommandLimits, CommandService, DeviceProfile, PauseReason,
     ProfileSource, SettingsRepo,
@@ -145,23 +147,10 @@ async fn auto_fixture() -> AutoFx {
 #[test]
 fn on_sample_reports_gate_change_once() {
     let probe = Arc::new(FakeHostProbe::new());
-    let settings = Arc::new(FakeSettingsRepo::new());
-    let governor = auto_governor(
-        Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
-        Arc::clone(&probe) as Arc<dyn kas_app::HostProbe>,
-    );
-    let load = SystemLoad {
-        ram_used_percent: 20,
-        ram_total_bytes: 16 << 30,
-        ram_available_bytes: 12 << 30,
-        swap_used_percent: 0,
-        cpu_percent: 10,
-        sampled_at: OffsetDateTime::UNIX_EPOCH,
-    };
+    let governor = auto_on_probe(Arc::clone(&probe));
+    let load = idle_personal_load();
     assert!(!governor.on_sample(&load, 0));
-    let mut facts = FakeHostProbe::personal_8cpu_16gb();
-    facts.on_battery = Some(true);
-    probe.set_facts(facts);
+    flip_to_battery(&probe);
     assert!(governor.on_sample(&load, 0));
     assert_eq!(
         governor.background(),
@@ -170,6 +159,68 @@ fn on_sample_reports_gate_change_once() {
         }
     );
     assert!(!governor.on_sample(&load, 0));
+}
+
+#[tokio::test]
+async fn governor_publishes_one_event_per_change_and_setter() {
+    let probe = Arc::new(FakeHostProbe::new());
+    let bus = Arc::new(RecordingEventBus::new());
+    let governor = auto_governor_on(
+        Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
+        Arc::new(FakeSettingsRepo::new()) as Arc<dyn kas_app::SettingsRepo>,
+        Arc::clone(&probe) as Arc<dyn kas_app::HostProbe>,
+    );
+    let load = idle_personal_load();
+    assert!(!governor.on_sample(&load, 0));
+    assert_eq!(resources_changed_count(&bus), 0);
+    flip_to_battery(&probe);
+    assert!(governor.on_sample(&load, 0));
+    assert_eq!(resources_changed_count(&bus), 1);
+    assert!(!governor.on_sample(&load, 0));
+    assert_eq!(resources_changed_count(&bus), 1);
+    governor
+        .set_profile(Some(DeviceProfile::Dedicated))
+        .await
+        .unwrap();
+    assert_eq!(resources_changed_count(&bus), 2);
+    governor
+        .set_manual_limits(CommandLimits::default())
+        .await
+        .unwrap();
+    assert_eq!(resources_changed_count(&bus), 3);
+    governor.use_automatic_limits().await.unwrap();
+    assert_eq!(resources_changed_count(&bus), 4);
+}
+
+fn auto_on_probe(probe: Arc<FakeHostProbe>) -> Arc<kas_app::ResourceGovernor> {
+    auto_governor(
+        Arc::new(FakeSettingsRepo::new()) as Arc<dyn kas_app::SettingsRepo>,
+        probe as Arc<dyn kas_app::HostProbe>,
+    )
+}
+
+fn idle_personal_load() -> SystemLoad {
+    SystemLoad {
+        ram_used_percent: 20,
+        ram_total_bytes: 16 << 30,
+        ram_available_bytes: 12 << 30,
+        swap_used_percent: 0,
+        cpu_percent: 10,
+        sampled_at: OffsetDateTime::UNIX_EPOCH,
+    }
+}
+
+fn flip_to_battery(probe: &FakeHostProbe) {
+    let mut facts = FakeHostProbe::personal_8cpu_16gb();
+    facts.on_battery = Some(true);
+    probe.set_facts(facts);
+}
+
+fn resources_changed_count(bus: &RecordingEventBus) -> usize {
+    bus.published()
+        .into_iter()
+        .filter(|event| matches!(event, kas_app::AppEvent::ResourcesChanged { .. }))
+        .count()
 }
 
 #[tokio::test]

@@ -4,6 +4,7 @@ import type { AgentKind } from "./AgentKind";
 import type { AttachmentId } from "./AttachmentId";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
+import type { DeviceProfile } from "./DeviceProfile";
 import type { IsolationMode } from "./IsolationMode";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelDefaults } from "./ModelDefaults";
@@ -442,4 +443,8 @@ project_id: ProjectId, } | { "type": "set_semantic_search",
 /**
  * Whether semantic search should be on.
  */
-enabled: boolean, };
+enabled: boolean, } | { "type": "get_resources" } | { "type": "set_device_profile", 
+/**
+ * Profile override, or `null` to detect.
+ */
+profile: DeviceProfile | null, } | { "type": "use_automatic_limits" };

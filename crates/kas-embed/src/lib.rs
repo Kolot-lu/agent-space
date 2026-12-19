@@ -11,6 +11,8 @@ mod lock;
 mod model;
 mod prefix;
 mod switch;
+#[cfg(feature = "testing")]
+mod test_model;
 mod vector;
 
 pub use http::{HttpEmbedder, HttpEmbedderConfig};

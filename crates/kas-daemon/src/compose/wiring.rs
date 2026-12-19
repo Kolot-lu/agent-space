@@ -39,6 +39,7 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.agents),
         Arc::clone(&services.mailbox),
         Arc::clone(&services.commands),
+        Arc::clone(&services.governor),
         Arc::clone(&services.settings),
         Arc::clone(&services.model_catalog),
         Arc::clone(&services.review),

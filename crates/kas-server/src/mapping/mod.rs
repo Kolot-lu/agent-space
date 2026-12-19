@@ -18,6 +18,7 @@ mod message;
 mod permission;
 mod project;
 mod provider_setup;
+mod resources;
 mod review;
 mod settings;
 mod task;
@@ -44,6 +45,7 @@ pub(crate) use message::message;
 pub(crate) use permission::permission_request;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
+pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,

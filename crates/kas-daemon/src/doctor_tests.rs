@@ -254,3 +254,69 @@ async fn semantic_search_line_is_on_before_download() {
     let line = crate::doctor::semantic_search_line_for(dir.path()).await;
     assert_eq!(line, "Semantic search: on (model not downloaded)");
 }
+
+fn sample_view(
+    profile: kas_app::DeviceProfile,
+    source: kas_app::ProfileSource,
+    background: kas_app::BackgroundGate,
+) -> kas_app::ResourceView {
+    kas_app::ResourceView {
+        facts: kas_app::HostFacts {
+            logical_cpus: 10,
+            ram_total_bytes: 32 << 30,
+            on_battery: Some(false),
+            has_battery: true,
+            desktop_session: true,
+            container: false,
+        },
+        detected: kas_app::DeviceProfile::Personal,
+        budget: kas_app::ResourceBudget {
+            profile,
+            source,
+            heavy_cap: 1,
+            background_threads: 2,
+            reserve_cpu_percent: 25,
+            reserve_ram_percent: 20,
+        },
+        limits_mode: kas_app::LimitsMode::Auto,
+        limits: kas_app::CommandLimits::default(),
+        background,
+    }
+}
+
+#[test]
+fn resources_line_formats_personal_and_dedicated() {
+    let personal = sample_view(
+        kas_app::DeviceProfile::Personal,
+        kas_app::ProfileSource::Detected,
+        kas_app::BackgroundGate::Run { threads: 2 },
+    );
+    assert_eq!(
+        crate::doctor::format_resources_line(&personal),
+        "Resources: personal (detected) · 10 CPUs · 32 GB · heavy cap 1 · background on"
+    );
+    let dedicated = sample_view(
+        kas_app::DeviceProfile::Dedicated,
+        kas_app::ProfileSource::User,
+        kas_app::BackgroundGate::Run { threads: 5 },
+    );
+    assert_eq!(
+        crate::doctor::format_resources_line(&dedicated),
+        "Resources: dedicated (user) · 10 CPUs · 32 GB · heavy cap 1 · background on"
+    );
+}
+
+#[test]
+fn resources_line_formats_paused_gate() {
+    let paused = sample_view(
+        kas_app::DeviceProfile::Personal,
+        kas_app::ProfileSource::Detected,
+        kas_app::BackgroundGate::Paused {
+            reason: kas_app::PauseReason::OnBattery,
+        },
+    );
+    assert_eq!(
+        crate::doctor::format_resources_line(&paused),
+        "Resources: personal (detected) · 10 CPUs · 32 GB · heavy cap 1 · background paused (on battery)"
+    );
+}

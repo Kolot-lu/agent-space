@@ -160,6 +160,9 @@ impl Handler {
             Command::GetAttachmentContent { id } => self.get_attachment_content(id).await,
             Command::MemoryStatus { project_id } => self.memory_status(project_id).await,
             Command::SetSemanticSearch { enabled } => self.set_semantic_search(enabled).await,
+            Command::GetResources => self.get_resources(),
+            Command::SetDeviceProfile { profile } => self.set_device_profile(profile).await,
+            Command::UseAutomaticLimits => self.use_automatic_limits().await,
         }
     }
 }

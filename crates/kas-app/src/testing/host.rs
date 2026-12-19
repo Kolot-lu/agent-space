@@ -1,8 +1,10 @@
 //! Settable [`HostProbe`] and governor helpers for tests.
 
 use crate::CommandLimits;
+use crate::EventBus;
 use crate::ResourceGovernor;
 use crate::ports::{HostFacts, HostProbe, LimitsMode, SettingsRepo, StoredResources};
+use crate::testing::system::RecordingEventBus;
 use crate::testing::util::lock;
 use std::sync::{Arc, Mutex};
 
@@ -59,6 +61,7 @@ pub fn manual_governor(
     limits: CommandLimits,
 ) -> Arc<ResourceGovernor> {
     Arc::new(ResourceGovernor::new(
+        silent_bus(),
         settings,
         Arc::new(FakeHostProbe::new()),
         StoredResources {
@@ -75,7 +78,18 @@ pub fn auto_governor(
     settings: Arc<dyn SettingsRepo>,
     probe: Arc<dyn HostProbe>,
 ) -> Arc<ResourceGovernor> {
+    auto_governor_on(silent_bus(), settings, probe)
+}
+
+/// Auto-mode governor that publishes [`crate::AppEvent`]s on `bus`.
+#[must_use]
+pub fn auto_governor_on(
+    bus: Arc<dyn EventBus>,
+    settings: Arc<dyn SettingsRepo>,
+    probe: Arc<dyn HostProbe>,
+) -> Arc<ResourceGovernor> {
     Arc::new(ResourceGovernor::new(
+        bus,
         settings,
         probe,
         StoredResources {
@@ -84,4 +98,8 @@ pub fn auto_governor(
         },
         CommandLimits::default(),
     ))
+}
+
+fn silent_bus() -> Arc<dyn EventBus> {
+    Arc::new(RecordingEventBus::new())
 }

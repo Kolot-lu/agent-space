@@ -127,7 +127,69 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
         lines.push(line);
     }
     lines.push(semantic_search_line().await);
+    if let Some(line) = resources_line().await {
+        lines.push(line);
+    }
     Ok((lines, ok))
+}
+
+/// Doctor line for the current device profile, hardware and background gate.
+pub(crate) async fn resources_line() -> Option<String> {
+    let data_dir = crate::config::default_data_dir().ok()?;
+    resources_line_for(&data_dir).await
+}
+
+/// Same as [`resources_line`] for a given data directory (tests pass a temp dir).
+pub(crate) async fn resources_line_for(data_dir: &std::path::Path) -> Option<String> {
+    let settings = doctor_settings(data_dir)?;
+    let probe = kas_runtime::SysinfoHostProbe::new().ok()?;
+    let bus = kas_app::BroadcastEventBus::shared(1);
+    let governor = crate::compose::load_resource_governor(
+        bus,
+        settings,
+        std::sync::Arc::new(probe) as std::sync::Arc<dyn kas_app::HostProbe>,
+    )
+    .await
+    .ok()?;
+    Some(format_resources_line(&governor.view()))
+}
+
+fn doctor_settings(data_dir: &std::path::Path) -> Option<std::sync::Arc<dyn SettingsRepo>> {
+    let path = data_dir.join("kas.db");
+    let store = if path.is_file() {
+        kas_store::open(&path).ok()?
+    } else {
+        kas_store::open_in_memory().ok()?
+    };
+    Some(std::sync::Arc::new(store.settings()))
+}
+
+/// Formats [`kas_app::ResourceView`] as the Doctor resources line.
+#[must_use]
+pub(crate) fn format_resources_line(view: &kas_app::ResourceView) -> String {
+    let ram_gb = view.facts.ram_total_bytes / (1 << 30);
+    let background = match &view.background {
+        kas_app::BackgroundGate::Run { .. } => "background on".to_owned(),
+        kas_app::BackgroundGate::Paused { reason } => {
+            format!("background paused ({})", doctor_pause_reason(reason))
+        }
+    };
+    format!(
+        "Resources: {} ({}) · {} CPUs · {ram_gb} GB · heavy cap {} · {background}",
+        view.budget.profile.as_str(),
+        view.budget.source.as_str(),
+        view.facts.logical_cpus,
+        view.budget.heavy_cap,
+    )
+}
+
+fn doctor_pause_reason(reason: &kas_app::PauseReason) -> &'static str {
+    match reason {
+        kas_app::PauseReason::OnBattery => "on battery",
+        kas_app::PauseReason::CpuBusy { .. } => "CPU busy",
+        kas_app::PauseReason::MemoryLow { .. } => "memory low",
+        kas_app::PauseReason::HeavyRunning { .. } => "heavy running",
+    }
 }
 
 /// Doctor line for the persisted semantic-search flag and local model state.
@@ -143,11 +205,8 @@ pub(crate) async fn semantic_search_line_for(data_dir: &std::path::Path) -> Stri
     if !crate::memory_settings::load_semantic_search(data_dir) {
         return "Semantic search: off".to_owned();
     }
-    let embedder = kas_embed::LocalEmbedder::new(kas_embed::LocalEmbedderConfig {
-        cache_dir: data_dir.join("models"),
-        model: kas_embed::LocalModel::default(),
-        threads: 0,
-    });
+    let embedder =
+        kas_embed::LocalEmbedder::new(crate::memory_settings::local_embedder_config(data_dir));
     format_semantic_status(&kas_app::ports::Embedder::status(&embedder).await)
 }
 

@@ -178,3 +178,12 @@ async fn worker_tools_list_omits_coordinator_command_controls() {
         "{names:?}"
     );
 }
+
+#[tokio::test]
+async fn get_system_load_includes_profile_line() {
+    let fx = fixture("kas-mcp-commands-load-wt").await;
+    let text = call_coord_tool(&fx, "get_system_load", "{}").await;
+    assert!(text.contains("profile: personal (detected)"), "{text}");
+    assert!(text.contains("heavy cap"), "{text}");
+    assert!(text.contains("background:"), "{text}");
+}

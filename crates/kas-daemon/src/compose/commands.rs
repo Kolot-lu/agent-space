@@ -2,7 +2,7 @@
 
 use kas_app::ports::{CommandRunner, HostProbe, ProgressParsers, SettingsRepo, SystemMonitor};
 use kas_app::{
-    CommandDeps, CommandLimits, CommandService, Deps, MailboxNotifier, MailboxService,
+    CommandDeps, CommandLimits, CommandService, Deps, EventBus, MailboxNotifier, MailboxService,
     MessageDeliverer, ResourceGovernor,
 };
 use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoHostProbe, SysinfoMonitor};
@@ -36,21 +36,12 @@ pub(super) async fn build_command_service(
     let monitor: Arc<dyn SystemMonitor> = Arc::new(sys);
     let deliverer: Arc<dyn MessageDeliverer> =
         MailboxNotifier::new(Arc::clone(mailbox), Arc::clone(&deps.agents));
-    let stored = settings
-        .load_resources()
-        .await
-        .map_err(|err| anyhow::anyhow!("load resources: {err}"))?;
-    let manual_limits = settings
-        .load_command_limits()
-        .await
-        .map_err(|err| anyhow::anyhow!("load command limits: {err}"))?
-        .unwrap_or_else(CommandLimits::default);
-    let governor = Arc::new(ResourceGovernor::new(
+    let governor = load_resource_governor(
+        Arc::clone(&deps.bus),
         Arc::clone(&settings),
         Arc::new(probe) as Arc<dyn HostProbe>,
-        stored,
-        manual_limits,
-    ));
+    )
+    .await?;
     let service = CommandService::new(
         CommandDeps {
             parsers,
@@ -71,4 +62,31 @@ pub(super) async fn build_command_service(
         commands: service,
         governor,
     })
+}
+
+/// Loads stored resources and builds a governor the same way compose does.
+///
+/// # Errors
+/// Settings load failures.
+pub(crate) async fn load_resource_governor(
+    bus: Arc<dyn EventBus>,
+    settings: Arc<dyn SettingsRepo>,
+    probe: Arc<dyn HostProbe>,
+) -> anyhow::Result<Arc<ResourceGovernor>> {
+    let stored = settings
+        .load_resources()
+        .await
+        .map_err(|err| anyhow::anyhow!("load resources: {err}"))?;
+    let manual_limits = settings
+        .load_command_limits()
+        .await
+        .map_err(|err| anyhow::anyhow!("load command limits: {err}"))?
+        .unwrap_or_else(CommandLimits::default);
+    Ok(Arc::new(ResourceGovernor::new(
+        bus,
+        settings,
+        probe,
+        stored,
+        manual_limits,
+    )))
 }

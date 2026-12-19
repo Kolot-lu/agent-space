@@ -13,6 +13,7 @@ mod memory;
 mod panic;
 mod projects;
 mod provider_setup;
+mod resources;
 mod review;
 mod settings;
 mod shutdown;
@@ -25,8 +26,8 @@ use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    PanicService, ProjectService, ProviderSetupService, ReviewService, SettingsService,
-    TaskService,
+    PanicService, ProjectService, ProviderSetupService, ResourceGovernor, ReviewService,
+    SettingsService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -55,6 +56,7 @@ pub(crate) struct Handler {
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
+    governor: Arc<ResourceGovernor>,
     semantic_search: crate::SetSemanticSearch,
     doctor: DoctorRunner,
     shutdown: ShutdownHandle,
@@ -89,6 +91,7 @@ impl Handler {
             setup: host.setup,
             model_catalog: host.model_catalog,
             memory: host.memory,
+            governor: host.governor,
             semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             shutdown: host.shutdown,

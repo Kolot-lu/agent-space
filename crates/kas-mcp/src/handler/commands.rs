@@ -250,7 +250,13 @@ impl McpHandler {
 
 fn load_text(handler: &McpHandler) -> String {
     let (load, running_heavy, limits) = handler.app.commands().load();
-    format_system_load(&load, running_heavy, &limits, queued_len(handler))
+    format_system_load(
+        &load,
+        running_heavy,
+        &limits,
+        queued_len(handler),
+        &handler.app.governor().view(),
+    )
 }
 
 fn queued_len(handler: &McpHandler) -> u32 {

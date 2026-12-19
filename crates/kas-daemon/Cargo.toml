@@ -53,6 +53,7 @@ uuid = { workspace = true }
 [dev-dependencies]
 async-trait = { workspace = true }
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+kas-embed = { path = "../kas-embed", version = "0.0.0", features = ["testing"] }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
 kas-runtime = { path = "../kas-runtime", version = "0.0.0", features = ["testing"] }
 kas-server = { path = "../kas-server", version = "0.0.0", features = ["testing"] }

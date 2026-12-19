@@ -1,10 +1,10 @@
 //! Memory and context services wired at the composition root.
 
-use crate::memory_settings::load_semantic_search;
+use crate::memory_settings::{load_semantic_search, local_embedder_config};
 use kas_app::ports::{Summarizer, SummaryRequest};
 use kas_app::services::{ContextService, MemoryDeps, MemoryService};
 use kas_app::{AppError, AppResult, Deps};
-use kas_embed::{LocalEmbedder, LocalEmbedderConfig, LocalModel, SwitchableEmbedder};
+use kas_embed::{LocalEmbedder, SwitchableEmbedder};
 use kas_index::TreeSitterIndexer;
 use kas_runtime::GitRepoFiles;
 use kas_store::Store;
@@ -34,15 +34,8 @@ pub(crate) fn build_memory(
     data_dir: &Path,
 ) -> anyhow::Result<MemoryStack> {
     let enabled = load_semantic_search(data_dir);
-    let local = LocalEmbedder::new(LocalEmbedderConfig {
-        cache_dir: data_dir.join("models"),
-        model: LocalModel::default(),
-        threads: 0,
-    });
-    let embedder = Arc::new(SwitchableEmbedder::new(
-        Arc::new(local) as Arc<dyn kas_app::ports::Embedder>,
-        enabled,
-    ));
+    let local = Arc::new(LocalEmbedder::new(local_embedder_config(data_dir)));
+    let embedder = Arc::new(SwitchableEmbedder::from_local(local, enabled));
     let memory = Arc::new(MemoryService::new(
         deps.clone(),
         MemoryDeps {

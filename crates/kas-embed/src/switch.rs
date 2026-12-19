@@ -1,16 +1,21 @@
 //! Embedder wrapper that stays silent until the user turns semantic search on.
 
+use crate::LocalEmbedder;
 use kas_app::ports::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
 use kas_app::{AppError, AppResult};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::Notify;
+use tokio::sync::futures::Notified;
 
 /// [`Embedder`] that reports [`EmbedderStatus::Disabled`] until switched on.
 ///
 /// Turning the switch on does not download a model; the first [`Embedder::embed`] does.
 pub struct SwitchableEmbedder {
     inner: Arc<dyn Embedder>,
+    local: Option<Arc<LocalEmbedder>>,
     enabled: AtomicBool,
+    changed: Notify,
 }
 
 impl SwitchableEmbedder {
@@ -19,19 +24,59 @@ impl SwitchableEmbedder {
     pub fn new(inner: Arc<dyn Embedder>, enabled: bool) -> Self {
         Self {
             inner,
+            local: None,
             enabled: AtomicBool::new(enabled),
+            changed: Notify::new(),
+        }
+    }
+
+    /// Wraps a local model so the embed job can apply the governor thread count.
+    #[must_use]
+    pub fn from_local(local: Arc<LocalEmbedder>, enabled: bool) -> Self {
+        Self {
+            inner: Arc::clone(&local) as Arc<dyn Embedder>,
+            local: Some(local),
+            enabled: AtomicBool::new(enabled),
+            changed: Notify::new(),
+        }
+    }
+
+    /// Forwards `threads` to a wrapped [`LocalEmbedder`]. No-op for other inner embedders.
+    pub fn set_threads(&self, threads: u16) {
+        if let Some(local) = &self.local {
+            local.set_threads(usize::from(threads));
+        }
+    }
+
+    /// Drops a wrapped local model after its idle period. No-op for other inner embedders.
+    pub fn release_if_idle(&self) {
+        if let Some(local) = &self.local {
+            local.release_if_idle();
         }
     }
 
     /// Turns semantic search on or off. Does not load or download the inner model.
     pub fn set_enabled(&self, enabled: bool) {
         self.enabled.store(enabled, Ordering::SeqCst);
+        self.changed.notify_one();
     }
 
     /// Whether semantic search is currently on.
     #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.enabled.load(Ordering::SeqCst)
+    }
+
+    /// Future that completes the next time [`Self::set_enabled`] is called.
+    pub fn notified(&self) -> Notified<'_> {
+        self.changed.notified()
+    }
+
+    /// Whether a wrapped local model is currently held in memory.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn is_loaded(&self) -> bool {
+        self.local.as_ref().is_some_and(|local| local.is_loaded())
     }
 }
 

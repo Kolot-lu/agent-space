@@ -169,5 +169,7 @@ mod memory;
 mod messages;
 #[path = "ws_client/permissions.rs"]
 mod permissions;
+#[path = "ws_client/resources.rs"]
+mod resources;
 #[path = "ws_client/shutdown.rs"]
 mod shutdown;

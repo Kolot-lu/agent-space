@@ -128,7 +128,9 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
     );
     let (agents, mailbox, coordinator, settings_service) =
         kas_server::testing::test_agent_service(deps.clone()).await;
-    let commands = kas_server::testing::test_command_service(&deps, &mailbox).service;
+    let commands_bundle = kas_server::testing::test_command_service(&deps, &mailbox);
+    let commands = commands_bundle.service;
+    let governor = commands_bundle.governor;
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
@@ -164,6 +166,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         setup,
         model_catalog,
         memory: test_memory(&deps),
+        governor,
         set_semantic_search: test_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),
         identity: kas_server::DaemonIdentity::for_tests(),

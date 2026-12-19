@@ -45,7 +45,7 @@ pub(crate) fn system_load(load: &AppLoad) -> SystemLoad {
 
 /// Maps app command limits to the wire DTO.
 #[must_use]
-pub(crate) fn command_limits(limits: &AppLimits) -> CommandLimits {
+pub(super) fn command_limits(limits: &AppLimits) -> CommandLimits {
     CommandLimits {
         heavy_cap: limits.heavy_cap,
         min_ram_available_percent: limits.min_ram_available_percent,

@@ -25,7 +25,7 @@ pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ReviewService, SettingsService,
+    ResourceGovernor, ReviewService, SettingsService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -70,6 +70,8 @@ pub struct UiHost {
     pub model_catalog: Arc<ModelCatalogService>,
     /// Project memory (index, search, records, status).
     pub memory: Arc<MemoryService>,
+    /// Device profile, budget and Auto/Manual limits.
+    pub governor: Arc<ResourceGovernor>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Health report runner, so this crate never depends on the daemon.
@@ -96,6 +98,7 @@ pub struct UiServer {
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
+    governor: Arc<ResourceGovernor>,
     set_semantic_search: SetSemanticSearch,
     doctor: DoctorRunner,
     identity: DaemonIdentity,
@@ -136,6 +139,7 @@ impl UiServer {
             setup: host.setup,
             model_catalog: host.model_catalog,
             memory: host.memory,
+            governor: host.governor,
             set_semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             identity: host.identity,
@@ -161,6 +165,7 @@ impl UiServer {
             setup: self.setup,
             model_catalog: self.model_catalog,
             memory: self.memory,
+            governor: self.governor,
             set_semantic_search: self.set_semantic_search,
             doctor: self.doctor,
             identity: self.identity,

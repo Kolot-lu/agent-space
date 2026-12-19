@@ -23,6 +23,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
@@ -247,4 +248,8 @@ status: MemoryStatus, } | { "type": "semantic_search",
 /**
  * New switch and embedder state.
  */
-status: SemanticSearchStatus, };
+status: SemanticSearchStatus, } | { "type": "resources", 
+/**
+ * Facts, budget, limits and background gate.
+ */
+view: ResourceView, };
