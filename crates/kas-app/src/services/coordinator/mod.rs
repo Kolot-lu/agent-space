@@ -114,7 +114,8 @@ impl CoordinatorService {
     pub async fn remove_project(&self, id: ProjectId) -> AppResult<()> {
         let project_lock = self.lock_for(id);
         let _guard = project_lock.lock().await;
-        self.deps
+        let project = self
+            .deps
             .projects
             .get(id)
             .await?
@@ -122,6 +123,10 @@ impl CoordinatorService {
                 entity: "project",
                 id: id.to_string(),
             })?;
+        let zone = match self.agents.storage() {
+            Some(storage) => storage.zone_root(&project).await?,
+            None => crate::resolve_zone(&project),
+        };
         let agents = self.deps.agents.list_by_project(id).await?;
         for agent in &agents {
             if !agent.status().is_terminal() {
@@ -132,7 +137,7 @@ impl CoordinatorService {
             let Some(AgentWorkspace::Worktree { cwd, .. }) = agent.workspace() else {
                 continue;
             };
-            match self.deps.workspace.remove_worktree(cwd).await {
+            match self.deps.workspace.remove_worktree(&zone, cwd).await {
                 Ok(WorktreeRemoval::Removed) => {}
                 Ok(WorktreeRemoval::KeptWithChanges) => {
                     tracing::warn!(

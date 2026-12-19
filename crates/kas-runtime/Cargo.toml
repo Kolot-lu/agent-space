@@ -124,5 +124,10 @@ name = "repo_files"
 path = "tests/repo_files.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "storage_scan"
+path = "tests/storage_scan.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

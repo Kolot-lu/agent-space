@@ -1,0 +1,115 @@
+//! Filesystem accounting, cache nesting, symlink handling and safe removal.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use kas_app::{StorageScanner, Workspace};
+use kas_domain::{AgentName, StorageItemKind};
+use kas_runtime::testing::{git_out, init_git_repo};
+use kas_runtime::{FsStorageScanner, GitWorkspace};
+use std::fs;
+use std::path::Path;
+use tempfile::tempdir;
+
+fn write_zone_ignore(zone: &Path) {
+    fs::write(zone.join(".gitignore"), "*\n").unwrap();
+}
+
+fn legacy_workspace() -> (tempfile::TempDir, GitWorkspace) {
+    let legacy = tempdir().unwrap();
+    let workspace = GitWorkspace::new(legacy.path().to_path_buf()).unwrap();
+    (legacy, workspace)
+}
+
+#[tokio::test]
+async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
+    let repo = tempdir().unwrap();
+    init_git_repo(repo.path());
+    let zone = tempdir().unwrap();
+    write_zone_ignore(zone.path());
+    let (_legacy, workspace) = legacy_workspace();
+    let agent = AgentName::new("worker").unwrap();
+    let worktree = workspace
+        .create_worktree(zone.path(), &agent, repo.path())
+        .await
+        .unwrap();
+    fs::create_dir_all(worktree.join("src").join("target")).unwrap();
+    fs::write(
+        worktree.join("src").join("target").join("blob"),
+        vec![1_u8; 4096],
+    )
+    .unwrap();
+    let outside = tempdir().unwrap();
+    fs::write(outside.path().join("secret"), b"keep").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(outside.path().join("secret"), zone.path().join("link")).unwrap();
+
+    let snapshot = FsStorageScanner::new()
+        .scan(zone.path(), None, Some("main"))
+        .await
+        .unwrap();
+    let worktree_item = snapshot
+        .items
+        .iter()
+        .find(|item| item.kind == StorageItemKind::Worktree)
+        .unwrap();
+    assert!(worktree_item.bytes > 0);
+    assert!(
+        worktree_item
+            .children
+            .iter()
+            .any(|child| child.kind == StorageItemKind::Cache && child.rel_path.ends_with("target"))
+    );
+    #[cfg(unix)]
+    {
+        let link = snapshot
+            .items
+            .iter()
+            .find(|item| item.rel_path == "link")
+            .unwrap();
+        assert_eq!(link.bytes, 0);
+    }
+}
+
+#[tokio::test]
+async fn gitignore_keeps_project_status_clean_after_zone_checkout() {
+    let repo = tempdir().unwrap();
+    init_git_repo(repo.path());
+    let zone = repo.path().join(".kas");
+    fs::create_dir_all(&zone).unwrap();
+    write_zone_ignore(&zone);
+    let (_legacy, workspace) = legacy_workspace();
+    let agent = AgentName::new("qa").unwrap();
+    workspace
+        .create_worktree(&zone, &agent, repo.path())
+        .await
+        .unwrap();
+    let status = git_out(repo.path(), &["status", "--porcelain"]);
+    assert!(
+        status.is_empty(),
+        "project status should stay clean: {status}"
+    );
+}
+
+#[tokio::test]
+async fn remove_under_refuses_outside_and_does_not_follow_symlinks() {
+    let zone = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let secret = outside.path().join("secret");
+    fs::write(&secret, b"keep").unwrap();
+    let scanner = FsStorageScanner::new();
+    let err = scanner
+        .remove_under(zone.path(), &secret)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("outside") || err.to_string().contains("refusing"));
+    assert!(secret.exists());
+
+    #[cfg(unix)]
+    {
+        let link = zone.path().join("link");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        scanner.remove_under(zone.path(), &link).await.unwrap();
+        assert!(!link.exists());
+        assert!(secret.exists());
+    }
+}

@@ -3,12 +3,11 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use kas_app::{AppError, Workspace};
-use kas_domain::{AgentName, ProjectId};
+use kas_domain::AgentName;
 use kas_runtime::GitWorkspace;
 use kas_runtime::testing::{git_out, init_git_repo, init_unborn_git_repo};
 use std::process::Command;
 use tempfile::{TempDir, tempdir};
-use uuid::Uuid;
 
 struct GitFixture {
     repo_dir: TempDir,
@@ -28,55 +27,55 @@ fn open_git_workspace() -> GitFixture {
     }
 }
 
+async fn checkout(fx: &GitFixture, agent: &AgentName) -> std::path::PathBuf {
+    fx.workspace
+        .create_worktree(fx.base.path(), agent, fx.repo_dir.path())
+        .await
+        .expect("create_worktree")
+}
+
+async fn drop_checkout(fx: &GitFixture, worktree: &std::path::Path) -> kas_app::WorktreeRemoval {
+    fx.workspace
+        .remove_worktree(fx.base.path(), worktree)
+        .await
+        .expect("remove_worktree")
+}
+
 #[tokio::test]
 async fn workspace_add_remove() {
     let fx = open_git_workspace();
-    let project = ProjectId::from_uuid(Uuid::from_u128(42));
     let agent = AgentName::new("worker").expect("agent name");
 
-    let worktree = fx
-        .workspace
-        .create_worktree(project, &agent, fx.repo_dir.path())
-        .await
-        .expect("create_worktree");
+    let worktree = checkout(&fx, &agent).await;
 
     assert!(
         worktree.exists(),
         "worktree path missing: {}",
         worktree.display()
     );
-    assert!(
-        worktree.starts_with(fx.base.path()),
-        "worktree not under base"
+    assert_eq!(
+        worktree,
+        fx.base
+            .path()
+            .join("worktrees")
+            .join(agent.as_str())
+            .join(fx.repo_dir.path().file_name().expect("repo name"))
     );
     assert_eq!(
         git_out(worktree.as_path(), &["rev-parse", "--is-inside-work-tree"]),
         "true"
     );
-    let short: String = project
-        .as_uuid()
-        .as_simple()
-        .to_string()
-        .chars()
-        .take(8)
-        .collect();
-    assert_eq!(
-        git_out(worktree.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]),
-        format!("kas/{short}/worker")
-    );
+    let branch = git_out(worktree.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    assert!(branch.starts_with("kas/"), "branch {branch}");
+    assert!(branch.ends_with("/worker"), "branch {branch}");
 
-    let outcome = fx
-        .workspace
-        .remove_worktree(&worktree)
-        .await
-        .expect("remove_worktree");
+    let outcome = drop_checkout(&fx, &worktree).await;
     assert_eq!(outcome, kas_app::WorktreeRemoval::Removed);
     assert!(
         !worktree.exists(),
         "worktree still present after remove: {}",
         worktree.display()
     );
-    let branch = format!("kas/{short}/worker");
     assert_ne!(
         git_out(
             fx.repo_dir.path(),
@@ -91,19 +90,17 @@ async fn workspace_add_remove() {
 async fn two_projects_get_distinct_worktree_branches() {
     let fx = open_git_workspace();
     let agent = AgentName::new("worker").expect("agent name");
-    let project_a =
-        ProjectId::from_uuid(Uuid::from_u128(0x1111_0000_0000_0000_0000_0000_0000_0001));
-    let project_b =
-        ProjectId::from_uuid(Uuid::from_u128(0x2222_0000_0000_0000_0000_0000_0000_0002));
+    let zone_a = tempdir().expect("zone a");
+    let zone_b = tempdir().expect("zone b");
 
     let wt_a = fx
         .workspace
-        .create_worktree(project_a, &agent, fx.repo_dir.path())
+        .create_worktree(zone_a.path(), &agent, fx.repo_dir.path())
         .await
         .expect("worktree a");
     let wt_b = fx
         .workspace
-        .create_worktree(project_b, &agent, fx.repo_dir.path())
+        .create_worktree(zone_b.path(), &agent, fx.repo_dir.path())
         .await
         .expect("worktree b");
     let branch_a = git_out(wt_a.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -146,13 +143,8 @@ async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
     let marker = fx.repo_dir.path().join("KEEP_ME.txt");
     std::fs::write(&marker, "main\n").expect("main file");
 
-    let project = ProjectId::from_uuid(Uuid::from_u128(99));
     let agent = AgentName::new("worker").expect("agent name");
-    let worktree = fx
-        .workspace
-        .create_worktree(project, &agent, fx.repo_dir.path())
-        .await
-        .expect("create_worktree");
+    let worktree = checkout(&fx, &agent).await;
     let dirty = worktree.join("dirty.txt");
     std::fs::write(&dirty, "local change\n").expect("dirty file");
 
@@ -167,11 +159,7 @@ async fn remove_keeps_dirty_worktree_and_leaves_main_repo() {
     assert!(porcelain.status.success());
     assert_ne!(String::from_utf8_lossy(&porcelain.stdout).trim(), "");
 
-    let outcome = fx
-        .workspace
-        .remove_worktree(&worktree)
-        .await
-        .expect("remove_worktree");
+    let outcome = drop_checkout(&fx, &worktree).await;
     assert_eq!(outcome, kas_app::WorktreeRemoval::KeptWithChanges);
     assert!(worktree.exists(), "dirty worktree must stay");
     assert_eq!(
@@ -193,8 +181,40 @@ async fn remove_refuses_path_outside_worktrees_base() {
     let fx = open_git_workspace();
     let err = fx
         .workspace
-        .remove_worktree(fx.repo_dir.path())
+        .remove_worktree(fx.base.path(), fx.repo_dir.path())
         .await
         .expect_err("outside base");
     assert!(matches!(err, AppError::Validation(msg) if msg.contains("outside")));
+}
+
+#[tokio::test]
+async fn remove_accepts_legacy_base_paths() {
+    let fx = open_git_workspace();
+    let agent = AgentName::new("legacy").expect("agent name");
+    let worktree = checkout(&fx, &agent).await;
+    let legacy = fx
+        .base
+        .path()
+        .join("old-project")
+        .join("legacy")
+        .join(fx.repo_dir.path().file_name().expect("repo name"));
+    std::fs::create_dir_all(legacy.parent().expect("parent")).expect("legacy parent");
+    // Recreate the checkout under the legacy base so removal can be tested there.
+    let _ = std::process::Command::new("git")
+        .args([
+            "worktree",
+            "move",
+            worktree.to_str().expect("utf8"),
+            legacy.to_str().expect("utf8"),
+        ])
+        .current_dir(fx.repo_dir.path())
+        .status()
+        .expect("git worktree move");
+    let zone = tempdir().expect("other zone");
+    let outcome = fx
+        .workspace
+        .remove_worktree(zone.path(), &legacy)
+        .await
+        .expect("legacy remove");
+    assert_eq!(outcome, kas_app::WorktreeRemoval::Removed);
 }

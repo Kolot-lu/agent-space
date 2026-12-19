@@ -6,7 +6,7 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 /// Current branch name of a worktree (`rev-parse --abbrev-ref HEAD`).
-pub(super) async fn current_branch(cwd: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<String> {
+pub(crate) async fn current_branch(cwd: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<String> {
     let name = git_with_env(cwd, &["rev-parse", "--abbrev-ref", "HEAD"], extra_env)
         .await
         .map_err(AppError::from)?;
@@ -37,7 +37,7 @@ pub(super) async fn ensure_identity(cwd: &Path, extra_env: &[(&str, &OsStr)]) ->
 }
 
 /// Paths from `git status --porcelain` (tracked + untracked, not ignored).
-pub(super) async fn porcelain_paths(
+pub(crate) async fn porcelain_paths(
     cwd: &Path,
     extra_env: &[(&str, &OsStr)],
 ) -> AppResult<Vec<String>> {
@@ -62,7 +62,7 @@ pub(super) async fn porcelain_paths(
 }
 
 /// Whether `git merge-base --is-ancestor tip base` succeeds.
-pub(super) async fn is_ancestor(
+pub(crate) async fn is_ancestor(
     cwd: &Path,
     tip: &str,
     base: &str,

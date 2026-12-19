@@ -9,42 +9,39 @@ use kas_app::{
     AppResult, BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, Workspace,
     WorktreeRemoval,
 };
-use kas_domain::{AgentName, ProjectId};
+use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
 
-/// Creates and removes agent worktrees under a configurable base directory.
-///
-/// Layout: `{base}/{project_id}/{agent_name}/{repo_name}`.
+/// Creates and removes agent worktrees. New checkouts go under the project zone;
+/// `legacy_base` is kept only so existing `<data>/worktrees` paths can still be removed.
 pub struct GitWorkspace {
-    base: PathBuf,
+    legacy_base: PathBuf,
 }
 
 impl GitWorkspace {
-    /// Builds a workspace root at `base`, creating the directory if needed.
+    /// Builds a workspace that still recognises `legacy_base` for removal of old checkouts.
     ///
     /// # Errors
-    /// Returns [`RuntimeError`] when `base` cannot be created.
-    pub fn new(base: PathBuf) -> Result<Self, RuntimeError> {
-        std::fs::create_dir_all(&base).map_err(|source| {
-            RuntimeError::io(format!("create workspace base {}", base.display()), source)
+    /// Returns [`RuntimeError`] when `legacy_base` cannot be created.
+    pub fn new(legacy_base: PathBuf) -> Result<Self, RuntimeError> {
+        std::fs::create_dir_all(&legacy_base).map_err(|source| {
+            RuntimeError::io(
+                format!("create workspace base {}", legacy_base.display()),
+                source,
+            )
         })?;
-        Ok(Self { base })
+        Ok(Self { legacy_base })
     }
 
-    fn worktree_path(
-        &self,
-        project: ProjectId,
+    pub(super) fn zone_worktree_path(
+        zone: &Path,
         agent: &AgentName,
         repo: &Path,
     ) -> Result<PathBuf, RuntimeError> {
         let repo_name = repo.file_name().ok_or_else(|| {
             RuntimeError::message(format!("repo path has no name: {}", repo.display()))
         })?;
-        Ok(self
-            .base
-            .join(project.to_string())
-            .join(agent.as_str())
-            .join(repo_name))
+        Ok(zone.join("worktrees").join(agent.as_str()).join(repo_name))
     }
 }
 
@@ -52,21 +49,28 @@ impl GitWorkspace {
 impl Workspace for GitWorkspace {
     async fn create_worktree(
         &self,
-        project: ProjectId,
+        zone: &Path,
         agent: &AgentName,
         repo: &Path,
     ) -> AppResult<PathBuf> {
-        match create::create_worktree_inner(self, project, agent, repo).await {
+        match create::create_worktree_inner(zone, agent, repo).await {
             Ok(path) => Ok(path),
             Err(err) => Err(create::map_create_worktree_error(err)),
         }
     }
 
-    async fn remove_worktree(&self, worktree: &Path) -> AppResult<WorktreeRemoval> {
-        if !tokio::fs::try_exists(worktree).await.unwrap_or(false) {
-            return Ok(WorktreeRemoval::Removed);
+    async fn remove_worktree(&self, zone: &Path, worktree: &Path) -> AppResult<WorktreeRemoval> {
+        match tokio::fs::try_exists(worktree).await {
+            Ok(false) => return Ok(WorktreeRemoval::Removed),
+            Ok(true) => {}
+            Err(err) => {
+                return Err(kas_app::AppError::Runtime(format!(
+                    "stat worktree {}: {err}",
+                    worktree.display()
+                )));
+            }
         }
-        remove::ensure_under_base(&self.base, worktree).await?;
+        remove::ensure_allowed(zone, &self.legacy_base, worktree).await?;
         remove::remove_worktree_inner(worktree, &[]).await
     }
 

@@ -20,6 +20,7 @@ mod provider_setup;
 mod resources;
 mod review;
 mod settings;
+mod storage;
 mod task;
 
 pub use agent::{AgentService, PauseAll, build_agent_graph};
@@ -52,4 +53,5 @@ pub use resources::{
 };
 pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use settings::{SettingsService, resolve_model};
+pub use storage::{StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;

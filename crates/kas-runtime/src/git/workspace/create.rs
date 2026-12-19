@@ -5,23 +5,23 @@ use super::first_commit::ensure_git_work_tree;
 use crate::RuntimeError;
 use crate::git::cmd::git;
 use kas_app::AppError;
-use kas_domain::{AgentName, ProjectId};
+use kas_domain::AgentName;
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 pub(super) async fn create_worktree_inner(
-    workspace: &GitWorkspace,
-    project: ProjectId,
+    zone: &Path,
     agent: &AgentName,
     repo: &Path,
 ) -> Result<PathBuf, RuntimeError> {
     ensure_git_work_tree(repo)?;
-    let path = workspace.worktree_path(project, agent, repo)?;
+    let path = GitWorkspace::zone_worktree_path(zone, agent, repo)?;
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent)
             .await
             .map_err(|source| RuntimeError::io(format!("create {}", parent.display()), source))?;
     }
-    let branch = worktree_branch_name(project, agent);
+    let branch = worktree_branch_name(zone, agent);
     let path_str = path.to_string_lossy();
 
     // Drop a stale registration / leftover directory so add can succeed.
@@ -60,20 +60,15 @@ pub(super) async fn create_worktree_inner(
     Ok(path)
 }
 
-/// Stable short id: first 8 hex chars of the project UUID (no hyphens).
-fn project_short_id(project: ProjectId) -> String {
-    project
-        .as_uuid()
-        .as_simple()
-        .to_string()
-        .chars()
-        .take(8)
-        .collect()
+/// Stable short id: first 8 hex chars of SHA-256 of the zone path.
+fn zone_short_id(zone: &Path) -> String {
+    let digest = Sha256::digest(zone.to_string_lossy().as_bytes());
+    hex::encode(digest).chars().take(8).collect()
 }
 
-/// Worktree branch: `kas/<project-short-id>/<agent-name>`.
-fn worktree_branch_name(project: ProjectId, agent: &AgentName) -> String {
-    format!("kas/{}/{}", project_short_id(project), agent.as_str())
+/// Worktree branch: `kas/<zone-short-id>/<agent-name>`.
+fn worktree_branch_name(zone: &Path, agent: &AgentName) -> String {
+    format!("kas/{}/{}", zone_short_id(zone), agent.as_str())
 }
 
 /// Path where `branch` is currently checked out, if any (from `git worktree list --porcelain`).
@@ -130,12 +125,12 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
     use super::{
-        BRANCH_IN_USE_MESSAGE, map_create_worktree_error, project_short_id, worktree_branch_name,
+        BRANCH_IN_USE_MESSAGE, map_create_worktree_error, worktree_branch_name, zone_short_id,
     };
     use crate::RuntimeError;
     use kas_app::AppError;
-    use kas_domain::{AgentName, ProjectId};
-    use uuid::Uuid;
+    use kas_domain::AgentName;
+    use std::path::Path;
 
     #[test]
     fn branch_in_use_maps_to_plain_validation_message() {
@@ -154,27 +149,24 @@ mod tests {
     }
 
     #[test]
-    fn branch_uses_kas_prefix_and_short_project_id() {
-        let project =
-            ProjectId::from_uuid(Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef));
+    fn branch_uses_kas_prefix_and_short_zone_id() {
+        let zone = Path::new("/zones/alpha/.kas");
         let agent = AgentName::new("worker").expect("agent");
-        let short = project_short_id(project);
+        let short = zone_short_id(zone);
         assert_eq!(short.len(), 8);
         assert_eq!(
-            worktree_branch_name(project, &agent),
+            worktree_branch_name(zone, &agent),
             format!("kas/{short}/worker")
         );
         assert!(short.chars().all(|c| c.is_ascii_hexdigit()));
     }
 
     #[test]
-    fn different_projects_get_different_branches() {
-        let a = ProjectId::from_uuid(Uuid::from_u128(0x1111_0000_0000_0000_0000_0000_0000_0001));
-        let b = ProjectId::from_uuid(Uuid::from_u128(0x2222_0000_0000_0000_0000_0000_0000_0002));
+    fn different_zones_get_different_branches() {
         let agent = AgentName::new("worker").expect("agent");
         assert_ne!(
-            worktree_branch_name(a, &agent),
-            worktree_branch_name(b, &agent)
+            worktree_branch_name(Path::new("/zones/a/.kas"), &agent),
+            worktree_branch_name(Path::new("/zones/b/.kas"), &agent)
         );
     }
 }

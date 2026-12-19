@@ -107,7 +107,10 @@ async fn finish_run(service: &CommandService, id: CommandId, exit: AppResult<i32
             .deps
             .bus
             .publish(AppEvent::CommandSaved { run: run.clone() });
-        service.on_run_finished(run, kill).await;
+        service.on_run_finished(run.clone(), kill).await;
+        if let Some(storage) = &service.deps.storage {
+            storage.schedule_scan(run.project());
+        }
     }
 }
 
@@ -237,6 +240,7 @@ pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
         let env = state.envs.remove(&id).unwrap_or_default();
         (argv, cwd, env)
     };
+    let env = super::temp::redirect_command_temp(service.as_ref(), id, env).await;
     match service.deps.runner.spawn(&argv, &cwd, &env).await {
         Ok(process) => {
             let process: LiveProcess = Arc::from(process);

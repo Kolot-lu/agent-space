@@ -62,4 +62,6 @@ pub struct CommandDeps {
     pub projects: Arc<dyn ProjectRepo>,
     /// Persists admission / memory-guard limits across restarts.
     pub settings: Arc<dyn SettingsRepo>,
+    /// Project storage used to redirect command temp files. `None` in tests that skip the zone.
+    pub storage: Option<Arc<crate::services::StorageService>>,
 }

@@ -3,13 +3,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use kas_app::{MergeOutcome, Workspace};
-use kas_domain::{AgentName, ProjectId};
+use kas_domain::AgentName;
 use kas_runtime::GitWorkspace;
 use kas_runtime::testing::{git_out, init_git_repo, run_in, write_file};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::{TempDir, tempdir};
-use uuid::Uuid;
 
 struct Fixture {
     repo_dir: TempDir,
@@ -23,10 +22,9 @@ async fn open_with_worktree() -> Fixture {
     init_git_repo(repo_dir.path());
     let base = tempdir().expect("base");
     let workspace = GitWorkspace::new(base.path().to_path_buf()).expect("workspace");
-    let project = ProjectId::from_uuid(Uuid::from_u128(7));
     let agent = AgentName::new("worker").expect("agent");
     let worktree = workspace
-        .create_worktree(project, &agent, repo_dir.path())
+        .create_worktree(base.path(), &agent, repo_dir.path())
         .await
         .expect("worktree");
     Fixture {

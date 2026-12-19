@@ -134,6 +134,7 @@ async fn auto_fixture() -> AutoFx {
             agents: Arc::clone(&base.deps.agents),
             projects: Arc::clone(&base.deps.projects),
             settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
+            storage: None,
         },
         Arc::clone(&governor),
     );

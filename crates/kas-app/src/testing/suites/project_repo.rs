@@ -123,6 +123,7 @@ async fn round_trip_identity_fields(
             description
         );
         assert_eq!(loaded.root(), identity_root.as_path());
+        assert!(loaded.storage_path().is_none());
         assert!(repo.delete(id).await.is_ok());
     }
 
@@ -140,5 +141,25 @@ async fn round_trip_identity_fields(
     assert!(loaded.is_some());
     if let Some(loaded) = loaded {
         assert!(!loaded.coordinator_can_edit_identity());
+    }
+
+    let id = ProjectId::from_uuid(ids.next_uuid());
+    let Some(name) = unwrap_ok(ProjectName::new("Storage")) else {
+        return;
+    };
+    let mut project = Project::new(id, name, clock.now());
+    assert!(project.set_root(abs_path("storage-root")).is_ok());
+    let override_path = abs_path("storage-zone");
+    assert!(
+        project
+            .set_storage_path(Some(override_path.clone()))
+            .is_ok()
+    );
+    assert!(repo.save(&project).await.is_ok());
+    let Some(loaded) = unwrap_ok(repo.get(id).await) else {
+        return;
+    };
+    if let Some(loaded) = loaded {
+        assert_eq!(loaded.storage_path(), Some(override_path.as_path()));
     }
 }

@@ -3,7 +3,7 @@
 mod checkpoint;
 mod cmd;
 mod folder_scan;
-mod helpers;
+pub(crate) mod helpers;
 mod merge;
 mod numstat;
 mod repo_files;

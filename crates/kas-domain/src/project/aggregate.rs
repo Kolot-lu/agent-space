@@ -24,6 +24,9 @@ pub struct Project {
     /// When false, coordinator MCP identity edits are rejected.
     #[serde(default = "default_coordinator_can_edit_identity")]
     coordinator_can_edit_identity: bool,
+    /// Optional override of the managed storage zone. `None` means `<root>/.kas`.
+    #[serde(default)]
+    storage_path: Option<PathBuf>,
 }
 
 impl Project {
@@ -43,6 +46,7 @@ impl Project {
             isolation: IsolationMode::InPlace,
             repos: Vec::new(),
             coordinator_can_edit_identity: true,
+            storage_path: None,
         }
     }
 
@@ -129,6 +133,29 @@ impl Project {
         self.name = name;
     }
 
+    /// Optional storage-zone override. `None` means the zone is `<root>/.kas`.
+    #[must_use]
+    pub fn storage_path(&self) -> Option<&Path> {
+        self.storage_path.as_deref()
+    }
+
+    /// Sets or clears the storage-zone override.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when `path` is `Some` and not absolute.
+    pub fn set_storage_path(&mut self, path: Option<PathBuf>) -> Result<(), DomainError> {
+        if let Some(path) = &path
+            && !path.is_absolute()
+        {
+            return Err(DomainError::Invalid {
+                field: "storage_path",
+                reason: "must be an absolute path",
+            });
+        }
+        self.storage_path = path;
+        Ok(())
+    }
+
     /// Whether the coordinator may edit name, description and icon.
     #[must_use]
     pub fn coordinator_can_edit_identity(&self) -> bool {
@@ -150,6 +177,11 @@ impl Project {
         }
         if let Some(icon) = patch.icon {
             self.set_icon(icon);
+        }
+        if let Some(storage_path) = patch.storage_path
+            && self.set_storage_path(storage_path).is_err()
+        {
+            // Relative overrides are ignored; callers validate before apply.
         }
     }
 

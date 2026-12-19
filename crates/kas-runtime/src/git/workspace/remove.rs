@@ -1,4 +1,4 @@
-//! Worktree removal and base-path guards.
+//! Worktree removal and allowed-path guards.
 
 use crate::RuntimeError;
 use crate::git::cmd::git_with_env;
@@ -6,27 +6,35 @@ use kas_app::{AppError, AppResult, WorktreeRemoval};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-pub(super) async fn ensure_under_base(base: &Path, worktree: &Path) -> AppResult<()> {
-    let base = tokio::fs::canonicalize(base).await.map_err(|source| {
-        AppError::from(RuntimeError::io(
-            format!("canonicalize workspace base {}", base.display()),
-            source,
-        ))
-    })?;
+pub(super) async fn ensure_allowed(
+    zone: &Path,
+    legacy_base: &Path,
+    worktree: &Path,
+) -> AppResult<()> {
+    if is_under(zone.join("worktrees").as_path(), worktree).await?
+        || is_under(legacy_base, worktree).await?
+    {
+        return Ok(());
+    }
+    Err(AppError::Validation(format!(
+        "refusing to remove worktree outside {} or {}: {}",
+        zone.join("worktrees").display(),
+        legacy_base.display(),
+        worktree.display()
+    )))
+}
+
+async fn is_under(base: &Path, worktree: &Path) -> AppResult<bool> {
+    let Ok(base) = tokio::fs::canonicalize(base).await else {
+        return Ok(false);
+    };
     let candidate = tokio::fs::canonicalize(worktree).await.map_err(|source| {
         AppError::from(RuntimeError::io(
             format!("canonicalize worktree {}", worktree.display()),
             source,
         ))
     })?;
-    if !candidate.starts_with(&base) {
-        return Err(AppError::Validation(format!(
-            "refusing to remove worktree outside {}: {}",
-            base.display(),
-            worktree.display()
-        )));
-    }
-    Ok(())
+    Ok(candidate.starts_with(&base))
 }
 
 /// Safe worktree removal: porcelain status first (locale-independent), then `git worktree remove`

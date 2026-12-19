@@ -47,6 +47,7 @@ async fn fixture() -> Fx {
             agents: Arc::clone(&graph.deps.agents),
             projects: Arc::clone(&graph.deps.projects),
             settings,
+            storage: None,
         },
         governor,
     );

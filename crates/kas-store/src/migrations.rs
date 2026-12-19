@@ -225,8 +225,21 @@ CREATE TABLE settings_resources (
 );
 ";
 
+/// Schema V15: project storage-path override and Auto/approval marks.
+pub(crate) const V15: &str = r"
+ALTER TABLE projects ADD COLUMN storage_path TEXT NULL;
+CREATE TABLE storage_marks (
+    project_id TEXT NOT NULL,
+    rel_path TEXT NOT NULL,
+    auto_since TEXT,
+    approval_requested_by TEXT,
+    PRIMARY KEY (project_id, rel_path),
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 14;
+pub const LATEST: u32 = 15;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -249,6 +262,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V12", V12),
         ("V13", V13),
         ("V14", V14),
+        ("V15", V15),
     ]
 }
 
@@ -286,6 +300,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (12, V12),
         (13, V13),
         (14, V14),
+        (15, V15),
     ];
     for &(version, sql) in steps {
         if version > target {

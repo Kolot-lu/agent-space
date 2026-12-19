@@ -94,7 +94,7 @@ async fn spawn_worktrees_uses_committed_repo() {
             .workspace()
             .unwrap()
             .cwd()
-            .starts_with(&fx.workspace_root)
+            .starts_with(project.root().join(".kas"))
     );
 }
 

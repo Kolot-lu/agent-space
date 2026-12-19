@@ -88,6 +88,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         agents: Arc::clone(&deps.agents),
         projects: Arc::clone(&deps.projects),
         settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
+        storage: None,
     };
     let governor = manual_governor(
         Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,

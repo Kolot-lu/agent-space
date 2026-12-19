@@ -16,9 +16,11 @@ use super::task::task;
 use super::time::unix_millis;
 
 /// Maps an application event onto a wire push event.
+///
+/// Internal-only events (storage accounting until the surfaces task) map to `None`.
 #[must_use]
-pub(crate) fn event(event: AppEvent) -> Event {
-    match event {
+pub(crate) fn event(event: AppEvent) -> Option<Event> {
+    Some(match event {
         AppEvent::ProjectSaved { project: p } => Event::ProjectSaved {
             project: project(&p),
         },
@@ -92,7 +94,8 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ResourcesChanged { view } => Event::ResourcesChanged {
             view: super::resource_view(&view),
         },
-    }
+        AppEvent::StorageChanged { .. } => return None,
+    })
 }
 
 /// Maps a domain agent timeline event to the wire DTO.
@@ -271,7 +274,7 @@ mod tests {
     #[test]
     fn account_usage_changed_maps_to_wire() {
         let provider = kas_domain::ProviderId::new("claude").expect("provider");
-        let wire = event(AppEvent::AccountUsageChanged { provider });
+        let wire = event(AppEvent::AccountUsageChanged { provider }).expect("mapped");
         assert_eq!(
             wire,
             Event::AccountUsageChanged {
@@ -283,7 +286,7 @@ mod tests {
     #[test]
     fn memory_changed_maps_to_wire() {
         let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-        let wire = event(AppEvent::MemoryChanged { project });
+        let wire = event(AppEvent::MemoryChanged { project }).expect("mapped");
         assert_eq!(
             wire,
             Event::MemoryChanged {
@@ -299,7 +302,8 @@ mod tests {
             project,
             embedded: 3,
             total: 10,
-        });
+        })
+        .expect("mapped");
         assert_eq!(
             wire,
             Event::MemoryIndexProgress {
@@ -308,5 +312,11 @@ mod tests {
                 total: 10,
             }
         );
+    }
+
+    #[test]
+    fn storage_changed_is_internal_only() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        assert!(event(AppEvent::StorageChanged { project }).is_none());
     }
 }

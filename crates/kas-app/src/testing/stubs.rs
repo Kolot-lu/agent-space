@@ -5,7 +5,7 @@ use crate::ports::{
     LaunchSpec, MergeOutcome, ModelOption, ProviderHealth, ProviderInfo, Workspace,
 };
 use crate::{AppError, AppResult};
-use kas_domain::{AgentName, ProjectId, ProviderId};
+use kas_domain::{AgentName, ProviderId};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -54,14 +54,18 @@ pub struct RejectingWorkspace;
 impl Workspace for RejectingWorkspace {
     async fn create_worktree(
         &self,
-        _project: ProjectId,
+        _zone: &Path,
         _agent: &AgentName,
         _repo: &Path,
     ) -> AppResult<PathBuf> {
         Err(AppError::Runtime("stub".into()))
     }
 
-    async fn remove_worktree(&self, _worktree: &Path) -> AppResult<crate::ports::WorktreeRemoval> {
+    async fn remove_worktree(
+        &self,
+        _zone: &Path,
+        _worktree: &Path,
+    ) -> AppResult<crate::ports::WorktreeRemoval> {
         Ok(crate::ports::WorktreeRemoval::Removed)
     }
 

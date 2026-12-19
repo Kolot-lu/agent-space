@@ -100,10 +100,11 @@ impl AgentService {
                         })
                     })
                     .ok_or_else(|| AppError::Validation("repository has no commits yet".into()))?;
+                let zone = self.zone_for(project).await?;
                 let cwd = self
                     .deps
                     .workspace
-                    .create_worktree(project.id(), agent_name, repo.path())
+                    .create_worktree(&zone, agent_name, repo.path())
                     .await?;
                 Ok((
                     AgentWorkspace::Worktree {
@@ -139,6 +140,7 @@ impl AgentService {
             extra_env: crate::ports::ProcessEnv::new(),
         };
         self.deps.launch.prepare(&mut spec).await?;
+        self.redirect_temp(&mut spec, agent).await?;
         let session = self.deps.connector.start(spec, sink).await?;
         agent.set_session(session.session_id());
         agent.apply(AgentCommand::SessionReady)?;
@@ -194,7 +196,11 @@ impl AgentService {
         }
         self.deps.mcp.revoke(id)?;
         agent.apply(AgentCommand::Stop)?;
-        self.save_agent(agent).await
+        let saved = self.save_agent(agent).await?;
+        if let Some(storage) = self.storage() {
+            storage.schedule_scan(saved.project_id());
+        }
+        Ok(saved)
     }
 
     /// Timeline event kinds from the event log, oldest first (newest last).

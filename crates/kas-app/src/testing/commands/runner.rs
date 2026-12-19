@@ -150,6 +150,8 @@ pub struct FakeCommandRunner {
     spawn_gate: Mutex<Option<Arc<Notify>>>,
     /// How many times [`CommandRunner::spawn`] was entered (including gated waits).
     spawn_entries: AtomicUsize,
+    /// Extra env passed to each [`CommandRunner::spawn`], oldest first.
+    spawn_envs: Mutex<Vec<Vec<(String, String)>>>,
 }
 
 impl FakeCommandRunner {
@@ -185,6 +187,12 @@ impl FakeCommandRunner {
     pub fn spawn_entries(&self) -> usize {
         self.spawn_entries.load(Ordering::SeqCst)
     }
+
+    /// Extra environment of each spawn, oldest first.
+    #[must_use]
+    pub fn spawn_envs(&self) -> Vec<Vec<(String, String)>> {
+        lock(&self.spawn_envs).clone()
+    }
 }
 
 #[async_trait::async_trait]
@@ -193,8 +201,9 @@ impl CommandRunner for FakeCommandRunner {
         &self,
         _argv: &[String],
         _cwd: &Path,
-        _extra_env: &[(String, String)],
+        extra_env: &[(String, String)],
     ) -> AppResult<Box<dyn RunningProcess>> {
+        lock(&self.spawn_envs).push(extra_env.to_vec());
         self.spawn_entries.fetch_add(1, Ordering::SeqCst);
         let gate = lock(&self.spawn_gate).clone();
         if let Some(gate) = gate {

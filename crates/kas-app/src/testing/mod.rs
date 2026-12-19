@@ -20,6 +20,7 @@ mod provider_install;
 mod provider_setup;
 mod repos;
 mod secrets;
+mod storage;
 mod stubs;
 pub mod suites;
 mod system;
@@ -58,5 +59,6 @@ pub use repos::{
     InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
+pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};

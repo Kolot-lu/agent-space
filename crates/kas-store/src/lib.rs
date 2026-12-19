@@ -24,7 +24,7 @@ pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
     SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
     SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo, SqliteSearchIndex,
-    SqliteSettingsRepo, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -93,6 +93,12 @@ impl Store {
     #[must_use]
     pub fn projects(&self) -> SqliteProjectRepo {
         SqliteProjectRepo::new(self.db.clone())
+    }
+
+    /// Storage Auto timers and approval requests.
+    #[must_use]
+    pub fn storage_marks(&self) -> SqliteStorageMarks {
+        SqliteStorageMarks::new(self.db.clone())
     }
 
     /// One-step identity undo repository.

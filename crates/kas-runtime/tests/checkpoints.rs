@@ -5,14 +5,12 @@
 use kas_app::AppError;
 use kas_app::Workspace;
 use kas_domain::AgentName;
-use kas_domain::ProjectId;
 use kas_runtime::GitWorkspace;
 use kas_runtime::testing::{git_out, init_git_repo, run_in, write_file};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use tempfile::{TempDir, tempdir};
-use uuid::Uuid;
 
 struct CpFx {
     _repo: TempDir,
@@ -29,7 +27,7 @@ async fn cp_fx() -> CpFx {
     let ws = GitWorkspace::new(base.path().to_path_buf()).expect("ws");
     let wt = ws
         .create_worktree(
-            ProjectId::from_uuid(Uuid::from_u128(9)),
+            base.path(),
             &AgentName::new("worker").expect("agent"),
             repo.path(),
         )

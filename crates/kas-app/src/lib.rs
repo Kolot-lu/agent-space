@@ -31,10 +31,11 @@ pub use ports::{
     ProfileSource, ProgressParser, ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo,
     ProjectRepo, PromptAttachment, PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth,
     ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, ResourceBudget,
-    ResourceView, RestoreOutcome, RunningProcess, SecretStore, SettingsRepo, SetupProblem,
-    SignInProgress, SignInStart, StoredFile, StoredModelCatalog, StoredResources, StoredSettings,
-    SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify,
-    Workspace, WorktreeRemoval, validate_version,
+    ResourceView, RestoreOutcome, RunningProcess, ScanSnapshot, ScannedNode, SecretStore,
+    SettingsRepo, SetupProblem, SignInProgress, SignInStart, StorageMarks, StorageScanner,
+    StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SystemLoad, SystemMonitor,
+    TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace, WorktreeRemoval,
+    validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
@@ -46,7 +47,8 @@ pub use services::{
     ModelCatalogService, ModelCatalogView, NewProject, PanicPreview, PanicReport, PanicService,
     PauseAll, ProjectService, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
     RESET_GRACE, RecordingDelay, ResourceGovernor, ReviewService, ReviewTarget, RollbackOutcome,
-    RunCommandRequest, SettingsService, StopAllCommands, TaskCheckpoints, TaskReview, TaskService,
-    TokioDelay, admit, append_prompt_fallback, background_gate, build_agent_graph, derive_budget,
-    derived_limits, detect_profile, guard_decision, resolve_model, result_prompt,
+    RunCommandRequest, SettingsService, StopAllCommands, StorageDeps, StorageService,
+    TaskCheckpoints, TaskReview, TaskService, TokioDelay, admit, append_prompt_fallback,
+    background_gate, build_agent_graph, derive_budget, derived_limits, detect_profile,
+    guard_decision, resolve_model, resolve_zone, result_prompt,
 };

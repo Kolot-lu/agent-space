@@ -112,6 +112,12 @@ async fn search_index_suite() {
 }
 
 #[tokio::test]
+async fn storage_marks_suite() {
+    let store = memory_store();
+    suites::storage_marks::run(&store.projects(), &store.storage_marks()).await;
+}
+
+#[tokio::test]
 async fn open_twice_keeps_schema() {
     let dir = std::env::temp_dir().join(format!(
         "kas-store-migrate-{}",

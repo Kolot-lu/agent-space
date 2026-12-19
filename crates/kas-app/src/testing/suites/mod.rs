@@ -18,5 +18,6 @@ pub mod project_repo;
 pub mod search_index;
 pub mod secret_store;
 pub mod settings_repo;
+pub mod storage_marks;
 pub mod summary_repo;
 pub mod task_repo;

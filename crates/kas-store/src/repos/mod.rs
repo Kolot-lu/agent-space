@@ -11,6 +11,7 @@ mod model_catalog;
 mod permission;
 mod project;
 mod settings;
+mod storage_marks;
 mod task;
 
 pub use account_usage::SqliteAccountUsageRepo;
@@ -24,6 +25,7 @@ pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;
 pub use project::SqliteProjectRepo;
 pub use settings::SqliteSettingsRepo;
+pub use storage_marks::SqliteStorageMarks;
 pub use task::SqliteTaskRepo;
 
 use crate::codec::from_json;

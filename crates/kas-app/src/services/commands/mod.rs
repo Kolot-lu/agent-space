@@ -10,6 +10,7 @@ mod run_task;
 mod service;
 mod state;
 mod stop;
+mod temp;
 mod types;
 
 pub use crate::ports::{CommandLimits, MemoryPolicy};

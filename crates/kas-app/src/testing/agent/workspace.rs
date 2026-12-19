@@ -5,7 +5,7 @@ use crate::ports::{
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::{AgentName, ProjectId};
+use kas_domain::AgentName;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -13,8 +13,9 @@ use tokio::sync::oneshot;
 
 /// Workspace that returns deterministic worktree paths under a root directory.
 pub struct FakeWorkspace {
+    #[allow(dead_code)]
     root: PathBuf,
-    created: Mutex<Vec<(ProjectId, String, PathBuf)>>,
+    created: Mutex<Vec<(PathBuf, String, PathBuf)>>,
     removed: Mutex<Vec<PathBuf>>,
     keep_dirty: Mutex<bool>,
     fail_remove: Mutex<bool>,
@@ -56,9 +57,9 @@ impl FakeWorkspace {
         }
     }
 
-    /// Worktrees created so far: `(project, agent name, path)`.
+    /// Worktrees created so far: `(zone, agent name, path)`.
     #[must_use]
-    pub fn created(&self) -> Vec<(ProjectId, String, PathBuf)> {
+    pub fn created(&self) -> Vec<(PathBuf, String, PathBuf)> {
         lock(&self.created).clone()
     }
 
@@ -142,16 +143,19 @@ impl FakeWorkspace {
 impl Workspace for FakeWorkspace {
     async fn create_worktree(
         &self,
-        project: ProjectId,
+        zone: &Path,
         agent: &AgentName,
-        _repo: &Path,
+        repo: &Path,
     ) -> AppResult<PathBuf> {
-        let path = self.root.join(format!("as-{}", agent.as_str()));
-        lock(&self.created).push((project, agent.as_str().to_owned(), path.clone()));
+        let repo_name = repo
+            .file_name()
+            .map_or_else(|| "repo".into(), |name| name.to_string_lossy().into_owned());
+        let path = zone.join("worktrees").join(agent.as_str()).join(repo_name);
+        lock(&self.created).push((zone.to_path_buf(), agent.as_str().to_owned(), path.clone()));
         Ok(path)
     }
 
-    async fn remove_worktree(&self, worktree: &Path) -> AppResult<WorktreeRemoval> {
+    async fn remove_worktree(&self, _zone: &Path, worktree: &Path) -> AppResult<WorktreeRemoval> {
         let blocked = lock(&self.block_remove).take();
         if let Some(receiver) = blocked {
             let _ = receiver.await;

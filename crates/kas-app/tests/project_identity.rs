@@ -71,6 +71,7 @@ async fn update_patch_fields_and_clear_description() {
                 name: Some(ProjectName::new("Renamed").unwrap()),
                 description: Some(Some(ProjectDescription::new("hello").unwrap())),
                 icon: Some(ProjectIcon::emoji("🚀", IconColor::Blue).unwrap()),
+                storage_path: None,
             },
             EditOrigin::User,
         )

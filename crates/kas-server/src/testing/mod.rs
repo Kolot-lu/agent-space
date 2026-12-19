@@ -129,6 +129,7 @@ fn fake_command_deps(
         monitor: monitor as Arc<dyn SystemMonitor>,
         parsers,
         settings,
+        storage: None,
     }
 }
 

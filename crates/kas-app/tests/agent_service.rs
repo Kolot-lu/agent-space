@@ -16,7 +16,6 @@ pub(crate) use kas_domain::{
     PermissionMode, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionRequestId,
     PermissionStatus, ProjectIcon, ProjectName, Recipient, RoleName, Sender, SessionId,
 };
-pub(crate) use std::path::PathBuf;
 pub(crate) use std::sync::Arc;
 
 pub(crate) struct Fixture {
@@ -26,7 +25,6 @@ pub(crate) struct Fixture {
     pub(crate) mcp: Arc<FakeMcpAccess>,
     pub(crate) deliverer: Arc<RecordingDeliverer>,
     pub(crate) workspace: Arc<FakeWorkspace>,
-    pub(crate) workspace_root: PathBuf,
 }
 
 pub(crate) fn make_git_dir() -> tempfile::TempDir {
@@ -39,8 +37,9 @@ pub(crate) fn fixture() -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
     let mcp = Arc::new(FakeMcpAccess::new());
-    let workspace_root = std::env::temp_dir().join("kas-app-agent-service-wt");
-    let workspace = Arc::new(FakeWorkspace::new(workspace_root.clone()));
+    let workspace = Arc::new(FakeWorkspace::new(
+        std::env::temp_dir().join("kas-app-agent-service-wt"),
+    ));
     let deps = memory_deps_with_mcp(
         Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
@@ -55,7 +54,6 @@ pub(crate) fn fixture() -> Fixture {
         mcp,
         deliverer,
         workspace,
-        workspace_root,
     }
 }
 

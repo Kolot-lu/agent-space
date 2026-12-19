@@ -1,0 +1,76 @@
+//! Filesystem walk, allocated sizes and safe removal for a project storage zone.
+
+mod facts;
+mod remove;
+mod size;
+mod volume;
+mod walk;
+
+use crate::RuntimeError;
+use kas_app::{AppError, AppResult, ScanSnapshot, ScannedNode, StorageScanner};
+use kas_domain::StorageItemKind;
+use std::path::Path;
+
+/// Production [`StorageScanner`]: allocated sizes, one filesystem, no symlink following.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FsStorageScanner;
+
+impl FsStorageScanner {
+    /// Builds a scanner. No state is kept between walks.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+#[async_trait::async_trait]
+impl StorageScanner for FsStorageScanner {
+    async fn scan(
+        &self,
+        zone: &Path,
+        legacy: Option<&Path>,
+        default_branch: Option<&str>,
+    ) -> AppResult<ScanSnapshot> {
+        let zone = zone.to_path_buf();
+        let legacy = legacy.map(Path::to_path_buf);
+        let mut snapshot =
+            tokio::task::spawn_blocking(move || walk::scan_zone_fs(&zone, legacy.as_deref()))
+                .await
+                .map_err(|err| AppError::Runtime(format!("storage scan task: {err}")))?
+                .map_err(AppError::from)?;
+        fill_worktree_facts(&mut snapshot.items, default_branch).await;
+        Ok(snapshot)
+    }
+
+    async fn remove_under(&self, zone: &Path, target: &Path) -> AppResult<u64> {
+        let zone = zone.to_path_buf();
+        let target = target.to_path_buf();
+        tokio::task::spawn_blocking(move || remove::remove_under(&zone, &target))
+            .await
+            .map_err(|err| AppError::Runtime(format!("storage remove task: {err}")))?
+    }
+
+    async fn ensure_dir(&self, path: &Path) -> AppResult<()> {
+        tokio::fs::create_dir_all(path).await.map_err(|source| {
+            AppError::from(RuntimeError::io(
+                format!("create {}", path.display()),
+                source,
+            ))
+        })
+    }
+
+    fn different_volume(&self, a: &Path, b: &Path) -> bool {
+        volume::different_volume(a, b)
+    }
+}
+
+async fn fill_worktree_facts(items: &mut [ScannedNode], default_branch: Option<&str>) {
+    for item in items {
+        if item.kind != StorageItemKind::Worktree {
+            continue;
+        }
+        let (dirty, unmerged) = facts::worktree_facts(&item.abs_path, default_branch).await;
+        item.dirty = dirty;
+        item.unmerged = unmerged;
+    }
+}

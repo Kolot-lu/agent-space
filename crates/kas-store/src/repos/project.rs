@@ -31,7 +31,7 @@ impl ProjectRepo for SqliteProjectRepo {
             conn.query_row(
                 "SELECT id, name, created_at_nanos, repos_json, root, description,
                         icon_kind, icon_value, icon_color, isolation,
-                        coordinator_can_edit_identity
+                        coordinator_can_edit_identity, storage_path
                  FROM projects WHERE id = ?1",
                 params![id.to_string()],
                 map_project,
@@ -49,7 +49,7 @@ impl ProjectRepo for SqliteProjectRepo {
                 .prepare(
                     "SELECT id, name, created_at_nanos, repos_json, root, description,
                             icon_kind, icon_value, icon_color, isolation,
-                            coordinator_can_edit_identity
+                            coordinator_can_edit_identity, storage_path
                      FROM projects
                      ORDER BY created_at_nanos ASC, id ASC",
                 )
@@ -70,14 +70,17 @@ impl ProjectRepo for SqliteProjectRepo {
         let (icon_kind, icon_value, icon_color) = icon_columns(project.icon());
         let isolation = isolation_column(project.isolation());
         let coordinator_can_edit = i64::from(project.coordinator_can_edit_identity());
+        let storage_path = project
+            .storage_path()
+            .map(|path| path.to_string_lossy().into_owned());
         blocking(&self.db, move |conn| {
             execute_unit(
                 conn,
                 "INSERT INTO projects (
                     id, name, created_at_nanos, repos_json, root, description,
                     icon_kind, icon_value, icon_color, isolation,
-                    coordinator_can_edit_identity
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                    coordinator_can_edit_identity, storage_path
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                  ON CONFLICT(id) DO UPDATE SET
                    name = excluded.name,
                    created_at_nanos = excluded.created_at_nanos,
@@ -88,7 +91,8 @@ impl ProjectRepo for SqliteProjectRepo {
                    icon_value = excluded.icon_value,
                    icon_color = excluded.icon_color,
                    isolation = excluded.isolation,
-                   coordinator_can_edit_identity = excluded.coordinator_can_edit_identity",
+                   coordinator_can_edit_identity = excluded.coordinator_can_edit_identity,
+                   storage_path = excluded.storage_path",
                 params![
                     id,
                     name,
@@ -100,7 +104,8 @@ impl ProjectRepo for SqliteProjectRepo {
                     icon_value,
                     icon_color,
                     isolation,
-                    coordinator_can_edit
+                    coordinator_can_edit,
+                    storage_path
                 ],
             )
         })
@@ -141,6 +146,7 @@ impl ProjectRepo for SqliteProjectRepo {
             "DELETE FROM code_files WHERE project_id = ?1",
             "DELETE FROM module_summaries WHERE project_id = ?1",
             "DELETE FROM search_chunks WHERE project_id = ?1",
+            "DELETE FROM storage_marks WHERE project_id = ?1",
             "DELETE FROM projects WHERE id = ?1",
         ];
         let project_id = id.to_string();
@@ -208,6 +214,7 @@ fn map_project(row: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
     let icon_color: Option<String> = row.get(8)?;
     let isolation_text: String = row.get(9)?;
     let coordinator_flag: i64 = row.get(10)?;
+    let storage_path: Option<String> = row.get(11)?;
     let id = id_text
         .parse::<ProjectId>()
         .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
@@ -235,6 +242,11 @@ fn map_project(row: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
         .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
     project.set_isolation(isolation);
     project.set_coordinator_can_edit_identity(coordinator_flag != 0);
+    if let Some(path) = storage_path.filter(|text| !text.is_empty()) {
+        project
+            .set_storage_path(Some(PathBuf::from(path)))
+            .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
+    }
     project
         .set_repos(repos)
         .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;

@@ -62,6 +62,7 @@ pub(super) fn build_update_patch(args: &UpdateProjectArgs) -> Result<ProjectPatc
         name,
         description,
         icon,
+        storage_path: None,
     })
 }
 

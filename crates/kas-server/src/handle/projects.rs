@@ -143,6 +143,7 @@ impl Handler {
             name,
             description,
             icon,
+            storage_path: None,
         };
         self.with_project_id(project, |id| async move {
             map_project(self.projects.update(id, patch, EditOrigin::User).await)

@@ -91,6 +91,7 @@ fn apply_patch_sets_and_clears_description() {
         name: Some(ProjectName::new("Renamed").unwrap()),
         description: Some(Some(desc.clone())),
         icon: Some(ProjectIcon::emoji("🚀", IconColor::Blue).unwrap()),
+        storage_path: None,
     });
     assert_eq!(project.name().as_str(), "Renamed");
     assert_eq!(

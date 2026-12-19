@@ -12,16 +12,21 @@ use crate::embed_jobs::spawn_embed_jobs;
 use crate::fake_binary::resolve_fake_binary;
 use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
+use crate::storage_jobs::spawn_storage_jobs;
 use commands::build_command_service;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxService,
     ModelCatalogService, PanicService, ProviderSetupService, ResourceGovernor, ReviewService,
-    SecretStore, SettingsRepo, SettingsService, build_agent_graph,
+    SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
+    StorageService, build_agent_graph,
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, SearchRoots};
-use kas_runtime::{FsAttachmentFiles, FsProjectAssets, GitWorkspace, KeyringSecretStore};
+use kas_runtime::{
+    FsAttachmentFiles, FsProjectAssets, FsStorageScanner, GitWorkspace, KeyringSecretStore,
+    SysinfoHostProbe,
+};
 use kas_server::{ShutdownHandle, UiServer};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -164,10 +169,35 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&secrets),
         roots.clone(),
     );
+    let probe = SysinfoHostProbe::new().map_err(|err| anyhow::anyhow!("host probe: {err}"))?;
+    let governor = commands::load_resource_governor(
+        Arc::clone(&deps.bus),
+        Arc::clone(&settings_repo),
+        Arc::new(probe) as Arc<dyn kas_app::HostProbe>,
+    )
+    .await?;
+    let storage = StorageService::new(StorageDeps {
+        projects: Arc::clone(&deps.projects),
+        agents: Arc::clone(&deps.agents),
+        workspace: Arc::clone(&deps.workspace),
+        scanner: Arc::new(FsStorageScanner::new()) as Arc<dyn StorageScanner>,
+        marks: Arc::new(store.storage_marks()) as Arc<dyn StorageMarks>,
+        clock: Arc::clone(&deps.clock),
+        bus: Arc::clone(&deps.bus),
+        governor: Arc::clone(&governor),
+        data_dir: config.data_dir.clone(),
+    });
     let (agents, mailbox) = build_agent_graph(deps.clone());
-    let command_stack = build_command_service(&deps, &mailbox, Arc::clone(&settings_repo)).await?;
-    let commands = command_stack.commands;
-    let governor = command_stack.governor;
+    agents.bind_storage(Arc::clone(&storage));
+    let commands = build_command_service(
+        &deps,
+        &mailbox,
+        Arc::clone(&settings_repo),
+        Arc::clone(&storage),
+        Arc::clone(&governor),
+    )
+    .await?;
+    spawn_storage_jobs(storage);
     tracing::info!(
         profile = governor.budget().profile.as_str(),
         heavy_cap = governor.budget().heavy_cap,

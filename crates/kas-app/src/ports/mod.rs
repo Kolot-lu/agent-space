@@ -27,6 +27,7 @@ mod repos;
 mod resources;
 mod search_index;
 mod settings_repo;
+mod storage;
 mod summaries;
 mod summarizer;
 mod system;
@@ -79,6 +80,7 @@ pub use resources::{
 };
 pub use search_index::SearchIndex;
 pub use settings_repo::{SettingsRepo, StoredSettings};
+pub use storage::{ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
 pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};

@@ -21,6 +21,7 @@ mod permission;
 mod project;
 mod repo;
 mod secret;
+mod storage;
 mod task;
 /// Token-count estimate used by context-pack budgeting.
 pub mod tokens;
@@ -71,5 +72,11 @@ pub use project::{
 };
 pub use repo::Repo;
 pub use secret::{SecretKey, SecretValue};
+pub use storage::{
+    ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,
+    CleanupRequest, KeepReason, StorageClass, StorageItem, StorageItemId, StorageItemKind,
+    StorageMark, StorageReport, classify_artifact, classify_cache, classify_other, classify_temp,
+    classify_worktree, is_cache_dir_name,
+};
 pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};
 pub use usage::TokenUsage;

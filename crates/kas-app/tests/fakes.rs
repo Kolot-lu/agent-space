@@ -5,7 +5,7 @@ use kas_app::testing::{
     FakeFolderScanner, FakeModelCatalogRepo, FakeSettingsRepo, InMemoryAgentRepo,
     InMemoryCodeMapRepo, InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMemoryRepo,
     InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemorySearchIndex,
-    InMemorySecretStore, InMemorySummaryRepo, InMemoryTaskRepo,
+    InMemorySecretStore, InMemoryStorageMarks, InMemorySummaryRepo, InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -85,4 +85,9 @@ async fn summary_repo_suite() {
 #[tokio::test]
 async fn search_index_suite() {
     suites::search_index::run(&InMemoryProjectRepo::new(), &InMemorySearchIndex::new()).await;
+}
+
+#[tokio::test]
+async fn storage_marks_suite() {
+    suites::storage_marks::run(&InMemoryProjectRepo::new(), &InMemoryStorageMarks::new()).await;
 }

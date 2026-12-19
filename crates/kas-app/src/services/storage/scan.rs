@@ -1,0 +1,42 @@
+//! Disk scan → classified cached report.
+
+use super::StorageService;
+use super::classify::{classify_nodes, sum_classes};
+use crate::AppResult;
+use kas_domain::{ProjectId, StorageReport};
+
+pub(super) async fn scan_project(
+    service: &StorageService,
+    project_id: ProjectId,
+) -> AppResult<StorageReport> {
+    let project = service.load_project(project_id).await?;
+    let zone = super::resolve_zone(&project);
+    let legacy = service.legacy_dir(project_id);
+    let legacy = legacy.exists().then_some(legacy);
+    let default_branch = project
+        .repos()
+        .first()
+        .map(kas_domain::Repo::default_branch);
+    let snapshot = service
+        .deps
+        .scanner
+        .scan(&zone, legacy.as_deref(), default_branch)
+        .await?;
+    let agents = service.deps.agents.list_by_project(project_id).await?;
+    let now = service.now();
+    let items = classify_nodes(service, &project, snapshot.items, &agents, now).await?;
+    let (total_bytes, free_bytes, auto_bytes, keep_bytes) = sum_classes(&items);
+    Ok(StorageReport {
+        project: project_id,
+        root: zone,
+        total_bytes,
+        free_bytes,
+        auto_bytes,
+        keep_bytes,
+        items,
+        scanned_at: now,
+        volume_free_bytes: snapshot.volume_free_bytes,
+        volume_total_bytes: snapshot.volume_total_bytes,
+        scanning: false,
+    })
+}

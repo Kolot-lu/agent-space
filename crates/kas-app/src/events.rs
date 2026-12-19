@@ -122,6 +122,11 @@ pub enum AppEvent {
         /// Snapshot after the change.
         view: crate::ports::ResourceView,
     },
+    /// The cached storage report for a project changed (scan, cleanup or approval request).
+    StorageChanged {
+        /// Project whose storage zone changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

@@ -280,6 +280,7 @@ fn mcp_command_service(
             monitor: monitor as Arc<dyn SystemMonitor>,
             parsers,
             settings,
+            storage: None,
         },
         Arc::clone(&governor),
     );

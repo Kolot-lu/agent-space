@@ -1,0 +1,114 @@
+//! Project storage marks, disk scan and safe removal ports.
+
+use crate::AppResult;
+use kas_domain::{AgentId, ProjectId, StorageItemKind, StorageMark};
+use std::path::{Path, PathBuf};
+use time::OffsetDateTime;
+
+/// One path discovered while walking a zone (or a project's legacy worktree folder).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedNode {
+    /// Kind of this path.
+    pub kind: StorageItemKind,
+    /// Path relative to the zone root (`/` separators). Legacy worktrees use `legacy/...`.
+    pub rel_path: String,
+    /// Absolute path on disk.
+    pub abs_path: PathBuf,
+    /// Allocated size including children.
+    pub bytes: u64,
+    /// Last modification time.
+    pub modified_at: OffsetDateTime,
+    /// Nested cache directories of a worktree.
+    pub children: Vec<ScannedNode>,
+    /// `git status --porcelain` is non-empty (worktrees only).
+    pub dirty: bool,
+    /// Branch has commits not in the default branch or upstream (worktrees only).
+    pub unmerged: bool,
+}
+
+/// Result of one filesystem walk plus volume stats.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScanSnapshot {
+    /// Top-level items.
+    pub items: Vec<ScannedNode>,
+    /// Free bytes on the zone volume.
+    pub volume_free_bytes: u64,
+    /// Total bytes on the zone volume.
+    pub volume_total_bytes: u64,
+}
+
+/// Walks a project zone, reports git facts for worktrees, and removes non-worktree paths.
+#[async_trait::async_trait]
+pub trait StorageScanner: Send + Sync {
+    /// Walks `zone` and optional `legacy` worktree folder. Never follows symlinks.
+    ///
+    /// # Errors
+    /// Runtime failures while reading the disk or running git.
+    async fn scan(
+        &self,
+        zone: &Path,
+        legacy: Option<&Path>,
+        default_branch: Option<&str>,
+    ) -> AppResult<ScanSnapshot>;
+
+    /// Removes `target` if it is strictly under `zone`. Does not follow symlinks.
+    ///
+    /// Returns the allocated bytes that were present before removal.
+    ///
+    /// # Errors
+    /// [`crate::AppError::Validation`] when `target` is outside `zone`.
+    async fn remove_under(&self, zone: &Path, target: &Path) -> AppResult<u64>;
+
+    /// Creates `path` and parents when missing.
+    ///
+    /// # Errors
+    /// Runtime failures when the directory cannot be created.
+    async fn ensure_dir(&self, path: &Path) -> AppResult<()>;
+
+    /// True when `a` and `b` live on different volumes. Missing paths compare as the same volume.
+    fn different_volume(&self, a: &Path, b: &Path) -> bool;
+}
+
+/// Persisted Auto timers and agent approval requests.
+#[async_trait::async_trait]
+pub trait StorageMarks: Send + Sync {
+    /// All marks for `project`.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn get_all(&self, project: ProjectId) -> AppResult<Vec<StorageMark>>;
+
+    /// Records that `rel_path` first became Auto at `since` (no-op if already set).
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn set_auto_since(
+        &self,
+        project: ProjectId,
+        rel_path: &str,
+        since: OffsetDateTime,
+    ) -> AppResult<()>;
+
+    /// Clears the Auto timer for `rel_path`.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn clear_auto_since(&self, project: ProjectId, rel_path: &str) -> AppResult<()>;
+
+    /// Records that `agent` asked to remove a Keep item.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn request_approval(
+        &self,
+        project: ProjectId,
+        rel_path: &str,
+        agent: AgentId,
+    ) -> AppResult<()>;
+
+    /// Drops the mark row for `rel_path`.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn remove(&self, project: ProjectId, rel_path: &str) -> AppResult<()>;
+}
