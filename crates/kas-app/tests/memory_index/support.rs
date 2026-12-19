@@ -1,0 +1,111 @@
+//! Fixture helpers for memory index and embedding-queue tests.
+
+use kas_app::ProjectService;
+use kas_app::ports::{Embedder, SearchIndex};
+use kas_app::services::MemoryService;
+use kas_app::testing::{
+    MemoryFakes, RecordingEventBus, monogram_new_project, rejecting_memory_deps, write_bare_git_dir,
+};
+use kas_domain::{BlobHash, FileIndex, Language, ProjectId, Symbol, SymbolKind};
+use std::sync::Arc;
+use uuid::Uuid;
+
+pub(crate) struct Fixture {
+    pub(crate) _dir: tempfile::TempDir,
+    pub(crate) fakes: MemoryFakes,
+    pub(crate) service: MemoryService,
+    pub(crate) project: ProjectId,
+}
+
+pub(crate) async fn fixture() -> Fixture {
+    let bus = Arc::new(RecordingEventBus::new());
+    let deps = rejecting_memory_deps(bus);
+    let dir = tempfile::tempdir().expect("tempdir");
+    write_bare_git_dir(dir.path(), "main");
+    let created = ProjectService::new(deps.clone())
+        .create(monogram_new_project("Demo", dir.path().to_path_buf()))
+        .await
+        .expect("create project");
+    let fakes = MemoryFakes::new();
+    let service = MemoryService::new(deps.clone(), fakes.deps());
+    Fixture {
+        _dir: dir,
+        fakes,
+        service,
+        project: created.id(),
+    }
+}
+
+pub(crate) fn blob(tag: u8) -> BlobHash {
+    BlobHash::new(format!("{tag:02x}").repeat(20)).expect("blob hash")
+}
+
+fn rust_file(path: &str, hash: BlobHash, qualified: &str, token: &str) -> FileIndex {
+    FileIndex {
+        path: path.to_owned(),
+        blob: hash,
+        language: Language::Rust,
+        symbols: vec![symbol(path, qualified, token)],
+        references: Vec::new(),
+    }
+}
+
+fn symbol(path: &str, qualified: &str, token: &str) -> Symbol {
+    Symbol {
+        name: qualified.to_owned(),
+        qualified: qualified.to_owned(),
+        kind: SymbolKind::Function,
+        path: path.to_owned(),
+        line_start: 1,
+        line_end: 3,
+        signature: format!("fn {qualified}()"),
+        doc: Some(format!("docs for {qualified}")),
+        body: format!("{{ {token} }}"),
+        rank: 0.0,
+    }
+}
+
+pub(crate) fn seed_file(fx: &Fixture, path: &str, hash: &BlobHash, qualified: &str, token: &str) {
+    fx.fakes
+        .indexer
+        .insert(rust_file(path, hash.clone(), qualified, token));
+    fx.fakes
+        .files
+        .set_content(path, format!("fn {qualified}() {{}}"));
+}
+
+pub(crate) fn unknown_project() -> ProjectId {
+    ProjectId::from_uuid(Uuid::from_u128(u128::MAX))
+}
+
+pub(crate) async fn keyword_keys(fx: &Fixture, query: &str) -> Vec<String> {
+    fx.fakes
+        .search
+        .keyword(fx.project, query, &[], 10)
+        .await
+        .expect("keyword")
+}
+
+pub(crate) async fn chunk_keys(fx: &Fixture, keys: &[String]) -> Vec<String> {
+    fx.fakes
+        .search
+        .chunks(fx.project, keys)
+        .await
+        .expect("chunks")
+        .into_iter()
+        .map(|chunk| chunk.key)
+        .collect()
+}
+
+pub(crate) async fn coverage(fx: &Fixture) -> (u64, u64) {
+    let model = fx.fakes.embedder.model();
+    fx.fakes
+        .search
+        .coverage(fx.project, &model)
+        .await
+        .expect("coverage")
+}
+
+pub(crate) fn symbol_key(hash: &BlobHash, qualified: &str) -> String {
+    format!("sym:{}:{qualified}", hash.as_str())
+}

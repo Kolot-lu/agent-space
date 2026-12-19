@@ -94,6 +94,14 @@ impl MemoryService {
             .get(&project)
             .copied()
     }
+
+    /// Records the end of a successful index refresh for `project`.
+    pub(super) fn mark_indexed(&self, project: ProjectId, at: OffsetDateTime) {
+        self.last_indexed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(project, at);
+    }
 }
 
 fn all_records() -> RecordFilter {
