@@ -80,6 +80,10 @@ export function AppShell(props: { readonly session: AppSession }) {
         limits={session.limits.limits()}
         limitsNowMs={session.limits.nowMs()}
         onLimitChipPress={(provider) => session.openFirstWaitingAgent(provider)}
+        usage={session.accountUsage.usage()}
+        usageProviders={session.providers() ?? []}
+        usageNowMs={session.accountUsage.nowMs()}
+        onUsageOpen={() => void session.accountUsage.refresh()}
         showQuickSwitcher={session.screen() === "workspace"}
         projectSwitcherOpen={projectSwitcherOpen()}
         onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}

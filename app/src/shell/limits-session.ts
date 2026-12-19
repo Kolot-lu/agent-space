@@ -1,9 +1,7 @@
 import { signal } from "nsh";
-import {
-  listLimits,
-  type DaemonClient,
-} from "../api";
+import { errorMessage, listLimits, type DaemonClient } from "../api";
 import type { AgentId, Event, LimitState } from "../generated";
+import { createDaemonBinding } from "./daemon-binding";
 
 const POLL_MS = 60_000;
 
@@ -16,10 +14,9 @@ export function createLimitsSession() {
   const limits = signal<LimitState[]>([]);
   const nowMs = signal(Date.now());
   const error = signal<string | null>(null);
-  let clientRef: DaemonClient | null = null;
-  let unsub: (() => void) | null = null;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   const statusByAgent = new Map<AgentId, string>();
+  const binding = createDaemonBinding(onEvent);
 
   function stopPoll(): void {
     if (pollTimer != null) {
@@ -43,7 +40,7 @@ export function createLimitsSession() {
   }
 
   async function refresh(): Promise<void> {
-    const client = clientRef;
+    const client = binding.client();
     if (client == null) {
       return;
     }
@@ -53,7 +50,7 @@ export function createLimitsSession() {
       nowMs.set(Date.now());
       syncPoll();
     } catch (err) {
-      error.set(err instanceof Error ? err.message : String(err));
+      error.set(errorMessage(err));
     }
   }
 
@@ -72,21 +69,13 @@ export function createLimitsSession() {
   }
 
   function detach(): void {
-    unsub?.();
-    unsub = null;
+    binding.detach();
     stopPoll();
-    clientRef = null;
-  }
-
-  function attach(client: DaemonClient): void {
-    detach();
-    clientRef = client;
-    unsub = client.subscribe(onEvent);
   }
 
   async function load(client: DaemonClient): Promise<void> {
-    attach(client);
-    await refresh();
+    detach();
+    await binding.load(client, refresh);
   }
 
   function firstAgentId(provider: string): AgentId | null {

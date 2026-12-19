@@ -37,6 +37,7 @@ export {
   DEFAULT_TAIL_EVENTS_LIMIT,
 } from "./agents";
 export { listLimits, resumeAgentNow } from "./limits";
+export { listAccountUsage } from "./account-usage";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
 export {
   listProviders,

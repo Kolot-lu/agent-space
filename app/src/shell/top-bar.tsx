@@ -1,7 +1,7 @@
 import { Text, View, keymap } from "nsh";
 import { Button as NshButton, Tooltip } from "nsh/base";
 import type { ConnStatus, ProjectIconCache } from "../api";
-import type { LimitState, Project } from "../generated";
+import type { AccountUsageDto, LimitState, Project, ProviderInfo } from "../generated";
 import {
   Button,
   Icon,
@@ -15,6 +15,7 @@ import {
 import type { AppScreen } from "./app-session";
 import { TopBarLimits } from "./top-bar-limits";
 import { TopBarSwitcher } from "./top-bar-switcher";
+import { TopBarUsage } from "./top-bar-usage";
 
 export type TopBarProps = {
   readonly screen: AppScreen;
@@ -37,6 +38,11 @@ export type TopBarProps = {
   readonly limits?: readonly LimitState[];
   readonly limitsNowMs?: number;
   readonly onLimitChipPress?: (provider: string) => void;
+  /** Latest account usage snapshots (`list_account_usage`). */
+  readonly usage?: readonly AccountUsageDto[];
+  readonly usageProviders?: readonly ProviderInfo[];
+  readonly usageNowMs?: number;
+  readonly onUsageOpen?: () => void;
   /** Workspace-only ⌘K control. */
   readonly showQuickSwitcher?: boolean;
   readonly projectSwitcherOpen?: boolean;
@@ -168,6 +174,12 @@ export function TopBar(props: TopBarProps) {
 
       {/* Reserved: Autonomy segmented control (feature not ready). */}
       <View testID="top-bar-autonomy-slot" class="hidden" />
+      <TopBarUsage
+        usage={props.usage ?? []}
+        providers={props.usageProviders ?? []}
+        nowMs={props.usageNowMs}
+        onOpen={props.onUsageOpen}
+      />
       <TopBarLimits
         limits={props.limits ?? []}
         nowMs={props.limitsNowMs}

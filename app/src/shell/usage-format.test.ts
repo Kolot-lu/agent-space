@@ -1,0 +1,77 @@
+import { expect, test } from "nsh/test";
+import { SAMPLE_PROVIDERS } from "../features/settings/sample-models";
+import {
+  SAMPLE_ACCOUNT_USAGE_CLAUDE,
+  SAMPLE_ACCOUNT_USAGE_STALE,
+  SAMPLE_ACCOUNT_USAGE_UNKNOWN,
+  SAMPLE_ACCOUNT_USAGE_WARN,
+  USAGE_NOW_MS,
+} from "./usage-sample";
+import {
+  highestKnownPercent,
+  usageAsOf,
+  usageBarPercent,
+  usageButtonLabel,
+  usageButtonVisible,
+  usageMeterLabel,
+  usageMeterText,
+  usageMeterWarns,
+  usageProviderBlocks,
+  usageResetCopy,
+  usageUnavailableLine,
+} from "./usage-format";
+
+const FIVE_HOUR = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[0]!.meters[0]!;
+const WEEKLY = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[0]!.meters[1]!;
+const OPUS_POOL = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[1]!;
+const OPUS = OPUS_POOL.meters[0]!;
+const EXTRA = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[2]!;
+
+test("unknown percent is never shown as 0%", () => {
+  expect(usageMeterText(OPUS, USAGE_NOW_MS)).toContain("unknown");
+  expect(usageMeterText(OPUS, USAGE_NOW_MS)).not.toContain("0%");
+  expect(usageBarPercent(undefined)).toBe(0);
+  expect(highestKnownPercent([SAMPLE_ACCOUNT_USAGE_UNKNOWN])).toBe(null);
+  expect(usageButtonLabel(null)).toBe("Usage");
+});
+
+test("highest known percent and reset wording", () => {
+  expect(highestKnownPercent([SAMPLE_ACCOUNT_USAGE_CLAUDE])).toBe(72);
+  expect(usageButtonLabel(72)).toBe("Usage 72%");
+  expect(usageMeterText(FIVE_HOUR, USAGE_NOW_MS)).toBe(
+    "72% · resets in 2 h 10 min",
+  );
+  expect(usageResetCopy(WEEKLY.resets_at, USAGE_NOW_MS)).toMatch(
+    /^resets (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{2}:\d{2}$/,
+  );
+});
+
+test("per-model label, unavailable line, warn, stale footer", () => {
+  expect(usageMeterLabel(OPUS_POOL, OPUS)).toBe("Weekly · Opus");
+  expect(usageUnavailableLine(EXTRA)).toBe(
+    "Extra usage · Disabled by your organization",
+  );
+  expect(usageMeterWarns(SAMPLE_ACCOUNT_USAGE_WARN.pools[0]!.meters[0]!)).toBe(
+    true,
+  );
+  expect(usageMeterWarns(FIVE_HOUR)).toBe(false);
+  expect(usageAsOf(SAMPLE_ACCOUNT_USAGE_STALE.observed_at, USAGE_NOW_MS)).toMatch(
+    /^as of \d{2}:\d{2}$/,
+  );
+  expect(usageAsOf(SAMPLE_ACCOUNT_USAGE_CLAUDE.observed_at, USAGE_NOW_MS)).toBe(
+    null,
+  );
+});
+
+test("button visibility and provider blocks", () => {
+  expect(usageButtonVisible([], [])).toBe(false);
+  expect(usageButtonVisible([], SAMPLE_PROVIDERS)).toBe(true);
+  const blocks = usageProviderBlocks(
+    [SAMPLE_ACCOUNT_USAGE_CLAUDE],
+    SAMPLE_PROVIDERS,
+    USAGE_NOW_MS,
+  );
+  expect(blocks.map((block) => block.provider)).toEqual(["claude", "cursor"]);
+  expect(blocks[1]!.empty).toBe("No usage reading yet");
+  expect(usageBarPercent(140)).toBe(100);
+});
