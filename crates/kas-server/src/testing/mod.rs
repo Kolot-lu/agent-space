@@ -28,7 +28,8 @@ use std::sync::Arc;
 pub use ws::{
     CreateListResult, WsStream, connect, create_project_and_await_list, create_spawn_and_list_idle,
     expect_agent_response, expect_agents_list_contains, expect_project_response, expect_success,
-    expect_welcome, hello_message, recv_server, recv_server_timeout, send_client, send_request,
+    expect_welcome, hello_message, recv_server, recv_server_timeout, sample_new_agent, send_client,
+    send_request,
 };
 
 /// Builds the same shared [`AgentService`]/[`MailboxService`]/[`CoordinatorService`] and

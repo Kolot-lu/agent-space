@@ -41,17 +41,12 @@ impl RecordingSink {
     }
 
     pub(crate) async fn wait_for_usage(&self, timeout: Duration) -> Vec<AccountUsage> {
-        let start = tokio::time::Instant::now();
-        loop {
+        wait_until(timeout, || async {
             let snapshot = self.usages().await;
-            if !snapshot.is_empty() {
-                return snapshot;
-            }
-            if start.elapsed() > timeout {
-                return snapshot;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+            (!snapshot.is_empty()).then_some(snapshot)
+        })
+        .await
+        .unwrap_or_else(Vec::new)
     }
 
     async fn events(&self) -> Vec<AgentEventKind> {
@@ -63,30 +58,39 @@ impl RecordingSink {
         predicate: impl Fn(&[AgentEventKind]) -> bool,
         timeout: Duration,
     ) -> Vec<AgentEventKind> {
-        let start = tokio::time::Instant::now();
-        loop {
+        if let Some(snapshot) = wait_until(timeout, || async {
             let snapshot = self.events().await;
-            if predicate(&snapshot) {
-                return snapshot;
-            }
-            if start.elapsed() > timeout {
-                return snapshot;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            predicate(&snapshot).then_some(snapshot)
+        })
+        .await
+        {
+            return snapshot;
         }
+        self.events().await
     }
 
     async fn pop_permission(&self) -> Option<(PermissionRequestId, PermissionPrompt)> {
-        let start = tokio::time::Instant::now();
-        loop {
-            if let Some(item) = self.permissions.lock().await.pop_front() {
-                return Some(item);
-            }
-            if start.elapsed() > Duration::from_secs(5) {
-                return None;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
+        wait_until(Duration::from_secs(5), || async {
+            self.permissions.lock().await.pop_front()
+        })
+        .await
+    }
+}
+
+async fn wait_until<T, F, Fut>(timeout: Duration, mut poll: F) -> Option<T>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Option<T>>,
+{
+    let start = tokio::time::Instant::now();
+    loop {
+        if let Some(value) = poll().await {
+            return Some(value);
         }
+        if start.elapsed() > timeout {
+            return None;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

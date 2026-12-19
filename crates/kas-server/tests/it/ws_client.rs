@@ -9,14 +9,13 @@ pub(crate) use kas_domain::{
     Recipient, Sender,
 };
 pub(crate) use kas_protocol::{
-    AgentKind, AgentStatus, ClientMessage, Command, CommandOutput, ErrorCode, ModelChoice,
-    NewAgent, Outcome, PROTOCOL_VERSION, PermissionMode, PermissionStatus, RequestId,
-    ServerMessage,
+    AgentStatus, ClientMessage, Command, CommandOutput, ErrorCode, Outcome, PROTOCOL_VERSION,
+    PermissionMode, PermissionStatus, RequestId, ServerMessage,
 };
 pub(crate) use kas_server::testing::{
     UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle,
     expect_project_response, expect_success, expect_welcome, hello_message, recv_server,
-    recv_server_timeout, send_client, send_request, serve_ui,
+    recv_server_timeout, sample_new_agent, send_client, send_request, serve_ui,
 };
 pub(crate) use std::sync::Arc;
 
@@ -38,21 +37,6 @@ pub(crate) fn hello(token: &str, protocol_version: u32) -> ClientMessage {
         protocol_version,
         token: token.to_owned(),
         client: "kas-server-test".into(),
-    }
-}
-
-pub(crate) fn sample_new_agent() -> NewAgent {
-    NewAgent {
-        name: "worker".into(),
-        role: "core".into(),
-        kind: AgentKind::Worker,
-        model: ModelChoice {
-            provider: "claude".into(),
-            model: "opus".into(),
-            reasoning_effort: None,
-        },
-        permission_mode: PermissionMode::Manual,
-        task: None,
     }
 }
 

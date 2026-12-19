@@ -4,7 +4,6 @@
 
 use super::support::call_tool;
 use crate::common::fixture::{Fixture, fixture};
-use kas_app::testing::{monogram_new_project, write_bare_git_dir};
 use kas_domain::Attachment;
 
 async fn store_text(
@@ -51,17 +50,7 @@ async fn send_message_stores_attachment_ids_and_hides_foreign_ids() {
         .expect("messages");
     assert_eq!(messages[0].attachments(), &[stored.id()]);
 
-    let other_git = tempfile::tempdir().expect("tempdir");
-    write_bare_git_dir(other_git.path(), "main");
-    let other = fx
-        .app
-        .projects()
-        .create(monogram_new_project(
-            "Other",
-            other_git.path().to_path_buf(),
-        ))
-        .await
-        .expect("other project");
+    let (other_git, other) = crate::common::fixture::create_other_project(&fx).await;
     let foreign = store_text(&fx, other.id(), "foreign.txt", b"nope").await;
     let _keep = other_git;
     let text = send_note_with(&fx, &foreign.id().to_string()).await;

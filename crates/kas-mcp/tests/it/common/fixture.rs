@@ -285,3 +285,19 @@ fn mcp_command_service(
     );
     (service, runner, governor)
 }
+
+/// Creates a second project named `Other` with its own git temp dir.
+pub(crate) async fn create_other_project(fx: &Fixture) -> (tempfile::TempDir, kas_domain::Project) {
+    let other_git = tempfile::tempdir().expect("tempdir");
+    write_bare_git_dir(other_git.path(), "main");
+    let other = fx
+        .app
+        .projects()
+        .create(kas_app::testing::monogram_new_project(
+            "Other",
+            other_git.path().to_path_buf(),
+        ))
+        .await
+        .expect("other project");
+    (other_git, other)
+}

@@ -1,11 +1,10 @@
 //! Behaviour suite for [`MemoryRepo`].
 
 use crate::ports::{MemoryRepo, ProjectRepo, RecordFilter};
-use crate::testing::suites::helpers::unwrap_ok;
-use kas_domain::test_support::abs_path;
+use crate::testing::suites::helpers::{save_suite_project, unwrap_ok};
 use kas_domain::{
-    MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, Project, ProjectId, ProjectName,
-    RecordLink, RecordStatus, Sender,
+    MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, ProjectId, RecordLink, RecordStatus,
+    Sender,
 };
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -20,8 +19,8 @@ use uuid::Uuid;
 pub async fn run(projects: &dyn ProjectRepo, repo: &dyn MemoryRepo) {
     let project = ProjectId::from_uuid(Uuid::from_u128(21));
     let other = ProjectId::from_uuid(Uuid::from_u128(22));
-    save_project(projects, project, "MemAlpha").await;
-    save_project(projects, other, "MemBeta").await;
+    save_suite_project(projects, project, "MemAlpha", "memory-suite").await;
+    save_suite_project(projects, other, "MemBeta", "memory-suite").await;
 
     let missing = MemoryRecordId::from_uuid(Uuid::from_u128(90));
     assert!(matches!(repo.get(missing).await, Ok(None)));
@@ -206,13 +205,4 @@ fn record(
         },
         at,
     ))
-}
-
-async fn save_project(projects: &dyn ProjectRepo, id: ProjectId, name: &str) {
-    let Some(name) = unwrap_ok(ProjectName::new(name)) else {
-        return;
-    };
-    let mut project = Project::new(id, name, OffsetDateTime::UNIX_EPOCH);
-    assert!(project.set_root(abs_path("memory-suite")).is_ok());
-    assert!(projects.save(&project).await.is_ok());
 }

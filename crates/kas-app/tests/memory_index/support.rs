@@ -76,6 +76,18 @@ pub(crate) fn seed_file(fx: &Fixture, path: &str, hash: &BlobHash, qualified: &s
         .set_content(path, format!("fn {qualified}() {{}}"));
 }
 
+pub(crate) fn seed_alpha_beta(fx: &Fixture) -> (BlobHash, BlobHash) {
+    let hash_a = blob(1);
+    let hash_b = blob(2);
+    seed_file(fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
+    seed_file(fx, "src/beta.rs", &hash_b, "beta", "betatoken");
+    fx.fakes.files.set_tracked(vec![
+        ("src/alpha.rs".into(), hash_a.clone()),
+        ("src/beta.rs".into(), hash_b.clone()),
+    ]);
+    (hash_a, hash_b)
+}
+
 pub(crate) fn unknown_project() -> ProjectId {
     ProjectId::from_uuid(Uuid::from_u128(u128::MAX))
 }
@@ -113,14 +125,5 @@ pub(crate) fn symbol_key(hash: &BlobHash, qualified: &str) -> String {
 }
 
 pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {
-    fx.bus
-        .published()
-        .into_iter()
-        .filter(|event| {
-            matches!(
-                event,
-                kas_app::AppEvent::MemoryChanged { project } if *project == fx.project
-            )
-        })
-        .count()
+    fx.bus.memory_changed_count(fx.project)
 }

@@ -200,14 +200,7 @@ fn auto_on_probe(probe: Arc<FakeHostProbe>) -> Arc<kas_app::ResourceGovernor> {
 }
 
 fn idle_personal_load() -> SystemLoad {
-    SystemLoad {
-        ram_used_percent: 20,
-        ram_total_bytes: 16 << 30,
-        ram_available_bytes: 12 << 30,
-        swap_used_percent: 0,
-        cpu_percent: 10,
-        sampled_at: OffsetDateTime::UNIX_EPOCH,
-    }
+    FakeSystemMonitor::idle_personal_load()
 }
 
 fn flip_to_battery(probe: &FakeHostProbe) {

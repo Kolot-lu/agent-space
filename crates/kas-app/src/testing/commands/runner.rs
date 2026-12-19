@@ -205,34 +205,6 @@ impl CommandRunner for FakeCommandRunner {
         })?;
         let process = Arc::new(FakeProcess::from_script(script));
         lock(&self.spawned).push(Arc::clone(&process));
-        Ok(Box::new(FakeProcessHandle { process }))
-    }
-}
-
-/// Thin handle so `Box<dyn RunningProcess>` can share state with [`FakeCommandRunner::spawned`].
-struct FakeProcessHandle {
-    process: Arc<FakeProcess>,
-}
-
-#[async_trait::async_trait]
-impl RunningProcess for FakeProcessHandle {
-    fn pid(&self) -> Option<u32> {
-        self.process.pid()
-    }
-
-    async fn next_line(&self) -> Option<String> {
-        self.process.next_line().await
-    }
-
-    async fn wait(&self) -> AppResult<i32> {
-        self.process.wait().await
-    }
-
-    async fn kill_tree(&self) -> AppResult<()> {
-        self.process.kill_tree().await
-    }
-
-    fn tree_rss_bytes(&self) -> Option<u64> {
-        self.process.tree_rss_bytes()
+        Ok(Box::new(process))
     }
 }

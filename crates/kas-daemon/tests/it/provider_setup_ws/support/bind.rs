@@ -17,10 +17,7 @@ use kas_app::{
     ProviderSetupService, SecretStore, SettingsRepo,
 };
 use kas_domain::ProviderId;
-use kas_protocol::{
-    AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
-    RequestId,
-};
+use kas_protocol::{ClientMessage, Command, PROTOCOL_VERSION, RequestId};
 use kas_providers::{ProviderLaunchPrep, SearchRoots};
 use kas_server::testing::{
     WsStream, connect, expect_agent_response, expect_project_response, expect_welcome, send_client,
@@ -247,18 +244,7 @@ pub(crate) async fn spawn_claude(ws: &mut WsStream) {
         RequestId(4),
         Command::SpawnAgent {
             project,
-            agent: NewAgent {
-                name: "worker".into(),
-                role: "core".into(),
-                kind: AgentKind::Worker,
-                model: ModelChoice {
-                    provider: "claude".into(),
-                    model: "opus".into(),
-                    reasoning_effort: None,
-                },
-                permission_mode: PermissionMode::Manual,
-                task: None,
-            },
+            agent: kas_server::testing::sample_new_agent(),
         },
     )
     .await;

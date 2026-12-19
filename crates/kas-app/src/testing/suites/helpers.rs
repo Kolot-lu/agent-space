@@ -1,10 +1,13 @@
 //! Shared fixture builders for port suites.
 
 use crate::AppError;
+use crate::ports::ProjectRepo;
+use kas_domain::test_support::abs_path;
 use kas_domain::{
-    Agent, AgentId, AgentKind, AgentName, ModelChoice, ModelId, PermissionMode, ProjectId,
-    ProviderId, RoleName, Task, TaskId, TaskSpec, TaskTitle,
+    Agent, AgentId, AgentKind, AgentName, ModelChoice, ModelId, PermissionMode, Project, ProjectId,
+    ProjectName, ProviderId, RoleName, Task, TaskId, TaskSpec, TaskTitle,
 };
+use time::OffsetDateTime;
 
 /// Asserts a `Result` is `Ok` and returns the value.
 pub(super) fn unwrap_ok<T, E>(result: Result<T, E>) -> Option<T> {
@@ -38,6 +41,21 @@ pub(super) fn todo_task(id: TaskId, project: ProjectId, title: &str) -> Option<T
     let title = unwrap_ok(TaskTitle::new(title))?;
     let role = unwrap_ok(RoleName::new("core"))?;
     Some(Task::new(id, project, title, TaskSpec::default(), role))
+}
+
+/// Saves a named project with `root` so suite foreign keys succeed.
+pub(super) async fn save_suite_project(
+    projects: &dyn ProjectRepo,
+    id: ProjectId,
+    name: &str,
+    root: &str,
+) {
+    let Some(name) = unwrap_ok(ProjectName::new(name)) else {
+        return;
+    };
+    let mut project = Project::new(id, name, OffsetDateTime::UNIX_EPOCH);
+    assert!(project.set_root(abs_path(root)).is_ok());
+    assert!(projects.save(&project).await.is_ok());
 }
 
 /// Asserts delete of a missing id returns [`AppError::NotFound`].

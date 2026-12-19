@@ -55,7 +55,7 @@ fn cpu_pause(budget: &ResourceBudget, load: &SystemLoad, was_paused: bool) -> Op
 }
 
 fn ram_pause(budget: &ResourceBudget, load: &SystemLoad, was_paused: bool) -> Option<PauseReason> {
-    let available = available_ram_percent(load);
+    let available = load.available_ram_percent();
     let pause_below = budget.reserve_ram_percent.saturating_add(RAM_PAUSE_MARGIN);
     let resume_at = pause_below.saturating_add(RAM_RESUME_HEADROOM);
     let low = if was_paused {
@@ -66,14 +66,6 @@ fn ram_pause(budget: &ResourceBudget, load: &SystemLoad, was_paused: bool) -> Op
     low.then_some(PauseReason::MemoryLow {
         available_percent: available,
     })
-}
-
-fn available_ram_percent(load: &SystemLoad) -> u8 {
-    if load.ram_total_bytes == 0 {
-        return 100u8.saturating_sub(load.ram_used_percent);
-    }
-    let percent = u128::from(load.ram_available_bytes) * 100 / u128::from(load.ram_total_bytes);
-    u8::try_from(percent.min(100)).unwrap_or(100)
 }
 
 #[cfg(test)]

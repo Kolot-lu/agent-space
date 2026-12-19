@@ -1,8 +1,9 @@
 //! Short text formatting for memory MCP tools.
 
+use super::format_sender;
 use kas_domain::{
     ChunkSource, CodeMapSlice, MemoryKind, MemoryRecord, RecordLink, RecordStatus, SearchHit,
-    SearchMode, SearchResults, Sender, SummaryView, Symbol,
+    SearchMode, SearchResults, SummaryView, Symbol,
 };
 
 /// Default overview code-map token budget.
@@ -156,14 +157,6 @@ fn record_status_label(status: RecordStatus) -> &'static str {
         RecordStatus::Proposed => "proposed",
         RecordStatus::Superseded => "superseded",
         RecordStatus::Retired => "retired",
-    }
-}
-
-fn format_sender(sender: &Sender) -> String {
-    match sender {
-        Sender::Agent { id } => format!("agent:{id}"),
-        Sender::User => "user".into(),
-        Sender::System => "system".into(),
     }
 }
 

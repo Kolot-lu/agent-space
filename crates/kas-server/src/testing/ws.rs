@@ -63,6 +63,23 @@ pub async fn expect_welcome(ws: &mut WsStream) {
     }
 }
 
+/// Default worker spawn payload used by UI WebSocket tests (`worker` / `core` / Claude opus).
+#[must_use]
+pub fn sample_new_agent() -> NewAgent {
+    NewAgent {
+        name: "worker".into(),
+        role: "core".into(),
+        kind: kas_protocol::AgentKind::Worker,
+        model: kas_protocol::ModelChoice {
+            provider: "claude".into(),
+            model: "opus".into(),
+            reasoning_effort: None,
+        },
+        permission_mode: kas_protocol::PermissionMode::Manual,
+        task: None,
+    }
+}
+
 /// Builds a hello frame for the given UI token.
 #[must_use]
 pub fn hello_message(token: &str, client: &str) -> ClientMessage {

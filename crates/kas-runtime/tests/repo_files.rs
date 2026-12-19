@@ -5,30 +5,17 @@
 use kas_app::AppError;
 use kas_app::ports::RepoFiles;
 use kas_runtime::GitRepoFiles;
+use kas_runtime::testing::{git_out, init_unborn_git_repo};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use tempfile::tempdir;
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .expect("git");
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    git_out(cwd, args)
 }
 
 fn init_repo(path: &Path) {
-    fs::create_dir_all(path).expect("mkdir");
-    git(path, &["init", "-b", "main"]);
-    git(path, &["config", "user.email", "test@example.com"]);
-    git(path, &["config", "user.name", "Test"]);
+    init_unborn_git_repo(path);
 }
 
 fn commit_file(repo: &Path, rel: &str, body: &[u8]) {

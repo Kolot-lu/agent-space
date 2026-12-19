@@ -3,6 +3,7 @@
 mod host;
 mod monitor;
 mod runner;
+mod sysinfo;
 
 pub use host::SysinfoHostProbe;
 pub use monitor::SysinfoMonitor;

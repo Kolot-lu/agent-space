@@ -5,8 +5,7 @@
 use kas_app::{AppError, Workspace};
 use kas_domain::{AgentName, ProjectId};
 use kas_runtime::GitWorkspace;
-use kas_runtime::testing::{init_git_repo, init_unborn_git_repo};
-use std::path::Path;
+use kas_runtime::testing::{git_out, init_git_repo, init_unborn_git_repo};
 use std::process::Command;
 use tempfile::{TempDir, tempdir};
 use uuid::Uuid;
@@ -51,7 +50,7 @@ async fn workspace_add_remove() {
         "worktree not under base"
     );
     assert_eq!(
-        git_output(worktree.as_path(), &["rev-parse", "--is-inside-work-tree"]).trim(),
+        git_out(worktree.as_path(), &["rev-parse", "--is-inside-work-tree"]),
         "true"
     );
     let short: String = project
@@ -62,7 +61,7 @@ async fn workspace_add_remove() {
         .take(8)
         .collect();
     assert_eq!(
-        git_output(worktree.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
+        git_out(worktree.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]),
         format!("kas/{short}/worker")
     );
 
@@ -78,13 +77,12 @@ async fn workspace_add_remove() {
         worktree.display()
     );
     let branch = format!("kas/{short}/worker");
-    assert!(
-        Command::new("git")
-            .args(["rev-parse", "--verify", &format!("refs/heads/{branch}")])
-            .current_dir(fx.repo_dir.path())
-            .status()
-            .expect("branch check")
-            .success(),
+    assert_ne!(
+        git_out(
+            fx.repo_dir.path(),
+            &["rev-parse", "--verify", &format!("refs/heads/{branch}")],
+        ),
+        "",
         "branch must remain after worktree remove"
     );
 }
@@ -108,8 +106,8 @@ async fn two_projects_get_distinct_worktree_branches() {
         .create_worktree(project_b, &agent, fx.repo_dir.path())
         .await
         .expect("worktree b");
-    let branch_a = git_output(wt_a.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let branch_b = git_output(wt_b.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let branch_a = git_out(wt_a.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let branch_b = git_out(wt_b.as_path(), &["rev-parse", "--abbrev-ref", "HEAD"]);
     assert_ne!(branch_a.trim(), branch_b.trim());
     assert!(branch_a.trim().starts_with("kas/"));
     assert!(branch_b.trim().starts_with("kas/"));
@@ -128,15 +126,11 @@ async fn create_first_commit_on_unborn_then_refuses_second() {
         .create_first_commit(repo_dir.path())
         .await
         .expect("first commit");
-    assert!(
-        Command::new("git")
-            .args(["rev-parse", "--verify", "HEAD"])
-            .current_dir(repo_dir.path())
-            .status()
-            .expect("status")
-            .success()
+    assert_ne!(
+        git_out(repo_dir.path(), &["rev-parse", "--verify", "HEAD"]),
+        ""
     );
-    let tracked = git_output(repo_dir.path(), &["ls-files"]);
+    let tracked = git_out(repo_dir.path(), &["ls-files"]);
     assert!(tracked.contains("README.md"));
 
     let err = workspace
@@ -203,18 +197,4 @@ async fn remove_refuses_path_outside_worktrees_base() {
         .await
         .expect_err("outside base");
     assert!(matches!(err, AppError::Validation(msg) if msg.contains("outside")));
-}
-
-fn git_output(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .expect("git");
-    assert!(
-        output.status.success(),
-        "git {args:?} failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
 }

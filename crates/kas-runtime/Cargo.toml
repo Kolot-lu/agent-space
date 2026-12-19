@@ -119,5 +119,10 @@ name = "artifact_fetch"
 path = "tests/artifact_fetch.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "repo_files"
+path = "tests/repo_files.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

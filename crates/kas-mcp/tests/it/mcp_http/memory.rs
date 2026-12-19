@@ -3,12 +3,11 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::memory_support::{create_and_assign, seed_memory, task_id_from};
-use crate::common::fixture::fixture;
+use crate::common::fixture::{create_other_project, fixture};
 use crate::common::http::{call_coord_tool, call_worker_tool, post_ok, router_for, tool_names};
 use crate::common::{INIT_BODY, LIST_BODY};
 use kas_app::ports::EmbedderStatus;
-use kas_app::testing::write_bare_git_dir;
-use kas_domain::{MemoryKind, NewRecord, ProjectName, Sender};
+use kas_domain::{MemoryKind, NewRecord, Sender};
 use kas_mcp::ToolsetKind;
 
 #[tokio::test]
@@ -113,19 +112,7 @@ async fn remember_refuses_rule_and_hides_foreign_records() {
     )
     .await;
     assert!(refused.contains("use propose_rule for rules"), "{refused}");
-    let other_git = tempfile::tempdir().expect("tempdir");
-    write_bare_git_dir(other_git.path(), "main");
-    let other = fx
-        .app
-        .projects()
-        .create(kas_app::NewProject {
-            name: ProjectName::new("Other").unwrap(),
-            root: other_git.path().to_path_buf(),
-            description: None,
-            icon: kas_domain::ProjectIcon::Monogram,
-        })
-        .await
-        .unwrap();
+    let (other_git, other) = create_other_project(&fx).await;
     let foreign = fx
         .app
         .memory()

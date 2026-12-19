@@ -50,17 +50,7 @@ async fn superseded_record_is_not_returned_but_successor_is() {
 
 #[tokio::test]
 async fn supersede_other_project_is_not_found() {
-    let fx = fixture().await;
-    let other = save_project(&fx.deps, "Other", false).await;
-    let original = fx
-        .service
-        .remember(
-            fx.project,
-            Sender::User,
-            fact("Owned", "belongs to the first project", None),
-        )
-        .await
-        .expect("remember");
+    let (fx, other, original) = owned_record_and_foreign_project("Other").await;
     let err = fx
         .service
         .supersede(other, original.id(), "stolen body".into(), Sender::User)
@@ -71,8 +61,25 @@ async fn supersede_other_project_is_not_found() {
 
 #[tokio::test]
 async fn record_from_other_project_is_not_found() {
+    let (fx, other, original) = owned_record_and_foreign_project("Foreign").await;
+    let err = fx
+        .service
+        .record(other, original.id())
+        .await
+        .expect_err("cross project");
+    assert!(matches!(err, AppError::NotFound { .. }));
+    remember_fact(&fx, "Keep", "still searchable after the miss", None).await;
+}
+
+async fn owned_record_and_foreign_project(
+    foreign_name: &str,
+) -> (
+    super::support::Fixture,
+    kas_domain::ProjectId,
+    kas_domain::MemoryRecord,
+) {
     let fx = fixture().await;
-    let other = save_project(&fx.deps, "Foreign", false).await;
+    let other = save_project(&fx.deps, foreign_name, false).await;
     let original = fx
         .service
         .remember(
@@ -82,13 +89,7 @@ async fn record_from_other_project_is_not_found() {
         )
         .await
         .expect("remember");
-    let err = fx
-        .service
-        .record(other, original.id())
-        .await
-        .expect_err("cross project");
-    assert!(matches!(err, AppError::NotFound { .. }));
-    remember_fact(&fx, "Keep", "still searchable after the miss", None).await;
+    (fx, other, original)
 }
 
 #[tokio::test]

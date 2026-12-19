@@ -155,14 +155,5 @@ pub(crate) fn dummy_repo() -> RepoId {
 }
 
 pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {
-    fx.bus
-        .published()
-        .into_iter()
-        .filter(|event| {
-            matches!(
-                event,
-                kas_app::AppEvent::MemoryChanged { project } if *project == fx.project
-            )
-        })
-        .count()
+    fx.bus.memory_changed_count(fx.project)
 }

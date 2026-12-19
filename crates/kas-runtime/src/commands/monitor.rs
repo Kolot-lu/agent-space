@@ -19,9 +19,7 @@ impl SysinfoMonitor {
     /// # Errors
     /// Returns a message when `sysinfo` cannot initialize.
     pub fn new() -> Result<Self, crate::RuntimeError> {
-        let mut system = System::new().map_err(|source| {
-            crate::RuntimeError::message(format!("sysinfo System::new failed: {source}"))
-        })?;
+        let mut system = super::sysinfo::new_system()?;
         system.refresh_memory();
         system.refresh_cpu_usage();
         Ok(Self {

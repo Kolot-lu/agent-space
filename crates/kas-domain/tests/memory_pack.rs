@@ -19,6 +19,12 @@ fn item(text: &str, source: PackSource) -> PackItem {
     }
 }
 
+fn task_section(pack: &ContextPack) -> Option<&PackSection> {
+    pack.sections
+        .iter()
+        .find(|entry| entry.kind == PackSectionKind::Task)
+}
+
 fn section(kind: PackSectionKind, items: Vec<PackItem>) -> PackSection {
     let tokens = items.iter().map(|entry| entry.tokens).sum();
     PackSection {
@@ -111,10 +117,7 @@ fn fit_pack_truncates_task_with_ellipsis() {
         )],
         OffsetDateTime::UNIX_EPOCH,
     );
-    let task = pack
-        .sections
-        .iter()
-        .find(|entry| entry.kind == PackSectionKind::Task);
+    let task = task_section(&pack);
     assert!(task.is_some());
     let Some(task) = task else {
         return;
@@ -143,10 +146,7 @@ fn fit_pack_truncates_overflowing_task_item_and_drops_later() {
         )],
         OffsetDateTime::UNIX_EPOCH,
     );
-    let task = pack
-        .sections
-        .iter()
-        .find(|entry| entry.kind == PackSectionKind::Task);
+    let task = task_section(&pack);
     assert!(task.is_some());
     let Some(task) = task else {
         return;

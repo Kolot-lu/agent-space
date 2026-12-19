@@ -9,14 +9,12 @@ use kas_app::testing::{
     FakeHostProbe, FakeSettingsRepo, MemoryFakes, RecordingEventBus, auto_governor,
     rejecting_memory_deps,
 };
-use kas_app::{AppError, AppResult, BackgroundGate, EventBus, ResourceGovernor, SystemLoad};
+use kas_app::{AppError, AppResult, BackgroundGate, EventBus, ResourceGovernor};
 use kas_domain::{MemoryKind, NewRecord, ProjectId, Sender};
 use kas_embed::{LocalEmbedder, SwitchableEmbedder};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use time::OffsetDateTime;
-
 pub(super) struct Fixture {
     pub memory: Arc<MemoryService>,
     pub project: ProjectId,
@@ -154,22 +152,14 @@ pub(super) fn pause_on_battery(probe: &FakeHostProbe, governor: &ResourceGoverno
     let mut facts = FakeHostProbe::personal_8cpu_16gb();
     facts.on_battery = Some(true);
     probe.set_facts(facts);
-    let _ = governor.on_sample(&idle_load(), 0);
+    let _ = governor.on_sample(
+        &kas_app::testing::FakeSystemMonitor::idle_personal_load(),
+        0,
+    );
     assert!(matches!(
         governor.background(),
         BackgroundGate::Paused { .. }
     ));
-}
-
-fn idle_load() -> SystemLoad {
-    SystemLoad {
-        ram_used_percent: 20,
-        ram_total_bytes: 16 << 30,
-        ram_available_bytes: 12 << 30,
-        swap_used_percent: 0,
-        cpu_percent: 10,
-        sampled_at: OffsetDateTime::UNIX_EPOCH,
-    }
 }
 
 pub(super) async fn wait_until_embedded(memory: &MemoryService, project: ProjectId, embedded: u64) {

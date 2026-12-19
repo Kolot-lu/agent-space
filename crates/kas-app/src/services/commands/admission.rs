@@ -15,7 +15,7 @@ pub fn admit(
             cap: limits.heavy_cap,
         });
     }
-    if available_ram_percent(load) < limits.min_ram_available_percent {
+    if load.available_ram_percent() < limits.min_ram_available_percent {
         return Err(QueueReason::Memory {
             used_percent: load.ram_used_percent,
         });
@@ -26,16 +26,6 @@ pub fn admit(
         });
     }
     Ok(())
-}
-
-/// Available RAM as a percentage of total. Uses the available byte count (which counts reclaimable
-/// caches as free); falls back to `100 - used` when the total is unknown.
-fn available_ram_percent(load: &SystemLoad) -> u8 {
-    if load.ram_total_bytes == 0 {
-        return 100u8.saturating_sub(load.ram_used_percent);
-    }
-    let percent = u128::from(load.ram_available_bytes) * 100 / u128::from(load.ram_total_bytes);
-    u8::try_from(percent.min(100)).unwrap_or(100)
 }
 
 #[cfg(test)]

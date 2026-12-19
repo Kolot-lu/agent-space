@@ -30,3 +30,12 @@ pub(crate) use result::{
 pub(crate) use summary::{
     format_icon, format_message, format_permission, format_project_overview, format_task,
 };
+
+/// MCP text form of a mailbox sender: `agent:<id>`, `user` or `system`.
+pub(crate) fn format_sender(sender: &kas_domain::Sender) -> String {
+    match sender {
+        kas_domain::Sender::Agent { id } => format!("agent:{id}"),
+        kas_domain::Sender::User => "user".into(),
+        kas_domain::Sender::System => "system".into(),
+    }
+}

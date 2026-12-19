@@ -1,8 +1,8 @@
 //! Incremental `refresh_index` behaviour on fakes.
 
 use super::support::{
-    blob, chunk_keys, fixture, keyword_keys, memory_changed_count, seed_file, symbol_key,
-    unknown_project,
+    blob, chunk_keys, fixture, keyword_keys, memory_changed_count, seed_alpha_beta, seed_file,
+    symbol_key, unknown_project,
 };
 use kas_app::AppError;
 use kas_app::ports::CodeMapRepo;
@@ -38,14 +38,7 @@ async fn first_refresh_indexes_supported_files() {
 #[tokio::test]
 async fn second_refresh_with_same_blobs_is_unchanged() {
     let fx = fixture().await;
-    let hash_a = blob(1);
-    let hash_b = blob(2);
-    seed_file(&fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
-    seed_file(&fx, "src/beta.rs", &hash_b, "beta", "betatoken");
-    fx.fakes.files.set_tracked(vec![
-        ("src/alpha.rs".into(), hash_a),
-        ("src/beta.rs".into(), hash_b),
-    ]);
+    let (_hash_a, _hash_b) = seed_alpha_beta(&fx);
     fx.service.refresh_index(fx.project).await.expect("first");
     let before = fx
         .fakes
@@ -108,14 +101,7 @@ async fn changed_blob_reindexes_and_replaces_chunks() {
 #[tokio::test]
 async fn untracked_file_is_removed_with_its_chunks() {
     let fx = fixture().await;
-    let hash_a = blob(1);
-    let hash_b = blob(2);
-    seed_file(&fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
-    seed_file(&fx, "src/beta.rs", &hash_b, "beta", "betatoken");
-    fx.fakes.files.set_tracked(vec![
-        ("src/alpha.rs".into(), hash_a.clone()),
-        ("src/beta.rs".into(), hash_b.clone()),
-    ]);
+    let (hash_a, hash_b) = seed_alpha_beta(&fx);
     fx.service.refresh_index(fx.project).await.expect("first");
 
     fx.fakes
@@ -150,14 +136,7 @@ async fn binary_or_unreadable_file_is_skipped() {
 #[tokio::test]
 async fn ranks_are_set_after_changes() {
     let fx = fixture().await;
-    let hash_a = blob(1);
-    let hash_b = blob(2);
-    seed_file(&fx, "src/alpha.rs", &hash_a, "alpha", "alphatoken");
-    seed_file(&fx, "src/beta.rs", &hash_b, "beta", "betatoken");
-    fx.fakes.files.set_tracked(vec![
-        ("src/alpha.rs".into(), hash_a),
-        ("src/beta.rs".into(), hash_b),
-    ]);
+    seed_alpha_beta(&fx);
     fx.service.refresh_index(fx.project).await.expect("refresh");
     let symbols = fx
         .fakes

@@ -93,6 +93,20 @@ impl RecordingEventBus {
     pub fn published(&self) -> Vec<AppEvent> {
         lock(&self.events).clone()
     }
+
+    /// How many [`AppEvent::MemoryChanged`] events were published for `project`.
+    #[must_use]
+    pub fn memory_changed_count(&self, project: kas_domain::ProjectId) -> usize {
+        self.published()
+            .into_iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    AppEvent::MemoryChanged { project: seen } if *seen == project
+                )
+            })
+            .count()
+    }
 }
 
 impl EventBus for RecordingEventBus {

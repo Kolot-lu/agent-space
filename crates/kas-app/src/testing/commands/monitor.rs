@@ -32,6 +32,19 @@ impl FakeSystemMonitor {
         *lock(&self.load) = load;
     }
 
+    /// Quiet personal-laptop sample: 16 GiB, 20 % RAM used, CPU 10 %.
+    #[must_use]
+    pub fn idle_personal_load() -> SystemLoad {
+        SystemLoad {
+            ram_used_percent: 20,
+            ram_total_bytes: 16 << 30,
+            ram_available_bytes: 12 << 30,
+            swap_used_percent: 0,
+            cpu_percent: 10,
+            sampled_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+
     /// Load sample that admits heavy work under default [`crate::CommandLimits`].
     #[must_use]
     pub fn admitting_load() -> SystemLoad {

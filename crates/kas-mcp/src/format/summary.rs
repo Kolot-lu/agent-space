@@ -1,6 +1,7 @@
 //! One-line summaries for tasks, messages, permissions and projects.
 
-use kas_domain::{Message, MessageKind, PermissionRequest, Project, Sender, Task, TaskStatus};
+use super::format_sender;
+use kas_domain::{Message, MessageKind, PermissionRequest, Project, Task, TaskStatus};
 
 /// One-line task summary.
 #[must_use]
@@ -90,14 +91,6 @@ fn format_message_kind(kind: MessageKind) -> &'static str {
         MessageKind::Handoff => "handoff",
         MessageKind::ContractChanged => "contract_changed",
         MessageKind::Note => "note",
-    }
-}
-
-fn format_sender(sender: &Sender) -> String {
-    match sender {
-        Sender::Agent { id } => format!("agent:{id}"),
-        Sender::User => "user".into(),
-        Sender::System => "system".into(),
     }
 }
 

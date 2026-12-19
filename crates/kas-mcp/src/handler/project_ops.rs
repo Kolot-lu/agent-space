@@ -38,12 +38,11 @@ impl McpHandler {
         &self,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
-        Ok(crate::handler::project_identity::project_detail_result(
-            &self.app,
-            self.app.projects().rescan(caller.project_id).await,
-        )
-        .await)
+        let projects = self.app.projects();
+        crate::handler::project_identity::coord_project_view(self, ctx, |project_id| {
+            projects.rescan(project_id)
+        })
+        .await
     }
 
     /// Sets the project's isolation mode.

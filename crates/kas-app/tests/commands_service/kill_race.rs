@@ -63,36 +63,7 @@ impl CommandRunner for FixedRunner {
         _cwd: &Path,
         _extra_env: &[(String, String)],
     ) -> AppResult<Box<dyn RunningProcess>> {
-        Ok(Box::new(RaceHandle {
-            process: Arc::clone(&self.process),
-        }))
-    }
-}
-
-struct RaceHandle {
-    process: Arc<RaceProcess>,
-}
-
-#[async_trait::async_trait]
-impl RunningProcess for RaceHandle {
-    fn pid(&self) -> Option<u32> {
-        Some(9)
-    }
-
-    async fn next_line(&self) -> Option<String> {
-        self.process.next_line().await
-    }
-
-    async fn wait(&self) -> AppResult<i32> {
-        self.process.wait().await
-    }
-
-    async fn kill_tree(&self) -> AppResult<()> {
-        self.process.kill_tree().await
-    }
-
-    fn tree_rss_bytes(&self) -> Option<u64> {
-        Some(256)
+        Ok(Box::new(Arc::clone(&self.process)))
     }
 }
 
@@ -148,6 +119,29 @@ impl RaceProcess {
         self.kill_notify.notify_waiters();
         tokio::task::yield_now().await;
         Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl RunningProcess for RaceProcess {
+    fn pid(&self) -> Option<u32> {
+        Some(9)
+    }
+
+    async fn next_line(&self) -> Option<String> {
+        RaceProcess::next_line(self).await
+    }
+
+    async fn wait(&self) -> AppResult<i32> {
+        RaceProcess::wait(self).await
+    }
+
+    async fn kill_tree(&self) -> AppResult<()> {
+        RaceProcess::kill_tree(self).await
+    }
+
+    fn tree_rss_bytes(&self) -> Option<u64> {
+        Some(256)
     }
 }
 

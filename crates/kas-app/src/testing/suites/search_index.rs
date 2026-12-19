@@ -1,10 +1,8 @@
 //! Behaviour suite for [`SearchIndex`].
 
 use crate::ports::{EmbedModel, ProjectRepo, SearchIndex};
-use crate::testing::suites::helpers::unwrap_ok;
-use kas_domain::test_support::abs_path;
-use kas_domain::{Chunk, ChunkSource, MemoryRecordId, Project, ProjectId, ProjectName, SearchKind};
-use time::OffsetDateTime;
+use crate::testing::suites::helpers::save_suite_project;
+use kas_domain::{Chunk, ChunkSource, MemoryRecordId, ProjectId, SearchKind};
 use uuid::Uuid;
 
 /// Runs the generic search-index checks against `index`.
@@ -14,8 +12,8 @@ use uuid::Uuid;
 pub async fn run(projects: &dyn ProjectRepo, index: &dyn SearchIndex) {
     let project = ProjectId::from_uuid(Uuid::from_u128(51));
     let other = ProjectId::from_uuid(Uuid::from_u128(52));
-    save_project(projects, project, "SearchA").await;
-    save_project(projects, other, "SearchB").await;
+    save_suite_project(projects, project, "SearchA", "search-suite").await;
+    save_suite_project(projects, other, "SearchB", "search-suite").await;
 
     let model = EmbedModel {
         id: "suite-model".into(),
@@ -95,13 +93,4 @@ fn chunk(key: &str, kind: SearchKind, title: &str, text: &str) -> Chunk {
         title: title.into(),
         text: text.into(),
     }
-}
-
-async fn save_project(projects: &dyn ProjectRepo, id: ProjectId, name: &str) {
-    let Some(name) = unwrap_ok(ProjectName::new(name)) else {
-        return;
-    };
-    let mut project = Project::new(id, name, OffsetDateTime::UNIX_EPOCH);
-    assert!(project.set_root(abs_path("search-suite")).is_ok());
-    assert!(projects.save(&project).await.is_ok());
 }

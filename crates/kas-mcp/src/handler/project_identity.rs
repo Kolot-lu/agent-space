@@ -10,6 +10,20 @@ use kas_domain::{
 };
 use rmcp::model::CallToolResult;
 
+/// Authenticates the coordinator and formats `load(project_id)` as project detail.
+pub(super) async fn coord_project_view<F, Fut>(
+    handler: &crate::handler::McpHandler,
+    ctx: rmcp::service::RequestContext<rmcp::RoleServer>,
+    load: F,
+) -> Result<rmcp::model::CallToolResult, rmcp::ErrorData>
+where
+    F: FnOnce(kas_domain::ProjectId) -> Fut,
+    Fut: std::future::Future<Output = AppResult<Project>>,
+{
+    let caller = crate::resolve::require_coord_caller(&ctx, &handler.tokens)?;
+    Ok(project_detail_result(&handler.app, load(caller.project_id).await).await)
+}
+
 /// Formats a loaded project (with optional folder scan) as a tool text result.
 pub(super) async fn project_detail_result(
     app: &McpApp,

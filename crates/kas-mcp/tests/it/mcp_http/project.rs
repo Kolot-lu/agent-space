@@ -3,12 +3,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::support::call_tool;
-use crate::common::fixture::{fixture, settings_model};
+use crate::common::fixture::{create_other_project, fixture, settings_model};
 use crate::common::http::{post_ok, router_for, tool_names, tool_text};
 use crate::common::{INIT_BODY, LIST_BODY};
 use kas_app::AppEvent;
-use kas_app::testing::{sample_model, write_bare_git_dir};
-use kas_domain::{AgentKind, AgentName, PermissionMode, ProjectName, RoleName};
+use kas_app::testing::sample_model;
+use kas_domain::{AgentKind, AgentName, PermissionMode, RoleName};
 use kas_mcp::ToolsetKind;
 use std::sync::Arc;
 
@@ -154,19 +154,7 @@ async fn set_permission_mode_respects_coordinator_cap() {
 #[tokio::test]
 async fn foreign_agent_ids_are_not_found() {
     let fx = fixture("kas-mcp-http-wt").await;
-    let other_git = tempfile::tempdir().expect("tempdir");
-    write_bare_git_dir(other_git.path(), "main");
-    let other_project = fx
-        .app
-        .projects()
-        .create(kas_app::NewProject {
-            name: ProjectName::new("Other").unwrap(),
-            root: other_git.path().to_path_buf(),
-            description: None,
-            icon: kas_domain::ProjectIcon::Monogram,
-        })
-        .await
-        .unwrap();
+    let (other_git, other_project) = create_other_project(&fx).await;
     let foreign = fx
         .agents
         .spawn(

@@ -3,6 +3,7 @@
 use crate::AppResult;
 use kas_domain::CommandProgress;
 use std::path::Path;
+use std::sync::Arc;
 use time::OffsetDateTime;
 
 /// What the daemon does when RAM stays above the act threshold.
@@ -113,6 +114,21 @@ pub struct SystemLoad {
     pub sampled_at: OffsetDateTime,
 }
 
+impl SystemLoad {
+    /// Available RAM as a percentage of total.
+    ///
+    /// Uses [`Self::ram_available_bytes`] (reclaimable caches count as free). When the
+    /// total is unknown, falls back to `100 - ram_used_percent`.
+    #[must_use]
+    pub fn available_ram_percent(&self) -> u8 {
+        if self.ram_total_bytes == 0 {
+            return 100u8.saturating_sub(self.ram_used_percent);
+        }
+        let percent = u128::from(self.ram_available_bytes) * 100 / u128::from(self.ram_total_bytes);
+        u8::try_from(percent.min(100)).unwrap_or(100)
+    }
+}
+
 /// Samples RAM/swap/CPU. Implemented in `kas-runtime` with `sysinfo`.
 pub trait SystemMonitor: Send + Sync {
     /// Returns a fresh load sample.
@@ -136,6 +152,32 @@ pub trait RunningProcess: Send + Sync {
 
     /// Current resident memory of the tree in bytes, when the platform can tell.
     fn tree_rss_bytes(&self) -> Option<u64>;
+}
+
+#[async_trait::async_trait]
+impl<P> RunningProcess for Arc<P>
+where
+    P: RunningProcess + ?Sized,
+{
+    fn pid(&self) -> Option<u32> {
+        (**self).pid()
+    }
+
+    async fn next_line(&self) -> Option<String> {
+        (**self).next_line().await
+    }
+
+    async fn wait(&self) -> AppResult<i32> {
+        (**self).wait().await
+    }
+
+    async fn kill_tree(&self) -> AppResult<()> {
+        (**self).kill_tree().await
+    }
+
+    fn tree_rss_bytes(&self) -> Option<u64> {
+        (**self).tree_rss_bytes()
+    }
 }
 
 /// Starts processes for commands. Implemented in `kas-runtime` over `ProcessRunner`.
