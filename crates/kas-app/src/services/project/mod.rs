@@ -7,6 +7,7 @@ use crate::ports::FolderScan;
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
     IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName, Repo, RepoId,
+    plain_path,
 };
 use naming::{RepoNameSeed, unique_repo_name};
 use std::collections::{HashMap, HashSet};
@@ -96,7 +97,7 @@ impl ProjectService {
         let keep: HashMap<PathBuf, RepoId> = project
             .repos()
             .iter()
-            .map(|repo| (repo.path().to_path_buf(), repo.id()))
+            .map(|repo| (plain_path(repo.path()), repo.id()))
             .collect();
         let repos = self.build_repos(id, &scan, Some(&keep))?;
         project.set_repos(repos)?;
@@ -140,10 +141,16 @@ impl ProjectService {
         self.save_and_publish(project).await
     }
 
-    /// Finds an existing project whose stored root equals `root` (already normalised by the scanner).
+    /// Finds an existing project whose stored root is the same folder as `root`.
+    ///
+    /// Compares [`plain_path`] on both sides so a stored verbatim Windows root matches a
+    /// later plain scan of the same folder.
     async fn find_by_root(&self, root: &Path) -> AppResult<Option<Project>> {
+        let root = plain_path(root);
         let projects = self.deps.projects.list().await?;
-        Ok(projects.into_iter().find(|project| project.root() == root))
+        Ok(projects
+            .into_iter()
+            .find(|project| plain_path(project.root()) == root))
     }
 
     async fn save_and_publish(&self, project: Project) -> AppResult<Project> {
@@ -200,7 +207,7 @@ impl ProjectService {
             };
             let name = unique_repo_name(&seed, &mut used_names)?;
             let id = keep
-                .and_then(|map| map.get(&detected.path).copied())
+                .and_then(|map| map.get(&plain_path(&detected.path)).copied())
                 .unwrap_or_else(|| RepoId::from_uuid(self.deps.ids.next_uuid()));
             let branch = detected
                 .default_branch

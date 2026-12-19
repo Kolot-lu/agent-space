@@ -6,7 +6,7 @@ use super::leftover::{PathPrep, branch_checkout_path, prepare_worktree_path};
 use crate::RuntimeError;
 use crate::git::cmd::{git, git_raw};
 use kas_app::{AppError, AppResult};
-use kas_domain::AgentName;
+use kas_domain::{AgentName, plain_path};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -25,13 +25,14 @@ pub(super) async fn create_worktree_on_inner(
         .await
         .map_err(map_create_worktree_error)?;
     let path = GitWorkspace::zone_worktree_path(zone, agent, repo).map_err(AppError::from)?;
+    let stored = plain_path(&path);
     match prepare_worktree_path(zone, repo, &path, branch).await? {
-        PathPrep::Reuse => Ok(path),
+        PathPrep::Reuse => Ok(stored),
         PathPrep::Add => {
             add_worktree(repo, &path, branch, base)
                 .await
                 .map_err(map_create_worktree_error)?;
-            Ok(path)
+            Ok(stored)
         }
     }
 }

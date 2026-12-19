@@ -9,8 +9,8 @@ pub(crate) use kas_app::testing::{
 };
 pub(crate) use kas_app::{AppError, AppEvent, Deps, ProjectService, TaskService};
 pub(crate) use kas_domain::{
-    AgentId, IsolationMode, ProjectIcon, ProjectId, RepoId, RoleName, TaskCommand, TaskSpec,
-    TaskStatus, TaskTitle,
+    AgentId, IsolationMode, Project, ProjectIcon, ProjectId, ProjectName, Repo, RepoId, RepoName,
+    RoleName, TaskCommand, TaskSpec, TaskStatus, TaskTitle,
 };
 use std::path::PathBuf;
 use std::sync::Arc;

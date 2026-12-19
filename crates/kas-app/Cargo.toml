@@ -26,6 +26,7 @@ testing = ["dep:sha2", "dep:hex"]
 [dev-dependencies]
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 async-trait = { workspace = true }
+serde_json = { workspace = true }
 tempfile = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }

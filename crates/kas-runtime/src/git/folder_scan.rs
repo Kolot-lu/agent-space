@@ -3,6 +3,7 @@
 use super::cmd::git;
 use crate::RuntimeError;
 use kas_app::{AppError, AppResult, DetectedRepo, FolderScan, FolderScanner};
+use kas_domain::plain_path;
 use std::path::{Path, PathBuf};
 
 /// Maximum directory entries visited in one scan.
@@ -112,8 +113,8 @@ fn discover(root: PathBuf) -> Result<Discovered, ScanError> {
         &mut visited,
     )?;
     Ok(Discovered {
-        root: canonical,
-        repo_paths,
+        root: plain_path(&canonical),
+        repo_paths: repo_paths.iter().map(|path| plain_path(path)).collect(),
         has_other_files,
     })
 }

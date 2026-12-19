@@ -1,4 +1,5 @@
 use super::*;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[tokio::test]
@@ -216,4 +217,109 @@ async fn create_first_commit_rejects_foreign_repo() {
         .await
         .expect_err("foreign");
     assert!(matches!(err, AppError::NotFound { entity: "repo", .. }));
+}
+
+#[tokio::test]
+async fn create_treats_verbatim_and_plain_roots_as_one_folder() {
+    let (scanner, repo, projects) = project_service_with_scanner();
+    let stored_root = PathBuf::from(r"\\?\C:\x\proj");
+    let scan_root = PathBuf::from(r"C:\x\proj");
+    let stored = seeded_project("Alpha", &stored_root, None);
+    repo.save(&stored).await.expect("seed stored project");
+
+    scanner.script(
+        scan_root.clone(),
+        Ok(FolderScan {
+            root: scan_root.clone(),
+            root_is_repo: false,
+            repos: Vec::new(),
+            has_other_files: false,
+        }),
+    );
+    let err = projects
+        .create(new_project("Beta", scan_root))
+        .await
+        .expect_err("duplicate folder");
+    assert!(
+        matches!(
+            err,
+            AppError::AlreadyExists { entity: "project", ref id }
+                if id.contains("Alpha")
+        ),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn rescan_keeps_repo_id_when_stored_path_is_verbatim() {
+    let (scanner, repo, projects) = project_service_with_scanner();
+    let stored_root = PathBuf::from(r"\\?\C:\x\proj");
+    let stored_repo = stored_root.clone();
+    let scan_repo = PathBuf::from(r"C:\x\proj");
+    let scan_root = if scan_repo.is_absolute() {
+        scan_repo.clone()
+    } else {
+        // `C:\…` is not absolute on Unix; rescan still writes scan.root through set_root.
+        kas_domain::test_support::abs_path("plain-proj")
+    };
+    let stored = seeded_project("Alpha", &stored_root, Some(stored_repo));
+    let repo_id = stored.repos()[0].id();
+    repo.save(&stored).await.expect("seed stored project");
+
+    scanner.script(
+        stored_root,
+        Ok(FolderScan {
+            root: scan_root,
+            root_is_repo: true,
+            repos: vec![detected_repo(scan_repo.clone(), true)],
+            has_other_files: false,
+        }),
+    );
+    let rescanned = projects.rescan(stored.id()).await.expect("rescan");
+    assert_eq!(rescanned.repos().len(), 1);
+    assert_eq!(rescanned.repos()[0].id(), repo_id);
+    assert_eq!(rescanned.repos()[0].path(), scan_repo.as_path());
+}
+
+fn project_service_with_scanner() -> (
+    Arc<FakeFolderScanner>,
+    Arc<dyn kas_app::ProjectRepo>,
+    ProjectService,
+) {
+    let bus = Arc::new(RecordingEventBus::new());
+    let mut deps = test_deps(Arc::clone(&bus));
+    let scanner = Arc::new(FakeFolderScanner::new());
+    deps.folder_scanner = Arc::clone(&scanner) as Arc<dyn kas_app::FolderScanner>;
+    let repo = Arc::clone(&deps.projects);
+    (scanner, repo, ProjectService::new(deps))
+}
+
+fn seeded_project(name: &str, root: &Path, repo_path: Option<PathBuf>) -> Project {
+    let mut project = Project::new(
+        ProjectId::from_uuid(Uuid::now_v7()),
+        ProjectName::new(name).expect("name"),
+        time::OffsetDateTime::UNIX_EPOCH,
+    );
+    project
+        .set_root(kas_domain::test_support::abs_path("seed-root"))
+        .expect("absolute seed root");
+    if let Some(path) = repo_path.as_ref() {
+        let repo = Repo::new(
+            RepoId::from_uuid(Uuid::now_v7()),
+            project.id(),
+            RepoName::new("main").expect("repo name"),
+            path.clone(),
+            "main".into(),
+            None,
+            Vec::new(),
+        )
+        .expect("repo");
+        project.set_repos(vec![repo]).expect("repos");
+    }
+    let mut value = serde_json::to_value(&project).expect("serialize project");
+    value["root"] = serde_json::json!(root.to_string_lossy());
+    if let Some(path) = repo_path {
+        value["repos"][0]["path"] = serde_json::json!(path.to_string_lossy());
+    }
+    serde_json::from_value(value).expect("project with stored path")
 }

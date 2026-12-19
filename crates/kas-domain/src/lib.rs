@@ -17,6 +17,7 @@ mod message;
 mod model;
 mod model_defaults;
 mod names;
+mod paths;
 mod permission;
 mod project;
 mod repo;
@@ -63,6 +64,7 @@ pub use names::{
     AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RepoName, RoleName, SessionId,
     TaskTitle,
 };
+pub use paths::plain_path;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };

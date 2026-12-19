@@ -112,6 +112,24 @@ async fn strips_https_credentials() {
     );
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn scan_root_is_not_verbatim() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = scan(dir.path()).await;
+    let canonical = fs::canonicalize(dir.path()).unwrap();
+    assert_eq!(
+        result.root,
+        kas_domain::plain_path(&canonical),
+        "scan root should be the plain form of the canonical path"
+    );
+    assert!(
+        !result.root.to_string_lossy().starts_with(r"\\?\"),
+        "scan root still verbatim: {}",
+        result.root.display()
+    );
+}
+
 #[tokio::test]
 async fn folder_scanner_suite() {
     kas_app::testing::suites::folder_scanner::run(&scanner()).await;

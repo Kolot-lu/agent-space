@@ -1,6 +1,7 @@
 //! Volume free/total bytes and same-device checks. No extra crates.
 
 use super::size::device_id;
+use kas_domain::plain_path;
 use std::path::{Path, PathBuf};
 use sysinfo::Disks;
 
@@ -41,7 +42,7 @@ pub(super) fn volume_space(path: &Path) -> (u64, u64) {
 /// Pure longest-mount-prefix lookup used by [`volume_space`].
 pub(super) fn space_from_disks(path: &Path, disks: &[(PathBuf, u64, u64)]) -> (u64, u64) {
     let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let canonical = normalize_canonical_path(&canonical);
+    let canonical = plain_path(&canonical);
     let mut best: Option<(usize, u64, u64)> = None;
     for (mount, free, total) in disks {
         if !canonical.starts_with(mount) {
@@ -55,25 +56,9 @@ pub(super) fn space_from_disks(path: &Path, disks: &[(PathBuf, u64, u64)]) -> (u
     best.map_or((0, 0), |(_, free, total)| (free, total))
 }
 
-/// Strips a Windows verbatim disk prefix (`\\?\C:`) so mount matching works.
-///
-/// A no-op when the path is not a verbatim drive path (including every Unix path).
-pub(super) fn normalize_canonical_path(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    let bytes = text.as_bytes();
-    if bytes.len() >= 6
-        && bytes.starts_with(br"\\?\")
-        && bytes[4].is_ascii_alphabetic()
-        && bytes[5] == b':'
-    {
-        return PathBuf::from(&text[4..]);
-    }
-    path.to_path_buf()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{normalize_canonical_path, space_from_disks};
+    use super::space_from_disks;
     use kas_domain::test_support::abs_path;
     use std::path::PathBuf;
 
@@ -92,18 +77,5 @@ mod tests {
         assert_eq!(space_from_disks(&other.join("x"), &disks), (30, 300));
         assert_eq!(space_from_disks(&root.join("usr"), &disks), (10, 100));
         assert_eq!(space_from_disks(&PathBuf::from("relative"), &[]), (0, 0));
-    }
-
-    #[test]
-    fn strips_windows_verbatim_disk_prefix() {
-        let verbatim = PathBuf::from(r"\\?\C:\work\proj");
-        assert_eq!(
-            normalize_canonical_path(&verbatim),
-            PathBuf::from(r"C:\work\proj")
-        );
-        let mount = PathBuf::from(r"C:\");
-        assert_eq!(normalize_canonical_path(&mount), mount);
-        let unix = PathBuf::from("/Volumes/Data/project");
-        assert_eq!(normalize_canonical_path(&unix), unix);
     }
 }
