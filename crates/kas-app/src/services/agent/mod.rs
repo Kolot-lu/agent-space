@@ -5,6 +5,7 @@ mod lifecycle;
 mod limit_resume;
 mod pause;
 mod permissions;
+mod send_user;
 mod user_message;
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};

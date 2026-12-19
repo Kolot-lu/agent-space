@@ -45,9 +45,7 @@ async fn answer_given_during_registration_reaches_the_agent() {
         .expect("start session");
     assert!(sink.session.set(Arc::clone(&session)).is_ok());
     session
-        .prompt(PromptInput {
-            text: "please edit the file".into(),
-        })
+        .prompt(PromptInput::text("please edit the file"))
         .await
         .expect("prompt");
     let events = wait_for_text_and_end_turn(&sink.events, "done").await;

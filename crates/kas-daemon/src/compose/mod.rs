@@ -17,7 +17,7 @@ use kas_app::{
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, SearchRoots};
-use kas_runtime::{FsProjectAssets, GitWorkspace, KeyringSecretStore};
+use kas_runtime::{FsAttachmentFiles, FsProjectAssets, GitWorkspace, KeyringSecretStore};
 use kas_server::{ShutdownHandle, UiServer};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -140,12 +140,15 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     ));
     let project_assets = FsProjectAssets::new(&config.data_dir)
         .map_err(|err| anyhow::anyhow!("project assets: {err}"))?;
+    let attachment_files = FsAttachmentFiles::new(&config.data_dir)
+        .map_err(|err| anyhow::anyhow!("attachment files: {err}"))?;
     let deps = wiring::app_deps(
         &store,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         mcp,
         workspace,
         project_assets,
+        attachment_files,
         Arc::clone(&settings_repo),
         Arc::clone(&secrets),
         roots.clone(),

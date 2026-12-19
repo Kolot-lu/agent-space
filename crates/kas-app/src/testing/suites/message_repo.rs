@@ -124,4 +124,13 @@ pub async fn run(repo: &dyn MessageRepo) {
     assert!(repo.save(&updated).await.is_ok());
     let round_trip = repo.get(id_mid).await;
     assert!(matches!(round_trip, Ok(Some(ref message)) if message.read_at().is_some()));
+
+    let attach = kas_domain::AttachmentId::from_uuid(ids.next_uuid());
+    let with_files = newest.clone().with_attachments(vec![attach]);
+    assert!(repo.save(&with_files).await.is_ok());
+    let loaded = repo.get(id_new).await;
+    assert!(matches!(
+        loaded,
+        Ok(Some(ref message)) if message.attachments() == [attach]
+    ));
 }

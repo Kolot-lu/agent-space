@@ -82,6 +82,10 @@ define_id!(
     /// Identifier of one command run.
     CommandId
 );
+define_id!(
+    /// Identifies an [`Attachment`](crate::Attachment).
+    AttachmentId
+);
 
 #[cfg(test)]
 mod tests {

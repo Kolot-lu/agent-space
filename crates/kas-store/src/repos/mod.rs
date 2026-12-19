@@ -1,6 +1,7 @@
 //! SQLite implementations of repository ports.
 
 mod agent;
+mod attachments;
 mod identity_undo;
 mod limit_timers;
 mod message;
@@ -11,6 +12,7 @@ mod settings;
 mod task;
 
 pub use agent::SqliteAgentRepo;
+pub use attachments::SqliteAttachmentRepo;
 pub use identity_undo::SqliteIdentityUndoRepo;
 pub use limit_timers::SqliteLimitTimerRepo;
 pub use message::SqliteMessageRepo;

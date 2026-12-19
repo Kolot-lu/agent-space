@@ -1,6 +1,6 @@
 //! Domain events emitted by an agent session.
 
-use crate::{AgentId, PermissionRequestId, TokenUsage};
+use crate::{AgentId, AttachmentId, PermissionRequestId, TokenUsage};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -118,6 +118,9 @@ pub enum AgentEventKind {
     UserMessage {
         /// Message text as typed.
         text: String,
+        /// Attachments sent with the message; omitted from JSON when empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<AttachmentId>,
     },
     /// Assistant-visible text chunk.
     AssistantText {
@@ -238,5 +241,18 @@ mod tests {
         assert_eq!(LimitKind::Weekly.name(), "weekly");
         assert_eq!(LimitKind::RateLimit.name(), "rate_limit");
         assert_eq!(LimitKind::Unknown.name(), "unknown");
+    }
+
+    #[test]
+    fn user_message_without_attachments_decodes() {
+        let json = r#"{"type":"user_message","text":"hello"}"#;
+        let kind: AgentEventKind = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            kind,
+            AgentEventKind::UserMessage {
+                text: "hello".into(),
+                attachments: Vec::new(),
+            }
+        );
     }
 }

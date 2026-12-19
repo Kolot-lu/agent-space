@@ -5,9 +5,7 @@ async fn fake_session_basic() {
     let (session, sink, _connector) = start_session("basic.json").await;
     assert_eq!(session.session_id(), SessionId::new("sess-1").unwrap());
     session
-        .prompt(PromptInput {
-            text: "say hello please".into(),
-        })
+        .prompt(PromptInput::text("say hello please"))
         .await
         .expect("prompt");
     let events = wait_for_text_and_end_turn(&sink, "hi").await;
@@ -23,9 +21,7 @@ async fn fake_session_basic() {
 async fn fake_session_permission() {
     let (session, sink, _connector) = start_session("permission.json").await;
     session
-        .prompt(PromptInput {
-            text: "please edit the file".into(),
-        })
+        .prompt(PromptInput::text("please edit the file"))
         .await
         .expect("prompt");
     let (request_id, prompt) = sink.pop_permission().await.expect("permission prompt");
@@ -44,9 +40,7 @@ async fn fake_session_permission() {
 async fn fake_session_cancel() {
     let (session, sink, _connector) = start_session("cancel.json").await;
     session
-        .prompt(PromptInput {
-            text: "run a long turn".into(),
-        })
+        .prompt(PromptInput::text("run a long turn"))
         .await
         .expect("prompt");
     tokio::time::sleep(Duration::from_millis(80)).await;

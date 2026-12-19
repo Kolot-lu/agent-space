@@ -168,13 +168,17 @@ impl AgentService {
     /// Returns [`AppError::NotFound`] when the agent or live session is missing,
     /// [`AppError::Domain`] on invalid transitions, or provider failures.
     pub async fn send_input(&self, id: AgentId, text: String) -> AppResult<()> {
+        self.prompt_session(id, PromptInput::text(text)).await
+    }
+
+    pub(super) async fn prompt_session(&self, id: AgentId, input: PromptInput) -> AppResult<()> {
         let mut agent = self.load_agent(id).await?;
         let session = self.require_session(id)?;
         if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Starting) {
             agent.apply(AgentCommand::TurnStarted)?;
             self.save_agent(agent).await?;
         }
-        session.prompt(PromptInput { text }).await
+        session.prompt(input).await
     }
 
     /// Closes the live session, stops the agent and removes it from the live map.

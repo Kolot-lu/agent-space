@@ -190,8 +190,23 @@ CREATE TABLE limit_timers (
 );
 ";
 
+/// Schema V11: chat attachment records and mailbox message attachment ids.
+pub(crate) const V11: &str = r"
+CREATE TABLE attachments (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX attachments_project_sha256 ON attachments (project_id, sha256);
+ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]';
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 10;
+pub const LATEST: u32 = 11;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -210,6 +225,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V8", V8),
         ("V9", V9),
         ("V10", V10),
+        ("V11", V11),
     ]
 }
 
@@ -243,6 +259,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (8, V8),
         (9, V9),
         (10, V10),
+        (11, V11),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -102,6 +102,11 @@ path = "tests/project_assets.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "attachment_files"
+path = "tests/attachment_files.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "process_runner"
 path = "tests/process_runner.rs"
 

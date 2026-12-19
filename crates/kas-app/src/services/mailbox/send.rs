@@ -1,0 +1,78 @@
+//! Mailbox send and send-with-attachments.
+
+use super::MailboxService;
+use crate::AppResult;
+use crate::services::attachment::load_in_project;
+use kas_domain::{AttachmentId, Message, MessageId, MessageKind, ProjectId, Recipient, Sender};
+
+impl MailboxService {
+    /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent.
+    ///
+    /// Sender [`Sender::Agent`] must exist. Direct [`Recipient::Agent`] missing → [`crate::AppError::NotFound`]
+    /// before save. Publishes [`crate::AppEvent::MessageSaved`] per stored row, then runs delivery policy
+    /// per recipient.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] for a missing sender or direct recipient agent,
+    /// [`crate::AppError::Domain`] on invalid message fields, or storage failures.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send(
+        &self,
+        project: ProjectId,
+        from: Sender,
+        to: Recipient,
+        kind: MessageKind,
+        subject: String,
+        body: String,
+        reply_to: Option<MessageId>,
+    ) -> AppResult<Vec<Message>> {
+        self.send_with_attachments(project, from, to, kind, subject, body, reply_to, Vec::new())
+            .await
+    }
+
+    /// Like [`Self::send`], and stores `attachments` on every fanned-out message.
+    ///
+    /// Every id must exist and belong to `project`.
+    ///
+    /// # Errors
+    /// Same as [`Self::send`], plus [`crate::AppError::NotFound`] for a missing or foreign attachment.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_with_attachments(
+        &self,
+        project: ProjectId,
+        from: Sender,
+        to: Recipient,
+        kind: MessageKind,
+        subject: String,
+        body: String,
+        reply_to: Option<MessageId>,
+        attachments: Vec<AttachmentId>,
+    ) -> AppResult<Vec<Message>> {
+        self.require_sender_exists(&from).await?;
+        for id in &attachments {
+            load_in_project(&self.deps, project, *id).await?;
+        }
+        let recipients = self.resolve_recipients(project, &from, &to).await?;
+        let created_at = self.deps.clock.now();
+        let mut stored = Vec::with_capacity(recipients.len());
+        for agent_id in recipients {
+            let id = MessageId::from_uuid(self.deps.ids.next_uuid());
+            let message = Message::new(
+                id,
+                project,
+                from.clone(),
+                Recipient::Agent { id: agent_id },
+                kind,
+                subject.clone(),
+                body.clone(),
+                reply_to,
+                created_at,
+            )?
+            .with_attachments(attachments.clone());
+            self.persist(&message).await?;
+            stored.push(message);
+            self.try_deliver_on_send(agent_id).await?;
+        }
+        Ok(stored)
+    }
+}

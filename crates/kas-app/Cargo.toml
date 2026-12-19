@@ -17,9 +17,10 @@ time = { workspace = true }
 tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
+sha2 = { workspace = true, optional = true }
 
 [features]
-testing = []
+testing = ["dep:sha2"]
 
 [dev-dependencies]
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
@@ -122,6 +123,16 @@ required-features = ["testing"]
 [[test]]
 name = "limit_timers_suite"
 path = "tests/limit_timers_suite.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "attachments_suite"
+path = "tests/attachments_suite.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "attachments"
+path = "tests/attachments.rs"
 required-features = ["testing"]
 
 [lints]

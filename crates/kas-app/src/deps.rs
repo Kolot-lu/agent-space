@@ -2,9 +2,9 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentConnector, AgentRepo, Clock, EventLog, FolderScanner, IdGen, LaunchPrep, LimitTimerRepo,
-    McpAccess, MessageRepo, PermissionRepo, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo,
-    TaskRepo, Workspace,
+    AgentConnector, AgentRepo, AttachmentFiles, AttachmentRepo, Clock, EventLog, FolderScanner,
+    IdGen, LaunchPrep, LimitTimerRepo, McpAccess, MessageRepo, PermissionRepo, ProjectAssets,
+    ProjectIdentityUndoRepo, ProjectRepo, TaskRepo, Workspace,
 };
 use std::sync::Arc;
 
@@ -27,6 +27,10 @@ pub struct Deps {
     pub limit_timers: Arc<dyn LimitTimerRepo>,
     /// Project asset files (icons) under the app data directory.
     pub project_assets: Arc<dyn ProjectAssets>,
+    /// Chat attachment records.
+    pub attachments: Arc<dyn AttachmentRepo>,
+    /// Chat attachment file bytes.
+    pub attachment_files: Arc<dyn AttachmentFiles>,
     /// Per-agent event timeline.
     pub event_log: Arc<dyn EventLog>,
     /// Provider connector for starting sessions.

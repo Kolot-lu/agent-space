@@ -1,6 +1,7 @@
 //! In-memory fakes and generic port suites (feature `testing`).
 
 mod agent;
+mod attachment_files;
 mod backup_store;
 mod commands;
 mod delivery;
@@ -22,6 +23,7 @@ mod system;
 mod util;
 
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
+pub use attachment_files::FakeAttachmentFiles;
 pub use backup_store::FakeBackupStore;
 pub use commands::{
     FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
@@ -42,9 +44,9 @@ pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
-    FakeSettingsRepo, InMemoryAgentRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo,
-    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo,
-    InMemoryTaskRepo,
+    FakeSettingsRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryIdentityUndoRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
+    InMemoryProjectRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use stubs::{RejectingConnector, RejectingWorkspace};

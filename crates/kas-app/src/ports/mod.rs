@@ -1,6 +1,8 @@
 //! Application ports: traits that adapters implement.
 
 mod agent;
+mod attachment_files;
+mod attachments;
 mod backup_store;
 mod commands;
 mod delivery;
@@ -22,8 +24,11 @@ mod workspace;
 
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
-    PermissionPrompt, ProcessEnv, PromptInput, ProviderAvailability, ProviderHealth, ProviderInfo,
+    PermissionPrompt, ProcessEnv, PromptAttachment, PromptInput, ProviderAvailability,
+    ProviderHealth, ProviderInfo,
 };
+pub use attachment_files::{AttachmentFiles, StoredFile};
+pub use attachments::AttachmentRepo;
 pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};
 pub use commands::{
     CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,

@@ -13,7 +13,8 @@ use kas_providers::{
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
 use kas_runtime::{
-    FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher, SystemUrlOpener,
+    FsAttachmentFiles, FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher,
+    SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -92,6 +93,7 @@ pub(super) fn app_deps(
     mcp: Arc<TokenMcpAccess>,
     workspace: GitWorkspace,
     project_assets: FsProjectAssets,
+    attachment_files: FsAttachmentFiles,
     settings: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
@@ -105,6 +107,8 @@ pub(super) fn app_deps(
         identity_undo: Arc::new(store.identity_undo()),
         limit_timers: Arc::new(store.limit_timers()),
         project_assets: Arc::new(project_assets),
+        attachments: Arc::new(store.attachments()),
+        attachment_files: Arc::new(attachment_files),
         event_log: Arc::new(store.event_log()),
         connector,
         mcp,

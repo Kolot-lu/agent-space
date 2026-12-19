@@ -9,7 +9,7 @@ async fn user_message_texts(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<
         .expect("tail")
         .into_iter()
         .filter_map(|event| match event.kind {
-            AgentEventKind::UserMessage { text } => Some(text),
+            AgentEventKind::UserMessage { text, .. } => Some(text),
             _ => None,
         })
         .collect()

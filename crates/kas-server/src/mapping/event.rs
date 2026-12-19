@@ -91,7 +91,7 @@ pub(crate) fn agent_event(event: &domain::AgentEvent) -> AgentEvent {
 fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
     match kind {
         domain::AgentEventKind::Started => AgentEventKind::Started,
-        domain::AgentEventKind::UserMessage { text } => {
+        domain::AgentEventKind::UserMessage { text, .. } => {
             AgentEventKind::UserMessage { text: text.clone() }
         }
         domain::AgentEventKind::AssistantText { text } => {
@@ -204,6 +204,7 @@ mod tests {
             at: OffsetDateTime::UNIX_EPOCH,
             kind: domain::AgentEventKind::UserMessage {
                 text: "hello from me".into(),
+                attachments: Vec::new(),
             },
         };
         let wire = agent_event(&domain);

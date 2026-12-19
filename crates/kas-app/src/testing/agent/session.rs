@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 pub struct FakeSessionRecord {
     /// Texts passed to [`AgentSession::prompt`].
     pub prompts: Vec<String>,
+    /// Full prompt inputs passed to [`AgentSession::prompt`], including attachments.
+    pub prompt_inputs: Vec<crate::ports::PromptInput>,
     /// How many times [`AgentSession::cancel`] was called.
     pub cancels: u32,
     /// `(request_id, option_id)` pairs from [`AgentSession::answer_permission`].
@@ -102,7 +104,9 @@ impl AgentSession for FakeSession {
             return Err(AppError::Busy("a prompt is already in flight".to_owned()));
         }
         drop(fail);
-        lock(&self.record).prompts.push(input.text);
+        let mut record = lock(&self.record);
+        record.prompts.push(input.text.clone());
+        record.prompt_inputs.push(input);
         Ok(())
     }
 

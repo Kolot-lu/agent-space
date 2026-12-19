@@ -6,6 +6,7 @@
 //! redefine them.
 
 mod agent;
+mod attachment;
 pub mod command;
 mod error;
 mod event;
@@ -26,6 +27,7 @@ mod usage;
 pub mod test_support;
 
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
+pub use attachment::{Attachment, AttachmentKind};
 pub use command::{
     CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
     QueueReason, WaitMode, classify_command,
@@ -36,7 +38,8 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId, TaskId,
+    AgentId, AttachmentId, CommandId, MessageId, PermissionRequestId, PhaseId, ProjectId, RepoId,
+    TaskId,
 };
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;

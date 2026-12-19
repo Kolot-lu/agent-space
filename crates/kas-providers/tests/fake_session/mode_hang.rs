@@ -4,9 +4,7 @@ use super::*;
 async fn set_permission_mode_returns_while_set_config_hangs() {
     let (session, sink, _log) = start_logged_fake("claude", "haiku", "hang-set-config.json").await;
     session
-        .prompt(PromptInput {
-            text: "please edit the file".into(),
-        })
+        .prompt(PromptInput::text("please edit the file"))
         .await
         .expect("prompt");
     let (request_id, _prompt) = sink.pop_permission().await.expect("permission");

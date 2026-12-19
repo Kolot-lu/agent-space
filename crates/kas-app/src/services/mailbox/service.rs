@@ -1,12 +1,10 @@
 //! [`MailboxService`] send, inbox, mark-read and auto-delivery.
 
 use super::DeliveryPolicy;
-use super::digest::format_digest;
 use crate::ports::MessageDeliverer;
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
-    Agent, AgentId, AgentStatus, Message, MessageId, MessageKind, ProjectId, Recipient, RoleName,
-    Sender,
+    Agent, AgentId, AgentStatus, Message, MessageId, ProjectId, Recipient, RoleName, Sender,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -14,8 +12,8 @@ use time::{Duration, OffsetDateTime};
 
 /// Sends and delivers mailbox messages according to recipient agent status.
 pub struct MailboxService {
-    deps: Deps,
-    deliverer: Arc<dyn MessageDeliverer>,
+    pub(super) deps: Deps,
+    pub(super) deliverer: Arc<dyn MessageDeliverer>,
     policy: DeliveryPolicy,
     /// Timestamps of successful auto-deliveries per agent (loop guard).
     deliveries: Mutex<HashMap<AgentId, Vec<OffsetDateTime>>>,
@@ -41,50 +39,6 @@ impl MailboxService {
             policy,
             deliveries: Mutex::new(HashMap::new()),
         }
-    }
-
-    /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent.
-    ///
-    /// Sender [`Sender::Agent`] must exist. Direct [`Recipient::Agent`] missing → [`AppError::NotFound`]
-    /// before save. Publishes [`AppEvent::MessageSaved`] per stored row, then runs delivery policy
-    /// per recipient.
-    ///
-    /// # Errors
-    /// Returns [`AppError::NotFound`] for a missing sender or direct recipient agent,
-    /// [`AppError::Domain`] on invalid message fields, or storage failures.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn send(
-        &self,
-        project: ProjectId,
-        from: Sender,
-        to: Recipient,
-        kind: MessageKind,
-        subject: String,
-        body: String,
-        reply_to: Option<MessageId>,
-    ) -> AppResult<Vec<Message>> {
-        self.require_sender_exists(&from).await?;
-        let recipients = self.resolve_recipients(project, &from, &to).await?;
-        let created_at = self.deps.clock.now();
-        let mut stored = Vec::with_capacity(recipients.len());
-        for agent_id in recipients {
-            let id = MessageId::from_uuid(self.deps.ids.next_uuid());
-            let message = Message::new(
-                id,
-                project,
-                from.clone(),
-                Recipient::Agent { id: agent_id },
-                kind,
-                subject.clone(),
-                body.clone(),
-                reply_to,
-                created_at,
-            )?;
-            self.persist(&message).await?;
-            stored.push(message);
-            self.try_deliver_on_send(agent_id).await?;
-        }
-        Ok(stored)
     }
 
     /// Lists messages addressed to `agent`, optionally unread only.
@@ -135,7 +89,7 @@ impl MailboxService {
         self.deliver_if_allowed(agent).await
     }
 
-    async fn try_deliver_on_send(&self, agent: AgentId) -> AppResult<()> {
+    pub(super) async fn try_deliver_on_send(&self, agent: AgentId) -> AppResult<()> {
         let status = self.load_agent(agent).await?.status().clone();
         // Idle only on send; Running waits for `on_turn_finished`; other statuses hold.
         if !matches!(status, AgentStatus::Idle) {
@@ -158,7 +112,7 @@ impl MailboxService {
         if unread.is_empty() {
             return Ok(());
         }
-        let digest = format_digest(&unread);
+        let digest = super::digest::format_digest_with_files(&self.deps, &unread).await?;
         self.deliverer.deliver_inbox_prompt(agent, digest).await?;
         // Mark only after a successful deliver so a failed attempt retries next turn.
         for message in &unread {
@@ -188,7 +142,7 @@ impl MailboxService {
         }
     }
 
-    async fn require_sender_exists(&self, from: &Sender) -> AppResult<()> {
+    pub(super) async fn require_sender_exists(&self, from: &Sender) -> AppResult<()> {
         let Sender::Agent { id } = from else {
             return Ok(());
         };
@@ -196,7 +150,7 @@ impl MailboxService {
         Ok(())
     }
 
-    async fn resolve_recipients(
+    pub(super) async fn resolve_recipients(
         &self,
         project: ProjectId,
         from: &Sender,
@@ -249,7 +203,7 @@ impl MailboxService {
             })
     }
 
-    async fn persist(&self, message: &Message) -> AppResult<()> {
+    pub(super) async fn persist(&self, message: &Message) -> AppResult<()> {
         self.deps.messages.save(message).await?;
         self.deps.bus.publish(AppEvent::MessageSaved {
             message: message.clone(),

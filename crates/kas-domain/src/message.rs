@@ -1,6 +1,6 @@
 //! Inter-agent and user/system mailbox messages.
 
-use crate::{AgentId, DomainError, MessageId, ProjectId, RoleName};
+use crate::{AgentId, AttachmentId, DomainError, MessageId, ProjectId, RoleName};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -66,6 +66,8 @@ pub struct Message {
     reply_to: Option<MessageId>,
     created_at: OffsetDateTime,
     read_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    attachments: Vec<AttachmentId>,
 }
 
 impl Message {
@@ -109,6 +111,7 @@ impl Message {
             reply_to,
             created_at,
             read_at: None,
+            attachments: Vec::new(),
         })
     }
 
@@ -178,6 +181,19 @@ impl Message {
             self.read_at = Some(at);
         }
     }
+
+    /// Attachment ids carried with this message.
+    #[must_use]
+    pub fn attachments(&self) -> &[AttachmentId] {
+        &self.attachments
+    }
+
+    /// Replaces the attachment id list.
+    #[must_use]
+    pub fn with_attachments(mut self, attachments: Vec<AttachmentId>) -> Self {
+        self.attachments = attachments;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -220,5 +236,23 @@ mod tests {
         message.mark_read(first);
         message.mark_read(second);
         assert_eq!(message.read_at(), Some(first));
+    }
+
+    #[test]
+    fn message_without_attachments_decodes() {
+        let json = r#"{
+            "id":"00000000-0000-0000-0000-000000000000",
+            "project_id":"00000000-0000-0000-0000-000000000000",
+            "from":{"type":"user"},
+            "to":{"type":"broadcast"},
+            "kind":"note",
+            "subject":"hello",
+            "body":"body",
+            "reply_to":null,
+            "created_at":[1970,1,0,0,0,0,0,0,0],
+            "read_at":null
+        }"#;
+        let message: Message = serde_json::from_str(json).unwrap();
+        assert_eq!(message.attachments(), []);
     }
 }

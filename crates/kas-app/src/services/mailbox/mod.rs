@@ -2,6 +2,7 @@
 
 mod digest;
 mod policy;
+mod send;
 mod service;
 
 pub use policy::DeliveryPolicy;

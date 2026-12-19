@@ -20,9 +20,9 @@ pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
-    SqliteAgentRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMessageRepo,
-    SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo, SqliteSettingsRepo,
-    SqliteTaskRepo,
+    SqliteAgentRepo, SqliteAttachmentRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
+    SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo,
+    SqliteSettingsRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -121,6 +121,12 @@ impl Store {
     #[must_use]
     pub fn messages(&self) -> SqliteMessageRepo {
         SqliteMessageRepo::new(self.db.clone())
+    }
+
+    /// Chat attachment repository handle sharing this store's connection.
+    #[must_use]
+    pub fn attachments(&self) -> SqliteAttachmentRepo {
+        SqliteAttachmentRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.
