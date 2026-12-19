@@ -17,6 +17,10 @@ mod commands;
 mod commands_access;
 mod common;
 mod coordinator;
+mod memory;
+mod memory_context;
+mod memory_parse;
+mod memory_records;
 mod models;
 mod project_identity;
 mod project_ops;
@@ -52,6 +56,9 @@ impl McpHandler {
     pub(crate) fn worker(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
         let tools = Self::common_router()
             + Self::attachments_router()
+            + Self::memory_router()
+            + Self::memory_write_router()
+            + Self::memory_context_router()
             + Self::worker_router()
             + Self::commands_router()
             + stubs::worker_stubs();
@@ -77,6 +84,10 @@ impl McpHandler {
     fn coordinator_tool_router() -> ToolRouter<Self> {
         Self::common_router()
             + Self::attachments_router()
+            + Self::memory_router()
+            + Self::memory_write_router()
+            + Self::memory_context_router()
+            + Self::memory_coord_router()
             + Self::coord_agents_router()
             + Self::coord_tasks_router()
             + Self::coord_checkpoints_router()

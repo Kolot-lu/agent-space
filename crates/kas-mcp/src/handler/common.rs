@@ -1,8 +1,7 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    format_agent_with_limits, format_message, format_project_overview, map_app_list,
-    map_app_result, text_ok,
+    format_agent_with_limits, format_message, map_app_list, map_app_result, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -101,19 +100,6 @@ impl McpHandler {
                 .await,
             "(no tasks)",
             crate::format::format_task,
-        ))
-    }
-
-    /// Short project overview from `ProjectService`.
-    #[tool(description = "Short project overview")]
-    async fn get_project_overview(
-        &self,
-        ctx: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        Ok(map_app_result(
-            self.app.projects().get(caller.project_id).await,
-            |project| text_ok(format_project_overview(&project)),
         ))
     }
 

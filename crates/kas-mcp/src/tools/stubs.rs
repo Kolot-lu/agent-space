@@ -34,12 +34,6 @@ const COORDINATOR_STUBS: &[&str] = &[
     "list_skills",
     "get_skill",
     "attach_skill",
-    "get_code_map",
-    "get_module_summary",
-    "search_memory",
-    "get_task_context",
-    "remember",
-    "supersede",
 ];
 
 const WORKER_STUBS: &[&str] = &[
@@ -50,12 +44,6 @@ const WORKER_STUBS: &[&str] = &[
     "list_secrets",
     "get_my_settings",
     "get_skill",
-    "get_code_map",
-    "get_module_summary",
-    "search_memory",
-    "get_task_context",
-    "remember",
-    "supersede",
 ];
 
 /// Stub tool router for the coordinator toolset.

@@ -4,6 +4,7 @@ mod agent;
 mod attachment;
 mod commands;
 mod events;
+mod memory;
 mod models;
 mod result;
 mod summary;
@@ -17,6 +18,10 @@ pub(crate) use commands::{
     format_command_progress, format_command_run, format_command_status_line, format_system_load,
 };
 pub(crate) use events::format_agent_event;
+pub(crate) use memory::{
+    OVERVIEW_CODE_MAP_BUDGET, format_code_map, format_memory_record, format_module_summary,
+    format_project_memory_overview, format_search_results,
+};
 pub(crate) use models::{format_model_catalog, format_model_settings, format_provider};
 
 pub(crate) use result::{

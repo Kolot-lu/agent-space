@@ -3,6 +3,8 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::services::{ContextService, MemoryService};
+use kas_app::testing::MemoryFakes;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
@@ -36,6 +38,7 @@ pub(crate) struct Fixture {
     pub project_id: kas_domain::ProjectId,
     pub coord_id: AgentId,
     pub worker_id: AgentId,
+    pub memory_fakes: MemoryFakes,
     pub _git: tempfile::TempDir,
 }
 
@@ -206,6 +209,9 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
     let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
+    let memory_fakes = MemoryFakes::new();
+    let memory = Arc::new(MemoryService::new(deps.clone(), memory_fakes.deps()));
+    let context = Arc::new(ContextService::new(deps.clone(), Arc::clone(&memory)));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -216,6 +222,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         review,
         checkpoints,
         Arc::clone(&limits),
+        memory,
+        context,
         UtcOffset::UTC,
     );
     Fixture {
@@ -230,6 +238,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         project_id: project.id(),
         coord_id: coord.id(),
         worker_id: worker.id(),
+        memory_fakes,
         _git: git,
     }
 }

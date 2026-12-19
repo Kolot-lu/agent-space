@@ -89,11 +89,26 @@ pub(crate) fn tool_text(response: &Value) -> String {
 
 /// Calls a coordinator tool and returns concatenated text content.
 pub(crate) async fn call_coord_tool(fx: &Fixture, name: &str, args: &str) -> String {
-    let router = router_for(fx, ToolsetKind::Coordinator);
+    call_tool_as(fx, ToolsetKind::Coordinator, "tok-coord", name, args).await
+}
+
+/// Calls a worker tool and returns concatenated text content.
+pub(crate) async fn call_worker_tool(fx: &Fixture, name: &str, args: &str) -> String {
+    call_tool_as(fx, ToolsetKind::Worker, "tok-worker", name, args).await
+}
+
+async fn call_tool_as(
+    fx: &Fixture,
+    kind: ToolsetKind,
+    token: &str,
+    name: &str,
+    args: &str,
+) -> String {
+    let router = router_for(fx, kind);
     let body = format!(
         r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
     );
-    tool_text(&post_ok(router, "tok-coord", &body).await)
+    tool_text(&post_ok(router, token, &body).await)
 }
 
 /// Finds a tool's `inputSchema` (and top-level description) from a tools/list response.

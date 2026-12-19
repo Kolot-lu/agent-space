@@ -6,6 +6,10 @@
 mod attachments;
 #[path = "mcp_http/auth.rs"]
 mod auth;
+#[path = "mcp_http/memory.rs"]
+mod memory;
+#[path = "mcp_http/memory_support.rs"]
+mod memory_support;
 #[path = "mcp_http/project.rs"]
 mod project;
 #[path = "mcp_http/schemas.rs"]

@@ -91,6 +91,7 @@ impl McpHandler {
             Ok(task) => task,
             Err(err) => return Ok(app_err(&err)),
         };
+        let learnings = args.learnings.clone();
         let body = complete_report_body(args);
         if let CoordLookup::Found(coordinator) =
             lookup_coordinator(&self.app, caller.project_id).await
@@ -106,7 +107,14 @@ impl McpHandler {
             )
             .await;
         }
-        Ok(text_ok(format!("completed {}", format_task(&task))))
+        let mut result = format!("completed {}", format_task(&task));
+        if let Some(note) =
+            save_learnings(&self.app, caller.project_id, caller.agent_id, &learnings).await
+        {
+            result.push('\n');
+            result.push_str(&note);
+        }
+        Ok(text_ok(result))
     }
 
     /// Asks the project coordinator a question via the mailbox.
@@ -230,4 +238,43 @@ async fn find_coordinator(
         .into_iter()
         .find(|agent| agent.kind() == AgentKind::Coordinator)
         .map(|agent| agent.id()))
+}
+
+async fn save_learnings(
+    app: &crate::app::McpApp,
+    project: ProjectId,
+    caller: AgentId,
+    learnings: &[String],
+) -> Option<String> {
+    let mut failed = 0_usize;
+    for learning in learnings {
+        let body = learning.trim();
+        if body.is_empty() {
+            continue;
+        }
+        let title: String = body.chars().take(80).collect();
+        if app
+            .memory()
+            .remember(
+                project,
+                Sender::Agent { id: caller },
+                kas_domain::NewRecord {
+                    kind: kas_domain::MemoryKind::Learning,
+                    title,
+                    body: body.to_owned(),
+                    tags: Vec::new(),
+                    links: Vec::new(),
+                },
+            )
+            .await
+            .is_err()
+        {
+            failed = failed.saturating_add(1);
+        }
+    }
+    if failed == 0 {
+        None
+    } else {
+        Some(format!("note: {failed} learning(s) not saved"))
+    }
 }

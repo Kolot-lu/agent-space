@@ -44,6 +44,8 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.review),
         Arc::clone(&services.checkpoints),
         Arc::clone(&services.limits),
+        Arc::clone(&services.memory),
+        Arc::clone(&services.context),
         services.local_offset,
     );
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:

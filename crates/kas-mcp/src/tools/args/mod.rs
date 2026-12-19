@@ -3,6 +3,7 @@
 mod agents;
 mod commands;
 mod mailbox;
+mod memory;
 mod models;
 mod project;
 mod tasks;
@@ -31,4 +32,9 @@ pub(crate) use models::{
 pub(crate) use commands::{
     CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
     SetCommandLimitsArgs,
+};
+
+pub(crate) use memory::{
+    GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,
+    RememberLinkArgs, SearchMemoryArgs, SupersedeArgs,
 };

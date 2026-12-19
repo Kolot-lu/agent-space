@@ -5,8 +5,8 @@ use crate::format::bad_args;
 use axum::http::request::Parts;
 use kas_domain::{
     AgentId, AgentKind, AgentName, AttachmentId, CommandClass, CommandId, IsolationMode,
-    MessageKind, ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId, ReasoningEffort,
-    Recipient, RoleName, TaskCommand, TaskId, TaskTitle, WaitMode,
+    MemoryRecordId, MessageKind, ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId,
+    ReasoningEffort, Recipient, RoleName, TaskCommand, TaskId, TaskTitle, WaitMode,
 };
 use rmcp::{ErrorData as McpError, RoleServer, service::RequestContext};
 use std::str::FromStr;
@@ -93,6 +93,12 @@ pub(crate) fn parse_command_id(raw: &str) -> Result<CommandId, McpError> {
 pub(crate) fn parse_attachment_id(raw: &str) -> Result<AttachmentId, McpError> {
     AttachmentId::from_str(raw.trim())
         .map_err(|_| bad_args(format!("invalid attachment id: {raw}")))
+}
+
+/// Parse memory record id UUID string.
+pub(crate) fn parse_memory_record_id(raw: &str) -> Result<MemoryRecordId, McpError> {
+    MemoryRecordId::from_str(raw.trim())
+        .map_err(|_| bad_args(format!("invalid memory record id: {raw}")))
 }
 
 /// Parse optional command class (`test` / `e2e` / `build` / `server` / `other`).

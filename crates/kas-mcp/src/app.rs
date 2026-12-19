@@ -1,5 +1,6 @@
 //! Application service handles shared by MCP tools.
 
+use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
     MailboxService, ModelCatalogService, ProjectService, ReviewService, SettingsService,
@@ -20,6 +21,8 @@ pub struct McpApp {
     commands: Arc<CommandService>,
     settings: Arc<SettingsService>,
     model_catalog: Arc<ModelCatalogService>,
+    memory: Arc<MemoryService>,
+    context: Arc<ContextService>,
     projects: ProjectService,
     tasks: TaskService,
     attachments: AttachmentService,
@@ -38,6 +41,8 @@ impl Clone for McpApp {
             commands: Arc::clone(&self.commands),
             settings: Arc::clone(&self.settings),
             model_catalog: Arc::clone(&self.model_catalog),
+            memory: Arc::clone(&self.memory),
+            context: Arc::clone(&self.context),
             projects: ProjectService::new(self.deps.clone()),
             tasks: TaskService::new(self.deps.clone()),
             attachments: AttachmentService::new(self.deps.clone()),
@@ -48,10 +53,11 @@ impl Clone for McpApp {
 impl McpApp {
     /// Builds handles over shared deps and the process-wide services.
     ///
-    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog`, `review`, `checkpoints` and
-    /// `limits` should be the same instances used by the UI server so live sessions, the command
-    /// queue, delivery, model defaults, catalogs, review/merge, checkpoints and limit timers stay
-    /// consistent. `local_offset` is the daemon host offset used when formatting limit times.
+    /// `agents`, `mailbox`, `commands`, `settings`, `model_catalog`, `review`, `checkpoints`,
+    /// `limits`, `memory` and `context` should be the same instances used by the UI server so
+    /// live sessions, the command queue, delivery, model defaults, catalogs, review/merge,
+    /// checkpoints, limit timers and project memory stay consistent. `local_offset` is the
+    /// daemon host offset used when formatting limit times.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -64,6 +70,8 @@ impl McpApp {
         review: Arc<ReviewService>,
         checkpoints: Arc<CheckpointService>,
         limits: Arc<LimitService>,
+        memory: Arc<MemoryService>,
+        context: Arc<ContextService>,
         local_offset: UtcOffset,
     ) -> Self {
         Self {
@@ -79,6 +87,8 @@ impl McpApp {
             commands,
             settings,
             model_catalog,
+            memory,
+            context,
             deps,
         }
     }
@@ -153,6 +163,18 @@ impl McpApp {
     #[must_use]
     pub fn attachments(&self) -> &AttachmentService {
         &self.attachments
+    }
+
+    /// Project memory (index, search, records).
+    #[must_use]
+    pub fn memory(&self) -> &MemoryService {
+        &self.memory
+    }
+
+    /// Task context packs.
+    #[must_use]
+    pub fn context(&self) -> &ContextService {
+        &self.context
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).
