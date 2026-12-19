@@ -2,62 +2,38 @@
 
 use super::GitWorkspace;
 use super::first_commit::ensure_git_work_tree;
+use super::leftover::{PathPrep, branch_checkout_path, prepare_worktree_path};
 use crate::RuntimeError;
-use crate::git::cmd::git;
-use kas_app::AppError;
+use crate::git::cmd::{git, git_raw};
+use kas_app::{AppError, AppResult};
 use kas_domain::AgentName;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-pub(super) async fn create_worktree_inner(
+pub(super) async fn create_worktree_on_inner(
     zone: &Path,
     agent: &AgentName,
     repo: &Path,
-) -> Result<PathBuf, RuntimeError> {
-    ensure_git_work_tree(repo)?;
-    let path = GitWorkspace::zone_worktree_path(zone, agent, repo)?;
-    if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|source| RuntimeError::io(format!("create {}", parent.display()), source))?;
-    }
-    let branch = worktree_branch_name(zone, agent);
-    let path_str = path.to_string_lossy();
-
-    // Drop a stale registration / leftover directory so add can succeed.
-    let _ = git(repo, &["worktree", "remove", "--force", path_str.as_ref()]).await;
-    if path.exists() {
-        let _ = tokio::fs::remove_dir_all(&path).await;
-    }
-    let _ = git(repo, &["worktree", "prune"]).await;
-
-    if branch_exists(repo, &branch).await {
-        if let Some(other) = branch_checkout_path(repo, &branch).await {
-            return Err(RuntimeError::message(format!(
-                "branch `{branch}` is already checked out at {}",
-                other.display()
-            )));
+    branch: &str,
+    base: &str,
+) -> AppResult<PathBuf> {
+    ensure_git_work_tree(repo).map_err(map_create_worktree_error)?;
+    ensure_branch_name(repo, branch)
+        .await
+        .map_err(map_create_worktree_error)?;
+    ensure_branch_name(repo, base)
+        .await
+        .map_err(map_create_worktree_error)?;
+    let path = GitWorkspace::zone_worktree_path(zone, agent, repo).map_err(AppError::from)?;
+    match prepare_worktree_path(zone, repo, &path, branch).await? {
+        PathPrep::Reuse => Ok(path),
+        PathPrep::Add => {
+            add_worktree(repo, &path, branch, base)
+                .await
+                .map_err(map_create_worktree_error)?;
+            Ok(path)
         }
-        git(
-            repo,
-            &["worktree", "add", path_str.as_ref(), branch.as_str()],
-        )
-        .await?;
-    } else {
-        git(
-            repo,
-            &[
-                "worktree",
-                "add",
-                "-b",
-                branch.as_str(),
-                path_str.as_ref(),
-                "HEAD",
-            ],
-        )
-        .await?;
     }
-    Ok(path)
 }
 
 /// Stable short id: first 8 hex chars of SHA-256 of the zone path.
@@ -67,25 +43,16 @@ fn zone_short_id(zone: &Path) -> String {
 }
 
 /// Worktree branch: `kas/<zone-short-id>/<agent-name>`.
-fn worktree_branch_name(zone: &Path, agent: &AgentName) -> String {
+pub(super) fn worktree_branch_name(zone: &Path, agent: &AgentName) -> String {
     format!("kas/{}/{}", zone_short_id(zone), agent.as_str())
 }
 
-/// Path where `branch` is currently checked out, if any (from `git worktree list --porcelain`).
-async fn branch_checkout_path(repo: &Path, branch: &str) -> Option<PathBuf> {
-    let output = git(repo, &["worktree", "list", "--porcelain"]).await.ok()?;
-    let expected = format!("branch refs/heads/{branch}");
-    let mut current_path: Option<PathBuf> = None;
-    for line in output.lines() {
-        if let Some(path) = line.strip_prefix("worktree ") {
-            current_path = Some(PathBuf::from(path));
-        } else if line == expected {
-            return current_path;
-        } else if line.is_empty() {
-            current_path = None;
-        }
+/// Default branch of `repo` (`symbolic-ref --short HEAD`), or `HEAD` when detached.
+pub(super) async fn default_branch_name(repo: &Path) -> Result<String, RuntimeError> {
+    match git(repo, &["symbolic-ref", "--short", "HEAD"]).await {
+        Ok(name) if !name.trim().is_empty() => Ok(name.trim().to_owned()),
+        _ => Ok("HEAD".into()),
     }
-    None
 }
 
 /// Plain user-facing copy when a branch is already checked out elsewhere.
@@ -93,7 +60,7 @@ const BRANCH_IN_USE_MESSAGE: &str =
     "Couldn't prepare the agent's working copy: the branch is in use by another worktree.";
 
 fn is_branch_in_use_message(message: &str) -> bool {
-    message.contains("already used by worktree") || message.contains("already checked out")
+    message.contains("already used by worktree")
 }
 
 pub(super) fn map_create_worktree_error(err: RuntimeError) -> AppError {
@@ -101,9 +68,54 @@ pub(super) fn map_create_worktree_error(err: RuntimeError) -> AppError {
     if is_branch_in_use_message(&message) {
         tracing::warn!(raw = %message, "worktree create failed: branch already in use");
         AppError::Validation(BRANCH_IN_USE_MESSAGE.into())
+    } else if message.starts_with("invalid branch name")
+        || message.contains("already checked out at")
+    {
+        AppError::Validation(message)
     } else {
         AppError::from(err)
     }
+}
+
+async fn ensure_branch_name(repo: &Path, name: &str) -> Result<(), RuntimeError> {
+    if name == "HEAD" {
+        return Ok(());
+    }
+    let result = git_raw(repo, &["check-ref-format", "--branch", name], &[])
+        .await
+        .map_err(|err| RuntimeError::message(err.to_string()))?;
+    if result.status_success {
+        Ok(())
+    } else {
+        Err(RuntimeError::message(format!(
+            "invalid branch name `{name}`"
+        )))
+    }
+}
+
+async fn add_worktree(
+    repo: &Path,
+    path: &Path,
+    branch: &str,
+    base: &str,
+) -> Result<(), RuntimeError> {
+    if let Some(other) = branch_checkout_path(repo, branch).await {
+        return Err(RuntimeError::message(format!(
+            "branch `{branch}` is already checked out at {}",
+            other.display()
+        )));
+    }
+    let path_str = path.to_string_lossy();
+    if branch_exists(repo, branch).await {
+        git(repo, &["worktree", "add", path_str.as_ref(), branch]).await?;
+    } else {
+        git(
+            repo,
+            &["worktree", "add", "-b", branch, path_str.as_ref(), base],
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 async fn branch_exists(repo: &Path, branch: &str) -> bool {

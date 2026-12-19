@@ -1,7 +1,8 @@
 //! Workspace that returns deterministic worktree paths under a root directory.
 
 use crate::ports::{
-    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, Workspace, WorktreeRemoval,
+    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
+    WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -147,12 +148,29 @@ impl Workspace for FakeWorkspace {
         agent: &AgentName,
         repo: &Path,
     ) -> AppResult<PathBuf> {
+        self.create_worktree_on(zone, agent, repo, "kas/fake", "main")
+            .await
+    }
+
+    async fn create_worktree_on(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        _branch: &str,
+        _base: &str,
+    ) -> AppResult<PathBuf> {
         let repo_name = repo
             .file_name()
             .map_or_else(|| "repo".into(), |name| name.to_string_lossy().into_owned());
         let path = zone.join("worktrees").join(agent.as_str()).join(repo_name);
+        let _ = std::fs::create_dir_all(&path);
         lock(&self.created).push((zone.to_path_buf(), agent.as_str().to_owned(), path.clone()));
         Ok(path)
+    }
+
+    async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
+        Ok(SyncOutcome::UpToDate)
     }
 
     async fn remove_worktree(&self, _zone: &Path, worktree: &Path) -> AppResult<WorktreeRemoval> {

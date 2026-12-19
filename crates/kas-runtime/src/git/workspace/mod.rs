@@ -2,12 +2,14 @@
 
 mod create;
 mod first_commit;
+mod leftover;
 mod remove;
+mod sync;
 
 use crate::RuntimeError;
 use kas_app::{
-    AppResult, BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, Workspace,
-    WorktreeRemoval,
+    AppResult, BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome,
+    Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -53,10 +55,28 @@ impl Workspace for GitWorkspace {
         agent: &AgentName,
         repo: &Path,
     ) -> AppResult<PathBuf> {
-        match create::create_worktree_inner(zone, agent, repo).await {
-            Ok(path) => Ok(path),
-            Err(err) => Err(create::map_create_worktree_error(err)),
-        }
+        let branch = create::worktree_branch_name(zone, agent);
+        let base = match create::default_branch_name(repo).await {
+            Ok(name) => name,
+            Err(err) => return Err(create::map_create_worktree_error(err)),
+        };
+        self.create_worktree_on(zone, agent, repo, &branch, &base)
+            .await
+    }
+
+    async fn create_worktree_on(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        branch: &str,
+        base: &str,
+    ) -> AppResult<PathBuf> {
+        create::create_worktree_on_inner(zone, agent, repo, branch, base).await
+    }
+
+    async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome> {
+        sync::sync_worktree_inner(worktree, target).await
     }
 
     async fn remove_worktree(&self, zone: &Path, worktree: &Path) -> AppResult<WorktreeRemoval> {

@@ -8,6 +8,7 @@ mod permissions;
 mod send_user;
 mod storage;
 mod user_message;
+mod workspace_ops;
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
 use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};

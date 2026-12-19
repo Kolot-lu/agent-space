@@ -13,6 +13,27 @@ pub enum WorktreeRemoval {
     KeptWithChanges,
 }
 
+/// Outcome of [`Workspace::sync_worktree`]. History is never rewritten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncOutcome {
+    /// Worktree already contains `target`.
+    UpToDate,
+    /// Worktree was fast-forwarded onto `target`.
+    FastForwarded {
+        /// Number of commits brought in from `target`.
+        commits: u32,
+    },
+    /// Branch and `target` have unique commits; nothing was changed.
+    Diverged {
+        /// Commits on the worktree branch that `target` does not have.
+        ahead: u32,
+        /// Commits on `target` that the worktree branch does not have.
+        behind: u32,
+    },
+    /// Uncommitted or untracked files; nothing was changed.
+    Dirty,
+}
+
 /// One path changed on the agent branch (committed and/or uncommitted).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileChange {
@@ -100,14 +121,52 @@ pub struct CheckpointList {
 pub trait Workspace: Send + Sync {
     /// Creates a git worktree of `repo` for the agent at `<zone>/worktrees/<agent>/<repo>`.
     ///
+    /// Uses today's branch naming and the repository default branch as the start point.
+    ///
     /// # Errors
-    /// Returns [`crate::AppError::Runtime`] when git or filesystem operations fail.
+    /// Returns [`crate::AppError::Validation`] when the generated branch is already checked out
+    /// elsewhere, the name is invalid, a leftover checkout at the target path has uncommitted
+    /// changes, or that path holds unknown files; or [`crate::AppError::Runtime`] when git or
+    /// filesystem operations fail. Creating a new branch from a base that is checked out is allowed.
     async fn create_worktree(
         &self,
         zone: &Path,
         agent: &AgentName,
         repo: &Path,
     ) -> AppResult<PathBuf>;
+
+    /// Creates a git worktree of `repo` for the agent on `branch`, starting from `base` when
+    /// the branch does not exist yet.
+    ///
+    /// Path is `<zone>/worktrees/<agent>/<repo_name>`. An existing `branch` is checked out;
+    /// a missing branch is created from `base`.
+    ///
+    /// A leftover checkout of `branch` at the target path is reused. A clean leftover on another
+    /// branch is removed without `--force` and replaced. Dirty or unknown leftovers are refused
+    /// and left untouched.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when `branch` or `base` is not a valid branch
+    /// name, when `branch` is already checked out in the main checkout or another worktree,
+    /// when a leftover checkout at the target path has uncommitted changes, or when that path
+    /// holds unknown files; or [`crate::AppError::Runtime`] when git or filesystem operations fail.
+    async fn create_worktree_on(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        branch: &str,
+        base: &str,
+    ) -> AppResult<PathBuf>;
+
+    /// Brings `worktree` in line with `target` without rewriting history.
+    ///
+    /// Dirty trees return [`SyncOutcome::Dirty`]. Behind-only trees are fast-forwarded.
+    /// Diverged or already up-to-date trees are left unchanged. Never rebases, resets or forces.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome>;
 
     /// Removes a previously created worktree without `--force`.
     ///

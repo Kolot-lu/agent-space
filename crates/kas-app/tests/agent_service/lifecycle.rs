@@ -89,13 +89,13 @@ async fn spawn_worktrees_uses_committed_repo() {
         Some(AgentWorkspace::Worktree { .. })
     ));
     assert_eq!(fx.workspace.created().len(), 1);
-    assert!(
-        agent
-            .workspace()
-            .unwrap()
-            .cwd()
-            .starts_with(project.root().join(".kas"))
-    );
+    let expected = project
+        .root()
+        .join(".kas")
+        .join("worktrees")
+        .join("worker")
+        .join(project.root().file_name().unwrap());
+    assert_eq!(agent.workspace().unwrap().cwd(), expected);
 }
 
 #[tokio::test]

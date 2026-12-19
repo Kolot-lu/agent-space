@@ -2,7 +2,7 @@
 
 use crate::ports::{
     AgentConnector, AgentSession, BranchReview, Checkpoint, CheckpointList, EventSink, FileChange,
-    LaunchSpec, MergeOutcome, ModelOption, ProviderHealth, ProviderInfo, Workspace,
+    LaunchSpec, MergeOutcome, ModelOption, ProviderHealth, ProviderInfo, SyncOutcome, Workspace,
 };
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProviderId};
@@ -58,6 +58,21 @@ impl Workspace for RejectingWorkspace {
         _agent: &AgentName,
         _repo: &Path,
     ) -> AppResult<PathBuf> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn create_worktree_on(
+        &self,
+        _zone: &Path,
+        _agent: &AgentName,
+        _repo: &Path,
+        _branch: &str,
+        _base: &str,
+    ) -> AppResult<PathBuf> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
         Err(AppError::Runtime("stub".into()))
     }
 

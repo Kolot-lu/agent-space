@@ -253,3 +253,5 @@ mod permission_mode;
 mod permissions;
 #[path = "agent_service/recover.rs"]
 mod recover;
+#[path = "agent_service/workspace.rs"]
+mod workspace;

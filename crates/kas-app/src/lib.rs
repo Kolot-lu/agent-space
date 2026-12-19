@@ -33,9 +33,9 @@ pub use ports::{
     ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, ResourceBudget,
     ResourceView, RestoreOutcome, RunningProcess, ScanSnapshot, ScannedNode, SecretStore,
     SettingsRepo, SetupProblem, SignInProgress, SignInStart, StorageMarks, StorageScanner,
-    StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SystemLoad, SystemMonitor,
-    TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace, WorktreeRemoval,
-    validate_version,
+    StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome, SystemLoad,
+    SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify, Workspace,
+    WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
