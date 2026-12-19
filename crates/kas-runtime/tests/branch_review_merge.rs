@@ -86,6 +86,44 @@ async fn review_sees_committed_and_uncommitted() {
 }
 
 #[tokio::test]
+async fn review_counts_untracked_lines_and_expands_new_folders() {
+    let fx = open_with_worktree().await;
+    write_file(&fx.worktree, "notes.txt", "one\ntwo\nthree\n");
+    write_file(&fx.worktree, "nested/inside.txt", "alpha\nbeta\n");
+    fs::write(fx.worktree.join("blob.bin"), [0_u8, 1, 2, 3]).expect("binary");
+
+    let review = fx
+        .workspace
+        .branch_review(fx.repo_dir.path(), &fx.worktree, "main")
+        .await
+        .expect("review");
+    let notes = review
+        .files
+        .iter()
+        .find(|file| file.path == "notes.txt")
+        .expect("notes");
+    assert_eq!((notes.added, notes.removed, notes.binary), (3, 0, false));
+    let nested = review
+        .files
+        .iter()
+        .find(|file| file.path == "nested/inside.txt")
+        .expect("nested file");
+    assert_eq!((nested.added, nested.removed, nested.binary), (2, 0, false));
+    assert!(
+        review.files.iter().all(|file| file.path != "nested"),
+        "untracked folders must be expanded: {:?}",
+        review.files
+    );
+    let blob = review
+        .files
+        .iter()
+        .find(|file| file.path == "blob.bin")
+        .expect("binary");
+    assert!(blob.binary);
+    assert_eq!((blob.added, blob.removed), (0, 0));
+}
+
+#[tokio::test]
 async fn review_detects_conflicts() {
     let fx = open_with_worktree().await;
     plant_conflict(&fx);

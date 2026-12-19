@@ -6,6 +6,11 @@ use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::path::Path;
 
+/// Untracked text files larger than this are reported as binary with 0/0 lines.
+const UNTRACKED_READ_CAP: u64 = 2 * 1024 * 1024;
+/// NUL in this prefix marks an untracked file as binary.
+const BINARY_PROBE: usize = 8 * 1024;
+
 /// Runs `git` with `args` and returns stdout (numstat text).
 pub(super) async fn diff_numstat(cwd: &Path, args: &[&str]) -> AppResult<String> {
     git(cwd, args).await.map_err(AppError::from)
@@ -54,7 +59,7 @@ pub(super) fn parse_numstat_line(line: &str) -> Option<FileChange> {
     })
 }
 
-/// Adds untracked (`??`) paths from porcelain status as zero-stat file changes.
+/// Adds untracked (`??`) paths from porcelain status as file changes with line counts.
 pub(super) async fn add_untracked(
     into: &mut BTreeMap<String, FileChange>,
     worktree: &Path,
@@ -70,7 +75,7 @@ pub(super) async fn add_untracked_with_env(
 ) -> AppResult<()> {
     let status = git_with_env(
         worktree,
-        &["status", "--porcelain", "--untracked-files=normal"],
+        &["status", "--porcelain", "--untracked-files=all"],
         extra_env,
     )
     .await
@@ -79,18 +84,62 @@ pub(super) async fn add_untracked_with_env(
         if !line.starts_with("?? ") {
             continue;
         }
-        let path = line[3..].trim().to_owned();
-        if path.is_empty() {
+        let path = line[3..].trim().trim_end_matches('/').to_owned();
+        if path.is_empty() || into.contains_key(&path) {
             continue;
         }
-        into.entry(path.clone()).or_insert(FileChange {
-            path,
-            added: 0,
-            removed: 0,
-            binary: false,
-        });
+        into.insert(path.clone(), untracked_change(worktree, path).await);
     }
     Ok(())
+}
+
+/// Counts lines for one untracked path, or marks it binary.
+async fn untracked_change(worktree: &Path, path: String) -> FileChange {
+    let full = worktree.join(&path);
+    let Ok(meta) = tokio::fs::metadata(&full).await else {
+        return zero_change(path, false);
+    };
+    if !meta.is_file() {
+        return zero_change(path, false);
+    }
+    if meta.len() > UNTRACKED_READ_CAP {
+        return zero_change(path, true);
+    }
+    let Ok(bytes) = tokio::fs::read(&full).await else {
+        return zero_change(path, false);
+    };
+    if bytes.iter().take(BINARY_PROBE).any(|byte| *byte == 0) {
+        return zero_change(path, true);
+    }
+    FileChange {
+        added: count_lines(&bytes),
+        removed: 0,
+        binary: false,
+        path,
+    }
+}
+
+fn zero_change(path: String, binary: bool) -> FileChange {
+    FileChange {
+        path,
+        added: 0,
+        removed: 0,
+        binary,
+    }
+}
+
+fn count_lines(bytes: &[u8]) -> u32 {
+    if bytes.is_empty() {
+        return 0;
+    }
+    let mut newlines = 0_usize;
+    for byte in bytes {
+        if *byte == b'\n' {
+            newlines = newlines.saturating_add(1);
+        }
+    }
+    let extra = usize::from(bytes.last() != Some(&b'\n'));
+    u32::try_from(newlines.saturating_add(extra)).unwrap_or(u32::MAX)
 }
 
 /// Sums files / added / removed from numstat text (binary counts as one file, 0/0 lines).
