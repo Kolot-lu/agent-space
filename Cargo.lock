@@ -2727,7 +2727,7 @@ dependencies = [
  "kas-domain",
  "pgp",
  "rand 0.8.8",
- "rand_chacha 0.3.1",
+ "rand_chacha 0.10.0",
  "serde",
  "serde_json",
  "tempfile",
