@@ -1,10 +1,10 @@
 //! [`ReviewService`] approve, send-back and target resolution.
 
-use super::notes::{approve_note, merge_message};
+use super::notes::{approve_note, format_send_back_body, merge_message};
 use super::types::{ApproveOutcome, ReviewTarget, TaskReview};
 use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
-use crate::{AppError, AppResult, Deps, MailboxService, MergeOutcome};
+use crate::{AppError, AppResult, Deps, MailboxService, MergeOutcome, RulesService};
 use kas_domain::{
     AgentKind, MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
@@ -17,6 +17,7 @@ pub struct ReviewService {
     deps: Deps,
     mailbox: Arc<MailboxService>,
     checkpoints: Option<Arc<CheckpointService>>,
+    rules: Option<Arc<RulesService>>,
 }
 
 impl ReviewService {
@@ -27,16 +28,32 @@ impl ReviewService {
             deps,
             mailbox,
             checkpoints: None,
+            rules: None,
         })
     }
 
     /// Attaches the shared checkpoint service (prune after approve).
     #[must_use]
     pub fn with_checkpoints(self: Arc<Self>, checkpoints: Arc<CheckpointService>) -> Arc<Self> {
+        self.rebuild(Some(checkpoints), self.rules.clone())
+    }
+
+    /// Attaches the rules service so repeated review comments can become proposals.
+    #[must_use]
+    pub fn with_rules(self: Arc<Self>, rules: Arc<RulesService>) -> Arc<Self> {
+        self.rebuild(self.checkpoints.clone(), Some(rules))
+    }
+
+    fn rebuild(
+        &self,
+        checkpoints: Option<Arc<CheckpointService>>,
+        rules: Option<Arc<RulesService>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             deps: self.deps.clone(),
             mailbox: Arc::clone(&self.mailbox),
-            checkpoints: Some(checkpoints),
+            checkpoints,
+            rules,
         })
     }
 
@@ -145,7 +162,7 @@ impl ReviewService {
             .await?;
         maybe_auto_checkpoint(&self.deps, &task, LABEL_SENT_BACK).await;
         if let Some(agent_id) = assignee {
-            let body = format!("Changes requested on \"{title}\": {comment}");
+            let body = format_send_back_body(&title, &comment);
             if let Err(err) = self
                 .mailbox
                 .send(
@@ -166,7 +183,18 @@ impl ReviewService {
             let body = format!("{title} sent back to {name}.");
             self.notify_coordinator(project, body).await;
         }
+        self.note_review_correction(project, task_id, &comment)
+            .await;
         Ok(task)
+    }
+
+    async fn note_review_correction(&self, project: ProjectId, task: TaskId, comment: &str) {
+        let Some(rules) = &self.rules else {
+            return;
+        };
+        if let Err(err) = rules.note_correction(project, task, comment).await {
+            tracing::warn!(%err, "review correction rule proposal failed");
+        }
     }
 
     async fn resolve_target(&self, task: &Task) -> AppResult<ReviewTarget> {

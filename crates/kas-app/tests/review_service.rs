@@ -153,12 +153,19 @@ pub(crate) async fn task_in_review(
     fx: &Fixture,
     assignee: Option<kas_domain::AgentId>,
 ) -> kas_domain::Task {
-    let title = TaskTitle::new("Ship feature").expect("title");
+    task_in_review_titled(fx, "Ship feature", assignee).await
+}
+
+pub(crate) async fn task_in_review_titled(
+    fx: &Fixture,
+    title: &str,
+    assignee: Option<kas_domain::AgentId>,
+) -> kas_domain::Task {
     let mut task = fx
         .tasks
         .create(
             fx.project,
-            title,
+            TaskTitle::new(title).expect("title"),
             TaskSpec::default(),
             RoleName::new("core").expect("role"),
         )
@@ -232,6 +239,8 @@ pub(crate) fn review_with_failing_mailbox(deps: Deps) -> Arc<ReviewService> {
 
 #[path = "review_service/approve.rs"]
 mod approve;
+#[path = "review_service/corrections.rs"]
+mod corrections;
 #[path = "review_service/get.rs"]
 mod get;
 #[path = "review_service/send_back.rs"]

@@ -1,6 +1,7 @@
 //! Project rules: propose, activate, select for a task and keep search chunks current.
 
 mod checks;
+mod corrections;
 mod hygiene;
 mod import;
 mod notify;

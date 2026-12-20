@@ -6,6 +6,8 @@ mod scan;
 mod split;
 mod text;
 
+pub use text::make_title;
+
 use super::{RuleGlob, RuleScope};
 use crate::PlanNodeId;
 use serde::{Deserialize, Serialize};

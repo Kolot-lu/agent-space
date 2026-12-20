@@ -4,5 +4,6 @@ mod notes;
 mod service;
 mod types;
 
+pub(crate) use notes::parse_send_back_body;
 pub use service::ReviewService;
 pub use types::{ApproveOutcome, ReviewTarget, TaskReview};

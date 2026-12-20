@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod checks;
+mod corrections;
 mod events;
 mod hygiene;
 mod import;

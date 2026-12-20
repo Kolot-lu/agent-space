@@ -174,6 +174,9 @@ impl RulesService {
     }
 
     async fn ensure_proposal_room(&self, project: ProjectId, by: &Sender) -> AppResult<()> {
+        if matches!(by, Sender::System) {
+            return Ok(());
+        }
         let open = self
             .views_for(project, &[RecordStatus::Proposed])
             .await?

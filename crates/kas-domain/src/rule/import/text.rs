@@ -13,7 +13,8 @@ const BODY_MAX_CHARS: usize = 4000;
 const TAG_MAX_CHARS: usize = 32;
 
 /// Whitespace-collapsed first sentence, cut to 120 characters on a word boundary.
-pub(super) fn make_title(item: &str) -> String {
+#[must_use]
+pub fn make_title(item: &str) -> String {
     let sentence = first_sentence(item);
     clip_title(&collapse_ws(sentence))
 }

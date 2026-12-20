@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 pub const DUPLICATE_MIN_SIMILARITY: f64 = 0.6;
 /// Jaccard similarity at or above this value, with opposite negation, is a conflict.
 pub const CONFLICT_MIN_SIMILARITY: f64 = 0.35;
+/// Jaccard of [`rule_tokens`] at or above this value treats two review comments as the same correction.
+pub const CORRECTION_SIMILARITY: f64 = 0.5;
 /// Age in weeks after which an unmatched or unconfirmed rule is stale.
 pub const STALE_WEEKS: u32 = 8;
 /// Maximum duplicate/conflict issues kept from one check.
@@ -78,6 +80,12 @@ pub struct StaleRule {
     /// Reasons in this order when present: unmatched, unconfirmed, dead glob, missing module,
     /// dead check.
     pub reasons: Vec<StaleReason>,
+}
+
+/// Jaccard similarity of [`rule_tokens`] for two texts, 0..=1, rounded to two decimals.
+#[must_use]
+pub fn rule_similarity(left: &str, right: &str) -> f64 {
+    jaccard(&rule_tokens(left), &rule_tokens(right))
 }
 
 /// Lowercase words of at least two characters, minus stopwords and negation markers.
