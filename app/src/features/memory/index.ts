@@ -1,5 +1,10 @@
 export { MemoryScreen, type MemoryScreenProps } from "./memory-screen";
 export {
+  createRecordsController,
+  type RecordsController,
+  type RecordsControllerOptions,
+} from "./records-controller";
+export {
   createSemanticSearchController,
   type SemanticSearchController,
   type SemanticSearchControllerOptions,

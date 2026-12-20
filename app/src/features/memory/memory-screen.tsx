@@ -1,12 +1,21 @@
 import { Text, View, cleanup, effect } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { LoadingIndicator } from "../../ui";
+import { Button, LoadingIndicator } from "../../ui";
 import {
   createSemanticSearchController,
   type SemanticSearchController,
 } from "./controller";
 import { IndexStats } from "./index-stats";
+import { MemoryAddDialog } from "./memory-add-dialog";
+import { MemoryDeleteDialog } from "./memory-delete-dialog";
+import { MemoryInspector } from "./memory-inspector";
+import { MemoryResults } from "./memory-results";
+import { MemorySearchBar } from "./memory-search-bar";
+import {
+  createRecordsController,
+  type RecordsController,
+} from "./records-controller";
 import { SemanticCard } from "./semantic-card";
 import { SemanticConfirmHost } from "./semantic-confirm-host";
 
@@ -15,10 +24,12 @@ export type MemoryScreenProps = {
   readonly client: DaemonClient;
   /** Injected controller for tests and screenshots. */
   readonly controller?: SemanticSearchController;
+  /** Injected records controller for tests and screenshots. */
+  readonly records?: RecordsController;
 };
 
 /**
- * Project Memory: index stats and the semantic-search card.
+ * Project Memory: index stats, semantic search, records and inspector.
  */
 export function MemoryScreen(props: MemoryScreenProps) {
   const controller =
@@ -27,13 +38,21 @@ export function MemoryScreen(props: MemoryScreenProps) {
       getClient: () => props.client,
       getProjectId: () => props.project.id,
     });
+  const records =
+    props.records ??
+    createRecordsController({
+      getClient: () => props.client,
+      getProjectId: () => props.project.id,
+    });
 
   effect(() => {
     void controller.reload();
+    void records.reload();
   });
 
   cleanup(() => {
     controller.dispose();
+    records.dispose();
   });
 
   return (
@@ -42,17 +61,25 @@ export function MemoryScreen(props: MemoryScreenProps) {
       class="flex-1 min-w-0 flex-col bg-background"
     >
       <View class="px-5 pt-[18px] pb-3 gap-3 flex-none">
-        <View class="gap-0.5">
-          <Text
-            testID="memory-title"
-            class="text-[20px] leading-[26px] font-semibold text-foreground"
-          >
-            Memory
-          </Text>
-          <Text class="text-[12px] leading-[16px] text-muted-foreground">
-            Project knowledge every agent can search: decisions, facts, known
-            issues, module summaries and code symbols.
-          </Text>
+        <View class="flex-row items-start gap-2.5 flex-wrap">
+          <View class="flex-1 min-w-[240px] gap-0.5">
+            <Text
+              testID="memory-title"
+              class="text-[20px] leading-[26px] font-semibold text-foreground"
+            >
+              Memory
+            </Text>
+            <Text class="text-[12px] leading-[16px] text-muted-foreground">
+              Project knowledge every agent can search: decisions, facts, known
+              issues, module summaries and code symbols.
+            </Text>
+          </View>
+          <Button
+            label="Add record"
+            icon="plus"
+            testID="memory-add"
+            onPress={() => records.openAdd()}
+          />
         </View>
 
         <If when={controller.loading() && controller.memory() == null}>
@@ -76,9 +103,24 @@ export function MemoryScreen(props: MemoryScreenProps) {
             projectName={props.project.name}
           />
         </If>
+
+        <MemorySearchBar
+          query={records.query()}
+          chip={records.chip()}
+          counts={records.results()?.counts ?? []}
+          onQuery={(value) => records.setQuery(value)}
+          onChip={(id) => records.setChip(id)}
+        />
+      </View>
+
+      <View class="flex-1 min-h-0 flex-row">
+        <MemoryResults controller={records} />
+        <MemoryInspector controller={records} />
       </View>
 
       <SemanticConfirmHost controller={controller} />
+      <MemoryAddDialog controller={records} />
+      <MemoryDeleteDialog controller={records} />
     </View>
   );
 }

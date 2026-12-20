@@ -5,6 +5,7 @@ import { FakeWebSocket } from "../src/api/fake-socket";
 import { sampleProject } from "../src/api/sample-project";
 import {
   MemoryScreen,
+  createRecordsController,
   createSemanticSearchController,
 } from "../src/features/memory";
 import {
@@ -35,7 +36,9 @@ export type MemoryHarnessView =
   | "failed"
   | "progress"
   | "downloadProgress"
-  | "noProject";
+  | "noProject"
+  | "records"
+  | "noRecords";
 
 /**
  * Fake-daemon Memory harness for interaction tests and screenshots.
@@ -60,6 +63,11 @@ export function mountMemoryView(view: MemoryHarnessView): void {
     });
     client.start();
     const controller = createSemanticSearchController({
+      getClient: () => client,
+      getProjectId: () => (view === "noProject" ? null : project.id),
+      nowMs: () => SAMPLE_NOW_MS,
+    });
+    const records = createRecordsController({
       getClient: () => client,
       getProjectId: () => (view === "noProject" ? null : project.id),
       nowMs: () => SAMPLE_NOW_MS,
@@ -101,6 +109,7 @@ export function mountMemoryView(view: MemoryHarnessView): void {
             project={project}
             client={client}
             controller={controller}
+            records={records}
           />
         </View>
         <View
@@ -119,6 +128,15 @@ export function mountMemoryView(view: MemoryHarnessView): void {
               }),
             )
           }
+        />
+        <View
+          testID="memory-push-changed"
+          class="h-px w-px overflow-hidden"
+          onPress={() => {
+            state.records = [];
+            state.memory = { ...state.memory, records: 0 };
+            fake.pushMemoryChanged();
+          }}
         />
         <Text testID="memory-command-log" class="h-px opacity-0">
           {commandLog()}
@@ -192,6 +210,9 @@ function stateFor(view: MemoryHarnessView) {
         embedder: { state: "failed", reason: "network unreachable" },
       }),
     });
+  }
+  if (view === "noRecords") {
+    return defaultMemoryFakeState({ emptyRecords: true });
   }
   return defaultMemoryFakeState();
 }

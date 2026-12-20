@@ -29,8 +29,10 @@ export type IconOp = IconPath | IconCircle | IconRect;
 export const ICON_NAMES = [
   "activity",
   "arrow-right",
+  "book",
   "branch",
   "bug",
+  "code",
   "check",
   "check-circle",
   "chev-down",
@@ -54,10 +56,12 @@ export const ICON_NAMES = [
   "key",
   "kill",
   "layers",
+  "lightbulb",
   "list",
   "message",
   "moon",
   "pause",
+  "pencil",
   "plus",
   "power",
   "ram",
@@ -93,6 +97,9 @@ const rect = (
 
 export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   activity: [path("M22 12h-4l-3 9L9 3l-3 9H2")],
+  book: [
+    path("M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"),
+  ],
   branch: [
     path("M6 3v12"),
     circle(18, 6, 3),
@@ -112,6 +119,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M22 13h-4"),
     path("M17.2 17c2.1.1 3.8 1.9 3.8 4"),
   ],
+  code: [path("m16 18 6-6-6-6"), path("m8 6-6 6 6 6")],
   check: [path("M20 6 9 17l-5-5")],
   "check-circle": [circle(12, 12, 10), path("m8.5 12 2.5 2.5 4.5-5")],
   "chev-down": [path("m6 9 6 6 6-6")],
@@ -184,10 +192,19 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M22 12.5 13.5 16.4a2 2 0 0 1-1.66 0L2 12.5"),
     path("M22 17.5 13.5 21.4a2 2 0 0 1-1.66 0L2 17.5"),
   ],
+  lightbulb: [
+    path("M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"),
+    path("M9 18h6"),
+    path("M10 22h4"),
+  ],
   list: [path("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01")],
   message: [path("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")],
   moon: [path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")],
   pause: [rect(6, 4, 4, 16, 1), rect(14, 4, 4, 16, 1)],
+  pencil: [
+    path("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"),
+    path("m15 5 4 4"),
+  ],
   plus: [path("M12 5v14M5 12h14")],
   power: [path("M12 2v10"), path("M18.4 6.6a9 9 0 1 1-12.77.04")],
   ram: [
