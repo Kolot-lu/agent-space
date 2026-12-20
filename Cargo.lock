@@ -2806,6 +2806,7 @@ dependencies = [
  "insta",
  "kas-app",
  "kas-domain",
+ "serde_json",
  "thiserror",
  "tracing",
  "tree-sitter",

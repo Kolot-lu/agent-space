@@ -1,0 +1,9 @@
+{
+  "name": "web",
+  "scripts": {
+    "test": "echo test",
+    "lint": "echo lint",
+    "build": "echo build",
+    "format": "echo format"
+  }
+}

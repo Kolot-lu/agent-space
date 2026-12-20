@@ -1,0 +1,7 @@
+{
+  "name": "cmds",
+  "scripts": {
+    "test": "echo test",
+    "lint": "echo lint"
+  }
+}

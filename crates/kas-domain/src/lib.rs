@@ -95,7 +95,9 @@ pub use rule::{
     StaleReason, StaleRule, classify_pair, has_negation, make_title, render_rules, rule_applies,
     rule_similarity, rule_tokens, scopes_overlap, split_rules,
 };
-pub use secret::{SecretKey, SecretValue};
+pub use secret::{
+    DotenvParse, SecretKey, SecretValue, env_label_for_file, is_example_env_file, parse_dotenv,
+};
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,
     CleanupRequest, KeepReason, StorageClass, StorageItem, StorageItemId, StorageItemKind,

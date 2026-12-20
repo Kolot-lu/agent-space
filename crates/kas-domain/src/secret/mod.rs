@@ -1,8 +1,12 @@
 //! Keychain names and values. Values never serialize and never render in `Debug`.
 
+mod dotenv;
+
 use crate::ProviderId;
 use crate::error::DomainError;
 use std::fmt::{self, Display, Formatter};
+
+pub use dotenv::{DotenvParse, env_label_for_file, is_example_env_file, parse_dotenv};
 
 /// Keychain entry name. Provider API keys use `provider.<id>.api_key`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]

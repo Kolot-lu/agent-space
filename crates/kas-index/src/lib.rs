@@ -2,8 +2,9 @@
 //!
 //! Builds the code map: symbol extraction and reference-graph ranking used by project memory.
 //! `Tree-sitter` grammars and ranking live here. Embedding models and search fusion belong
-//! elsewhere; this crate does not talk to LLMs.
+//! elsewhere; this crate does not talk to LLMs. Onboarding detectors live in [`detect`].
 
+pub mod detect;
 mod error;
 mod extract;
 mod indexer;
@@ -14,6 +15,10 @@ mod qualify;
 mod rank;
 mod text;
 
+pub use detect::{
+    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
+    RuleFileFound, SkillFound, StackItem, StackKind, detect_repo,
+};
 pub use error::IndexError;
 pub use indexer::TreeSitterIndexer;
 

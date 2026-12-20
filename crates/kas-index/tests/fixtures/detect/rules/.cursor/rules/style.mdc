@@ -1,0 +1,4 @@
+---
+globs: "*.rs"
+---
+Use Result, not unwrap.
