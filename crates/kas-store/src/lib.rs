@@ -23,8 +23,8 @@ pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
     SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
-    SqliteModelCatalogRepo, SqlitePermissionRepo, SqliteProjectRepo, SqliteSearchIndex,
-    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteModelCatalogRepo, SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo,
+    SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -129,6 +129,12 @@ impl Store {
     #[must_use]
     pub fn tasks(&self) -> SqliteTaskRepo {
         SqliteTaskRepo::new(self.db.clone())
+    }
+
+    /// Plan node, edge and phase repository handle sharing this store's connection.
+    #[must_use]
+    pub fn plans(&self) -> SqlitePlanRepo {
+        SqlitePlanRepo::new(self.db.clone())
     }
 
     /// Message repository handle sharing this store's connection.

@@ -1,25 +1,12 @@
 //! Enum ↔ SQL text helpers shared by memory repositories.
 
+use crate::codec::parse_id;
 use kas_app::{AppError, AppResult};
 use kas_domain::{ChunkSource, MemoryRecordId, RecordLink, TaskId};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-/// Encodes a serde `snake_case` enum as the string stored in SQLite.
-pub(crate) fn enum_text<T: Serialize>(value: T) -> AppResult<String> {
-    match serde_json::to_value(value).map_err(|err| AppError::Storage(err.to_string()))? {
-        serde_json::Value::String(text) => Ok(text),
-        other => Err(AppError::Storage(format!(
-            "expected string enum, got {other}"
-        ))),
-    }
-}
-
-/// Decodes a serde `snake_case` enum from a SQLite text column.
-pub(crate) fn parse_enum<T: DeserializeOwned>(raw: &str, field: &str) -> AppResult<T> {
-    serde_json::from_value(serde_json::Value::String(raw.to_owned()))
-        .map_err(|err| AppError::Storage(format!("invalid {field} `{raw}`: {err}")))
-}
+pub(crate) use crate::codec::{enum_text, parse_enum};
 
 /// JSON-encodes `value` for a TEXT column.
 pub(crate) fn json_text<T: Serialize>(value: &T) -> AppResult<String> {
@@ -124,12 +111,4 @@ fn required_str<'a>(value: &'a Value, field: &str, ctx: &str) -> AppResult<&'a s
         .get(field)
         .and_then(Value::as_str)
         .ok_or_else(|| AppError::Storage(format!("{ctx} missing `{field}`")))
-}
-
-fn parse_id<T: std::str::FromStr>(raw: &str, kind: &str) -> AppResult<T>
-where
-    T::Err: std::fmt::Display,
-{
-    raw.parse::<T>()
-        .map_err(|err| AppError::Storage(format!("invalid {kind} id `{raw}`: {err}")))
 }

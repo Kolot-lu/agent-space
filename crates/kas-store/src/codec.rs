@@ -1,7 +1,7 @@
 //! JSON encode/decode helpers for complex domain fields and entity payloads.
 
 use crate::error::StoreError;
-use kas_app::AppResult;
+use kas_app::{AppError, AppResult};
 use serde::{Serialize, de::DeserializeOwned};
 use std::str::FromStr;
 use time::OffsetDateTime;
@@ -47,4 +47,34 @@ where
     ids.into_iter()
         .map(|id| id.parse::<T>().map_err(Into::into))
         .collect()
+}
+
+/// Encodes a serde `snake_case` enum as the string stored in SQLite.
+pub(crate) fn enum_text<T: Serialize>(value: T) -> AppResult<String> {
+    match serde_json::to_value(value).map_err(|err| AppError::Storage(err.to_string()))? {
+        serde_json::Value::String(text) => Ok(text),
+        other => Err(AppError::Storage(format!(
+            "expected string enum, got {other}"
+        ))),
+    }
+}
+
+/// Decodes a serde `snake_case` enum from a SQLite text column.
+pub(crate) fn parse_enum<T: DeserializeOwned>(raw: &str, field: &str) -> AppResult<T> {
+    serde_json::from_value(serde_json::Value::String(raw.to_owned()))
+        .map_err(|err| AppError::Storage(format!("invalid {field} `{raw}`: {err}")))
+}
+
+/// Parses a stored id string.
+pub(crate) fn parse_id<T: FromStr>(raw: &str, kind: &str) -> AppResult<T>
+where
+    T::Err: std::fmt::Display,
+{
+    raw.parse::<T>()
+        .map_err(|err| AppError::Storage(format!("invalid {kind} id `{raw}`: {err}")))
+}
+
+/// Converts a SQLite integer column into `u32`.
+pub(crate) fn u32_col(value: i64, field: &str) -> AppResult<u32> {
+    u32::try_from(value).map_err(|_| AppError::Storage(format!("{field} out of range")))
 }

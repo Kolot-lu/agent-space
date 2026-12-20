@@ -9,6 +9,7 @@ mod memory;
 mod message;
 mod model_catalog;
 mod permission;
+mod plan;
 mod project;
 mod settings;
 mod storage_marks;
@@ -23,6 +24,7 @@ pub use memory::{SqliteCodeMapRepo, SqliteMemoryRepo, SqliteSearchIndex, SqliteS
 pub use message::SqliteMessageRepo;
 pub use model_catalog::SqliteModelCatalogRepo;
 pub use permission::SqlitePermissionRepo;
+pub use plan::SqlitePlanRepo;
 pub use project::SqliteProjectRepo;
 pub use settings::SqliteSettingsRepo;
 pub use storage_marks::SqliteStorageMarks;

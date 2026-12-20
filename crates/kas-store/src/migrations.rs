@@ -238,8 +238,43 @@ CREATE TABLE storage_marks (
 );
 ";
 
+/// Schema V16: plan nodes, edges and phases.
+pub(crate) const V16: &str = r"
+CREATE TABLE plan_nodes (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    parent_id TEXT,
+    ord INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE INDEX plan_nodes_project_parent_ord ON plan_nodes (project_id, parent_id, ord);
+
+CREATE TABLE plan_edges (
+    project_id TEXT NOT NULL,
+    from_id TEXT NOT NULL,
+    to_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY (project_id, from_id, to_id, kind),
+    FOREIGN KEY (from_id) REFERENCES plan_nodes(id) ON DELETE CASCADE,
+    FOREIGN KEY (to_id) REFERENCES plan_nodes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE plan_phases (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+CREATE INDEX plan_phases_project_number ON plan_phases (project_id, number);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 15;
+pub const LATEST: u32 = 16;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -263,6 +298,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V13", V13),
         ("V14", V14),
         ("V15", V15),
+        ("V16", V16),
     ]
 }
 
@@ -301,6 +337,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (13, V13),
         (14, V14),
         (15, V15),
+        (16, V16),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -2,8 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use kas_app::ProjectRepo;
 use kas_app::testing::suites;
+use kas_domain::test_support::abs_path;
+use kas_domain::{Project, ProjectId, ProjectName};
 use kas_store::{Store, open_in_memory};
+use time::OffsetDateTime;
+use uuid::Uuid;
 
 fn memory_store() -> Store {
     open_in_memory().expect("in-memory store opens")
@@ -115,6 +120,27 @@ async fn search_index_suite() {
 async fn storage_marks_suite() {
     let store = memory_store();
     suites::storage_marks::run(&store.projects(), &store.storage_marks()).await;
+}
+
+#[tokio::test]
+async fn plan_repo_suite() {
+    let store = memory_store();
+    seed_plan_projects(&store).await;
+    suites::plan_repo::run(&store.plans()).await;
+}
+
+async fn seed_plan_projects(store: &Store) {
+    for (n, name) in [(31, "Plan"), (32, "Other")] {
+        let mut project = Project::new(
+            ProjectId::from_uuid(Uuid::from_u128(n)),
+            ProjectName::new(name).expect("name"),
+            OffsetDateTime::UNIX_EPOCH,
+        );
+        project
+            .set_root(abs_path(format!("plan-suite-{n}")))
+            .expect("root");
+        store.projects().save(&project).await.expect("project");
+    }
 }
 
 #[tokio::test]
