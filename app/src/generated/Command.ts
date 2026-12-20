@@ -24,6 +24,7 @@ import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { RecordStatus } from "./RecordStatus";
 import type { RepoId } from "./RepoId";
+import type { RuleCheck } from "./RuleCheck";
 import type { RuleFileFormat } from "./RuleFileFormat";
 import type { RuleInput } from "./RuleInput";
 import type { RuleScope } from "./RuleScope";
@@ -817,7 +818,19 @@ project_id: ProjectId,
 /**
  * Target file format.
  */
-format: RuleFileFormat, } | { "type": "get_task_context", 
+format: RuleFileFormat, } | { "type": "set_rule_checks", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Active or Proposed rule whose checks to replace.
+ */
+rule_id: MemoryRecordId, 
+/**
+ * Checks to store.
+ */
+checks: Array<RuleCheck>, } | { "type": "get_task_context", 
 /**
  * Project that owns the task.
  */

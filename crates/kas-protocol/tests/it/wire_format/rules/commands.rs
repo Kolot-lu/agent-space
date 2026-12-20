@@ -3,7 +3,7 @@
 use super::samples::{
     NODE, OTHER, PROJECT, RULE, assert_cmd, input_json, module_scope, pid, rid, sample_input,
 };
-use kas_protocol::{Command, RecordStatus, RuleFileFormat, RuleScope};
+use kas_protocol::{CheckKind, Command, RecordStatus, RuleCheck, RuleFileFormat, RuleScope};
 use serde_json::json;
 
 #[test]
@@ -190,6 +190,27 @@ fn rule_import_and_export_commands_round_trip() {
             "type": "export_rules",
             "project_id": PROJECT,
             "format": "cursor_mdc"
+        }),
+    );
+}
+
+#[test]
+fn set_rule_checks_round_trips() {
+    assert_cmd(
+        16,
+        Command::SetRuleChecks {
+            project_id: pid(),
+            rule_id: rid(RULE),
+            checks: vec![RuleCheck {
+                kind: CheckKind::Daemon,
+                reference: "tests_pass".into(),
+            }],
+        },
+        &json!({
+            "type": "set_rule_checks",
+            "project_id": PROJECT,
+            "rule_id": RULE,
+            "checks": [{ "kind": "daemon", "reference": "tests_pass" }]
         }),
     );
 }

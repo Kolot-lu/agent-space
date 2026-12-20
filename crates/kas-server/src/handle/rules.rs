@@ -4,7 +4,8 @@ use super::{Handler, done, failure};
 use crate::mapping;
 use kas_app::{AppResult, RuleInput as AppInput, RuleView};
 use kas_protocol::{
-    ApiError, CommandOutput, MemoryRecordId, Outcome, ProjectId, RecordStatus, RuleInput, RuleScope,
+    ApiError, CommandOutput, MemoryRecordId, Outcome, ProjectId, RecordStatus, RuleCheck,
+    RuleInput, RuleScope,
 };
 
 impl Handler {
@@ -101,6 +102,19 @@ impl Handler {
         rule_id: MemoryRecordId,
     ) -> Outcome {
         self.done_rule(project_id, rule_id, RuleDone::Confirm).await
+    }
+
+    pub(super) async fn set_rule_checks(
+        &self,
+        project_id: ProjectId,
+        rule_id: MemoryRecordId,
+        checks: Vec<RuleCheck>,
+    ) -> Outcome {
+        let checks = mapping::rule_checks_in(checks);
+        self.with_rule(project_id, rule_id, |project, id| async move {
+            written(self.rules.set_checks(project, id, checks).await)
+        })
+        .await
     }
 
     pub(super) async fn list_stale_rules(&self, project_id: ProjectId) -> Outcome {

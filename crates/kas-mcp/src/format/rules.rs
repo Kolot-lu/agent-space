@@ -78,6 +78,7 @@ fn format_reasons(reasons: &[StaleReason]) -> String {
             StaleReason::Unconfirmed { weeks } => format!("unconfirmed {weeks} weeks"),
             StaleReason::DeadGlob(_) => "glob matches no file".into(),
             StaleReason::MissingModule(_) => "missing module".into(),
+            StaleReason::DeadCheck(reference) => format!("check file is gone: {reference}"),
         })
         .collect::<Vec<_>>()
         .join("; ")

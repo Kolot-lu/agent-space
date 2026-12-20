@@ -140,6 +140,9 @@ export function staleReasonLabel(reason: StaleReason): string {
   if (reason.type === "dead_glob") {
     return `Scope ${reason.value} matches no tracked file`;
   }
+  if (reason.type === "dead_check") {
+    return `Check file is gone: ${reason.value}`;
+  }
   return "Module no longer exists";
 }
 

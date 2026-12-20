@@ -20,4 +20,8 @@ value: string, } | { "type": "missing_module",
 /**
  * Missing plan node.
  */
-value: PlanNodeId, };
+value: PlanNodeId, } | { "type": "dead_check", 
+/**
+ * Check reference whose file is gone.
+ */
+value: string, };

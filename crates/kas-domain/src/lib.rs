@@ -84,10 +84,11 @@ pub use project::{
 };
 pub use repo::Repo;
 pub use rule::{
-    CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CheckKind, DUPLICATE_MIN_SIMILARITY, ExportFile,
-    ImportCandidate, RuleCheck, RuleFileFormat, RuleGlob, RuleIssue, RuleIssueKind, RuleMeta,
-    RuleScope, RuleSource, RuleTarget, STALE_WEEKS, StaleReason, StaleRule, classify_pair,
-    has_negation, render_rules, rule_applies, rule_tokens, scopes_overlap, split_rules,
+    CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CheckKind, DUPLICATE_MIN_SIMILARITY, DaemonCheck,
+    ExportFile, ImportCandidate, RuleCheck, RuleFileFormat, RuleGlob, RuleIssue, RuleIssueKind,
+    RuleMeta, RuleScope, RuleSource, RuleTarget, STALE_WEEKS, StaleReason, StaleRule,
+    classify_pair, has_negation, render_rules, rule_applies, rule_tokens, scopes_overlap,
+    split_rules,
 };
 pub use secret::{SecretKey, SecretValue};
 pub use storage::{

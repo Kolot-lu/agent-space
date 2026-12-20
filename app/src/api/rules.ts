@@ -3,6 +3,7 @@ import type {
   ProjectId,
   RecordStatus,
   RecordVersion,
+  RuleCheck,
   RuleInput,
   RuleIssue,
   RulePairIssue,
@@ -14,6 +15,7 @@ import type { DaemonClient } from "./client";
 import { expectOutput } from "./expect-output";
 
 export type {
+  RuleCheck,
   RuleInput,
   RuleIssue,
   RulePairIssue,
@@ -147,6 +149,22 @@ export async function retireRule(
   params: RuleDoneParams,
 ): Promise<void> {
   await sendRuleDone(client, "retire_rule", params);
+}
+
+/** Replaces the checks that enforce a rule (`set_rule_checks`). */
+export async function setRuleChecks(
+  client: DaemonClient,
+  projectId: ProjectId,
+  ruleId: MemoryRecordId,
+  checks: readonly RuleCheck[],
+): Promise<RuleView> {
+  const outcome = await client.request({
+    type: "set_rule_checks",
+    project_id: projectId,
+    rule_id: ruleId,
+    checks: [...checks],
+  });
+  return expectOutput(outcome, "rule", "set_rule_checks").rule;
 }
 
 /** Records that the user confirmed a rule (`confirm_rule`). */

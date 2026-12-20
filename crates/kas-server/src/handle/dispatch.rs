@@ -321,6 +321,11 @@ impl Handler {
             Command::ExportRules { project_id, format } => {
                 self.export_rules(project_id, format).await
             }
+            Command::SetRuleChecks {
+                project_id,
+                rule_id,
+                checks,
+            } => self.set_rule_checks(project_id, rule_id, checks).await,
             Command::GetTaskContext {
                 project_id,
                 task_id,

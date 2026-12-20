@@ -42,6 +42,9 @@ fn rule_outputs_round_trip() {
                 reasons: vec![
                     StaleReason::Unmatched { weeks: 9 },
                     StaleReason::Unconfirmed { weeks: 9 },
+                    StaleReason::DeadCheck {
+                        value: "clippy.toml".into(),
+                    },
                 ],
             }],
         },
@@ -52,7 +55,8 @@ fn rule_outputs_round_trip() {
                 "title": "Squash merges only",
                 "reasons": [
                     { "type": "unmatched", "weeks": 9 },
-                    { "type": "unconfirmed", "weeks": 9 }
+                    { "type": "unconfirmed", "weeks": 9 },
+                    { "type": "dead_check", "value": "clippy.toml" }
                 ]
             }]
         }),

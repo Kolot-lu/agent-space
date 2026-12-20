@@ -1,7 +1,8 @@
 //! Rule metadata stored next to a [`crate::MemoryRecord`] of kind Rule.
 
 use super::RuleScope;
-use crate::{DomainError, MemoryRecordId, Sender};
+use super::check::prepare_checks;
+use crate::{DomainError, MemoryRecordId, RuleCheck, Sender};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -22,29 +23,6 @@ pub enum RuleSource {
     Import,
     /// Proposed from a repeated correction.
     Correction,
-}
-
-/// Kind of automated check that can enforce a rule.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CheckKind {
-    /// Git hook.
-    GitHook,
-    /// Linter or clippy configuration.
-    LintConfig,
-    /// CI workflow step.
-    CiStep,
-    /// Daemon-side check before a task completes.
-    Daemon,
-}
-
-/// Pointer to a check that enforces a rule.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct RuleCheck {
-    /// Check kind.
-    pub kind: CheckKind,
-    /// Location or identifier of the check.
-    pub reference: String,
 }
 
 /// Metadata for a rule record. Status lives on the record, not here.
@@ -73,6 +51,7 @@ impl RuleMeta {
         proposed_by: Sender,
         enforced_by: Vec<RuleCheck>,
     ) -> Result<Self, DomainError> {
+        let enforced_by = prepare_checks(enforced_by)?;
         Self::restore(
             record,
             scope,
@@ -85,7 +64,10 @@ impl RuleMeta {
         )
     }
 
-    /// Rebuilds metadata from stored fields after the same validation as [`Self::new`].
+    /// Rebuilds metadata from stored fields.
+    ///
+    /// Check count and reason length are validated. Individual references are not,
+    /// so previously stored rows still load.
     ///
     /// # Errors
     /// Returns [`DomainError::Invalid`] when `reason` or `enforced_by` fail their limits.
@@ -122,8 +104,10 @@ impl RuleMeta {
     /// Replaces the enforcing checks.
     ///
     /// # Errors
-    /// Returns [`DomainError::Invalid`] when more than 10 checks are given.
+    /// Returns [`DomainError::Invalid`] when a reference is invalid, checks repeat,
+    /// or more than 10 checks are given.
     pub fn set_checks(&mut self, checks: Vec<RuleCheck>) -> Result<(), DomainError> {
+        let checks = prepare_checks(checks)?;
         validate_checks(&checks)?;
         self.enforced_by = checks;
         Ok(())

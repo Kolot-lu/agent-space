@@ -15,6 +15,7 @@ id: MemoryRecordId,
  */
 title: string, 
 /**
- * Reasons in this order when present: unmatched, unconfirmed, dead glob, missing module.
+ * Reasons in this order when present: unmatched, unconfirmed, dead glob, missing module,
+ * dead check.
  */
 reasons: Array<StaleReason>, };

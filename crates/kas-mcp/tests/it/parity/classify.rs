@@ -174,6 +174,7 @@ fn classify_ui_only(command: &Command) -> Parity {
             Parity::UiOnly("import is a user flow")
         }
         Command::ExportRules { .. } => Parity::UiOnly("user export"),
+        Command::SetRuleChecks { .. } => Parity::UiOnly("changing enforcement needs the user"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
@@ -301,6 +302,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::PreviewRuleImport { .. } => "PreviewRuleImport",
         Command::ImportRules { .. } => "ImportRules",
         Command::ExportRules { .. } => "ExportRules",
+        Command::SetRuleChecks { .. } => "SetRuleChecks",
         Command::GetTaskContext { .. } => "GetTaskContext",
     }
 }

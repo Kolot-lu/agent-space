@@ -193,5 +193,30 @@ fn stale_reason(reason: &DomainStale) -> StaleReason {
         DomainStale::MissingModule(id) => StaleReason::MissingModule {
             value: wire::PlanNodeId::new(id.to_string()),
         },
+        DomainStale::DeadCheck(reference) => StaleReason::DeadCheck {
+            value: reference.clone(),
+        },
+    }
+}
+
+/// Wire check rows → domain checks. Domain validation happens in the service.
+#[must_use]
+pub(crate) fn rule_checks_in(checks: Vec<RuleCheck>) -> Vec<DomainCheckRow> {
+    checks.into_iter().map(rule_check_in).collect()
+}
+
+fn rule_check_in(check: RuleCheck) -> DomainCheckRow {
+    DomainCheckRow {
+        kind: check_kind_in(check.kind),
+        reference: check.reference,
+    }
+}
+
+fn check_kind_in(kind: CheckKind) -> DomainCheck {
+    match kind {
+        CheckKind::GitHook => DomainCheck::GitHook,
+        CheckKind::LintConfig => DomainCheck::LintConfig,
+        CheckKind::CiStep => DomainCheck::CiStep,
+        CheckKind::Daemon => DomainCheck::Daemon,
     }
 }

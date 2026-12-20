@@ -12,6 +12,7 @@ import {
   listStaleRules,
   rejectRule,
   retireRule,
+  setRuleChecks,
 } from "./rules";
 import type { RuleInput, RuleView } from "../generated";
 import { SAMPLE_PROJECT_ID } from "./sample-project";
@@ -199,5 +200,19 @@ test("rule write commands send the protocol payloads", async () => {
     type: "confirm_rule",
     project_id: SAMPLE_PROJECT_ID,
     rule_id: RULE_ID,
+  });
+
+  const checksPending = setRuleChecks(client, SAMPLE_PROJECT_ID, RULE_ID, [
+    { kind: "daemon", reference: "tests_pass" },
+  ]);
+  const checksCommand = await exchange(socket, checksPending, {
+    status: "success",
+    output: { type: "rule", rule: RULE, history: [] },
+  });
+  expect(checksCommand).toEqual({
+    type: "set_rule_checks",
+    project_id: SAMPLE_PROJECT_ID,
+    rule_id: RULE_ID,
+    checks: [{ kind: "daemon", reference: "tests_pass" }],
   });
 });

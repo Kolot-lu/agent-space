@@ -178,6 +178,15 @@ fn stale_reasons(
     {
         reasons.push(StaleReason::MissingModule(*id));
     }
+    if let Some(files) = tracked {
+        for check in view.meta.enforced_by() {
+            if let Some(path) = check.path()
+                && !files.iter().any(|(seen, _)| seen == path)
+            {
+                reasons.push(StaleReason::DeadCheck(check.reference.clone()));
+            }
+        }
+    }
     reasons
 }
 

@@ -64,6 +64,8 @@ pub enum StaleReason {
     DeadGlob(String),
     /// Module scope names a plan node that no longer exists.
     MissingModule(PlanNodeId),
+    /// Check reference whose file is no longer tracked.
+    DeadCheck(String),
 }
 
 /// An active rule with at least one staleness reason.
@@ -73,7 +75,8 @@ pub struct StaleRule {
     pub id: MemoryRecordId,
     /// Rule title.
     pub title: String,
-    /// Reasons in this order when present: unmatched, unconfirmed, dead glob, missing module.
+    /// Reasons in this order when present: unmatched, unconfirmed, dead glob, missing module,
+    /// dead check.
     pub reasons: Vec<StaleReason>,
 }
 

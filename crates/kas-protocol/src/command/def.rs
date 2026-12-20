@@ -4,7 +4,7 @@ use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
     PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RuleFileFormat, RuleInput, RuleScope, SearchKind,
+    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SearchKind,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, PhaseId, PlanNodeId,
@@ -910,6 +910,16 @@ pub enum Command {
         project_id: ProjectId,
         /// Target file format.
         format: RuleFileFormat,
+    },
+    /// Replaces the checks that enforce a rule.
+    /// Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    SetRuleChecks {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Active or Proposed rule whose checks to replace.
+        rule_id: MemoryRecordId,
+        /// Checks to store.
+        checks: Vec<RuleCheck>,
     },
     /// Loads the context pack for a task.
     /// Returns [`CommandOutput::TaskContext`](crate::CommandOutput::TaskContext).

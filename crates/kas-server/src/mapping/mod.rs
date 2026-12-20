@@ -65,7 +65,8 @@ pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use rules::{
-    rule_filter_in, rule_history, rule_input_in, rule_issue, rule_pair, rule_view, stale_rule,
+    rule_checks_in, rule_filter_in, rule_history, rule_input_in, rule_issue, rule_pair, rule_view,
+    stale_rule,
 };
 pub(crate) use rules_import::{
     rule_export_file, rule_format_in, rule_import_preview, rule_import_source,
