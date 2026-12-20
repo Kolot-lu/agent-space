@@ -1,6 +1,9 @@
 import type {
   Estimate,
+  NodeBox,
   NodeDetail,
+  NodeStatus,
+  NodeView,
   PhaseDetail,
   PhaseId,
   PlanDeleted,
@@ -9,6 +12,7 @@ import type {
   PlanNode,
   PlanNodeId,
   PlanNodeInput,
+  PlanNodeKind,
   PlanOverview,
   PlanPhase,
   PlanPhaseInput,
@@ -35,6 +39,70 @@ export type {
   PlanPhaseInput,
   ProgressReport,
 };
+
+/** One laid-out plan node the canvas draws. Positions come from the daemon. */
+export type PlanMapNode = {
+  readonly id: PlanNodeId;
+  readonly parent: PlanNodeId | null;
+  readonly title: string;
+  readonly kind: PlanNodeKind;
+  readonly status: NodeStatus;
+  readonly percent: number;
+  readonly role: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+};
+
+/**
+ * Joins overview nodes with layout boxes. Drops a view that has no box
+ * (collapsed subtree). Never recomputes coordinates.
+ */
+export function mapPlanNodes(
+  views: readonly NodeView[],
+  boxes: readonly NodeBox[],
+): PlanMapNode[] {
+  const byId = new Map(views.map((view) => [view.node.id, view]));
+  const mapped: PlanMapNode[] = [];
+  for (const box of boxes) {
+    const view = byId.get(box.id);
+    if (view == null) {
+      continue;
+    }
+    mapped.push({
+      id: view.node.id,
+      parent: view.node.parent ?? null,
+      title: view.node.title,
+      kind: view.node.kind,
+      status: view.progress.status,
+      percent: view.progress.percent,
+      role: view.roles[0] ?? "",
+      x: box.x,
+      y: box.y,
+      w: box.w,
+      h: box.h,
+    });
+  }
+  return mapped;
+}
+
+/**
+ * Feature nodes that have children start collapsed (S5: open on the root).
+ */
+export function defaultCollapsedIds(
+  views: readonly NodeView[],
+): PlanNodeId[] {
+  const parents = new Set<PlanNodeId>();
+  for (const view of views) {
+    if (view.node.parent != null) {
+      parents.add(view.node.parent);
+    }
+  }
+  return views
+    .filter((view) => view.node.kind === "feature" && parents.has(view.node.id))
+    .map((view) => view.node.id);
+}
 
 /**
  * Depth-limited plan tree (`get_plan_overview`).

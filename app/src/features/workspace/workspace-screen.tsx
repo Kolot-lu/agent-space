@@ -243,6 +243,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onBack={props.onBack}
         onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
         onSelectTasks={() => nav.clearAndSelect({ type: "tasks" })}
+        onSelectPlan={() => nav.clearAndSelect({ type: "plan" })}
         onSelectMessages={() => nav.clearAndSelect({ type: "messages" })}
         onSelectMemory={() => nav.clearAndSelect({ type: "memory" })}
         onSelectSettings={() => nav.clearAndSelect({ type: "settings" })}

@@ -14,6 +14,7 @@ import type {
 import type { CommandsStore } from "../commands";
 import { MemoryScreen } from "../memory";
 import { MessagesScreen } from "../messages";
+import { PlanScreen } from "../plan";
 import type { ProjectIconCache } from "../../api";
 import {
   ProjectSettingsShell,
@@ -126,6 +127,9 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           loading={props.tasksLoading || props.loading}
           onSelectAssignee={props.onSelectAgentById}
         />
+      </If>
+      <If when={props.selection.type === "plan"}>
+        <PlanScreen project={props.project} client={props.client} />
       </If>
       <If when={props.selection.type === "messages"}>
         <MessagesScreen

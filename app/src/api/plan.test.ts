@@ -1,6 +1,8 @@
 import { expect, test } from "nsh/test";
 import { exchange, openedClient } from "./fake-client";
 import {
+  defaultCollapsedIds,
+  mapPlanNodes,
   deletePlanNode,
   deletePlanPhase,
   getPlanLayout,
@@ -288,4 +290,26 @@ test("plan write commands send the protocol payloads", async () => {
     node_ids: [NODE_ID],
     estimate: { size: "m" },
   });
+});
+
+test("mapPlanNodes joins overview nodes with layout boxes", () => {
+  const mapped = mapPlanNodes(OVERVIEW.nodes, [
+    { id: NODE_ID, x: 10, y: 20, w: 220, h: 64 },
+  ]);
+  expect(mapped).toEqual([
+    {
+      id: NODE_ID,
+      parent: null,
+      title: "Product",
+      kind: "product",
+      status: "empty",
+      percent: 0,
+      role: "",
+      x: 10,
+      y: 20,
+      w: 220,
+      h: 64,
+    },
+  ]);
+  expect(defaultCollapsedIds(OVERVIEW.nodes)).toEqual([]);
 });

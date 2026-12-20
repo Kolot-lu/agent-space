@@ -34,6 +34,7 @@ export type AgentsSidebarProps = {
   readonly onBack?: () => void;
   readonly onSelectFeed?: () => void;
   readonly onSelectTasks?: () => void;
+  readonly onSelectPlan?: () => void;
   readonly onSelectMessages?: () => void;
   readonly onSelectMemory?: () => void;
   readonly onSelectSettings?: () => void;
@@ -52,6 +53,7 @@ export type AgentsSidebarProps = {
 export function AgentsSidebar(props: AgentsSidebarProps) {
   const feedSelected = () => props.selection.type === "feed";
   const tasksSelected = () => props.selection.type === "tasks";
+  const planSelected = () => props.selection.type === "plan";
   const messagesSelected = () => props.selection.type === "messages";
   const memorySelected = () => props.selection.type === "memory";
   const settingsSelected = () => props.selection.type === "settings";
@@ -110,6 +112,19 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             tasksSelected() ? "bg-accent-soft" : "",
           ].join(" ")}
           onPress={props.onSelectTasks}
+        />
+        <Button
+          icon="plan"
+          label="Plan"
+          size="sm"
+          variant={planSelected() ? "default" : "ghost"}
+          testID="workspace-nav-plan"
+          accessibilityLabel="Plan"
+          class={[
+            "w-full justify-start",
+            planSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectPlan}
         />
         <Button
           icon="message"

@@ -4,6 +4,7 @@ import type { AgentId } from "../../generated";
 export type WorkspaceSelection =
   | { readonly type: "feed" }
   | { readonly type: "tasks" }
+  | { readonly type: "plan" }
   | { readonly type: "messages" }
   | { readonly type: "memory" }
   | { readonly type: "settings" }
