@@ -2,14 +2,14 @@
 
 use kas_domain::ChangeKind;
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Component, Path};
 
 const ITEM_CAP: usize = 200;
 
 /// Parses `items[]` into domain [`ChangeKind`] values.
 ///
 /// # Errors
-/// Returns a one-line message for an unknown kind, more than 200 items, an absolute
+/// Returns a one-line message for an unknown kind, more than 200 items, a rooted or `..`
 /// `ImportSecrets` path, or JSON that does not match the domain serde shape (`type` tag).
 pub(crate) fn parse_change_items(items: &[Value]) -> Result<Vec<ChangeKind>, String> {
     if items.len() > ITEM_CAP {
@@ -47,7 +47,14 @@ fn reject_absolute_import(index: usize, kind: &ChangeKind) -> Result<(), String>
     let ChangeKind::ImportSecrets { relative, .. } = kind else {
         return Ok(());
     };
-    if Path::new(relative).is_absolute() {
+    // `/tmp/x` is not absolute on Windows (no drive), so check for any root or prefix too.
+    let escapes = Path::new(relative).components().any(|part| {
+        matches!(
+            part,
+            Component::RootDir | Component::Prefix(_) | Component::ParentDir
+        )
+    });
+    if escapes {
         return Err(format!(
             "item {index}: ImportSecrets path must be relative to the repo"
         ));
@@ -78,6 +85,16 @@ mod tests {
         })])
         .expect_err("absolute");
         assert!(absolute.contains("relative"), "{absolute}");
+        let parent = parse_change_items(&[json!({
+            "type": "import_secrets",
+            "repo": "00000000-0000-0000-0000-000000000001",
+            "relative": "../other/.env",
+            "env": "default",
+            "items": [{"name": "API_TOKEN", "description": ""}],
+            "delete_source": false
+        })])
+        .expect_err("parent");
+        assert!(parent.contains("relative"), "{parent}");
         let ok = parse_change_items(&[json!({"type": "start_indexing"})]).expect("ok");
         assert!(matches!(ok.as_slice(), [ChangeKind::StartIndexing]));
     }
