@@ -25,7 +25,8 @@ pub use repos::{
     SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo, SqliteIdentityUndoRepo,
     SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
     SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo, SqliteReportRepo, SqliteRuleRepo,
-    SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
+    SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -178,6 +179,12 @@ impl Store {
     #[must_use]
     pub fn autonomy(&self) -> SqliteAutonomyRepo {
         SqliteAutonomyRepo::new(self.db.clone())
+    }
+
+    /// Secret metadata repository sharing this store's connection.
+    #[must_use]
+    pub fn secrets(&self) -> SqliteSecretRepo {
+        SqliteSecretRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

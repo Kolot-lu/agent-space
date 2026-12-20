@@ -2,7 +2,7 @@
 
 use super::walk::{Scan, read_hit};
 use crate::error::IndexError;
-use kas_domain::{env_label_for_file, is_example_env_file, parse_dotenv};
+use kas_domain::{env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv};
 use std::path::PathBuf;
 
 /// A discovered environment file.
@@ -46,8 +46,4 @@ pub(crate) fn detect_env(scan: &Scan) -> Result<Vec<EnvFileFound>, IndexError> {
     }
     found.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(found)
-}
-
-fn is_env_file_name(name: &str) -> bool {
-    name == ".env" || name.starts_with(".env.")
 }

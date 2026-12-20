@@ -100,7 +100,7 @@ pub use rule::{
 };
 pub use secret::{
     DotenvParse, Secret, SecretEnv, SecretKey, SecretName, SecretScope, SecretUse, SecretValue,
-    env_label_for_file, is_example_env_file, parse_dotenv,
+    env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv,
 };
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,

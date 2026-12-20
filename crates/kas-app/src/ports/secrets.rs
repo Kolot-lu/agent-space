@@ -1,7 +1,7 @@
 //! Secret metadata persistence and `.env*` file access.
 
 use crate::AppResult;
-use kas_domain::{ProjectId, Secret, SecretId, SecretValue};
+use kas_domain::{ProjectId, Secret, SecretId, SecretValue, parse_dotenv};
 use std::path::{Path, PathBuf};
 
 /// Persists secret metadata. Values live in [`super::SecretStore`].
@@ -50,6 +50,28 @@ pub struct ParsedEnv {
     pub pairs: Vec<(String, SecretValue)>,
     /// Lines that were not a valid assignment, plus empty values that cannot be stored.
     pub skipped_lines: usize,
+}
+
+impl ParsedEnv {
+    /// Parses dotenv text and wraps non-empty values as [`SecretValue`].
+    ///
+    /// Empty assignments cannot be stored and count toward `skipped_lines`.
+    #[must_use]
+    pub fn from_dotenv(text: &str) -> Self {
+        let parsed = parse_dotenv(text);
+        let mut skipped_lines = parsed.skipped_lines;
+        let mut pairs = Vec::new();
+        for (key, value) in parsed.entries {
+            match SecretValue::new(value) {
+                Ok(secret) => pairs.push((key, secret)),
+                Err(_) => skipped_lines += 1,
+            }
+        }
+        Self {
+            pairs,
+            skipped_lines,
+        }
+    }
 }
 
 impl std::fmt::Debug for ParsedEnv {

@@ -328,8 +328,31 @@ CREATE TABLE project_autonomy (
 );
 ";
 
+/// Schema V21: secret metadata and an empty injection-audit table.
+pub(crate) const V21: &str = r"
+CREATE TABLE secrets (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    scope_kind TEXT NOT NULL,
+    scope_repo TEXT NOT NULL,
+    env TEXT NOT NULL,
+    name TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    UNIQUE (project_id, scope_kind, scope_repo, env, name)
+);
+CREATE INDEX secrets_project_name_env ON secrets (project_id, name, env);
+
+CREATE TABLE secret_uses (
+    id TEXT PRIMARY KEY NOT NULL,
+    secret_id TEXT NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL
+);
+CREATE INDEX secret_uses_project ON secret_uses (project_id);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 20;
+pub const LATEST: u32 = 21;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -358,6 +381,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V18", V18),
         ("V19", V19),
         ("V20", V20),
+        ("V21", V21),
     ]
 }
 
@@ -401,6 +425,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (18, V18),
         (19, V19),
         (20, V20),
+        (21, V21),
     ];
     for &(version, sql) in steps {
         if version > target {

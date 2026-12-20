@@ -3,7 +3,7 @@
 use crate::ports::{EnvFile, EnvFiles, ParsedEnv};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::{SecretValue, is_example_env_file, parse_dotenv};
+use kas_domain::is_example_env_file;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -79,7 +79,7 @@ impl EnvFiles for FakeEnvFiles {
             entity: "env file",
             id: relative.display().to_string(),
         })?;
-        Ok(parse_pairs(&stored.text))
+        Ok(ParsedEnv::from_dotenv(&stored.text))
     }
 
     async fn delete(&self, repo_root: &Path, relative: &Path) -> AppResult<()> {
@@ -106,21 +106,5 @@ impl EnvFiles for FakeEnvFiles {
         }
         files.remove(&key);
         Ok(())
-    }
-}
-
-fn parse_pairs(text: &str) -> ParsedEnv {
-    let parsed = parse_dotenv(text);
-    let mut skipped_lines = parsed.skipped_lines;
-    let mut pairs = Vec::new();
-    for (key, value) in parsed.entries {
-        match SecretValue::new(value) {
-            Ok(secret) => pairs.push((key, secret)),
-            Err(_) => skipped_lines += 1,
-        }
-    }
-    ParsedEnv {
-        pairs,
-        skipped_lines,
     }
 }

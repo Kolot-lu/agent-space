@@ -177,5 +177,11 @@ async fn finish_compose(
         local_offset,
         host.deps.clone(),
     );
+    finish::bind_secrets(
+        &store,
+        host.deps.clone(),
+        Arc::clone(&host.secrets),
+        services.coordinator.as_ref(),
+    );
     Ok(services.into_composed(host.deps, host.mcp_tokens, listener, config.ui_token))
 }

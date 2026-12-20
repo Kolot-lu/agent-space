@@ -8,7 +8,9 @@ use crate::error::DomainError;
 use crate::{ProviderId, SecretId};
 use std::fmt::{self, Display, Formatter};
 
-pub use dotenv::{DotenvParse, env_label_for_file, is_example_env_file, parse_dotenv};
+pub use dotenv::{
+    DotenvParse, env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv,
+};
 pub use meta::{Secret, SecretScope, SecretUse};
 pub use names::{SecretEnv, SecretName};
 

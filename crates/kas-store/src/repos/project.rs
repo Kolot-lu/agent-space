@@ -150,6 +150,8 @@ impl ProjectRepo for SqliteProjectRepo {
             "DELETE FROM reports WHERE project_id = ?1",
             "DELETE FROM feed_entries WHERE project_id = ?1",
             "DELETE FROM project_autonomy WHERE project_id = ?1",
+            "DELETE FROM secret_uses WHERE project_id = ?1",
+            "DELETE FROM secrets WHERE project_id = ?1",
             "DELETE FROM projects WHERE id = ?1",
         ];
         let project_id = id.to_string();

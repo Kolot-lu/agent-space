@@ -74,6 +74,12 @@ pub fn env_label_for_file(name: &str) -> String {
     }
 }
 
+/// True for `.env` and `.env.*` file names.
+#[must_use]
+pub fn is_env_file_name(name: &str) -> bool {
+    name == ".env" || name.starts_with(".env.")
+}
+
 /// True when the file name ends with `.example`, `.sample`, `.template` or `.dist`.
 #[must_use]
 pub fn is_example_env_file(name: &str) -> bool {
@@ -247,6 +253,15 @@ EMPTY=
         assert_eq!(env_label_for_file(".env.local"), "local");
         assert_eq!(env_label_for_file("api/.env.example"), "default");
         assert_eq!(env_label_for_file(".env.test.example"), "test");
+    }
+
+    #[test]
+    fn env_file_names() {
+        assert!(is_env_file_name(".env"));
+        assert!(is_env_file_name(".env.test"));
+        assert!(is_env_file_name(".env.example"));
+        assert!(!is_env_file_name("env"));
+        assert!(!is_env_file_name(".environment"));
     }
 
     #[test]

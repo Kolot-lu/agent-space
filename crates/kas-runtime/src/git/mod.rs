@@ -13,4 +13,5 @@ mod workspace;
 
 pub use folder_scan::GitFolderScanner;
 pub use repo_files::GitRepoFiles;
+pub(crate) use repo_files::resolve_under;
 pub use workspace::GitWorkspace;

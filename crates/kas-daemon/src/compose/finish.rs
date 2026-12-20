@@ -13,8 +13,9 @@ use crate::model_catalog_jobs::wire_model_catalog;
 use crate::summary_jobs::spawn_summary_jobs;
 use kas_app::{
     CoordinatorService, Deps, LimitService, ModelCatalogService, PlanService, ProviderSetupService,
-    ResourceGovernor, SettingsService,
+    ResourceGovernor, SecretsService, SettingsService,
 };
+use kas_runtime::FsEnvFiles;
 use kas_store::Store;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -154,4 +155,20 @@ pub(super) fn assemble_services(
         )),
         local_offset,
     }
+}
+
+/// Builds [`SecretsService`] and binds it so project delete can drop vault values.
+pub(super) fn bind_secrets(
+    store: &Store,
+    deps: Deps,
+    vault: Arc<dyn kas_app::SecretStore>,
+    coordinator: &CoordinatorService,
+) {
+    let service = Arc::new(SecretsService::new(
+        deps,
+        Arc::new(store.secrets()),
+        Arc::new(FsEnvFiles::new()),
+        vault,
+    ));
+    coordinator.bind_secrets(service);
 }

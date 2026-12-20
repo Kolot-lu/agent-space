@@ -66,7 +66,7 @@ fn parse_ls_files(stdout: &str) -> AppResult<Vec<(String, BlobHash)>> {
     Ok(files)
 }
 
-fn resolve_under(root: &Path, path: &str) -> AppResult<PathBuf> {
+pub(crate) fn resolve_under(root: &Path, path: &str) -> AppResult<PathBuf> {
     if path.is_empty() {
         return Err(AppError::Validation("path is empty".into()));
     }

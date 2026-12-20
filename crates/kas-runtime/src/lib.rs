@@ -6,6 +6,7 @@
 
 mod attachment_files;
 pub mod commands;
+mod env_files;
 mod error;
 pub mod fetch;
 pub mod git;
@@ -21,6 +22,7 @@ pub mod testing;
 
 pub use attachment_files::FsAttachmentFiles;
 pub use commands::{ProcessCommandRunner, SysinfoHostProbe, SysinfoMonitor};
+pub use env_files::FsEnvFiles;
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitRepoFiles, GitWorkspace};
