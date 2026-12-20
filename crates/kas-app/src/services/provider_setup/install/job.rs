@@ -6,6 +6,7 @@ use crate::ports::{
     ArtifactFetcher, BinarySource, InstallPlan, InstallProgress, ProviderSetupState,
     ProviderSetupStatus,
 };
+use crate::services::lock;
 use crate::services::provider_setup::busy_job::BusyJobPorts;
 use kas_domain::{ProviderId, SecretKey};
 use std::path::PathBuf;
@@ -207,9 +208,7 @@ fn emit_progress(
     progress: InstallProgress,
 ) {
     let should_emit = {
-        let mut installs = installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut installs = lock(installs);
         let Some(slot) = installs.get_mut(provider.as_str()) else {
             return;
         };

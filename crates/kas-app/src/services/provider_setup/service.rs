@@ -11,6 +11,7 @@ use crate::ports::{
     ProviderAvailability, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore,
     SettingsRepo, SetupProblem, UrlOpener,
 };
+use crate::services::lock;
 use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::collections::HashMap;
@@ -249,10 +250,7 @@ impl ProviderSetupService {
         provider: &ProviderId,
         update: impl FnOnce(&mut ActiveInstall),
     ) {
-        let mut installs = self
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut installs = lock(&self.installs);
         if let Some(slot) = installs.get_mut(provider.as_str()) {
             update(slot);
         }
@@ -270,10 +268,7 @@ impl ProviderSetupService {
     }
 
     pub(super) fn clear_last_problem(&self, provider: &ProviderId) {
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(provider.as_str());
+        lock(&self.last_problems).remove(provider.as_str());
     }
 
     fn apply_last_problem(&self, provider: &ProviderId, status: &mut ProviderSetupStatus) {
@@ -285,10 +280,7 @@ impl ProviderSetupService {
         {
             return;
         }
-        let problems = self
-            .last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let problems = lock(&self.last_problems);
         if let Some(problem) = problems.get(provider.as_str()) {
             status.state = ProviderSetupState::Problem;
             status.problem = Some(problem.clone());

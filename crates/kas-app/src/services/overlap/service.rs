@@ -3,11 +3,12 @@
 use super::note::overlap_note;
 use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use crate::services::coordinator_note::note_coordinator;
+use crate::services::lock;
 use crate::services::lookup::load_project;
 use crate::{AppEvent, AppResult, Deps, MessageDeliverer};
 use kas_domain::{ProjectId, Task, TaskId, TaskStatus, overlapping_paths};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 /// One overlapping pair of active tasks and the shared paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,10 +209,4 @@ fn pair(left: &ActivePaths, right: &ActivePaths) -> Option<Overlap> {
 fn gained_paths(previous: &[String], current: &[String]) -> bool {
     let known: HashSet<&String> = previous.iter().collect();
     current.iter().any(|path| !known.contains(path))
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

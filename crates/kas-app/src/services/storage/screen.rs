@@ -2,6 +2,7 @@
 
 use super::StorageService;
 use super::resolve_zone;
+use crate::services::lock;
 use crate::services::resources::{DiskLevel, disk_free_percent};
 use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{ProjectId, StorageItem, StorageItemId, StorageReport};
@@ -156,10 +157,4 @@ fn clear_flag(items: &mut [StorageItem], id: StorageItemId) {
         }
         clear_flag(&mut item.children, id);
     }
-}
-
-fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

@@ -6,10 +6,11 @@ use super::MemoryDeps;
 use super::lookup_project;
 use super::summaries::SummaryQueue;
 use crate::ports::{EmbedderStatus, PlanRepo, RecordFilter};
+use crate::services::lock;
 use crate::{AppResult, Deps};
 use kas_domain::ProjectId;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use time::OffsetDateTime;
 
 /// Project memory use cases: indexing, embedding queue, search, records and views.
@@ -101,19 +102,12 @@ impl MemoryService {
     }
 
     fn last_indexed(&self, project: ProjectId) -> Option<OffsetDateTime> {
-        self.last_indexed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&project)
-            .copied()
+        lock(&self.last_indexed).get(&project).copied()
     }
 
     /// Records the end of a successful index refresh for `project`.
     pub(super) fn mark_indexed(&self, project: ProjectId, at: OffsetDateTime) {
-        self.last_indexed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(project, at);
+        lock(&self.last_indexed).insert(project, at);
     }
 }
 

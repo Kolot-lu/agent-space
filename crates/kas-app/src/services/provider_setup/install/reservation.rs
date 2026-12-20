@@ -1,6 +1,7 @@
 //! Atomic busy-slot reservation for install / update / remove / sign-in.
 
 use crate::ports::{CancelFlag, InstallProgress, ProviderSetupStatus};
+use crate::services::lock;
 use crate::{AppError, AppResult};
 use kas_domain::ProviderId;
 use std::collections::HashMap;
@@ -57,9 +58,7 @@ impl BusyReservation {
     ) -> AppResult<(Self, CancelFlag)> {
         let cancel = CancelFlag::new();
         {
-            let mut map = installs
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut map = lock(installs);
             if let Some(existing) = map.get(provider.as_str()) {
                 return Err(AppError::Validation(busy_message(
                     provider,
@@ -106,9 +105,7 @@ pub(crate) fn map_busy_slot<R>(
     kind: BusyKind,
     f: impl FnOnce(&ActiveInstall) -> R,
 ) -> Option<R> {
-    let map = installs
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let map = lock(installs);
     let slot = map.get(provider.as_str())?;
     if slot.kind != kind {
         return None;
@@ -142,10 +139,7 @@ impl Drop for BusyReservation {
         if !self.armed {
             return;
         }
-        self.installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&self.provider);
+        lock(&self.installs).remove(&self.provider);
     }
 }
 

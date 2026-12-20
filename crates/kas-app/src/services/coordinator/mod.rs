@@ -164,10 +164,7 @@ impl CoordinatorService {
     }
 
     fn lock_for(&self, project: ProjectId) -> Arc<AsyncMutex<()>> {
-        let mut map = self
-            .locks
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut map = crate::services::lock(&self.locks);
         Arc::clone(
             map.entry(project)
                 .or_insert_with(|| Arc::new(AsyncMutex::new(()))),
@@ -176,9 +173,6 @@ impl CoordinatorService {
 
     /// Drops the per-project lock entry after a successful removal (caller still holds the guard).
     fn drop_lock_entry(&self, project: ProjectId) {
-        self.locks
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&project);
+        crate::services::lock(&self.locks).remove(&project);
     }
 }

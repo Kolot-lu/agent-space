@@ -7,6 +7,7 @@ use super::ProviderSetupService;
 use super::install::{BusyKind, BusyReservation, cancel_busy, map_busy_slot, with_busy_slot};
 use super::status_overlay::signing_in_status;
 use crate::ports::{CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupProblem};
+use crate::services::lock;
 use crate::{AppError, AppResult};
 use kas_domain::ProviderId;
 use poll::SignInPollTask;
@@ -177,10 +178,7 @@ impl ProviderSetupService {
         previous.problem = Some(problem.clone());
         previous.install = None;
         previous.sign_in = None;
-        self.last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(provider.as_str().to_owned(), problem);
+        lock(&self.last_problems).insert(provider.as_str().to_owned(), problem);
         self.publish(previous.clone());
         previous
     }

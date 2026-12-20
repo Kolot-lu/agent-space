@@ -253,9 +253,7 @@ impl CommandService {
     }
 
     pub(super) fn lock_state(&self) -> MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        crate::services::lock(&self.state)
     }
 
     pub(super) fn upgrade(&self) -> Option<Arc<Self>> {

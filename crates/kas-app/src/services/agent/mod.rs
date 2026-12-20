@@ -53,17 +53,11 @@ impl AgentService {
 
     /// Binds the project storage service used for zone roots and temp redirection.
     pub fn bind_storage(&self, storage: Arc<crate::services::StorageService>) {
-        *self
-            .storage
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(storage);
+        *lock(&self.storage) = Some(storage);
     }
 
     pub(crate) fn storage(&self) -> Option<Arc<crate::services::StorageService>> {
-        self.storage
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        lock(&self.storage).clone()
     }
 
     fn make_sink(&self, agent_id: AgentId) -> Arc<dyn EventSink> {

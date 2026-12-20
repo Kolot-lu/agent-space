@@ -10,12 +10,8 @@ pub(crate) use queue::SummaryQueue;
 
 use super::MemoryService;
 use kas_domain::ProjectId;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Locks a mutex, recovering from poison instead of panicking.
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
+pub(super) use crate::services::lock;
 
 impl MemoryService {
     /// Enqueues a background refresh of `path` (`""` is the project overview).

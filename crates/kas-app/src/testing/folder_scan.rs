@@ -1,6 +1,7 @@
 //! Scriptable [`FolderScanner`] fake.
 
 use crate::ports::{FolderScan, FolderScanner};
+use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,10 +23,7 @@ impl FakeFolderScanner {
     /// Scripts the next `scan` result for `root` (compared after canonicalize when possible).
     pub fn script(&self, root: PathBuf, result: AppResult<FolderScan>) {
         let key = std::fs::canonicalize(&root).unwrap_or(root);
-        self.scripts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key, result);
+        lock(&self.scripts).insert(key, result);
     }
 
     /// Scripts a successful scan for `root`.
@@ -39,10 +37,7 @@ impl FakeFolderScanner {
 impl FolderScanner for FakeFolderScanner {
     async fn scan(&self, root: &Path) -> AppResult<FolderScan> {
         let key = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-        let mut scripts = self
-            .scripts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut scripts = lock(&self.scripts);
         if let Some(result) = scripts.remove(&key) {
             return result;
         }

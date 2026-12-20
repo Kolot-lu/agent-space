@@ -6,6 +6,7 @@ use crate::ports::{
     CancelFlag, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo,
     SetupProblem,
 };
+use crate::services::lock;
 use kas_domain::ProviderId;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -35,11 +36,7 @@ pub(super) struct BusyJobPorts {
 impl BusyJobPorts {
     pub(super) fn finish_ok(&self, status: ProviderSetupStatus) {
         self.clear_slot();
-        self.shared
-            .last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
+        lock(&self.shared.last_problems).remove(self.provider.as_str());
         self.shared
             .bus
             .publish(AppEvent::ProviderStateChanged { status });
@@ -54,31 +51,20 @@ impl BusyJobPorts {
         status.problem = Some(problem.clone());
         status.install = None;
         status.sign_in = None;
-        self.shared
-            .last_problems
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(self.provider.as_str().to_owned(), problem);
+        lock(&self.shared.last_problems).insert(self.provider.as_str().to_owned(), problem);
         self.shared
             .bus
             .publish(AppEvent::ProviderStateChanged { status });
     }
 
     pub(super) fn take_previous(&self) -> Option<ProviderSetupStatus> {
-        self.shared
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock(&self.shared.installs)
             .remove(self.provider.as_str())
             .map(|slot| slot.previous)
     }
 
     pub(super) fn clear_slot(&self) {
-        self.shared
-            .installs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(self.provider.as_str());
+        lock(&self.shared.installs).remove(self.provider.as_str());
     }
 
     pub(super) fn publish_restored(&self, status: ProviderSetupStatus) {

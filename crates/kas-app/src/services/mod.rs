@@ -70,6 +70,7 @@ pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
 
+/// Locks a mutex, recovering from poison instead of panicking.
 pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,

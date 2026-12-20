@@ -6,6 +6,7 @@ use crate::ports::{
     AgentConnector, Clock, ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption,
     ProviderSetupState, StoredModelCatalog, Timestamp,
 };
+use crate::services::lock;
 use crate::{AppError, AppResult};
 use kas_domain::ProviderId;
 use std::collections::HashMap;
@@ -90,7 +91,7 @@ impl ModelCatalogService {
         }
         let key = provider.as_str().to_owned();
         let mut rx = {
-            let mut map = lock_inflight(&self.inflight);
+            let mut map = lock(&self.inflight);
             if let Some(tx) = map.get(&key) {
                 tx.subscribe()
             } else {
@@ -189,15 +190,8 @@ struct InflightGuard {
 
 impl Drop for InflightGuard {
     fn drop(&mut self) {
-        lock_inflight(&self.map).remove(&self.key);
+        lock(&self.map).remove(&self.key);
     }
-}
-
-fn lock_inflight(
-    map: &Mutex<HashMap<String, broadcast::Sender<AppResult<ModelCatalogView>>>>,
-) -> std::sync::MutexGuard<'_, HashMap<String, broadcast::Sender<AppResult<ModelCatalogView>>>> {
-    map.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 async fn run_refresh(

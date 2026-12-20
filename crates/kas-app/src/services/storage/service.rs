@@ -8,6 +8,7 @@ use crate::ports::{
     AgentRepo, BackgroundGate, Clock, MessageDeliverer, ProjectRepo, StorageMarks, StorageScanner,
     Workspace,
 };
+use crate::services::lock;
 use crate::services::resources::ResourceGovernor;
 use crate::{AppError, AppEvent, AppResult, EventBus};
 use kas_domain::{Actor, CleanupOutcome, CleanupRequest, Project, ProjectId, StorageReport};
@@ -260,10 +261,4 @@ pub fn resolve_zone(project: &Project) -> PathBuf {
     project
         .storage_path()
         .map_or_else(|| project.root().join(".kas"), Path::to_path_buf)
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

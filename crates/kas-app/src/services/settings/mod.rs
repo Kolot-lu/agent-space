@@ -9,9 +9,10 @@ use crate::error::AppError;
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{AgentConnector, ModelOption, ProviderAvailability, ProviderInfo, SettingsRepo};
 use crate::provider_not_supported_yet;
+use crate::services::lock;
 use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 /// Cached global / project / role model defaults with SQLite write-through.
 ///
@@ -284,10 +285,4 @@ fn unknown_model_message(model: &str, provider: &str, models: &[ModelOption]) ->
         .collect::<Vec<_>>()
         .join(", ");
     format!("{base}; did you mean {hint}?")
-}
-
-fn lock(mutex: &Mutex<SettingsState>) -> MutexGuard<'_, SettingsState> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

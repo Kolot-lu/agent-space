@@ -1,14 +1,8 @@
 //! Shared helpers for in-memory fakes.
 
-use std::sync::{Mutex, MutexGuard};
 use time::OffsetDateTime;
 
-/// Locks a mutex, recovering from poison instead of panicking.
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+pub(crate) use crate::services::lock;
 
 /// Sorts items by creation time, then by id.
 pub(crate) fn sort_by_created_then_id<T, Id: Ord>(

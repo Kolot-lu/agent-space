@@ -5,10 +5,10 @@ use super::resolve_zone;
 use crate::AppEvent;
 use crate::ports::DeviceProfile;
 use crate::services::coordinator_note::note_coordinator;
+use crate::services::lock;
 use crate::services::resources::{DiskLevel, disk_free_percent, disk_level};
 use kas_domain::{Actor, CleanupRequest, Project, ProjectId};
 use std::path::PathBuf;
-use std::sync::MutexGuard;
 
 /// Last sampled level and free percent for one project volume.
 #[derive(Clone, Copy)]
@@ -239,10 +239,4 @@ fn severity(level: DiskLevel) -> u8 {
         DiskLevel::Warn => 1,
         DiskLevel::Pause => 2,
     }
-}
-
-fn lock<T>(mutex: &std::sync::Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

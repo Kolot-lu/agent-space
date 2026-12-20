@@ -147,9 +147,7 @@ impl ResourceGovernor {
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        crate::services::lock(&self.state)
     }
 }
 
