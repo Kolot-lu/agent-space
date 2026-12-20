@@ -143,7 +143,7 @@ async fn idle_cycle_with_nothing_to_embed_drops_the_model() {
     spawn_short(&fx, personal_governor().1);
     wait_until_embedded(&fx.memory, fx.project, 1).await;
     assert_eq!(loads.load(Ordering::SeqCst), 1);
-    assert!(switch.is_loaded());
+    // No `is_loaded()` check here: on a slow runner the idle timer may already have dropped the model.
     tokio::time::sleep(Duration::from_millis(80)).await;
     wait_until_unloaded(&switch).await;
     fx.memory
