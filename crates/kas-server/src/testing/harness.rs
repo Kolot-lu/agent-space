@@ -108,6 +108,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
+    let timeline = kas_app::TimelineService::new(deps.clone(), Arc::clone(&commands));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let data = DataService::new(
@@ -191,6 +192,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             panic,
             review,
             checkpoints,
+            timeline,
             data,
             limits: Arc::clone(&limits),
             setup,

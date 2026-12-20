@@ -26,6 +26,7 @@ mod rules;
 mod settings;
 mod storage;
 mod task;
+mod timeline;
 
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
@@ -72,6 +73,7 @@ pub use rules::{
 pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
+pub use timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService};
 
 /// Locks a mutex, recovering from poison instead of panicking.
 pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

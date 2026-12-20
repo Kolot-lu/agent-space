@@ -18,7 +18,7 @@ use kas_app::{
     AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
     DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
     PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
-    SettingsService, StorageService,
+    SettingsService, StorageService, TimelineService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -34,6 +34,7 @@ pub(crate) struct UiState {
     pub(crate) panic: Arc<PanicService>,
     pub(crate) review: Arc<ReviewService>,
     pub(crate) checkpoints: Arc<CheckpointService>,
+    pub(crate) timeline: Arc<TimelineService>,
     pub(crate) data: Arc<DataService>,
     pub(crate) limits: Arc<LimitService>,
     pub(crate) coordinator: Arc<CoordinatorService>,
@@ -89,6 +90,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             panic: Arc::clone(&state.panic),
             review: Arc::clone(&state.review),
             checkpoints: Arc::clone(&state.checkpoints),
+            timeline: Arc::clone(&state.timeline),
             data: Arc::clone(&state.data),
             limits: Arc::clone(&state.limits),
             setup: Arc::clone(&state.setup),

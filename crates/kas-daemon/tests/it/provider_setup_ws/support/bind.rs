@@ -133,6 +133,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
+    let timeline = kas_app::TimelineService::new(deps.clone(), Arc::clone(&commands));
     let model_catalog = Arc::new(kas_app::ModelCatalogService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         Arc::new(kas_app::testing::FakeModelCatalogRepo::new()),
@@ -158,6 +159,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         panic,
         review,
         checkpoints,
+        timeline,
         data,
         limits,
         setup,

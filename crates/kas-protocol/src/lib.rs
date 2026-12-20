@@ -41,9 +41,9 @@ pub use dto::{
     SemanticSearchStatus, Sender, SetupProblem, SignInProgress, SourceRef, StaleReason, StaleRule,
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
     SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
-    TaskReview, TaskSize, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
-    UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource,
-    WaitMode,
+    TaskReview, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry, TimelineLane,
+    TimelineRef, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind,
+    UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

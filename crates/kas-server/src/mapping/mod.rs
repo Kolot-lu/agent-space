@@ -30,6 +30,7 @@ mod settings;
 mod storage;
 mod task;
 mod time;
+mod timeline;
 
 pub(crate) use account_usage::account_usage;
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
@@ -78,3 +79,4 @@ pub(crate) use storage::{
     cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in, storage_report,
 };
 pub(crate) use task::task;
+pub(crate) use timeline::task_timeline;

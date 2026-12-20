@@ -26,7 +26,7 @@ use kas_app::{
     AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
     DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
     PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
-    SettingsService, StorageService,
+    SettingsService, StorageService, TimelineService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -61,6 +61,8 @@ pub struct UiHost {
     pub review: Arc<ReviewService>,
     /// Task worktree checkpoints / rollback.
     pub checkpoints: Arc<CheckpointService>,
+    /// Assembled task timeline read model.
+    pub timeline: Arc<TimelineService>,
     /// Device-wide backups and restore staging.
     pub data: Arc<DataService>,
     /// Provider limit timers and resume-now.
@@ -106,6 +108,7 @@ pub struct UiServer {
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    timeline: Arc<TimelineService>,
     data: Arc<DataService>,
     limits: Arc<LimitService>,
     setup: Arc<ProviderSetupService>,
@@ -153,6 +156,7 @@ impl UiServer {
             panic: host.panic,
             review: host.review,
             checkpoints: host.checkpoints,
+            timeline: host.timeline,
             data: host.data,
             limits: host.limits,
             setup: host.setup,
@@ -183,6 +187,7 @@ impl UiServer {
             panic: self.panic,
             review: self.review,
             checkpoints: self.checkpoints,
+            timeline: self.timeline,
             data: self.data,
             limits: self.limits,
             coordinator: self.coordinator,

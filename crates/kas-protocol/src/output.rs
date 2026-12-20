@@ -77,6 +77,11 @@ pub enum CommandOutput {
         /// Outcome.
         outcome: dto::ApproveOutcome,
     },
+    /// Task timeline assembled from stored data.
+    TaskTimeline {
+        /// Timeline.
+        timeline: dto::TaskTimeline,
+    },
     /// Task checkpoints snapshot.
     TaskCheckpoints {
         /// Checkpoints.

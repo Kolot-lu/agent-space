@@ -197,5 +197,10 @@ name = "rule_gate"
 path = "tests/rule_gate/main.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "timeline"
+path = "tests/timeline/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

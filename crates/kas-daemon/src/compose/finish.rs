@@ -132,6 +132,7 @@ pub(super) fn assemble_services(
             .review
             .with_rules(Arc::clone(&ready.memory_stack.rules)),
         checkpoints: graph.checkpoints,
+        timeline: graph.timeline,
         data: graph.data,
         limits: ready.limits,
         settings: Arc::clone(&ready.settings),

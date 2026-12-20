@@ -23,6 +23,7 @@ mod rules_import;
 mod settings;
 mod shutdown;
 mod storage;
+mod timeline;
 
 use crate::MemoryService;
 use crate::ShutdownHandle;
@@ -34,7 +35,7 @@ use kas_app::{
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
     ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, ResourceGovernor, ReviewService, RulesService, SettingsService,
-    StorageService, TaskService,
+    StorageService, TaskService, TimelineService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -56,6 +57,7 @@ pub(crate) struct Handler {
     panic: Arc<PanicService>,
     review: Arc<ReviewService>,
     checkpoints: Arc<CheckpointService>,
+    timeline: Arc<TimelineService>,
     data: Arc<DataService>,
     limits: Arc<LimitService>,
     coordinator: Arc<CoordinatorService>,
@@ -97,6 +99,7 @@ impl Handler {
             panic: host.panic,
             review: host.review,
             checkpoints: host.checkpoints,
+            timeline: host.timeline,
             data: host.data,
             limits: host.limits,
             coordinator,

@@ -53,6 +53,7 @@ import type { Task } from "./Task";
 import type { TaskCheckpoints } from "./TaskCheckpoints";
 import type { TaskContextView } from "./TaskContextView";
 import type { TaskReview } from "./TaskReview";
+import type { TaskTimeline } from "./TaskTimeline";
 import type { UnixMillis } from "./UnixMillis";
 
 /**
@@ -110,7 +111,11 @@ review: TaskReview, } | { "type": "approve_outcome",
 /**
  * Outcome.
  */
-outcome: ApproveOutcome, } | { "type": "task_checkpoints", 
+outcome: ApproveOutcome, } | { "type": "task_timeline", 
+/**
+ * Timeline.
+ */
+timeline: TaskTimeline, } | { "type": "task_checkpoints", 
 /**
  * Checkpoints.
  */

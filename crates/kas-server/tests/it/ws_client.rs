@@ -167,3 +167,5 @@ mod rules;
 mod shutdown;
 #[path = "ws_client/storage.rs"]
 mod storage;
+#[path = "ws_client/timeline.rs"]
+mod timeline;

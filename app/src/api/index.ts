@@ -77,6 +77,7 @@ export { getDoctorReport } from "./doctor";
 export {
   listTasks,
   getTaskReview,
+  getTaskTimeline,
   approveTask,
   sendBackTask,
 } from "./tasks";

@@ -45,6 +45,7 @@ impl Handler {
             Command::GetTaskReview { task } => self.get_task_review(task).await,
             Command::ApproveTask { task } => self.approve_task(task).await,
             Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,
+            Command::GetTaskTimeline { task } => self.get_task_timeline(task).await,
             Command::ListCheckpoints { task } => self.list_checkpoints(task).await,
             Command::CreateCheckpoint { task, label } => self.create_checkpoint(task, label).await,
             Command::CheckpointDiff { task, number } => self.checkpoint_diff(task, number).await,

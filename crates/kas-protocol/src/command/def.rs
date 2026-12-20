@@ -232,6 +232,12 @@ pub enum Command {
         /// Review comment (1..=4000 characters after trim).
         comment: String,
     },
+    /// Loads the assembled timeline of one task.
+    /// Returns [`CommandOutput::TaskTimeline`](crate::CommandOutput::TaskTimeline).
+    GetTaskTimeline {
+        /// Task whose timeline to load.
+        task: TaskId,
+    },
     /// Lists checkpoints for a task.
     /// Returns [`CommandOutput::TaskCheckpoints`](crate::CommandOutput::TaskCheckpoints).
     ListCheckpoints {

@@ -21,6 +21,7 @@ mod rules;
 mod settings;
 mod storage;
 mod task;
+mod task_timeline;
 mod timeline;
 
 pub use account_usage::{
@@ -87,6 +88,7 @@ pub use task::{
     ResumeStatus, ReviewTarget, RollbackOutcome, Task, TaskCheckpoints, TaskReview, TaskSpec,
     TaskStatus,
 };
+pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
 };

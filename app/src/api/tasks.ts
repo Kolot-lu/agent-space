@@ -4,6 +4,7 @@ import type {
   Task,
   TaskId,
   TaskReview,
+  TaskTimeline,
 } from "../generated";
 import type { DaemonClient } from "./client";
 import { expectOutput } from "./expect-output";
@@ -17,6 +18,17 @@ export async function listTasks(
 ): Promise<Task[]> {
   const outcome = await client.request({ type: "list_tasks", project });
   return expectOutput(outcome, "tasks", "list_tasks").tasks;
+}
+
+/**
+ * Loads the assembled timeline of a task (`get_task_timeline`).
+ */
+export async function getTaskTimeline(
+  client: DaemonClient,
+  task: TaskId,
+): Promise<TaskTimeline> {
+  const outcome = await client.request({ type: "get_task_timeline", task });
+  return expectOutput(outcome, "task_timeline", "get_task_timeline").timeline;
 }
 
 /**

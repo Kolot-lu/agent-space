@@ -8,7 +8,7 @@ use kas_app::{
     AgentService, CheckpointService, CommandService, DataService, Deps, MailboxNotifier,
     MailboxService, MessageDeliverer, OverlapService, PanicService, ResourceGovernor,
     ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner, StorageService,
-    build_agent_graph,
+    TimelineService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -25,6 +25,7 @@ pub(super) struct RuntimeGraph {
     pub panic: Arc<PanicService>,
     pub review: Arc<ReviewService>,
     pub checkpoints: Arc<CheckpointService>,
+    pub timeline: Arc<TimelineService>,
     pub data: Arc<DataService>,
 }
 
@@ -73,6 +74,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     );
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let (checkpoints, review) = wire_task_services(input.deps, &agents, &mailbox);
+    let timeline = TimelineService::new(input.deps.clone(), Arc::clone(&commands));
     let data = data::wire_data_service(
         input.store,
         Arc::clone(&input.settings_repo),
@@ -88,6 +90,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         panic,
         review,
         checkpoints,
+        timeline,
         data,
     })
 }

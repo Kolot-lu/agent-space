@@ -124,6 +124,9 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             comment: "please fix".into(),
         },
+        Command::GetTaskTimeline {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
         Command::ListCheckpoints {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
         },

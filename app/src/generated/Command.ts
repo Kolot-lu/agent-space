@@ -218,7 +218,11 @@ task: TaskId,
 /**
  * Review comment (1..=4000 characters after trim).
  */
-comment: string, } | { "type": "list_checkpoints", 
+comment: string, } | { "type": "get_task_timeline", 
+/**
+ * Task whose timeline to load.
+ */
+task: TaskId, } | { "type": "list_checkpoints", 
 /**
  * Task whose checkpoints to list.
  */

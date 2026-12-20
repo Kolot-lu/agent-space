@@ -8,6 +8,7 @@ use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
     ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
+    TimelineService,
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
@@ -28,6 +29,7 @@ pub(super) struct AppServices {
     pub(super) panic: Arc<PanicService>,
     pub(super) review: Arc<ReviewService>,
     pub(super) checkpoints: Arc<CheckpointService>,
+    pub(super) timeline: Arc<TimelineService>,
     pub(super) data: Arc<DataService>,
     pub(super) limits: Arc<LimitService>,
     pub(super) settings: Arc<SettingsService>,
@@ -79,6 +81,7 @@ impl AppServices {
                 panic: Arc::clone(&self.panic),
                 review: Arc::clone(&self.review),
                 checkpoints: Arc::clone(&self.checkpoints),
+                timeline: Arc::clone(&self.timeline),
                 data: Arc::clone(&self.data),
                 limits: Arc::clone(&self.limits),
                 setup: Arc::clone(&self.provider_setup),

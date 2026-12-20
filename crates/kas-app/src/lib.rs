@@ -54,7 +54,8 @@ pub use services::{
     ReviewService, ReviewTarget, RollbackOutcome, RuleFilter, RuleGate, RuleInput, RulePairIssue,
     RuleView, RulesService, RunCommandRequest, SemanticModelInfo, SemanticSearchStatus,
     SettingsService, StopAllCommands, StorageDeps, StorageService, TaskBrief, TaskCheckpoints,
-    TaskPlanInput, TaskReview, TaskService, TokioDelay, admit, append_prompt_fallback,
-    background_gate, build_agent_graph, derive_budget, derived_limits, detect_profile,
-    guard_decision, resolve_model, resolve_zone, result_prompt, rule_issue_line,
+    TaskPlanInput, TaskReview, TaskService, TaskTimeline, TimelineEntry, TimelineLane, TimelineRef,
+    TimelineService, TokioDelay, admit, append_prompt_fallback, background_gate, build_agent_graph,
+    derive_budget, derived_limits, detect_profile, guard_decision, resolve_model, resolve_zone,
+    result_prompt, rule_issue_line,
 };
