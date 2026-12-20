@@ -246,6 +246,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectPlan={() => nav.clearAndSelect({ type: "plan" })}
         onSelectMessages={() => nav.clearAndSelect({ type: "messages" })}
         onSelectMemory={() => nav.clearAndSelect({ type: "memory" })}
+        onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
         onSelectSettings={() => nav.clearAndSelect({ type: "settings" })}
         onSelect={nav.selectAgent}
         onNewAgent={nav.openNewAgent}

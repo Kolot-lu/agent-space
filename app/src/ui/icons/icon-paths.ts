@@ -76,6 +76,7 @@ export const ICON_NAMES = [
   "square",
   "terminal",
   "trash",
+  "user",
   "warn",
   "wrench",
   "x",
@@ -252,6 +253,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"),
     path("M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"),
   ],
+  user: [circle(12, 8, 4), path("M4 20c0-4 3.6-7 8-7s8 3 8 7")],
   warn: [
     path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
     path("M12 9v4M12 17h.01"),

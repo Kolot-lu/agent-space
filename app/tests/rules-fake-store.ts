@@ -1,0 +1,174 @@
+import type {
+  ModelSettings,
+  RecordStatus,
+  RuleInput,
+  RuleIssue,
+  RuleView,
+} from "../src/generated";
+import {
+  sampleActiveRules,
+  sampleConflicts,
+  sampleProposedRules,
+  sampleStale,
+} from "./rules-sample";
+
+export type RulesFakeState = {
+  active: RuleView[];
+  proposed: RuleView[];
+  empty?: boolean;
+};
+
+export const RULES_FAKE_SETTINGS: ModelSettings = {
+  global: {
+    coordinator: { provider: "claude", model: "opus" },
+    worker: { provider: "cursor", model: "gpt-5" },
+  },
+  roles: [
+    { role: "backend", model: { provider: "claude", model: "sonnet" } },
+    { role: "frontend", model: { provider: "cursor", model: "gpt-5" } },
+  ],
+};
+
+export function defaultRulesFakeState(empty = false): RulesFakeState {
+  if (empty) {
+    return { active: [], proposed: [], empty: true };
+  }
+  return {
+    active: sampleActiveRules(),
+    proposed: sampleProposedRules(),
+  };
+}
+
+export function listedRules(
+  state: RulesFakeState,
+  statuses: readonly RecordStatus[],
+  tag: string | undefined,
+): RuleView[] {
+  const wanted = statuses.length === 0 ? (["active"] as RecordStatus[]) : statuses;
+  const pool = [
+    ...(wanted.includes("active") ? state.active : []),
+    ...(wanted.includes("proposed") ? state.proposed : []),
+  ];
+  if (tag == null || tag === "") {
+    return pool;
+  }
+  return pool.filter((rule) => rule.tags.includes(tag));
+}
+
+export function findFakeRule(
+  state: RulesFakeState,
+  id: string,
+): RuleView | undefined {
+  return (
+    state.active.find((rule) => rule.record_id === id) ??
+    state.proposed.find((rule) => rule.record_id === id)
+  );
+}
+
+export function checkFakeIssues(
+  state: RulesFakeState,
+  input: RuleInput,
+  exclude: string | undefined,
+): RuleIssue[] {
+  const hay = `${input.title} ${input.body}`.toLowerCase();
+  if (!hay.includes("thiserror")) {
+    return [];
+  }
+  const other = state.active.find(
+    (rule) =>
+      rule.record_id !== exclude && rule.title.toLowerCase().includes("thiserror"),
+  );
+  if (other == null) {
+    return [];
+  }
+  return [
+    {
+      kind: "duplicate",
+      other: other.record_id,
+      other_title: other.title,
+      similarity: 0.81,
+    },
+  ];
+}
+
+export function ruleFromInput(
+  input: RuleInput,
+  status: RecordStatus,
+): RuleView {
+  return {
+    record_id: `50000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+    title: input.title,
+    body: input.body,
+    tags: [...input.tags],
+    status,
+    scope: input.scope,
+    source: "user",
+    proposed_by: { type: "user" },
+    enforced_by: [],
+    created_at: Date.now(),
+    updated_at: Date.now(),
+  };
+}
+
+export function approveFakeRule(
+  state: RulesFakeState,
+  ruleId: string,
+  edit: RuleInput | undefined,
+): RuleView | undefined {
+  const found = state.proposed.find((rule) => rule.record_id === ruleId);
+  if (found == null) {
+    return undefined;
+  }
+  const next: RuleView = {
+    ...found,
+    status: "active",
+    title: edit?.title ?? found.title,
+    body: edit?.body ?? found.body,
+    tags: edit?.tags ?? found.tags,
+    scope: edit?.scope ?? found.scope,
+  };
+  state.proposed = state.proposed.filter((rule) => rule.record_id !== ruleId);
+  state.active = [next, ...state.active];
+  return next;
+}
+
+export function editFakeRule(
+  state: RulesFakeState,
+  ruleId: string,
+  input: RuleInput,
+): RuleView | undefined {
+  const found = state.active.find((rule) => rule.record_id === ruleId);
+  if (found == null) {
+    return undefined;
+  }
+  const next: RuleView = {
+    ...found,
+    title: input.title,
+    body: input.body,
+    tags: [...input.tags],
+    scope: input.scope,
+    updated_at: Date.now(),
+  };
+  state.active = state.active.map((rule) =>
+    rule.record_id === ruleId ? next : rule,
+  );
+  return next;
+}
+
+export function retireFakeRule(state: RulesFakeState, ruleId: string): void {
+  state.active = state.active.filter((rule) => rule.record_id !== ruleId);
+  state.proposed = state.proposed.filter((rule) => rule.record_id !== ruleId);
+}
+
+export function rejectFakeRule(state: RulesFakeState, ruleId: string): void {
+  state.proposed = state.proposed.filter((rule) => rule.record_id !== ruleId);
+}
+
+export function fakeConflicts(state: RulesFakeState) {
+  return sampleConflicts(state.active);
+}
+
+export function fakeStale(state: RulesFakeState) {
+  const ids = new Set(state.active.map((rule) => rule.record_id));
+  return sampleStale().filter((row) => ids.has(row.id));
+}

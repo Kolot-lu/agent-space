@@ -37,6 +37,7 @@ export type AgentsSidebarProps = {
   readonly onSelectPlan?: () => void;
   readonly onSelectMessages?: () => void;
   readonly onSelectMemory?: () => void;
+  readonly onSelectRules?: () => void;
   readonly onSelectSettings?: () => void;
   readonly onSelect?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
@@ -56,6 +57,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
   const planSelected = () => props.selection.type === "plan";
   const messagesSelected = () => props.selection.type === "messages";
   const memorySelected = () => props.selection.type === "memory";
+  const rulesSelected = () => props.selection.type === "rules";
   const settingsSelected = () => props.selection.type === "settings";
   const pending = () => props.pendingCount ?? 0;
   const openTasks = () => props.openTaskCount ?? null;
@@ -159,6 +161,19 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             memorySelected() ? "bg-accent-soft" : "",
           ].join(" ")}
           onPress={props.onSelectMemory}
+        />
+        <Button
+          icon="book"
+          label="Rules"
+          size="sm"
+          variant={rulesSelected() ? "default" : "ghost"}
+          testID="workspace-nav-rules"
+          accessibilityLabel="Rules"
+          class={[
+            "w-full justify-start",
+            rulesSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectRules}
         />
         <Button
           icon="sliders"

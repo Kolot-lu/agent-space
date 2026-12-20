@@ -15,6 +15,7 @@ import type { CommandsStore } from "../commands";
 import { MemoryScreen } from "../memory";
 import { MessagesScreen } from "../messages";
 import { PlanScreen } from "../plan";
+import { RulesScreen } from "../rules";
 import type { ProjectIconCache } from "../../api";
 import {
   ProjectSettingsShell,
@@ -140,6 +141,9 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       </If>
       <If when={props.selection.type === "memory"}>
         <MemoryScreen project={props.project} client={props.client} />
+      </If>
+      <If when={props.selection.type === "rules"}>
+        <RulesScreen project={props.project} client={props.client} />
       </If>
       <If when={props.selection.type === "settings"}>
         <ProjectSettingsShell

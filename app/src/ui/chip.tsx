@@ -18,6 +18,8 @@ export type ChipProps = {
   readonly onPress?: () => void;
   /** Allow the label to wrap onto several lines. */
   readonly wrap?: boolean;
+  /** Cut a long label with an ellipsis instead of overflowing. */
+  readonly truncate?: boolean;
   /** Warning uses the waiting-status color and warn icon unless `icon` is set. */
   readonly tone?: ChipTone;
 };
@@ -26,14 +28,16 @@ export type ChipProps = {
  * Compact label chip (design `.chip`): optional icon, optional mono label,
  * optional emphasized value and tooltip. Pressable when `onPress` is set.
  * `wrap` lets a long warning label grow to several lines.
+ * `truncate` cuts a long label with an ellipsis.
  */
 export function Chip(props: ChipProps) {
   const selected = props.selected === true;
   const wrap = props.wrap === true;
+  const truncate = props.truncate === true && !wrap;
   const tone = props.tone ?? "default";
   const look = [
     "flex-row gap-1 rounded-(--radius-sm)",
-    wrap ? "items-start w-full max-w-full min-w-0" : "items-center self-start",
+    chipWidth(wrap, truncate),
     selected ? "bg-accent-soft" : "bg-surface-3",
     chipPad(props.onPress != null, wrap),
     props.class ?? "",
@@ -46,6 +50,7 @@ export function Chip(props: ChipProps) {
       mono={props.mono}
       selected={selected}
       wrap={wrap}
+      truncate={truncate}
       tone={tone}
     />
   );
@@ -75,6 +80,16 @@ export function Chip(props: ChipProps) {
   );
 }
 
+function chipWidth(wrap: boolean, truncate: boolean): string {
+  if (wrap) {
+    return "items-start w-full max-w-full min-w-0";
+  }
+  if (truncate) {
+    return "items-center self-start max-w-full min-w-0 overflow-hidden";
+  }
+  return "items-center self-start";
+}
+
 function chipPad(pressable: boolean, wrap: boolean): string {
   if (wrap) {
     return pressable ? "min-h-[26px] py-[3px] px-2.5" : "min-h-(--status-h) py-[3px] px-[7px]";
@@ -96,15 +111,18 @@ function ChipBody(props: {
   readonly mono?: boolean;
   readonly selected: boolean;
   readonly wrap: boolean;
+  readonly truncate: boolean;
   readonly tone: ChipTone;
 }) {
   const textClass = chipTextClass(props);
   const iconColor = chipIconColor(props.selected, props.tone);
+  const clip = props.wrap || props.truncate;
   return (
     <View
       class={[
         "flex-row gap-1",
-        props.wrap ? "items-start min-w-0 w-full" : "items-center",
+        clip ? "items-start min-w-0 w-full" : "items-center",
+        props.truncate ? "items-center overflow-hidden" : "",
       ].join(" ")}
     >
       <If when={props.icon}>
@@ -115,7 +133,15 @@ function ChipBody(props: {
       <If
         when={props.value != null && props.value !== ""}
         else={
-          <Text class={props.wrap ? `${textClass} flex-1 min-w-0` : textClass}>
+          <Text
+            class={
+              props.truncate
+                ? `${textClass} flex-1 min-w-0 truncate`
+                : clip
+                  ? `${textClass} flex-1 min-w-0`
+                  : textClass
+            }
+          >
             {props.label}
           </Text>
         }

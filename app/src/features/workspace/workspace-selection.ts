@@ -7,5 +7,6 @@ export type WorkspaceSelection =
   | { readonly type: "plan" }
   | { readonly type: "messages" }
   | { readonly type: "memory" }
+  | { readonly type: "rules" }
   | { readonly type: "settings" }
   | { readonly type: "agent"; readonly id: AgentId };
