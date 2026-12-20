@@ -149,7 +149,11 @@ entry: FeedEntryDto, } | { "type": "report_created",
 /**
  * Stored report.
  */
-report: ReportDto, } | { "type": "secrets_changed", 
+report: ReportDto, } | { "type": "autonomy_changed", 
+/**
+ * Project whose autonomy changed.
+ */
+project: ProjectId, } | { "type": "secrets_changed", 
 /**
  * Project whose secrets changed.
  */

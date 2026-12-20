@@ -15,16 +15,16 @@ mod semantic;
 mod ws;
 
 use crate::DoctorRunner;
+use kas_app::ports::{AutonomyRepo, FeedRepo, ReportRepo};
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
-use kas_app::ports::{FeedRepo, ReportRepo};
 use kas_app::testing::{
     FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeStorageScanner,
     FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
-use kas_app::testing::{InMemoryFeedRepo, InMemoryReportRepo};
+use kas_app::testing::{InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
-    AgentService, CommandDeps, CommandLimits, CommandService, CoordinatorService, Deps,
-    DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ReportService,
+    AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, CoordinatorService,
+    Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ReportService,
     ResourceGovernor, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
     StorageService, TaskService, ToolHealth,
 };
@@ -164,6 +164,17 @@ pub fn test_storage_service(deps: &Deps, governor: Arc<ResourceGovernor>) -> Tes
         deliverer: Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
     });
     TestStorage { service, scanner }
+}
+
+/// In-memory [`AutonomyService`] for UI harnesses.
+#[must_use]
+pub fn test_autonomy_service(deps: &Deps, feed: Arc<dyn FeedRepo>) -> Arc<AutonomyService> {
+    AutonomyService::new(
+        deps.clone(),
+        Arc::new(InMemoryAutonomyRepo::new()) as Arc<dyn AutonomyRepo>,
+        feed,
+        Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
+    )
 }
 
 /// In-memory [`ReportService`] for UI harnesses.

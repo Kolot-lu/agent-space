@@ -3,6 +3,7 @@
 mod account_usage;
 mod agent;
 mod attachments;
+mod autonomy;
 mod context_snapshots;
 mod identity_undo;
 mod limit_timers;
@@ -20,6 +21,7 @@ mod task;
 pub use account_usage::InMemoryAccountUsageRepo;
 pub use agent::InMemoryAgentRepo;
 pub use attachments::InMemoryAttachmentRepo;
+pub use autonomy::InMemoryAutonomyRepo;
 pub use context_snapshots::FakeContextSnapshotRepo;
 pub use identity_undo::InMemoryIdentityUndoRepo;
 pub use limit_timers::InMemoryLimitTimerRepo;

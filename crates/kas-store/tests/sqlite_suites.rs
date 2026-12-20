@@ -148,6 +148,12 @@ async fn feed_repo_suite() {
 }
 
 #[tokio::test]
+async fn autonomy_repo_suite() {
+    let store = memory_store();
+    suites::autonomy_repo::run(&store.projects(), &store.autonomy()).await;
+}
+
+#[tokio::test]
 async fn context_snapshot_repo_suite() {
     let store = memory_store();
     suites::context_snapshot_repo::run(

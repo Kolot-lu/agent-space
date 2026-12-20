@@ -6,16 +6,16 @@ use kas_app::ports::{CompletionGate, FeedRepo, GateFailure, ReportRepo};
 use kas_app::testing::suites::{feed_repo, report_repo};
 use kas_app::testing::{
     FakeCompletionGate, InMemoryFeedRepo, InMemoryProjectRepo, InMemoryReportRepo,
-    InMemoryTaskRepo, RecordingDeliverer, RecordingEventBus, monogram_new_project,
-    rejecting_memory_deps, sample_model, write_bare_git_dir,
+    InMemoryTaskRepo, RecordingDeliverer, RecordingEventBus, assign_and_start, create_titled_task,
+    monogram_new_project, rejecting_memory_deps, save_named_agent, write_bare_git_dir,
 };
 use kas_app::{
     AppError, CompleteArgs, Deps, MailboxService, MessageDeliverer, ProjectService, ReportService,
     TaskService,
 };
 use kas_domain::{
-    Agent, AgentId, AgentKind, AgentName, DaemonCheck, MemoryRecordId, MessageKind, PermissionMode,
-    ProjectId, ReportOutcome, RoleName, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
+    AgentId, AgentKind, DaemonCheck, MemoryRecordId, MessageKind, ProjectId, ReportOutcome, TaskId,
+    TaskStatus,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -54,11 +54,11 @@ async fn fixture(with_coordinator: bool) -> Fx {
         .await
         .expect("project");
     let coordinator = if with_coordinator {
-        Some(save_agent(&deps, project.id(), "lead", AgentKind::Coordinator).await)
+        Some(save_named_agent(&deps, project.id(), "lead", AgentKind::Coordinator).await)
     } else {
         None
     };
-    let worker = save_agent(&deps, project.id(), "hand", AgentKind::Worker).await;
+    let worker = save_named_agent(&deps, project.id(), "hand", AgentKind::Worker).await;
     let deliverer: Arc<dyn MessageDeliverer> = Arc::new(RecordingDeliverer::new());
     let mailbox = Arc::new(MailboxService::new(deps.clone(), deliverer));
     let reports = Arc::new(InMemoryReportRepo::new());
@@ -85,39 +85,9 @@ async fn fixture(with_coordinator: bool) -> Fx {
     }
 }
 
-async fn save_agent(deps: &Deps, project: ProjectId, name: &str, kind: AgentKind) -> AgentId {
-    let id = AgentId::from_uuid(deps.ids.next_uuid());
-    let agent = Agent::new(
-        id,
-        project,
-        AgentName::new(name).expect("name"),
-        RoleName::new("core").expect("role"),
-        kind,
-        sample_model(),
-        PermissionMode::Manual,
-    );
-    deps.agents.save(&agent).await.expect("agent");
-    id
-}
-
 async fn assigned_started(fx: &Fx) -> kas_domain::TaskId {
-    let title = TaskTitle::new("report work").expect("title");
-    let role = RoleName::new("core").expect("role");
-    let created = fx
-        .tasks
-        .create(fx.project, title, TaskSpec::default(), role)
-        .await
-        .expect("task");
-    let assigned = fx
-        .tasks
-        .assign(created.id(), Some(fx.worker))
-        .await
-        .expect("assign");
-    fx.tasks
-        .apply(assigned.id(), TaskCommand::Start)
-        .await
-        .expect("start")
-        .id()
+    let created = create_titled_task(&fx.tasks, fx.project, "report work").await;
+    assign_and_start(&fx.tasks, created, fx.worker).await.id()
 }
 
 fn args(summary: &str, blockers: Option<&str>) -> CompleteArgs {

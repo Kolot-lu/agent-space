@@ -4,6 +4,7 @@
 
 mod account_usage;
 mod attachments;
+mod autonomy;
 mod commands;
 mod context;
 mod envelope;

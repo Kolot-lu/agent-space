@@ -44,7 +44,10 @@ pub use account_usage::{
 };
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use attachment::{Attachment, AttachmentKind};
-pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, Budget};
+pub use autonomy::{
+    AutonomyMode, AutonomyPolicy, AutonomyState, Budget, StopReason as AutonomyStopReason,
+    format_token_count,
+};
 pub use command::{
     CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
     QueueReason, WaitMode, classify_command,

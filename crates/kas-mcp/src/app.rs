@@ -3,8 +3,8 @@
 use kas_app::ports::CompletionGate;
 use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
-    AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
-    MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
+    AgentService, AttachmentService, AutonomyService, CheckpointService, CommandService, Deps,
+    LimitService, MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
     ReportService, ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
@@ -33,6 +33,7 @@ pub struct McpApp {
     plan: Option<Arc<PlanService>>,
     rules: Option<Arc<RulesService>>,
     reports: Option<Arc<ReportService>>,
+    autonomy: Option<Arc<AutonomyService>>,
 }
 
 impl Clone for McpApp {
@@ -59,6 +60,7 @@ impl Clone for McpApp {
             plan: self.plan.clone(),
             rules: self.rules.clone(),
             reports: self.reports.clone(),
+            autonomy: self.autonomy.clone(),
         }
     }
 }
@@ -112,6 +114,7 @@ impl McpApp {
             plan: None,
             rules: None,
             reports: None,
+            autonomy: None,
         }
     }
 
@@ -142,6 +145,13 @@ impl McpApp {
     #[must_use]
     pub fn with_reports(mut self, reports: Arc<ReportService>) -> Self {
         self.reports = Some(reports);
+        self
+    }
+
+    /// Attaches autonomy stop conditions and `get_autonomy`.
+    #[must_use]
+    pub fn with_autonomy(mut self, autonomy: Arc<AutonomyService>) -> Self {
+        self.autonomy = Some(autonomy);
         self
     }
 
@@ -263,6 +273,12 @@ impl McpApp {
     #[must_use]
     pub fn reports(&self) -> Option<&ReportService> {
         self.reports.as_deref()
+    }
+
+    /// Autonomy policy and stop conditions, when wired.
+    #[must_use]
+    pub fn autonomy(&self) -> Option<&AutonomyService> {
+        self.autonomy.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

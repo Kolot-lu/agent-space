@@ -4,6 +4,7 @@ mod account_usage;
 mod agent;
 mod attachment_files;
 mod attachments;
+mod autonomy;
 mod backup_store;
 mod code_indexer;
 mod code_map;
@@ -47,6 +48,7 @@ pub use agent::{
 };
 pub use attachment_files::{AttachmentFiles, StoredFile};
 pub use attachments::AttachmentRepo;
+pub use autonomy::AutonomyRepo;
 pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};
 pub use code_indexer::CodeIndexer;
 pub use code_map::CodeMapRepo;

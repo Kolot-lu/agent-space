@@ -157,6 +157,11 @@ pub enum AppEvent {
         /// Appended feed entry.
         entry: FeedEntry,
     },
+    /// Autonomy policy or run state changed. Clients refetch with `GetAutonomy`.
+    AutonomyChanged {
+        /// Project whose autonomy changed.
+        project: ProjectId,
+    },
     /// Secret metadata changed. Clients refetch secrets; values are never included.
     SecretsChanged {
         /// Project whose secrets changed.

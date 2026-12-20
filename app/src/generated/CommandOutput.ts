@@ -5,6 +5,8 @@ import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { ApproveOutcome } from "./ApproveOutcome";
 import type { AttachmentDto } from "./AttachmentDto";
+import type { AutonomyPolicy } from "./AutonomyPolicy";
+import type { AutonomyState } from "./AutonomyState";
 import type { BackupInfo } from "./BackupInfo";
 import type { BackupList } from "./BackupList";
 import type { Checkpoint } from "./Checkpoint";
@@ -381,4 +383,20 @@ entries: Array<FeedEntryDto>, } | { "type": "reports",
 /**
  * Reports in the requested order.
  */
-reports: Array<ReportDto>, };
+reports: Array<ReportDto>, } | { "type": "autonomy", 
+/**
+ * Stored or default policy.
+ */
+policy: AutonomyPolicy, 
+/**
+ * Running or stopped state.
+ */
+state: AutonomyState, 
+/**
+ * Tokens counted toward the current or last run.
+ */
+tokens_used: number, 
+/**
+ * Whole minutes since the run started.
+ */
+minutes_used: number, };

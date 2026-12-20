@@ -12,7 +12,7 @@ pub(crate) use kas_app::{
 };
 pub(crate) use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, PermissionMode, Repo, RepoId, RepoName,
-    RoleName, Task, TaskCommand, TaskSpec, TaskStatus, TaskTitle,
+    RoleName, Task, TaskCommand, TaskStatus,
 };
 use live_graph::live_graph;
 pub(crate) use std::path::PathBuf;
@@ -92,23 +92,11 @@ pub(crate) async fn seed_worker(fx: &Fixture, name: &str, worktree: bool) -> Age
 }
 
 pub(crate) async fn new_task(fx: &Fixture, title: &str) -> Task {
-    fx.tasks
-        .create(
-            fx.project,
-            TaskTitle::new(title).expect("title"),
-            TaskSpec::default(),
-            RoleName::new("core").expect("role"),
-        )
-        .await
-        .expect("create")
+    kas_app::testing::create_titled_task(&fx.tasks, fx.project, title).await
 }
 
 pub(crate) async fn assign_start(fx: &Fixture, task: Task, agent: AgentId) -> Task {
-    let task = fx.tasks.assign(task.id(), Some(agent)).await.expect("a");
-    fx.tasks
-        .apply(task.id(), TaskCommand::Start)
-        .await
-        .expect("s")
+    kas_app::testing::assign_and_start(&fx.tasks, task, agent).await
 }
 
 pub(crate) async fn finish(fx: &Fixture, task: Task) -> Task {

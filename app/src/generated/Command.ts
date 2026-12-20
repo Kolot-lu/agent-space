@@ -2,6 +2,7 @@
 import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AttachmentId } from "./AttachmentId";
+import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
@@ -871,4 +872,24 @@ task?: TaskId,
 /**
  * Page size; omitted uses 50, capped at 500.
  */
-limit?: number, };
+limit?: number, } | { "type": "get_autonomy", 
+/**
+ * Project whose autonomy to read.
+ */
+project: ProjectId, } | { "type": "set_autonomy_policy", 
+/**
+ * Project whose policy to replace.
+ */
+project: ProjectId, 
+/**
+ * New policy.
+ */
+policy: AutonomyPolicy, } | { "type": "pause_autonomy", 
+/**
+ * Project to pause.
+ */
+project: ProjectId, } | { "type": "resume_autonomy", 
+/**
+ * Project to resume.
+ */
+project: ProjectId, };

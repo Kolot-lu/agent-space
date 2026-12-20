@@ -3,6 +3,7 @@
 mod account_usage;
 mod agents;
 mod attachments;
+mod autonomy;
 mod backup;
 mod checkpoint;
 mod commands;
@@ -32,9 +33,9 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
-    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
-    ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
+    AgentService, AppError, AppResult, AttachmentService, AutonomyService, CheckpointService,
+    CommandService, ContextService, CoordinatorService, DataService, Deps, LimitService,
+    MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, ReportService, ResourceGovernor, ReviewService, RulesService,
     SettingsService, StorageService, TaskService, TimelineService,
 };
@@ -73,6 +74,7 @@ pub(crate) struct Handler {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     reports: Arc<ReportService>,
+    autonomy: Arc<AutonomyService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -116,6 +118,7 @@ impl Handler {
             storage: host.storage,
             overlap: host.overlap,
             reports: host.reports,
+            autonomy: host.autonomy,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

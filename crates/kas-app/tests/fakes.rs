@@ -3,10 +3,10 @@
 use kas_app::testing::suites;
 use kas_app::testing::{
     FakeContextSnapshotRepo, FakeFolderScanner, FakeModelCatalogRepo, FakePlanRepo, FakeRuleRepo,
-    FakeSecretRepo, FakeSettingsRepo, InMemoryAgentRepo, InMemoryCodeMapRepo, InMemoryEventLog,
-    InMemoryIdentityUndoRepo, InMemoryMemoryRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectRepo, InMemorySearchIndex, InMemorySecretStore, InMemoryStorageMarks,
-    InMemorySummaryRepo, InMemoryTaskRepo,
+    FakeSecretRepo, FakeSettingsRepo, InMemoryAgentRepo, InMemoryAutonomyRepo, InMemoryCodeMapRepo,
+    InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMemoryRepo, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectRepo, InMemorySearchIndex, InMemorySecretStore,
+    InMemoryStorageMarks, InMemorySummaryRepo, InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -122,4 +122,9 @@ async fn search_index_suite() {
 #[tokio::test]
 async fn storage_marks_suite() {
     suites::storage_marks::run(&InMemoryProjectRepo::new(), &InMemoryStorageMarks::new()).await;
+}
+
+#[tokio::test]
+async fn autonomy_repo_suite() {
+    suites::autonomy_repo::run(&InMemoryProjectRepo::new(), &InMemoryAutonomyRepo::new()).await;
 }

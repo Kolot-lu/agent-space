@@ -1,6 +1,7 @@
 //! Integration tests for the MCP tool surface.
 
 mod activity;
+mod autonomy;
 mod commands;
 mod common;
 mod gate;

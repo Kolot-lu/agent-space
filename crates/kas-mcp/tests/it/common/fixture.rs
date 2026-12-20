@@ -11,16 +11,17 @@ use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo, FakeProgressParsers, FakeRuleRepo,
     FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
-    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, InMemoryStorageMarks, MemoryFakes,
-    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, fake_context_service,
-    manual_governor, memory_deps, sample_model, write_bare_git_dir,
+    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
+    InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
 use kas_app::{
-    AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
-    MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
-    PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService, ReportService,
-    SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
-    StorageService,
+    AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, EventBus,
+    LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService,
+    ModelOption, PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService,
+    ReportService, SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks,
+    StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -246,6 +247,14 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let plan = Arc::new(PlanService::new(deps.clone(), plan_repo));
     let report_deps = deps.clone();
     let report_mailbox = Arc::clone(&mailbox);
+    let feed: Arc<dyn kas_app::ports::FeedRepo> = Arc::new(InMemoryFeedRepo::new());
+    let autonomy = AutonomyService::new(
+        report_deps.clone(),
+        Arc::new(InMemoryAutonomyRepo::new()),
+        Arc::clone(&feed),
+        Arc::new(RecordingDeliverer::new()),
+    );
+    let review = review.with_autonomy(Arc::clone(&autonomy));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -268,12 +277,13 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let reports = Arc::new(ReportService::new(
         report_deps,
         Arc::new(InMemoryReportRepo::new()),
-        Arc::new(InMemoryFeedRepo::new()),
+        Arc::clone(&feed),
         report_mailbox,
         app.tasks().clone(),
     ));
+    reports.bind_autonomy(Arc::clone(&autonomy));
     agents.bind_reports(Arc::clone(&reports));
-    let app = app.with_reports(reports);
+    let app = app.with_reports(reports).with_autonomy(autonomy);
     Fixture {
         tokens,
         app,

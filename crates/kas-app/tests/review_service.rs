@@ -161,16 +161,7 @@ pub(crate) async fn task_in_review_titled(
     title: &str,
     assignee: Option<kas_domain::AgentId>,
 ) -> kas_domain::Task {
-    let mut task = fx
-        .tasks
-        .create(
-            fx.project,
-            TaskTitle::new(title).expect("title"),
-            TaskSpec::default(),
-            RoleName::new("core").expect("role"),
-        )
-        .await
-        .expect("create");
+    let mut task = kas_app::testing::create_titled_task(&fx.tasks, fx.project, title).await;
     if let Some(id) = assignee {
         task = fx.tasks.assign(task.id(), Some(id)).await.expect("assign");
     }

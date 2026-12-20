@@ -3,6 +3,7 @@
 mod account_usage;
 mod agent;
 mod attachment;
+mod autonomy;
 mod backup;
 mod base64;
 mod checkpoint;
@@ -36,6 +37,7 @@ mod timeline;
 pub(crate) use account_usage::account_usage;
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
 pub(crate) use attachment::attachment;
+pub(crate) use autonomy::{autonomy, policy_in};
 pub(crate) use backup::{backup_info, backup_list, restore_outcome};
 pub(crate) use base64::{decode as decode_base64, encode as encode_base64};
 pub(crate) use checkpoint::{checkpoint, rollback_outcome, task_checkpoints};

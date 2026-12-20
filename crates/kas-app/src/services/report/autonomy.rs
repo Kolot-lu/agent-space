@@ -1,0 +1,40 @@
+//! Autonomy hooks and coordinator guidance for [`ReportService`].
+
+use super::format::coordinator_body;
+use super::service::ReportService;
+use crate::AutonomyService;
+use kas_domain::Report;
+use std::sync::Arc;
+
+impl ReportService {
+    /// Binds autonomy hooks for report submit. Shared across clones.
+    pub fn bind_autonomy(&self, autonomy: Arc<AutonomyService>) {
+        *crate::services::lock(&self.autonomy) = Some(autonomy);
+    }
+
+    /// Runs report and budget stop checks after a report is stored.
+    pub(super) async fn after_submit(&self, report: &Report) {
+        let autonomy = crate::services::lock(&self.autonomy).clone();
+        let Some(autonomy) = autonomy else {
+            return;
+        };
+        if let Err(err) = autonomy.on_report(report).await {
+            tracing::warn!(%err, "autonomy on_report failed");
+        }
+        if let Err(err) = autonomy.check_budget(report.project(), true).await {
+            tracing::warn!(%err, "autonomy check_budget after report failed");
+        }
+    }
+
+    pub(super) async fn coordinator_report_body(&self, report: &Report) -> String {
+        let mut body = coordinator_body(report);
+        let autonomy = crate::services::lock(&self.autonomy).clone();
+        if let Some(autonomy) = autonomy
+            && let Ok(line) = autonomy.guidance(report.project()).await
+        {
+            body.push('\n');
+            body.push_str(line);
+        }
+        body
+    }
+}

@@ -17,6 +17,7 @@ mod limits;
 mod mcp_access;
 pub mod memory;
 mod model_catalog;
+mod named;
 mod project_assets;
 mod provider_auth;
 mod provider_install;
@@ -56,15 +57,17 @@ pub use memory::{
     save_plan_phase, save_plan_task,
 };
 pub use model_catalog::{FakeModelCatalogRepo, FakeModelDiscovery};
+pub use named::{assign_and_start, create_titled_task, save_named_agent};
 pub use project_assets::FakeProjectAssets;
 pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
     FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryFeedRepo,
-    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
+    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
+    InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
+    InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};

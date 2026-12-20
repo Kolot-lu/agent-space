@@ -1,6 +1,6 @@
 //! Coordinator permission MCP tools.
 
-use crate::format::{format_permission, map_app_list, map_app_result, text_ok};
+use crate::format::{format_permission, map_app_list, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::require_coord_caller;
@@ -36,10 +36,24 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AnswerPermissionArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let _caller = require_coord_caller(&ctx, &self.tokens)?;
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = kas_domain::PermissionRequestId::from_str(args.id.trim()).map_err(|_| {
             McpError::invalid_params(format!("invalid permission id: {}", args.id), None)
         })?;
+        if let Ok(Some(request)) = self.app.deps().permissions.get(id).await
+            && request.agent_id() == caller.agent_id
+        {
+            if let Some(autonomy) = self.app.autonomy()
+                && let Err(err) = autonomy
+                    .permission_unanswerable(caller.project_id, id)
+                    .await
+            {
+                tracing::warn!(%err, "autonomy permission_unanswerable failed");
+            }
+            return Ok(text_err(
+                "coordinator may not answer its own permission request",
+            ));
+        }
         Ok(map_app_result(
             self.app
                 .agents()

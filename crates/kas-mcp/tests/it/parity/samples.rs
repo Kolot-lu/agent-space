@@ -348,9 +348,27 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         limit: None,
     }))
     .chain(std::iter::once(Command::ListReports {
-        project,
+        project: project.clone(),
         task: None,
         limit: None,
     }))
+    .chain(std::iter::once(Command::GetAutonomy {
+        project: project.clone(),
+    }))
+    .chain(std::iter::once(Command::SetAutonomyPolicy {
+        project: project.clone(),
+        policy: kas_protocol::AutonomyPolicy {
+            mode: kas_protocol::AutonomyMode::Manual,
+            max_consecutive_failures: 3,
+            budget: kas_protocol::Budget {
+                max_tokens: None,
+                max_minutes: None,
+            },
+        },
+    }))
+    .chain(std::iter::once(Command::PauseAutonomy {
+        project: project.clone(),
+    }))
+    .chain(std::iter::once(Command::ResumeAutonomy { project }))
     .collect()
 }

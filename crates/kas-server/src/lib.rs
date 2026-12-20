@@ -23,10 +23,11 @@ pub use shutdown::ShutdownHandle;
 
 pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
-    AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
-    DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, ReportService, ResourceGovernor,
-    ReviewService, RulesService, SettingsService, StorageService, TimelineService,
+    AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
+    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
+    OverlapService, PanicService, PlanService, ProviderSetupService, ReportService,
+    ResourceGovernor, ReviewService, RulesService, SettingsService, StorageService,
+    TimelineService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -87,6 +88,8 @@ pub struct UiHost {
     pub overlap: Arc<OverlapService>,
     /// Work reports and the project feed, shared with `/mcp`.
     pub reports: Arc<ReportService>,
+    /// Per-project autonomy policy, stop conditions and resume.
+    pub autonomy: Arc<AutonomyService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -123,6 +126,7 @@ pub struct UiServer {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     reports: Arc<ReportService>,
+    autonomy: Arc<AutonomyService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -172,6 +176,7 @@ impl UiServer {
             storage: host.storage,
             overlap: host.overlap,
             reports: host.reports,
+            autonomy: host.autonomy,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -206,6 +211,7 @@ impl UiServer {
             storage: self.storage,
             overlap: self.overlap,
             reports: self.reports,
+            autonomy: self.autonomy,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

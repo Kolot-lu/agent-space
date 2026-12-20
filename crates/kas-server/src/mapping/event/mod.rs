@@ -114,8 +114,15 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::FeedAppended { entry } => Event::FeedAppended {
             entry: super::report::feed_entry(&entry),
         },
+        AppEvent::AutonomyChanged { project } => autonomy_changed(project),
         AppEvent::SecretsChanged { project } => Event::SecretsChanged {
             project_id: wire::ProjectId::new(project.to_string()),
         },
+    }
+}
+
+fn autonomy_changed(project: kas_domain::ProjectId) -> Event {
+    Event::AutonomyChanged {
+        project: wire::ProjectId::new(project.to_string()),
     }
 }

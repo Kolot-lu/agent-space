@@ -3,6 +3,7 @@
 mod account_usage;
 mod agent;
 mod attachment;
+mod autonomy;
 mod backup;
 mod command;
 mod context;
@@ -33,6 +34,7 @@ pub use agent::{
     Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
 };
 pub use attachment::{AttachmentDto, AttachmentKind};
+pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReason, Budget};
 pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,

@@ -3,6 +3,7 @@
 mod account_usage;
 mod agent;
 mod attachments;
+mod autonomy;
 mod context_snapshots;
 mod identity_undo;
 mod limit_timers;
@@ -21,6 +22,7 @@ mod task;
 pub use account_usage::SqliteAccountUsageRepo;
 pub use agent::SqliteAgentRepo;
 pub use attachments::SqliteAttachmentRepo;
+pub use autonomy::SqliteAutonomyRepo;
 pub use context_snapshots::SqliteContextSnapshotRepo;
 pub use identity_undo::SqliteIdentityUndoRepo;
 pub use limit_timers::SqliteLimitTimerRepo;

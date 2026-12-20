@@ -1,4 +1,4 @@
-//! Autonomy policy types. Behaviour lives in the application service.
+//! Autonomy policy, stop reasons and state transitions.
 
 use crate::{PermissionRequestId, PhaseId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -131,6 +131,32 @@ pub enum StopReason {
     UserPaused,
 }
 
+impl StopReason {
+    /// Short feed and note text for this stop.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        match self {
+            Self::BudgetTokens { used, limit } => {
+                format!(
+                    "budget: {} of {} tokens",
+                    format_token_count(*used),
+                    format_token_count(*limit)
+                )
+            }
+            Self::BudgetTime { minutes } => format!("budget: {minutes} minutes"),
+            Self::RepeatedFailures { task, count } => {
+                format!("task {task} failed {count} times")
+            }
+            Self::UnanswerablePermission { request } => {
+                format!("unanswerable permission {request}")
+            }
+            Self::PhaseFinished { phase } => format!("phase {phase} finished"),
+            Self::PlanFinished => "plan finished".to_owned(),
+            Self::UserPaused => "user paused".to_owned(),
+        }
+    }
+}
+
 /// Whether autonomy is running or stopped.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -148,3 +174,66 @@ pub enum AutonomyState {
         at: OffsetDateTime,
     },
 }
+
+impl AutonomyState {
+    /// Starts a run at `since`.
+    #[must_use]
+    pub const fn running(since: OffsetDateTime) -> Self {
+        Self::Running { since }
+    }
+
+    /// Whether this run is still going.
+    #[must_use]
+    pub const fn is_running(&self) -> bool {
+        matches!(self, Self::Running { .. })
+    }
+
+    /// Whether autonomy is stopped.
+    #[must_use]
+    pub const fn is_stopped(&self) -> bool {
+        matches!(self, Self::Stopped { .. })
+    }
+
+    /// Run start when running; `None` when stopped.
+    #[must_use]
+    pub const fn since(&self) -> Option<OffsetDateTime> {
+        match self {
+            Self::Running { since } => Some(*since),
+            Self::Stopped { .. } => None,
+        }
+    }
+
+    /// Stops a running state. An already stopped state is left unchanged.
+    #[must_use]
+    pub fn stop(&self, reason: StopReason, at: OffsetDateTime) -> Self {
+        if self.is_stopped() {
+            return self.clone();
+        }
+        Self::Stopped { reason, at }
+    }
+
+    /// Starts a new run at `at`, clearing any previous stop.
+    #[must_use]
+    pub const fn resume(&self, at: OffsetDateTime) -> Self {
+        Self::Running { since: at }
+    }
+}
+
+/// Formats a token count with an `M` suffix from one million.
+#[must_use]
+pub fn format_token_count(tokens: u64) -> String {
+    if tokens < 1_000_000 {
+        return tokens.to_string();
+    }
+    let whole = tokens / 1_000_000;
+    let tenth = (tokens % 1_000_000) / 100_000;
+    if tenth == 0 {
+        format!("{whole}M")
+    } else {
+        format!("{whole}.{tenth}M")
+    }
+}
+
+#[cfg(test)]
+#[path = "autonomy_tests.rs"]
+mod tests;

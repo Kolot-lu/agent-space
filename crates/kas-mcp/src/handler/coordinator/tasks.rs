@@ -23,7 +23,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CreateTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let caller = coord_writer!(self, ctx);
         let title = parse_task_title(&args.title)?;
         let role = parse_role_name(&args.role)?;
         let spec = TaskSpec {
@@ -111,7 +111,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AssignTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let caller = coord_writer!(self, ctx);
         let id = parse_task_id(&args.task)?;
         let assignee = match args
             .agent

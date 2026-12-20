@@ -134,6 +134,7 @@ pub(super) fn assemble_services(
         checkpoints: graph.checkpoints,
         timeline: graph.timeline,
         reports: graph.reports,
+        autonomy: graph.autonomy,
         data: graph.data,
         limits: ready.limits,
         settings: Arc::clone(&ready.settings),

@@ -5,8 +5,8 @@ use super::data;
 use crate::overlap_jobs::spawn_overlap_jobs;
 use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
-    AgentService, CheckpointService, CommandService, DataService, Deps, MailboxNotifier,
-    MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
+    AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
+    MailboxNotifier, MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
     ResourceGovernor, ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner,
     StorageService, TaskService, TimelineService, build_agent_graph,
 };
@@ -27,6 +27,7 @@ pub(super) struct RuntimeGraph {
     pub checkpoints: Arc<CheckpointService>,
     pub timeline: Arc<TimelineService>,
     pub reports: Arc<ReportService>,
+    pub autonomy: Arc<AutonomyService>,
     pub data: Arc<DataService>,
 }
 
@@ -58,6 +59,13 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     agents.bind_reports(Arc::clone(&reports));
     let deliverer: Arc<dyn MessageDeliverer> =
         MailboxNotifier::new(Arc::clone(&mailbox), Arc::clone(&input.deps.agents));
+    let autonomy = AutonomyService::new(
+        input.deps.clone(),
+        Arc::new(input.store.autonomy()),
+        Arc::new(input.store.feed()),
+        Arc::clone(&deliverer),
+    );
+    reports.bind_autonomy(Arc::clone(&autonomy));
     let storage = wire_storage(
         input.deps,
         input.store,
@@ -83,6 +91,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     );
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let (checkpoints, review) = wire_task_services(input.deps, &agents, &mailbox);
+    let review = review.with_autonomy(Arc::clone(&autonomy));
     let timeline = TimelineService::new(input.deps.clone(), Arc::clone(&commands));
     let data = data::wire_data_service(
         input.store,
@@ -101,6 +110,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         checkpoints,
         timeline,
         reports,
+        autonomy,
         data,
     })
 }

@@ -46,6 +46,12 @@ export { listAccountUsage } from "./account-usage";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
 export { listFeed, listReports } from "./feed";
 export {
+  getAutonomy,
+  setAutonomyPolicy,
+  pauseAutonomy,
+  resumeAutonomy,
+} from "./autonomy";
+export {
   listProviders,
   listModels,
   getModelSettings,

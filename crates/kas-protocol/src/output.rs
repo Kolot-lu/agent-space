@@ -378,4 +378,15 @@ pub enum CommandOutput {
         /// Reports in the requested order.
         reports: Vec<dto::ReportDto>,
     },
+    /// Autonomy policy, state and budget use.
+    Autonomy {
+        /// Stored or default policy.
+        policy: dto::AutonomyPolicy,
+        /// Running or stopped state.
+        state: dto::AutonomyState,
+        /// Tokens counted toward the current or last run.
+        tokens_used: u64,
+        /// Whole minutes since the run started.
+        minutes_used: u32,
+    },
 }

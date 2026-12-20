@@ -135,6 +135,8 @@ async fn doctor_returns_fake_provider_report() {
 mod account_usage;
 #[path = "ws_client/attachments.rs"]
 mod attachments;
+#[path = "ws_client/autonomy.rs"]
+mod autonomy;
 #[path = "ws_client/commands.rs"]
 mod commands;
 #[path = "ws_client/concurrency.rs"]

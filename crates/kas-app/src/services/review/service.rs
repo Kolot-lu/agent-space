@@ -4,7 +4,9 @@ use super::notes::{approve_note, format_send_back_body, merge_message};
 use super::types::{ApproveOutcome, ReviewTarget, TaskReview};
 use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
-use crate::{AppError, AppResult, Deps, MailboxService, MergeOutcome, RulesService};
+use crate::{
+    AppError, AppResult, AutonomyService, Deps, MailboxService, MergeOutcome, RulesService,
+};
 use kas_domain::{
     AgentKind, MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
@@ -18,6 +20,7 @@ pub struct ReviewService {
     mailbox: Arc<MailboxService>,
     checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
+    autonomy: Option<Arc<AutonomyService>>,
 }
 
 impl ReviewService {
@@ -29,31 +32,40 @@ impl ReviewService {
             mailbox,
             checkpoints: None,
             rules: None,
+            autonomy: None,
         })
     }
 
     /// Attaches the shared checkpoint service (prune after approve).
     #[must_use]
     pub fn with_checkpoints(self: Arc<Self>, checkpoints: Arc<CheckpointService>) -> Arc<Self> {
-        self.rebuild(Some(checkpoints), self.rules.clone())
+        self.rebuild(Some(checkpoints), self.rules.clone(), self.autonomy.clone())
     }
 
     /// Attaches the rules service so repeated review comments can become proposals.
     #[must_use]
     pub fn with_rules(self: Arc<Self>, rules: Arc<RulesService>) -> Arc<Self> {
-        self.rebuild(self.checkpoints.clone(), Some(rules))
+        self.rebuild(self.checkpoints.clone(), Some(rules), self.autonomy.clone())
+    }
+
+    /// Attaches autonomy stop conditions for approve and send-back.
+    #[must_use]
+    pub fn with_autonomy(self: Arc<Self>, autonomy: Arc<AutonomyService>) -> Arc<Self> {
+        self.rebuild(self.checkpoints.clone(), self.rules.clone(), Some(autonomy))
     }
 
     fn rebuild(
         &self,
         checkpoints: Option<Arc<CheckpointService>>,
         rules: Option<Arc<RulesService>>,
+        autonomy: Option<Arc<AutonomyService>>,
     ) -> Arc<Self> {
         Arc::new(Self {
             deps: self.deps.clone(),
             mailbox: Arc::clone(&self.mailbox),
             checkpoints,
             rules,
+            autonomy,
         })
     }
 
@@ -125,6 +137,11 @@ impl ReviewService {
         {
             tracing::warn!(%err, "checkpoint prune after approve failed");
         }
+        if let Some(autonomy) = &self.autonomy
+            && let Err(err) = autonomy.on_task_done(done.id()).await
+        {
+            tracing::warn!(%err, "autonomy on_task_done failed");
+        }
         Ok(ApproveOutcome::Done { merge })
     }
 
@@ -185,6 +202,11 @@ impl ReviewService {
         }
         self.note_review_correction(project, task_id, &comment)
             .await;
+        if let Some(autonomy) = &self.autonomy
+            && let Err(err) = autonomy.on_send_back(project, task_id).await
+        {
+            tracing::warn!(%err, "autonomy on_send_back failed");
+        }
         Ok(task)
     }
 

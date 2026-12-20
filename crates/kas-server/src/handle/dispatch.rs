@@ -342,6 +342,12 @@ impl Handler {
                 task,
                 limit,
             } => self.list_reports(project, task, limit).await,
+            Command::GetAutonomy { project } => self.get_autonomy(project).await,
+            Command::SetAutonomyPolicy { project, policy } => {
+                self.set_autonomy_policy(project, policy).await
+            }
+            Command::PauseAutonomy { project } => self.pause_autonomy(project).await,
+            Command::ResumeAutonomy { project } => self.resume_autonomy(project).await,
         }
     }
 }

@@ -21,11 +21,11 @@ pub use error::StoreError;
 pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
-    SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
-    SqliteContextSnapshotRepo, SqliteFeedRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
-    SqliteMemoryRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
-    SqlitePlanRepo, SqliteProjectRepo, SqliteReportRepo, SqliteRuleRepo, SqliteSearchIndex,
-    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
+    SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo, SqliteIdentityUndoRepo,
+    SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
+    SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo, SqliteReportRepo, SqliteRuleRepo,
+    SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -172,6 +172,12 @@ impl Store {
     #[must_use]
     pub fn feed(&self) -> SqliteFeedRepo {
         SqliteFeedRepo::new(self.db.clone())
+    }
+
+    /// Autonomy policy and run-state repository sharing this store's connection.
+    #[must_use]
+    pub fn autonomy(&self) -> SqliteAutonomyRepo {
+        SqliteAutonomyRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

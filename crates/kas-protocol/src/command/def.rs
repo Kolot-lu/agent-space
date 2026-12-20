@@ -2,9 +2,9 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
-    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SearchKind,
+    AgentKind, AutonomyPolicy, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice,
+    ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
+    RecordStatus, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SearchKind,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, PermissionRequestId, PhaseId,
@@ -964,5 +964,31 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         limit: Option<u32>,
+    },
+    /// Policy, run state and budget use for a project.
+    /// Returns [`CommandOutput::Autonomy`](crate::CommandOutput::Autonomy).
+    GetAutonomy {
+        /// Project whose autonomy to read.
+        project: ProjectId,
+    },
+    /// Replaces the project's autonomy policy.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetAutonomyPolicy {
+        /// Project whose policy to replace.
+        project: ProjectId,
+        /// New policy.
+        policy: AutonomyPolicy,
+    },
+    /// Pauses autonomy until the user resumes.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    PauseAutonomy {
+        /// Project to pause.
+        project: ProjectId,
+    },
+    /// Starts a new autonomy run, resetting counters and the budget clock.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    ResumeAutonomy {
+        /// Project to resume.
+        project: ProjectId,
     },
 }

@@ -320,8 +320,16 @@ CREATE TABLE feed_entries (
 CREATE INDEX feed_entries_project_at ON feed_entries (project_id, at, id);
 ";
 
+/// Schema V20: per-project autonomy policy and run state.
+pub(crate) const V20: &str = r"
+CREATE TABLE project_autonomy (
+    project_id TEXT PRIMARY KEY NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 19;
+pub const LATEST: u32 = 20;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -349,6 +357,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V17", V17),
         ("V18", V18),
         ("V19", V19),
+        ("V20", V20),
     ]
 }
 
@@ -391,6 +400,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (17, V17),
         (18, V18),
         (19, V19),
+        (20, V20),
     ];
     for &(version, sql) in steps {
         if version > target {

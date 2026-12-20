@@ -204,6 +204,18 @@ fn storage_changed_maps_to_wire() {
 }
 
 #[test]
+fn autonomy_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(10));
+    let wire = event(AppEvent::AutonomyChanged { project });
+    assert_eq!(
+        wire,
+        Event::AutonomyChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let wire = event(AppEvent::SecretsChanged { project });

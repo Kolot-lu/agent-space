@@ -1,11 +1,11 @@
 //! [`ReportService`]: submit reports, complete tasks, record failures, post feed status.
 
-use super::format::{coordinator_body, feed_digest};
+use super::format::feed_digest;
 use crate::ports::{FeedRepo, ReportRepo};
-use crate::{AppError, AppEvent, AppResult, Deps, MailboxService, TaskService};
+use crate::{AppEvent, AppResult, AutonomyService, Deps, MailboxService, TaskService};
 use kas_domain::{
-    Agent, AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
-    Recipient, Report, ReportId, ReportOutcome, Sender, Task, TaskId, TaskStatus,
+    AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
+    Recipient, Report, ReportId, ReportOutcome, Sender, Task, TaskId,
 };
 use std::sync::Arc;
 
@@ -25,11 +25,12 @@ pub struct CompleteArgs {
 /// Stores reports, appends feed lines and delivers the coordinator handoff.
 #[derive(Clone)]
 pub struct ReportService {
-    deps: Deps,
+    pub(super) deps: Deps,
     reports: Arc<dyn ReportRepo>,
     feed: Arc<dyn FeedRepo>,
     mailbox: Arc<MailboxService>,
     tasks: TaskService,
+    pub(super) autonomy: Arc<std::sync::Mutex<Option<Arc<AutonomyService>>>>,
 }
 
 impl ReportService {
@@ -48,6 +49,7 @@ impl ReportService {
             feed,
             mailbox,
             tasks,
+            autonomy: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
@@ -76,13 +78,14 @@ impl ReportService {
             entry: entry.clone(),
         });
         self.deliver_to_coordinator(&report).await?;
+        self.after_submit(&report).await;
         Ok(report)
     }
 
     /// Completes the agent's assigned task, then submits a Completed or Blocked report.
     ///
     /// # Errors
-    /// [`AppError::NotFound`] when the agent has no assigned task; invalid report input;
+    /// [`crate::AppError::NotFound`] when the agent has no assigned task; invalid report input;
     /// gate or domain failures from [`TaskService::complete`].
     pub async fn complete_task(
         &self,
@@ -166,19 +169,16 @@ impl ReportService {
         author: AgentId,
         text: String,
     ) -> AppResult<FeedEntry> {
-        let entry = FeedEntry::new(
-            FeedEntryId::from_uuid(self.deps.ids.next_uuid()),
+        crate::services::feed::append_feed_line(
+            &self.deps,
+            self.feed.as_ref(),
             project,
-            self.deps.clock.now(),
             FeedKind::Status,
             Some(author),
             &text,
-        )?;
-        self.feed.append(&entry).await?;
-        self.deps.bus.publish(AppEvent::FeedAppended {
-            entry: entry.clone(),
-        });
-        Ok(entry)
+            true,
+        )
+        .await
     }
 
     /// Newest feed entries, optionally older than `before`.
@@ -220,57 +220,19 @@ impl ReportService {
         self.reports.latest_by_agent(agent).await
     }
 
-    async fn load_agent(&self, agent: AgentId) -> AppResult<Agent> {
-        crate::services::lookup::not_found(
-            "agent",
-            agent.to_string(),
-            self.deps.agents.get(agent).await?,
-        )
-    }
-
-    async fn assigned_task(&self, agent: AgentId) -> AppResult<Task> {
-        let project = self.load_agent(agent).await?.project_id();
-        self.deps
-            .tasks
-            .list_by_project(project)
-            .await?
-            .into_iter()
-            .find(|task| task.assignee() == Some(agent))
-            .ok_or_else(|| AppError::NotFound {
-                entity: "task",
-                id: agent.to_string(),
-            })
-    }
-
-    async fn in_progress_task(
-        &self,
-        agent: AgentId,
-        project: ProjectId,
-    ) -> AppResult<Option<Task>> {
-        Ok(self
-            .deps
-            .tasks
-            .list_by_project(project)
-            .await?
-            .into_iter()
-            .find(|task| {
-                task.assignee() == Some(agent) && matches!(task.status(), TaskStatus::InProgress)
-            }))
-    }
-
     async fn append_report_feed(&self, report: &Report) -> AppResult<FeedEntry> {
-        let entry = FeedEntry::new(
-            FeedEntryId::from_uuid(self.deps.ids.next_uuid()),
+        crate::services::feed::append_feed_line(
+            &self.deps,
+            self.feed.as_ref(),
             report.project(),
-            self.deps.clock.now(),
             FeedKind::Report {
                 report: report.id(),
             },
             Some(report.agent()),
             &feed_digest(report),
-        )?;
-        self.feed.append(&entry).await?;
-        Ok(entry)
+            false,
+        )
+        .await
     }
 
     async fn deliver_to_coordinator(&self, report: &Report) -> AppResult<()> {
@@ -290,7 +252,7 @@ impl ReportService {
                 },
                 MessageKind::Handoff,
                 "task-report".into(),
-                coordinator_body(report),
+                self.coordinator_report_body(report).await,
                 None,
             )
             .await?;

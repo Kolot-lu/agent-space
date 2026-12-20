@@ -164,6 +164,11 @@ pub enum Event {
         /// Stored report.
         report: ReportDto,
     },
+    /// Autonomy policy or run state changed. Clients refetch with `GetAutonomy`.
+    AutonomyChanged {
+        /// Project whose autonomy changed.
+        project: ProjectId,
+    },
     /// Secret metadata changed. Clients refetch secrets; values are never included.
     SecretsChanged {
         /// Project whose secrets changed.

@@ -6,8 +6,7 @@ use crate::handler::McpHandler;
 use crate::handler::agents_read::require_project_agent;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_kind, parse_agent_name, parse_permission_mode, parse_role_name,
-    require_coord_agent, require_coord_caller,
+    parse_agent_kind, parse_agent_name, parse_permission_mode, parse_role_name, require_coord_agent,
 };
 use crate::tools::args::{AgentRefArgs, SendInputArgs, SpawnAgentArgs};
 
@@ -22,7 +21,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SpawnAgentArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let caller = coord_writer!(self, ctx);
         let name = parse_agent_name(&args.name)?;
         let role = parse_role_name(&args.role)?;
         let permission_mode = parse_permission_mode(args.permissions.as_deref())?;
@@ -54,7 +53,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SendInputArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let _caller = require_coord_caller(&ctx, &self.tokens)?;
+        let _caller = coord_writer!(self, ctx);
         let id = crate::resolve::parse_agent_id(&args.agent)?;
         Ok(crate::format::map_app_result(
             self.app.agents().send_input(id, args.text).await,
