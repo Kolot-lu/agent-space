@@ -1,0 +1,127 @@
+import { expect, test } from "nsh/test";
+import type { ChangeItemDto, ChangeKindDto, ItemStatusDto } from "../../generated";
+import {
+  mapChangeItem,
+  pendingChangesLabel,
+  pendingItemCount,
+} from "./change-item-map";
+import { SECRET_KEY_A, SECRET_VALUE_LEAK } from "./changeset-fixtures";
+
+const KINDS: readonly ChangeKindDto[] = [
+  {
+    type: "propose_rule",
+    input: {
+      title: "Keep secrets out of git",
+      body: "Never commit .env files.",
+      scope: { type: "project" },
+      tags: ["AGENTS.md"],
+    },
+  },
+  {
+    type: "set_role_model",
+    role: "backend",
+    choice: { provider: "claude", model: "sonnet" },
+  },
+  { type: "start_indexing" },
+  {
+    type: "import_secrets",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    relative: ".env",
+    env: "default",
+    items: [{ name: SECRET_KEY_A, description: SECRET_VALUE_LEAK }],
+    delete_source: true,
+  },
+  {
+    type: "set_autonomy",
+    policy: { mode: "auto", max_consecutive_failures: 3, budget: {} },
+  },
+];
+
+const STATUSES: readonly ItemStatusDto[] = [
+  "pending",
+  "applied",
+  "rejected",
+  "failed",
+  "undone",
+];
+
+test("every kind maps to a group, label and source", () => {
+  expect(mapChangeItem(item(KINDS[0]!, "applied", true)).group).toBe("rules");
+  expect(mapChangeItem(item(KINDS[1]!, "applied", true)).group).toBe("roles");
+  expect(mapChangeItem(item(KINDS[2]!, "applied", false)).group).toBe(
+    "indexing",
+  );
+  expect(mapChangeItem(item(KINDS[3]!, "pending", false)).group).toBe(
+    "secrets",
+  );
+  expect(mapChangeItem(item(KINDS[4]!, "pending", false)).group).toBe(
+    "autonomy",
+  );
+  expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
+    "Keep secrets out of git",
+  );
+});
+
+test("kind times status sets badge and actions", () => {
+  for (const kind of KINDS) {
+    for (const status of STATUSES) {
+      const view = mapChangeItem(item(kind, status, status === "applied"));
+      if (status === "pending") {
+        expect(view.badge).toBe("Needs approval · sensitive");
+        expect(view.actions).toEqual(["approve", "reject"]);
+      } else if (status === "applied") {
+        expect(view.actions.includes("undo")).toBe(true);
+        expect(view.badge).toBe("Applied");
+      } else if (status === "failed") {
+        expect(view.actions).toEqual(["retry"]);
+        expect(view.badge).toBe("Failed");
+      } else if (status === "rejected") {
+        expect(view.actions).toEqual([]);
+        expect(view.badge).toBe("Rejected");
+      } else {
+        expect(view.actions).toEqual([]);
+        expect(view.badge).toBe("Undone");
+      }
+    }
+  }
+});
+
+test("applied without undo data hides Undo", () => {
+  const view = mapChangeItem(item(KINDS[2]!, "applied", false));
+  expect(view.badge).toBe("Applied");
+  expect(view.actions).toEqual([]);
+});
+
+test("import secrets exposes key names and never a value", () => {
+  const view = mapChangeItem(item(KINDS[3]!, "pending", false));
+  expect(view.secretKeys).toEqual([SECRET_KEY_A]);
+  expect(view.secretKeys.join(" ")).not.toContain(SECRET_VALUE_LEAK);
+  expect(view.label).not.toContain(SECRET_VALUE_LEAK);
+  expect(view.deleteSource).toBe(true);
+});
+
+test("pending count and badge copy", () => {
+  expect(
+    pendingItemCount([
+      item(KINDS[0]!, "applied", true),
+      item(KINDS[3]!, "pending", false),
+      item(KINDS[4]!, "pending", false),
+    ]),
+  ).toBe(2);
+  expect(pendingChangesLabel(2)).toBe("2 changes need approval");
+  expect(pendingChangesLabel(1)).toBe("1 change needs approval");
+});
+
+function item(
+  kind: ChangeKindDto,
+  status: ItemStatusDto,
+  hasUndo: boolean,
+): ChangeItemDto {
+  return {
+    index: 0,
+    kind,
+    status,
+    error: status === "failed" ? "boom" : null,
+    has_undo: hasUndo,
+  };
+}

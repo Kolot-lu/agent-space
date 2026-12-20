@@ -1,0 +1,173 @@
+import type { ChangeItemDto, ChangeKindDto, ItemStatusDto } from "../../generated";
+import type { StatusKind } from "../../ui";
+
+/** Review groups from the onboarding summary, in display order. */
+export const CHANGE_GROUPS = [
+  "rules",
+  "roles",
+  "secrets",
+  "indexing",
+  "autonomy",
+] as const;
+
+export type ChangeGroupId = (typeof CHANGE_GROUPS)[number];
+
+export type ChangeItemAction = "approve" | "reject" | "undo" | "retry";
+
+export type ChangeItemView = {
+  readonly group: ChangeGroupId;
+  readonly groupLabel: string;
+  readonly label: string;
+  readonly source: string;
+  readonly secretKeys: readonly string[];
+  readonly deleteSource: boolean;
+  readonly badge: string;
+  readonly badgeKind: StatusKind;
+  readonly error: string | null;
+  readonly actions: readonly ChangeItemAction[];
+};
+
+const GROUP_LABEL: Record<ChangeGroupId, string> = {
+  rules: "Rules",
+  roles: "Roles & models",
+  secrets: "Secrets",
+  indexing: "Indexing",
+  autonomy: "Autonomy",
+};
+
+/**
+ * Maps one changeset item to group, copy, badge and actions.
+ * Secret values are never part of the DTO; only key names are returned.
+ */
+export function mapChangeItem(item: ChangeItemDto): ChangeItemView {
+  const group = groupOf(item.kind);
+  return {
+    group,
+    groupLabel: GROUP_LABEL[group],
+    label: labelOf(item.kind),
+    source: sourceOf(item.kind),
+    secretKeys: secretKeysOf(item.kind),
+    deleteSource: item.kind.type === "import_secrets" && item.kind.delete_source,
+    badge: badgeOf(item),
+    badgeKind: badgeKindOf(item.status),
+    error: item.status === "failed" ? item.error : null,
+    actions: actionsOf(item),
+  };
+}
+
+export function groupOf(kind: ChangeKindDto): ChangeGroupId {
+  switch (kind.type) {
+    case "propose_rule":
+      return "rules";
+    case "set_role_model":
+      return "roles";
+    case "import_secrets":
+      return "secrets";
+    case "start_indexing":
+      return "indexing";
+    case "set_autonomy":
+      return "autonomy";
+  }
+}
+
+export function pendingItemCount(
+  items: readonly { readonly status: ItemStatusDto }[],
+): number {
+  return items.filter((item) => item.status === "pending").length;
+}
+
+export function pendingChangesLabel(count: number): string {
+  if (count === 1) {
+    return "1 change needs approval";
+  }
+  return `${count} changes need approval`;
+}
+
+function labelOf(kind: ChangeKindDto): string {
+  switch (kind.type) {
+    case "propose_rule":
+      return kind.input.title;
+    case "set_role_model":
+      return roleModelLabel(kind.role, kind.choice);
+    case "start_indexing":
+      return "Start code-map indexing";
+    case "import_secrets":
+      return `Import ${kind.items.length} keys from ${kind.relative}`;
+    case "set_autonomy":
+      return `Set autonomy to ${kind.policy.mode}`;
+  }
+}
+
+function sourceOf(kind: ChangeKindDto): string {
+  switch (kind.type) {
+    case "propose_rule":
+      return kind.input.tags[0] ?? "rule proposal";
+    case "import_secrets":
+      return kind.relative;
+    case "set_role_model":
+      return kind.role;
+    case "start_indexing":
+      return "code map";
+    case "set_autonomy":
+      return "autonomy policy";
+  }
+}
+
+function secretKeysOf(kind: ChangeKindDto): readonly string[] {
+  if (kind.type !== "import_secrets") {
+    return [];
+  }
+  return kind.items.map((item) => item.name);
+}
+
+function badgeOf(item: ChangeItemDto): string {
+  if (item.status === "applied") {
+    return "Applied";
+  }
+  if (item.status === "pending") {
+    return "Needs approval · sensitive";
+  }
+  if (item.status === "rejected") {
+    return "Rejected";
+  }
+  if (item.status === "failed") {
+    return "Failed";
+  }
+  return "Undone";
+}
+
+function badgeKindOf(status: ItemStatusDto): StatusKind {
+  if (status === "applied") {
+    return "done";
+  }
+  if (status === "pending") {
+    return "waiting";
+  }
+  if (status === "failed" || status === "rejected") {
+    return "failed";
+  }
+  return "idle";
+}
+
+function actionsOf(item: ChangeItemDto): readonly ChangeItemAction[] {
+  if (item.status === "pending") {
+    return ["approve", "reject"];
+  }
+  if (item.status === "applied" && item.has_undo) {
+    return ["undo"];
+  }
+  if (item.status === "failed") {
+    return ["retry"];
+  }
+  return [];
+}
+
+function roleModelLabel(
+  role: string,
+  choice: { readonly provider: string; readonly model: string } | null,
+): string {
+  if (choice == null) {
+    return `Clear model for ${role}`;
+  }
+  return `${role}: ${choice.provider} / ${choice.model}`;
+}

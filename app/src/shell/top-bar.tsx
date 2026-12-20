@@ -2,6 +2,7 @@ import { Text, View, keymap } from "nsh";
 import { Button as NshButton, Tooltip } from "nsh/base";
 import type { ConnStatus, DaemonClient, ProjectIconCache } from "../api";
 import { AutonomySwitch } from "../features/autonomy";
+import { PendingChangesBadge } from "../features/changesets";
 import type { AccountUsageDto, LimitState, Project, ProviderInfo } from "../generated";
 import {
   Button,
@@ -154,7 +155,10 @@ export function TopBar(props: TopBarProps) {
             onPress={() => props.onQuickSwitcher?.()}
           />
         </If>
-        {/* Reserved: N changes need approval (feature not ready). */}
+        <PendingChangesBadge
+          client={props.client}
+          projectId={props.project?.id}
+        />
         <If when={showDev()}>
           <Text testID="conn-status" class="text-[12px] text-muted-foreground">
             status: {props.status}

@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../../api";
 import type { Project } from "../../../generated";
 import { Panel } from "../../../ui";
+import { OnboardEntry } from "../../changesets";
 import { SettingsPage } from "../settings-page";
 import { CoordinatorEditSwitch } from "./coordinator-edit-switch";
 import { createIdentityEditor } from "./identity-editor-controller";
@@ -133,6 +134,7 @@ export function ProjectGeneralSettings(props: ProjectGeneralSettingsProps) {
           void editor.onCoordinatorSwitch(enabled);
         }}
       />
+      <OnboardEntry client={props.client} project={props.project.id} />
       <RemoveProjectSection
         name={editor.project().name}
         root={editor.project().root}

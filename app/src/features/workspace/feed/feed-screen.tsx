@@ -20,7 +20,11 @@ import {
   PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../../permissions";
-import { Composer, EmptyState } from "../../../ui";
+import { Composer } from "../../../ui";
+import {
+  FeedOnboardEmpty,
+  bindFeedOnboardOffer,
+} from "../../changesets";
 import { agentActionFlags } from "../agent-actions";
 import { bindProjectAutonomy } from "../../autonomy";
 import {
@@ -143,6 +147,11 @@ export function FeedScreen(props: FeedScreenProps) {
     props.coordinator == null &&
     feed.entries().length === 0 &&
     escalatedCount() === 0;
+  const offerOnboard = bindFeedOnboardOffer({
+    client: () => props.client,
+    project: () => props.project.id,
+    empty: showEmpty,
+  });
 
   const showStream = (): boolean =>
     props.coordinator != null || feed.entries().length > 0;
@@ -204,10 +213,10 @@ export function FeedScreen(props: FeedScreenProps) {
         />
 
         <If when={showEmpty()}>
-          <EmptyState
-            testID="feed-empty"
-            title="Send a message to start the coordinator"
-            description="The Feed works with zero agents. The first message starts the coordinator."
+          <FeedOnboardEmpty
+            client={props.client}
+            project={props.project.id}
+            offerOnboard={offerOnboard()}
           />
         </If>
 

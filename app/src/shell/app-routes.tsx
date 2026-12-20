@@ -5,8 +5,10 @@ import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
 import { AppSettingsShell } from "../features/settings";
 import { WorkspaceScreen } from "../features/workspace";
+import { reviewChangesetId } from "../features/changesets";
 import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
+import { ChangesetReviewHost } from "./changeset-review-host";
 
 /**
  * Screen body under the top bar.
@@ -64,38 +66,48 @@ export function AppRoutes(props: { readonly session: AppSession }) {
             {(project) => (
               <If when={session.clientRef()} else={<WorkspaceMissing />}>
                 {(client) => (
-                  <WorkspaceScreen
-                    project={project()}
-                    client={client()}
-                    iconCache={session.iconCache() ?? undefined}
-                    commandsStore={session.commands}
-                    onBack={session.goToProjects}
-                    onProviders={() => session.screen.set("doctor")}
-                    onSettings={() => session.openSettings("models")}
-                    onCommands={() => session.screen.set("commands")}
-                    isReady={(provider) =>
-                      setupProviderIsReady(
-                        session.providerSetup.statusOf(provider),
-                      )
+                  <If
+                    when={reviewChangesetId()}
+                    else={
+                      <WorkspaceScreen
+                        project={project()}
+                        client={client()}
+                        iconCache={session.iconCache() ?? undefined}
+                        commandsStore={session.commands}
+                        onBack={session.goToProjects}
+                        onProviders={() => session.screen.set("doctor")}
+                        onSettings={() => session.openSettings("models")}
+                        onCommands={() => session.screen.set("commands")}
+                        isReady={(provider) =>
+                          setupProviderIsReady(
+                            session.providerSetup.statusOf(provider),
+                          )
+                        }
+                        switcherOpen={session.quickSwitcherOpen()}
+                        onSwitcherOpenChange={(open) =>
+                          session.quickSwitcherOpen.set(open)
+                        }
+                        onPendingCountChange={session.setPendingPermissionCount}
+                        onBindOpenFirstPending={
+                          session.bindOpenFirstPendingPermission
+                        }
+                        limits={session.limits.limits()}
+                        limitsNowMs={session.limits.nowMs()}
+                        onBindOpenWaitingAgent={session.bindOpenWaitingAgent}
+                        projectSettingsSection={session.projectSettingsSection()}
+                        onProjectSettingsSectionApplied={
+                          session.clearProjectSettingsSection
+                        }
+                        openMemory={session.openMemory()}
+                        onOpenMemoryApplied={session.clearOpenMemory}
+                      />
                     }
-                    switcherOpen={session.quickSwitcherOpen()}
-                    onSwitcherOpenChange={(open) =>
-                      session.quickSwitcherOpen.set(open)
-                    }
-                    onPendingCountChange={session.setPendingPermissionCount}
-                    onBindOpenFirstPending={
-                      session.bindOpenFirstPendingPermission
-                    }
-                    limits={session.limits.limits()}
-                    limitsNowMs={session.limits.nowMs()}
-                    onBindOpenWaitingAgent={session.bindOpenWaitingAgent}
-                    projectSettingsSection={session.projectSettingsSection()}
-                    onProjectSettingsSectionApplied={
-                      session.clearProjectSettingsSection
-                    }
-                    openMemory={session.openMemory()}
-                    onOpenMemoryApplied={session.clearOpenMemory}
-                  />
+                  >
+                    <ChangesetReviewHost
+                      project={project()}
+                      client={client()}
+                    />
+                  </If>
                 )}
               </If>
             )}
