@@ -92,11 +92,58 @@ async fn worker_get_rules_returns_only_matching_active_rules() {
 }
 
 #[tokio::test]
+async fn propose_rule_answer_shows_a_duplicate_line() {
+    let fx = fixture("kas-mcp-rules-dup").await;
+    fx.app
+        .rules()
+        .expect("rules")
+        .add_by_user(
+            fx.project_id,
+            kas_app::RuleInput {
+                title: "Always run clippy before commit".into(),
+                body: "Always run clippy before commit".into(),
+                scope: RuleScope::Project,
+                tags: Vec::new(),
+                reason: None,
+            },
+        )
+        .await
+        .expect("active");
+    let answer = call_worker_tool(
+        &fx,
+        "propose_rule",
+        r#"{"text":"Always run clippy before a commit."}"#,
+    )
+    .await;
+    assert!(answer.contains("waits for the user"), "{answer}");
+    assert!(
+        answer.contains("possible duplicate of \"Always run clippy before commit\""),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn worker_cannot_list_stale_rules() {
+    assert_worker_tool_refused("kas-mcp-rules-stale", "list_stale_rules", "{}").await;
+}
+
+#[tokio::test]
 async fn worker_cannot_retire_a_rule() {
-    let fx = fixture("kas-mcp-rules-retire").await;
+    assert_worker_tool_refused(
+        "kas-mcp-rules-retire",
+        "retire_rule",
+        r#"{"id":"00000000-0000-0000-0000-000000000001"}"#,
+    )
+    .await;
+}
+
+async fn assert_worker_tool_refused(leaf: &str, name: &str, arguments: &str) {
+    let fx = fixture(leaf).await;
     let router = router_for(&fx, ToolsetKind::Worker);
-    let body = r#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"retire_rule","arguments":{"id":"00000000-0000-0000-0000-000000000001"}}}"#;
-    let (_status, value) = post_json(router, Some("tok-worker"), body).await;
+    let body = format!(
+        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{arguments}}}}}"#
+    );
+    let (_status, value) = post_json(router, Some("tok-worker"), &body).await;
     let text = value.to_string().to_lowercase();
     assert!(
         text.contains("error") || text.contains("unknown") || text.contains("not found"),

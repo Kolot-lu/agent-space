@@ -1,12 +1,17 @@
-//! Project rules: scope, glob matching, metadata and the apply check.
+//! Project rules: scope, glob matching, metadata, apply check and hygiene.
 
 mod glob;
+mod hygiene;
 mod meta;
 mod scope;
 
 use crate::{PlanNodeId, RoleName};
 
 pub use glob::RuleGlob;
+pub use hygiene::{
+    CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, DUPLICATE_MIN_SIMILARITY, RuleIssue, RuleIssueKind,
+    STALE_WEEKS, StaleReason, StaleRule, classify_pair, has_negation, rule_tokens, scopes_overlap,
+};
 pub use meta::{CheckKind, RuleCheck, RuleMeta, RuleSource};
 pub use scope::RuleScope;
 

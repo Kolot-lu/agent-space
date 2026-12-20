@@ -1,4 +1,4 @@
-//! Rule MCP tools: list matching rules, propose, list proposals, retire.
+//! Rule MCP tools: list matching rules, propose, list proposals, retire and stale.
 
 use kas_app::{RuleFilter, RuleInput, RuleView, RulesService};
 use kas_domain::{AgentId, ProjectId, RecordStatus, RuleScope, RuleSource, Sender};
@@ -6,8 +6,11 @@ use std::str::FromStr;
 
 use super::memory_context::assigned_task_id;
 use crate::auth::ToolsetKind;
+use crate::format::app_err;
+use crate::format::format_propose_answer;
 use crate::format::format_rule_proposals;
 use crate::format::format_rules;
+use crate::format::format_stale_rules;
 use crate::format::map_app_result;
 use crate::format::rule_title;
 use crate::format::text_err;
@@ -93,19 +96,19 @@ impl McpHandler {
         let Some(service) = self.app.rules() else {
             return Ok(missing_rules());
         };
-        Ok(map_app_result(
-            service
-                .list(
-                    caller.project_id,
-                    RuleFilter {
-                        statuses: vec![RecordStatus::Proposed],
-                        tag: None,
-                        scope: None,
-                    },
-                )
-                .await,
-            |views| text_ok(format_rule_proposals(&views)),
-        ))
+        let listed = service
+            .list(
+                caller.project_id,
+                RuleFilter {
+                    statuses: vec![RecordStatus::Proposed],
+                    tag: None,
+                    scope: None,
+                },
+            )
+            .await;
+        Ok(map_app_result(listed, |views| {
+            text_ok(format_rule_proposals(&views))
+        }))
     }
 
     /// Retires a rule. Coordinator only; does not activate.
@@ -124,6 +127,22 @@ impl McpHandler {
             ));
         }
         Ok(text_err(RULES_UNAVAILABLE))
+    }
+
+    /// Lists active rules that look unused, unconfirmed or point at gone paths.
+    #[tool(description = "List possibly stale active rules")]
+    async fn list_stale_rules(
+        &self,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        match self.app.rules() {
+            Some(service) => Ok(map_app_result(
+                service.stale(caller.project_id).await,
+                |rules| text_ok(format_stale_rules(&rules)),
+            )),
+            None => Ok(missing_rules()),
+        }
     }
 }
 
@@ -149,25 +168,34 @@ async fn propose_with(
         ToolsetKind::Coordinator => RuleSource::Coordinator,
         ToolsetKind::Worker => RuleSource::Agent,
     };
-    Ok(map_app_result(
-        rules
-            .propose(
-                caller.project_id,
-                Sender::Agent {
-                    id: caller.agent_id,
-                },
-                source,
-                RuleInput {
-                    title,
-                    body: args.text,
-                    scope,
-                    tags: args.tags,
-                    reason: args.reason,
-                },
-            )
-            .await,
-        |view| text_ok(format!("{} waits for the user", view.record.id())),
-    ))
+    let input = RuleInput {
+        title,
+        body: args.text,
+        scope,
+        tags: args.tags,
+        reason: args.reason,
+    };
+    match rules
+        .propose(
+            caller.project_id,
+            Sender::Agent {
+                id: caller.agent_id,
+            },
+            source,
+            input.clone(),
+        )
+        .await
+    {
+        Ok(view) => {
+            let issues = rules
+                .check(caller.project_id, &input, Some(view.record.id()))
+                .await;
+            Ok(map_app_result(issues, |found| {
+                text_ok(format_propose_answer(view.record.id(), &found))
+            }))
+        }
+        Err(err) => Ok(app_err(&err)),
+    }
 }
 
 async fn worker_rules(

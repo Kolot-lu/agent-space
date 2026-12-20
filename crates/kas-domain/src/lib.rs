@@ -84,7 +84,9 @@ pub use project::{
 };
 pub use repo::Repo;
 pub use rule::{
-    CheckKind, RuleCheck, RuleGlob, RuleMeta, RuleScope, RuleSource, RuleTarget, rule_applies,
+    CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CheckKind, DUPLICATE_MIN_SIMILARITY, RuleCheck,
+    RuleGlob, RuleIssue, RuleIssueKind, RuleMeta, RuleScope, RuleSource, RuleTarget, STALE_WEEKS,
+    StaleReason, StaleRule, classify_pair, has_negation, rule_applies, rule_tokens, scopes_overlap,
 };
 pub use secret::{SecretKey, SecretValue};
 pub use storage::{

@@ -3,14 +3,16 @@
 use kas_app::ports::{MemoryRepo, PlanRepo, RuleRepo};
 use kas_app::services::{ContextService, MemoryService, RulesService, TaskService};
 use kas_app::testing::{
-    FakePlanRepo, FakeRuleRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps, sample_model,
+    FakePlanRepo, FakeRepoFiles, FakeRuleRepo, FixedClock, MemoryFakes, RecordingEventBus,
+    rejecting_memory_deps, sample_model,
 };
-use kas_app::{AppEvent, RuleInput};
+use kas_app::{AppEvent, Clock, RuleInput};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
-    Agent, AgentId, AgentKind, AgentName, MemoryQuery, MessageKind, NodeInput, PermissionMode,
-    PlanNode, PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, RoleName, RuleGlob,
-    RuleScope, RuleSource, SearchKind, Sender, Task, TaskSpec, TaskTitle,
+    Agent, AgentId, AgentKind, AgentName, BlobHash, MemoryQuery, MessageKind, NodeInput,
+    PermissionMode, PlanNode, PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, Repo,
+    RepoId, RepoName, RoleName, RuleGlob, RuleScope, RuleSource, SearchKind, Sender, Task,
+    TaskSpec, TaskTitle,
 };
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -18,6 +20,8 @@ use time::OffsetDateTime;
 pub(crate) struct Fx {
     pub deps: kas_app::Deps,
     pub bus: Arc<RecordingEventBus>,
+    pub clock: Arc<FixedClock>,
+    pub files: Arc<FakeRepoFiles>,
     pub memory: Arc<MemoryService>,
     pub rules: Arc<RulesService>,
     pub context: ContextService,
@@ -29,9 +33,12 @@ pub(crate) struct Fx {
 
 pub(crate) async fn fx() -> Fx {
     let bus = Arc::new(RecordingEventBus::new());
-    let deps = rejecting_memory_deps(Arc::clone(&bus) as Arc<dyn kas_app::EventBus>);
+    let clock = Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH));
+    let mut deps = rejecting_memory_deps(Arc::clone(&bus) as Arc<dyn kas_app::EventBus>);
+    deps.clock = Arc::clone(&clock) as Arc<dyn Clock>;
     let plans = Arc::new(FakePlanRepo::new());
     let fakes = MemoryFakes::new();
+    let files = Arc::clone(&fakes.files);
     let memory = Arc::new(MemoryService::new(deps.clone(), fakes.deps()));
     let rule_repo = FakeRuleRepo::new(Arc::clone(&fakes.records) as Arc<dyn MemoryRepo>);
     let rules = Arc::new(
@@ -52,6 +59,8 @@ pub(crate) async fn fx() -> Fx {
     Fx {
         deps: deps.clone(),
         bus,
+        clock,
+        files,
         memory,
         rules,
         context,
@@ -69,9 +78,19 @@ async fn store_project(deps: &kas_app::Deps) -> ProjectId {
         ProjectName::new("Rules").expect("name"),
         OffsetDateTime::UNIX_EPOCH,
     );
-    project
-        .set_root(abs_path("rules-service-root"))
-        .expect("root");
+    let root = abs_path("rules-service-root");
+    project.set_root(root.clone()).expect("root");
+    let repo = Repo::new(
+        RepoId::from_uuid(deps.ids.next_uuid()),
+        id,
+        RepoName::new("main").expect("repo"),
+        root,
+        "main".into(),
+        None,
+        Vec::new(),
+    )
+    .expect("repo");
+    project.set_repos(vec![repo]).expect("repos");
     deps.projects.save(&project).await.expect("project");
     id
 }
@@ -215,6 +234,10 @@ pub(crate) fn rules_changed(fx: &Fx) -> usize {
 }
 
 pub(crate) async fn question_count(fx: &Fx) -> usize {
+    question_bodies(fx).await.len()
+}
+
+pub(crate) async fn question_bodies(fx: &Fx) -> Vec<String> {
     fx.deps
         .messages
         .list_by_project(fx.project, 50)
@@ -222,7 +245,15 @@ pub(crate) async fn question_count(fx: &Fx) -> usize {
         .expect("messages")
         .into_iter()
         .filter(|message| message.kind() == MessageKind::Question)
-        .count()
+        .map(|message| message.body().to_owned())
+        .collect()
+}
+
+pub(crate) fn tracked_file(path: &str) -> (String, BlobHash) {
+    (
+        path.to_owned(),
+        BlobHash::new("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").expect("hash"),
+    )
 }
 
 pub(crate) async fn search_titles(fx: &Fx, text: &str) -> Vec<String> {

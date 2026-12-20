@@ -26,10 +26,14 @@ impl RulesService {
     ) -> AppResult<RuleView> {
         load_project(&self.deps, project).await?;
         self.ensure_proposal_room(project, &by).await?;
+        let check_input = input.clone();
         let view = self
             .store_new(project, by.clone(), source, input, false)
             .await?;
-        self.post_proposal_question(project, by, view.record.id(), view.record.title())
+        let issues = self
+            .check(project, &check_input, Some(view.record.id()))
+            .await?;
+        self.post_proposal_question(project, by, view.record.id(), view.record.title(), &issues)
             .await?;
         self.publish(project);
         Ok(view)
@@ -41,8 +45,11 @@ impl RulesService {
     /// Same as [`Self::propose`] without the proposal cap.
     pub async fn add_by_user(&self, project: ProjectId, input: RuleInput) -> AppResult<RuleView> {
         load_project(&self.deps, project).await?;
+        let check_input = input.clone();
         let view = self
             .store_new(project, Sender::User, RuleSource::User, input, true)
+            .await?;
+        self.check(project, &check_input, Some(view.record.id()))
             .await?;
         self.publish(project);
         Ok(view)
