@@ -23,6 +23,8 @@ pub enum ChangeAuthor {
         /// Display name of the client.
         name: String,
     },
+    /// The daemon itself, for changesets it builds (onboarding).
+    System,
 }
 
 /// Whether an item can apply immediately or waits for the user.

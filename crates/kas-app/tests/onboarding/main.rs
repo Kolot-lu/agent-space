@@ -1,0 +1,223 @@
+//! `OnboardingService` builds one System changeset from two fixture repos.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod support;
+
+use kas_app::{AppError, RuleFilter};
+use kas_domain::{ChangeAuthor, ChangeKind, Changeset, ItemStatus, RecordStatus};
+use std::fmt::Write as _;
+use support::{Fx, SECRET, empty_findings, env_file, fixture, rule_file};
+
+fn agents_list(titles: &[&str]) -> String {
+    let mut text = String::new();
+    for title in titles {
+        let _ = writeln!(text, "- {title}");
+    }
+    text
+}
+
+fn seed_two_repos(fx: &Fx) {
+    fx.files.set_content(
+        "AGENTS.md",
+        agents_list(&["Keep tests green always", "Prefer small focused commits"]),
+    );
+    fx.files.set_content(
+        "CLAUDE.md",
+        agents_list(&["Keep tests green always", "Write docs for public APIs"]),
+    );
+    fx.env_files
+        .put(&fx.path_a, ".env", &format!("API_TOKEN={SECRET}\n"), false);
+    let mut first = empty_findings(&fx.path_a);
+    first.rule_files = vec![rule_file("AGENTS.md")];
+    first.env_files = vec![
+        env_file(".env", "default", false, &["API_TOKEN", "bad-key"]),
+        env_file(".env.example", "default", true, &["SKIP_ME"]),
+    ];
+    let mut second = empty_findings(&fx.path_b);
+    second.rule_files = vec![rule_file("CLAUDE.md")];
+    fx.detector.insert(fx.path_a.clone(), first);
+    fx.detector.insert(fx.path_b.clone(), second);
+}
+
+async fn rule_counts(fx: &Fx) -> (usize, usize) {
+    let proposed = fx
+        .rules
+        .list(
+            fx.project,
+            RuleFilter {
+                statuses: vec![RecordStatus::Proposed],
+                tag: None,
+                scope: None,
+            },
+        )
+        .await
+        .expect("proposed");
+    let active = fx
+        .rules
+        .list(
+            fx.project,
+            RuleFilter {
+                statuses: vec![RecordStatus::Active],
+                tag: None,
+                scope: None,
+            },
+        )
+        .await
+        .expect("active");
+    (proposed.len(), active.len())
+}
+
+fn assert_import_pending(sheet: &Changeset) {
+    let imports: Vec<_> = sheet
+        .items()
+        .iter()
+        .filter(|item| matches!(item.kind(), ChangeKind::ImportSecrets { .. }))
+        .collect();
+    assert_eq!(imports.len(), 1);
+    assert!(matches!(imports[0].status(), ItemStatus::Pending));
+    match imports[0].kind() {
+        ChangeKind::ImportSecrets { items, .. } => {
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].name.as_str(), "API_TOKEN");
+        }
+        other => assert!(
+            matches!(other, ChangeKind::ImportSecrets { .. }),
+            "expected import, got {other:?}"
+        ),
+    }
+}
+
+#[tokio::test]
+async fn onboard_two_repos_builds_one_changeset() {
+    let fx = fixture().await;
+    seed_two_repos(&fx);
+    let run = fx
+        .service
+        .onboard(fx.project, ChangeAuthor::User)
+        .await
+        .expect("onboard");
+    let sheet = fx
+        .changesets
+        .get(fx.project, run.id)
+        .await
+        .expect("changeset");
+    assert_eq!(sheet.author(), &ChangeAuthor::System);
+    assert!(sheet.reason().contains("onboarding started by user"));
+    assert_eq!(
+        fx.changesets
+            .list(fx.project, false, 10)
+            .await
+            .expect("list")
+            .len(),
+        1
+    );
+    assert!(matches!(sheet.items()[0].kind(), ChangeKind::StartIndexing));
+    assert!(matches!(sheet.items()[0].status(), ItemStatus::Applied));
+    assert_eq!(rule_counts(&fx).await, (3, 0));
+    assert_import_pending(&sheet);
+    let stored = fx
+        .service
+        .findings(fx.project, run.id)
+        .await
+        .expect("findings");
+    assert_eq!(stored, run.findings);
+    assert_eq!(stored.len(), 2);
+    let notes = fx.notes.recorded();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].0, fx.agent);
+    assert!(notes[0].1.contains(&format!("onboarding {}", run.id)));
+    assert!(notes[0].1.contains("2 repos (0 skipped)"));
+    assert!(notes[0].1.contains("3 rules proposed"));
+    assert!(notes[0].1.contains("1 secret files waiting"));
+    assert!(notes[0].1.contains("1 invalid secret keys dropped"));
+    let sheet_json = serde_json::to_string(&sheet).expect("sheet json");
+    let findings_json = serde_json::to_string(&stored).expect("findings json");
+    assert!(!sheet_json.contains(SECRET));
+    assert!(!findings_json.contains(SECRET));
+}
+
+#[tokio::test]
+async fn rule_cap_stops_at_one_hundred() {
+    let fx = fixture().await;
+    let titles: Vec<String> = (0..110)
+        .map(|n| format!("Keep unique onboarding rule {n:03}"))
+        .collect();
+    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
+    fx.files.set_content("AGENTS.md", agents_list(&refs));
+    let mut first = empty_findings(&fx.path_a);
+    first.rule_files = vec![rule_file("AGENTS.md")];
+    fx.detector.insert(fx.path_a.clone(), first);
+    fx.detector
+        .insert(fx.path_b.clone(), empty_findings(&fx.path_b));
+    let sheet = onboard_sheet(&fx).await;
+    let rules = sheet
+        .items()
+        .iter()
+        .filter(|item| matches!(item.kind(), ChangeKind::ProposeRule { .. }))
+        .count();
+    assert_eq!(rules, 100);
+}
+
+async fn onboard_sheet(fx: &Fx) -> Changeset {
+    let run = fx
+        .service
+        .onboard(fx.project, ChangeAuthor::User)
+        .await
+        .expect("onboard");
+    fx.changesets
+        .get(fx.project, run.id)
+        .await
+        .expect("changeset")
+}
+
+#[tokio::test]
+async fn failed_repo_is_skipped_and_named() {
+    let fx = fixture().await;
+    fx.detector
+        .insert(fx.path_a.clone(), empty_findings(&fx.path_a));
+    let run = fx
+        .service
+        .onboard(fx.project, ChangeAuthor::User)
+        .await
+        .expect("onboard");
+    assert_eq!(run.findings.len(), 1);
+    let notes = fx.notes.recorded();
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].1.contains("1 repos (1 skipped)"));
+    assert!(notes[0].1.contains("libs"));
+}
+
+#[tokio::test]
+async fn all_failed_repos_error() {
+    let fx = fixture().await;
+    let err = fx
+        .service
+        .onboard(fx.project, ChangeAuthor::User)
+        .await
+        .expect_err("all failed");
+    assert!(matches!(err, AppError::Runtime(_)));
+    assert_eq!(
+        fx.changesets
+            .list(fx.project, false, 10)
+            .await
+            .expect("list"),
+        [] as [Changeset; 0]
+    );
+}
+
+#[tokio::test]
+async fn findings_of_another_project_are_not_found() {
+    let fx = fixture().await;
+    fx.detector
+        .insert(fx.path_a.clone(), empty_findings(&fx.path_a));
+    fx.detector
+        .insert(fx.path_b.clone(), empty_findings(&fx.path_b));
+    let sheet = onboard_sheet(&fx).await;
+    let err = fx
+        .service
+        .findings(fx.other, sheet.id())
+        .await
+        .expect_err("foreign");
+    assert!(matches!(err, AppError::NotFound { .. }));
+}

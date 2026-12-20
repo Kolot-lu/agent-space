@@ -243,7 +243,7 @@ impl ChangesetService {
         let text = summary_line(sheet.reason(), count_statuses(sheet.items()));
         let author = match sheet.author() {
             ChangeAuthor::Agent { agent } => Some(*agent),
-            ChangeAuthor::User | ChangeAuthor::Client { .. } => None,
+            ChangeAuthor::User | ChangeAuthor::Client { .. } | ChangeAuthor::System => None,
         };
         append_feed_line(
             &self.deps,

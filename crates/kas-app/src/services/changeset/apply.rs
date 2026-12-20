@@ -78,6 +78,7 @@ fn sender_for(author: &ChangeAuthor) -> Sender {
     match author {
         ChangeAuthor::Agent { agent } => Sender::Agent { id: *agent },
         ChangeAuthor::User | ChangeAuthor::Client { .. } => Sender::User,
+        ChangeAuthor::System => Sender::System,
     }
 }
 

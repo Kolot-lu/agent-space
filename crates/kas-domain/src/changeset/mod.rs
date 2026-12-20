@@ -14,7 +14,7 @@ const REASON_MAX_CHARS: usize = 500;
 const ITEMS_MIN: usize = 1;
 const ITEMS_MAX: usize = 200;
 
-/// A batch of settings changes proposed by the user, an agent or a client.
+/// A batch of settings changes proposed by the user, an agent, a client or the system.
 ///
 /// Reload from storage with serde; there are no public setters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

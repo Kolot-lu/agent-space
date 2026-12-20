@@ -18,6 +18,7 @@ mod mailbox;
 mod mailbox_notifier;
 mod memory;
 mod model_catalog;
+mod onboarding;
 mod overlap;
 mod panic;
 mod plan;
@@ -64,6 +65,7 @@ pub use memory::{
     apply_boosts, filter_live, rrf_merge,
 };
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
+pub use onboarding::{Onboarding, OnboardingService};
 pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use plan::{

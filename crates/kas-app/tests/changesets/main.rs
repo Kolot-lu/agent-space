@@ -4,6 +4,7 @@
 
 mod flow;
 mod support;
+mod system;
 mod view;
 
 use kas_app::testing::sample_model;

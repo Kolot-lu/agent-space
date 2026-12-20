@@ -142,3 +142,23 @@ fn new_assigns_index_and_class() {
     assert!(sheet.items()[0].undo().is_none());
     assert!(sheet.open());
 }
+
+#[test]
+fn system_author_round_trips_as_system() {
+    let current = AutonomyPolicy::new_default();
+    let sheet = Changeset::new(
+        id(1),
+        project(),
+        ChangeAuthor::System,
+        "onboarding".into(),
+        vec![ChangeKind::StartIndexing],
+        &current,
+        OffsetDateTime::UNIX_EPOCH,
+    )
+    .expect("changeset");
+    let json = serde_json::to_value(&sheet).expect("encode");
+    assert_eq!(json["author"]["type"], "system");
+    let back: Changeset = serde_json::from_value(json).expect("decode");
+    assert_eq!(back.author(), &ChangeAuthor::System);
+    assert_eq!(back, sheet);
+}
