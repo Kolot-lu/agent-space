@@ -100,6 +100,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           coordinator={props.coordinator}
           agents={props.agents}
+          tasks={props.tasks}
           pending={props.pending}
           answeringId={props.answeringId}
           answerError={props.answerError}
@@ -119,6 +120,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
             answerPermissionRequest(props.client, props.flags, request, optionId)
           }
           onSelectAgent={props.onSelectAgentById}
+          onOpenTask={() => props.store.selection.set({ type: "tasks" })}
         />
       </If>
       <If when={props.selection.type === "tasks"}>

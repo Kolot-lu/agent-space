@@ -10,6 +10,8 @@ import type {
   PermissionMode,
   PermissionRequest,
   Project,
+  Task,
+  TaskId,
 } from "../../../generated";
 import {
   createPermissionModeChange,
@@ -19,9 +21,11 @@ import {
   type AnswerPermissionFn,
 } from "../../permissions";
 import { Composer, EmptyState } from "../../../ui";
-import { ActivityStream } from "../activity-stream";
 import { agentActionFlags } from "../agent-actions";
+import { AutonomyHeader, AutonomyStoppedBanner, FeedLoadError } from "./autonomy-header";
+import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
+import { FeedStream } from "./feed-stream";
 
 export type FeedScreenProps = {
   readonly project: Project;
@@ -29,6 +33,7 @@ export type FeedScreenProps = {
   /** Coordinator agent when it exists; null until the first message starts it. */
   readonly coordinator: Agent | null;
   readonly agents: readonly Agent[];
+  readonly tasks?: readonly Task[] | null;
   readonly pending: readonly PermissionRequest[];
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
@@ -40,10 +45,11 @@ export type FeedScreenProps = {
   ) => void | Promise<void>;
   readonly onAnswer?: AnswerPermissionFn;
   readonly onSelectAgent?: (agentId: string) => void;
+  readonly onOpenTask?: (taskId: TaskId) => void;
 };
 
 /**
- * Project Feed: coordinator activity stream + composer + Needs you panel.
+ * Project Feed: reports, status lines, coordinator activity, autonomy, composer.
  */
 export function FeedScreen(props: FeedScreenProps) {
   const draft = signal("");
@@ -51,6 +57,10 @@ export function FeedScreen(props: FeedScreenProps) {
   const localError = signal<string | null>(null);
   const localMode = signal<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const modeChange = createPermissionModeChange();
+  const feed = createFeedController({
+    client: () => props.client,
+    project: () => props.project,
+  });
 
   function selectedMode(): PermissionMode {
     return props.coordinator?.permission_mode ?? localMode();
@@ -113,6 +123,15 @@ export function FeedScreen(props: FeedScreenProps) {
     }
   }
 
+  const showEmpty = (): boolean =>
+    props.coordinator == null && feed.entries().length === 0;
+
+  const showStream = (): boolean =>
+    props.coordinator != null || feed.entries().length > 0;
+
+  const loadError = (): string | null =>
+    feed.feedError() ?? feed.autonomyError();
+
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
       <View class="flex-1 min-w-0 min-h-0 flex flex-col">
@@ -127,6 +146,12 @@ export function FeedScreen(props: FeedScreenProps) {
             <Text class="text-[12px] leading-[16px] text-muted-foreground">
               Coordinator
             </Text>
+            <AutonomyHeader
+              policy={feed.autonomy()?.policy ?? null}
+              state={feed.autonomy()?.state ?? null}
+              acting={feed.acting()}
+              onPause={() => void feed.pause()}
+            />
           </View>
           <PermissionModeSelect
             testID="feed-permission-mode"
@@ -138,25 +163,39 @@ export function FeedScreen(props: FeedScreenProps) {
           />
         </View>
 
-        <If
-          when={props.coordinator}
-          else={
-            <EmptyState
-              testID="feed-empty"
-              title="Send a message to start the coordinator"
-              description="The Feed works with zero agents. The first message starts the coordinator."
-            />
-          }
-        >
-          {(coord) => (
-            <View class="flex-1 min-h-0">
-              <ActivityStream
-                agentId={coord().id}
-                client={props.client}
-                pending={props.pending}
-              />
-            </View>
-          )}
+        <AutonomyStoppedBanner
+          state={feed.autonomy()?.state ?? null}
+          acting={feed.acting()}
+          onResume={() => void feed.resume()}
+        />
+
+        <FeedLoadError
+          message={loadError()}
+          onRetry={() => void feed.loadAll()}
+        />
+
+        <If when={showEmpty()}>
+          <EmptyState
+            testID="feed-empty"
+            title="Send a message to start the coordinator"
+            description="The Feed works with zero agents. The first message starts the coordinator."
+          />
+        </If>
+
+        <If when={showStream()}>
+          <FeedStream
+            client={props.client}
+            coordinatorId={props.coordinator?.id ?? null}
+            pending={props.pending}
+            entries={feed.entries()}
+            reports={feed.reports()}
+            agents={props.agents}
+            tasks={props.tasks}
+            hasMore={feed.hasMore()}
+            loadingOlder={feed.loadingOlder()}
+            onLoadOlder={() => void feed.loadOlder()}
+            onOpenTask={props.onOpenTask}
+          />
         </If>
 
         <If when={isSending()}>
