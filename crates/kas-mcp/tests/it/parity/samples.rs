@@ -1,8 +1,8 @@
 //! One sample [`Command`] per variant for the parity table.
 
 use kas_protocol::{
-    AgentId as WireAgentId, AgentKind as WireAgentKind, Command, CommandId, CommandLimits,
-    IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
+    AgentId as WireAgentId, AgentKind as WireAgentKind, ChangeKindDto, ChangesetId, Command,
+    CommandId, CommandLimits, IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
     PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
     ProjectId as WireProjectId, QuestionId, RepoId, SecretId, SecretScopeDto, SensitiveString,
     TaskId,
@@ -375,7 +375,60 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     }))
     .chain(secret_samples(&project))
     .chain(question_samples(&project))
+    .chain(changeset_samples(&project))
     .collect()
+}
+
+fn changeset_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let id = ChangesetId::new("00000000-0000-0000-0000-00000000000c");
+    [
+        Command::ListChangesets {
+            project: project.clone(),
+            open_only: true,
+            limit: 10,
+        },
+        Command::GetChangeset {
+            project: project.clone(),
+            id: id.clone(),
+        },
+        Command::ProposeChanges {
+            project: project.clone(),
+            reason: "parity".into(),
+            items: vec![ChangeKindDto::StartIndexing],
+        },
+        Command::ApproveChange {
+            project: project.clone(),
+            id: id.clone(),
+            index: Some(0),
+        },
+        Command::RejectChange {
+            project: project.clone(),
+            id: id.clone(),
+            index: None,
+        },
+        Command::RetryChange {
+            project: project.clone(),
+            id: id.clone(),
+            index: 0,
+        },
+        Command::UndoChange {
+            project: project.clone(),
+            id: id.clone(),
+            index: None,
+        },
+        Command::OnboardProject {
+            project: project.clone(),
+        },
+        Command::GetOnboardingFindings {
+            project: project.clone(),
+            id,
+        },
+        Command::GetProjectSettings {
+            project: project.clone(),
+            section: None,
+        },
+    ]
+    .into_iter()
 }
 
 fn question_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {

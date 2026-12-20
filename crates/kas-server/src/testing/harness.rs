@@ -1,5 +1,6 @@
 //! Live `/ui` WebSocket harness for integration tests.
 
+use super::harness_state::UiHarness;
 use super::semantic::{test_semantic_status, test_semantic_switch};
 use super::{
     TestCommands, TestStorage, fake_doctor_runner, test_agent_service, test_command_service,
@@ -9,75 +10,17 @@ use crate::{DaemonIdentity, MemoryService, ShutdownHandle, UiServer};
 use kas_app::ports::EmbedderStatus;
 use kas_app::ports::{MemoryRepo, PlanRepo, RuleRepo};
 use kas_app::testing::{
-    FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
-    FakePlanRepo, FakeRuleRepo, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes,
+    FakeBackupStore, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo,
+    FakeRuleRepo, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes,
     ScriptedProviderSetup, fake_context_service, memory_deps, utc_limit_service,
 };
 use kas_app::{
-    AgentService, BroadcastEventBus, CommandService, ContextService, DataService, Deps, EventBus,
-    LimitService, MailboxService, ModelCatalogService, ProviderSetupService, SecretStore,
-    SettingsRepo,
+    BroadcastEventBus, DataService, EventBus, ModelCatalogService, ProviderSetupService,
+    SecretStore, SettingsRepo,
 };
 use kas_app::{PlanService, RulesService};
-use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
-
-/// Live `/ui` test server handles.
-pub struct UiHarness {
-    /// WebSocket URL (`ws://127.0.0.1:<port>/ui`).
-    pub url: String,
-    /// Bound TCP address (for port-free checks after shutdown).
-    pub addr: std::net::SocketAddr,
-    /// Shared application ports (tests may seed busy agents via the agent repo).
-    pub deps: Deps,
-    /// Connector double shared with the server.
-    pub connector: Arc<FakeConnector>,
-    /// Process-wide agent service (tests may drive status transitions).
-    pub agents: Arc<AgentService>,
-    /// Provider limit timers / resume-now.
-    pub limits: Arc<LimitService>,
-    /// Mailbox service shared with the server.
-    pub mailbox: Arc<MailboxService>,
-    /// Command queue service shared with the server.
-    pub commands: Arc<CommandService>,
-    /// Resource governor shared with the server.
-    pub governor: Arc<kas_app::ResourceGovernor>,
-    /// Storage service shared with the server.
-    pub storage: Arc<kas_app::StorageService>,
-    /// Planted storage scan snapshot.
-    pub storage_scanner: Arc<kas_app::testing::FakeStorageScanner>,
-    /// Scripted command runner behind [`Self::commands`].
-    pub command_runner: Arc<FakeCommandRunner>,
-    /// Model discovery double (for refresh_models tests).
-    pub discovery: Arc<FakeModelDiscovery>,
-    /// Provider setup probe double.
-    pub setup_probe: Arc<ScriptedProviderSetup>,
-    /// Settings repo (chosen binaries).
-    pub settings_repo: Arc<FakeSettingsRepo>,
-    /// Secret store (API keys for Ready).
-    pub secrets: Arc<InMemorySecretStore>,
-    /// Memory fakes behind the test embedder switch.
-    pub memory_fakes: MemoryFakes,
-    /// In-memory plan repo shared with the server.
-    pub plans: Arc<FakePlanRepo>,
-    /// Rules service shared with the server (tests seed proposals here).
-    pub rules: Arc<RulesService>,
-    /// Context packs and assignment snapshots shared with the server.
-    pub context: Arc<ContextService>,
-    /// Work reports and the project feed shared with the server.
-    pub reports: Arc<kas_app::ReportService>,
-    /// Autonomy policy and stop conditions shared with the server.
-    pub autonomy: Arc<kas_app::AutonomyService>,
-    /// Coordinator questions shared with the server.
-    pub questions: Arc<kas_app::QuestionService>,
-    /// Planted `.env*` files for scan/import tests.
-    pub secret_files: Arc<kas_app::testing::FakeEnvFiles>,
-    /// File that stores `{ "semantic_search": bool }` for this harness.
-    pub semantic_settings: PathBuf,
-    /// Shutdown handle wired into graceful serve.
-    pub shutdown: ShutdownHandle,
-}
 
 /// Spawns a [`UiServer`] on a random localhost port with the given connector and token.
 ///
@@ -169,6 +112,17 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::clone(&rules),
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()) as Arc<dyn kas_app::ports::FeedRepo>,
     );
+    let wired = super::test_changeset_services(super::TestChangesetDeps {
+        deps: deps.clone(),
+        agents: Arc::clone(&agents),
+        mailbox: Arc::clone(&mailbox),
+        settings: Arc::clone(&settings),
+        memory: Arc::clone(&memory),
+        rules: Arc::clone(&rules),
+        secrets: Arc::clone(&secrets_service),
+        autonomy: Arc::clone(&autonomy),
+        files: Arc::clone(&memory_fakes.files),
+    });
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
         Arc::clone(&memory_fakes.embedder),
@@ -232,6 +186,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             autonomy: Arc::clone(&autonomy),
             secrets: Arc::clone(&secrets_service),
             questions: Arc::clone(&questions),
+            changesets: Arc::clone(&wired.changesets),
+            onboarding: Arc::clone(&wired.onboarding),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),
@@ -276,6 +232,9 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         reports,
         autonomy,
         questions,
+        changesets: wired.changesets,
+        onboarding: wired.onboarding,
+        repo_detector: wired.detector,
         secret_files,
         semantic_settings,
         shutdown,

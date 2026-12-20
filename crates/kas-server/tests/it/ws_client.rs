@@ -137,6 +137,12 @@ mod account_usage;
 mod attachments;
 #[path = "ws_client/autonomy.rs"]
 mod autonomy;
+#[path = "ws_client/changesets.rs"]
+mod changesets;
+#[path = "ws_client/changesets_helpers.rs"]
+mod changesets_helpers;
+#[path = "ws_client/changesets_scope.rs"]
+mod changesets_scope;
 #[path = "ws_client/commands.rs"]
 mod commands;
 #[path = "ws_client/concurrency.rs"]

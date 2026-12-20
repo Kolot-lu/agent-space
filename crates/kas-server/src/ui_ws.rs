@@ -15,11 +15,11 @@ use axum::routing::get;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
-    AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
-    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
-    ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
-    StorageService, TimelineService,
+    AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
+    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
+    ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
+    ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
+    RulesService, SecretsService, SettingsService, StorageService, TimelineService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -53,6 +53,8 @@ pub(crate) struct UiState {
     pub(crate) autonomy: Arc<AutonomyService>,
     pub(crate) secrets: Arc<SecretsService>,
     pub(crate) questions: Arc<QuestionService>,
+    pub(crate) changesets: Arc<ChangesetService>,
+    pub(crate) onboarding: Arc<OnboardingService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
@@ -111,6 +113,8 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             autonomy: Arc::clone(&state.autonomy),
             secrets: Arc::clone(&state.secrets),
             questions: Arc::clone(&state.questions),
+            changesets: Arc::clone(&state.changesets),
+            onboarding: Arc::clone(&state.onboarding),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
             doctor: Arc::clone(&state.doctor),

@@ -402,6 +402,36 @@ impl Handler {
             } => self.answer_question(id, answer, save_as).await,
             Command::EscalateQuestion { id, note } => self.escalate_question(id, note).await,
             Command::CancelQuestion { id } => self.cancel_question(id).await,
+            Command::ListChangesets {
+                project,
+                open_only,
+                limit,
+            } => self.list_changesets(project, open_only, limit).await,
+            Command::GetChangeset { project, id } => self.get_changeset(project, id).await,
+            Command::ProposeChanges {
+                project,
+                reason,
+                items,
+            } => self.propose_changes(project, reason, items).await,
+            Command::ApproveChange { project, id, index } => {
+                self.approve_change(project, id, index).await
+            }
+            Command::RejectChange { project, id, index } => {
+                self.reject_change(project, id, index).await
+            }
+            Command::RetryChange { project, id, index } => {
+                self.retry_change(project, id, index).await
+            }
+            Command::UndoChange { project, id, index } => {
+                self.undo_change(project, id, index).await
+            }
+            Command::OnboardProject { project } => self.onboard_project(project).await,
+            Command::GetOnboardingFindings { project, id } => {
+                self.get_onboarding_findings(project, id).await
+            }
+            Command::GetProjectSettings { project, section } => {
+                self.get_project_settings(project, section).await
+            }
         }
     }
 }

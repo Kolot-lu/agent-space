@@ -67,6 +67,18 @@ export {
   cancelQuestion,
 } from "./questions";
 export {
+  listChangesets,
+  getChangeset,
+  proposeChanges,
+  approveChange,
+  rejectChange,
+  retryChange,
+  undoChange,
+  onboardProject,
+  getOnboardingFindings,
+  getProjectSettings,
+} from "./changesets";
+export {
   listProviders,
   listModels,
   getModelSettings,

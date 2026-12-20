@@ -5,6 +5,7 @@ mod agents;
 mod attachments;
 mod autonomy;
 mod backup;
+mod changesets;
 mod checkpoint;
 mod commands;
 mod context;
@@ -35,11 +36,12 @@ use crate::UiHost;
 use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
-    AgentService, AppError, AppResult, AttachmentService, AutonomyService, CheckpointService,
-    CommandService, ContextService, CoordinatorService, DataService, Deps, LimitService,
-    MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
-    ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
-    RulesService, SecretsService, SettingsService, StorageService, TaskService, TimelineService,
+    AgentService, AppError, AppResult, AttachmentService, AutonomyService, ChangesetService,
+    CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
+    LimitService, MailboxService, ModelCatalogService, OnboardingService, OverlapService,
+    PanicService, PlanService, ProjectService, ProviderSetupService, QuestionService,
+    ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
+    StorageService, TaskService, TimelineService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -79,6 +81,8 @@ pub(crate) struct Handler {
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
     questions: Arc<QuestionService>,
+    changesets: Arc<ChangesetService>,
+    onboarding: Arc<OnboardingService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -125,6 +129,8 @@ impl Handler {
             autonomy: host.autonomy,
             secrets: host.secrets,
             questions: host.questions,
+            changesets: host.changesets,
+            onboarding: host.onboarding,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

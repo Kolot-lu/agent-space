@@ -423,4 +423,29 @@ pub enum CommandOutput {
         /// Question payload.
         question: dto::QuestionDto,
     },
+    /// Changesets of a project, newest first.
+    Changesets {
+        /// Changesets in list order.
+        changesets: Vec<dto::ChangesetDto>,
+    },
+    /// One changeset after get, propose, approve, reject, retry or undo.
+    Changeset {
+        /// Changeset payload.
+        changeset: dto::ChangesetDto,
+    },
+    /// Onboarding result: the changeset id and stored findings.
+    Onboarding {
+        /// Findings stored for the onboarding changeset.
+        findings: dto::OnboardingFindingsDto,
+    },
+    /// Stored onboarding findings for one changeset.
+    OnboardingFindings {
+        /// Findings payload.
+        findings: dto::OnboardingFindingsDto,
+    },
+    /// Project settings snapshot. Secret values are never included.
+    ProjectSettings {
+        /// Settings read model.
+        settings: dto::ProjectSettingsDto,
+    },
 }

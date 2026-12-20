@@ -23,11 +23,11 @@ pub use shutdown::ShutdownHandle;
 
 pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
-    AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
-    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
-    ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
-    StorageService, TimelineService,
+    AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
+    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
+    ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
+    ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
+    RulesService, SecretsService, SettingsService, StorageService, TimelineService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -94,6 +94,10 @@ pub struct UiHost {
     pub secrets: Arc<SecretsService>,
     /// Coordinator questions, shared with `/mcp`.
     pub questions: Arc<QuestionService>,
+    /// Settings changesets, shared with `/mcp`. Approve, reject and retry are UI-only.
+    pub changesets: Arc<ChangesetService>,
+    /// Project onboarding, shared with `/mcp`.
+    pub onboarding: Arc<OnboardingService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -133,6 +137,8 @@ pub struct UiServer {
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
     questions: Arc<QuestionService>,
+    changesets: Arc<ChangesetService>,
+    onboarding: Arc<OnboardingService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -185,6 +191,8 @@ impl UiServer {
             autonomy: host.autonomy,
             secrets: host.secrets,
             questions: host.questions,
+            changesets: host.changesets,
+            onboarding: host.onboarding,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -222,6 +230,8 @@ impl UiServer {
             autonomy: self.autonomy,
             secrets: self.secrets,
             questions: self.questions,
+            changesets: self.changesets,
+            onboarding: self.onboarding,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

@@ -13,6 +13,7 @@ pub(crate) fn classify(command: &Command) -> Parity {
     classify_tool(command).unwrap_or_else(|| classify_ui_only(command))
 }
 
+#[allow(clippy::too_many_lines)]
 fn classify_tool(command: &Command) -> Option<Parity> {
     Some(match command {
         // storage_path on UpdateProject is UI-only: a user setting, not an identity edit.
@@ -85,6 +86,14 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::ListQuestions { .. } => Parity::Tool("list_questions"),
         Command::AnswerQuestion { .. } => Parity::Tool("answer_question"),
         Command::EscalateQuestion { .. } => Parity::Tool("escalate_question"),
+        Command::ListChangesets { .. } | Command::GetProjectSettings { .. } => {
+            Parity::Tool("get_project_settings")
+        }
+        Command::GetChangeset { .. } => Parity::Tool("changeset_status"),
+        Command::ProposeChanges { .. } => Parity::Tool("propose_settings_change"),
+        Command::UndoChange { .. } => Parity::Tool("undo_change"),
+        Command::OnboardProject { .. } => Parity::Tool("onboard_project"),
+        Command::GetOnboardingFindings { .. } => Parity::Tool("get_onboarding_findings"),
         Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
             "project feed and reports for the app; post_status is the MCP write side",
         ),
@@ -102,6 +111,11 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         }
         Command::GetQuestion { .. } | Command::CancelQuestion { .. } => {
             Parity::UiOnly("question detail and cancel are user flows")
+        }
+        Command::ApproveChange { .. }
+        | Command::RejectChange { .. }
+        | Command::RetryChange { .. } => {
+            Parity::UiOnly("the user approves, rejects and retries settings changes")
         }
         _ => return None,
     })
@@ -346,5 +360,15 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::AnswerQuestion { .. } => "AnswerQuestion",
         Command::EscalateQuestion { .. } => "EscalateQuestion",
         Command::CancelQuestion { .. } => "CancelQuestion",
+        Command::ListChangesets { .. } => "ListChangesets",
+        Command::GetChangeset { .. } => "GetChangeset",
+        Command::ProposeChanges { .. } => "ProposeChanges",
+        Command::ApproveChange { .. } => "ApproveChange",
+        Command::RejectChange { .. } => "RejectChange",
+        Command::RetryChange { .. } => "RetryChange",
+        Command::UndoChange { .. } => "UndoChange",
+        Command::OnboardProject { .. } => "OnboardProject",
+        Command::GetOnboardingFindings { .. } => "GetOnboardingFindings",
+        Command::GetProjectSettings { .. } => "GetProjectSettings",
     }
 }

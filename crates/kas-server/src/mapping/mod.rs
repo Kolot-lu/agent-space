@@ -6,6 +6,7 @@ mod attachment;
 mod autonomy;
 mod backup;
 mod base64;
+mod changesets;
 mod checkpoint;
 mod command;
 mod context;
@@ -42,6 +43,9 @@ pub(crate) use attachment::attachment;
 pub(crate) use autonomy::{autonomy, policy_in};
 pub(crate) use backup::{backup_info, backup_list, restore_outcome};
 pub(crate) use base64::{decode as decode_base64, encode as encode_base64};
+pub(crate) use changesets::{
+    changeset, findings, kinds_in, parse_changeset_id, section_in, settings_view,
+};
 pub(crate) use checkpoint::{checkpoint, rollback_outcome, task_checkpoints};
 pub(crate) use command::{command_limits_in, command_run, system_load_snapshot};
 pub(crate) use context::{live_view, snapshot_view};

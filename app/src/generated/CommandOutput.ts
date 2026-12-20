@@ -9,6 +9,7 @@ import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { AutonomyState } from "./AutonomyState";
 import type { BackupInfo } from "./BackupInfo";
 import type { BackupList } from "./BackupList";
+import type { ChangesetDto } from "./ChangesetDto";
 import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
 import type { CommandRun } from "./CommandRun";
@@ -26,6 +27,7 @@ import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
 import type { NodeDetail } from "./NodeDetail";
+import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
 import type { Overlap } from "./Overlap";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PhaseDetail } from "./PhaseDetail";
@@ -37,6 +39,7 @@ import type { PlanPhase } from "./PlanPhase";
 import type { ProgressReport } from "./ProgressReport";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
+import type { ProjectSettingsDto } from "./ProjectSettingsDto";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionDto } from "./QuestionDto";
@@ -434,4 +437,24 @@ questions: Array<QuestionDto>, } | { "type": "question",
 /**
  * Question payload.
  */
-question: QuestionDto, };
+question: QuestionDto, } | { "type": "changesets", 
+/**
+ * Changesets in list order.
+ */
+changesets: Array<ChangesetDto>, } | { "type": "changeset", 
+/**
+ * Changeset payload.
+ */
+changeset: ChangesetDto, } | { "type": "onboarding", 
+/**
+ * Findings stored for the onboarding changeset.
+ */
+findings: OnboardingFindingsDto, } | { "type": "onboarding_findings", 
+/**
+ * Findings payload.
+ */
+findings: OnboardingFindingsDto, } | { "type": "project_settings", 
+/**
+ * Settings read model.
+ */
+settings: ProjectSettingsDto, };

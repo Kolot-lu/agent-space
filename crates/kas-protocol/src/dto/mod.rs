@@ -5,6 +5,7 @@ mod agent;
 mod attachment;
 mod autonomy;
 mod backup;
+mod changesets;
 mod command;
 mod context;
 mod doctor;
@@ -38,6 +39,13 @@ pub use agent::{
 pub use attachment::{AttachmentDto, AttachmentKind};
 pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReason, Budget};
 pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
+pub use changesets::{
+    ChangeAuthorDto, ChangeItemDto, ChangeKindDto, ChangesetBriefDto, ChangesetDto, ItemStatusDto,
+    OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto, OnboardingRuleFileDto,
+    OnboardingStackItemDto, OnboardingStackKindDto, ProjectSettingsDto, RepoOnboardingFindingsDto,
+    RepoSettingsViewDto, RoleModelSourceDto, RoleModelViewDto, RuleCountsDto, SecretNameViewDto,
+    SettingsAutonomyDto, SettingsSectionDto,
+};
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,
     MemoryPolicy, QueueReason, SystemLoad, SystemLoadSnapshot, WaitMode,

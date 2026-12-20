@@ -154,6 +154,27 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         Arc::clone(&agents),
         Arc::clone(&mailbox),
     );
+    let bind_secrets = kas_server::testing::test_secrets_service(
+        &deps,
+        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+    )
+    .0;
+    let bind_autonomy = kas_server::testing::test_autonomy_service(
+        &deps,
+        Arc::new(kas_app::testing::InMemoryFeedRepo::new()),
+    );
+    let bind_changesets =
+        kas_server::testing::test_changeset_services(kas_server::testing::TestChangesetDeps {
+            deps: deps.clone(),
+            agents: Arc::clone(&agents),
+            mailbox: Arc::clone(&mailbox),
+            settings: Arc::clone(&settings_service),
+            memory: test_memory(&deps),
+            rules: test_rules(&deps),
+            secrets: Arc::clone(&bind_secrets),
+            autonomy: Arc::clone(&bind_autonomy),
+            files: Arc::new(kas_app::testing::FakeRepoFiles::new()),
+        });
     let host = UiHost {
         commands,
         panic,
@@ -172,15 +193,8 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),
-        autonomy: kas_server::testing::test_autonomy_service(
-            &deps,
-            Arc::new(kas_app::testing::InMemoryFeedRepo::new()),
-        ),
-        secrets: kas_server::testing::test_secrets_service(
-            &deps,
-            Arc::clone(&secrets) as Arc<dyn SecretStore>,
-        )
-        .0,
+        autonomy: bind_autonomy,
+        secrets: bind_secrets,
         questions: kas_server::testing::test_question_service(
             &deps,
             Arc::clone(&mailbox),
@@ -189,6 +203,8 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             Arc::new(kas_app::testing::InMemoryFeedRepo::new())
                 as Arc<dyn kas_app::ports::FeedRepo>,
         ),
+        changesets: bind_changesets.changesets,
+        onboarding: bind_changesets.onboarding,
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

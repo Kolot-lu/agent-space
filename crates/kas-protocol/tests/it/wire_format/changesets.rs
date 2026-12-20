@@ -1,0 +1,147 @@
+//! Wire-format tests: one changeset DTO and one findings DTO.
+
+use super::helpers::*;
+use kas_protocol::*;
+use serde_json::json;
+
+#[test]
+fn changeset_and_findings_wire_shapes() {
+    let sheet = ChangesetDto {
+        id: ChangesetId::new("c1"),
+        project: ProjectId::new("p1"),
+        author: ChangeAuthorDto::User,
+        reason: "import keys".into(),
+        created_at: UnixMillis(1),
+        items: vec![ChangeItemDto {
+            index: 0,
+            kind: serde_json::from_value(json!({
+                "type": "import_secrets",
+                "repo": "r1",
+                "relative": ".env",
+                "env": "default",
+                "items": [{ "name": "API_KEY", "description": "vault token" }],
+                "delete_source": false
+            }))
+            .unwrap(),
+            status: ItemStatusDto::Applied,
+            error: None,
+            has_undo: true,
+        }],
+    };
+    assert_wire(
+        &CommandOutput::Changeset {
+            changeset: sheet.clone(),
+        },
+        json!({
+            "type": "changeset",
+            "changeset": sample_changeset_json()
+        }),
+    );
+    assert_no_value_key(&serde_json::to_value(&sheet).expect("json"));
+
+    let findings = OnboardingFindingsDto {
+        id: ChangesetId::new("c1"),
+        repos: vec![RepoOnboardingFindingsDto {
+            repo: RepoId::new("r1"),
+            stack: vec![OnboardingStackItemDto {
+                kind: OnboardingStackKindDto::Rust,
+                manifest: "Cargo.toml".into(),
+                name: Some("app".into()),
+            }],
+            rule_files: vec![OnboardingRuleFileDto {
+                path: "AGENTS.md".into(),
+                format: Some(RuleFileFormat::AgentsMd),
+            }],
+            env_files: vec![OnboardingEnvFileDto {
+                path: ".env".into(),
+                env: "default".into(),
+                example: false,
+                keys: vec!["API_KEY".into()],
+                skipped_lines: 0,
+            }],
+            plan_files: vec![OnboardingPlanFileDto {
+                path: "ROADMAP.md".into(),
+                score: 80,
+                headings: 3,
+                checkboxes: 2,
+            }],
+            truncated: false,
+        }],
+    };
+    assert_wire(
+        &CommandOutput::OnboardingFindings {
+            findings: findings.clone(),
+        },
+        json!({
+            "type": "onboarding_findings",
+            "findings": sample_findings_json()
+        }),
+    );
+    assert_no_value_key(&serde_json::to_value(&findings).expect("json"));
+}
+
+fn sample_changeset_json() -> serde_json::Value {
+    json!({
+        "id": "c1",
+        "project": "p1",
+        "author": { "type": "user" },
+        "reason": "import keys",
+        "created_at": 1,
+        "items": [{
+            "index": 0,
+            "kind": {
+                "type": "import_secrets",
+                "repo": "r1",
+                "relative": ".env",
+                "env": "default",
+                "items": [{ "name": "API_KEY", "description": "vault token" }],
+                "delete_source": false
+            },
+            "status": "applied",
+            "error": null,
+            "has_undo": true
+        }]
+    })
+}
+
+fn sample_findings_json() -> serde_json::Value {
+    json!({
+        "id": "c1",
+        "repos": [{
+            "repo": "r1",
+            "stack": [{ "kind": "rust", "manifest": "Cargo.toml", "name": "app" }],
+            "rule_files": [{ "path": "AGENTS.md", "format": "agents_md" }],
+            "env_files": [{
+                "path": ".env",
+                "env": "default",
+                "example": false,
+                "keys": ["API_KEY"],
+                "skipped_lines": 0
+            }],
+            "plan_files": [{
+                "path": "ROADMAP.md",
+                "score": 80,
+                "headings": 3,
+                "checkboxes": 2
+            }],
+            "truncated": false
+        }]
+    })
+}
+
+fn assert_no_value_key(root: &serde_json::Value) {
+    let mut stack = vec![root];
+    while let Some(value) = stack.pop() {
+        match value {
+            serde_json::Value::Object(map) => {
+                assert!(
+                    !map.contains_key("value"),
+                    "DTO must not serialize a value field"
+                );
+                stack.extend(map.values());
+            }
+            serde_json::Value::Array(items) => stack.extend(items),
+            _ => {}
+        }
+    }
+}

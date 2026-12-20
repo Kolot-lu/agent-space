@@ -3,6 +3,8 @@ import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AttachmentId } from "./AttachmentId";
 import type { AutonomyPolicy } from "./AutonomyPolicy";
+import type { ChangeKindDto } from "./ChangeKindDto";
+import type { ChangesetId } from "./ChangesetId";
 import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
@@ -37,6 +39,7 @@ import type { SearchKind } from "./SearchKind";
 import type { SecretId } from "./SecretId";
 import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SensitiveString } from "./SensitiveString";
+import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { TaskId } from "./TaskId";
 
 /**
@@ -1021,4 +1024,104 @@ note?: string, } | { "type": "cancel_question",
 /**
  * Question to cancel.
  */
-id: QuestionId, };
+id: QuestionId, } | { "type": "list_changesets", 
+/**
+ * Project whose changesets to list.
+ */
+project: ProjectId, 
+/**
+ * When true, only changesets that still have a Pending item.
+ */
+open_only: boolean, 
+/**
+ * Maximum number of changesets to return.
+ */
+limit: number, } | { "type": "get_changeset", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Changeset to load.
+ */
+id: ChangesetId, } | { "type": "propose_changes", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Why the changes are proposed.
+ */
+reason: string, 
+/**
+ * Items in the tagged `ChangeKind` shape.
+ */
+items: Array<ChangeKindDto>, } | { "type": "approve_change", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Changeset to approve.
+ */
+id: ChangesetId, 
+/**
+ * Item index, or omitted for every Pending item.
+ */
+index?: number, } | { "type": "reject_change", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Changeset to reject.
+ */
+id: ChangesetId, 
+/**
+ * Item index, or omitted for every Pending item.
+ */
+index?: number, } | { "type": "retry_change", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Changeset that holds the item.
+ */
+id: ChangesetId, 
+/**
+ * Failed item index.
+ */
+index: number, } | { "type": "undo_change", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Changeset to undo.
+ */
+id: ChangesetId, 
+/**
+ * Item index, or omitted for every undoable Applied item.
+ */
+index?: number, } | { "type": "onboard_project", 
+/**
+ * Project to onboard.
+ */
+project: ProjectId, } | { "type": "get_onboarding_findings", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Onboarding changeset id.
+ */
+id: ChangesetId, } | { "type": "get_project_settings", 
+/**
+ * Project whose settings to read.
+ */
+project: ProjectId, 
+/**
+ * Section to fill; omitted means every section.
+ */
+section?: SettingsSectionDto, };

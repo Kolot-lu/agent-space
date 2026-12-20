@@ -104,6 +104,8 @@ impl AppServices {
                 autonomy: Arc::clone(&self.autonomy),
                 secrets: Arc::clone(&self.secrets),
                 questions: Arc::clone(&self.questions),
+                changesets: Arc::clone(&self.changesets),
+                onboarding: Arc::clone(&self.onboarding),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

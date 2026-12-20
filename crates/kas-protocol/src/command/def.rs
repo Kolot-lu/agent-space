@@ -2,14 +2,14 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, AutonomyPolicy, CommandLimits, EnvImportItemDto, Estimate, IsolationMode,
-    MemoryKind, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
+    AgentKind, AutonomyPolicy, ChangeKindDto, CommandLimits, EnvImportItemDto, Estimate,
+    IsolationMode, MemoryKind, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
     PlanPhaseInput, ProjectIconInput, RecordStatus, RuleCheck, RuleFileFormat, RuleInput,
-    RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
+    RuleScope, SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto,
 };
 use crate::ids::{
-    AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, PermissionRequestId, PhaseId,
-    PlanNodeId, ProjectId, QuestionId, RepoId, SecretId, TaskId,
+    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
+    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, SecretId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -1109,5 +1109,103 @@ pub enum Command {
     CancelQuestion {
         /// Question to cancel.
         id: QuestionId,
+    },
+    /// Newest changesets of a project.
+    /// Returns [`CommandOutput::Changesets`](crate::CommandOutput::Changesets).
+    ListChangesets {
+        /// Project whose changesets to list.
+        project: ProjectId,
+        /// When true, only changesets that still have a Pending item.
+        open_only: bool,
+        /// Maximum number of changesets to return.
+        limit: u32,
+    },
+    /// Loads one changeset of `project`.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    GetChangeset {
+        /// Owning project.
+        project: ProjectId,
+        /// Changeset to load.
+        id: ChangesetId,
+    },
+    /// Proposes settings changes as the user; every item applies.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    ProposeChanges {
+        /// Owning project.
+        project: ProjectId,
+        /// Why the changes are proposed.
+        reason: String,
+        /// Items in the tagged `ChangeKind` shape.
+        items: Vec<ChangeKindDto>,
+    },
+    /// Approves one Pending item, or every Pending item when `index` is omitted.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    ApproveChange {
+        /// Owning project.
+        project: ProjectId,
+        /// Changeset to approve.
+        id: ChangesetId,
+        /// Item index, or omitted for every Pending item.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        index: Option<u16>,
+    },
+    /// Rejects one Pending item, or every Pending item when `index` is omitted.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    RejectChange {
+        /// Owning project.
+        project: ProjectId,
+        /// Changeset to reject.
+        id: ChangesetId,
+        /// Item index, or omitted for every Pending item.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        index: Option<u16>,
+    },
+    /// Retries a Failed item.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    RetryChange {
+        /// Owning project.
+        project: ProjectId,
+        /// Changeset that holds the item.
+        id: ChangesetId,
+        /// Failed item index.
+        index: u16,
+    },
+    /// Undoes one Applied item, or every undoable Applied item when `index` is omitted.
+    /// Returns [`CommandOutput::Changeset`](crate::CommandOutput::Changeset).
+    UndoChange {
+        /// Owning project.
+        project: ProjectId,
+        /// Changeset to undo.
+        id: ChangesetId,
+        /// Item index, or omitted for every undoable Applied item.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        index: Option<u16>,
+    },
+    /// Scans the project's repos and builds the onboarding changeset.
+    /// Returns [`CommandOutput::Onboarding`](crate::CommandOutput::Onboarding).
+    OnboardProject {
+        /// Project to onboard.
+        project: ProjectId,
+    },
+    /// Loads stored onboarding findings for a changeset of `project`.
+    /// Returns [`CommandOutput::OnboardingFindings`](crate::CommandOutput::OnboardingFindings).
+    GetOnboardingFindings {
+        /// Owning project.
+        project: ProjectId,
+        /// Onboarding changeset id.
+        id: ChangesetId,
+    },
+    /// Reads the project settings snapshot for the settings screens.
+    /// Returns [`CommandOutput::ProjectSettings`](crate::CommandOutput::ProjectSettings).
+    GetProjectSettings {
+        /// Project whose settings to read.
+        project: ProjectId,
+        /// Section to fill; omitted means every section.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        section: Option<SettingsSectionDto>,
     },
 }
