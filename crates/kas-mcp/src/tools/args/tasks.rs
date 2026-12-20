@@ -13,6 +13,15 @@ pub(crate) struct CreateTaskArgs {
     /// Optional free-form description.
     #[serde(default)]
     pub description: Option<String>,
+    /// Optional phase id (full uuid or unique short prefix).
+    #[serde(default)]
+    pub phase: Option<String>,
+    /// Optional plan node ids.
+    #[serde(default)]
+    pub nodes: Option<Vec<String>>,
+    /// Optional size (`s`/`m`/`l`) or hours.
+    #[serde(default)]
+    pub estimate: Option<serde_json::Value>,
 }
 
 /// `update_task` arguments.

@@ -10,6 +10,7 @@ mod auth;
 mod format;
 mod handler;
 mod resolve;
+mod resolve_ids;
 mod surface;
 mod tools;
 

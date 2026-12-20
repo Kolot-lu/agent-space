@@ -56,6 +56,16 @@ pub(super) fn phase_forecast(
     )
 }
 
+/// Forecast for every not-done task of the project, phase or not.
+#[must_use]
+pub(super) fn product_forecast(snap: &PlanSnapshot, inputs: &ForecastInputs) -> Forecast {
+    run_forecast(
+        &remaining_tasks(snap, inputs, None),
+        &inputs.history,
+        inputs.seed,
+    )
+}
+
 pub(super) async fn load_inputs(
     service: &PlanService,
     project: ProjectId,

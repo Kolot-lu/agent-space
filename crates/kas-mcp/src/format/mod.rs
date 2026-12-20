@@ -6,6 +6,8 @@ mod commands;
 mod events;
 mod memory;
 mod models;
+mod plan;
+mod plan_labels;
 mod result;
 mod storage;
 mod summary;
@@ -24,6 +26,9 @@ pub(crate) use memory::{
     format_project_memory_overview, format_search_results, format_summary_pending,
 };
 pub(crate) use models::{format_model_catalog, format_model_settings, format_provider};
+pub(crate) use plan::{
+    format_phase, format_plan_node, format_plan_overview, format_progress, format_task_plan,
+};
 
 pub(crate) use result::{
     app_err, bad_args, map_app_list, map_app_result, text_err, text_lines_or_empty, text_ok,

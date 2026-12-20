@@ -5,6 +5,7 @@ mod commands;
 mod mailbox;
 mod memory;
 mod models;
+mod plan;
 mod project;
 mod storage;
 mod tasks;
@@ -40,4 +41,9 @@ pub(crate) use storage::{CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceAr
 pub(crate) use memory::{
     GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,
     RememberLinkArgs, RetireMemoryArgs, SearchMemoryArgs, SupersedeArgs,
+};
+
+pub(crate) use plan::{
+    DeletePhaseArgs, DeletePlanNodeArgs, GetPhaseArgs, GetPlanNodeArgs, GetPlanOverviewArgs,
+    LinkNodesArgs, SetTaskPlanArgs, UpsertPhaseArgs, UpsertPlanNodeArgs,
 };

@@ -10,6 +10,8 @@ mod auth;
 mod memory;
 #[path = "mcp_http/memory_support.rs"]
 mod memory_support;
+#[path = "mcp_http/plan.rs"]
+mod plan;
 #[path = "mcp_http/project.rs"]
 mod project;
 #[path = "mcp_http/schemas.rs"]

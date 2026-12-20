@@ -53,7 +53,7 @@ pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use plan::{
     NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, PlanService, ProgressReport,
-    TaskBrief,
+    TaskBrief, TaskPlanInput,
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};

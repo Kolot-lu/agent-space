@@ -3,8 +3,8 @@
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
-    MailboxService, ModelCatalogService, OverlapService, ProjectService, ResourceGovernor,
-    ReviewService, SettingsService, StorageService, TaskService,
+    MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
+    ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -29,6 +29,7 @@ pub struct McpApp {
     projects: ProjectService,
     tasks: TaskService,
     attachments: AttachmentService,
+    plan: Option<Arc<PlanService>>,
 }
 
 impl Clone for McpApp {
@@ -52,6 +53,7 @@ impl Clone for McpApp {
             projects: ProjectService::new(self.deps.clone()),
             tasks: TaskService::new(self.deps.clone()),
             attachments: AttachmentService::new(self.deps.clone()),
+            plan: self.plan.clone(),
         }
     }
 }
@@ -102,7 +104,15 @@ impl McpApp {
             memory,
             context,
             deps,
+            plan: None,
         }
+    }
+
+    /// Attaches the process-wide plan service used by plan MCP tools.
+    #[must_use]
+    pub fn with_plan(mut self, plan: Arc<PlanService>) -> Self {
+        self.plan = Some(plan);
+        self
     }
 
     /// Agent lifecycle service.
@@ -205,6 +215,12 @@ impl McpApp {
     #[must_use]
     pub fn context(&self) -> &ContextService {
         &self.context
+    }
+
+    /// Built-in plan service, when the daemon wired it.
+    #[must_use]
+    pub fn plan(&self) -> Option<&PlanService> {
+        self.plan.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

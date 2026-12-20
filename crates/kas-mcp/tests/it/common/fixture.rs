@@ -2,9 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
-use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::ports::{CommandRunner, PlanRepo, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::services::{ContextService, MemoryService};
-use kas_app::testing::MemoryFakes;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
@@ -13,11 +12,12 @@ use kas_app::testing::{
     InMemoryStorageMarks, RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup,
     manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
+use kas_app::testing::{FakePlanRepo, MemoryFakes};
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
     MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
-    ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore,
+    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -222,6 +222,10 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let memory_fakes = MemoryFakes::new();
     let memory = Arc::new(MemoryService::new(deps.clone(), memory_fakes.deps()));
     let context = Arc::new(ContextService::new(deps.clone(), Arc::clone(&memory)));
+    let plan = Arc::new(PlanService::new(
+        deps.clone(),
+        Arc::new(FakePlanRepo::new()) as Arc<dyn PlanRepo>,
+    ));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -238,7 +242,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         memory,
         context,
         UtcOffset::UTC,
-    );
+    )
+    .with_plan(plan);
     Fixture {
         tokens,
         app,

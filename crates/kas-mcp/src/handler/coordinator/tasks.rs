@@ -17,7 +17,7 @@ use kas_domain::{TaskCommand, TaskSpec};
 #[tool_router(router = coord_tasks_router, vis = "pub(crate)")]
 impl McpHandler {
     /// Creates a task in the project.
-    #[tool(description = "Create a task (title, role, description?)")]
+    #[tool(description = "Create a task (title, role, description?, phase?, nodes?, estimate?)")]
     async fn create_task(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -30,13 +30,30 @@ impl McpHandler {
             description: args.description.unwrap_or_default(),
             ..TaskSpec::default()
         };
-        Ok(map_formatted_task(
-            "created",
-            self.app
-                .tasks()
-                .create(caller.project_id, title, spec, role)
-                .await,
-        ))
+        let created = self
+            .app
+            .tasks()
+            .create(caller.project_id, title, spec, role)
+            .await;
+        let task = match created {
+            Ok(task) => task,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        if args.phase.is_some() || args.nodes.is_some() || args.estimate.is_some() {
+            let planned = crate::handler::plan_task::apply_task_plan(
+                self,
+                caller.project_id,
+                &task.id().to_string(),
+                args.phase.as_deref(),
+                args.nodes.as_deref(),
+                args.estimate.as_ref(),
+            )
+            .await?;
+            if planned.is_error.unwrap_or(false) {
+                return Ok(planned);
+            }
+        }
+        Ok(map_formatted_task("created", Ok(task)))
     }
 
     /// Applies a workflow command to a task.

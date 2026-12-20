@@ -132,6 +132,10 @@ pub(crate) fn parse_task_id(raw: &str) -> Result<TaskId, McpError> {
     TaskId::from_str(raw.trim()).map_err(|_| bad_args(format!("invalid task id: {raw}")))
 }
 
+pub(crate) use crate::resolve_ids::{
+    parse_phase_id, parse_plan_node_id, resolve_prefixed_id, short_id,
+};
+
 /// Parse project id (usually taken from caller; kept for completeness).
 #[allow(dead_code)]
 pub(crate) fn parse_project_id(raw: &str) -> Result<ProjectId, McpError> {

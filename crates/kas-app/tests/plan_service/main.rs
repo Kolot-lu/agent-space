@@ -5,6 +5,7 @@
 mod events;
 mod forecast;
 mod rules;
+mod task_plan;
 mod tracking;
 mod views;
 
@@ -181,6 +182,15 @@ pub(crate) async fn link_nodes(deps: &Deps, id: TaskId, nodes: Vec<PlanNodeId>) 
     let mut stored = deps.tasks.get(id).await.expect("get").expect("row");
     stored.set_nodes(nodes).expect("nodes");
     deps.tasks.save(&stored).await.expect("save");
+}
+
+pub(crate) fn plan_changed_count(bus: &RecordingEventBus, project: ProjectId) -> usize {
+    bus.published()
+        .into_iter()
+        .filter(
+            |event| matches!(event, kas_app::AppEvent::PlanChanged { project: seen } if *seen == project),
+        )
+        .count()
 }
 
 pub(crate) async fn wait_plan_changed(bus: &Arc<dyn EventBus>, project: ProjectId) {

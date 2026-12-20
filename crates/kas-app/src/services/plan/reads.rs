@@ -1,14 +1,14 @@
 //! Derived plan reads: overview, node/phase detail, progress and layout.
 
-use super::forecast::{load_inputs, phase_forecast};
+use super::forecast::{load_inputs, phase_forecast, product_forecast};
 use super::service::{PlanService, PlanSnapshot, missing_node, missing_phase};
 use super::views::{
     NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, ProgressReport, TaskBrief,
 };
 use crate::AppResult;
 use kas_domain::{
-    LayoutOptions, NodeBox, PhaseId, PlanNode, PlanNodeId, PlanNodeKind, Progress, ProjectId,
-    RoleName, Task, TaskStatus, layout_tree, rollup_all, rollup_nodes, rollup_phase,
+    Forecast, LayoutOptions, NodeBox, PhaseId, PlanNode, PlanNodeId, PlanNodeKind, Progress,
+    ProjectId, RoleName, Task, TaskStatus, layout_tree, rollup_all, rollup_nodes, rollup_phase,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -39,11 +39,13 @@ impl PlanService {
             .filter(|edge| visible.contains(&edge.from) && visible.contains(&edge.to))
             .cloned()
             .collect();
+        let (phases, product_forecast) = self.views_with_forecast(project, &snap).await?;
         Ok(PlanOverview {
             nodes,
             edges,
-            phases: self.phase_views(project, &snap).await?,
+            phases,
             product: product_progress(&snap),
+            product_forecast,
         })
     }
 
@@ -132,9 +134,11 @@ impl PlanService {
     /// [`crate::AppError::NotFound`] when the project is missing.
     pub async fn progress(&self, project: ProjectId) -> AppResult<ProgressReport> {
         let snap = self.snapshot(project).await?;
+        let (phases, product_forecast) = self.views_with_forecast(project, &snap).await?;
         Ok(ProgressReport {
             product: product_progress(&snap),
-            phases: self.phase_views(project, &snap).await?,
+            phases,
+            product_forecast,
         })
     }
 
@@ -152,13 +156,13 @@ impl PlanService {
         Ok(layout_tree(&nodes, collapsed, &LayoutOptions::default()))
     }
 
-    async fn phase_views(
+    async fn views_with_forecast(
         &self,
         project: ProjectId,
         snap: &PlanSnapshot,
-    ) -> AppResult<Vec<PhaseView>> {
+    ) -> AppResult<(Vec<PhaseView>, Option<Forecast>)> {
         let inputs = load_inputs(self, project, snap).await?;
-        Ok(snap
+        let phases = snap
             .phases
             .iter()
             .map(|phase| PhaseView {
@@ -166,7 +170,13 @@ impl PlanService {
                 forecast: Some(phase_forecast(snap, &inputs, phase.id())),
                 phase: phase.clone(),
             })
-            .collect())
+            .collect();
+        let forecast = if snap.tasks.is_empty() {
+            None
+        } else {
+            Some(product_forecast(snap, &inputs))
+        };
+        Ok((phases, forecast))
     }
 }
 

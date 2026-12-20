@@ -22,6 +22,11 @@ mod memory_context;
 mod memory_parse;
 mod memory_records;
 mod models;
+mod plan;
+mod plan_access;
+mod plan_parse;
+pub(crate) mod plan_task;
+pub(crate) mod plan_write;
 mod project_identity;
 mod project_ops;
 mod storage;
@@ -63,6 +68,7 @@ impl McpHandler {
             + Self::worker_router()
             + Self::commands_router()
             + Self::storage_router()
+            + Self::plan_read_router()
             + stubs::worker_stubs();
         Self::with_router(tokens, app, tools)
     }
@@ -102,6 +108,8 @@ impl McpHandler {
             + Self::commands_router()
             + Self::commands_coord_router()
             + Self::storage_router()
+            + Self::plan_read_router()
+            + Self::plan_write_router()
             + stubs::coordinator_stubs()
     }
 

@@ -8,13 +8,6 @@ use rmcp::{
 };
 
 const COORDINATOR_STUBS: &[&str] = &[
-    "get_plan_overview",
-    "get_plan_node",
-    "get_phase",
-    "get_progress",
-    "upsert_plan_node",
-    "link_nodes",
-    "upsert_phase",
     "list_secrets",
     "get_output",
     "list_questions",
@@ -36,15 +29,7 @@ const COORDINATOR_STUBS: &[&str] = &[
     "attach_skill",
 ];
 
-const WORKER_STUBS: &[&str] = &[
-    "get_plan_overview",
-    "get_plan_node",
-    "get_phase",
-    "get_progress",
-    "list_secrets",
-    "get_my_settings",
-    "get_skill",
-];
+const WORKER_STUBS: &[&str] = &["list_secrets", "get_my_settings", "get_skill"];
 
 /// Stub tool router for the coordinator toolset.
 #[must_use]

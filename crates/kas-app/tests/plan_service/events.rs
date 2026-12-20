@@ -1,16 +1,7 @@
 use super::*;
-use kas_app::{AppEvent, BroadcastEventBus};
+use kas_app::BroadcastEventBus;
 use kas_domain::TaskCommand;
 use std::time::Duration;
-
-fn plan_changed_count(bus: &RecordingEventBus, project: ProjectId) -> usize {
-    bus.published()
-        .into_iter()
-        .filter(
-            |event| matches!(event, AppEvent::PlanChanged { project: seen } if *seen == project),
-        )
-        .count()
-}
 
 async fn started_linked_task(
     name: &str,

@@ -8,7 +8,7 @@ use crate::services::{Delay, TokioDelay};
 use crate::{AppError, AppResult, Deps};
 use kas_domain::{
     Estimate, NodeInput, Phase, PhaseId, PhaseInput, PlanEdge, PlanNode, PlanNodeId, ProjectId,
-    Task, TaskFacts,
+    Task, TaskFacts, TaskId,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -119,6 +119,20 @@ impl PlanService {
         reassign_to: Option<PhaseId>,
     ) -> AppResult<()> {
         super::phases::delete_phase(self, project, id, reassign_to).await
+    }
+
+    /// Replaces a task's phase, linked nodes and estimate.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when the task, phase or a node is missing or belongs to another
+    /// project, [`AppError::Domain`] when the node list is too long.
+    pub async fn set_task_plan(
+        &self,
+        project: ProjectId,
+        task: TaskId,
+        input: super::TaskPlanInput,
+    ) -> AppResult<Task> {
+        super::task_plan::set_task_plan(self, project, task, input).await
     }
 
     pub(super) async fn require_project(&self, project: ProjectId) -> AppResult<()> {

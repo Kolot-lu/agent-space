@@ -1,8 +1,8 @@
 //! Read models returned by [`super::PlanService`]. Copied from the planning contract.
 
 use kas_domain::{
-    Forecast, MemoryRecordId, Phase, PlanEdge, PlanNode, PlanNodeId, Progress, RoleName, Task,
-    TaskId, TaskStatus, TaskTitle,
+    Estimate, Forecast, MemoryRecordId, Phase, PhaseId, PlanEdge, PlanNode, PlanNodeId, Progress,
+    RoleName, Task, TaskId, TaskStatus, TaskTitle,
 };
 
 /// Node plus derived progress and the roles of its open tasks.
@@ -27,6 +27,8 @@ pub struct PlanOverview {
     pub phases: Vec<PhaseView>,
     /// Product-level progress.
     pub product: Progress,
+    /// Forecast for every not-done task of the project. `None` only when the project has no tasks.
+    pub product_forecast: Option<Forecast>,
 }
 
 /// Phase plus derived progress and the duration forecast.
@@ -86,4 +88,17 @@ pub struct ProgressReport {
     pub product: Progress,
     /// Phases with derived progress.
     pub phases: Vec<PhaseView>,
+    /// Forecast for every not-done task of the project. `None` only when the project has no tasks.
+    pub product_forecast: Option<Forecast>,
+}
+
+/// Replaces a task's phase, linked nodes and estimate.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskPlanInput {
+    /// Phase to assign, or `None` to clear.
+    pub phase: Option<PhaseId>,
+    /// Plan nodes to link. Empty clears the links.
+    pub nodes: Vec<PlanNodeId>,
+    /// Estimate to store, or `None` to clear.
+    pub estimate: Option<Estimate>,
 }
