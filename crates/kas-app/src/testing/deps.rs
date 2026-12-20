@@ -11,7 +11,10 @@ use crate::testing::{
     InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
 use crate::{Deps, EventBus, NewProject};
-use kas_domain::{ModelChoice, ModelId, ProjectIcon, ProjectName, ProviderId};
+use kas_domain::{
+    Agent, AgentId, AgentKind, AgentName, ModelChoice, ModelId, PermissionMode, ProjectIcon,
+    ProjectId, ProjectName, ProviderId, RoleName,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -123,4 +126,20 @@ pub fn sample_model() -> ModelChoice {
         model: ModelId::new("opus").expect("model"),
         reasoning_effort: None,
     }
+}
+
+/// Worker used by context-delivery tests: `core` / Claude opus / manual permissions.
+#[must_use]
+pub fn sample_worker(id: AgentId, project: ProjectId, name: &str) -> Agent {
+    let agent_name = AgentName::new(name).expect("name");
+    let role = RoleName::new("core").expect("role");
+    Agent::new(
+        id,
+        project,
+        agent_name,
+        role,
+        AgentKind::Worker,
+        sample_model(),
+        PermissionMode::Manual,
+    )
 }

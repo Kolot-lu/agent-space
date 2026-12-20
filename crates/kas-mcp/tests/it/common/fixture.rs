@@ -5,16 +5,16 @@
 use kas_app::RulesService;
 use kas_app::ports::{CommandRunner, PlanRepo, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::ports::{MemoryRepo, RuleRepo};
-use kas_app::services::{ContextService, MemoryService};
+use kas_app::services::MemoryService;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
-    FakeModelCatalogRepo, FakeModelDiscovery, FakeProgressParsers, FakeSettingsRepo,
-    FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock, InMemorySecretStore,
-    InMemoryStorageMarks, RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup,
-    manual_governor, memory_deps, sample_model, write_bare_git_dir,
+    FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo, FakeProgressParsers, FakeRuleRepo,
+    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
+    InMemorySecretStore, InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
-use kas_app::testing::{FakePlanRepo, FakeRuleRepo, MemoryFakes};
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
     MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
@@ -235,10 +235,12 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         )
         .with_plans(Arc::clone(&plan_repo)),
     );
-    let context = Arc::new(
-        ContextService::new(deps.clone(), Arc::clone(&memory))
-            .with_plans(Arc::clone(&plan_repo))
-            .with_rules(Arc::clone(&rules)),
+    let context = fake_context_service(
+        deps.clone(),
+        Arc::clone(&memory),
+        Arc::clone(&plan_repo),
+        Arc::clone(&rules),
+        Arc::clone(&mailbox),
     );
     let plan = Arc::new(PlanService::new(deps.clone(), plan_repo));
     let app = McpApp::new(

@@ -2,8 +2,11 @@
 
 use crate::memory_settings::{load_semantic_search, local_embedder_config};
 use crate::plan_index_jobs::spawn_plan_index_jobs;
+use kas_app::ports::ContextSnapshotRepo;
 use kas_app::ports::RuleRepo;
-use kas_app::services::{AgentSummarizer, ContextService, MemoryDeps, MemoryService, RulesService};
+use kas_app::services::{
+    AgentSummarizer, ContextService, MailboxService, MemoryDeps, MemoryService, RulesService,
+};
 use kas_app::{Deps, SettingsService};
 use kas_embed::{LocalEmbedder, SwitchableEmbedder};
 use kas_index::TreeSitterIndexer;
@@ -36,6 +39,7 @@ pub(crate) fn build_memory(
     store: &Store,
     data_dir: &Path,
     settings: Arc<SettingsService>,
+    mailbox: Arc<MailboxService>,
 ) -> anyhow::Result<MemoryStack> {
     let enabled = load_semantic_search(data_dir);
     let local = Arc::new(LocalEmbedder::new(local_embedder_config(data_dir)));
@@ -66,7 +70,9 @@ pub(crate) fn build_memory(
     let context = Arc::new(
         ContextService::new(deps.clone(), Arc::clone(&memory))
             .with_plans(plan_repo)
-            .with_rules(Arc::clone(&rules)),
+            .with_rules(Arc::clone(&rules))
+            .with_snapshots(Arc::new(store.context_snapshots()) as Arc<dyn ContextSnapshotRepo>)
+            .with_mailbox(mailbox),
     );
     Ok(MemoryStack {
         memory,

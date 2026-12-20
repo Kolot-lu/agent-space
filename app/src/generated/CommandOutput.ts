@@ -51,6 +51,7 @@ import type { StorageReport } from "./StorageReport";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
 import type { TaskCheckpoints } from "./TaskCheckpoints";
+import type { TaskContextView } from "./TaskContextView";
 import type { TaskReview } from "./TaskReview";
 import type { UnixMillis } from "./UnixMillis";
 
@@ -361,4 +362,8 @@ preview: RuleImportPreview, } | { "type": "rule_export",
 /**
  * Files in group order.
  */
-files: Array<RuleExportFile>, };
+files: Array<RuleExportFile>, } | { "type": "task_context", 
+/**
+ * Snapshot or live pack. `None` when `live` is false and no snapshot exists.
+ */
+context: TaskContextView | null, };

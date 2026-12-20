@@ -287,8 +287,20 @@ CREATE TABLE rule_meta (
 );
 ";
 
+/// Schema V18: context packs delivered when a task is assigned.
+pub(crate) const V18: &str = r"
+CREATE TABLE context_snapshots (
+    id INTEGER PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL,
+    pack TEXT NOT NULL,
+    delivered_at INTEGER NOT NULL
+);
+CREATE INDEX context_snapshots_task_delivered ON context_snapshots (task_id, delivered_at);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 17;
+pub const LATEST: u32 = 18;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -314,6 +326,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V15", V15),
         ("V16", V16),
         ("V17", V17),
+        ("V18", V18),
     ]
 }
 
@@ -354,6 +367,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (15, V15),
         (16, V16),
         (17, V17),
+        (18, V18),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -911,4 +911,14 @@ pub enum Command {
         /// Target file format.
         format: RuleFileFormat,
     },
+    /// Loads the context pack for a task.
+    /// Returns [`CommandOutput::TaskContext`](crate::CommandOutput::TaskContext).
+    GetTaskContext {
+        /// Project that owns the task.
+        project_id: ProjectId,
+        /// Task whose context to load.
+        task_id: TaskId,
+        /// When `true`, rebuild the pack now; when `false`, return the latest snapshot.
+        live: bool,
+    },
 }

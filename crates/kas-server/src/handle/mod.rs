@@ -6,6 +6,7 @@ mod attachments;
 mod backup;
 mod checkpoint;
 mod commands;
+mod context;
 mod dispatch;
 mod limits;
 mod mailbox;
@@ -30,9 +31,10 @@ use crate::doctor::DoctorRunner;
 use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
-    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    OverlapService, PanicService, PlanService, ProjectService, ProviderSetupService,
-    ResourceGovernor, ReviewService, RulesService, SettingsService, StorageService, TaskService,
+    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
+    ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
+    ProviderSetupService, ResourceGovernor, ReviewService, RulesService, SettingsService,
+    StorageService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -63,6 +65,7 @@ pub(crate) struct Handler {
     memory: Arc<MemoryService>,
     plan: Arc<PlanService>,
     rules: Arc<RulesService>,
+    context: Arc<ContextService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
@@ -103,6 +106,7 @@ impl Handler {
             memory: host.memory,
             plan: host.plan,
             rules: host.rules,
+            context: host.context,
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,

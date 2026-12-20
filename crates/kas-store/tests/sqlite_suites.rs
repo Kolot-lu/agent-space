@@ -135,6 +135,17 @@ async fn rule_repo_suite() {
     suites::rule_repo::run(&store.projects(), &store.memory(), &store.rules()).await;
 }
 
+#[tokio::test]
+async fn context_snapshot_repo_suite() {
+    let store = memory_store();
+    suites::context_snapshot_repo::run(
+        &store.projects(),
+        &store.tasks(),
+        &store.context_snapshots(),
+    )
+    .await;
+}
+
 async fn seed_plan_projects(store: &Store) {
     for (n, name) in [(31, "Plan"), (32, "Other")] {
         let mut project = Project::new(

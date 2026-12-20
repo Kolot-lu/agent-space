@@ -358,4 +358,9 @@ pub enum CommandOutput {
         /// Files in group order.
         files: Vec<dto::RuleExportFile>,
     },
+    /// Context pack for a task: the assignment snapshot, a live rebuild, or none.
+    TaskContext {
+        /// Snapshot or live pack. `None` when `live` is false and no snapshot exists.
+        context: Option<dto::TaskContextView>,
+    },
 }

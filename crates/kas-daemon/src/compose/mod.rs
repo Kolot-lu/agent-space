@@ -253,8 +253,13 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
-    let memory_stack =
-        memory::build_memory(&deps, &store, &config.data_dir, Arc::clone(&settings))?;
+    let memory_stack = memory::build_memory(
+        &deps,
+        &store,
+        &config.data_dir,
+        Arc::clone(&settings),
+        Arc::clone(&mailbox),
+    )?;
     spawn_memory_jobs(
         Arc::clone(&memory_stack.memory),
         deps.clone(),

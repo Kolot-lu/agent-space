@@ -5,6 +5,7 @@
 mod account_usage;
 mod attachments;
 mod commands;
+mod context;
 mod envelope;
 mod events;
 mod helpers;

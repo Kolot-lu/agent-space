@@ -817,4 +817,16 @@ project_id: ProjectId,
 /**
  * Target file format.
  */
-format: RuleFileFormat, };
+format: RuleFileFormat, } | { "type": "get_task_context", 
+/**
+ * Project that owns the task.
+ */
+project_id: ProjectId, 
+/**
+ * Task whose context to load.
+ */
+task_id: TaskId, 
+/**
+ * When `true`, rebuild the pack now; when `false`, return the latest snapshot.
+ */
+live: boolean, };

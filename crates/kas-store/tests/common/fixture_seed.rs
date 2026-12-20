@@ -121,6 +121,22 @@ pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
     if version >= 13 {
         seed_memory(&conn, project);
     }
+    if version >= 18 {
+        seed_context_snapshot(&conn);
+    }
+}
+
+fn seed_context_snapshot(conn: &Connection) {
+    conn.execute(
+        "INSERT INTO context_snapshots (task_id, agent_id, pack, delivered_at)
+         VALUES (?1, ?2, ?3, 0)",
+        rusqlite::params![
+            "55555555-5555-4555-8555-555555555501",
+            "22222222-2222-4222-8222-222222222222",
+            r#"{"task":"55555555-5555-4555-8555-555555555501","budget":4000,"tokens":0,"sections":[],"notes":[],"built_at":[1970,1,0,0,0,0,0,0,0]}"#,
+        ],
+    )
+    .expect("context snapshot");
 }
 
 fn seed_tasks(conn: &Connection, project: ProjectId) {

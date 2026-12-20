@@ -86,6 +86,7 @@ impl AppServices {
                 memory: Arc::clone(&self.memory),
                 plan: Arc::clone(&self.plan),
                 rules: Arc::clone(&self.rules),
+                context: Arc::clone(&self.context),
                 governor: Arc::clone(&self.governor),
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),

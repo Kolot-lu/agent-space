@@ -26,7 +26,8 @@ pub use dto::{
     InstallProgress, InstallStep, IsolationMode, KeepReason, KeptItem, Killer, KindCount,
     LimitState, LimitsMode, MemoryHit, MemoryKind, MemoryPolicy, MemoryRecordView,
     MemorySearchView, MemoryStatus, Message, MessageKind, ModelChoice, ModelDefaults, ModelOption,
-    ModelSettings, NodeBox, NodeDetail, NodeStatus, NodeView, Overlap, PauseReason, PermissionMode,
+    ModelSettings, NodeBox, NodeDetail, NodeStatus, NodeView, Overlap, PackItemView,
+    PackSectionKind, PackSectionView, PackSourceView, PauseReason, PermissionMode,
     PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus, PhaseDetail,
     PhaseView, PlanCrumb, PlanDecision, PlanDeleted, PlanEdge, PlanEntry, PlanEntryStatus,
     PlanLayout, PlanNode, PlanNodeInput, PlanNodeKind, PlanOverview, PlanPath, PlanPhase,
@@ -39,9 +40,10 @@ pub use dto::{
     RulePairIssue, RuleScope, RuleSource, RuleView, SearchKind, SearchMode, SemanticModelInfo,
     SemanticSearchStatus, Sender, SetupProblem, SignInProgress, SourceRef, StaleReason, StaleRule,
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
-    SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskReview, TaskSize, TaskSpec,
-    TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind,
-    UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
+    SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
+    TaskReview, TaskSize, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
+    UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource,
+    WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

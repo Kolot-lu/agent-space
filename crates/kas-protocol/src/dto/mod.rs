@@ -5,6 +5,7 @@ mod agent;
 mod attachment;
 mod backup;
 mod command;
+mod context;
 mod doctor;
 mod limit;
 mod memory;
@@ -34,6 +35,10 @@ pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,
     MemoryPolicy, QueueReason, SystemLoad, SystemLoadSnapshot, WaitMode,
+};
+pub use context::{
+    PackItemView, PackSectionKind, PackSectionView, PackSourceView, TaskContextKind,
+    TaskContextView,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use limit::LimitState;

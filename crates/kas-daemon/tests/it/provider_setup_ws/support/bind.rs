@@ -165,6 +165,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         memory: test_memory(&deps),
         plan: test_plan(&deps),
         rules: test_rules(&deps),
+        context: test_context(&deps, Arc::clone(&mailbox)),
         governor: Arc::clone(&governor),
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
@@ -226,6 +227,18 @@ fn test_plan(deps: &kas_app::Deps) -> Arc<kas_app::PlanService> {
         deps.clone(),
         Arc::new(kas_app::testing::FakePlanRepo::new()) as Arc<dyn kas_app::ports::PlanRepo>,
     ))
+}
+
+fn test_context(
+    deps: &kas_app::Deps,
+    mailbox: Arc<kas_app::MailboxService>,
+) -> Arc<kas_app::services::ContextService> {
+    Arc::new(
+        kas_app::services::ContextService::new(deps.clone(), test_memory(deps))
+            .with_mailbox(mailbox)
+            .with_snapshots(Arc::new(kas_app::testing::FakeContextSnapshotRepo::new())
+                as Arc<dyn kas_app::ports::ContextSnapshotRepo>),
+    )
 }
 
 fn test_memory(deps: &kas_app::Deps) -> Arc<kas_app::services::MemoryService> {

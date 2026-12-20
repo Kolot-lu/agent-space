@@ -334,5 +334,10 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .into_iter()
     .chain(super::plan_samples::plan_commands(&project))
     .chain(super::rule_samples::rule_commands(&project))
+    .chain(std::iter::once(Command::GetTaskContext {
+        project_id: project,
+        task_id: TaskId::new("00000000-0000-0000-0000-000000000004"),
+        live: false,
+    }))
     .collect()
 }

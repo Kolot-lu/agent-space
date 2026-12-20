@@ -15,10 +15,10 @@ use axum::routing::get;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
-    ProviderSetupService, ResourceGovernor, ReviewService, RulesService, SettingsService,
-    StorageService,
+    AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
+    DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
+    PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
+    SettingsService, StorageService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -43,6 +43,7 @@ pub(crate) struct UiState {
     pub(crate) memory: Arc<MemoryService>,
     pub(crate) plan: Arc<PlanService>,
     pub(crate) rules: Arc<RulesService>,
+    pub(crate) context: Arc<ContextService>,
     pub(crate) governor: Arc<ResourceGovernor>,
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
@@ -95,6 +96,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             memory: Arc::clone(&state.memory),
             plan: Arc::clone(&state.plan),
             rules: Arc::clone(&state.rules),
+            context: Arc::clone(&state.context),
             governor: Arc::clone(&state.governor),
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),

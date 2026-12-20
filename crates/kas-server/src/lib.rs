@@ -23,10 +23,10 @@ pub use shutdown::ShutdownHandle;
 
 pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
-    AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
-    ProviderSetupService, ResourceGovernor, ReviewService, RulesService, SettingsService,
-    StorageService,
+    AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
+    DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
+    PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
+    SettingsService, StorageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -75,6 +75,8 @@ pub struct UiHost {
     pub plan: Arc<PlanService>,
     /// Project rules, shared with `/mcp`.
     pub rules: Arc<RulesService>,
+    /// Task context packs and assignment snapshots, shared with `/mcp`.
+    pub context: Arc<ContextService>,
     /// Device profile, budget and Auto/Manual limits.
     pub governor: Arc<ResourceGovernor>,
     /// Project storage zone, cached reports and cleanup.
@@ -111,6 +113,7 @@ pub struct UiServer {
     memory: Arc<MemoryService>,
     plan: Arc<PlanService>,
     rules: Arc<RulesService>,
+    context: Arc<ContextService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
@@ -157,6 +160,7 @@ impl UiServer {
             memory: host.memory,
             plan: host.plan,
             rules: host.rules,
+            context: host.context,
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
@@ -188,6 +192,7 @@ impl UiServer {
             memory: self.memory,
             plan: self.plan,
             rules: self.rules,
+            context: self.context,
             governor: self.governor,
             storage: self.storage,
             overlap: self.overlap,

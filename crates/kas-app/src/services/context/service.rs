@@ -1,9 +1,9 @@
 //! [`ContextService`]: loads a task and returns a budgeted [`ContextPack`].
 
 use super::sections::Candidates;
-use crate::ports::PlanRepo;
+use crate::ports::{ContextSnapshotRepo, PlanRepo};
 use crate::services::lookup::not_found;
-use crate::services::{MemoryService, RulesService};
+use crate::services::{MailboxService, MemoryService, RulesService};
 use crate::{AppResult, Deps};
 use kas_domain::{ContextPack, TaskId, fit_pack};
 use std::sync::Arc;
@@ -21,6 +21,8 @@ pub struct ContextService {
     pub(super) memory: Arc<MemoryService>,
     pub(super) plans: Option<Arc<dyn PlanRepo>>,
     pub(super) rules: Option<Arc<RulesService>>,
+    pub(super) snapshots: Option<Arc<dyn ContextSnapshotRepo>>,
+    pub(super) mailbox: Option<Arc<MailboxService>>,
 }
 
 impl ContextService {
@@ -32,6 +34,8 @@ impl ContextService {
             memory,
             plans: None,
             rules: None,
+            snapshots: None,
+            mailbox: None,
         }
     }
 
@@ -46,6 +50,20 @@ impl ContextService {
     #[must_use]
     pub fn with_rules(mut self, rules: Arc<RulesService>) -> Self {
         self.rules = Some(rules);
+        self
+    }
+
+    /// Stores delivered packs so [`Self::at_start`] can return them.
+    #[must_use]
+    pub fn with_snapshots(mut self, repo: Arc<dyn ContextSnapshotRepo>) -> Self {
+        self.snapshots = Some(repo);
+        self
+    }
+
+    /// Sends the assignment Note through `mailbox`.
+    #[must_use]
+    pub fn with_mailbox(mut self, mailbox: Arc<MailboxService>) -> Self {
+        self.mailbox = Some(mailbox);
         self
     }
 

@@ -321,6 +321,11 @@ impl Handler {
             Command::ExportRules { project_id, format } => {
                 self.export_rules(project_id, format).await
             }
+            Command::GetTaskContext {
+                project_id,
+                task_id,
+                live,
+            } => self.get_task_context(project_id, task_id, live).await,
         }
     }
 }

@@ -5,6 +5,7 @@ mod agent;
 mod attachment_files;
 mod backup_store;
 mod commands;
+mod context;
 mod delivery;
 mod deps;
 mod event_log;
@@ -34,10 +35,11 @@ pub use commands::{
     FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
     FakeSystemMonitor,
 };
+pub use context::fake_context_service;
 pub use delivery::RecordingDeliverer;
 pub use deps::{
     mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
-    rejecting_memory_deps, sample_model, write_bare_git_dir,
+    rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
 };
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
@@ -55,9 +57,10 @@ pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
-    FakePlanRepo, FakeRuleRepo, FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
-    InMemoryAttachmentRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryTaskRepo,
+    FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSettingsRepo,
+    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryIdentityUndoRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
+    InMemoryProjectRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};

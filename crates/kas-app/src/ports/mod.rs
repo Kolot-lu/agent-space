@@ -8,6 +8,7 @@ mod backup_store;
 mod code_indexer;
 mod code_map;
 mod commands;
+mod context_snapshots;
 mod delivery;
 mod doctor;
 mod embedder;
@@ -50,6 +51,7 @@ pub use commands::{
     CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,
     SystemLoad, SystemMonitor,
 };
+pub use context_snapshots::{ContextSnapshot, ContextSnapshotRepo};
 pub use delivery::{MessageDeliverer, NoopDeliverer};
 pub use doctor::{DoctorReport, ToolHealth};
 pub use embedder::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};

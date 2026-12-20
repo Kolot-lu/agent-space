@@ -22,10 +22,10 @@ pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
-    SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
-    SqliteModelCatalogRepo, SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo,
-    SqliteRuleRepo, SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
-    SqliteTaskRepo,
+    SqliteContextSnapshotRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
+    SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo, SqlitePlanRepo,
+    SqliteProjectRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks,
+    SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -142,6 +142,12 @@ impl Store {
     #[must_use]
     pub fn rules(&self) -> SqliteRuleRepo {
         SqliteRuleRepo::new(self.db.clone())
+    }
+
+    /// Delivered context-pack snapshot repository sharing this store's connection.
+    #[must_use]
+    pub fn context_snapshots(&self) -> SqliteContextSnapshotRepo {
+        SqliteContextSnapshotRepo::new(self.db.clone())
     }
 
     /// Message repository handle sharing this store's connection.

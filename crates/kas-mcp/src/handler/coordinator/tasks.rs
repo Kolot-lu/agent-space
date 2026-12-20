@@ -141,40 +141,13 @@ async fn assigned_with_context(
     let Some(agent) = assignee else {
         return text_ok(text);
     };
-    match deliver_task_context(app, task, agent, from).await {
-        Ok(()) => text_ok(text),
-        Err(note) => {
+    match app.context().deliver(task.id(), agent, from).await {
+        Ok(_) => text_ok(text),
+        Err(err) => {
+            let note = format!("note: context pack not delivered ({err})");
             text.push('\n');
             text.push_str(&note);
             text_ok(text)
         }
     }
-}
-
-async fn deliver_task_context(
-    app: &crate::app::McpApp,
-    task: &kas_domain::Task,
-    assignee: kas_domain::AgentId,
-    from: kas_domain::AgentId,
-) -> Result<(), String> {
-    let pack = app
-        .context()
-        .build(task.id(), None)
-        .await
-        .map_err(|err| format!("note: context pack not delivered ({err})"))?;
-    let heading = format!("Task context for {}", task.title());
-    let body = format!("{heading}\n{}", pack.render());
-    app.mailbox()
-        .send(
-            task.project_id(),
-            kas_domain::Sender::Agent { id: from },
-            kas_domain::Recipient::Agent { id: assignee },
-            kas_domain::MessageKind::Note,
-            heading,
-            body,
-            None,
-        )
-        .await
-        .map_err(|err| format!("note: context pack not delivered ({err})"))?;
-    Ok(())
 }

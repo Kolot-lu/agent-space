@@ -139,6 +139,8 @@ mod attachments;
 mod commands;
 #[path = "ws_client/concurrency.rs"]
 mod concurrency;
+#[path = "ws_client/context.rs"]
+mod context;
 #[path = "ws_client/events.rs"]
 mod events;
 #[path = "ws_client/flow.rs"]

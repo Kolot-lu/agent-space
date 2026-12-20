@@ -78,6 +78,7 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::ListRules { .. } => Parity::Tool("get_rules"),
         Command::RetireRule { .. } => Parity::Tool("retire_rule"),
         Command::ListStaleRules { .. } => Parity::Tool("list_stale_rules"),
+        Command::GetTaskContext { .. } => Parity::Tool("get_task_context"),
         _ => return None,
     })
 }
@@ -300,5 +301,6 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::PreviewRuleImport { .. } => "PreviewRuleImport",
         Command::ImportRules { .. } => "ImportRules",
         Command::ExportRules { .. } => "ExportRules",
+        Command::GetTaskContext { .. } => "GetTaskContext",
     }
 }

@@ -255,3 +255,4 @@ export {
   type RuleImportPreview,
   type RuleImportSource,
 } from "./rules-import";
+export { getTaskContext, type TaskContextView } from "./task-context";
