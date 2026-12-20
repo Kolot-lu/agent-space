@@ -6,6 +6,9 @@ pub const COORDINATOR: &str = include_str!("coordinator.md");
 /// Prompt prepended when the daemon delivers unread inbox messages into a live session.
 pub const INBOX: &str = include_str!("inbox.md");
 
+/// Onboarding checklist appended to the coordinator note after a project scan.
+pub const ONBOARDING: &str = include_str!("onboarding.md");
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -22,6 +25,36 @@ mod tests {
             lower.contains("without asking first"),
             "when identity edit is allowed, the prompt must not force asking first"
         );
+    }
+
+    #[test]
+    fn coordinator_prompt_lists_question_and_settings_tools() {
+        for tool in [
+            "answer_question",
+            "escalate_question",
+            "propose_settings_change",
+            "onboard_project",
+            "ask_coordinator",
+        ] {
+            assert!(COORDINATOR.contains(tool), "missing {tool}");
+        }
+    }
+
+    #[test]
+    fn onboarding_prompt_is_bounded_and_never_asks_for_secret_values() {
+        assert!(ONBOARDING.lines().count() <= 40);
+        let lower = ONBOARDING.to_ascii_lowercase();
+        for tool in [
+            "get_onboarding_findings",
+            "propose_settings_change",
+            "set_role_model",
+            "post_status",
+        ] {
+            assert!(lower.contains(tool), "missing {tool}");
+        }
+        assert!(lower.contains("never ask for secret values"));
+        assert!(!lower.contains("claude-agent"));
+        assert!(!lower.contains("cursor-agent"));
     }
 
     #[test]

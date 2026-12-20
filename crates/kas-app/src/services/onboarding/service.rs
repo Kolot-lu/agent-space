@@ -164,5 +164,10 @@ fn coordinator_note(
     if dropped_keys > 0 {
         let _ = write!(text, ". {dropped_keys} invalid secret keys dropped");
     }
+    let _ = write!(
+        text,
+        "\n\n{}",
+        crate::prompts::ONBOARDING.replace("<id>", &id.to_string())
+    );
     text
 }

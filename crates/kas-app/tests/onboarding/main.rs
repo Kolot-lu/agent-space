@@ -131,6 +131,13 @@ async fn onboard_two_repos_builds_one_changeset() {
     assert!(notes[0].1.contains("3 rules proposed"));
     assert!(notes[0].1.contains("1 secret files waiting"));
     assert!(notes[0].1.contains("1 invalid secret keys dropped"));
+    assert!(notes[0].1.contains("## Onboarding an existing project"));
+    assert!(
+        notes[0]
+            .1
+            .contains(&format!("get_onboarding_findings({})", run.id))
+    );
+    assert!(!notes[0].1.contains("<id>"));
     let sheet_json = serde_json::to_string(&sheet).expect("sheet json");
     let findings_json = serde_json::to_string(&stored).expect("findings json");
     assert!(!sheet_json.contains(SECRET));
