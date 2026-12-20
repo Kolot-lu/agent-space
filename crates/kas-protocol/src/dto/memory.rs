@@ -51,6 +51,19 @@ pub struct MemoryStatus {
     pub last_indexed_at: Option<UnixMillis>,
 }
 
+/// Local embedding model files shown with the semantic-search switch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SemanticModelInfo {
+    /// Display name of the local embedding model.
+    pub name: String,
+    /// Approximate download size in bytes.
+    pub download_bytes: u64,
+    /// Absolute path of the models cache directory.
+    pub location: String,
+    /// Free bytes on the volume that holds [`Self::location`].
+    pub disk_free_bytes: u64,
+}
+
 /// Device-wide semantic-search switch after a change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SemanticSearchStatus {
@@ -58,4 +71,6 @@ pub struct SemanticSearchStatus {
     pub enabled: bool,
     /// Current embedding model state.
     pub embedder: EmbedderState,
+    /// Model the switch uses.
+    pub model: SemanticModelInfo,
 }

@@ -62,6 +62,7 @@ pub(crate) struct Handler {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     semantic_search: crate::SetSemanticSearch,
+    get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
     shutdown: ShutdownHandle,
 }
@@ -99,6 +100,7 @@ impl Handler {
             storage: host.storage,
             overlap: host.overlap,
             semantic_search: host.set_semantic_search,
+            get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
             shutdown: host.shutdown,
         }

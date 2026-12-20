@@ -280,6 +280,7 @@ fn sample_view(
         },
         limits_mode: kas_app::LimitsMode::Auto,
         limits: kas_app::CommandLimits::default(),
+        auto_limits: kas_app::CommandLimits::default(),
         background,
     }
 }

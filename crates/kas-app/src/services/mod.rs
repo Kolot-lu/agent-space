@@ -44,7 +44,7 @@ pub use mailbox::{DeliveryPolicy, MailboxService};
 pub use mailbox_notifier::MailboxNotifier;
 pub use memory::{
     IndexReport, MemoryDeps, MemoryService, MemoryStatus, RRF_K, RecordMeta, ScoredChunk,
-    apply_boosts, filter_live, rrf_merge,
+    SemanticModelInfo, SemanticSearchStatus, apply_boosts, filter_live, rrf_merge,
 };
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
 pub use overlap::{Overlap, OverlapService};

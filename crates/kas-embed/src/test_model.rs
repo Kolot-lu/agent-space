@@ -28,16 +28,38 @@ impl LocalEmbedder {
     #[must_use]
     pub fn recording_for_tests(seen_threads: Arc<AtomicUsize>, loads: Arc<AtomicUsize>) -> Self {
         Self::with_loader(
-            LocalEmbedderConfig {
-                cache_dir: std::env::temp_dir().join("kas-embed-test-cache"),
-                model: LocalModel::EmbeddingGemma300M,
-                threads: 0,
-            },
+            test_config(),
             Arc::new(move |threads| {
                 seen_threads.store(threads, Ordering::SeqCst);
                 loads.fetch_add(1, Ordering::SeqCst);
                 Ok(Arc::new(UnitModel) as Arc<dyn TextModel>)
             }),
         )
+    }
+
+    /// Local embedder whose first `fail_times` loads fail, then succeed.
+    #[must_use]
+    pub fn scripted_for_tests(fail_times: usize, delay_ms: u64, loads: Arc<AtomicUsize>) -> Self {
+        Self::with_loader(
+            test_config(),
+            Arc::new(move |_threads| {
+                loads.fetch_add(1, Ordering::SeqCst);
+                if delay_ms > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+                }
+                if fail_times > 0 && loads.load(Ordering::SeqCst) <= fail_times {
+                    return Err(crate::error::local_error("fake load failed"));
+                }
+                Ok(Arc::new(UnitModel) as Arc<dyn TextModel>)
+            }),
+        )
+    }
+}
+
+fn test_config() -> LocalEmbedderConfig {
+    LocalEmbedderConfig {
+        cache_dir: std::env::temp_dir().join("kas-embed-test-cache"),
+        model: LocalModel::EmbeddingGemma300M,
+        threads: 0,
     }
 }

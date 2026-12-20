@@ -47,8 +47,9 @@ pub use services::{
     MemoryPolicy, ModelCatalogService, ModelCatalogView, NewProject, Overlap, OverlapService,
     PanicPreview, PanicReport, PanicService, PauseAll, ProjectService, ProviderAuthPorts,
     ProviderInstallPorts, ProviderSetupService, RESET_GRACE, RecordingDelay, ResourceGovernor,
-    ReviewService, ReviewTarget, RollbackOutcome, RunCommandRequest, SettingsService,
-    StopAllCommands, StorageDeps, StorageService, TaskCheckpoints, TaskReview, TaskService,
-    TokioDelay, admit, append_prompt_fallback, background_gate, build_agent_graph, derive_budget,
-    derived_limits, detect_profile, guard_decision, resolve_model, resolve_zone, result_prompt,
+    ReviewService, ReviewTarget, RollbackOutcome, RunCommandRequest, SemanticModelInfo,
+    SemanticSearchStatus, SettingsService, StopAllCommands, StorageDeps, StorageService,
+    TaskCheckpoints, TaskReview, TaskService, TokioDelay, admit, append_prompt_fallback,
+    background_gate, build_agent_graph, derive_budget, derived_limits, detect_profile,
+    guard_decision, resolve_model, resolve_zone, result_prompt,
 };

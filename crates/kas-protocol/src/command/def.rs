@@ -564,6 +564,9 @@ pub enum Command {
         /// Whether semantic search should be on.
         enabled: bool,
     },
+    /// Reads the device-wide semantic-search switch. UI-only.
+    /// Returns [`CommandOutput::SemanticSearch`](crate::CommandOutput::SemanticSearch).
+    GetSemanticSearch,
     /// Reads the device resource view. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     GetResources,

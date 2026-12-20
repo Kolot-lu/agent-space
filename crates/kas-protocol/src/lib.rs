@@ -29,12 +29,12 @@ pub use dto::{
     PlanEntryStatus, ProfileSource, Project, ProjectIcon, ProjectIconInput, ProjectRepo,
     ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo, ProviderSetupState,
     ProviderSetupStatus, QueueReason, Recipient, ResourceBudget, ResourceView, RestoreOutcome,
-    ResumeStatus, ReviewTarget, RoleModel, RollbackOutcome, SemanticSearchStatus, Sender,
-    SetupProblem, SignInProgress, StopReason, StorageClass, StorageDisk, StorageItem,
-    StorageItemKind, StorageReport, SystemLoad, SystemLoadSnapshot, Task, TaskCheckpoints,
-    TaskReview, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
-    UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource,
-    WaitMode,
+    ResumeStatus, ReviewTarget, RoleModel, RollbackOutcome, SemanticModelInfo,
+    SemanticSearchStatus, Sender, SetupProblem, SignInProgress, StopReason, StorageClass,
+    StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad, SystemLoadSnapshot, Task,
+    TaskCheckpoints, TaskReview, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus, ToolCheck,
+    ToolKind, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
+    UsageSource, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

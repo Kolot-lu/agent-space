@@ -31,6 +31,10 @@ limits_mode: LimitsMode,
  */
 limits: CommandLimits, 
 /**
+ * Limits automatic mode would apply from the current budget.
+ */
+auto_limits: CommandLimits, 
+/**
  * Last background gate decision.
  */
 background: BackgroundGate, };

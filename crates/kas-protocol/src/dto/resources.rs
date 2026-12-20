@@ -120,6 +120,8 @@ pub struct ResourceView {
     pub limits_mode: LimitsMode,
     /// Effective command limits.
     pub limits: CommandLimits,
+    /// Limits automatic mode would apply from the current budget.
+    pub auto_limits: CommandLimits,
     /// Last background gate decision.
     pub background: BackgroundGate,
 }

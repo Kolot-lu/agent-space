@@ -2,8 +2,8 @@
 
 use super::time::unix_millis;
 use kas_app::ports::EmbedderStatus;
-use kas_app::services::MemoryStatus as AppMemoryStatus;
-use kas_protocol::{EmbedderState, MemoryStatus, SemanticSearchStatus};
+use kas_app::services::{MemoryStatus as AppMemoryStatus, SemanticSearchStatus as AppStatus};
+use kas_protocol::{EmbedderState, MemoryStatus, SemanticModelInfo, SemanticSearchStatus};
 
 /// Maps an application memory status onto the wire DTO.
 #[must_use]
@@ -19,15 +19,18 @@ pub(crate) fn memory_status(status: &AppMemoryStatus) -> MemoryStatus {
     }
 }
 
-/// Maps the semantic-search switch and embedder status onto the wire DTO.
+/// Maps the device-wide semantic-search snapshot onto the wire DTO.
 #[must_use]
-pub(crate) fn semantic_search_status(
-    enabled: bool,
-    status: &EmbedderStatus,
-) -> SemanticSearchStatus {
+pub(crate) fn semantic_search_status(status: &AppStatus) -> SemanticSearchStatus {
     SemanticSearchStatus {
-        enabled,
-        embedder: embedder_state(status),
+        enabled: status.enabled,
+        embedder: embedder_state(&status.embedder),
+        model: SemanticModelInfo {
+            name: status.model.name.clone(),
+            download_bytes: status.model.download_bytes,
+            location: status.model.location.clone(),
+            disk_free_bytes: status.model.disk_free_bytes,
+        },
     }
 }
 

@@ -11,6 +11,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { ResourceView } from "./ResourceView";
+import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SystemLoad } from "./SystemLoad";
 import type { Task } from "./Task";
 import type { TaskId } from "./TaskId";
@@ -118,7 +119,11 @@ total: number, } | { "type": "resources_changed",
 /**
  * Snapshot after the change.
  */
-view: ResourceView, } | { "type": "storage_changed", 
+view: ResourceView, } | { "type": "semantic_search_changed", 
+/**
+ * Switch, embedder and model snapshot after the change.
+ */
+status: SemanticSearchStatus, } | { "type": "storage_changed", 
 /**
  * Project whose zone changed.
  */

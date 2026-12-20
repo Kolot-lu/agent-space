@@ -9,8 +9,8 @@ pub(crate) use kas_domain::{
     Recipient, Sender,
 };
 pub(crate) use kas_protocol::{
-    AgentStatus, ClientMessage, Command, CommandOutput, ErrorCode, Outcome, PROTOCOL_VERSION,
-    PermissionMode, PermissionStatus, RequestId, ServerMessage,
+    AgentStatus, ClientMessage, Command, CommandOutput, ErrorCode, Event, Outcome,
+    PROTOCOL_VERSION, PermissionMode, PermissionStatus, RequestId, ServerMessage,
 };
 pub(crate) use kas_server::testing::{
     UiHarness, connect, create_project_and_await_list, create_spawn_and_list_idle,

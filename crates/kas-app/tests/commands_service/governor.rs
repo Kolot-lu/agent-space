@@ -34,6 +34,13 @@ async fn set_limits_switches_to_manual_and_saved_values_win() {
     let (_, _, limits) = fx.service.load();
     assert_eq!(limits, manual);
     assert_eq!(fx.governor.view().limits_mode, LimitsMode::Manual);
+    let view = fx.governor.view();
+    assert_eq!(view.limits, manual);
+    assert_ne!(view.auto_limits, manual);
+    assert_eq!(
+        view.auto_limits,
+        kas_app::derived_limits(&view.budget, &view.facts)
+    );
     let stored = fx.settings.load_resources().await.unwrap();
     assert_eq!(stored.limits_mode, LimitsMode::Manual);
 }

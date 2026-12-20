@@ -2,7 +2,7 @@
 
 use crate::dto::{
     Agent, AgentEvent, CommandLimits, CommandRun, InstallProgress, Message, PermissionRequest,
-    Project, ProviderSetupStatus, ResourceView, SystemLoad, Task,
+    Project, ProviderSetupStatus, ResourceView, SemanticSearchStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -127,6 +127,11 @@ pub enum Event {
     ResourcesChanged {
         /// Snapshot after the change.
         view: ResourceView,
+    },
+    /// Device-wide semantic-search switch or embedding-model state changed.
+    SemanticSearchChanged {
+        /// Switch, embedder and model snapshot after the change.
+        status: SemanticSearchStatus,
     },
     /// Cached storage report for a project changed. Clients refetch with `GetStorage`.
     StorageChanged {

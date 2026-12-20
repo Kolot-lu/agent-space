@@ -283,6 +283,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             project_id: project.clone(),
         },
         Command::SetSemanticSearch { enabled: false },
+        Command::GetSemanticSearch,
         Command::GetResources,
         Command::SetDeviceProfile {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),

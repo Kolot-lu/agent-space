@@ -21,12 +21,23 @@ impl Handler {
 
     pub(super) async fn set_semantic_search(&self, enabled: bool) -> Outcome {
         match (self.semantic_search)(enabled).await {
-            Ok((enabled, status)) => Outcome::Success {
-                output: CommandOutput::SemanticSearch {
-                    status: mapping::semantic_search_status(enabled, &status),
-                },
-            },
+            Ok(status) => semantic_ok(&status),
             Err(err) => failure(err),
         }
+    }
+
+    pub(super) async fn get_semantic_search(&self) -> Outcome {
+        match (self.get_semantic_search)().await {
+            Ok(status) => semantic_ok(&status),
+            Err(err) => failure(err),
+        }
+    }
+}
+
+fn semantic_ok(status: &kas_app::SemanticSearchStatus) -> Outcome {
+    Outcome::Success {
+        output: CommandOutput::SemanticSearch {
+            status: mapping::semantic_search_status(status),
+        },
     }
 }

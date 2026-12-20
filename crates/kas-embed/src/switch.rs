@@ -55,6 +55,27 @@ impl SwitchableEmbedder {
         }
     }
 
+    /// Forwards download samples from a wrapped [`LocalEmbedder`]. No-op otherwise.
+    pub fn set_progress_hook(&self, hook: crate::LocalDownloadProgress) {
+        if let Some(local) = &self.local {
+            local.set_progress_hook(hook);
+        }
+    }
+
+    /// Loads a wrapped local model. No-op for other inner embedders.
+    ///
+    /// # Errors
+    /// Returns when the download or ONNX session cannot start.
+    pub async fn prepare(&self) -> kas_app::AppResult<()> {
+        if !self.is_enabled() {
+            return Ok(());
+        }
+        if let Some(local) = &self.local {
+            local.prepare().await?;
+        }
+        Ok(())
+    }
+
     /// Turns semantic search on or off. Does not load or download the inner model.
     pub fn set_enabled(&self, enabled: bool) {
         self.enabled.store(enabled, Ordering::SeqCst);

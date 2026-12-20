@@ -165,12 +165,14 @@ impl Inner {
             LimitsMode::Auto => derived_limits(&budget, &facts),
             LimitsMode::Manual => manual_limits.clone(),
         };
+        let auto_limits = derived_limits(&budget, &facts);
         let last_view = ResourceView {
             facts: facts.clone(),
             detected: detect_profile(&facts),
             budget: budget.clone(),
             limits_mode: stored.limits_mode,
             limits,
+            auto_limits,
             background: background.clone(),
         };
         Self {
@@ -217,6 +219,7 @@ impl Inner {
             budget: self.budget.clone(),
             limits_mode: self.limits_mode,
             limits: self.effective_limits(),
+            auto_limits: derived_limits(&self.budget, &self.facts),
             background: self.background.clone(),
         }
     }

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-struct FakeModel {
+pub(super) struct FakeModel {
     dim: usize,
     fail: Mutex<bool>,
     seen: Mutex<Vec<String>>,
@@ -64,7 +64,7 @@ pub(super) struct LoadProbe {
     fail_times: AtomicUsize,
     pub(super) delay_ms: u64,
     pub(super) last_threads: AtomicUsize,
-    model: Arc<FakeModel>,
+    pub(super) model: Arc<FakeModel>,
 }
 
 impl LoadProbe {
@@ -102,6 +102,58 @@ pub(super) fn embedder_with(probe: &Arc<LoadProbe>, model: LocalModel) -> LocalE
             Ok(Arc::clone(&loader_probe.model) as Arc<dyn TextModel>)
         }),
     )
+}
+
+#[test]
+fn download_bytes_match_the_documented_hub_sizes() {
+    assert_eq!(
+        LocalModel::EmbeddingGemma300M.download_bytes(),
+        1_256_483_589
+    );
+    assert_eq!(LocalModel::JinaCodeV2Base.download_bytes(), 644_080_771);
+    assert_eq!(
+        LocalModel::EmbeddingGemma300M.display_name(),
+        "EmbeddingGemma 300M"
+    );
+}
+
+#[tokio::test]
+async fn prepare_retries_after_a_failed_load() {
+    let probe = Arc::new(LoadProbe::new(1));
+    let embedder = embedder_with(&probe, LocalModel::EmbeddingGemma300M);
+    assert!(embedder.prepare().await.is_err());
+    assert!(matches!(
+        embedder.status().await,
+        EmbedderStatus::Failed { .. }
+    ));
+    assert_reloaded_ready(&embedder, &probe).await;
+}
+
+#[tokio::test]
+async fn progress_hook_sees_downloading_then_ready() {
+    let mut probe = LoadProbe::new(0);
+    probe.delay_ms = 80;
+    let probe = Arc::new(probe);
+    let embedder = embedder_with(&probe, LocalModel::EmbeddingGemma300M);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let captured = Arc::clone(&seen);
+    embedder.set_progress_hook(Arc::new(move |status| {
+        captured
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(status);
+    }));
+    embedder.prepare().await.expect("prepare");
+    let samples = seen
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    assert!(
+        samples
+            .iter()
+            .any(|status| matches!(status, EmbedderStatus::Downloading { .. }))
+    );
+    assert_eq!(samples.last(), Some(&EmbedderStatus::Ready));
 }
 
 #[tokio::test]
@@ -241,8 +293,7 @@ async fn failed_load_retries_on_next_embed() {
     assert_failed(&embedder).await;
     let second = embedder.embed(&["twice".into()], EmbedMode::Document).await;
     assert!(second.is_ok());
-    assert_eq!(embedder.status().await, EmbedderStatus::Ready);
-    assert_eq!(probe.loads.load(Ordering::SeqCst), 2);
+    assert_ready_loads(&embedder, &probe, 2).await;
 }
 
 #[tokio::test]
@@ -275,6 +326,16 @@ fn model_ids_and_dims() {
     let jina = LocalModel::JinaCodeV2Base.embed_model();
     assert_eq!(jina.id, "jina-embeddings-v2-base-code");
     assert_eq!(jina.dim, 768);
+}
+
+async fn assert_reloaded_ready(embedder: &LocalEmbedder, probe: &LoadProbe) {
+    embedder.prepare().await.expect("retry");
+    assert_ready_loads(embedder, probe, 2).await;
+}
+
+async fn assert_ready_loads(embedder: &LocalEmbedder, probe: &LoadProbe, loads: usize) {
+    assert_eq!(embedder.status().await, EmbedderStatus::Ready);
+    assert_eq!(probe.loads.load(Ordering::SeqCst), loads);
 }
 
 async fn assert_failed(embedder: &LocalEmbedder) {

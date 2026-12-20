@@ -18,7 +18,7 @@ pub mod testing;
 
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
-pub use memory::SetSemanticSearch;
+pub use memory::{GetSemanticSearch, SetSemanticSearch};
 pub use shutdown::ShutdownHandle;
 
 pub(crate) use kas_app::services::MemoryService;
@@ -78,6 +78,8 @@ pub struct UiHost {
     pub overlap: Arc<OverlapService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
+    /// Reads the device-wide semantic-search snapshot.
+    pub get_semantic_search: GetSemanticSearch,
     /// Health report runner, so this crate never depends on the daemon.
     pub doctor: DoctorRunner,
     /// Process identity for the welcome frame.
@@ -106,6 +108,7 @@ pub struct UiServer {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     set_semantic_search: SetSemanticSearch,
+    get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
     identity: DaemonIdentity,
     shutdown: ShutdownHandle,
@@ -149,6 +152,7 @@ impl UiServer {
             storage: host.storage,
             overlap: host.overlap,
             set_semantic_search: host.set_semantic_search,
+            get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
             identity: host.identity,
             shutdown: host.shutdown,
@@ -177,6 +181,7 @@ impl UiServer {
             storage: self.storage,
             overlap: self.overlap,
             set_semantic_search: self.set_semantic_search,
+            get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,
             identity: self.identity,
             shutdown: self.shutdown,

@@ -21,6 +21,7 @@ pub(crate) fn resource_view(view: &AppView) -> ResourceView {
         budget: resource_budget(&view.budget),
         limits_mode: limits_mode(view.limits_mode),
         limits: command_limits(&view.limits),
+        auto_limits: command_limits(&view.auto_limits),
         background: background_gate(&view.background),
     }
 }

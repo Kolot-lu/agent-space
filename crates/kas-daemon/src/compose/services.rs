@@ -3,8 +3,6 @@
 use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
-use crate::memory_settings::save_semantic_search;
-use kas_app::ports::Embedder;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
@@ -13,9 +11,7 @@ use kas_app::{
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
-use kas_server::{
-    DaemonIdentity, DoctorRunner, SetSemanticSearch, ShutdownHandle, UiHost, UiServer,
-};
+use kas_server::{DaemonIdentity, DoctorRunner, ShutdownHandle, UiHost, UiServer};
 use std::path::PathBuf;
 use std::sync::Arc;
 use time::UtcOffset;
@@ -64,8 +60,12 @@ impl AppServices {
                 collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
             })
         });
-        let set_semantic_search =
-            semantic_search_control(self.data_dir.clone(), Arc::clone(&self.embedder));
+        let (set_semantic_search, get_semantic_search) =
+            crate::semantic_search::wire_semantic_search(
+                self.data_dir.clone(),
+                Arc::clone(&self.embedder),
+                Arc::clone(&deps.bus),
+            );
         let server = UiServer::new(
             deps.clone(),
             Arc::clone(&self.agents),
@@ -86,6 +86,7 @@ impl AppServices {
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),
                 set_semantic_search,
+                get_semantic_search,
                 doctor,
                 identity: DaemonIdentity {
                     version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -113,21 +114,4 @@ impl AppServices {
             mcp,
         }
     }
-}
-
-fn semantic_search_control(
-    data_dir: PathBuf,
-    embedder: Arc<SwitchableEmbedder>,
-) -> SetSemanticSearch {
-    Arc::new(move |enabled| {
-        let data_dir = data_dir.clone();
-        let embedder = Arc::clone(&embedder);
-        Box::pin(async move {
-            save_semantic_search(&data_dir, enabled)
-                .map_err(|err| kas_app::AppError::Provider(err.to_string()))?;
-            embedder.set_enabled(enabled);
-            let status = Embedder::status(embedder.as_ref()).await;
-            Ok((enabled, status))
-        })
-    })
 }

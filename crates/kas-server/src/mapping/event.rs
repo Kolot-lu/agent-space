@@ -92,6 +92,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ResourcesChanged { view } => Event::ResourcesChanged {
             view: super::resource_view(&view),
         },
+        AppEvent::SemanticSearchChanged { status } => Event::SemanticSearchChanged {
+            status: super::semantic_search_status(&status),
+        },
         AppEvent::StorageChanged { project } => Event::StorageChanged {
             project_id: wire::ProjectId::new(project.to_string()),
         },
@@ -326,6 +329,33 @@ mod tests {
                 project_id: kas_protocol::ProjectId::new(project.to_string()),
             }
         );
+    }
+
+    #[test]
+    fn semantic_search_changed_maps_to_wire() {
+        let status = kas_app::SemanticSearchStatus {
+            enabled: false,
+            embedder: kas_app::ports::EmbedderStatus::Disabled,
+            model: kas_app::SemanticModelInfo {
+                name: "EmbeddingGemma 300M".into(),
+                download_bytes: 10,
+                location: std::env::temp_dir()
+                    .join("kas-models")
+                    .to_string_lossy()
+                    .into_owned(),
+                disk_free_bytes: 4,
+            },
+        };
+        let wire = event(AppEvent::SemanticSearchChanged {
+            status: status.clone(),
+        });
+        match wire {
+            Event::SemanticSearchChanged { status: mapped } => {
+                assert!(!mapped.enabled);
+                assert_eq!(mapped.model.download_bytes, 10);
+            }
+            other => panic!("expected SemanticSearchChanged, got {other:?}"),
+        }
     }
 
     #[test]

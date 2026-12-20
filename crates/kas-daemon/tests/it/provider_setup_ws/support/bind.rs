@@ -167,6 +167,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         set_semantic_search: test_semantic_search(),
+        get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),
         identity: kas_server::DaemonIdentity::for_tests(),
         shutdown: kas_server::ShutdownHandle::new(),
@@ -213,17 +214,32 @@ fn test_memory(deps: &kas_app::Deps) -> Arc<kas_app::services::MemoryService> {
     ))
 }
 
+fn test_semantic_status(enabled: bool) -> kas_app::SemanticSearchStatus {
+    kas_app::SemanticSearchStatus {
+        enabled,
+        embedder: if enabled {
+            kas_app::ports::EmbedderStatus::Ready
+        } else {
+            kas_app::ports::EmbedderStatus::Disabled
+        },
+        model: kas_app::SemanticModelInfo {
+            name: "EmbeddingGemma 300M".into(),
+            download_bytes: 1_256_483_589,
+            location: std::env::temp_dir()
+                .join("kas-models")
+                .to_string_lossy()
+                .into_owned(),
+            disk_free_bytes: 1,
+        },
+    }
+}
+
 fn test_semantic_search() -> kas_server::SetSemanticSearch {
-    Arc::new(|enabled| {
-        Box::pin(async move {
-            let status = if enabled {
-                kas_app::ports::EmbedderStatus::Ready
-            } else {
-                kas_app::ports::EmbedderStatus::Disabled
-            };
-            Ok((enabled, status))
-        })
-    })
+    Arc::new(|enabled| Box::pin(async move { Ok(test_semantic_status(enabled)) }))
+}
+
+fn test_get_semantic_search() -> kas_server::GetSemanticSearch {
+    Arc::new(|| Box::pin(async { Ok(test_semantic_status(false)) }))
 }
 
 pub(crate) async fn spawn_claude(ws: &mut WsStream) {

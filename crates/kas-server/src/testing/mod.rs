@@ -10,6 +10,8 @@
 )]
 
 mod harness;
+mod harness_flags;
+mod semantic;
 mod ws;
 
 use crate::DoctorRunner;

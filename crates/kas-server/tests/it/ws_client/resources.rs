@@ -15,6 +15,7 @@ async fn get_resources_set_profile_and_use_automatic_limits() {
         panic!("expected Resources");
     };
     assert_eq!(view.limits_mode, LimitsMode::Manual);
+    assert_eq!(view.auto_limits.heavy_cap, view.budget.heavy_cap);
 
     send_request(
         &mut ws,

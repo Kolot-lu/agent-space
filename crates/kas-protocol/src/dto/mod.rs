@@ -34,7 +34,7 @@ pub use command::{
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use limit::LimitState;
-pub use memory::{EmbedderState, MemoryStatus, SemanticSearchStatus};
+pub use memory::{EmbedderState, MemoryStatus, SemanticModelInfo, SemanticSearchStatus};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use overlap::Overlap;
 pub use permission::{

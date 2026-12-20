@@ -122,6 +122,11 @@ pub enum AppEvent {
         /// Snapshot after the change.
         view: crate::ports::ResourceView,
     },
+    /// Device-wide semantic-search switch or embedding-model state changed.
+    SemanticSearchChanged {
+        /// Switch, embedder and model snapshot after the change.
+        status: crate::services::SemanticSearchStatus,
+    },
     /// The cached storage report for a project changed (scan, cleanup or approval request).
     StorageChanged {
         /// Project whose storage zone changed.

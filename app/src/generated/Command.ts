@@ -452,7 +452,7 @@ project_id: ProjectId, } | { "type": "set_semantic_search",
 /**
  * Whether semantic search should be on.
  */
-enabled: boolean, } | { "type": "get_resources" } | { "type": "set_device_profile", 
+enabled: boolean, } | { "type": "get_semantic_search" } | { "type": "get_resources" } | { "type": "set_device_profile", 
 /**
  * Profile override, or `null` to detect.
  */

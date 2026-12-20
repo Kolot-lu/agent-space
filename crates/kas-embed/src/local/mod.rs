@@ -1,5 +1,8 @@
 //! Local `fastembed` embedder with lazy model download.
 
+mod kind;
+mod progress;
+
 use crate::error::{EmbedError, into_app_result, local_error};
 use crate::lock::lock;
 use crate::model::{TextModel, load_fastembed};
@@ -7,42 +10,20 @@ use crate::prefix::apply_prefix;
 use crate::vector::{empty_output, normalise_batch};
 use kas_app::AppResult;
 use kas_app::ports::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
+use progress::{DownloadProgressHook, cache_bytes};
+
+pub use kind::LocalModel;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex as AsyncMutex;
 
+pub use progress::DownloadProgressHook as LocalDownloadProgress;
+
 const LOCAL_BATCH: usize = 16;
 const DEFAULT_THREADS: usize = 4;
 const IDLE_UNLOAD: Duration = Duration::from_mins(10);
-
-/// Local embedding model available without an API key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LocalModel {
-    /// Default multilingual model (`embeddinggemma-300m`, 768 dims).
-    #[default]
-    EmbeddingGemma300M,
-    /// Smaller code-oriented alternative (`jina-embeddings-v2-base-code`, 768 dims).
-    JinaCodeV2Base,
-}
-
-impl LocalModel {
-    /// Port identifier and dimension for this model.
-    #[must_use]
-    pub fn embed_model(self) -> EmbedModel {
-        match self {
-            Self::EmbeddingGemma300M => EmbedModel {
-                id: "embeddinggemma-300m".into(),
-                dim: 768,
-            },
-            Self::JinaCodeV2Base => EmbedModel {
-                id: "jina-embeddings-v2-base-code".into(),
-                dim: 768,
-            },
-        }
-    }
-}
 
 /// Settings for [`LocalEmbedder`].
 #[derive(Debug, Clone)]
@@ -68,6 +49,8 @@ pub struct LocalEmbedder {
     load_gate: AsyncMutex<()>,
     status: Mutex<EmbedderStatus>,
     loaded_once: AtomicBool,
+    download_done: AtomicU64,
+    progress: Mutex<Option<DownloadProgressHook>>,
 }
 
 impl LocalEmbedder {
@@ -95,6 +78,8 @@ impl LocalEmbedder {
             load_gate: AsyncMutex::new(()),
             status: Mutex::new(EmbedderStatus::NotDownloaded),
             loaded_once: AtomicBool::new(false),
+            download_done: AtomicU64::new(0),
+            progress: Mutex::new(None),
         }
     }
 
@@ -130,7 +115,21 @@ impl LocalEmbedder {
     }
 
     fn set_status(&self, status: EmbedderStatus) {
-        *lock(&self.status) = status;
+        *lock(&self.status) = status.clone();
+        if let Some(hook) = lock(&self.progress).clone() {
+            hook(status);
+        }
+    }
+
+    fn report_download(&self) {
+        let total = self.config.model.download_bytes();
+        let folder = self.config.cache_dir.join(self.config.model.cache_folder());
+        let done = download_done(cache_bytes(&folder), total);
+        self.download_done.store(done, Ordering::SeqCst);
+        self.set_status(EmbedderStatus::Downloading {
+            done,
+            total: Some(total),
+        });
     }
 
     fn current_status(&self) -> EmbedderStatus {
@@ -174,17 +173,19 @@ impl LocalEmbedder {
     }
 
     async fn load_now(&self) -> Result<Arc<dyn TextModel>, EmbedError> {
-        if !self.loaded_once.load(Ordering::SeqCst) {
-            self.set_status(EmbedderStatus::Downloading {
-                done: 0,
-                total: None,
-            });
+        let watching = !self.loaded_once.load(Ordering::SeqCst);
+        if watching {
+            self.report_download();
         }
         let loader = Arc::clone(&self.loader);
         let threads = self.current_threads();
-        let outcome = tokio::task::spawn_blocking(move || loader(threads))
-            .await
-            .map_err(|_| local_error("local embedding model load was cancelled"))?;
+        let load = tokio::task::spawn_blocking(move || loader(threads));
+        let outcome = if watching {
+            self.await_load(load).await
+        } else {
+            load.await
+                .map_err(|_| local_error("local embedding model load was cancelled"))?
+        };
         match outcome {
             Ok(model) => {
                 *lock(&self.loaded) = Some(Arc::clone(&model));
@@ -253,9 +254,14 @@ impl Embedder for LocalEmbedder {
     async fn status(&self) -> EmbedderStatus {
         self.maybe_unload();
         match self.current_status() {
-            status @ (EmbedderStatus::Ready
-            | EmbedderStatus::Downloading { .. }
-            | EmbedderStatus::Failed { .. }) => status,
+            EmbedderStatus::Downloading { .. } => {
+                let total = self.config.model.download_bytes();
+                EmbedderStatus::Downloading {
+                    done: download_done(self.download_done.load(Ordering::SeqCst), total),
+                    total: Some(total),
+                }
+            }
+            status @ (EmbedderStatus::Ready | EmbedderStatus::Failed { .. }) => status,
             EmbedderStatus::Disabled | EmbedderStatus::NotDownloaded => {
                 EmbedderStatus::NotDownloaded
             }
@@ -278,6 +284,12 @@ fn normalised_threads(threads: usize) -> usize {
     }
 }
 
+pub(super) fn download_done(done: u64, total: u64) -> u64 {
+    done.min(total)
+}
+
+#[cfg(test)]
+mod progress_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

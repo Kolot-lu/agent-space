@@ -102,6 +102,7 @@ export * from "./ResumeStatus";
 export * from "./ReviewTarget";
 export * from "./RoleModel";
 export * from "./RollbackOutcome";
+export * from "./SemanticModelInfo";
 export * from "./SemanticSearchStatus";
 export * from "./Sender";
 export * from "./SensitiveString";

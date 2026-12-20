@@ -126,6 +126,9 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::SetSemanticSearch { .. } => {
             Parity::UiOnly("user consent for a large model download; agents must not toggle it")
         }
+        Command::GetSemanticSearch => {
+            Parity::UiOnly("device-wide semantic-search status for the settings screen")
+        }
         Command::GetResources | Command::SetDeviceProfile { .. } | Command::UseAutomaticLimits => {
             Parity::UiOnly("device profile and automatic limits; like semantic search")
         }
@@ -221,6 +224,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::GetAttachmentContent { .. } => "GetAttachmentContent",
         Command::MemoryStatus { .. } => "MemoryStatus",
         Command::SetSemanticSearch { .. } => "SetSemanticSearch",
+        Command::GetSemanticSearch => "GetSemanticSearch",
         Command::GetResources => "GetResources",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::UseAutomaticLimits => "UseAutomaticLimits",
