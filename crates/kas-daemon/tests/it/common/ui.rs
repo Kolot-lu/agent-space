@@ -17,12 +17,19 @@ enum FrameHit<T> {
     Keep(Box<ServerMessage>),
 }
 
+fn remember_frame(seen: &mut Option<&mut Vec<String>>, message: &ServerMessage) {
+    if let Some(seen) = seen.as_mut() {
+        seen.push(serde_json::to_string(message).expect("encode frame"));
+    }
+}
+
 /// Drains `backlog` then the socket until `classify` returns [`FrameHit::Found`].
 async fn wait_frame<T>(
     ws: &mut kas_server::testing::WsStream,
     backlog: &mut VecDeque<ServerMessage>,
     mut classify: impl FnMut(ServerMessage) -> FrameHit<T>,
     what: &str,
+    mut seen: Option<&mut Vec<String>>,
 ) -> T {
     let mut kept = VecDeque::new();
     while let Some(message) = backlog.pop_front() {
@@ -40,6 +47,7 @@ async fn wait_frame<T>(
         let Some(message) = recv_server_timeout(ws, Duration::from_millis(500)).await else {
             continue;
         };
+        remember_frame(&mut seen, &message);
         match classify(message) {
             FrameHit::Found(value) => return value,
             FrameHit::Keep(message) => backlog.push_back(*message),
@@ -138,6 +146,25 @@ pub(crate) async fn await_response(
     request_id: RequestId,
     backlog: &mut VecDeque<ServerMessage>,
 ) -> CommandOutput {
+    await_response_inner(ws, request_id, backlog, None).await
+}
+
+/// Like [`await_response`], recording every socket frame JSON onto `seen`.
+pub(crate) async fn await_response_seen(
+    ws: &mut kas_server::testing::WsStream,
+    request_id: RequestId,
+    backlog: &mut VecDeque<ServerMessage>,
+    seen: &mut Vec<String>,
+) -> CommandOutput {
+    await_response_inner(ws, request_id, backlog, Some(seen)).await
+}
+
+async fn await_response_inner(
+    ws: &mut kas_server::testing::WsStream,
+    request_id: RequestId,
+    backlog: &mut VecDeque<ServerMessage>,
+    seen: Option<&mut Vec<String>>,
+) -> CommandOutput {
     wait_frame(
         ws,
         backlog,
@@ -153,6 +180,7 @@ pub(crate) async fn await_response(
             other => FrameHit::Keep(Box::new(other)),
         },
         &format!("response {request_id:?}"),
+        seen,
     )
     .await
 }
@@ -166,6 +194,18 @@ pub(crate) async fn request_output(
 ) -> CommandOutput {
     send_request(ws, request_id, command).await;
     await_response(ws, request_id, backlog).await
+}
+
+/// Like [`request_output`], recording every socket frame JSON onto `seen`.
+pub(crate) async fn request_output_seen(
+    ws: &mut kas_server::testing::WsStream,
+    request_id: RequestId,
+    command: Command,
+    backlog: &mut VecDeque<ServerMessage>,
+    seen: &mut Vec<String>,
+) -> CommandOutput {
+    send_request(ws, request_id, command).await;
+    await_response_seen(ws, request_id, backlog, seen).await
 }
 
 /// Waits until a `PermissionSaved` event matches `pred`.
@@ -184,6 +224,7 @@ pub(crate) async fn wait_permission_saved(
             other => FrameHit::Keep(Box::new(other)),
         },
         "PermissionSaved",
+        None,
     )
     .await
 }

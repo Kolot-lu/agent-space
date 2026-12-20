@@ -10,6 +10,7 @@ mod mailbox_delivery;
 mod mcp_streamable_session;
 mod memory_compose;
 mod model_settings_ws;
+mod onboarding_e2e;
 mod panic_cli;
 mod pending_restore;
 mod plan_compose;
