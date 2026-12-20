@@ -8,16 +8,37 @@ import {
   SAMPLE_PHASES,
   SAMPLE_TASKS,
   emptyPlanOverview,
-  sampleNodeDetail,
+  planOverviewWithoutForecast,
+  planOverviewWithoutPhases,
   samplePlanOverview,
 } from "./plan-sample";
+import { sampleNodeDetail } from "./plan-sample-detail";
+import type { Task } from "../src/generated";
 
 export type PlanFakeState = {
   overview: PlanOverview;
+  tasks: Task[];
+  phaseFetches: number;
 };
 
-export function defaultPlanFakeState(empty = false): PlanFakeState {
-  return { overview: empty ? emptyPlanOverview() : samplePlanOverview() };
+export type PlanFakeKind = boolean | "no-phases" | "no-forecast";
+
+export function defaultPlanFakeState(
+  empty: PlanFakeKind = false,
+): PlanFakeState {
+  const overview =
+    empty === true
+      ? emptyPlanOverview()
+      : empty === "no-phases"
+        ? planOverviewWithoutPhases()
+        : empty === "no-forecast"
+          ? planOverviewWithoutForecast()
+          : samplePlanOverview();
+  return {
+    overview,
+    tasks: SAMPLE_TASKS.map((task) => ({ ...task })),
+    phaseFetches: 0,
+  };
 }
 
 /**
@@ -27,8 +48,10 @@ export function bindPlanFakeDaemon(options: {
   readonly socket: FakeWebSocket;
   readonly state: PlanFakeState;
   readonly pushLive?: boolean;
+  readonly refreshExpanded?: boolean;
 }): {
   pushLiveNodes: () => void;
+  pushPlanChanged: () => void;
 } {
   const { socket, state } = options;
   let layouts = 0;
@@ -78,7 +101,7 @@ export function bindPlanFakeDaemon(options: {
       return;
     }
     if (command.type === "list_tasks") {
-      replyOk(id, { type: "tasks", tasks: SAMPLE_TASKS });
+      replyOk(id, { type: "tasks", tasks: state.tasks });
       return;
     }
     if (command.type === "get_plan_overview") {
@@ -119,19 +142,39 @@ export function bindPlanFakeDaemon(options: {
       return;
     }
     if (command.type === "get_plan_phase") {
-      const phase = SAMPLE_PHASES.find((item) => item.id === command.phase_id);
-      const tasks = SAMPLE_TASKS.filter((task) => task.phase_id === command.phase_id);
+      state.phaseFetches += 1;
+      if (options.refreshExpanded === true && state.phaseFetches === 1) {
+        queueMicrotask(() => {
+          state.tasks = state.tasks.map((task) =>
+            task.title === "Orders API"
+              ? { ...task, title: "Orders API refreshed" }
+              : task,
+          );
+          pushPlanChanged();
+        });
+      }
+      const view = state.overview.phases.find(
+        (item) => item.phase.id === command.phase_id,
+      );
+      const phase =
+        view?.phase ??
+        SAMPLE_PHASES.find((item) => item.id === command.phase_id);
       if (phase == null) {
+        reply({
+          type: "response",
+          id,
+          outcome: {
+            status: "failure",
+            error: { code: "not_found", message: "Plan phase not found." },
+          },
+        });
         return;
       }
       replyOk(id, {
         type: "plan_phase_detail",
         detail: {
-          view: {
-            phase,
-            progress: state.overview.product,
-          },
-          tasks,
+          view: view ?? { phase, progress: state.overview.product },
+          tasks: state.tasks.filter((task) => task.phase_id === command.phase_id),
         },
       });
     }
@@ -147,5 +190,14 @@ export function bindPlanFakeDaemon(options: {
     );
   }
 
-  return { pushLiveNodes };
+  function pushPlanChanged(): void {
+    socket.simulateMessage(
+      JSON.stringify({
+        type: "event",
+        event: { type: "plan_changed", project: SAMPLE_PROJECT_ID },
+      }),
+    );
+  }
+
+  return { pushLiveNodes, pushPlanChanged };
 }

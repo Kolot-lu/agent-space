@@ -9,6 +9,7 @@ import {
   type PlanController,
 } from "./plan-controller";
 import { moveTreeCursor } from "./plan-tree";
+import { PlanPhases } from "./plan-phases";
 import { PlanLegend, PlanToolbar, type PlanTab } from "./plan-toolbar";
 
 export type PlanScreenProps = {
@@ -18,7 +19,7 @@ export type PlanScreenProps = {
 };
 
 /**
- * Project Plan: mind map canvas, node panel and a Phases placeholder.
+ * Project Plan: mind map canvas, node panel and the Phases tab.
  */
 export function PlanScreen(props: PlanScreenProps) {
   const controller =
@@ -36,6 +37,9 @@ export function PlanScreen(props: PlanScreenProps) {
   });
 
   const onCanvasKey = (key: string): void => {
+    if (tab() !== "map") {
+      return;
+    }
     if (key === "Escape") {
       controller.select(null, false);
       return;
@@ -131,12 +135,14 @@ export function PlanScreen(props: PlanScreenProps) {
           description="Ask the coordinator to plan this project."
         />
       </If>
-      <If when={tab() === "phases" && !controller.empty()}>
-        <EmptyState
-          testID="plan-phases-placeholder"
-          title="Phases"
-          description="The phases view is next. Use Mind map to browse the plan."
-        />
+      <If
+        when={
+          tab() === "phases" &&
+          controller.overview() != null &&
+          !controller.empty()
+        }
+      >
+        <PlanPhases controller={controller} />
       </If>
       <If
         when={

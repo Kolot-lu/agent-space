@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { PhaseView } from "../../generated";
 import { Icon, IconButton, SegmentedControl, SelectField } from "../../ui";
+import { planPhaseLabel } from "./plan-phase-list";
 
 export type PlanTab = "map" | "phases";
 
@@ -26,7 +27,7 @@ export function PlanToolbar(props: PlanToolbarProps) {
     { value: "all", label: "All phases" },
     ...props.phases.map((view) => ({
       value: view.phase.id,
-      label: `${view.phase.number} · ${view.phase.name}`,
+      label: planPhaseLabel(view),
     })),
   ];
   return (
@@ -48,7 +49,7 @@ export function PlanToolbar(props: PlanToolbarProps) {
         onChange={(value) => props.onTab(value)}
       />
       <View class="flex-1" />
-      <If when={props.showMapControls}>
+      <If when={props.tab === "map" && props.showMapControls}>
         <View class="w-[170px]">
           <SelectField
             label="Phase"

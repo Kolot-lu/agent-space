@@ -9,10 +9,28 @@ import { TopBar } from "../src/shell/top-bar";
 import {
   bindPlanFakeDaemon,
   defaultPlanFakeState,
+  type PlanFakeKind,
 } from "./plan-fake-daemon";
 import { PLAN_NOW_MS } from "./plan-sample";
 
-export type PlanHarnessView = "map" | "empty" | "live" | "live-clock";
+export type PlanHarnessView =
+  | "map"
+  | "empty"
+  | "live"
+  | "live-clock"
+  | "no-phases"
+  | "no-forecast"
+  | "phases-refresh";
+
+function fakeKind(view: PlanHarnessView): PlanFakeKind {
+  if (view === "empty") {
+    return true;
+  }
+  if (view === "no-phases" || view === "no-forecast") {
+    return view;
+  }
+  return false;
+}
 
 /**
  * Fake-daemon Plan harness for interaction tests and screenshots.
@@ -28,8 +46,9 @@ export function mountPlanView(view: PlanHarnessView): void {
     });
     bindPlanFakeDaemon({
       socket,
-      state: defaultPlanFakeState(view === "empty"),
+      state: defaultPlanFakeState(fakeKind(view)),
       pushLive: view === "live" || view === "live-clock",
+      refreshExpanded: view === "phases-refresh",
     });
     client.start();
     const controller = createPlanController({

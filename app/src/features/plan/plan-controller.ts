@@ -3,6 +3,7 @@ import { type DaemonClient, type PlanMapNode } from "../../api";
 import type {
   NodeDetail,
   NodeView,
+  PhaseId,
   PlanEdge,
   PlanNodeId,
   PlanOverview,
@@ -17,6 +18,8 @@ import {
 } from "./plan-live";
 import { createPlanLoader } from "./plan-load";
 import { dimmedIdsForPhase } from "./plan-phase";
+import { createPlanPhaseExpand } from "./plan-phase-expand";
+import { orderedPlanPhases } from "./plan-phase-list";
 import { childCountOf } from "./plan-tree";
 import {
   fittedViewport,
@@ -25,18 +28,13 @@ import {
   zoomedViewport,
 } from "./plan-view";
 import type { Viewport } from "./viewport";
-
 export type PlanController = ReturnType<typeof createPlanController>;
-
 export type PlanControllerOptions = {
   readonly getClient: () => DaemonClient | null;
   readonly getProjectId: () => ProjectId | null;
   readonly nowMs?: () => number;
 };
-
-/**
- * Plan overview, layout, selection, collapse, live marks and viewport.
- */
+/** Plan overview, layout, selection, collapse, phases and viewport. */
 export function createPlanController(options: PlanControllerOptions) {
   const overview = signal<PlanOverview | null>(null);
   const nodes = signal<PlanMapNode[]>([]);
@@ -85,6 +83,12 @@ export function createPlanController(options: PlanControllerOptions) {
     );
   }
 
+  const expansion = createPlanPhaseExpand({
+    getClient: options.getClient,
+    getProjectId: options.getProjectId,
+    alive: () => alive,
+  });
+
   const loader = createPlanLoader({
     getClient: options.getClient,
     getProjectId: options.getProjectId,
@@ -111,6 +115,12 @@ export function createPlanController(options: PlanControllerOptions) {
       }
     },
     refreshPhaseDim,
+    afterReload: async () => {
+      expansion.dropMissing(
+        (overview()?.phases ?? []).map((view) => view.phase.id),
+      );
+      await expansion.refreshExpanded();
+    },
   });
 
   cleanup(() => {
@@ -280,6 +290,11 @@ export function createPlanController(options: PlanControllerOptions) {
     },
     liveText: () => liveBannerText(nodes().length, live().newestTitle),
     empty,
-    phases: () => overview()?.phases ?? [],
+    phases: () => orderedPlanPhases(overview()?.phases ?? []),
+    phaseExpanded: expansion.isExpanded,
+    phaseDetail: expansion.detailOf,
+    phaseLoading: expansion.loadingOf,
+    phaseError: expansion.errorOf,
+    togglePhase: expansion.toggle,
   };
 }

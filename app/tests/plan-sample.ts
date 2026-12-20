@@ -1,13 +1,14 @@
 import type {
-  NodeDetail,
+  Forecast,
   NodeView,
+  PhaseView,
   PlanEdge,
   PlanNode,
   PlanOverview,
   PlanPhase,
   Progress,
   Task,
-  TaskBrief,
+  TaskStatus,
 } from "../src/generated";
 import { SAMPLE_PROJECT_ID } from "../src/api/sample-project";
 
@@ -39,6 +40,7 @@ export const PHASE_IDS = {
   foundations: "20000000-0000-4000-8000-000000000001",
   orders: "20000000-0000-4000-8000-000000000002",
   admin: "20000000-0000-4000-8000-000000000003",
+  handover: "20000000-0000-4000-8000-000000000004",
 } as const;
 
 export const TASK_IDS = {
@@ -131,6 +133,7 @@ function phase(
   number: number,
   name: string,
   goal: string,
+  exit: readonly string[],
 ): PlanPhase {
   return {
     id,
@@ -138,7 +141,7 @@ function phase(
     number,
     name,
     goal,
-    exit_criteria: [],
+    exit_criteria: [...exit],
     created_at: PLAN_NOW_MS,
   };
 }
@@ -148,6 +151,7 @@ function task(
   title: string,
   role: string,
   phaseId: string,
+  status: TaskStatus = { type: "todo" },
 ): Task {
   return {
     id,
@@ -156,23 +160,70 @@ function task(
     title,
     spec: { description: "", steps: [], files: [], acceptance: [] },
     role,
-    status: { type: "todo" },
+    status,
     depends_on: [],
     active_ms: 0,
   };
 }
 
+function forecast(
+  confidence: Forecast["confidence"],
+  p50: number,
+  p85: number,
+): Forecast {
+  return { p50_hours: p50, p85_hours: p85, samples: 8, confidence };
+}
+
 export const SAMPLE_PHASES: PlanPhase[] = [
-  phase(PHASE_IDS.foundations, 1, "Foundations", "schema, catalog, CI"),
-  phase(PHASE_IDS.orders, 2, "Orders & payments", "customers can place orders"),
-  phase(PHASE_IDS.admin, 3, "Admin", "staff can manage orders"),
+  phase(PHASE_IDS.foundations, 1, "Foundations", "schema, catalog, CI", [
+    "catalog endpoints live",
+    "CI green on main",
+  ]),
+  phase(PHASE_IDS.orders, 2, "Orders & payments", "customers can place orders", [
+    "checkout e2e green",
+    "payments webhook verified",
+  ]),
+  phase(PHASE_IDS.admin, 3, "Admin", "staff can manage orders", [
+    "admin dashboard behind SSO",
+  ]),
+  phase(PHASE_IDS.handover, 4, "Handover", "ops can run the shop", [
+    "runbook published",
+  ]),
 ];
 
 export const SAMPLE_TASKS: Task[] = [
-  task(TASK_IDS.schema, "Postgres schema", "backend", PHASE_IDS.foundations),
-  task(TASK_IDS.ordersApi, "Orders API", "backend", PHASE_IDS.orders),
-  task(TASK_IDS.checkout, "Checkout UI", "frontend", PHASE_IDS.orders),
+  task(TASK_IDS.schema, "Postgres schema", "backend", PHASE_IDS.foundations, {
+    type: "done",
+  }),
+  task(TASK_IDS.ordersApi, "Orders API", "backend", PHASE_IDS.orders, {
+    type: "in_progress",
+  }),
+  task(TASK_IDS.checkout, "Checkout UI", "frontend", PHASE_IDS.orders, {
+    type: "review",
+  }),
   task(TASK_IDS.admin, "Admin dashboard shell", "frontend", PHASE_IDS.admin),
+];
+
+export const SAMPLE_PHASE_VIEWS: PhaseView[] = [
+  {
+    phase: SAMPLE_PHASES[0]!,
+    progress: progress("done", 100),
+    forecast: forecast("high", 2, 3),
+  },
+  {
+    phase: SAMPLE_PHASES[1]!,
+    progress: progress("in_progress", 55),
+    forecast: forecast("low", 12, 18),
+  },
+  {
+    phase: SAMPLE_PHASES[2]!,
+    progress: progress("todo", 0),
+    forecast: forecast("medium", 6, 9),
+  },
+  {
+    phase: SAMPLE_PHASES[3]!,
+    progress: progress("empty", 0),
+  },
 ];
 
 export const NODE_TASKS: Record<string, readonly string[]> = {
@@ -188,11 +239,9 @@ export function samplePlanOverview(live = false): PlanOverview {
   return {
     nodes,
     edges: EDGES,
-    phases: SAMPLE_PHASES.map((item) => ({
-      phase: item,
-      progress: progress("todo", 0),
-    })),
+    phases: SAMPLE_PHASE_VIEWS,
     product: progress("in_progress", 62),
+    product_forecast: forecast("medium", 20, 28),
   };
 }
 
@@ -205,45 +254,21 @@ export function emptyPlanOverview(): PlanOverview {
   };
 }
 
-export function sampleNodeDetail(
-  overview: PlanOverview,
-  nodeId: string,
-): NodeDetail | null {
-  const view = overview.nodes.find((item) => item.node.id === nodeId);
-  if (view == null) {
-    return null;
-  }
-  const breadcrumb = [];
-  let cursor: PlanNode | undefined = view.node;
-  const byId = new Map(overview.nodes.map((item) => [item.node.id, item.node]));
-  const chain: PlanNode[] = [];
-  while (cursor != null) {
-    chain.unshift(cursor);
-    cursor = cursor.parent != null ? byId.get(cursor.parent) : undefined;
-  }
-  for (const item of chain) {
-    breadcrumb.push({ id: item.id, title: item.title });
-  }
-  const taskIds = NODE_TASKS[nodeId] ?? [];
-  const tasks: TaskBrief[] = SAMPLE_TASKS.filter((item) =>
-    taskIds.includes(item.id),
-  ).map((item) => ({
-    id: item.id,
-    title: item.title,
-    role: item.role,
-    status: item.status,
-  }));
+export function planOverviewWithoutPhases(): PlanOverview {
   return {
-    view,
-    breadcrumb,
-    children: overview.nodes.filter((item) => item.node.parent === nodeId),
-    tasks,
-    edges: overview.edges.filter(
-      (edge) => edge.from === nodeId || edge.to === nodeId,
+    ...samplePlanOverview(),
+    phases: [],
+  };
+}
+
+export function planOverviewWithoutForecast(): PlanOverview {
+  const overview = samplePlanOverview();
+  return {
+    ...overview,
+    phases: overview.phases.map((view) =>
+      view.phase.id === PHASE_IDS.admin
+        ? { phase: view.phase, progress: view.progress }
+        : view,
     ),
-    decisions:
-      nodeId === PLAN_IDS.ordersApi
-        ? [{ id: "40000000-0000-4000-8000-000000000001", title: "D-7 Money as integer cents" }]
-        : [],
   };
 }

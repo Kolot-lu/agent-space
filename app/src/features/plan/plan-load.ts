@@ -48,6 +48,7 @@ export function createPlanLoader(options: {
   readonly state: PlanLoadState;
   readonly onFirstLayout: () => void;
   readonly refreshPhaseDim: () => Promise<void>;
+  readonly afterReload?: () => Promise<void>;
 }): {
   reload: (opts?: { keepView?: boolean }) => Promise<void>;
   loadDetail: (id: PlanNodeId) => Promise<void>;
@@ -132,6 +133,9 @@ export function createPlanLoader(options: {
       }
       if (state.selectedId() != null && state.panelOpen()) {
         await loadDetail(state.selectedId()!);
+      }
+      if (options.afterReload != null) {
+        await options.afterReload();
       }
     } catch (error) {
       if (options.alive()) {
