@@ -177,5 +177,10 @@ name = "overlap_service"
 path = "tests/overlap_service.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "plan_service"
+path = "tests/plan_service/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

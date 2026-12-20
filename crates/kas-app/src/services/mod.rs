@@ -17,6 +17,7 @@ mod memory;
 mod model_catalog;
 mod overlap;
 mod panic;
+mod plan;
 mod project;
 mod provider_setup;
 mod resources;
@@ -50,6 +51,10 @@ pub use memory::{
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
 pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};
+pub use plan::{
+    NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, PlanService, ProgressReport,
+    TaskBrief,
+};
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
 pub use resources::{
@@ -59,3 +64,10 @@ pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
+
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}

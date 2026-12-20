@@ -131,4 +131,8 @@ project_id: ProjectId, } | { "type": "overlaps_changed",
 /**
  * Project whose overlaps changed.
  */
-project_id: ProjectId, };
+project_id: ProjectId, } | { "type": "plan_changed", 
+/**
+ * Project whose plan changed.
+ */
+project: ProjectId, };

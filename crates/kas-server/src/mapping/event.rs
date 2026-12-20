@@ -101,6 +101,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::OverlapsChanged { project } => Event::OverlapsChanged {
             project_id: wire::ProjectId::new(project.to_string()),
         },
+        AppEvent::PlanChanged { project } => Event::PlanChanged {
+            project: wire::ProjectId::new(project.to_string()),
+        },
     }
 }
 
@@ -356,6 +359,18 @@ mod tests {
             }
             other => panic!("expected SemanticSearchChanged, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn plan_changed_maps_to_wire() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        let wire = event(AppEvent::PlanChanged { project });
+        assert_eq!(
+            wire,
+            Event::PlanChanged {
+                project: kas_protocol::ProjectId::new(project.to_string()),
+            }
+        );
     }
 
     #[test]

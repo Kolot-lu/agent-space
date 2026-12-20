@@ -191,7 +191,7 @@ impl ReviewService {
     /// Applies a command and persists without `TaskService` auto-checkpoints.
     async fn transition(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
         let mut task = self.load_task(id).await?;
-        task.apply(command)?;
+        task.apply_at(command, self.deps.clock.now())?;
         crate::services::lookup::save_task(&self.deps, task).await
     }
 

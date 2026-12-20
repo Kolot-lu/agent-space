@@ -143,4 +143,9 @@ pub enum Event {
         /// Project whose overlaps changed.
         project_id: ProjectId,
     },
+    /// Built-in plan changed. Clients refetch overview and layout.
+    PlanChanged {
+        /// Project whose plan changed.
+        project: ProjectId,
+    },
 }

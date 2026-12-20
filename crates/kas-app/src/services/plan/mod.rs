@@ -1,0 +1,16 @@
+//! Built-in plan: node and phase CRUD, derived views, layout and change events.
+
+mod cycles;
+mod listen;
+mod nodes;
+mod phases;
+mod reads;
+mod service;
+mod throttle;
+mod views;
+
+pub(super) use crate::services::lock;
+pub use service::PlanService;
+pub use views::{
+    NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, ProgressReport, TaskBrief,
+};

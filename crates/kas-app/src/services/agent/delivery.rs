@@ -2,6 +2,7 @@
 //! commands, mailbox delivery and permission auto-resolution.
 
 use super::permissions::{policy_auto_option, resolve_permission};
+use super::turn_time::{TurnClock, add_assignee_active_time};
 use super::{load_agent, save_agent};
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
@@ -17,6 +18,7 @@ pub(super) struct AgentEventSink {
     deps: Deps,
     mailbox: Arc<MailboxService>,
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+    turn: TurnClock,
 }
 
 impl AgentEventSink {
@@ -31,6 +33,7 @@ impl AgentEventSink {
             deps,
             mailbox,
             sessions,
+            turn: TurnClock::new(),
         }
     }
 }
@@ -39,6 +42,7 @@ impl AgentEventSink {
 impl EventSink for AgentEventSink {
     async fn emit(&self, kind: AgentEventKind) {
         let at = self.deps.clock.now();
+        self.turn.note_event(at);
         let Ok(event) = self
             .deps
             .event_log
@@ -52,6 +56,9 @@ impl EventSink for AgentEventSink {
             .publish(AppEvent::AgentEventAppended { event });
         match kind {
             AgentEventKind::TurnFinished { .. } => {
+                if let Some(active) = self.turn.finish(at) {
+                    add_assignee_active_time(&self.deps, self.agent_id, active).await;
+                }
                 if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
                     && matches!(agent.status(), AgentStatus::WaitingLimit { .. })
                 {

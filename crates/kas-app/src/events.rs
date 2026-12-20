@@ -137,6 +137,11 @@ pub enum AppEvent {
         /// Project whose overlaps changed.
         project: ProjectId,
     },
+    /// The built-in plan of a project changed. Clients refetch overview and layout.
+    PlanChanged {
+        /// Project whose plan changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

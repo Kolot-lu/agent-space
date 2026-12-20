@@ -7,6 +7,7 @@ mod pause;
 mod permissions;
 mod send_user;
 mod storage;
+mod turn_time;
 mod user_message;
 mod workspace_ops;
 
@@ -15,6 +16,8 @@ use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{Agent, AgentId, ProjectId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+pub(super) use crate::services::lock;
 
 /// What [`AgentService::pause_all`] did.
 #[derive(Debug, Clone)]

@@ -63,14 +63,14 @@ impl TaskService {
         self.save_task(task).await
     }
 
-    /// Applies a workflow command via [`Task::apply`] only.
+    /// Applies a workflow command via [`Task::apply_at`] with the service clock.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`] on invalid transitions, or storage
     /// failures.
     pub async fn apply(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
         let mut task = self.load_task(id).await?;
-        task.apply(command)?;
+        task.apply_at(command, self.deps.clock.now())?;
         let task = self.save_task(task).await?;
         match command {
             TaskCommand::Start => {
@@ -99,18 +99,19 @@ impl TaskService {
         let mut task = self.load_task(id).await?;
         task.set_summary(Some(summary));
         let status = task.status().clone();
+        let now = self.deps.clock.now();
         let mut auto_labels: Vec<&'static str> = Vec::new();
         match status {
             TaskStatus::Review => {}
             TaskStatus::Todo => {
-                task.apply(TaskCommand::Start)?;
-                task.apply(TaskCommand::SubmitForReview)?;
+                task.apply_at(TaskCommand::Start, now)?;
+                task.apply_at(TaskCommand::SubmitForReview, now)?;
                 // Same disk state as after Start; only the review label is meaningful.
                 auto_labels.push(LABEL_SUBMITTED);
             }
-            // InProgress → Review; Done/Blocked → InvalidTransition via apply.
+            // InProgress → Review; Done/Blocked → InvalidTransition via apply_at.
             TaskStatus::InProgress | TaskStatus::Done | TaskStatus::Blocked { .. } => {
-                task.apply(TaskCommand::SubmitForReview)?;
+                task.apply_at(TaskCommand::SubmitForReview, now)?;
                 auto_labels.push(LABEL_SUBMITTED);
             }
         }
