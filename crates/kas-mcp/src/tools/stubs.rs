@@ -16,18 +16,12 @@ const COORDINATOR_STUBS: &[&str] = &[
     "reconcile_plan",
     "list_mcp_servers",
     "request_mcp_server",
-    "get_project_settings",
-    "propose_settings_change",
-    "onboard_project",
-    "get_onboarding_findings",
-    "changeset_status",
-    "undo_change",
     "list_skills",
     "get_skill",
     "attach_skill",
 ];
 
-const WORKER_STUBS: &[&str] = &["get_my_settings", "get_skill"];
+const WORKER_STUBS: &[&str] = &["get_skill"];
 
 /// Stub tool router for the coordinator toolset.
 #[must_use]

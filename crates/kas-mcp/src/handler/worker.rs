@@ -1,5 +1,6 @@
 //! Worker-only MCP tools.
 
+use super::coordinator::format_my_settings;
 use crate::format::{app_err, format_task, map_app_result, text_lines_or_empty, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -10,6 +11,24 @@ use kas_domain::{AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender};
 
 #[tool_router(router = worker_router, vis = "pub(crate)")]
 impl McpHandler {
+    /// Role, model, rule titles and secret names for the calling worker.
+    #[tool(description = "Get this worker's role, model, rule titles and secret names")]
+    async fn get_my_settings(
+        &self,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_worker_caller(&ctx, &self.tokens)?;
+        let Some(changesets) = self.app.changesets() else {
+            return Ok(crate::format::text_err("settings are not available"));
+        };
+        let mine = changesets.my_settings(caller.agent_id).await;
+        let project = self.app.projects().get(caller.project_id).await;
+        match (mine, project) {
+            (Ok(mine), Ok(project)) => Ok(text_ok(format_my_settings(&mine, &project))),
+            (Err(err), _) | (_, Err(err)) => Ok(app_err(&err)),
+        }
+    }
+
     /// Returns the task assigned to the calling worker, if any.
     #[tool(description = "Get the task assigned to the calling worker")]
     async fn get_my_task(

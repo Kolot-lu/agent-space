@@ -5,10 +5,11 @@ use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
 use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
-    AgentService, AutonomyService, CheckpointService, CommandService, CoordinatorService,
-    DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, ReportService, ResourceGovernor,
-    ReviewService, SecretsService, SettingsService, StorageService, TimelineService,
+    AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
+    CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
+    OnboardingService, OverlapService, PanicService, PlanService, ProviderSetupService,
+    ReportService, ResourceGovernor, ReviewService, SecretsService, SettingsService,
+    StorageService, TimelineService,
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
@@ -43,6 +44,8 @@ pub(super) struct AppServices {
     pub(super) rules: Arc<RulesService>,
     pub(super) questions: Arc<kas_app::QuestionService>,
     pub(super) plan: Arc<PlanService>,
+    pub(super) changesets: Arc<ChangesetService>,
+    pub(super) onboarding: Arc<OnboardingService>,
     pub(super) embedder: Arc<SwitchableEmbedder>,
     pub(super) data_dir: PathBuf,
     pub(super) coordinator: Arc<CoordinatorService>,
@@ -124,6 +127,8 @@ impl AppServices {
             context: self.context,
             plan: self.plan,
             questions: self.questions,
+            changesets: self.changesets,
+            onboarding: self.onboarding,
             mcp_tokens,
             listener,
             shutdown,

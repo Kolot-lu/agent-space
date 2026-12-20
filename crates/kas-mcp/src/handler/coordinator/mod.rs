@@ -17,4 +17,8 @@ mod helpers;
 mod overlaps;
 mod permissions;
 mod project;
+mod settings;
+mod settings_text;
 mod tasks;
+
+pub(in crate::handler) use settings_text::format_my_settings;

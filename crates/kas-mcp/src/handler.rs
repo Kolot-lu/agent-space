@@ -31,6 +31,7 @@ mod project_identity;
 mod project_ops;
 mod rules;
 mod secrets;
+mod settings_parse;
 mod storage;
 mod worker;
 
@@ -109,6 +110,7 @@ impl McpHandler {
             + Self::coord_project_router()
             + Self::coord_feed_router()
             + Self::coord_autonomy_router()
+            + Self::coord_settings_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()

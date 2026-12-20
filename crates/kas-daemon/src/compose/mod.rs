@@ -8,14 +8,16 @@ mod memory;
 mod plan;
 mod runtime;
 mod services;
+mod settings;
 mod startup;
 mod wiring;
 
 use crate::config::Config;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
-    AgentService, CommandService, Deps, MailboxService, ModelCatalogService, PlanService,
-    ProviderSetupService, QuestionService, ResourceGovernor, SecretStore, SettingsService,
+    AgentService, ChangesetService, CommandService, Deps, MailboxService, ModelCatalogService,
+    OnboardingService, PlanService, ProviderSetupService, QuestionService, ResourceGovernor,
+    SecretStore, SettingsService,
 };
 use kas_mcp::{McpSurface, TokenRegistry};
 use kas_server::{ShutdownHandle, UiServer};
@@ -73,6 +75,10 @@ pub struct Composed {
     pub plan: Arc<PlanService>,
     /// Coordinator questions; kept so the asker-stopped listener stays alive.
     pub questions: Arc<QuestionService>,
+    /// Process-wide settings changesets, shared by `/mcp` and later `/ui`.
+    pub changesets: Arc<ChangesetService>,
+    /// Process-wide onboarding service, shared by `/mcp` and later `/ui`.
+    pub onboarding: Arc<OnboardingService>,
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
@@ -180,6 +186,16 @@ async fn finish_compose(
         Arc::clone(&ready.memory_stack.memory),
         Arc::clone(&ready.memory_stack.rules),
     );
+    let changesets = settings::build_changesets(
+        &store,
+        host.deps.clone(),
+        Arc::clone(&ready.settings),
+        &ready.memory_stack,
+        &graph,
+        Arc::clone(&secrets),
+    );
+    let onboarding =
+        settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
     let services = finish::assemble_services(
         graph,
         governor,
@@ -187,7 +203,12 @@ async fn finish_compose(
         config.data_dir,
         local_offset,
         host.deps.clone(),
-        (Arc::clone(&secrets), questions),
+        settings::SettingsWire {
+            secrets: Arc::clone(&secrets),
+            questions,
+            changesets,
+            onboarding,
+        },
     );
     services.coordinator.bind_secrets(secrets);
     Ok(services.into_composed(host.deps, host.mcp_tokens, listener, config.ui_token))

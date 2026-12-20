@@ -3,10 +3,10 @@
 use kas_app::ports::CompletionGate;
 use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
-    AgentService, AttachmentService, AutonomyService, CheckpointService, CommandService, Deps,
-    LimitService, MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
-    ReportService, ResourceGovernor, ReviewService, SecretsService, SettingsService,
-    StorageService, TaskService,
+    AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
+    CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
+    OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
+    SecretsService, SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -36,6 +36,8 @@ pub struct McpApp {
     reports: Option<Arc<ReportService>>,
     autonomy: Option<Arc<AutonomyService>>,
     secrets: Option<Arc<SecretsService>>,
+    changesets: Option<Arc<ChangesetService>>,
+    onboarding: Option<Arc<OnboardingService>>,
 }
 
 impl Clone for McpApp {
@@ -64,6 +66,8 @@ impl Clone for McpApp {
             reports: self.reports.clone(),
             autonomy: self.autonomy.clone(),
             secrets: self.secrets.clone(),
+            changesets: self.changesets.clone(),
+            onboarding: self.onboarding.clone(),
         }
     }
 }
@@ -119,6 +123,8 @@ impl McpApp {
             reports: None,
             autonomy: None,
             secrets: None,
+            changesets: None,
+            onboarding: None,
         }
     }
 
@@ -163,6 +169,20 @@ impl McpApp {
     #[must_use]
     pub fn with_secrets(mut self, secrets: Arc<SecretsService>) -> Self {
         self.secrets = Some(secrets);
+        self
+    }
+
+    /// Attaches the process-wide changeset service used by settings MCP tools.
+    #[must_use]
+    pub fn with_changesets(mut self, changesets: Arc<ChangesetService>) -> Self {
+        self.changesets = Some(changesets);
+        self
+    }
+
+    /// Attaches the process-wide onboarding service used by onboarding MCP tools.
+    #[must_use]
+    pub fn with_onboarding(mut self, onboarding: Arc<OnboardingService>) -> Self {
+        self.onboarding = Some(onboarding);
         self
     }
 
@@ -296,6 +316,18 @@ impl McpApp {
     #[must_use]
     pub fn secrets(&self) -> Option<&SecretsService> {
         self.secrets.as_deref()
+    }
+
+    /// Settings changesets, when wired.
+    #[must_use]
+    pub fn changesets(&self) -> Option<&ChangesetService> {
+        self.changesets.as_deref()
+    }
+
+    /// Project onboarding, when wired.
+    #[must_use]
+    pub fn onboarding(&self) -> Option<&OnboardingService> {
+        self.onboarding.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

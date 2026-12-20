@@ -1,0 +1,65 @@
+//! One `ChangesetService` and one `OnboardingService` for `/mcp` and later `/ui`.
+
+use super::memory::MemoryStack;
+use super::runtime::RuntimeGraph;
+use kas_app::ports::{ChangesetRepo, FeedRepo, OnboardingRepo, RepoDetector, RepoFiles};
+use kas_app::{
+    ChangesetService, ChangesetTargets, Deps, MailboxNotifier, MessageDeliverer, OnboardingService,
+    QuestionService, SecretsService, SettingsService,
+};
+use kas_index::IndexRepoDetector;
+use kas_runtime::GitRepoFiles;
+use kas_store::Store;
+use std::sync::Arc;
+
+/// Services built after recovery: secrets, coordinator questions and the two settings
+/// services, each built once for `/mcp` and later `/ui`.
+pub(super) struct SettingsWire {
+    pub secrets: Arc<SecretsService>,
+    pub questions: Arc<QuestionService>,
+    pub changesets: Arc<ChangesetService>,
+    pub onboarding: Arc<OnboardingService>,
+}
+
+/// Builds the process-wide changeset service over shared owning services.
+pub(super) fn build_changesets(
+    store: &Store,
+    deps: Deps,
+    settings: Arc<SettingsService>,
+    memory_stack: &MemoryStack,
+    graph: &RuntimeGraph,
+    secrets: Arc<SecretsService>,
+) -> Arc<ChangesetService> {
+    ChangesetService::new(
+        deps,
+        Arc::new(store.changesets()) as Arc<dyn ChangesetRepo>,
+        Arc::new(store.feed()) as Arc<dyn FeedRepo>,
+        ChangesetTargets {
+            settings,
+            rules: Arc::clone(&memory_stack.rules),
+            memory: Arc::clone(&memory_stack.memory),
+            secrets,
+            autonomy: Arc::clone(&graph.autonomy),
+            agents: Arc::clone(&graph.agents),
+        },
+    )
+}
+
+/// Builds the process-wide onboarding service over the shared changeset service.
+pub(super) fn build_onboarding(
+    store: &Store,
+    deps: Deps,
+    changesets: Arc<ChangesetService>,
+    graph: &RuntimeGraph,
+) -> Arc<OnboardingService> {
+    let notes: Arc<dyn MessageDeliverer> =
+        MailboxNotifier::new(Arc::clone(&graph.mailbox), Arc::clone(&deps.agents));
+    OnboardingService::new(
+        deps,
+        changesets,
+        Arc::new(IndexRepoDetector) as Arc<dyn RepoDetector>,
+        Arc::new(store.onboarding()) as Arc<dyn OnboardingRepo>,
+        Arc::new(GitRepoFiles::new()) as Arc<dyn RepoFiles>,
+        notes,
+    )
+}

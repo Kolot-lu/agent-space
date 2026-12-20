@@ -118,10 +118,11 @@ pub(super) fn assemble_services(
     data_dir: PathBuf,
     local_offset: UtcOffset,
     deps: Deps,
-    held: (Arc<SecretsService>, Arc<kas_app::QuestionService>),
+    wired: super::settings::SettingsWire,
 ) -> AppServices {
-    let (secrets, questions) = held;
     AppServices {
+        changesets: wired.changesets,
+        onboarding: wired.onboarding,
         agents: Arc::clone(&graph.agents),
         mailbox: Arc::clone(&graph.mailbox),
         commands: graph.commands,
@@ -138,7 +139,7 @@ pub(super) fn assemble_services(
         timeline: graph.timeline,
         reports: graph.reports,
         autonomy: graph.autonomy,
-        secrets,
+        secrets: wired.secrets,
         data: graph.data,
         limits: ready.limits,
         settings: Arc::clone(&ready.settings),
@@ -147,7 +148,7 @@ pub(super) fn assemble_services(
         memory: ready.memory_stack.memory,
         context: ready.memory_stack.context,
         rules: ready.memory_stack.rules,
-        questions,
+        questions: wired.questions,
         plan: ready.plan,
         embedder: ready.memory_stack.embedder,
         data_dir,

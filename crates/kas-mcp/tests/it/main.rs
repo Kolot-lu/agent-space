@@ -11,4 +11,5 @@ mod overlaps;
 mod parity;
 mod reports;
 mod secrets;
+mod settings;
 mod storage;

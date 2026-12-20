@@ -3,25 +3,27 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
 use kas_app::RulesService;
+use kas_app::ports::{
+    ChangesetRepo, FeedRepo, MemoryRepo, OnboardingRepo, RepoDetector, RepoFiles, RuleRepo,
+};
 use kas_app::ports::{CommandRunner, PlanRepo, ProgressParsers, SystemLoad, SystemMonitor};
-use kas_app::ports::{MemoryRepo, RuleRepo};
 use kas_app::services::MemoryService;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
-    FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeEnvFiles, FakeInstallPlanner,
-    FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo, FakeProgressParsers, FakeRuleRepo,
-    FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace,
-    FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
-    InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
-    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
+    FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakePlanRepo,
+    FakeProgressParsers, FakeRepoDetector, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
+    FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock, InMemoryAutonomyRepo,
+    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, InMemoryStorageMarks, MemoryFakes,
+    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, fake_context_service,
+    manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
-    AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, EventBus,
-    LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService,
-    ModelOption, PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService,
-    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService,
+    AgentService, AutonomyService, ChangesetService, ChangesetTargets, CommandDeps, CommandLimits,
+    CommandService, EventBus, LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo,
+    ModelCatalogService, ModelOption, OnboardingService, PlanService, ProjectService,
+    ProviderInstallPorts, ProviderSetupService, ReportService, SecretStore, SecretsService,
+    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -47,6 +49,7 @@ pub(crate) struct Fixture {
     pub coord_id: AgentId,
     pub worker_id: AgentId,
     pub memory_fakes: MemoryFakes,
+    pub detector: Arc<FakeRepoDetector>,
     pub _git: tempfile::TempDir,
 }
 
@@ -264,6 +267,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         env_files,
         secret_store as Arc<dyn SecretStore>,
     ));
+    let changeset_deps = deps.clone();
+    let changeset_feed: Arc<dyn FeedRepo> = Arc::clone(&feed);
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -277,12 +282,12 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         review,
         checkpoints,
         Arc::clone(&limits),
-        memory,
+        Arc::clone(&memory),
         context,
         UtcOffset::UTC,
     )
     .with_plan(plan)
-    .with_rules(rules);
+    .with_rules(Arc::clone(&rules));
     let reports = Arc::new(ReportService::new(
         report_deps,
         Arc::new(InMemoryReportRepo::new()),
@@ -292,10 +297,34 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     ));
     reports.bind_autonomy(Arc::clone(&autonomy));
     agents.bind_reports(Arc::clone(&reports));
+    let detector = Arc::new(FakeRepoDetector::new());
+    let changesets = ChangesetService::new(
+        changeset_deps.clone(),
+        Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,
+        changeset_feed,
+        ChangesetTargets {
+            settings: Arc::clone(&settings),
+            rules: Arc::clone(&rules),
+            memory: Arc::clone(&memory),
+            secrets: Arc::clone(&secrets),
+            autonomy: Arc::clone(&autonomy),
+            agents: Arc::clone(&agents),
+        },
+    );
+    let onboarding = OnboardingService::new(
+        changeset_deps,
+        Arc::clone(&changesets),
+        Arc::clone(&detector) as Arc<dyn RepoDetector>,
+        Arc::new(FakeOnboardingRepo::new()) as Arc<dyn OnboardingRepo>,
+        Arc::clone(&memory_fakes.files) as Arc<dyn RepoFiles>,
+        Arc::new(RecordingDeliverer::new()) as Arc<dyn MessageDeliverer>,
+    );
     let app = app
         .with_reports(reports)
         .with_autonomy(autonomy)
-        .with_secrets(secrets);
+        .with_secrets(secrets)
+        .with_changesets(changesets)
+        .with_onboarding(onboarding);
     Fixture {
         tokens,
         app,
@@ -312,6 +341,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         coord_id: coord.id(),
         worker_id: worker.id(),
         memory_fakes,
+        detector,
         _git: git,
     }
 }
