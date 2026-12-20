@@ -1,6 +1,7 @@
 //! Built-in plan: node and phase CRUD, derived views, layout and change events.
 
 mod cycles;
+mod forecast;
 mod listen;
 mod nodes;
 mod phases;

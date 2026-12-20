@@ -74,8 +74,8 @@ pub use permission::{
 pub use plan::{
     Confidence, DurationSample, EdgeKind, Forecast, LayoutOptions, NodeBox, NodeInput, NodeStatus,
     Phase, PhaseInput, PlanEdge, PlanNode, PlanNodeKind, PlanPath, Progress, Reconciliation,
-    RemainingTask, SourceRef, TaskFacts, check_parent, layout_tree, rollup_all, rollup_nodes,
-    rollup_phase, task_progress,
+    RemainingTask, SourceRef, TaskFacts, check_parent, forecast, layout_tree, rollup_all,
+    rollup_nodes, rollup_phase, task_progress,
 };
 pub use project::{
     IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,

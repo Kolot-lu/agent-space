@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod events;
+mod forecast;
 mod rules;
 mod tracking;
 mod views;

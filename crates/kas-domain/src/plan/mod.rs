@@ -1,4 +1,4 @@
-//! Built-in plan: node tree, phases, derived progress, forecast types and tree layout.
+//! Built-in plan: node tree, phases, derived progress, duration forecast and tree layout.
 
 mod entity;
 mod forecast;
@@ -8,7 +8,7 @@ mod phase;
 mod rollup;
 mod validate;
 
-pub use forecast::{Confidence, DurationSample, Forecast, RemainingTask};
+pub use forecast::{Confidence, DurationSample, Forecast, RemainingTask, forecast};
 pub use layout::{LayoutOptions, NodeBox, layout_tree};
 pub use node::{
     EdgeKind, NodeInput, PlanEdge, PlanNode, PlanNodeKind, PlanPath, Reconciliation, SourceRef,

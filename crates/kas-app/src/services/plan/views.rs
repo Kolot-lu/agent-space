@@ -29,14 +29,14 @@ pub struct PlanOverview {
     pub product: Progress,
 }
 
-/// Phase plus derived progress. `forecast` stays empty until the forecast task lands.
+/// Phase plus derived progress and the duration forecast.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PhaseView {
     /// Stored phase.
     pub phase: Phase,
     /// Roll-up of tasks in this phase.
     pub progress: Progress,
-    /// Duration forecast; always `None` in this version.
+    /// Duration forecast for remaining work in this phase.
     pub forecast: Option<Forecast>,
 }
 

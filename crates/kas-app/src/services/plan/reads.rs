@@ -1,5 +1,6 @@
 //! Derived plan reads: overview, node/phase detail, progress and layout.
 
+use super::forecast::{load_inputs, phase_forecast};
 use super::service::{PlanService, PlanSnapshot, missing_node, missing_phase};
 use super::views::{
     NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, ProgressReport, TaskBrief,
@@ -41,7 +42,7 @@ impl PlanService {
         Ok(PlanOverview {
             nodes,
             edges,
-            phases: phase_views(&snap),
+            phases: self.phase_views(project, &snap).await?,
             product: product_progress(&snap),
         })
     }
@@ -114,10 +115,11 @@ impl PlanService {
             .filter(|task| task.phase_id() == Some(id))
             .cloned()
             .collect();
+        let inputs = load_inputs(self, project, &snap).await?;
         Ok(PhaseDetail {
             view: PhaseView {
                 progress: rollup_phase(id, &snap.facts),
-                forecast: None,
+                forecast: Some(phase_forecast(&snap, &inputs, id)),
                 phase,
             },
             tasks,
@@ -132,7 +134,7 @@ impl PlanService {
         let snap = self.snapshot(project).await?;
         Ok(ProgressReport {
             product: product_progress(&snap),
-            phases: phase_views(&snap),
+            phases: self.phase_views(project, &snap).await?,
         })
     }
 
@@ -149,6 +151,23 @@ impl PlanService {
         let nodes = self.plans.nodes(project).await?;
         Ok(layout_tree(&nodes, collapsed, &LayoutOptions::default()))
     }
+
+    async fn phase_views(
+        &self,
+        project: ProjectId,
+        snap: &PlanSnapshot,
+    ) -> AppResult<Vec<PhaseView>> {
+        let inputs = load_inputs(self, project, snap).await?;
+        Ok(snap
+            .phases
+            .iter()
+            .map(|phase| PhaseView {
+                progress: rollup_phase(phase.id(), &snap.facts),
+                forecast: Some(phase_forecast(snap, &inputs, phase.id())),
+                phase: phase.clone(),
+            })
+            .collect())
+    }
 }
 
 fn node_views(snap: &PlanSnapshot) -> Vec<NodeView> {
@@ -162,17 +181,6 @@ fn node_views(snap: &PlanSnapshot) -> Vec<NodeView> {
                 .unwrap_or_else(|| rollup_all(&[])),
             roles: open_roles(snap, node.id()),
             node: node.clone(),
-        })
-        .collect()
-}
-
-fn phase_views(snap: &PlanSnapshot) -> Vec<PhaseView> {
-    snap.phases
-        .iter()
-        .map(|phase| PhaseView {
-            progress: rollup_phase(phase.id(), &snap.facts),
-            forecast: None,
-            phase: phase.clone(),
         })
         .collect()
 }

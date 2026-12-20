@@ -13,8 +13,8 @@ use kas_domain::{
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-/// Hours used when a task has no estimate.
-const UNSET_ESTIMATE_HOURS: f64 = 6.0;
+/// Hours used when a task has no estimate (size M).
+pub(crate) const UNSET_ESTIMATE_HOURS: f64 = 6.0;
 
 /// Application service for the built-in plan of a project.
 pub struct PlanService {
