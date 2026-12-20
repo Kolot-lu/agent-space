@@ -363,8 +363,19 @@ CREATE TABLE changesets (
 CREATE INDEX changesets_project_open_created ON changesets (project_id, open, created_at);
 ";
 
+/// Schema V23: onboarding findings stored as JSON payloads keyed by changeset.
+pub(crate) const V23: &str = r"
+CREATE TABLE onboarding_findings (
+    changeset_id TEXT PRIMARY KEY REFERENCES changesets(id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX onboarding_findings_project ON onboarding_findings (project_id);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 22;
+pub const LATEST: u32 = 23;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -395,6 +406,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V20", V20),
         ("V21", V21),
         ("V22", V22),
+        ("V23", V23),
     ]
 }
 
@@ -440,6 +452,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (20, V20),
         (21, V21),
         (22, V22),
+        (23, V23),
     ];
     for &(version, sql) in steps {
         if version > target {

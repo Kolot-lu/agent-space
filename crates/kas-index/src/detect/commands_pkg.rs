@@ -1,8 +1,9 @@
 //! `package.json` script commands and the npm/pnpm/yarn runner.
 
-use super::commands::{CommandFound, CommandKind, cmd};
+use super::commands::cmd;
 use super::walk::{FileHit, read_hit};
 use crate::error::IndexError;
+use kas_domain::{CommandFound, CommandKind};
 use serde_json::Value;
 use std::path::Path;
 

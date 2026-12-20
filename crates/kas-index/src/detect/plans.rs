@@ -2,21 +2,7 @@
 
 use super::walk::{FileHit, Scan, read_hit, rel_slash};
 use crate::error::IndexError;
-use kas_domain::RuleFileFormat;
-use std::path::PathBuf;
-
-/// A markdown file that looks like a project plan.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlanFileFound {
-    /// Path relative to the repository root.
-    pub path: PathBuf,
-    /// Score 0–100; only files scoring at least 40 are kept.
-    pub score: u8,
-    /// ATX heading count.
-    pub headings: usize,
-    /// `- [ ]` / `- [x]` item count.
-    pub checkboxes: usize,
-}
+use kas_domain::{PlanFileFound, RuleFileFormat};
 
 const PLAN_WORDS: &[&str] = &["phase", "milestone", "roadmap", "todo", "tasks"];
 const MIN_SCORE: u8 = 40;

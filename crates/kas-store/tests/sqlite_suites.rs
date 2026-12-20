@@ -166,6 +166,23 @@ async fn changeset_repo_suite() {
 }
 
 #[tokio::test]
+async fn onboarding_repo_suite() {
+    let store = memory_store();
+    suites::onboarding_repo::run(&store.projects(), &store.changesets(), &store.onboarding()).await;
+}
+
+#[tokio::test]
+async fn project_delete_removes_onboarding_findings() {
+    let store = memory_store();
+    suites::onboarding_repo::run_project_delete(
+        &store.projects(),
+        &store.changesets(),
+        &store.onboarding(),
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn project_delete_removes_changesets() {
     let store = memory_store();
     let project = ProjectId::from_uuid(Uuid::from_u128(51));

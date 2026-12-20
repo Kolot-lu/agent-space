@@ -1,17 +1,7 @@
 //! Rule-file discovery using [`RuleFileFormat::detect`].
 
 use super::walk::{FileHit, Scan, rel_slash};
-use kas_domain::RuleFileFormat;
-use std::path::PathBuf;
-
-/// A rules file found in the repository.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuleFileFound {
-    /// Path relative to the repository root.
-    pub path: PathBuf,
-    /// Known format, or `None` for Copilot instructions.
-    pub format: Option<RuleFileFormat>,
-}
+use kas_domain::{RuleFileFormat, RuleFileFound};
 
 /// Finds `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*.mdc` and Copilot instructions.
 pub(crate) fn detect_rules(scan: &Scan) -> Vec<RuleFileFound> {

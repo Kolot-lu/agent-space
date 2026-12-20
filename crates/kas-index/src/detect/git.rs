@@ -3,17 +3,9 @@
 use super::git_cfg::parse_remotes;
 use super::walk::{MAX_FILE_BYTES, read_text};
 use crate::error::IndexError;
+use kas_domain::GitInfo;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-/// Git remotes and default branch discovered from on-disk metadata.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GitInfo {
-    /// Branch named by `HEAD`, when it is a symbolic ref.
-    pub default_branch: Option<String>,
-    /// Remote name and URL with userinfo stripped.
-    pub remotes: Vec<(String, String)>,
-}
 
 /// Loads git metadata for `root`, following a worktree `.git` file.
 pub(crate) fn detect_git(root: &Path) -> Result<Option<GitInfo>, IndexError> {

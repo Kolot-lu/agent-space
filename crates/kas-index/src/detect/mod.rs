@@ -13,41 +13,12 @@ mod stack;
 mod walk;
 
 use crate::error::IndexError;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-pub use commands::{CommandFound, CommandKind};
-pub use env::EnvFileFound;
-pub use git::GitInfo;
-pub use mcp::McpConfigFound;
-pub use plans::PlanFileFound;
-pub use rules::RuleFileFound;
-pub use skills::SkillFound;
-pub use stack::{StackItem, StackKind};
-
-/// Everything an onboarding pass can learn from a folder without a model.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RepoFindings {
-    /// Repository root that was scanned.
-    pub root: PathBuf,
-    /// Git remotes and default branch, when `.git` is present.
-    pub git: Option<GitInfo>,
-    /// Language manifests.
-    pub stack: Vec<StackItem>,
-    /// Rule files.
-    pub rule_files: Vec<RuleFileFound>,
-    /// `.env*` files with key names only.
-    pub env_files: Vec<EnvFileFound>,
-    /// MCP configs with server names only.
-    pub mcp_configs: Vec<McpConfigFound>,
-    /// Skill folders.
-    pub skills: Vec<SkillFound>,
-    /// Plan-like markdown files.
-    pub plan_files: Vec<PlanFileFound>,
-    /// Inferred test/lint/build/format commands.
-    pub commands: Vec<CommandFound>,
-    /// True when the walk stopped at the entry cap.
-    pub truncated: bool,
-}
+pub use kas_domain::{
+    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
+    RuleFileFound, SkillFound, StackItem, StackKind,
+};
 
 /// Scans `root` and returns deterministic onboarding findings.
 ///

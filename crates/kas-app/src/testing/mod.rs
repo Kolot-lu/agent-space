@@ -22,6 +22,7 @@ mod project_assets;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
+mod repo_detector;
 mod repos;
 mod secrets;
 mod storage;
@@ -62,12 +63,13 @@ pub use project_assets::FakeProjectAssets;
 pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
+pub use repo_detector::FakeRepoDetector;
 pub use repos::{
-    FakeChangesetRepo, FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSecretRepo,
-    FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo,
-    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo,
-    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo,
-    InMemoryReportRepo, InMemoryTaskRepo,
+    FakeChangesetRepo, FakeContextSnapshotRepo, FakeOnboardingRepo, FakePlanRepo, FakeRuleRepo,
+    FakeSecretRepo, FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
+    InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
+    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};

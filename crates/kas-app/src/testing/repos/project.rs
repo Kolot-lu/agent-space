@@ -2,6 +2,7 @@
 
 use super::agent::InMemoryAgentRepo;
 use super::message::InMemoryMessageRepo;
+use super::onboarding::FakeOnboardingRepo;
 use super::permission::InMemoryPermissionRepo;
 use super::table::{Table, not_found};
 use super::task::InMemoryTaskRepo;
@@ -25,6 +26,8 @@ pub struct InMemoryProjectDataLinks {
     pub permissions: Arc<InMemoryPermissionRepo>,
     /// Per-agent event timelines.
     pub event_log: Arc<InMemoryEventLog>,
+    /// Onboarding findings rows.
+    pub onboarding: Arc<FakeOnboardingRepo>,
 }
 
 /// In-memory [`ProjectRepo`].
@@ -90,6 +93,7 @@ impl ProjectRepo for InMemoryProjectRepo {
             links.agents.delete_by_project(id);
             links.tasks.delete_by_project(id);
             links.messages.delete_by_project(id);
+            links.onboarding.delete_by_project(id);
         }
         lock(&self.table)
             .remove(&id)

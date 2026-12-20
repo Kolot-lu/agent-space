@@ -5,6 +5,7 @@
 //! elsewhere; this crate does not talk to LLMs. Onboarding detectors live in [`detect`].
 
 pub mod detect;
+mod detector;
 mod error;
 mod extract;
 mod indexer;
@@ -19,6 +20,7 @@ pub use detect::{
     CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
     RuleFileFound, SkillFound, StackItem, StackKind, detect_repo,
 };
+pub use detector::IndexRepoDetector;
 pub use error::IndexError;
 pub use indexer::TreeSitterIndexer;
 

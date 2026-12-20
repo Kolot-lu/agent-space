@@ -2,18 +2,8 @@
 
 use super::walk::{Scan, read_hit, rel_slash};
 use crate::error::IndexError;
-use std::path::{Path, PathBuf};
-
-/// A skill folder discovered under a known skills root.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SkillFound {
-    /// Folder that contains `SKILL.md`, relative to the repository root.
-    pub path: PathBuf,
-    /// `name` from front matter.
-    pub name: Option<String>,
-    /// `description` from front matter.
-    pub description: Option<String>,
-}
+use kas_domain::SkillFound;
+use std::path::Path;
 
 /// Finds skills under `.claude/skills`, `.agents/skills` and `skills/`.
 pub(crate) fn detect_skills(scan: &Scan) -> Result<Vec<SkillFound>, IndexError> {

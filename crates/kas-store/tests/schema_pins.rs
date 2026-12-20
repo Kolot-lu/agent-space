@@ -108,6 +108,10 @@ fn pinned_migration_hashes() -> &'static [(&'static str, &'static str)] {
             "V22",
             "96e4a12bf640c4cdefbb647640a71b62ec293975ed9584ddf2b51d382972c6aa",
         ),
+        (
+            "V23",
+            "7d5f3c943c9bf5312acff16a23da8d10c7395a7e3e5872a8ff43c60da30c5908",
+        ),
     ]
 }
 

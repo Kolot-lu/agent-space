@@ -2,17 +2,8 @@
 
 use super::walk::{Scan, read_hit};
 use crate::error::IndexError;
+use kas_domain::McpConfigFound;
 use serde_json::Value;
-use std::path::PathBuf;
-
-/// An MCP configuration file and the server names it declares.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct McpConfigFound {
-    /// Path relative to the repository root.
-    pub path: PathBuf,
-    /// Keys of `mcpServers` or `servers`.
-    pub servers: Vec<String>,
-}
 
 const MCP_FILES: &[&str] = &[".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"];
 

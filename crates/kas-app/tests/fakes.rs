@@ -128,3 +128,13 @@ async fn storage_marks_suite() {
 async fn autonomy_repo_suite() {
     suites::autonomy_repo::run(&InMemoryProjectRepo::new(), &InMemoryAutonomyRepo::new()).await;
 }
+
+#[tokio::test]
+async fn onboarding_repo_suite() {
+    suites::onboarding_repo::run(
+        &InMemoryProjectRepo::new(),
+        &kas_app::testing::FakeChangesetRepo::new(),
+        &kas_app::testing::FakeOnboardingRepo::new(),
+    )
+    .await;
+}

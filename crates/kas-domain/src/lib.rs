@@ -20,6 +20,7 @@ mod message;
 mod model;
 mod model_defaults;
 mod names;
+mod onboarding;
 mod overlap;
 mod paths;
 mod permission;
@@ -78,6 +79,10 @@ pub use model_defaults::ModelDefaults;
 pub use names::{
     AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RepoName, RoleName, SessionId,
     TaskTitle,
+};
+pub use onboarding::{
+    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
+    RuleFileFound, SkillFound, StackItem, StackKind,
 };
 pub use overlap::overlapping_paths;
 pub use paths::plain_path;

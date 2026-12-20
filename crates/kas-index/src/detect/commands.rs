@@ -3,31 +3,8 @@
 use super::commands_pkg::package_commands;
 use super::walk::{FileHit, Scan, read_hit};
 use crate::error::IndexError;
-use std::path::{Path, PathBuf};
-
-/// Kind of project command.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum CommandKind {
-    /// Test runner.
-    Test,
-    /// Linter or `check` target.
-    Lint,
-    /// Build.
-    Build,
-    /// Formatter.
-    Format,
-}
-
-/// One inferred command.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandFound {
-    /// Command class.
-    pub kind: CommandKind,
-    /// Shell-free command line to run.
-    pub command: String,
-    /// Manifest the command came from, relative to the repository root.
-    pub source: PathBuf,
-}
+use kas_domain::{CommandFound, CommandKind};
+use std::path::Path;
 
 /// Collects commands from package scripts, Cargo, Make, just, pytest and Go.
 pub(crate) fn detect_commands(root: &Path, scan: &Scan) -> Result<Vec<CommandFound>, IndexError> {

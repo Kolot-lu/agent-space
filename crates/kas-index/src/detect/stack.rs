@@ -2,42 +2,8 @@
 
 use super::walk::{FileHit, Scan, read_hit};
 use crate::error::IndexError;
+use kas_domain::{StackItem, StackKind};
 use serde_json::Value;
-use std::path::PathBuf;
-
-/// Ecosystem identified by a manifest file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum StackKind {
-    /// `Cargo.toml`.
-    Rust,
-    /// `package.json`.
-    Node,
-    /// `pyproject.toml` or `requirements.txt`.
-    Python,
-    /// `go.mod`.
-    Go,
-    /// `pom.xml` or `build.gradle*`.
-    JavaKotlin,
-    /// `Package.swift`.
-    Swift,
-    /// `Gemfile`.
-    Ruby,
-    /// `composer.json`.
-    Php,
-    /// `*.csproj` or `*.sln`.
-    Dotnet,
-}
-
-/// One discovered manifest.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StackItem {
-    /// Ecosystem.
-    pub kind: StackKind,
-    /// Manifest path relative to the repository root.
-    pub manifest: PathBuf,
-    /// Package or module name when the manifest carries one.
-    pub name: Option<String>,
-}
 
 /// Collects stack manifests from the walked files.
 pub(crate) fn detect_stack(scan: &Scan) -> Result<Vec<StackItem>, IndexError> {

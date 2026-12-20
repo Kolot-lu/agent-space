@@ -22,6 +22,7 @@ mod limit_timers;
 mod mcp_access;
 mod memory;
 mod model_catalog;
+mod onboarding;
 mod plan;
 mod project_assets;
 mod provider_auth;
@@ -72,6 +73,7 @@ pub use memory::{MemoryRepo, RecordFilter};
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };
+pub use onboarding::{OnboardingRepo, RepoDetector};
 pub use plan::PlanRepo;
 pub use project_assets::ProjectAssets;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
