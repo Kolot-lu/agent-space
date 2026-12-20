@@ -88,7 +88,7 @@ impl AgentSummarizer {
         let role = RoleName::new(SUMMARIZER_ROLE).map_err(AppError::Domain)?;
         let model = self.settings.resolve(false, request.project, &role, None);
         Ok(LaunchSpec {
-            agent_id: AgentId::from_uuid(Uuid::new_v4()),
+            agent_id: AgentId::from_uuid(Uuid::now_v7()),
             model,
             permission_mode: PermissionMode::Manual,
             cwd,

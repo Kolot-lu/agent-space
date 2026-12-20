@@ -142,7 +142,7 @@ impl MemoryFakes {
 }
 
 fn unique_git_root() -> AppResult<PathBuf> {
-    let root = std::env::temp_dir().join(format!("kas-summary-{}", Uuid::new_v4()));
+    let root = std::env::temp_dir().join(format!("kas-summary-{}", Uuid::now_v7()));
     std::fs::create_dir_all(&root).map_err(|err| AppError::Runtime(err.to_string()))?;
     write_bare_git_dir(&root, "main");
     Ok(root)
