@@ -60,10 +60,10 @@ pub(super) fn visible_run(
     caller: &McpCaller,
     id: CommandId,
 ) -> Result<CommandRun, AppError> {
-    let run = handler.app.commands().get(id)?;
-    if run.project() != caller.project_id {
-        return Err(not_found(id));
-    }
+    let run = handler
+        .app
+        .commands()
+        .get(crate::resolve::project_scope(caller), id)?;
     if caller.toolset == ToolsetKind::Worker && run.agent() != Some(caller.agent_id) {
         return Err(not_found(id));
     }

@@ -14,7 +14,7 @@ pub use types::{AnswerOutcome, AskResult, SaveAs};
 
 use crate::ports::{FeedRepo, QuestionRepo};
 use crate::services::{MailboxService, MemoryService, RulesService};
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{Agent, AgentId, AgentKind, ProjectId, Question, QuestionId, QuestionStatus};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -76,9 +76,9 @@ impl QuestionService {
     /// Loads a question by id.
     ///
     /// # Errors
-    /// [`AppError::NotFound`] when the id is missing, or storage failures.
-    pub async fn get(&self, id: QuestionId) -> AppResult<Question> {
-        self.load(id).await
+    /// [`AppError::NotFound`] when the id is missing or outside `scope`, or storage failures.
+    pub async fn get(&self, scope: ProjectScope, id: QuestionId) -> AppResult<Question> {
+        scope.check(self.load(id).await?)
     }
 
     /// Newest `limit` questions of `project`.
@@ -100,8 +100,8 @@ impl QuestionService {
     ///
     /// # Errors
     /// Missing question, illegal transition, or storage failures.
-    pub async fn cancel(&self, id: QuestionId) -> AppResult<Question> {
-        self.close(id, QuestionStatus::Cancelled).await
+    pub async fn cancel(&self, scope: ProjectScope, id: QuestionId) -> AppResult<Question> {
+        self.close(scope, id, QuestionStatus::Cancelled).await
     }
 
     /// Moves an open or escalated question to Expired.
@@ -109,19 +109,35 @@ impl QuestionService {
     /// # Errors
     /// Missing question, illegal transition, or storage failures.
     pub async fn expire(&self, id: QuestionId) -> AppResult<Question> {
-        self.close(id, QuestionStatus::Expired).await
+        let question = self.load(id).await?;
+        self.close_loaded(question, QuestionStatus::Expired).await
     }
 
     pub(super) async fn cancel_open_for_asker(&self, asker: AgentId) -> AppResult<()> {
         let open = self.questions.list_open_by_asker(asker).await?;
         for question in open {
-            self.cancel(question.id()).await?;
+            self.cancel(ProjectScope::Project(question.project()), question.id())
+                .await?;
         }
         Ok(())
     }
 
-    async fn close(&self, id: QuestionId, status: QuestionStatus) -> AppResult<Question> {
-        let mut question = self.load(id).await?;
+    async fn close(
+        &self,
+        scope: ProjectScope,
+        id: QuestionId,
+        status: QuestionStatus,
+    ) -> AppResult<Question> {
+        let question = self.get(scope, id).await?;
+        self.close_loaded(question, status).await
+    }
+
+    async fn close_loaded(
+        &self,
+        mut question: Question,
+        status: QuestionStatus,
+    ) -> AppResult<Question> {
+        let id = question.id();
         let at = self.deps.clock.now();
         match status {
             QuestionStatus::Cancelled => question.cancel(at)?,

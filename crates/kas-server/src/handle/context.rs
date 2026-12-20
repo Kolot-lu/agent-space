@@ -14,16 +14,14 @@ impl Handler {
     ) -> Outcome {
         self.with_project_id(project_id, move |project| async move {
             self.with_task(task_id, move |task| async move {
-                if let Err(err) = self.scoped_task(project, task).await {
-                    return failure(err);
-                }
+                let scope = ProjectScope::Project(project);
                 if live {
-                    return match self.context.build(task, None).await {
+                    return match self.context.build(scope, task, None).await {
                         Ok(pack) => task_context(Some(mapping::live_view(&pack))),
                         Err(err) => failure(err),
                     };
                 }
-                match self.context.at_start(task).await {
+                match self.context.at_start(scope, task).await {
                     Ok(snapshot) => task_context(snapshot.as_ref().map(mapping::snapshot_view)),
                     Err(err) => failure(err),
                 }
@@ -31,17 +29,6 @@ impl Handler {
             .await
         })
         .await
-    }
-
-    async fn scoped_task(
-        &self,
-        project: kas_domain::ProjectId,
-        task: kas_domain::TaskId,
-    ) -> kas_app::AppResult<()> {
-        self.tasks
-            .get(ProjectScope::Project(project), task)
-            .await
-            .map(|_| ())
     }
 }
 

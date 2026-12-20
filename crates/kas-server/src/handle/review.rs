@@ -1,34 +1,30 @@
 //! Task review, approve-and-merge, and send-back UI commands.
 
-use super::{Handler, failure};
+use super::Handler;
 use crate::mapping;
+use kas_app::ProjectScope;
 use kas_protocol::{CommandOutput, Outcome};
 
 impl Handler {
     pub(super) async fn get_task_review(&self, task: kas_protocol::TaskId) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.review.get(id).await {
-                Ok(review) => Outcome::Success {
-                    output: CommandOutput::TaskReview {
-                        review: mapping::task_review(&review),
-                    },
-                },
-                Err(err) => failure(err),
-            }
+            super::mapped(self.review.get(ProjectScope::Owner, id).await, |review| {
+                CommandOutput::TaskReview {
+                    review: mapping::task_review(&review),
+                }
+            })
         })
         .await
     }
 
     pub(super) async fn approve_task(&self, task: kas_protocol::TaskId) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.review.approve(id).await {
-                Ok(outcome) => Outcome::Success {
-                    output: CommandOutput::ApproveOutcome {
-                        outcome: mapping::approve_outcome(&outcome),
-                    },
+            super::mapped(
+                self.review.approve(ProjectScope::Owner, id).await,
+                |outcome| CommandOutput::ApproveOutcome {
+                    outcome: mapping::approve_outcome(&outcome),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }
@@ -39,14 +35,14 @@ impl Handler {
         comment: String,
     ) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.review.send_back(id, comment).await {
-                Ok(task) => Outcome::Success {
-                    output: CommandOutput::Task {
-                        task: mapping::task(&task),
-                    },
+            super::mapped(
+                self.review
+                    .send_back(ProjectScope::Owner, id, comment)
+                    .await,
+                |task| CommandOutput::Task {
+                    task: mapping::task(&task),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }

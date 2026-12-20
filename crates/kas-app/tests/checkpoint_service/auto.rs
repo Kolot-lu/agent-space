@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 use std::sync::Arc;
 
 #[tokio::test]
@@ -6,11 +7,7 @@ async fn auto_checkpoint_labels_on_workflow() {
     let fx = fixture().await;
     let task = task_in_review(&fx).await;
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            TaskCommand::RequestChanges,
-        )
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::RequestChanges)
         .await
         .unwrap();
     assert_eq!(
@@ -30,18 +27,14 @@ async fn complete_from_todo_only_submitted_label() {
     let task = fx
         .tasks
         .assign(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             new_task(&fx, "Quick").await.id(),
             Some(worker.id()),
         )
         .await
         .unwrap();
     fx.tasks
-        .complete(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            "done in one shot".into(),
-        )
+        .complete(ProjectScope::Owner, task.id(), "done in one shot".into())
         .await
         .unwrap();
     assert_eq!(create_labels(&fx.workspace), ["Submitted for review"]);
@@ -53,7 +46,7 @@ async fn send_back_takes_sent_back_checkpoint() {
     let task = task_in_review(&fx).await;
     let prior = create_labels(&fx.workspace).len();
     ReviewService::new(fx.deps.clone(), Arc::clone(&fx.mailbox))
-        .send_back(task.id(), "please fix".into())
+        .send_back(ProjectScope::Owner, task.id(), "please fix".into())
         .await
         .unwrap();
     let added: Vec<_> = create_labels(&fx.workspace)

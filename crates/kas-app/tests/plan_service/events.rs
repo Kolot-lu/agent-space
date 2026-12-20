@@ -1,5 +1,5 @@
 use super::*;
-use kas_app::BroadcastEventBus;
+use kas_app::{BroadcastEventBus, ProjectScope};
 use kas_domain::TaskCommand;
 use std::time::Duration;
 
@@ -17,7 +17,12 @@ async fn started_linked_task(
     let (deps, clock, _git, project) =
         clocked_deps(name, Arc::clone(&bus), Arc::new(FakeConnector::new()), None).await;
     let plans = Arc::new(FakePlanRepo::new());
-    let bootstrap = PlanService::new(deps.clone(), Arc::clone(&plans) as Arc<dyn PlanRepo>);
+    let records = memory_records();
+    let bootstrap = PlanService::new(
+        deps.clone(),
+        Arc::clone(&plans) as Arc<dyn PlanRepo>,
+        Arc::clone(&records),
+    );
     let product = bootstrap
         .upsert_node(project, None, input(PlanNodeKind::Product, None, "Product"))
         .await
@@ -32,7 +37,7 @@ async fn started_linked_task(
     link_nodes(&deps, task.id(), vec![product.id()]).await;
     let service = if link_before_listener {
         drop(bootstrap);
-        PlanService::new(deps, plans as Arc<dyn PlanRepo>)
+        PlanService::new(deps, plans as Arc<dyn PlanRepo>, records)
     } else {
         bootstrap
     };
@@ -86,7 +91,7 @@ async fn linked_task_status_change_publishes_plan_changed() {
 
 async fn start_task(tasks: &TaskService, id: TaskId) {
     tasks
-        .apply(kas_app::ProjectScope::Owner, id, TaskCommand::Start)
+        .apply(ProjectScope::Owner, id, TaskCommand::Start)
         .await
         .expect("start");
 }

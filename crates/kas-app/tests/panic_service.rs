@@ -11,7 +11,8 @@ use kas_app::testing::{
     manual_governor,
 };
 use kas_app::{
-    CommandDeps, CommandLimits, CommandService, MailboxNotifier, PanicService, RunCommandRequest,
+    CommandDeps, CommandLimits, CommandService, MailboxNotifier, PanicService, ProjectScope,
+    RunCommandRequest,
 };
 use kas_domain::{AgentStatus, CommandClass, CommandStatus, Killer, WaitMode};
 use live_graph::{live_graph, spawn_running, spawn_worker};
@@ -63,7 +64,11 @@ async fn fixture() -> Fx {
 async fn await_running(service: &CommandService, id: kas_domain::CommandId) {
     let started = tokio::time::Instant::now();
     loop {
-        let status = service.get(id).unwrap().status().clone();
+        let status = service
+            .get(ProjectScope::Owner, id)
+            .unwrap()
+            .status()
+            .clone();
         if matches!(status, CommandStatus::Running { .. }) {
             return;
         }
@@ -138,7 +143,7 @@ async fn panic_pauses_running_leaves_idle_stops_commands() {
     assert_eq!(
         fx.graph
             .agents
-            .get(kas_app::ProjectScope::Owner, running.id())
+            .get(ProjectScope::Owner, running.id())
             .await
             .unwrap()
             .status(),
@@ -147,7 +152,7 @@ async fn panic_pauses_running_leaves_idle_stops_commands() {
     assert_eq!(
         fx.graph
             .agents
-            .get(kas_app::ProjectScope::Owner, idle.id())
+            .get(ProjectScope::Owner, idle.id())
             .await
             .unwrap()
             .status(),
@@ -155,12 +160,15 @@ async fn panic_pauses_running_leaves_idle_stops_commands() {
     );
     assert_eq!((report.cancelled_commands, report.killed_commands), (1, 1));
     assert!(matches!(
-        fx.commands.get(active.id()).unwrap().status(),
+        fx.commands.get(ProjectScope::Owner, active.id()).unwrap().status(),
         CommandStatus::Killed { by: Killer::User, reason }
             if reason == "panic: all agent work stopped by the user"
     ));
     assert!(matches!(
-        fx.commands.get(queued.id()).unwrap().status(),
+        fx.commands
+            .get(ProjectScope::Owner, queued.id())
+            .unwrap()
+            .status(),
         CommandStatus::Cancelled { by: Killer::User }
     ));
     assert_eq!(

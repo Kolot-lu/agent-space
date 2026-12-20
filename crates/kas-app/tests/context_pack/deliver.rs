@@ -3,7 +3,7 @@
 use super::support::{create_task, pack_fx, spec_with_files};
 use kas_app::services::{ContextService, MailboxService};
 use kas_app::testing::{FakeContextSnapshotRepo, sample_worker};
-use kas_app::{ContextSnapshotRepo, MessageDeliverer, NoopDeliverer};
+use kas_app::{ContextSnapshotRepo, MessageDeliverer, NoopDeliverer, ProjectScope};
 use kas_domain::{AgentId, MessageKind};
 use std::sync::Arc;
 
@@ -13,11 +13,15 @@ async fn deliver_stores_snapshot_and_sends_the_same_note() {
     let (from, to) = save_agents(&fx).await;
     let (snapshots, mailbox) = wire_snapshots(&mut fx);
     let task = create_task(&fx, "Ship it", spec_with_files(&[])).await;
-    let expected = fx.context.build(task.id(), None).await.expect("pack");
+    let expected = fx
+        .context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("pack");
     let heading = format!("Task context for {}", task.title().as_str());
     let delivered = fx
         .context
-        .deliver(kas_app::ProjectScope::Owner, task.id(), to, from)
+        .deliver(ProjectScope::Owner, task.id(), to, from)
         .await
         .expect("deliver");
     assert_eq!(delivered.task, expected.task);
@@ -29,7 +33,11 @@ async fn deliver_stores_snapshot_and_sends_the_same_note() {
         .expect("row");
     assert_eq!(stored.agent, to);
     assert_eq!(stored.pack.render(), expected.render());
-    let start = fx.context.at_start(task.id()).await.expect("at_start");
+    let start = fx
+        .context
+        .at_start(ProjectScope::Owner, task.id())
+        .await
+        .expect("at_start");
     assert_eq!(start.as_ref().map(|row| row.agent), Some(to));
     let inbox = mailbox.inbox(to, false).await.expect("inbox");
     assert_eq!(inbox.len(), 1);
@@ -47,12 +55,12 @@ async fn deliver_without_snapshots_still_sends() {
         .with_mailbox(Arc::clone(&mailbox));
     let task = create_task(&fx, "Ship it", spec_with_files(&[])).await;
     fx.context
-        .deliver(kas_app::ProjectScope::Owner, task.id(), to, from)
+        .deliver(ProjectScope::Owner, task.id(), to, from)
         .await
         .expect("deliver");
     assert!(
         fx.context
-            .at_start(task.id())
+            .at_start(ProjectScope::Owner, task.id())
             .await
             .expect("at_start")
             .is_none()
@@ -71,7 +79,7 @@ async fn deliver_failed_send_stores_no_snapshot() {
     let missing = AgentId::from_uuid(fx.deps.ids.next_uuid());
     let err = fx
         .context
-        .deliver(kas_app::ProjectScope::Owner, task.id(), missing, from)
+        .deliver(ProjectScope::Owner, task.id(), missing, from)
         .await
         .expect_err("send");
     assert!(matches!(err, kas_app::AppError::NotFound { .. }));
@@ -94,12 +102,12 @@ async fn deliver_to_foreign_assignee_matches_missing() {
     let missing = AgentId::from_uuid(fx.deps.ids.next_uuid());
     let err_f = fx
         .context
-        .deliver(kas_app::ProjectScope::Owner, task.id(), foreign, from)
+        .deliver(ProjectScope::Owner, task.id(), foreign, from)
         .await
         .expect_err("foreign");
     let err_m = fx
         .context
-        .deliver(kas_app::ProjectScope::Owner, task.id(), missing, from)
+        .deliver(ProjectScope::Owner, task.id(), missing, from)
         .await
         .expect_err("missing");
     super::same_missing::assert_same_missing(

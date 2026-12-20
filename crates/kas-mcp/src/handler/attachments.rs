@@ -3,7 +3,7 @@
 use crate::format::{map_app_result, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_attachment_id};
+use crate::resolve::{caller_from_ctx, parse_attachment_id, project_scope};
 use crate::tools::args::{GetAttachmentArgs, ListAttachmentsArgs};
 
 const DEFAULT_ATTACHMENT_LIST: usize = 20;
@@ -51,10 +51,7 @@ impl McpHandler {
         let caller = caller_from_ctx(&ctx, &self.tokens)?;
         let id = parse_attachment_id(&args.id)?;
         Ok(map_app_result(
-            self.app
-                .attachments()
-                .get_in_project(caller.project_id, id)
-                .await,
+            self.app.attachments().get(project_scope(&caller), id).await,
             |attachment| {
                 text_ok(crate::format::format_attachment(
                     &attachment,

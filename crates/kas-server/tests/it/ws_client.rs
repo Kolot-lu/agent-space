@@ -145,6 +145,8 @@ mod changesets_helpers;
 mod changesets_scope;
 #[path = "ws_client/commands.rs"]
 mod commands;
+#[path = "ws_client/commands_scope.rs"]
+mod commands_scope;
 #[path = "ws_client/concurrency.rs"]
 mod concurrency;
 #[path = "ws_client/context.rs"]

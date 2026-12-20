@@ -11,6 +11,7 @@ mod format;
 mod handler;
 mod resolve;
 mod resolve_ids;
+mod resolve_parse;
 mod surface;
 mod tools;
 

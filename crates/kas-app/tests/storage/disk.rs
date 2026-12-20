@@ -6,7 +6,8 @@ use kas_app::testing::{
     FakeHostProbe, FakeProcessScript, FakeSettingsRepo, mark_bare_git_committed, scanned,
 };
 use kas_app::{
-    CommandLimits, ProjectService, ResourceGovernor, RunCommandRequest, StorageDeps, StorageService,
+    CommandLimits, ProjectScope, ProjectService, ResourceGovernor, RunCommandRequest, StorageDeps,
+    StorageService,
 };
 use kas_domain::{
     AgentKind, CommandClass, CommandStatus, IsolationMode, PermissionMode, QueueReason,
@@ -118,7 +119,7 @@ async fn warn_note_once_then_pause_queues_and_refuses_worktree() {
     volume_at(&fx, &fx.storage, 30, 50).await;
     assert!(!fx.storage.disk_paused(fx.project.id()));
     commands.tick().await;
-    let resumed = commands.get(run.id()).unwrap();
+    let resumed = commands.get(ProjectScope::Owner, run.id()).unwrap();
     assert!(!matches!(resumed.status(), CommandStatus::Queued { .. }));
 }
 

@@ -5,7 +5,7 @@ use super::support::{
     seed_coordinator, seed_idle_agent,
 };
 use kas_app::testing::FakeSystemMonitor;
-use kas_app::{AppError, CommandLimits, MemoryPolicy, SettingsRepo};
+use kas_app::{AppError, CommandLimits, MemoryPolicy, ProjectScope, SettingsRepo};
 use kas_domain::{CommandStatus, Killer, WaitMode};
 use std::time::Duration;
 
@@ -73,7 +73,7 @@ async fn auto_warns_once_and_kills_newest_with_cooldown() {
     fx.service.tick().await;
     assert_eq!(fx.deliverer.recorded().len(), after_first_kill);
     assert!(matches!(
-        fx.service.get(older).unwrap().status(),
+        fx.service.get(ProjectScope::Owner, older).unwrap().status(),
         CommandStatus::Running { .. }
     ));
     fx.clock.advance(Duration::from_secs(15));
@@ -103,11 +103,14 @@ async fn ask_and_warn_never_kill() {
         fx.monitor.set_load(FakeSystemMonitor::load_with_ram(96));
         fx.service.tick().await;
         assert!(matches!(
-            fx.service.get(first).unwrap().status(),
+            fx.service.get(ProjectScope::Owner, first).unwrap().status(),
             CommandStatus::Running { .. }
         ));
         assert!(matches!(
-            fx.service.get(second).unwrap().status(),
+            fx.service
+                .get(ProjectScope::Owner, second)
+                .unwrap()
+                .status(),
             CommandStatus::Running { .. }
         ));
     }

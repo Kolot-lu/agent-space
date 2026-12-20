@@ -70,7 +70,7 @@ pub(super) async fn undo_kind(
         UndoData::Autonomy { previous } => {
             targets.autonomy.set_policy(project, previous.clone()).await
         }
-        UndoData::DeleteSecrets { secrets } => delete_imported(targets, secrets).await,
+        UndoData::DeleteSecrets { secrets } => delete_imported(targets, project, secrets).await,
     }
 }
 
@@ -132,9 +132,17 @@ fn import_item(item: &SecretImportItem) -> EnvImportItem {
     }
 }
 
-async fn delete_imported(targets: &ChangesetTargets, secrets: &[SecretId]) -> AppResult<()> {
+async fn delete_imported(
+    targets: &ChangesetTargets,
+    project: ProjectId,
+    secrets: &[SecretId],
+) -> AppResult<()> {
     for id in secrets {
-        match targets.secrets.delete(*id).await {
+        match targets
+            .secrets
+            .delete(crate::ProjectScope::Project(project), *id)
+            .await
+        {
             Ok(()) | Err(AppError::NotFound { .. }) => {}
             Err(err) => return Err(err),
         }

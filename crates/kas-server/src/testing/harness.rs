@@ -87,6 +87,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     let plan = Arc::new(PlanService::new(
         deps.clone(),
         Arc::clone(&plans) as Arc<dyn PlanRepo>,
+        Arc::clone(&memory_fakes.records) as Arc<dyn kas_app::ports::MemoryRepo>,
     ));
     let rules = Arc::new(
         RulesService::new(

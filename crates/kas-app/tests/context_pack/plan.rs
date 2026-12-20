@@ -1,6 +1,6 @@
 use super::support::{
-    attach_plans, create_task, extra_project, link_plan, pack_fx, save_node, save_phase,
-    spec_with_files, task_text,
+    attach_plans, create_task, extra_project, link_plan, owner_pack, pack_fx, save_node,
+    save_phase, spec_with_files, task_text,
 };
 use kas_app::ports::PlanRepo;
 use kas_domain::PackSectionKind;
@@ -14,7 +14,7 @@ async fn task_section_lists_nodes_and_phase_goal() {
     let phase = save_phase(&fx, fx.project, "Auth", "users can sign in").await;
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     let task = link_plan(&fx, task, vec![first.id(), second.id()], Some(phase.id())).await;
-    let pack = fx.context.build(task.id(), None).await.expect("pack");
+    let pack = owner_pack(&fx, task.id(), None).await;
     let text = task_text(&pack);
     assert!(text.contains("Login form"), "{text}");
     assert!(text.contains("Session store"), "{text}");
@@ -38,7 +38,7 @@ async fn missing_plan_links_are_skipped() {
         .expect("delete phase");
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     let task = link_plan(&fx, task, vec![kept.id(), gone.id()], Some(phase.id())).await;
-    let text = task_text(&fx.context.build(task.id(), None).await.expect("pack"));
+    let text = task_text(&owner_pack(&fx, task.id(), None).await);
     assert!(text.contains("Kept node"), "{text}");
     assert!(!text.contains("Gone node"), "{text}");
     assert!(!text.contains("deleted goal"), "{text}");
@@ -53,7 +53,7 @@ async fn other_project_node_is_hidden() {
     let local = save_node(&fx, fx.project, "Local node", "this project").await;
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     let task = link_plan(&fx, task, vec![local.id(), foreign.id()], None).await;
-    let text = task_text(&fx.context.build(task.id(), None).await.expect("pack"));
+    let text = task_text(&owner_pack(&fx, task.id(), None).await);
     assert!(text.contains("Local node"), "{text}");
     assert!(!text.contains("Foreign node"), "{text}");
 }
@@ -68,7 +68,7 @@ async fn small_budget_trims_plan_items() {
     let phase = save_phase(&fx, fx.project, "Wide phase", &long).await;
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     let task = link_plan(&fx, task, vec![first.id(), second.id()], Some(phase.id())).await;
-    let pack = fx.context.build(task.id(), Some(500)).await.expect("pack");
+    let pack = owner_pack(&fx, task.id(), Some(500)).await;
     assert!(pack.tokens <= pack.budget);
     let task_section = pack
         .sections
@@ -93,7 +93,7 @@ async fn packs_omit_plan_items_without_with_plans() {
     let phase = save_phase(&fx, fx.project, "Hidden phase", "hidden goal").await;
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     let task = link_plan(&fx, task, vec![node.id()], Some(phase.id())).await;
-    let text = task_text(&fx.context.build(task.id(), None).await.expect("pack"));
+    let text = task_text(&owner_pack(&fx, task.id(), None).await);
     assert!(!text.contains("Hidden node"), "{text}");
     assert!(!text.contains("hidden goal"), "{text}");
 }

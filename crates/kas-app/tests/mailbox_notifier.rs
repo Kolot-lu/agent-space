@@ -5,7 +5,7 @@
 #[path = "support/live_graph.rs"]
 mod live_graph;
 
-use kas_app::{MailboxNotifier, MessageDeliverer};
+use kas_app::{MailboxNotifier, MessageDeliverer, ProjectScope};
 use kas_domain::{MessageKind, Recipient, Sender};
 use live_graph::{await_prompt_contains, live_graph, spawn_running, spawn_worker};
 use std::sync::Arc;
@@ -27,7 +27,7 @@ async fn notify_paused_holds_until_resume_and_turn() {
     let g = live_graph("notifier-paused").await;
     let agent = spawn_running(&g, "busy").await;
     g.agents
-        .pause(kas_app::ProjectScope::Owner, agent.id())
+        .pause(ProjectScope::Owner, agent.id())
         .await
         .unwrap();
     let before = g.connector.session(agent.id()).unwrap().record().prompts;
@@ -44,11 +44,11 @@ async fn notify_paused_holds_until_resume_and_turn() {
     assert_eq!(unread.len(), 1);
     assert!(unread[0].body().contains("command was killed"));
     g.agents
-        .resume(kas_app::ProjectScope::Owner, agent.id())
+        .resume(ProjectScope::Owner, agent.id())
         .await
         .unwrap();
     g.agents
-        .send_input(kas_app::ProjectScope::Owner, agent.id(), "continue".into())
+        .send_input(ProjectScope::Owner, agent.id(), "continue".into())
         .await
         .unwrap();
     g.connector
@@ -65,7 +65,7 @@ async fn on_turn_finished_while_running_prompts_session() {
     let agent = spawn_running(&g, "runner").await;
     g.mailbox
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             g.project,
             Sender::User,
             Recipient::Agent { id: agent.id() },

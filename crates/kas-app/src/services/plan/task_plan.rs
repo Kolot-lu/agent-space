@@ -3,7 +3,7 @@
 use super::service::{PlanService, find_node, missing_phase};
 use super::views::TaskPlanInput;
 use crate::services::lookup::{not_found, save_task};
-use crate::{AppError, AppResult};
+use crate::{AppResult, ProjectScope};
 use kas_domain::{PhaseId, ProjectId, Task, TaskId};
 
 pub(super) async fn set_task_plan(
@@ -34,13 +34,7 @@ async fn load_project_task(
         task_id.to_string(),
         service.deps.tasks.get(task_id).await?,
     )?;
-    if task.project_id() != project {
-        return Err(AppError::NotFound {
-            entity: "task",
-            id: task_id.to_string(),
-        });
-    }
-    Ok(task)
+    ProjectScope::Project(project).check(task)
 }
 
 async fn require_phase(

@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 use kas_domain::AgentEventKind;
 
 async fn user_message_texts(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String> {
@@ -147,7 +148,7 @@ async fn direct_send_input_does_not_record_user_message() {
     let (_git, _project, agent) = ensure_idle_coordinator(&fx, "digest").await;
     fx.agents
         .send_input(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             agent.id(),
             "mailbox digest body".to_owned(),
         )

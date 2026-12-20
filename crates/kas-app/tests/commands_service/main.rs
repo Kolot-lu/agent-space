@@ -9,4 +9,5 @@ mod kill_race;
 mod misc;
 mod notify;
 mod queue;
+mod scope;
 mod support;

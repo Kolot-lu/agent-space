@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+pub(crate) use kas_app::ProjectScope;
 pub(crate) use kas_app::testing::{
     RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace, memory_deps,
     sample_model,
@@ -104,7 +105,7 @@ pub(crate) async fn broadcast_note(
 ) -> Vec<kas_domain::Message> {
     service
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             fx.project,
             from,
             Recipient::Broadcast,
@@ -126,7 +127,7 @@ pub(crate) async fn post_note(
 ) {
     service
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             fx.project,
             Sender::User,
             Recipient::Agent { id: agent_id },

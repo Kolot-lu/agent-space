@@ -5,7 +5,7 @@
 use crate::common::fixture::{Fixture, fixture};
 use crate::common::http::call_coord_tool;
 use kas_app::testing::{force_waiting_limit, sample_model, write_bare_git_dir};
-use kas_app::{NewProject, ProjectService};
+use kas_app::{NewProject, ProjectScope, ProjectService};
 use kas_domain::{
     AgentId, AgentKind, AgentName, AgentStatus, LimitKind, PermissionMode, ProjectIcon,
     ProjectName, RoleName,
@@ -28,7 +28,7 @@ async fn resume_agent_now_own_project_success() {
     );
     let agent = fx
         .agents
-        .get(kas_app::ProjectScope::Owner, fx.worker_id)
+        .get(ProjectScope::Owner, fx.worker_id)
         .await
         .expect("get");
     assert!(

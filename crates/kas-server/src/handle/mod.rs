@@ -243,3 +243,10 @@ pub(super) fn failure(err: AppError) -> Outcome {
         error: mapping::api_error(err),
     }
 }
+
+pub(super) fn mapped<T>(result: AppResult<T>, ok: impl FnOnce(T) -> CommandOutput) -> Outcome {
+    match result {
+        Ok(value) => Outcome::Success { output: ok(value) },
+        Err(err) => failure(err),
+    }
+}

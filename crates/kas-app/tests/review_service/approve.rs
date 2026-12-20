@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 use std::path::PathBuf;
 
 #[tokio::test]
@@ -48,12 +49,15 @@ async fn approve_conflicts_keeps_review() {
     );
     let task = task_in_review(&fx, Some(worker.id())).await;
     assert!(matches!(
-        fx.review.approve(task.id()).await.unwrap(),
+        fx.review
+            .approve(ProjectScope::Owner, task.id())
+            .await
+            .unwrap(),
         ApproveOutcome::Conflicts { .. }
     ));
     assert_eq!(
         *fx.tasks
-            .get(kas_app::ProjectScope::Owner, task.id())
+            .get(ProjectScope::Owner, task.id())
             .await
             .unwrap()
             .status(),
@@ -74,6 +78,10 @@ async fn approve_wrong_status_is_validation() {
         )
         .await
         .expect("create");
-    let err = fx.review.approve(task.id()).await.expect_err("todo");
+    let err = fx
+        .review
+        .approve(ProjectScope::Owner, task.id())
+        .await
+        .expect_err("todo");
     assert!(matches!(err, AppError::Validation(_)));
 }

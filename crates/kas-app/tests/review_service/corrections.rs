@@ -1,7 +1,7 @@
 use super::*;
 use kas_app::ports::{MemoryRepo, RuleRepo};
 use kas_app::testing::{FakeRuleRepo, MemoryFakes};
-use kas_app::{RuleFilter, RulesService};
+use kas_app::{ProjectScope, RuleFilter, RulesService};
 use kas_domain::{RecordStatus, RuleSource};
 
 const COMMENT: &str = "Always add a regression test for the failing path.";
@@ -14,14 +14,14 @@ async fn send_back_proposes_when_a_similar_comment_repeats_on_another_task() {
         .await
         .id();
     review
-        .send_back(first, COMMENT.into())
+        .send_back(ProjectScope::Owner, first, COMMENT.into())
         .await
         .expect("first send_back");
     let second = task_in_review_titled(&fx, "Other work", Some(worker))
         .await
         .id();
     let updated = review
-        .send_back(second, COMMENT.into())
+        .send_back(ProjectScope::Owner, second, COMMENT.into())
         .await
         .expect("second send_back");
     assert_eq!(updated.status(), &TaskStatus::InProgress);
@@ -46,7 +46,7 @@ async fn send_back_succeeds_when_note_correction_fails() {
     let review =
         ReviewService::new(deps.clone(), mailbox_on(deps.clone())).with_rules(rules_on(deps));
     let updated = review
-        .send_back(task.id(), COMMENT.into())
+        .send_back(ProjectScope::Owner, task.id(), COMMENT.into())
         .await
         .expect("send_back");
     assert_eq!(updated.status(), &TaskStatus::InProgress);
@@ -58,7 +58,7 @@ async fn send_back_without_rules_does_not_propose() {
     for title in ["Alpha", "Beta"] {
         let task = task_in_review_titled(&fx, title, Some(worker)).await;
         fx.review
-            .send_back(task.id(), COMMENT.into())
+            .send_back(ProjectScope::Owner, task.id(), COMMENT.into())
             .await
             .expect("send_back");
     }

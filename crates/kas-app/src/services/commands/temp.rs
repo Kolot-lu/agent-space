@@ -11,7 +11,7 @@ pub(super) async fn redirect_command_temp(
     let Some(storage) = service.deps.storage.as_ref() else {
         return env;
     };
-    let Ok(run) = service.get(id) else {
+    let Ok(run) = service.get(service.scope_of(id), id) else {
         return env;
     };
     let Ok(Some(project)) = service.deps.projects.get(run.project()).await else {

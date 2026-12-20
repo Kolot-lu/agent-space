@@ -4,7 +4,7 @@ use super::delay::{Delay, TokioDelay};
 use super::notes::{self, start_body};
 use super::timing::{later_reset, merge_kind, new_timer, next_check_for};
 use crate::ports::LimitState;
-use crate::{AgentService, AppError, AppResult, Deps, MailboxService};
+use crate::{AgentService, AppError, AppResult, Deps, MailboxService, ProjectScope};
 use kas_domain::{Agent, AgentId, AgentStatus, LimitKind, ProjectId, ProviderId};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -99,8 +99,8 @@ impl LimitService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] / [`AppError::Domain`] from resume, or storage failures.
-    pub async fn resume_now(&self, agent: AgentId) -> AppResult<Agent> {
-        let loaded = self.load_agent(agent).await?;
+    pub async fn resume_now(&self, scope: ProjectScope, agent: AgentId) -> AppResult<Agent> {
+        let loaded = scope.check(self.load_agent(agent).await?)?;
         let AgentStatus::WaitingLimit { provider, .. } = loaded.status() else {
             return Err(AppError::Domain(
                 kas_domain::DomainError::InvalidTransition {

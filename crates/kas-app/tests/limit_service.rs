@@ -10,6 +10,8 @@ mod kind;
 mod notes;
 #[path = "limit_service/resume.rs"]
 mod resume;
+#[path = "limit_service/scope.rs"]
+mod scope;
 #[path = "limit_service/support.rs"]
 mod support;
 #[path = "limit_service/tick.rs"]

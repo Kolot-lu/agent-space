@@ -11,7 +11,7 @@ use kas_domain::{CommandClass, WaitMode};
 use kas_mcp::ToolsetKind;
 use std::time::Duration;
 
-fn long_script() -> FakeProcessScript {
+pub(crate) fn long_script() -> FakeProcessScript {
     FakeProcessScript {
         lines: vec!["out".into()],
         exit_code: 0,

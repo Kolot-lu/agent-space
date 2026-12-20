@@ -11,7 +11,8 @@ use crate::handler::commands_access::{
 };
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    caller_from_ctx, parse_agent_id, parse_command_class, parse_wait_mode, require_coord_caller,
+    caller_from_ctx, parse_agent_id, parse_command_class, parse_wait_mode, project_scope,
+    require_coord_caller,
 };
 use crate::tools::args::{
     CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
@@ -118,13 +119,13 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CommandOutputArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (_caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
+        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
         let tail = args
             .tail
             .map_or(DEFAULT_OUTPUT_TAIL, |value| value as usize)
             .min(2_000);
         Ok(map_app_result(
-            self.app.commands().output(id, tail),
+            self.app.commands().output(project_scope(&caller), id, tail),
             |lines| text_lines_or_empty("(no output)", lines),
         ))
     }
@@ -143,7 +144,7 @@ impl McpHandler {
         Ok(map_app_result(
             self.app
                 .commands()
-                .kill(id, killer_for(&caller), reason)
+                .kill(project_scope(&caller), id, killer_for(&caller), reason)
                 .await,
             |run| text_ok(format_command_run(&run)),
         ))
@@ -185,13 +186,16 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CommandRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
-        Ok(map_app_result(
-            self.app
-                .commands()
-                .cancel(id, Killer::Coordinator(caller.agent_id)),
-            |run| text_ok(format_command_run(&run)),
-        ))
+        let visible = visible_id(self, &ctx, &args.id, require_coord_caller);
+        let (caller, id) = ready_visible!(visible);
+        let cancelled = self.app.commands().cancel(
+            project_scope(&caller),
+            id,
+            Killer::Coordinator(caller.agent_id),
+        );
+        Ok(map_app_result(cancelled, |run| {
+            text_ok(format_command_run(&run))
+        }))
     }
 
     /// Moves a queued command to the front of the heavy queue.
@@ -203,8 +207,12 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CommandRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (_caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
-        match self.app.commands().move_to_front(id) {
+        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
+        match self
+            .app
+            .commands()
+            .move_to_front(project_scope(&caller), id)
+        {
             Ok(()) => Ok(text_ok(format!("moved {id} to front"))),
             Err(err) => Ok(app_err(&err)),
         }

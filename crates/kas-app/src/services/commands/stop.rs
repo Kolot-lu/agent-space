@@ -34,13 +34,16 @@ impl CommandService {
         let mut killed = Vec::new();
         let mut failures = Vec::new();
         for id in queued {
-            match self.cancel(id, by.clone()) {
+            match self.cancel(self.scope_of(id), id, by.clone()) {
                 Ok(run) => cancelled.push(run),
                 Err(err) => push_stop_failure(&mut failures, self, id, &err),
             }
         }
         for id in running {
-            match self.kill(id, by.clone(), reason.clone()).await {
+            match self
+                .kill(self.scope_of(id), id, by.clone(), reason.clone())
+                .await
+            {
                 Ok(run) if matches!(run.status(), CommandStatus::Killed { .. }) => {
                     killed.push(run);
                 }
@@ -104,7 +107,10 @@ fn push_stop_failure(
     id: CommandId,
     err: &AppError,
 ) {
-    if service.get(id).is_ok_and(|run| run.status().is_finished()) {
+    if service
+        .get(service.scope_of(id), id)
+        .is_ok_and(|run| run.status().is_finished())
+    {
         return;
     }
     failures.push((id, err.to_string()));

@@ -137,7 +137,10 @@ impl Handler {
                 ref project,
                 ref agent,
                 include_finished,
-            } => self.list_commands(project.as_ref(), agent.as_ref(), include_finished),
+            } => {
+                self.list_commands(project.as_ref(), agent.as_ref(), include_finished)
+                    .await
+            }
             Command::GetCommandOutput { ref id, tail } => self.get_command_output(id, tail),
             Command::KillCommand { ref id, reason } => self.kill_command(id, reason).await,
             Command::CancelCommand { ref id } => self.cancel_command(id),

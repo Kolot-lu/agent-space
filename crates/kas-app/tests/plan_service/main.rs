@@ -5,6 +5,7 @@
 mod events;
 mod forecast;
 mod rules;
+mod scope;
 mod task_plan;
 mod tracking;
 mod views;
@@ -33,10 +34,15 @@ pub(crate) struct Fixture {
     pub(crate) tasks: TaskService,
     pub(crate) service: PlanService,
     pub(crate) plans: Arc<FakePlanRepo>,
+    pub(crate) records: Arc<dyn kas_app::ports::MemoryRepo>,
     pub(crate) clock: Arc<FixedClock>,
     pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) deps: Deps,
     _git: tempfile::TempDir,
+}
+
+pub(crate) fn memory_records() -> Arc<dyn kas_app::ports::MemoryRepo> {
+    kas_app::testing::MemoryFakes::new().records as Arc<dyn kas_app::ports::MemoryRepo>
 }
 
 pub(crate) fn input(kind: PlanNodeKind, parent: Option<PlanNodeId>, title: &str) -> NodeInput {
@@ -94,10 +100,12 @@ async fn fixture_ready(
     )
     .await;
     let plans = Arc::new(FakePlanRepo::new());
+    let records = memory_records();
     Fixture {
         service: PlanService::with_delay(
             deps.clone(),
             Arc::clone(&plans) as Arc<dyn PlanRepo>,
+            Arc::clone(&records),
             Arc::clone(&delay) as Arc<dyn Delay>,
         ),
         tasks: TaskService::new(deps.clone()),
@@ -105,6 +113,7 @@ async fn fixture_ready(
         bus,
         clock,
         plans,
+        records,
         project,
         delay,
         connector,

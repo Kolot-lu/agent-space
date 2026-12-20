@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 
 #[tokio::test]
 async fn broadcast_fans_out() {
@@ -52,7 +53,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
     let alone_service = mailbox(&alone);
     let err = alone_service
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Broadcast,
@@ -77,7 +78,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
     );
     let role_err = alone_service
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Role {
@@ -100,7 +101,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
 
     let self_dm = alone_service
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Agent { id: only.id() },

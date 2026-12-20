@@ -2,7 +2,7 @@
 
 use super::support::{apply_owner, assign_owner, fixture, new_task, seed_worker};
 use kas_app::testing::write_bare_git_dir;
-use kas_app::{AppError, Clock, NewProject, ProjectService};
+use kas_app::{AppError, Clock, NewProject, ProjectScope, ProjectService};
 use kas_domain::{AgentEventKind, ProjectIcon, ProjectName, TaskCommand};
 
 #[tokio::test]
@@ -21,12 +21,33 @@ async fn assignee_from_another_project_is_rejected() {
         .unwrap();
     let foreign = seed_worker(&fx, other.id(), "foreign").await;
     let task = new_task(&fx, "Scoped").await;
-    let mut stored = fx.deps.tasks.get(task.id()).await.unwrap().unwrap();
-    stored.assign(Some(foreign.id()));
-    fx.deps.tasks.save(&stored).await.unwrap();
-    apply_owner(&fx, task.id(), TaskCommand::Start).await;
-    let err = fx.timeline.task_timeline(task.id()).await.unwrap_err();
-    assert!(matches!(err, AppError::Validation(_)));
+    let err = fx
+        .tasks
+        .assign(ProjectScope::Owner, task.id(), Some(foreign.id()))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, AppError::NotFound { .. }));
+    let stored = fx.deps.tasks.get(task.id()).await.unwrap().unwrap();
+    assert_eq!(stored.assignee(), None);
+    let foreign_task = fx
+        .tasks
+        .create(
+            other.id(),
+            kas_domain::TaskTitle::new("Away").unwrap(),
+            kas_domain::TaskSpec::default(),
+            kas_domain::RoleName::new("core").unwrap(),
+        )
+        .await
+        .unwrap();
+    let missing = kas_domain::TaskId::from_uuid(uuid::Uuid::from_u128(0x99));
+    let scope = ProjectScope::Project(fx.project);
+    let err_f = fx
+        .timeline
+        .task_timeline(scope, foreign_task.id())
+        .await
+        .unwrap_err();
+    let err_m = fx.timeline.task_timeline(scope, missing).await.unwrap_err();
+    super::same_missing::hide_pair(&err_f, &err_m, foreign_task.id(), missing);
 }
 
 #[tokio::test]
@@ -50,7 +71,11 @@ async fn more_than_five_thousand_entries_are_truncated() {
             .await
             .unwrap();
     }
-    let timeline = fx.timeline.task_timeline(task.id()).await.unwrap();
+    let timeline = fx
+        .timeline
+        .task_timeline(ProjectScope::Owner, task.id())
+        .await
+        .unwrap();
     assert!(timeline.truncated);
     assert_eq!(timeline.entries.len(), 5000);
 }
@@ -75,7 +100,11 @@ async fn long_title_is_trimmed_with_ellipsis() {
         )
         .await
         .unwrap();
-    let timeline = fx.timeline.task_timeline(task.id()).await.unwrap();
+    let timeline = fx
+        .timeline
+        .task_timeline(ProjectScope::Owner, task.id())
+        .await
+        .unwrap();
     let title = &timeline.entries[0].title;
     assert_eq!(title.chars().count(), 120);
     assert!(title.ends_with('…'));
@@ -86,7 +115,10 @@ async fn unknown_task_is_not_found() {
     let fx = fixture().await;
     let err = fx
         .timeline
-        .task_timeline(kas_domain::TaskId::from_uuid(uuid::Uuid::from_u128(99)))
+        .task_timeline(
+            ProjectScope::Owner,
+            kas_domain::TaskId::from_uuid(uuid::Uuid::from_u128(99)),
+        )
         .await
         .unwrap_err();
     assert!(matches!(err, AppError::NotFound { entity: "task", .. }));

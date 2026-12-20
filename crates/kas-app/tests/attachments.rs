@@ -2,10 +2,12 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "attachments/scope.rs"]
+mod scope;
 #[path = "attachments/support.rs"]
 mod support;
 
-use kas_app::{AppError, AttachmentService, MailboxService, MessageDeliverer};
+use kas_app::{AppError, AttachmentService, MailboxService, MessageDeliverer, ProjectScope};
 use kas_domain::{AgentEventKind, AttachmentId, MessageKind, Recipient, Sender};
 use std::sync::Arc;
 use support::{
@@ -89,7 +91,10 @@ async fn add_path_ok_missing_directory_and_too_big() {
 async fn image_content_returns_bytes_and_rejects_non_images() {
     let (_hx, _git, project, service) = ready_files().await;
     let image = store_shot(&service, project.id()).await;
-    let (loaded, bytes) = service.image_content(image.id()).await.unwrap();
+    let (loaded, bytes) = service
+        .image_content(ProjectScope::Owner, image.id())
+        .await
+        .unwrap();
     assert_eq!(loaded.id(), image.id());
     assert_eq!(bytes, b"png-bytes");
 
@@ -102,7 +107,10 @@ async fn image_content_returns_bytes_and_rejects_non_images() {
         )
         .await
         .unwrap();
-    let err = service.image_content(text.id()).await.unwrap_err();
+    let err = service
+        .image_content(ProjectScope::Owner, text.id())
+        .await
+        .unwrap_err();
     assert!(matches!(
         err,
         AppError::Validation(ref message) if message == "Preview is only available for images"
@@ -134,7 +142,7 @@ async fn send_user_input_records_ids_and_prompts_with_paths() {
     let (agents, agent) = spawn_idle(&hx, project.id()).await;
     agents
         .send_user_input(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             agent.id(),
             "see file".into(),
             vec![att.id()],
@@ -164,12 +172,7 @@ async fn send_user_input_missing_or_foreign_is_not_found() {
     let missing = AttachmentId::from_uuid(Uuid::from_u128(99));
     assert_attachment_missing(
         &agents
-            .send_user_input(
-                kas_app::ProjectScope::Owner,
-                agent.id(),
-                "x".into(),
-                vec![missing],
-            )
+            .send_user_input(ProjectScope::Owner, agent.id(), "x".into(), vec![missing])
             .await
             .unwrap_err(),
     );
@@ -182,7 +185,7 @@ async fn send_user_input_missing_or_foreign_is_not_found() {
     assert_attachment_missing(
         &agents
             .send_user_input(
-                kas_app::ProjectScope::Owner,
+                ProjectScope::Owner,
                 agent.id(),
                 "x".into(),
                 vec![foreign.id()],
@@ -231,7 +234,7 @@ async fn mailbox_forward_stores_ids_and_digest_lists_paths() {
     );
     let stored = mailbox
         .send_with_attachments(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             project,
             Sender::User,
             Recipient::Agent { id: agent_id },

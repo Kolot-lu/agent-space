@@ -6,7 +6,7 @@
 mod live_graph;
 
 use kas_app::testing::{FakeWorkspace, RecordingDeliverer};
-use kas_app::{AppEvent, MessageDeliverer, OverlapService, TaskService};
+use kas_app::{AppEvent, MessageDeliverer, OverlapService, ProjectScope, TaskService};
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, PermissionMode, RoleName, Task,
     TaskCommand, TaskSpec, TaskTitle,
@@ -134,15 +134,11 @@ async fn started_task(fx: &Fixture, title: &str, files: &[&str], agent: AgentId)
         .await
         .expect("create");
     fx.tasks
-        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
+        .assign(ProjectScope::Owner, created.id(), Some(agent))
         .await
         .expect("assign");
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            created.id(),
-            TaskCommand::Start,
-        )
+        .apply(ProjectScope::Owner, created.id(), TaskCommand::Start)
         .await
         .expect("start")
 }
@@ -251,24 +247,16 @@ async fn todo_and_done_tasks_are_ignored() {
         .await
         .expect("todo");
     fx.tasks
-        .assign(kas_app::ProjectScope::Owner, todo.id(), Some(queued.id()))
+        .assign(ProjectScope::Owner, todo.id(), Some(queued.id()))
         .await
         .expect("assign");
     let done = started_task(&fx, "Done", &["x.rs"], finished.id()).await;
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            done.id(),
-            TaskCommand::SubmitForReview,
-        )
+        .apply(ProjectScope::Owner, done.id(), TaskCommand::SubmitForReview)
         .await
         .expect("review");
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            done.id(),
-            TaskCommand::Approve,
-        )
+        .apply(ProjectScope::Owner, done.id(), TaskCommand::Approve)
         .await
         .expect("approve");
     let overlaps = fx.service.overlaps(fx.project).await.expect("overlaps");

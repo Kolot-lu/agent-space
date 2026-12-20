@@ -1,5 +1,5 @@
 use super::support::{continue_prompt, fixture, hit, seed_waiting, spawn_into_waiting};
-use kas_app::AppError;
+use kas_app::{AppError, ProjectScope};
 use kas_domain::{AgentCommand, AgentKind, AgentStatus, LimitKind};
 
 #[tokio::test]
@@ -7,7 +7,11 @@ async fn resume_now_probes_agent() {
     let fx = fixture().await;
     let agent = seed_waiting(&fx, "now", AgentKind::Worker, None).await;
     hit(&fx, &agent, LimitKind::Unknown, None).await;
-    let out = fx.limits.resume_now(agent.id()).await.unwrap();
+    let out = fx
+        .limits
+        .resume_now(ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert!(matches!(
         out.status(),
         AgentStatus::Running | AgentStatus::Idle | AgentStatus::Failed { .. }

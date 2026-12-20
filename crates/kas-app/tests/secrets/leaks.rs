@@ -1,8 +1,8 @@
 //! Value leak checks and project-delete vault cleanup.
 
 use super::support::{LEAK, events_debug, fixture, new_secret, remove_fixture, secret_value};
-use kas_app::AppEvent;
 use kas_app::ports::SecretStore;
+use kas_app::{AppEvent, ProjectScope};
 use kas_domain::SecretScope;
 
 #[tokio::test]
@@ -32,7 +32,12 @@ async fn value_never_appears_in_event_debug_or_errors() {
     assert!(!format!("{err}").contains(LEAK));
     assert!(!format!("{created:?}").contains(LEAK));
     fx.service
-        .update(created.id(), None, Some(secret_value(LEAK)))
+        .update(
+            ProjectScope::Owner,
+            created.id(),
+            None,
+            Some(secret_value(LEAK)),
+        )
         .await
         .expect("update");
     assert!(!events_debug(&fx.bus).contains(LEAK));

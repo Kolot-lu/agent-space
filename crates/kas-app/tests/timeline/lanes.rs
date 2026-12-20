@@ -4,7 +4,7 @@ use super::support::{
     Fixture, apply_owner, assign_owner, checkpoint, fixture, new_task, seed_worker, wait_finished,
 };
 use kas_app::testing::FakeProcessScript;
-use kas_app::{CheckpointList, Clock, RunCommandRequest, TaskTimeline, TimelineLane};
+use kas_app::{CheckpointList, Clock, ProjectScope, RunCommandRequest, TaskTimeline, TimelineLane};
 use kas_domain::{
     AgentEventKind, AgentId, CommandClass, MessageKind, Recipient, Sender, Task, TaskCommand,
     ToolCallStatus, ToolKind, WaitMode,
@@ -15,7 +15,11 @@ use std::time::Duration;
 async fn never_started_task_has_empty_timeline() {
     let fx = fixture().await;
     let task = new_task(&fx, "Idle").await;
-    let timeline = fx.timeline.task_timeline(task.id()).await.unwrap();
+    let timeline = fx
+        .timeline
+        .task_timeline(ProjectScope::Owner, task.id())
+        .await
+        .unwrap();
     assert_eq!(timeline.entries, []);
     assert_eq!(timeline.from, None);
     assert_eq!(timeline.to, None);
@@ -32,7 +36,7 @@ async fn started_task_collects_lanes_in_time_order() {
     send_note_and_checkpoints(&fx, worker.id()).await;
     fx.tasks
         .apply(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             started.id(),
             TaskCommand::SubmitForReview,
         )
@@ -40,11 +44,15 @@ async fn started_task_collects_lanes_in_time_order() {
         .unwrap();
     fx.clock.advance(Duration::from_secs(1));
     fx.review
-        .send_back(started.id(), "fix tests".into())
+        .send_back(ProjectScope::Owner, started.id(), "fix tests".into())
         .await
         .unwrap();
 
-    let timeline = fx.timeline.task_timeline(started.id()).await.unwrap();
+    let timeline = fx
+        .timeline
+        .task_timeline(ProjectScope::Owner, started.id())
+        .await
+        .unwrap();
     assert_started_lanes(&timeline);
 }
 
@@ -69,7 +77,11 @@ async fn events_outside_the_window_are_excluded() {
     fx.clock.advance(Duration::from_secs(5));
     append_prompt(&fx, worker.id(), fx.clock.now(), "too late").await;
 
-    let timeline = fx.timeline.task_timeline(started.id()).await.unwrap();
+    let timeline = fx
+        .timeline
+        .task_timeline(ProjectScope::Owner, started.id())
+        .await
+        .unwrap();
     let titles: Vec<_> = timeline
         .entries
         .iter()
@@ -172,7 +184,7 @@ async fn send_note_and_checkpoints(fx: &Fixture, worker: AgentId) {
     fx.clock.advance(Duration::from_secs(1));
     fx.mailbox
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             fx.project,
             Sender::User,
             Recipient::Agent { id: worker },

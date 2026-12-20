@@ -8,7 +8,7 @@ mod live_graph;
 pub(crate) use kas_app::testing::{FakeWorkspace, FixedClock};
 pub(crate) use kas_app::{
     AppError, Checkpoint, CheckpointList, CheckpointService, CheckpointTarget, Clock, Deps,
-    MailboxService, NoopDeliverer, ReviewService, TaskService,
+    MailboxService, NoopDeliverer, ProjectScope, ReviewService, TaskService,
 };
 pub(crate) use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, PermissionMode, Repo, RepoId, RepoName,
@@ -102,19 +102,11 @@ pub(crate) async fn assign_start(fx: &Fixture, task: Task, agent: AgentId) -> Ta
 pub(crate) async fn finish(fx: &Fixture, task: Task) -> Task {
     let task = fx
         .tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            TaskCommand::SubmitForReview,
-        )
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::SubmitForReview)
         .await
         .expect("r");
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            TaskCommand::Approve,
-        )
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Approve)
         .await
         .expect("d")
 }
@@ -144,7 +136,7 @@ pub(crate) async fn task_in_review(fx: &Fixture) -> Task {
     let started = assign_start(fx, new_task(fx, "T").await, worker.id()).await;
     fx.tasks
         .apply(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             started.id(),
             TaskCommand::SubmitForReview,
         )
@@ -158,3 +150,5 @@ mod auto;
 mod prune;
 #[path = "checkpoint_service/rollback.rs"]
 mod rollback;
+#[path = "checkpoint_service/scope.rs"]
+mod scope;

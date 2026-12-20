@@ -4,7 +4,7 @@ use crate::auth::ToolsetKind;
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_task_id};
+use crate::resolve::{caller_from_ctx, parse_task_id, project_scope};
 use crate::tools::args::GetTaskContextArgs;
 use kas_app::AppError;
 use kas_domain::{AgentId, ProjectId, TaskId};
@@ -34,7 +34,10 @@ impl McpHandler {
             Err(result) => return Ok(result),
         };
         Ok(map_app_result(
-            self.app.context().build(task_id, None).await,
+            self.app
+                .context()
+                .build(project_scope(&caller), task_id, None)
+                .await,
             |pack| text_ok(pack.render()),
         ))
     }
@@ -62,8 +65,12 @@ async fn coordinator_task(
         return Ok(Err(text_err("task_id is required")));
     };
     let id = parse_task_id(raw)?;
-    match load_project_task(app, id, project).await {
-        Ok(()) => Ok(Ok(id)),
+    match app
+        .tasks()
+        .get(kas_app::ProjectScope::Project(project), id)
+        .await
+    {
+        Ok(_) => Ok(Ok(id)),
         Err(err) => Ok(Err(app_err(&err))),
     }
 }
@@ -104,15 +111,4 @@ pub(crate) async fn assigned_task_id(
         .into_iter()
         .find(|task| task.assignee() == Some(agent))
         .map(|task| task.id()))
-}
-
-async fn load_project_task(
-    app: &crate::app::McpApp,
-    task_id: TaskId,
-    project: ProjectId,
-) -> Result<(), AppError> {
-    app.tasks()
-        .get(kas_app::ProjectScope::Project(project), task_id)
-        .await?;
-    Ok(())
 }

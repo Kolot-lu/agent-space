@@ -4,7 +4,7 @@
 
 use super::common::fixture::fixture;
 use super::common::http::{call_coord_tool, call_worker_tool};
-use kas_app::RuleInput;
+use kas_app::{ProjectScope, RuleInput};
 use kas_domain::{CheckKind, RuleCheck, RuleScope, TaskCommand, TaskId, TaskStatus};
 use std::str::FromStr;
 
@@ -57,7 +57,7 @@ async fn complete_task_returns_gate_lines_and_stays_in_progress() {
     let task_id = TaskId::from_str(id).expect("task id");
     fx.app
         .tasks()
-        .apply(kas_app::ProjectScope::Owner, task_id, TaskCommand::Start)
+        .apply(ProjectScope::Owner, task_id, TaskCommand::Start)
         .await
         .expect("start");
     let err = call_worker_tool(&fx, "complete_task", r#"{"summary":"done"}"#).await;
@@ -70,7 +70,7 @@ async fn complete_task_returns_gate_lines_and_stays_in_progress() {
     let saved = fx
         .app
         .tasks()
-        .get(kas_app::ProjectScope::Owner, task_id)
+        .get(ProjectScope::Owner, task_id)
         .await
         .expect("task");
     assert_eq!(saved.status(), &TaskStatus::InProgress);

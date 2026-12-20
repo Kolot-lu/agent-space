@@ -1,7 +1,7 @@
 //! Mailbox send and send-with-attachments.
 
 use super::MailboxService;
-use crate::services::attachment::load_in_project;
+use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
 use kas_domain::{AttachmentId, Message, MessageId, MessageKind, ProjectId, Recipient, Sender};
 
@@ -62,7 +62,7 @@ impl MailboxService {
     ) -> AppResult<Vec<Message>> {
         self.require_sender_exists(&from).await?;
         for id in &attachments {
-            load_in_project(&self.deps, project, *id).await?;
+            load_attachment(&self.deps, ProjectScope::Project(project), *id).await?;
         }
         let recipients = self.resolve_recipients(scope, project, &from, &to).await?;
         let created_at = self.deps.clock.now();

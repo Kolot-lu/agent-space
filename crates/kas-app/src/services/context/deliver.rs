@@ -35,7 +35,7 @@ impl ContextService {
             self.deps.tasks.get(task).await?,
         )?)?;
         self.require_assignee_in_task(&loaded, to).await?;
-        let pack = self.build(task, None).await?;
+        let pack = self.build(scope, task, None).await?;
         let heading = format!("Task context for {}", loaded.title().as_str());
         let body = format!("{heading}\n{}", pack.render());
         mailbox
@@ -58,7 +58,16 @@ impl ContextService {
     ///
     /// # Errors
     /// Returns storage failures from the snapshot repository.
-    pub async fn at_start(&self, task: TaskId) -> AppResult<Option<ContextSnapshot>> {
+    pub async fn at_start(
+        &self,
+        scope: ProjectScope,
+        task: TaskId,
+    ) -> AppResult<Option<ContextSnapshot>> {
+        let _ = scope.check(not_found(
+            "task",
+            task.to_string(),
+            self.deps.tasks.get(task).await?,
+        )?)?;
         let Some(repo) = &self.snapshots else {
             return Ok(None);
         };

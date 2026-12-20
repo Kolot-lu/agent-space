@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 
 #[tokio::test]
 async fn recover_after_crash_stops_running_keeps_session() {
@@ -20,10 +21,7 @@ async fn recover_after_crash_stops_running_keeps_session() {
     assert_eq!(recovered[0].id(), seeded.id());
     assert_eq!(recovered[0].status(), &AgentStatus::Stopped);
     assert_eq!(recovered[0].session_id(), session_before.as_ref());
-    let loaded = service
-        .get(kas_app::ProjectScope::Owner, seeded.id())
-        .await
-        .unwrap();
+    let loaded = service.get(ProjectScope::Owner, seeded.id()).await.unwrap();
     assert_eq!(loaded.status(), &AgentStatus::Stopped);
     assert_eq!(loaded.session_id(), session_before.as_ref());
 }
@@ -53,7 +51,7 @@ async fn recover_after_crash_leaves_idle_and_stopped() {
     assert_eq!(recovered.as_slice(), &[]);
     assert_eq!(
         service
-            .get(kas_app::ProjectScope::Owner, idle.id())
+            .get(ProjectScope::Owner, idle.id())
             .await
             .unwrap()
             .status(),
@@ -61,7 +59,7 @@ async fn recover_after_crash_leaves_idle_and_stopped() {
     );
     assert_eq!(
         service
-            .get(kas_app::ProjectScope::Owner, stopped.id())
+            .get(ProjectScope::Owner, stopped.id())
             .await
             .unwrap()
             .status(),
@@ -80,7 +78,7 @@ async fn recover_after_crash_stops_starting() {
     assert_eq!(recovered[0].status(), &AgentStatus::Stopped);
     assert_eq!(
         service
-            .get(kas_app::ProjectScope::Owner, seeded.id())
+            .get(ProjectScope::Owner, seeded.id())
             .await
             .unwrap()
             .status(),
@@ -95,12 +93,12 @@ async fn turn_finished_notifies_mailbox() {
     let mailbox = mailbox(&fx);
     let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
     service
-        .send_input(kas_app::ProjectScope::Owner, agent.id(), "working".into())
+        .send_input(ProjectScope::Owner, agent.id(), "working".into())
         .await
         .unwrap();
     mailbox
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             project.id(),
             Sender::User,
             Recipient::Agent { id: agent.id() },

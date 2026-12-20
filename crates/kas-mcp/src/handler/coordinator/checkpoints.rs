@@ -1,12 +1,12 @@
 //! Coordinator checkpoint MCP tools.
 
-use super::helpers::{
-    format_checkpoint_diff, format_rollback_outcome, format_task_checkpoints, with_scoped_task,
-};
+use super::helpers::{format_checkpoint_diff, format_rollback_outcome, format_task_checkpoints};
 use crate::format::{app_err, map_app_result, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
+use crate::resolve::{parse_task_id, project_scope, require_coord_caller};
 use crate::tools::args::{CheckpointNumberArgs, CheckpointTaskArgs, CreateCheckpointArgs};
+use kas_domain::TaskId;
 
 #[tool_router(router = coord_checkpoints_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -17,12 +17,11 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        with_scoped_task(self, &ctx, &args.task, |id| async move {
-            map_app_result(self.app.checkpoints().list(id).await, |checkpoints| {
-                text_ok(format_task_checkpoints(&checkpoints))
-            })
-        })
-        .await
+        let (scope, id) = coord_task(self, &ctx, &args.task)?;
+        Ok(map_app_result(
+            self.app.checkpoints().list(scope, id).await,
+            |checkpoints| text_ok(format_task_checkpoints(&checkpoints)),
+        ))
     }
 
     /// Creates a manual checkpoint for a task worktree.
@@ -32,18 +31,17 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CreateCheckpointArgs>,
     ) -> Result<CallToolResult, McpError> {
-        with_scoped_task(self, &ctx, &args.task, |id| async move {
-            map_app_result(
-                self.app.checkpoints().create(id, args.label).await,
-                |checkpoint| {
-                    text_ok(format!(
-                        "checkpoint #{} “{}” created",
-                        checkpoint.number, checkpoint.label
-                    ))
-                },
-            )
-        })
-        .await
+        let opened = coord_task(self, &ctx, &args.task)?;
+        let (scope, id) = opened;
+        Ok(map_app_result(
+            self.app.checkpoints().create(scope, id, args.label).await,
+            |checkpoint| {
+                text_ok(format!(
+                    "checkpoint #{} “{}” created",
+                    checkpoint.number, checkpoint.label
+                ))
+            },
+        ))
     }
 
     /// Diff of a checkpoint against the current worktree.
@@ -53,13 +51,13 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointNumberArgs>,
     ) -> Result<CallToolResult, McpError> {
-        with_scoped_task(self, &ctx, &args.task, |id| async move {
-            map_app_result(
-                self.app.checkpoints().diff(id, args.number).await,
+        match coord_task(self, &ctx, &args.task) {
+            Ok((scope, id)) => Ok(map_app_result(
+                self.app.checkpoints().diff(scope, id, args.number).await,
                 |files| text_ok(format_checkpoint_diff(&files)),
-            )
-        })
-        .await
+            )),
+            Err(err) => Err(err),
+        }
     }
 
     /// Rolls a task worktree back to a checkpoint.
@@ -69,12 +67,24 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointNumberArgs>,
     ) -> Result<CallToolResult, McpError> {
-        with_scoped_task(self, &ctx, &args.task, |id| async move {
-            match self.app.checkpoints().rollback(id, args.number).await {
-                Ok(outcome) => text_ok(format_rollback_outcome(&outcome)),
-                Err(err) => app_err(&err),
-            }
-        })
-        .await
+        let (scope, id) = coord_task(self, &ctx, &args.task)?;
+        match self
+            .app
+            .checkpoints()
+            .rollback(scope, id, args.number)
+            .await
+        {
+            Ok(outcome) => Ok(text_ok(format_rollback_outcome(&outcome))),
+            Err(err) => Ok(app_err(&err)),
+        }
     }
+}
+
+fn coord_task(
+    handler: &McpHandler,
+    ctx: &RequestContext<RoleServer>,
+    raw: &str,
+) -> Result<(kas_app::ProjectScope, TaskId), McpError> {
+    let caller = require_coord_caller(ctx, &handler.tokens)?;
+    Ok((project_scope(&caller), parse_task_id(raw)?))
 }

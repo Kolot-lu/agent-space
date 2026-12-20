@@ -7,7 +7,8 @@ use kas_app::testing::{
     SequentialIdGen, manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
-    CommandDeps, CommandLimits, CommandService, NewProject, ProjectService, RunCommandRequest,
+    CommandDeps, CommandLimits, CommandService, NewProject, ProjectScope, ProjectService,
+    RunCommandRequest,
 };
 use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentWorkspace, CommandClass, CommandId,
@@ -218,7 +219,7 @@ pub(crate) async fn await_status(
 ) -> CommandRun {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
     loop {
-        let run = service.get(id).unwrap();
+        let run = service.get(ProjectScope::Owner, id).unwrap();
         if pred(run.status()) {
             return run;
         }

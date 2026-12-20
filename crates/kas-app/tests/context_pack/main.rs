@@ -9,5 +9,6 @@ mod plan;
 mod records;
 #[path = "../support/same_missing.rs"]
 mod same_missing;
+mod scope;
 mod sections;
 mod support;

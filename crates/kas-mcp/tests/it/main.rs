@@ -13,6 +13,8 @@ mod project_scope;
 mod questions_ask;
 mod questions_coord;
 mod questions_scope;
+mod remaining_scope;
+mod remaining_scope_rest;
 mod reports;
 mod secrets;
 mod settings;

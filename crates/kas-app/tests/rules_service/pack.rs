@@ -1,6 +1,7 @@
 //! Rules section of the context pack.
 
 use super::support::{activate, activate_matching_rules, fx, propose, save_node, task_with};
+use kas_app::ProjectScope;
 use kas_domain::{PackSectionKind, PlanNodeKind, RuleScope};
 
 #[tokio::test]
@@ -12,7 +13,11 @@ async fn pack_lists_matching_rules_in_contract_order_and_respects_budget() {
     activate_matching_rules(&fx, module.id()).await;
     propose(&fx, "Proposed rule", RuleScope::Project).await;
     let task = task_with(&fx, vec![feature.id()], &["crates/x/src/a.rs"]).await;
-    let pack = fx.context.build(task.id(), None).await.expect("pack");
+    let pack = fx
+        .context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("pack");
     let rules = pack
         .sections
         .iter()
@@ -35,7 +40,11 @@ async fn pack_lists_matching_rules_in_contract_order_and_respects_budget() {
         let title = format!("{index:0>120}");
         activate(&fx, &title, RuleScope::Project).await;
     }
-    let tight = fx.context.build(task.id(), None).await.expect("budget");
+    let tight = fx
+        .context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("budget");
     let rules = tight
         .sections
         .iter()

@@ -2,9 +2,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
+mod scope;
 mod support;
 
-use kas_app::{AskResult, FeedRepo, SaveAs};
+use kas_app::{AskResult, FeedRepo, ProjectScope, SaveAs};
 use kas_domain::{
     AgentCommand, AnswerSource, FeedKind, MemoryKind, MessageKind, NewRecord, QuestionStatus,
     RecordStatus, RuleScope, RuleSource, Sender,
@@ -23,6 +24,7 @@ async fn previous_answer_returns_at_once_without_coordinator_mail() {
     );
     fx.service
         .answer(
+            ProjectScope::Owner,
             first,
             "In kas-store.".into(),
             AnswerSource::Coordinator,
@@ -56,7 +58,13 @@ async fn previous_answer_older_than_window_files_again() {
             .expect("ask"),
     );
     fx.service
-        .answer(first, "Use src.".into(), AnswerSource::User, None)
+        .answer(
+            ProjectScope::Owner,
+            first,
+            "Use src.".into(),
+            AnswerSource::User,
+            None,
+        )
         .await
         .expect("answer");
     fx.clock.advance(Duration::from_hours(744));
@@ -149,7 +157,13 @@ async fn blocking_answer_during_wait_sends_no_answer_mail() {
     let ask = tokio::spawn(async move { service.ask(worker, "Block me".into(), None, true).await });
     let id = wait_open(&fx).await;
     fx.service
-        .answer(id, "Here.".into(), AnswerSource::Coordinator, None)
+        .answer(
+            ProjectScope::Owner,
+            id,
+            "Here.".into(),
+            AnswerSource::Coordinator,
+            None,
+        )
         .await
         .expect("answer");
     let result = ask.await.expect("join").expect("ask");
@@ -177,7 +191,11 @@ async fn blocking_timeout_leaves_open_and_later_answer_mails() {
         other => panic!("expected timeout, got {other:?}"),
     };
     assert_eq!(
-        fx.service.get(id).await.expect("get").status(),
+        fx.service
+            .get(ProjectScope::Owner, id)
+            .await
+            .expect("get")
+            .status(),
         QuestionStatus::Open
     );
     answer_then_expect_mail(&fx, id, "Later.").await;
@@ -217,7 +235,10 @@ async fn escalate_writes_feed_and_question_changed() {
             .expect("ask"),
     );
     let mut stream = fx.deps.bus.subscribe();
-    fx.service.escalate(id, None).await.expect("escalate");
+    fx.service
+        .escalate(ProjectScope::Owner, id, None)
+        .await
+        .expect("escalate");
     let feed = fx.feed.list(fx.project, None, 10).await.expect("feed");
     assert!(feed.iter().any(|entry| {
         matches!(entry.kind(), FeedKind::Question { question } if *question == id)
@@ -249,6 +270,7 @@ async fn save_as_rule_stays_proposed() {
     let outcome = fx
         .service
         .answer(
+            ProjectScope::Owner,
             id,
             "Use kas- prefixes.".into(),
             AnswerSource::Coordinator,
@@ -310,6 +332,7 @@ async fn save_as_failure_keeps_answer() {
     let outcome = fx
         .service
         .answer(
+            ProjectScope::Owner,
             id,
             "Saved or not.".into(),
             AnswerSource::Coordinator,
@@ -341,7 +364,14 @@ async fn asker_stop_cancels_open_questions() {
     fx.deps.agents.save(&agent).await.expect("save");
     fx.deps.bus.publish(kas_app::AppEvent::AgentSaved { agent });
     for _ in 0..50 {
-        if fx.service.get(id).await.expect("get").status() == QuestionStatus::Cancelled {
+        if fx
+            .service
+            .get(ProjectScope::Owner, id)
+            .await
+            .expect("get")
+            .status()
+            == QuestionStatus::Cancelled
+        {
             return;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
@@ -351,7 +381,13 @@ async fn asker_stop_cancels_open_questions() {
 
 async fn answer_then_expect_mail(fx: &support::Fx, id: kas_domain::QuestionId, text: &str) {
     fx.service
-        .answer(id, text.into(), AnswerSource::Coordinator, None)
+        .answer(
+            ProjectScope::Owner,
+            id,
+            text.into(),
+            AnswerSource::Coordinator,
+            None,
+        )
         .await
         .expect("answer");
     assert!(

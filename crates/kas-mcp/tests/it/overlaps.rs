@@ -4,6 +4,7 @@
 
 use crate::common::fixture::fixture;
 use crate::common::http::call_coord_tool;
+use kas_app::ProjectScope;
 use kas_domain::{
     AgentKind, AgentName, PermissionMode, RoleName, TaskCommand, TaskSpec, TaskTitle,
 };
@@ -50,16 +51,12 @@ async fn start_task(fx: &crate::common::fixture::Fixture, title: &str, agent: ka
         .unwrap();
     fx.app
         .tasks()
-        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
+        .assign(ProjectScope::Owner, created.id(), Some(agent))
         .await
         .unwrap();
     fx.app
         .tasks()
-        .apply(
-            kas_app::ProjectScope::Owner,
-            created.id(),
-            TaskCommand::Start,
-        )
+        .apply(ProjectScope::Owner, created.id(), TaskCommand::Start)
         .await
         .unwrap();
 }

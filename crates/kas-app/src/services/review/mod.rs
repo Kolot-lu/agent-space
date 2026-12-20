@@ -1,6 +1,7 @@
 //! Task review: branch snapshot, approve-and-merge, send back with comment.
 
 mod notes;
+mod notify;
 mod service;
 mod types;
 

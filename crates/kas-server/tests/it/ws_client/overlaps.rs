@@ -1,7 +1,7 @@
 //! `/ui` `GetOverlaps` returns overlapping active tasks.
 
 use super::*;
-use kas_app::TaskService;
+use kas_app::{ProjectScope, TaskService};
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, PermissionMode,
     ProjectId as DomainProject, RoleName, TaskCommand, TaskSpec, TaskTitle,
@@ -100,15 +100,11 @@ async fn begin_shared(harness: &UiHarness, project: DomainProject, title: &str, 
         .await
         .expect("create");
     tasks
-        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
+        .assign(ProjectScope::Owner, created.id(), Some(agent))
         .await
         .expect("assign");
     tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            created.id(),
-            TaskCommand::Start,
-        )
+        .apply(ProjectScope::Owner, created.id(), TaskCommand::Start)
         .await
         .expect("start");
 }

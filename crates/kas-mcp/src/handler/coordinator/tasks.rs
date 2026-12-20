@@ -1,8 +1,6 @@
 //! Coordinator task workflow MCP tools.
 
-use super::helpers::{
-    format_task_review, map_approve_outcome, map_formatted_task, with_scoped_task,
-};
+use super::helpers::{format_task_review, map_approve_outcome, map_formatted_task};
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -69,22 +67,16 @@ impl McpHandler {
         let command = parse_task_command(&args.command)?;
         let scope = project_scope(&caller);
         match command {
-            TaskCommand::Approve => {
-                if let Err(err) = self.app.tasks().get(scope, id).await {
-                    return Ok(app_err(&err));
-                }
-                Ok(map_approve_outcome(self.app.review().approve(id).await))
-            }
+            TaskCommand::Approve => Ok(map_approve_outcome(
+                self.app.review().approve(scope, id).await,
+            )),
             TaskCommand::RequestChanges => {
                 let Some(comment) = args.comment else {
                     return Ok(text_err("request_changes requires a comment argument"));
                 };
-                if let Err(err) = self.app.tasks().get(scope, id).await {
-                    return Ok(app_err(&err));
-                }
                 Ok(map_formatted_task(
                     "sent back",
-                    self.app.review().send_back(id, comment).await,
+                    self.app.review().send_back(scope, id, comment).await,
                 ))
             }
             other => Ok(map_formatted_task(
@@ -101,12 +93,12 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<GetTaskReviewArgs>,
     ) -> Result<CallToolResult, McpError> {
-        with_scoped_task(self, &ctx, &args.task, |id| async move {
-            map_app_result(self.app.review().get(id).await, |review| {
-                text_ok(format_task_review(&review))
-            })
-        })
-        .await
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let id = parse_task_id(&args.task)?;
+        Ok(map_app_result(
+            self.app.review().get(project_scope(&caller), id).await,
+            |review| text_ok(format_task_review(&review)),
+        ))
     }
 
     /// Assigns or clears a task assignee.

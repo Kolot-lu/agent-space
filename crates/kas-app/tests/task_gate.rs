@@ -5,7 +5,7 @@
 use kas_app::ports::{CompletionGate, GateFailure};
 use kas_app::testing::{FakeCompletionGate, RecordingEventBus, rejecting_memory_deps};
 use kas_app::testing::{monogram_new_project, write_bare_git_dir};
-use kas_app::{AppError, ProjectService, TaskService};
+use kas_app::{AppError, ProjectScope, ProjectService, TaskService};
 use kas_domain::{
     DaemonCheck, MemoryRecordId, RoleName, TaskCommand, TaskSpec, TaskStatus, TaskTitle,
 };
@@ -32,7 +32,7 @@ async fn started_task() -> (TaskService, kas_domain::TaskId) {
         .await
         .expect("task");
     tasks
-        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     (tasks, task.id())
@@ -77,7 +77,7 @@ async fn failing_gate_returns_validation_lines_and_leaves_the_task() {
         ]),
     );
     let err = gated
-        .complete(kas_app::ProjectScope::Owner, id, "ready".into())
+        .complete(ProjectScope::Owner, id, "ready".into())
         .await
         .expect_err("gated");
     assert!(
@@ -89,10 +89,7 @@ async fn failing_gate_returns_validation_lines_and_leaves_the_task() {
         ),
         "{err:?}"
     );
-    let saved = gated
-        .get(kas_app::ProjectScope::Owner, id)
-        .await
-        .expect("task");
+    let saved = gated.get(ProjectScope::Owner, id).await.expect("task");
     assert_eq!(saved.status(), &TaskStatus::InProgress);
     assert_eq!(saved.summary(), None);
     assert_eq!(gate.calls(), 1);
@@ -103,7 +100,7 @@ async fn passing_gate_completes_like_an_ungated_service() {
     let (tasks, id) = started_task().await;
     let (gated, _) = gated_with(tasks, FakeCompletionGate::pass());
     let done = gated
-        .complete(kas_app::ProjectScope::Owner, id, "ready for review".into())
+        .complete(ProjectScope::Owner, id, "ready for review".into())
         .await
         .expect("complete");
     assert_eq!(done.status(), &TaskStatus::Review);
@@ -122,7 +119,7 @@ async fn apply_is_not_gated() {
         )]),
     );
     let blocked = gated
-        .apply(kas_app::ProjectScope::Owner, id, TaskCommand::Block)
+        .apply(ProjectScope::Owner, id, TaskCommand::Block)
         .await
         .expect("apply");
     assert!(matches!(blocked.status(), TaskStatus::Blocked { .. }));

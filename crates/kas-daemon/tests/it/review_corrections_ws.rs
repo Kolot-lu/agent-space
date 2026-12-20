@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use kas_app::TaskService;
+use kas_app::{ProjectScope, TaskService};
 use kas_domain::{AgentId, ProjectId, RoleName, TaskSpec, TaskTitle};
 use kas_protocol::{
     AgentKind, Command, CommandOutput, RecordStatus, RequestId, RuleSource, RuleView,
@@ -91,15 +91,11 @@ async fn review_task(
         .await
         .expect("task created");
     tasks
-        .assign(kas_app::ProjectScope::Owner, created.id(), Some(worker))
+        .assign(ProjectScope::Owner, created.id(), Some(worker))
         .await
         .expect("assign");
     let submitted = tasks
-        .complete(
-            kas_app::ProjectScope::Owner,
-            created.id(),
-            "ready for review".into(),
-        )
+        .complete(ProjectScope::Owner, created.id(), "ready for review".into())
         .await
         .expect("complete");
     WireTaskId::new(submitted.id().to_string())

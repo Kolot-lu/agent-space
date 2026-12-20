@@ -1,7 +1,7 @@
 //! `/ui` `GetTaskTimeline`: started task round trip and unknown task.
 
 use super::*;
-use kas_app::TaskService;
+use kas_app::{ProjectScope, TaskService};
 use kas_domain::{RoleName, TaskCommand, TaskTitle};
 use kas_protocol::{Command, CommandOutput, ErrorCode, Outcome, RequestId, TaskId};
 
@@ -27,7 +27,7 @@ async fn get_task_timeline_round_trip_and_unknown_task() {
         .await
         .expect("create");
     tasks
-        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
 

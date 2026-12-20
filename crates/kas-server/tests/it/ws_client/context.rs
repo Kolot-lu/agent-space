@@ -1,8 +1,8 @@
 //! `/ui` `GetTaskContext`: snapshot after deliver, live rebuild, foreign project.
 
 use super::*;
-use kas_app::TaskService;
 use kas_app::testing::sample_worker;
+use kas_app::{ProjectScope, TaskService};
 use kas_domain::{AgentId, ProjectId as DomainProjectId, RoleName, Task, TaskTitle};
 use kas_protocol::{
     Command, CommandOutput, ErrorCode, Outcome, ProjectId, RequestId, TaskContextKind,
@@ -32,7 +32,7 @@ async fn get_task_context_returns_snapshot_live_and_not_found() {
     let tasks = TaskService::new(ui.deps.clone());
     let assigned = create_task(&tasks, home_id, "Ship it").await;
     ui.context
-        .deliver(kas_app::ProjectScope::Owner, assigned.id(), to, from)
+        .deliver(ProjectScope::Owner, assigned.id(), to, from)
         .await
         .expect("deliver");
 

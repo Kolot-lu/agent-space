@@ -259,6 +259,7 @@ fn test_plan(deps: &kas_app::Deps) -> Arc<kas_app::PlanService> {
     Arc::new(kas_app::PlanService::new(
         deps.clone(),
         Arc::new(kas_app::testing::FakePlanRepo::new()) as Arc<dyn kas_app::ports::PlanRepo>,
+        kas_app::testing::MemoryFakes::new().records as Arc<dyn kas_app::ports::MemoryRepo>,
     ))
 }
 

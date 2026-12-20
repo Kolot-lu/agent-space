@@ -4,8 +4,8 @@
 
 use crate::common::fixture::{Fixture, create_other_project, fixture};
 use crate::common::http::{call_coord_tool, call_worker_tool};
-use kas_app::RunCommandRequest;
 use kas_app::testing::{FakeProcessScript, force_waiting_limit, sample_model};
+use kas_app::{ProjectScope, RunCommandRequest};
 use kas_domain::{
     AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, CommandClass, LimitKind, Message,
     MessageId, MessageKind, NewReport, PermissionMode, Recipient, ReportOutcome, RoleName, Sender,
@@ -91,11 +91,7 @@ async fn spawn_named(fx: &Fixture, project: kas_domain::ProjectId, name: &str) -
 async fn activity_running_shows_tools_and_command() {
     let fx = fixture("kas-mcp-activity-run").await;
     fx.agents
-        .send_input(
-            kas_app::ProjectScope::Owner,
-            fx.worker_id,
-            "keep going".into(),
-        )
+        .send_input(ProjectScope::Owner, fx.worker_id, "keep going".into())
         .await
         .expect("prompt");
     let now = fx.app.deps().clock.now();
@@ -167,11 +163,7 @@ async fn activity_shows_last_report_digest() {
 async fn activity_waiting_permission_includes_request_id() {
     let fx = fixture("kas-mcp-activity-perm").await;
     fx.agents
-        .send_input(
-            kas_app::ProjectScope::Owner,
-            fx.worker_id,
-            "need bash".into(),
-        )
+        .send_input(ProjectScope::Owner, fx.worker_id, "need bash".into())
         .await
         .expect("prompt");
     let request_id = crate::common::permissions::save_pending_allow(&fx, fx.worker_id).await;

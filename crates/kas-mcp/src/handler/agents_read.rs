@@ -73,7 +73,10 @@ impl McpHandler {
             Err(err) => return Ok(app_err(&err)),
         };
         let last_report = match self.app.reports() {
-            Some(reports) => match reports.last_for_agent(agent.id()).await {
+            Some(reports) => match reports
+                .last_for_agent(project_scope(&caller), agent.id())
+                .await
+            {
                 Ok(report) => report,
                 Err(err) => return Ok(app_err(&err)),
             },
@@ -187,12 +190,14 @@ async fn resolve_project_agent(
         entity: "agent",
         id: trimmed.to_owned(),
     })?;
-    app.deps()
+    let agent = app
+        .deps()
         .agents
         .find_by_name(project_id, &name)
         .await?
         .ok_or(AppError::NotFound {
             entity: "agent",
             id: trimmed.to_owned(),
-        })
+        })?;
+    kas_app::ProjectScope::Project(project_id).check(agent)
 }

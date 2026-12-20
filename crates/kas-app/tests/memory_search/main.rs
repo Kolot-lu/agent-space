@@ -4,6 +4,8 @@
 
 mod plan;
 mod records;
+#[path = "../support/same_missing.rs"]
+mod same_missing;
 mod search;
 mod status;
 mod support;

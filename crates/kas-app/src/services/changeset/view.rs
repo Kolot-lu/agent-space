@@ -1,17 +1,19 @@
 //! Read-only project settings and per-agent settings.
 
 use super::service::ChangesetService;
-use super::summary::count_statuses;
+use super::view_helpers::{
+    agent_repo, brief, collect_roles, scope_rank, secret_views, section_repos, wants,
+};
 use super::view_types::{
-    ChangesetBrief, MySettings, ProjectSettingsView, RepoView, RoleModelSource, RoleModelView,
-    RuleCounts, SecretNameView, SettingsSection,
+    ChangesetBrief, MySettings, ProjectSettingsView, RoleModelSource, RoleModelView, RuleCounts,
+    SecretNameView, SettingsSection,
 };
 use crate::AppResult;
 use crate::services::lookup::load_project;
 use crate::services::rules::RuleFilter;
 use kas_domain::{
-    Agent, AgentId, AgentKind, AgentWorkspace, Changeset, ModelChoice, Project, ProjectId,
-    RecordStatus, Repo, RepoId, RoleName, RuleScope, RuleTarget, Secret, SecretScope, rule_applies,
+    Agent, AgentId, AgentKind, ModelChoice, Project, ProjectId, RecordStatus, RoleName, RuleTarget,
+    SecretScope, rule_applies,
 };
 
 impl ChangesetService {
@@ -218,85 +220,5 @@ impl ChangesetService {
             agent.role(),
             None,
         )
-    }
-}
-
-fn wants(section: SettingsSection, wanted: SettingsSection) -> bool {
-    section == SettingsSection::All || section == wanted
-}
-
-fn section_repos(project: &Project, section: SettingsSection) -> Option<Vec<RepoView>> {
-    wants(section, SettingsSection::Repos).then(|| {
-        project
-            .repos()
-            .iter()
-            .map(|repo| RepoView {
-                id: repo.id(),
-                name: repo.name().as_str().to_owned(),
-                path: repo.path().to_path_buf(),
-            })
-            .collect()
-    })
-}
-
-fn collect_roles(
-    project: &Project,
-    agents: &[Agent],
-    overrides: &[(RoleName, ModelChoice)],
-) -> Vec<RoleName> {
-    let mut roles: Vec<RoleName> = agents.iter().map(|agent| agent.role().clone()).collect();
-    roles.extend(overrides.iter().map(|(role, _)| role.clone()));
-    for repo in project.repos() {
-        roles.extend(repo.roles().iter().cloned());
-    }
-    roles
-}
-
-fn agent_repo(agent: &Agent, project: &Project) -> Option<RepoId> {
-    if let Some(AgentWorkspace::Worktree { repo, .. }) = agent.workspace() {
-        return Some(*repo);
-    }
-    project
-        .repos()
-        .iter()
-        .find(|repo| repo.roles().iter().any(|role| role == agent.role()))
-        .or_else(|| project.repos().first())
-        .map(Repo::id)
-}
-
-fn secret_views(secrets: Vec<Secret>) -> Vec<SecretNameView> {
-    secrets
-        .into_iter()
-        .map(|secret| SecretNameView {
-            name: secret.name().clone(),
-            repo: match secret.scope() {
-                SecretScope::Project => None,
-                SecretScope::Repo { repo } => Some(repo),
-            },
-            env: secret.env().clone(),
-            description: secret.description().to_owned(),
-        })
-        .collect()
-}
-
-fn brief(sheet: &Changeset) -> ChangesetBrief {
-    let counts = count_statuses(sheet.items());
-    ChangesetBrief {
-        id: sheet.id(),
-        reason: sheet.reason().to_owned(),
-        author: sheet.author().clone(),
-        created_at: sheet.created_at(),
-        applied: counts.applied,
-        pending: counts.waiting,
-        failed: counts.failed,
-    }
-}
-
-fn scope_rank(scope: &RuleScope) -> u8 {
-    match scope {
-        RuleScope::Project => 3,
-        RuleScope::Role(_) => 2,
-        RuleScope::Module(_) => 1,
-        RuleScope::Glob(_) => 0,
     }
 }

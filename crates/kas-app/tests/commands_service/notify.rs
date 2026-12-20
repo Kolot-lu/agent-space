@@ -4,7 +4,7 @@ use super::support::{
     await_deliveries, await_status, fixture, quick_script, run_heavy, seed_idle_agent,
 };
 use kas_app::testing::FakeProcessScript;
-use kas_app::{AppEvent, result_prompt};
+use kas_app::{AppEvent, ProjectScope, result_prompt};
 use kas_domain::{CommandStatus, WaitMode};
 use std::time::Duration;
 
@@ -36,7 +36,10 @@ async fn notify_fires_once_with_result_body() {
     .await;
     await_deliveries(&fx, 1).await;
     let body = &fx.deliverer.recorded()[0].1;
-    let expected = result_prompt(&run, &fx.service.output(run.id(), 8).unwrap());
+    let expected = result_prompt(
+        &run,
+        &fx.service.output(ProjectScope::Owner, run.id(), 8).unwrap(),
+    );
     assert_eq!(body, &expected);
     assert!(body.lines().count() <= 15);
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -78,7 +81,7 @@ async fn progress_throttled_and_output_tail() {
         .collect();
     // Many progress lines over ~1.5s with 1/s throttle → a handful, not one per line.
     assert!((1..10).contains(&progress_events.len()));
-    let tail = fx.service.output(run.id(), 5).unwrap();
+    let tail = fx.service.output(ProjectScope::Owner, run.id(), 5).unwrap();
     assert_eq!(tail.len(), 5);
     assert_eq!(tail.last().map(String::as_str), Some("out 29"));
 }

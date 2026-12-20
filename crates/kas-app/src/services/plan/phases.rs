@@ -2,7 +2,7 @@
 
 use super::service::{PlanService, missing_phase};
 use crate::services::lookup::{not_found, save_task};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{Phase, PhaseId, PhaseInput, ProjectId};
 
 pub(super) async fn upsert_phase(
@@ -48,9 +48,9 @@ async fn update_phase(
     phases: &mut [Phase],
 ) -> AppResult<Phase> {
     let mut phase = find_phase(phases, phase_id)?;
-    if phase.project() != project {
-        return Err(missing_phase(phase_id));
-    }
+    ProjectScope::Project(project)
+        .check_ref(&phase)
+        .map_err(|_| missing_phase(phase_id))?;
     let number = match input.number {
         Some(number) if number != phase.number() => {
             shift_from(service, phases, number, Some(phase_id)).await?;

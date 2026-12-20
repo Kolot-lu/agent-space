@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 
 #[tokio::test]
 async fn send_back_validates_and_notifies() {
@@ -9,14 +10,14 @@ async fn send_back_validates_and_notifies() {
 
     let err = fx
         .review
-        .send_back(task.id(), "   ".into())
+        .send_back(ProjectScope::Owner, task.id(), "   ".into())
         .await
         .expect_err("empty");
     assert!(matches!(err, AppError::Validation(_)));
 
     let updated = fx
         .review
-        .send_back(task.id(), "please fix tests".into())
+        .send_back(ProjectScope::Owner, task.id(), "please fix tests".into())
         .await
         .expect("send_back");
     assert_eq!(updated.status(), &TaskStatus::InProgress);

@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::common::fixture::{create_other_project, fixture};
+use super::common::hide::{assert_hidden, hide_named};
 use super::common::http::call_coord_tool;
 use super::common::permissions::save_pending_allow;
 use kas_app::testing::sample_worker;
@@ -24,27 +25,6 @@ async fn spawn_foreign_worker(
         .await
         .expect("foreign worker");
     id
-}
-
-fn assert_hidden(foreign: &str, missing: &str, foreign_id: &str, missing_id: &str) {
-    assert!(foreign.contains("not found"), "{foreign}");
-    assert_eq!(
-        foreign.replace(foreign_id, "id"),
-        missing.replace(missing_id, "id"),
-    );
-}
-
-async fn hide_named(
-    fx: &super::common::fixture::Fixture,
-    tool: &str,
-    foreign_args: &str,
-    missing_args: &str,
-    foreign_id: &str,
-    missing_id: &str,
-) {
-    let hidden = call_coord_tool(fx, tool, foreign_args).await;
-    let missing = call_coord_tool(fx, tool, missing_args).await;
-    assert_hidden(&hidden, &missing, foreign_id, missing_id);
 }
 
 async fn hide_agent_tool(fx: &super::common::fixture::Fixture, tool: &str, foreign_id: &str) {

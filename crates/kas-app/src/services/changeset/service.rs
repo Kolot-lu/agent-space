@@ -9,7 +9,7 @@ use crate::services::lookup::load_project;
 use crate::services::{
     AgentService, AutonomyService, MemoryService, RulesService, SecretsService, SettingsService,
 };
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     ChangeAuthor, ChangeClass, ChangeKind, Changeset, ChangesetId, FeedKind, ItemStatus, ProjectId,
 };
@@ -185,8 +185,15 @@ impl ChangesetService {
     async fn load_owned(&self, project: ProjectId, id: ChangesetId) -> AppResult<Changeset> {
         load_project(&self.deps, project).await?;
         match self.repo.get(id).await? {
-            Some(sheet) if sheet.project() == project => Ok(sheet),
-            _ => Err(AppError::NotFound {
+            Some(sheet) => {
+                ProjectScope::Project(project)
+                    .check(sheet)
+                    .map_err(|_| AppError::NotFound {
+                        entity: "changeset",
+                        id: id.to_string(),
+                    })
+            }
+            None => Err(AppError::NotFound {
                 entity: "changeset",
                 id: id.to_string(),
             }),

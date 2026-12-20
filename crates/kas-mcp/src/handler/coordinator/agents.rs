@@ -93,12 +93,12 @@ impl McpHandler {
         Parameters(args): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
         let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
-        if let Err(err) = self.app.agents().get(project_scope(&caller), id).await {
-            return Ok(app_err(&err));
-        }
         Ok(map_formatted_agent(
             "resumed now",
-            self.app.limits().resume_now(id).await,
+            self.app
+                .limits()
+                .resume_now(project_scope(&caller), id)
+                .await,
         ))
     }
 

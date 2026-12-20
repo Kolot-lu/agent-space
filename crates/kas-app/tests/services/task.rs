@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 use std::sync::Arc;
 
 #[tokio::test]
@@ -36,23 +37,19 @@ async fn task_create_assign_apply_complete() {
     );
     deps.agents.save(&row).await.unwrap();
     let with_agent = tasks
-        .assign(kas_app::ProjectScope::Owner, task.id(), Some(agent))
+        .assign(ProjectScope::Owner, task.id(), Some(agent))
         .await
         .unwrap();
     assert_eq!(with_agent.assignee(), Some(agent));
 
     let started = tasks
-        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .unwrap();
     assert_eq!(started.status(), &TaskStatus::InProgress);
 
     let reviewed = tasks
-        .complete(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            "ready for review".into(),
-        )
+        .complete(ProjectScope::Owner, task.id(), "ready for review".into())
         .await
         .unwrap();
     assert_eq!(reviewed.status(), &TaskStatus::Review);

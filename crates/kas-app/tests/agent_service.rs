@@ -9,7 +9,7 @@ pub(crate) use kas_app::testing::{
 };
 pub(crate) use kas_app::{
     AgentService, AppEvent, AppResult, Deps, MailboxService, MessageDeliverer, NewProject,
-    ProjectService,
+    ProjectScope, ProjectService,
 };
 pub(crate) use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentStatus, Answerer, MessageKind,
@@ -103,7 +103,7 @@ pub(crate) async fn spawn_worker_prompted(
     let (git, project) = create_project(fx).await.unwrap();
     let (service, agent) = spawn_worker(fx, project.id(), mode).await;
     service
-        .send_input(kas_app::ProjectScope::Owner, agent.id(), prompt.into())
+        .send_input(ProjectScope::Owner, agent.id(), prompt.into())
         .await
         .unwrap();
     (git, service, agent)
@@ -172,7 +172,7 @@ pub(crate) async fn spawn_coordinator(
 }
 
 pub(crate) async fn agent_row(service: &AgentService, id: AgentId) -> Agent {
-    service.get(kas_app::ProjectScope::Owner, id).await.unwrap()
+    service.get(ProjectScope::Owner, id).await.unwrap()
 }
 
 pub(crate) async fn seed_agent(

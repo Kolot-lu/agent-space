@@ -4,4 +4,6 @@
 
 mod lanes;
 mod limits;
+#[path = "../support/same_missing.rs"]
+mod same_missing;
 mod support;

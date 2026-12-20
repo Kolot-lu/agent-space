@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
 pub(crate) mod fixture;
+pub(crate) mod hide;
 pub(crate) mod http;
 pub(crate) mod permissions;
 pub(crate) mod questions;

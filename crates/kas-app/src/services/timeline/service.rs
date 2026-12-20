@@ -7,7 +7,7 @@ use super::sources::{
 use super::types::{TaskTimeline, TimelineEntry};
 use crate::services::CommandService;
 use crate::services::lookup::not_found;
-use crate::{AppError, AppResult, Deps};
+use crate::{AppResult, Deps, ProjectScope};
 use kas_domain::{Agent, Task, TaskId};
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -31,14 +31,18 @@ impl TimelineService {
     /// Timeline of `task`, or an empty timeline when the task never started.
     ///
     /// # Errors
-    /// [`AppError::NotFound`] when the task or its assignee is missing, [`AppError::Validation`]
-    /// when the assignee belongs to another project, or storage / runtime failures.
-    pub async fn task_timeline(&self, task_id: TaskId) -> AppResult<TaskTimeline> {
-        let task = not_found(
+    /// [`crate::AppError::NotFound`] when the task or its assignee is missing, or storage /
+    /// runtime failures.
+    pub async fn task_timeline(
+        &self,
+        scope: ProjectScope,
+        task_id: TaskId,
+    ) -> AppResult<TaskTimeline> {
+        let task = scope.check(not_found(
             "task",
             task_id.to_string(),
             self.deps.tasks.get(task_id).await?,
-        )?;
+        )?)?;
         let Some(started) = task.started_at() else {
             return Ok(empty_timeline(task_id));
         };
@@ -72,11 +76,6 @@ impl TimelineService {
             agent_id.to_string(),
             self.deps.agents.get(agent_id).await?,
         )?;
-        if agent.project_id() != task.project_id() {
-            return Err(AppError::Validation(
-                "assignee belongs to another project".into(),
-            ));
-        }
         Ok(Some(agent))
     }
 

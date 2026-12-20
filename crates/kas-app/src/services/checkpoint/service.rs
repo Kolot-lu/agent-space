@@ -36,8 +36,8 @@ impl CheckpointService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the task is missing, or storage/runtime failures.
-    pub async fn list(&self, task_id: TaskId) -> AppResult<TaskCheckpoints> {
-        let task = self.load_task(task_id).await?;
+    pub async fn list(&self, scope: ProjectScope, task_id: TaskId) -> AppResult<TaskCheckpoints> {
+        let task = self.load_task(scope, task_id).await?;
         let agent = task.assignee();
         let target = match resolve_agent_worktree(&self.deps, &task).await? {
             WorktreeResolution::NoAssignee => CheckpointTarget::NoAssignee,
@@ -62,9 +62,14 @@ impl CheckpointService {
     ///
     /// # Errors
     /// Returns validation when there is no worktree or the label is bad, or runtime failures.
-    pub async fn create(&self, task_id: TaskId, label: String) -> AppResult<Checkpoint> {
+    pub async fn create(
+        &self,
+        scope: ProjectScope,
+        task_id: TaskId,
+        label: String,
+    ) -> AppResult<Checkpoint> {
         let label = validate_label(&label)?;
-        let task = self.load_task(task_id).await?;
+        let task = self.load_task(scope, task_id).await?;
         let paths = require_worktree(&self.deps, &task).await?;
         self.deps
             .workspace
@@ -76,8 +81,13 @@ impl CheckpointService {
     ///
     /// # Errors
     /// Returns validation / not found / runtime failures.
-    pub async fn diff(&self, task_id: TaskId, number: u32) -> AppResult<Vec<FileChange>> {
-        let task = self.load_task(task_id).await?;
+    pub async fn diff(
+        &self,
+        scope: ProjectScope,
+        task_id: TaskId,
+        number: u32,
+    ) -> AppResult<Vec<FileChange>> {
+        let task = self.load_task(scope, task_id).await?;
         let paths = require_worktree(&self.deps, &task).await?;
         self.deps
             .workspace
@@ -89,8 +99,13 @@ impl CheckpointService {
     ///
     /// # Errors
     /// Returns validation for Done / no worktree, not found for missing numbers, or failures.
-    pub async fn rollback(&self, task_id: TaskId, number: u32) -> AppResult<RollbackOutcome> {
-        let task = self.load_task(task_id).await?;
+    pub async fn rollback(
+        &self,
+        scope: ProjectScope,
+        task_id: TaskId,
+        number: u32,
+    ) -> AppResult<RollbackOutcome> {
+        let task = self.load_task(scope, task_id).await?;
         if *task.status() == TaskStatus::Done {
             return Err(AppError::Validation(DONE_MESSAGE.into()));
         }
@@ -247,8 +262,12 @@ impl CheckpointService {
         }
     }
 
-    async fn load_task(&self, id: TaskId) -> AppResult<Task> {
-        super::super::lookup::not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
+    async fn load_task(&self, scope: ProjectScope, id: TaskId) -> AppResult<Task> {
+        scope.check(super::super::lookup::not_found(
+            "task",
+            id.to_string(),
+            self.deps.tasks.get(id).await?,
+        )?)
     }
 }
 

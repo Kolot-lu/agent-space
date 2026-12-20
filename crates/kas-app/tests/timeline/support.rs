@@ -154,7 +154,13 @@ pub(crate) async fn new_task(fx: &Fixture, title: &str) -> Task {
 
 pub(crate) async fn wait_finished(fx: &Fixture, id: kas_domain::CommandId) {
     let start = tokio::time::Instant::now();
-    while !fx.commands.get(id).expect("run").status().is_finished() {
+    while !fx
+        .commands
+        .get(ProjectScope::Owner, id)
+        .expect("run")
+        .status()
+        .is_finished()
+    {
         assert!(
             start.elapsed() < Duration::from_secs(3),
             "command still running"

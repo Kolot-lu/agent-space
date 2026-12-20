@@ -2,7 +2,7 @@
 
 use super::listen::SeenTask;
 use super::throttle::PlanThrottle;
-use crate::ports::PlanRepo;
+use crate::ports::{MemoryRepo, PlanRepo};
 use crate::services::lookup::{load_project, not_found, save_task};
 use crate::services::{Delay, TokioDelay};
 use crate::{AppError, AppResult, Deps};
@@ -20,6 +20,7 @@ pub(crate) const UNSET_ESTIMATE_HOURS: f64 = 6.0;
 pub struct PlanService {
     pub(super) deps: Deps,
     pub(super) plans: Arc<dyn PlanRepo>,
+    pub(super) records: Arc<dyn MemoryRepo>,
     pub(super) throttle: Arc<PlanThrottle>,
     pub(super) seen: Arc<Mutex<HashMap<kas_domain::TaskId, SeenTask>>>,
 }
@@ -27,13 +28,18 @@ pub struct PlanService {
 impl PlanService {
     /// Builds a service over shared deps and the plan repository.
     #[must_use]
-    pub fn new(deps: Deps, plans: Arc<dyn PlanRepo>) -> Self {
-        Self::with_delay(deps, plans, Arc::new(TokioDelay))
+    pub fn new(deps: Deps, plans: Arc<dyn PlanRepo>, records: Arc<dyn MemoryRepo>) -> Self {
+        Self::with_delay(deps, plans, records, Arc::new(TokioDelay))
     }
 
     /// Same as [`Self::new`], with an injectable [`Delay`] for the trailing `PlanChanged`.
     #[must_use]
-    pub fn with_delay(deps: Deps, plans: Arc<dyn PlanRepo>, delay: Arc<dyn Delay>) -> Self {
+    pub fn with_delay(
+        deps: Deps,
+        plans: Arc<dyn PlanRepo>,
+        records: Arc<dyn MemoryRepo>,
+        delay: Arc<dyn Delay>,
+    ) -> Self {
         let throttle = Arc::new(PlanThrottle::new(
             Arc::clone(&deps.clock),
             Arc::clone(&deps.bus),
@@ -42,6 +48,7 @@ impl PlanService {
         let service = Self {
             deps,
             plans,
+            records,
             throttle,
             seen: Arc::new(Mutex::new(HashMap::new())),
         };

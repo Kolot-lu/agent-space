@@ -7,7 +7,7 @@ pub(crate) use kas_app::testing::{
 };
 pub(crate) use kas_app::{
     AppError, AppResult, ApproveOutcome, BranchReview, Deps, MailboxService, MergeOutcome,
-    MessageRepo, NoopDeliverer, ReviewService, ReviewTarget, TaskService,
+    MessageRepo, NoopDeliverer, ProjectScope, ReviewService, ReviewTarget, TaskService,
 };
 pub(crate) use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, Message, MessageId, MessageKind,
@@ -57,14 +57,17 @@ pub(crate) async fn assert_approve_done(
     merge: Option<&str>,
 ) {
     assert_eq!(
-        review.approve(task).await.expect("approve"),
+        review
+            .approve(ProjectScope::Owner, task)
+            .await
+            .expect("approve"),
         ApproveOutcome::Done {
             merge: merge.map(str::to_owned),
         }
     );
     assert_eq!(
         *fx.tasks
-            .get(kas_app::ProjectScope::Owner, task)
+            .get(ProjectScope::Owner, task)
             .await
             .expect("get")
             .status(),
@@ -169,21 +172,17 @@ pub(crate) async fn task_in_review_titled(
     if let Some(id) = assignee {
         task = fx
             .tasks
-            .assign(kas_app::ProjectScope::Owner, task.id(), Some(id))
+            .assign(ProjectScope::Owner, task.id(), Some(id))
             .await
             .expect("assign");
     }
     task = fx
         .tasks
-        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task.id(),
-            TaskCommand::SubmitForReview,
-        )
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::SubmitForReview)
         .await
         .expect("submit")
 }
@@ -246,5 +245,7 @@ mod approve;
 mod corrections;
 #[path = "review_service/get.rs"]
 mod get;
+#[path = "review_service/scope.rs"]
+mod scope;
 #[path = "review_service/send_back.rs"]
 mod send_back;

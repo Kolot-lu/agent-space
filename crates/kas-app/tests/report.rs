@@ -2,6 +2,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "report/scope.rs"]
+mod scope;
+
 use kas_app::ports::{CompletionGate, FeedRepo, GateFailure, ReportRepo};
 use kas_app::testing::suites::{feed_repo, report_repo};
 use kas_app::testing::{
@@ -10,8 +13,8 @@ use kas_app::testing::{
     monogram_new_project, rejecting_memory_deps, save_named_agent, write_bare_git_dir,
 };
 use kas_app::{
-    AppError, CompleteArgs, Deps, MailboxService, MessageDeliverer, ProjectService, ReportService,
-    TaskService,
+    AppError, CompleteArgs, Deps, MailboxService, MessageDeliverer, ProjectScope, ProjectService,
+    ReportService, TaskService,
 };
 use kas_domain::{
     AgentId, AgentKind, DaemonCheck, MemoryRecordId, MessageKind, ProjectId, ReportOutcome, TaskId,
@@ -186,7 +189,7 @@ async fn assert_left_in_progress(fx: &Fx, task_id: TaskId) {
     assert_eq!(saved, 0);
     let still = fx
         .tasks
-        .get(kas_app::ProjectScope::Owner, task_id)
+        .get(ProjectScope::Owner, task_id)
         .await
         .expect("task");
     assert_eq!(still.status(), &TaskStatus::InProgress);
@@ -224,7 +227,7 @@ async fn agent_failed_in_progress_keeps_task_status() {
     assert_eq!(report.outcome(), ReportOutcome::Failed);
     let unchanged = fx
         .tasks
-        .get(kas_app::ProjectScope::Owner, task_id)
+        .get(ProjectScope::Owner, task_id)
         .await
         .expect("task");
     assert_eq!(unchanged.status(), &TaskStatus::InProgress);

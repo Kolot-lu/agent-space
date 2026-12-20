@@ -1,7 +1,8 @@
 //! UI commands for coordinator questions.
 
-use super::{Handler, failure};
+use super::{Handler, failure, mapped};
 use crate::mapping;
+use kas_app::ProjectScope;
 use kas_domain::AnswerSource;
 use kas_protocol::{CommandOutput, Outcome, ProjectId, QuestionId, SaveAsDto};
 
@@ -27,10 +28,12 @@ impl Handler {
 
     pub(super) async fn get_question(&self, id: QuestionId) -> Outcome {
         self.with_parsed_question(id, |id| async move {
-            match self.questions.get(id).await {
-                Ok(question) => question_ok(&question),
-                Err(err) => failure(err),
-            }
+            mapped(
+                self.questions.get(ProjectScope::Owner, id).await,
+                |question| CommandOutput::Question {
+                    question: mapping::question(&question),
+                },
+            )
         })
         .await
     }
@@ -45,7 +48,7 @@ impl Handler {
         self.with_parsed_question(id, |id| async move {
             match self
                 .questions
-                .answer(id, answer, AnswerSource::User, save_as)
+                .answer(ProjectScope::Owner, id, answer, AnswerSource::User, save_as)
                 .await
             {
                 Ok(outcome) => question_ok(&outcome.question),
@@ -57,20 +60,24 @@ impl Handler {
 
     pub(super) async fn escalate_question(&self, id: QuestionId, note: Option<String>) -> Outcome {
         self.with_parsed_question(id, |id| async move {
-            match self.questions.escalate(id, note).await {
-                Ok(question) => question_ok(&question),
-                Err(err) => failure(err),
-            }
+            mapped(
+                self.questions.escalate(ProjectScope::Owner, id, note).await,
+                |question| CommandOutput::Question {
+                    question: mapping::question(&question),
+                },
+            )
         })
         .await
     }
 
     pub(super) async fn cancel_question(&self, id: QuestionId) -> Outcome {
         self.with_parsed_question(id, |id| async move {
-            match self.questions.cancel(id).await {
-                Ok(question) => question_ok(&question),
-                Err(err) => failure(err),
-            }
+            mapped(
+                self.questions.cancel(ProjectScope::Owner, id).await,
+                |question| CommandOutput::Question {
+                    question: mapping::question(&question),
+                },
+            )
         })
         .await
     }

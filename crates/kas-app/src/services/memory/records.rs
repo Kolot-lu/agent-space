@@ -3,7 +3,7 @@
 use super::{MemoryService, lookup_project};
 use crate::ports::RecordFilter;
 use crate::services::lookup::not_found;
-use crate::{AppError, AppEvent, AppResult};
+use crate::{AppEvent, AppResult, ProjectScope};
 use kas_domain::{
     Chunk, ChunkSource, MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, ProjectId, RecordLink,
     RecordStatus, SearchKind, Sender,
@@ -16,7 +16,7 @@ impl MemoryService {
     /// Saves a new authored record and indexes its search chunk immediately.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] for an unknown project, [`AppError::Domain`] when the
+    /// Returns [`crate::AppError::NotFound`] for an unknown project, [`crate::AppError::Domain`] when the
     /// record fails validation, or port failures.
     pub async fn remember(
         &self,
@@ -32,6 +32,7 @@ impl MemoryService {
             input,
             self.deps.clock.now(),
         )?;
+        self.require_links(project, record.links()).await?;
         persist_indexed(&*self.memory.records, &*self.memory.search, &record).await?;
         self.publish_changed(project);
         Ok(record)
@@ -42,8 +43,8 @@ impl MemoryService {
     /// The old chunk stays in the index; search drops it because the record is no longer live.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the record is missing or belongs to another project,
-    /// [`AppError::Domain`] when the new body or transition is invalid, or port failures.
+    /// Returns [`crate::AppError::NotFound`] when the record is missing or belongs to another project,
+    /// [`crate::AppError::Domain`] when the new body or transition is invalid, or port failures.
     pub async fn supersede(
         &self,
         project: ProjectId,
@@ -69,7 +70,7 @@ impl MemoryService {
     /// Loads one record of `project`.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the record is missing or belongs to another project,
+    /// Returns [`crate::AppError::NotFound`] when the record is missing or belongs to another project,
     /// or storage failures.
     pub async fn record(&self, project: ProjectId, id: MemoryRecordId) -> AppResult<MemoryRecord> {
         lookup_project(&self.deps, project).await?;
@@ -79,8 +80,8 @@ impl MemoryService {
     /// Withdraws an active or proposed record and publishes [`AppEvent::MemoryChanged`].
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the record is missing or belongs to another project,
-    /// [`AppError::Domain`] when the transition is invalid, or port failures.
+    /// Returns [`crate::AppError::NotFound`] when the record is missing or belongs to another project,
+    /// [`crate::AppError::Domain`] when the transition is invalid, or port failures.
     pub async fn retire(&self, project: ProjectId, id: MemoryRecordId) -> AppResult<MemoryRecord> {
         lookup_project(&self.deps, project).await?;
         let mut record = self.load_owned_record(project, id).await?;
@@ -93,7 +94,7 @@ impl MemoryService {
     /// The record plus its predecessors via `supersedes`, newest first, capped at 20.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the record is missing or belongs to another project,
+    /// Returns [`crate::AppError::NotFound`] when the record is missing or belongs to another project,
     /// or storage failures.
     pub async fn history(
         &self,
@@ -118,7 +119,7 @@ impl MemoryService {
     /// Symbol, summary and plan kinds are ignored; a filter of only those kinds yields no rows.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] for an unknown project, or storage failures.
+    /// Returns [`crate::AppError::NotFound`] for an unknown project, or storage failures.
     pub async fn browse(
         &self,
         project: ProjectId,
@@ -154,13 +155,29 @@ impl MemoryService {
             id.to_string(),
             self.memory.records.get(id).await?,
         )?;
-        if record.project() != project {
-            return Err(AppError::NotFound {
-                entity: "memory record",
-                id: id.to_string(),
-            });
+        ProjectScope::Project(project).check(record)
+    }
+
+    async fn require_links(&self, project: ProjectId, links: &[RecordLink]) -> AppResult<()> {
+        let scope = ProjectScope::Project(project);
+        for link in links {
+            match link {
+                RecordLink::Task(id) => {
+                    let task = not_found("task", id.to_string(), self.deps.tasks.get(*id).await?)?;
+                    scope.check_ref(&task)?;
+                }
+                RecordLink::Record(id) => {
+                    let record = not_found(
+                        "memory record",
+                        id.to_string(),
+                        self.memory.records.get(*id).await?,
+                    )?;
+                    scope.check_ref(&record)?;
+                }
+                RecordLink::Path(_) => {}
+            }
         }
-        Ok(record)
+        Ok(())
     }
 
     fn publish_changed(&self, project: ProjectId) {

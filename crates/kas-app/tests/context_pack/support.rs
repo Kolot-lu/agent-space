@@ -1,12 +1,12 @@
 //! Compact pack fixture: one project, memory fakes and a context builder.
 
-use kas_app::Deps;
 use kas_app::ports::{MemoryRepo, PlanRepo, SearchIndex, SummaryRepo};
 use kas_app::services::{ContextService, MemoryService, TaskService};
 use kas_app::testing::{
     FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps, sample_worker,
     save_plan_node, save_plan_phase,
 };
+use kas_app::{Deps, ProjectScope};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     AgentId, Chunk, ChunkSource, MemoryKind, MemoryRecord, MemoryRecordId, Message, MessageId,
@@ -83,7 +83,18 @@ fn attach_repo(project: &mut Project, deps: &Deps, id: ProjectId, root: std::pat
 
 pub(crate) async fn built_pack(fx: &PackFx, title: &str) -> kas_domain::ContextPack {
     let task = create_task(fx, title, spec_with_files(&[])).await;
-    fx.context.build(task.id(), None).await.expect("pack")
+    owner_pack(fx, task.id(), None).await
+}
+
+pub(crate) async fn owner_pack(
+    fx: &PackFx,
+    task: TaskId,
+    budget: Option<u32>,
+) -> kas_domain::ContextPack {
+    fx.context
+        .build(ProjectScope::Owner, task, budget)
+        .await
+        .expect("pack")
 }
 
 pub(crate) async fn create_task(fx: &PackFx, title: &str, spec: TaskSpec) -> Task {
@@ -187,7 +198,7 @@ pub(crate) async fn seed_learning(
 
 pub(crate) async fn assign(fx: &PackFx, task: TaskId, agent: AgentId) -> Task {
     fx.tasks
-        .assign(kas_app::ProjectScope::Owner, task, Some(agent))
+        .assign(ProjectScope::Owner, task, Some(agent))
         .await
         .expect("assign")
 }

@@ -2,7 +2,9 @@
 
 use super::format::feed_digest;
 use crate::ports::{FeedRepo, ReportRepo};
-use crate::{AppEvent, AppResult, AutonomyService, Deps, MailboxService, TaskService};
+use crate::{
+    AppEvent, AppResult, AutonomyService, Deps, MailboxService, ProjectScope, TaskService,
+};
 use kas_domain::{
     AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
     Recipient, Report, ReportId, ReportOutcome, Sender, Task, TaskId,
@@ -213,8 +215,13 @@ impl ReportService {
     ) -> AppResult<Vec<Report>> {
         match task {
             Some(task) => {
+                let loaded = crate::services::lookup::not_found(
+                    "task",
+                    task.to_string(),
+                    self.deps.tasks.get(task).await?,
+                )?;
+                ProjectScope::Project(project).check_ref(&loaded)?;
                 let mut rows = self.reports.list_by_task(task).await?;
-                rows.retain(|report| report.project() == project);
                 rows.truncate(limit);
                 Ok(rows)
             }
@@ -223,8 +230,13 @@ impl ReportService {
     }
 
     /// Newest stored report for `agent`, or `None`.
-    pub async fn last_for_agent(&self, agent: AgentId) -> AppResult<Option<Report>> {
-        self.reports.latest_by_agent(agent).await
+    pub async fn last_for_agent(
+        &self,
+        scope: ProjectScope,
+        agent: AgentId,
+    ) -> AppResult<Option<Report>> {
+        let loaded = scope.check(self.load_agent(agent).await?)?;
+        self.reports.latest_by_agent(loaded.id()).await
     }
 
     async fn append_report_feed(&self, report: &Report) -> AppResult<FeedEntry> {

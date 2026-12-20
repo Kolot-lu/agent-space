@@ -249,7 +249,11 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&rules),
         Arc::clone(&mailbox),
     );
-    let plan = Arc::new(PlanService::new(deps.clone(), plan_repo));
+    let plan = Arc::new(PlanService::new(
+        deps.clone(),
+        plan_repo,
+        Arc::clone(&memory_fakes.records) as Arc<dyn MemoryRepo>,
+    ));
     let report_deps = deps.clone();
     let report_mailbox = Arc::clone(&mailbox);
     let feed: Arc<dyn kas_app::ports::FeedRepo> = Arc::new(InMemoryFeedRepo::new());

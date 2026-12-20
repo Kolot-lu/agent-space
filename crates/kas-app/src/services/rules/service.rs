@@ -5,7 +5,7 @@ use crate::ports::{PlanRepo, RuleRepo};
 use crate::services::MemoryDeps;
 use crate::services::lookup::not_found;
 use crate::services::memory::persist_indexed;
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     BlobHash, MemoryKind, MemoryRecord, MemoryRecordId, PlanNode, PlanNodeId, ProjectId,
     RecordStatus, RuleMeta, RuleTarget, Task,
@@ -72,7 +72,9 @@ impl RulesService {
         id: MemoryRecordId,
     ) -> AppResult<(MemoryRecord, RuleMeta)> {
         let record = not_found("rule", id.to_string(), self.memory.records.get(id).await?)?;
-        if record.project() != project || record.kind() != MemoryKind::Rule {
+        if record.kind() != MemoryKind::Rule
+            || ProjectScope::Project(project).check_ref(&record).is_err()
+        {
             return Err(AppError::NotFound {
                 entity: "rule",
                 id: id.to_string(),

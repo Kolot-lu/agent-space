@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 
 #[tokio::test]
 async fn idle_delivers_immediately() {
@@ -48,7 +49,7 @@ async fn loop_guard_trips() {
     for i in 1..=3 {
         service
             .send(
-                kas_app::ProjectScope::Owner,
+                ProjectScope::Owner,
                 fx.project,
                 Sender::User,
                 Recipient::Agent { id: agent.id() },

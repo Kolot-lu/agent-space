@@ -6,7 +6,7 @@ use kas_app::testing::{
     FakeConnector, FakeMcpAccess, FakeWorkspace, FixedClock, SequentialIdGen, memory_deps_with_mcp,
     sample_model, write_bare_git_dir,
 };
-use kas_app::{Deps, NewProject, ProjectService, build_agent_graph};
+use kas_app::{Deps, NewProject, ProjectScope, ProjectService, build_agent_graph};
 use kas_domain::{Agent, AgentKind, AgentName, PermissionMode, ProjectIcon, ProjectName, RoleName};
 use std::sync::Arc;
 use std::time::Duration;
@@ -81,12 +81,12 @@ pub(crate) async fn spawn_running(graph: &LiveGraph, name: &str) -> Agent {
     let prompt = format!("{name}-turn");
     graph
         .agents
-        .send_input(kas_app::ProjectScope::Owner, agent.id(), prompt)
+        .send_input(ProjectScope::Owner, agent.id(), prompt)
         .await
         .unwrap();
     graph
         .agents
-        .get(kas_app::ProjectScope::Owner, agent.id())
+        .get(ProjectScope::Owner, agent.id())
         .await
         .unwrap()
 }

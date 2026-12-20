@@ -12,8 +12,8 @@ use kas_app::testing::{
     write_bare_git_dir,
 };
 use kas_app::{
-    CommandDeps, CommandLimits, CommandService, NewProject, ProjectService, RuleGate, RuleInput,
-    RulesService, TaskService,
+    CommandDeps, CommandLimits, CommandService, NewProject, ProjectScope, ProjectService, RuleGate,
+    RuleInput, RulesService, TaskService,
 };
 use kas_domain::test_support::abs_path;
 use kas_domain::{
@@ -197,7 +197,7 @@ pub(crate) async fn task_with(fx: &Fx, files: &[&str]) -> Task {
 }
 
 async fn start_owned(fx: &Fx, task: kas_domain::TaskId) -> Task {
-    let owner = kas_app::ProjectScope::Owner;
+    let owner = ProjectScope::Owner;
     fx.tasks
         .assign(owner, task, Some(fx.worker))
         .await
@@ -275,7 +275,7 @@ pub(crate) async fn run_tests(fx: &Fx, argv: &[&str], code: i32) {
 async fn await_finished(commands: &CommandService, id: CommandId) -> CommandRun {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
     loop {
-        let run = commands.get(id).expect("run");
+        let run = commands.get(ProjectScope::Owner, id).expect("run");
         if run.status().is_finished() {
             return run;
         }

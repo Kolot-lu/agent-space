@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 use kas_domain::{Confidence, Estimate, PhaseId, TaskCommand, TaskSize};
 
 async fn seeded_phase(fx: &Fixture) -> PhaseId {
@@ -26,24 +27,16 @@ async fn phase_task(
     }
     save_task(fx, &stored).await;
     fx.tasks
-        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     if done {
         fx.tasks
-            .apply(
-                kas_app::ProjectScope::Owner,
-                task.id(),
-                TaskCommand::SubmitForReview,
-            )
+            .apply(ProjectScope::Owner, task.id(), TaskCommand::SubmitForReview)
             .await
             .expect("review");
         fx.tasks
-            .apply(
-                kas_app::ProjectScope::Owner,
-                task.id(),
-                TaskCommand::Approve,
-            )
+            .apply(ProjectScope::Owner, task.id(), TaskCommand::Approve)
             .await
             .expect("done");
     }

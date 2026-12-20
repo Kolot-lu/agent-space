@@ -2,7 +2,7 @@
 
 use super::*;
 use kas_app::testing::FakeProcessScript;
-use kas_app::{CommandFilter, CommandLimits as AppLimits, RunCommandRequest};
+use kas_app::{CommandFilter, CommandLimits as AppLimits, ProjectScope, RunCommandRequest};
 use kas_domain::{CommandClass, CommandStatus, WaitMode};
 use kas_protocol::{
     CommandId, CommandLimits, CommandStatus as WireStatus, Event, SystemLoadSnapshot,
@@ -33,7 +33,7 @@ async fn await_running(
 ) -> kas_domain::CommandRun {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
     loop {
-        let run = service.get(id).expect("get");
+        let run = service.get(ProjectScope::Owner, id).expect("get");
         if matches!(run.status(), CommandStatus::Running { .. }) {
             return run;
         }

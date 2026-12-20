@@ -5,10 +5,11 @@ use super::types::{ApproveOutcome, ReviewTarget, TaskReview};
 use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
 use crate::{
-    AppError, AppResult, AutonomyService, Deps, MailboxService, MergeOutcome, RulesService,
+    AppError, AppResult, AutonomyService, Deps, MailboxService, MergeOutcome, ProjectScope,
+    RulesService,
 };
 use kas_domain::{
-    AgentKind, MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
+    MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
 use std::sync::Arc;
 
@@ -16,8 +17,8 @@ const SEND_BACK_COMMENT_MAX: usize = 4000;
 
 /// Approves (and merges) or sends back tasks in Review.
 pub struct ReviewService {
-    deps: Deps,
-    mailbox: Arc<MailboxService>,
+    pub(super) deps: Deps,
+    pub(super) mailbox: Arc<MailboxService>,
     checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
     autonomy: Option<Arc<AutonomyService>>,
@@ -73,8 +74,8 @@ impl ReviewService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the task is missing, or runtime/storage failures.
-    pub async fn get(&self, task: TaskId) -> AppResult<TaskReview> {
-        let task = self.load_task(task).await?;
+    pub async fn get(&self, scope: ProjectScope, task: TaskId) -> AppResult<TaskReview> {
+        let task = self.load_task(scope, task).await?;
         let agent = task.assignee();
         let target = self.resolve_target(&task).await?;
         Ok(TaskReview {
@@ -88,8 +89,8 @@ impl ReviewService {
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the task is not in Review, or storage/runtime failures.
-    pub async fn approve(&self, task_id: TaskId) -> AppResult<ApproveOutcome> {
-        let task = self.load_task(task_id).await?;
+    pub async fn approve(&self, scope: ProjectScope, task_id: TaskId) -> AppResult<ApproveOutcome> {
+        let task = self.load_task(scope, task_id).await?;
         if *task.status() != TaskStatus::Review {
             return Err(AppError::Validation(
                 "task must be in review to approve".into(),
@@ -123,7 +124,9 @@ impl ReviewService {
                 }
             }
         };
-        let done = self.transition(task_id, TaskCommand::Approve).await?;
+        let done = self
+            .transition(scope, task_id, TaskCommand::Approve)
+            .await?;
         let (merge, note) = match merge_commit {
             Some((target, commit)) => {
                 let note = approve_note(done.title().as_str(), Some(&target), Some(&commit));
@@ -149,14 +152,14 @@ impl ReviewService {
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] on bad comment or wrong status, or storage failures.
-    pub async fn send_back(&self, task_id: TaskId, comment: String) -> AppResult<Task> {
-        let comment = comment.trim().to_owned();
-        if comment.is_empty() || comment.chars().count() > SEND_BACK_COMMENT_MAX {
-            return Err(AppError::Validation(format!(
-                "comment must be 1..={SEND_BACK_COMMENT_MAX} characters"
-            )));
-        }
-        let before = self.load_task(task_id).await?;
+    pub async fn send_back(
+        &self,
+        scope: ProjectScope,
+        task_id: TaskId,
+        comment: String,
+    ) -> AppResult<Task> {
+        let comment = send_back_comment(&comment)?;
+        let before = self.load_task(scope, task_id).await?;
         if *before.status() != TaskStatus::Review {
             return Err(AppError::Validation(
                 "task must be in review to request changes".into(),
@@ -175,7 +178,7 @@ impl ReviewService {
             None => None,
         };
         let task = self
-            .transition(task_id, TaskCommand::RequestChanges)
+            .transition(scope, task_id, TaskCommand::RequestChanges)
             .await?;
         maybe_auto_checkpoint(&self.deps, &task, LABEL_SENT_BACK).await;
         if let Some(agent_id) = assignee {
@@ -240,48 +243,32 @@ impl ReviewService {
     }
 
     /// Applies a command and persists without `TaskService` auto-checkpoints.
-    async fn transition(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
-        let mut task = self.load_task(id).await?;
+    async fn transition(
+        &self,
+        scope: ProjectScope,
+        id: TaskId,
+        command: TaskCommand,
+    ) -> AppResult<Task> {
+        let mut task = self.load_task(scope, id).await?;
         task.apply_at(command, self.deps.clock.now())?;
         crate::services::lookup::save_task(&self.deps, task).await
     }
 
-    async fn notify_coordinator(&self, project: ProjectId, body: String) {
-        let coordinators = match self.deps.agents.list_by_project(project).await {
-            Ok(agents) => agents,
-            Err(err) => {
-                tracing::warn!(%err, "review coordinator lookup failed");
-                return;
-            }
-        };
-        let Some(coordinator) = coordinators
-            .into_iter()
-            .find(|agent| agent.kind() == AgentKind::Coordinator)
-        else {
-            return;
-        };
-        let subject: String = body.chars().take(80).collect();
-        if let Err(err) = self
-            .mailbox
-            .send(
-                crate::ProjectScope::Project(project),
-                project,
-                Sender::System,
-                Recipient::Agent {
-                    id: coordinator.id(),
-                },
-                MessageKind::Note,
-                subject,
-                body,
-                None,
-            )
-            .await
-        {
-            tracing::warn!(%err, "review coordinator note failed");
-        }
+    async fn load_task(&self, scope: ProjectScope, id: TaskId) -> AppResult<Task> {
+        scope.check(crate::services::lookup::not_found(
+            "task",
+            id.to_string(),
+            self.deps.tasks.get(id).await?,
+        )?)
     }
+}
 
-    async fn load_task(&self, id: TaskId) -> AppResult<Task> {
-        crate::services::lookup::not_found("task", id.to_string(), self.deps.tasks.get(id).await?)
+fn send_back_comment(comment: &str) -> AppResult<String> {
+    let comment = comment.trim().to_owned();
+    if comment.is_empty() || comment.chars().count() > SEND_BACK_COMMENT_MAX {
+        return Err(AppError::Validation(format!(
+            "comment must be 1..={SEND_BACK_COMMENT_MAX} characters"
+        )));
     }
+    Ok(comment)
 }

@@ -1,18 +1,17 @@
 //! Shared helpers for coordinator MCP tools.
 
-use crate::format::{app_err, bad_args, format_agent, format_task, map_app_result, text_ok};
+use crate::format::{bad_args, format_agent, format_task, map_app_result, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_id, parse_model_choice, parse_reasoning_effort, parse_task_id, project_scope,
-    require_coord_caller,
+    parse_agent_id, parse_model_choice, parse_reasoning_effort, project_scope, require_coord_caller,
 };
 use crate::tools::args::{AgentRefArgs, SpawnAgentArgs};
 use kas_app::{
     AppError, ApproveOutcome, CheckpointTarget, ReviewTarget, RollbackOutcome, TaskCheckpoints,
     TaskReview,
 };
-use kas_domain::{Agent, AgentKind, ModelChoice, Task, TaskId};
+use kas_domain::{Agent, AgentKind, ModelChoice, Task};
 
 #[derive(Clone, Copy)]
 pub(super) enum AgentControl {
@@ -170,25 +169,6 @@ pub(super) fn format_task_review(review: &TaskReview) -> String {
             )
         }
     }
-}
-
-/// Parses `task`, scopes it to the caller's project, then runs `run`.
-pub(super) async fn with_scoped_task<'a, F, Fut>(
-    handler: &'a McpHandler,
-    ctx: &RequestContext<RoleServer>,
-    task: &str,
-    run: F,
-) -> Result<CallToolResult, McpError>
-where
-    F: FnOnce(TaskId) -> Fut,
-    Fut: std::future::Future<Output = CallToolResult> + 'a,
-{
-    let caller = require_coord_caller(ctx, &handler.tokens)?;
-    let id = parse_task_id(task)?;
-    if let Err(err) = handler.app.tasks().get(project_scope(&caller), id).await {
-        return Ok(app_err(&err));
-    }
-    Ok(run(id).await)
 }
 
 pub(super) fn format_checkpoint_diff(files: &[kas_app::FileChange]) -> String {

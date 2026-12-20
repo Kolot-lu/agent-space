@@ -1,4 +1,5 @@
 use super::*;
+use kas_app::ProjectScope;
 
 struct MessageFixture {
     ws: kas_server::testing::WsStream,
@@ -35,7 +36,7 @@ async fn post_note(fx: &MessageFixture, subject: &str, body: &str) {
     fx.harness
         .mailbox
         .send(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             fx.domain_project,
             Sender::User,
             Recipient::Agent {

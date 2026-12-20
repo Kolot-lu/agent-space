@@ -2,7 +2,7 @@
 
 use super::types::NewSecret;
 use crate::ports::{SecretRepo, SecretStore};
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     Project, ProjectId, RepoId, Secret, SecretEnv, SecretId, SecretScope, SecretValue,
 };
@@ -98,11 +98,12 @@ impl SecretsService {
     /// Returns not-found, domain, or storage failures.
     pub async fn update(
         &self,
+        scope: ProjectScope,
         id: SecretId,
         description: Option<String>,
         value: Option<SecretValue>,
     ) -> AppResult<Secret> {
-        let mut secret = self.require_secret(id).await?;
+        let mut secret = scope.check(self.require_secret(id).await?)?;
         let now = self.deps.clock.now();
         if let Some(text) = description {
             secret.set_description(text, now).map_err(AppError::from)?;
@@ -120,8 +121,8 @@ impl SecretsService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the secret is missing, or storage failures.
-    pub async fn delete(&self, id: SecretId) -> AppResult<()> {
-        let secret = self.require_secret(id).await?;
+    pub async fn delete(&self, scope: ProjectScope, id: SecretId) -> AppResult<()> {
+        let secret = scope.check(self.require_secret(id).await?)?;
         self.store.delete(&secret.key())?;
         self.secrets.delete(id).await?;
         self.publish(secret.project());

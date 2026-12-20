@@ -5,6 +5,7 @@
 use super::memory_support::task_id_from;
 use crate::common::fixture::fixture;
 use crate::common::http::{call_coord_tool, call_worker_tool, post_json, router_for};
+use kas_app::ProjectScope;
 use kas_domain::{RoleName, RuleScope};
 use kas_mcp::ToolsetKind;
 
@@ -84,7 +85,7 @@ async fn worker_get_rules_returns_only_matching_active_rules() {
     fx.app
         .tasks()
         .assign(
-            kas_app::ProjectScope::Owner,
+            ProjectScope::Owner,
             id.parse().expect("task id"),
             Some(fx.worker_id),
         )

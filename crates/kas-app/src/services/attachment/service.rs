@@ -2,7 +2,7 @@
 
 use super::mime::guess_mime;
 use crate::ports::StoredFile;
-use crate::{AppError, AppResult, Deps};
+use crate::{AppError, AppResult, Deps, ProjectScope};
 use kas_domain::{Attachment, AttachmentId, AttachmentKind, ProjectId};
 use std::path::{Path, PathBuf};
 
@@ -67,25 +67,9 @@ impl AttachmentService {
     /// Loads an attachment by id.
     ///
     /// # Errors
-    /// [`AppError::NotFound`] when missing, or storage failures.
-    pub async fn get(&self, id: AttachmentId) -> AppResult<Attachment> {
-        self.deps
-            .attachments
-            .get(id)
-            .await?
-            .ok_or_else(|| not_found_attachment(id))
-    }
-
-    /// Loads an attachment that belongs to `project`.
-    ///
-    /// # Errors
-    /// [`AppError::NotFound`] when missing or owned by another project.
-    pub async fn get_in_project(
-        &self,
-        project: ProjectId,
-        id: AttachmentId,
-    ) -> AppResult<Attachment> {
-        load_in_project(&self.deps, project, id).await
+    /// [`AppError::NotFound`] when missing or outside `scope`, or storage failures.
+    pub async fn get(&self, scope: ProjectScope, id: AttachmentId) -> AppResult<Attachment> {
+        load_attachment(&self.deps, scope, id).await
     }
 
     /// Loads image bytes for a preview.
@@ -93,8 +77,12 @@ impl AttachmentService {
     /// # Errors
     /// [`AppError::NotFound`] when missing; [`AppError::Validation`] when the
     /// attachment is not an image; storage failures when the file cannot be read.
-    pub async fn image_content(&self, id: AttachmentId) -> AppResult<(Attachment, Vec<u8>)> {
-        let attachment = self.get(id).await?;
+    pub async fn image_content(
+        &self,
+        scope: ProjectScope,
+        id: AttachmentId,
+    ) -> AppResult<(Attachment, Vec<u8>)> {
+        let attachment = self.get(scope, id).await?;
         if attachment.kind() != AttachmentKind::Image {
             return Err(AppError::Validation(
                 "Preview is only available for images".into(),
@@ -153,10 +141,10 @@ impl AttachmentService {
     }
 }
 
-/// Loads `id` and requires it to belong to `project`.
-pub(crate) async fn load_in_project(
+/// Loads `id` and requires it to be visible under `scope`.
+pub(crate) async fn load_attachment(
     deps: &Deps,
-    project: ProjectId,
+    scope: ProjectScope,
     id: AttachmentId,
 ) -> AppResult<Attachment> {
     let attachment = deps
@@ -164,10 +152,7 @@ pub(crate) async fn load_in_project(
         .get(id)
         .await?
         .ok_or_else(|| not_found_attachment(id))?;
-    if attachment.project() != project {
-        return Err(not_found_attachment(id));
-    }
-    Ok(attachment)
+    scope.check(attachment)
 }
 
 fn not_found_attachment(id: AttachmentId) -> AppError {

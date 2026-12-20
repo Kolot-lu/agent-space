@@ -4,7 +4,7 @@ use super::support::{
     await_status, extra_project, fixture, fixture_with_limits, healthy_load, long_script,
     low_ram_load, quick_script, run_heavy, run_heavy_for,
 };
-use kas_app::CommandLimits;
+use kas_app::{CommandLimits, ProjectScope};
 use kas_domain::{CommandStatus, Killer, QueueReason, WaitMode};
 use std::sync::Arc;
 use std::time::Duration;
@@ -29,7 +29,12 @@ async fn heavy_cap_queues_third_then_starts() {
         other => panic!("expected HeavyCap queue, got {other:?}"),
     }
     fx.service
-        .kill(a.id(), Killer::User, "free a slot".into())
+        .kill(
+            ProjectScope::Owner,
+            a.id(),
+            Killer::User,
+            "free a slot".into(),
+        )
         .await
         .unwrap();
     let c = await_status(&fx.service, c.id(), |s| {
@@ -82,13 +87,18 @@ async fn move_to_front_and_cancel_queued() {
     let _b = run_heavy(&fx, None, WaitMode::Detached).await;
     let c = run_heavy(&fx, None, WaitMode::Detached).await;
     let d = run_heavy(&fx, None, WaitMode::Detached).await;
-    fx.service.move_to_front(d.id()).unwrap();
-    let d = fx.service.get(d.id()).unwrap();
+    fx.service
+        .move_to_front(ProjectScope::Owner, d.id())
+        .unwrap();
+    let d = fx.service.get(ProjectScope::Owner, d.id()).unwrap();
     match d.status() {
         CommandStatus::Queued { position: 1, .. } => {}
         other => panic!("expected front, got {other:?}"),
     }
-    let cancelled = fx.service.cancel(c.id(), Killer::User).unwrap();
+    let cancelled = fx
+        .service
+        .cancel(ProjectScope::Owner, c.id(), Killer::User)
+        .unwrap();
     assert!(matches!(
         cancelled.status(),
         CommandStatus::Cancelled { by: Killer::User }
@@ -127,7 +137,10 @@ async fn heavy_cap_counts_starting_during_slow_spawn() {
     }
     fx.service.tick().await;
     assert!(matches!(
-        fx.service.get(second.id()).unwrap().status(),
+        fx.service
+            .get(ProjectScope::Owner, second.id())
+            .unwrap()
+            .status(),
         CommandStatus::Queued { .. }
     ));
     assert_eq!(fx.runner.spawn_entries(), 1);
@@ -145,7 +158,7 @@ fn queued_position(status: &CommandStatus) -> Option<u32> {
 }
 
 fn assert_queued_at(service: &kas_app::CommandService, id: kas_domain::CommandId, position: u32) {
-    let run = service.get(id).unwrap();
+    let run = service.get(ProjectScope::Owner, id).unwrap();
     assert_eq!(
         queued_position(run.status()),
         Some(position),
@@ -183,7 +196,12 @@ async fn fair_share_alternates_two_projects() {
             break;
         }
         fx.service
-            .kill(*current, Killer::User, "next turn".into())
+            .kill(
+                ProjectScope::Owner,
+                *current,
+                Killer::User,
+                "next turn".into(),
+            )
             .await
             .unwrap();
         assert_queue_order(&fx.service, &admitted[index + 2..]);
@@ -216,7 +234,9 @@ async fn move_to_front_stays_inside_own_project() {
     assert_queued_at(&fx.service, b1.id(), 1);
     assert_queued_at(&fx.service, a2.id(), 2);
     assert_queued_at(&fx.service, a3.id(), 3);
-    fx.service.move_to_front(a3.id()).unwrap();
+    fx.service
+        .move_to_front(ProjectScope::Owner, a3.id())
+        .unwrap();
     assert_queued_at(&fx.service, b1.id(), 1);
     assert_queued_at(&fx.service, a3.id(), 2);
     assert_queued_at(&fx.service, a2.id(), 3);

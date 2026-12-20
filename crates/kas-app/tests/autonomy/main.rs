@@ -8,6 +8,7 @@ use fx::{
     Fx, assert_running, assert_stop_once, assert_stopped, fixture, snapshot, started_task,
     submit_completed, submit_failed,
 };
+use kas_app::ProjectScope;
 use kas_domain::{
     AutonomyMode, AutonomyPolicy, AutonomyStopReason, Budget, TaskCommand, TaskId, TokenUsage,
 };
@@ -49,24 +50,16 @@ async fn send_back_counts_as_failure() {
     let fx = fixture().await;
     let task = started_task(&fx, "review").await;
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task,
-            TaskCommand::SubmitForReview,
-        )
+        .apply(ProjectScope::Owner, task, TaskCommand::SubmitForReview)
         .await
         .expect("review");
     for _ in 0..3 {
         fx.review
-            .send_back(task, "please fix".into())
+            .send_back(ProjectScope::Owner, task, "please fix".into())
             .await
             .expect("send back");
         fx.tasks
-            .apply(
-                kas_app::ProjectScope::Owner,
-                task,
-                TaskCommand::SubmitForReview,
-            )
+            .apply(ProjectScope::Owner, task, TaskCommand::SubmitForReview)
             .await
             .expect("review again");
     }
@@ -185,14 +178,13 @@ async fn permission_unanswerable_stops_once() {
 
 async fn finish_task(fx: &Fx, task: TaskId) {
     fx.tasks
-        .apply(
-            kas_app::ProjectScope::Owner,
-            task,
-            TaskCommand::SubmitForReview,
-        )
+        .apply(ProjectScope::Owner, task, TaskCommand::SubmitForReview)
         .await
         .expect("review");
-    fx.review.approve(task).await.expect("approve");
+    fx.review
+        .approve(ProjectScope::Owner, task)
+        .await
+        .expect("approve");
 }
 
 async fn set_budget(

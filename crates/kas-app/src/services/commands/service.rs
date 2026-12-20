@@ -7,7 +7,7 @@ use super::run_task::{deliver_kill_notify, deliver_result_notify, start_process}
 use super::state::{LiveProcess, State};
 use super::types::{CommandDeps, RunCommandRequest};
 use crate::services::resources::ResourceGovernor;
-use crate::{AppError, AppEvent, AppResult};
+use crate::{AppError, AppEvent, AppResult, ProjectScope};
 use kas_domain::{
     AgentKind, CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, ProjectId,
     classify_command,
@@ -118,7 +118,10 @@ impl CommandService {
         }
         if let Some(id) = kill_id {
             let reason = format!("memory at {ram_used} %: newest heavy command stopped");
-            if let Err(err) = self.kill(id, Killer::Guard, reason).await {
+            if let Err(err) = self
+                .kill(self.scope_of(id), id, Killer::Guard, reason)
+                .await
+            {
                 tracing::warn!(%id, %err, "memory guard auto-kill failed");
             }
         }
@@ -163,7 +166,7 @@ impl CommandService {
                 entity: "project",
                 id: req.project.to_string(),
             })?;
-        let agent = load_agent_opt(self.deps.agents.as_ref(), req.agent).await?;
+        let agent = load_run_agent(self, &req).await?;
         let cwd = resolve_cwd(&project, agent.as_ref(), req.cwd)?;
         let class = req.class.unwrap_or_else(|| classify_command(&req.argv));
         let now = self.deps.clock.now();
@@ -210,7 +213,7 @@ impl CommandService {
         } else if let Some(arc) = self.upgrade() {
             start_process(arc, id).await;
         }
-        self.get(id)
+        self.get(ProjectScope::Project(req.project), id)
     }
 
     pub(super) async fn on_run_finished(&self, run: CommandRun, kill: Option<(Killer, String)>) {
@@ -277,4 +280,15 @@ fn projects_with_running_heavy(state: &State) -> HashSet<ProjectId> {
         .into_iter()
         .filter_map(|(id, _)| state.runs.get(&id).map(CommandRun::project))
         .collect()
+}
+
+async fn load_run_agent(
+    service: &CommandService,
+    req: &RunCommandRequest,
+) -> AppResult<Option<kas_domain::Agent>> {
+    let agent = load_agent_opt(service.deps.agents.as_ref(), req.agent).await?;
+    if let Some(loaded) = agent.as_ref() {
+        ProjectScope::Project(req.project).check_ref(loaded)?;
+    }
+    Ok(agent)
 }

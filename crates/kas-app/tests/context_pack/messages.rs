@@ -1,6 +1,7 @@
 use super::support::{
     assign, built_pack, create_task, pack_fx, spec_with_files, unread_note, worker_id,
 };
+use kas_app::ProjectScope;
 use kas_domain::PackSectionKind;
 use time::OffsetDateTime;
 
@@ -17,7 +18,11 @@ async fn unread_messages_of_assignee_are_included() {
         OffsetDateTime::UNIX_EPOCH,
     )
     .await;
-    let pack = fx.context.build(task.id(), None).await.expect("pack");
+    let pack = fx
+        .context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("pack");
     let messages = pack
         .sections
         .iter()

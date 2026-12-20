@@ -2,9 +2,10 @@
 
 use super::cycles::would_cycle;
 use super::service::{PlanService, clear_task_links, find_node, missing_node};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
-    EdgeKind, NodeInput, PlanEdge, PlanNode, PlanNodeId, PlanNodeKind, ProjectId, check_parent,
+    EdgeKind, NodeInput, PlanEdge, PlanNode, PlanNodeId, PlanNodeKind, Project, ProjectId,
+    check_parent,
 };
 
 pub(super) async fn upsert_node(
@@ -14,6 +15,7 @@ pub(super) async fn upsert_node(
     input: NodeInput,
 ) -> AppResult<PlanNode> {
     let project_entity = crate::services::lookup::load_project(&service.deps, project).await?;
+    require_node_refs(service, &project_entity, &input).await?;
     let mut nodes = service.plans.nodes(project).await?;
     ensure_root_for_upsert(service, project, &project_entity, &mut nodes, id, &input).await?;
     let saved = match id {
@@ -101,14 +103,42 @@ async fn update_existing(
     nodes: &[PlanNode],
 ) -> AppResult<PlanNode> {
     let mut node = find_node(nodes, node_id)?;
-    if node.project() != project {
-        return Err(missing_node(node_id));
-    }
+    ProjectScope::Project(project)
+        .check_ref(&node)
+        .map_err(|_| missing_node(node_id))?;
     validate_placement(nodes, Some(node_id), &input)?;
     let order = input.order.unwrap_or_else(|| node.order());
     node.update(input, order, service.deps.clock.now())?;
     service.plans.save_node(&node).await?;
     Ok(node)
+}
+
+async fn require_node_refs(
+    service: &PlanService,
+    project: &Project,
+    input: &NodeInput,
+) -> AppResult<()> {
+    let scope = ProjectScope::Project(project.id());
+    if let Some(repo) = input.repo {
+        let loaded = project
+            .repos()
+            .iter()
+            .find(|item| item.id() == repo)
+            .ok_or(AppError::NotFound {
+                entity: "repo",
+                id: repo.to_string(),
+            })?;
+        scope.check_ref(loaded)?;
+    }
+    for id in &input.decisions {
+        let record = crate::services::lookup::not_found(
+            "memory record",
+            id.to_string(),
+            service.records.get(*id).await?,
+        )?;
+        scope.check_ref(&record)?;
+    }
+    Ok(())
 }
 
 fn validate_placement(

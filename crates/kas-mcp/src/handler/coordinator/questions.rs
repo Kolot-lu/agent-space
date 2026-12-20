@@ -4,7 +4,7 @@ use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::question_fmt::format_question_line;
 use crate::handler::tool_prelude::*;
-use crate::resolve::require_coord_caller;
+use crate::resolve::{project_scope, require_coord_caller};
 use kas_app::SaveAs;
 use kas_domain::{AnswerSource, MemoryRecordId, QuestionId};
 use schemars::JsonSchema;
@@ -90,11 +90,10 @@ impl McpHandler {
         Parameters(args): Parameters<AnswerQuestionArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = coord_writer!(self, ctx);
-        let (questions, id) =
-            match scoped_writer_target(&self.app, caller.project_id, &args.id).await {
-                Ok(pair) => pair,
-                Err(text) => return Ok(text_err(text)),
-            };
+        let (questions, id) = match open_question(self, &args.id) {
+            Ok(ready) => ready,
+            Err(text) => return Ok(text_err(text)),
+        };
         let source = match answer_source(&self.app, caller.project_id, &args).await {
             Ok(source) => source,
             Err(text) => return Ok(text_err(text)),
@@ -104,7 +103,9 @@ impl McpHandler {
             Err(text) => return Ok(text_err(text)),
         };
         Ok(map_app_result(
-            questions.answer(id, args.answer, source, save_as).await,
+            questions
+                .answer(project_scope(&caller), id, args.answer, source, save_as)
+                .await,
             |outcome| {
                 let mut text = format!("answered {}", outcome.question.id());
                 if let Some(warning) = outcome.save_warning {
@@ -124,30 +125,28 @@ impl McpHandler {
         Parameters(args): Parameters<EscalateQuestionArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = coord_writer!(self, ctx);
-        match scoped_writer_target(&self.app, caller.project_id, &args.id).await {
-            Ok((questions, id)) => Ok(map_app_result(
-                questions.escalate(id, args.note).await,
-                |question| text_ok(format!("escalated {}", question.id())),
-            )),
-            Err(text) => Ok(text_err(text)),
-        }
+        let opened = open_question(self, &args.id);
+        let (questions, id) = match opened {
+            Ok(ready) => ready,
+            Err(text) => return Ok(text_err(text)),
+        };
+        Ok(map_app_result(
+            questions
+                .escalate(project_scope(&caller), id, args.note)
+                .await,
+            |question| text_ok(format!("escalated {}", question.id())),
+        ))
     }
 }
 
-async fn scoped_writer_target<'a>(
-    app: &'a crate::app::McpApp,
-    project: kas_domain::ProjectId,
+fn open_question<'a>(
+    handler: &'a McpHandler,
     raw: &str,
 ) -> Result<(&'a kas_app::QuestionService, QuestionId), String> {
-    let Some(questions) = app.questions() else {
+    let Some(questions) = handler.app.questions() else {
         return Err("questions are not available".into());
     };
-    let id = parse_question_id(raw)?;
-    match questions.get(id).await {
-        Ok(question) if question.project() == project => Ok((questions, id)),
-        Ok(_) => Err(format!("error: question `{id}` not found")),
-        Err(err) => Err(format!("error: {err}")),
-    }
+    parse_question_id(raw).map(|id| (questions, id))
 }
 
 fn parse_question_id(raw: &str) -> Result<QuestionId, String> {
@@ -207,11 +206,15 @@ async fn resolve_from_agent(
             .map_err(|_| format!("unknown agent `{raw}`"));
     }
     let name = kas_domain::AgentName::new(raw).map_err(|_| format!("unknown agent `{raw}`"))?;
-    app.deps()
+    let agent = app
+        .deps()
         .agents
         .find_by_name(project, &name)
         .await
         .map_err(|err| err.to_string())?
+        .ok_or_else(|| format!("unknown agent `{raw}`"))?;
+    kas_app::ProjectScope::Project(project)
+        .check(agent)
         .map(|agent| agent.id())
-        .ok_or_else(|| format!("unknown agent `{raw}`"))
+        .map_err(|_| format!("unknown agent `{raw}`"))
 }

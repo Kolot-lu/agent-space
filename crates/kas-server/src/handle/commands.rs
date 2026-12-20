@@ -2,7 +2,7 @@
 
 use super::{Handler, capped_limit, done, failure};
 use crate::mapping;
-use kas_app::{AppError, CommandFilter};
+use kas_app::{AppError, CommandFilter, ProjectScope};
 use kas_domain::{CommandId, CommandRun, CommandStatus, Killer};
 use kas_protocol::{ApiError, CommandOutput, Outcome};
 
@@ -10,7 +10,7 @@ use kas_protocol::{ApiError, CommandOutput, Outcome};
 const DEFAULT_OUTPUT_TAIL: u32 = 200;
 
 impl Handler {
-    pub(super) fn list_commands(
+    pub(super) async fn list_commands(
         &self,
         project: Option<&kas_protocol::ProjectId>,
         agent: Option<&kas_protocol::AgentId>,
@@ -24,6 +24,11 @@ impl Handler {
             Ok(id) => id,
             Err(error) => return Outcome::Failure { error },
         };
+        if let (Some(project), Some(agent)) = (project, agent)
+            && let Err(err) = self.agents.get(ProjectScope::Project(project), agent).await
+        {
+            return failure(err);
+        }
         let runs = self.commands.list(CommandFilter {
             project,
             agent,
@@ -43,7 +48,7 @@ impl Handler {
     ) -> Outcome {
         with_parsed_id(id, |command_id| {
             let limit = capped_limit(tail.unwrap_or(DEFAULT_OUTPUT_TAIL));
-            match self.commands.output(command_id, limit) {
+            match self.commands.output(ProjectScope::Owner, command_id, limit) {
                 Ok(lines) => Outcome::Success {
                     output: CommandOutput::CommandLines { lines },
                 },
@@ -62,18 +67,25 @@ impl Handler {
             Err(error) => return Outcome::Failure { error },
         };
         let reason = reason.unwrap_or_else(|| "killed from the UI".to_owned());
-        map_run(self.commands.kill(command_id, Killer::User, reason).await)
+        map_run(
+            self.commands
+                .kill(ProjectScope::Owner, command_id, Killer::User, reason)
+                .await,
+        )
     }
 
     pub(super) fn cancel_command(&self, id: &kas_protocol::CommandId) -> Outcome {
         with_parsed_id(id, |command_id| {
-            map_run(self.commands.cancel(command_id, Killer::User))
+            map_run(
+                self.commands
+                    .cancel(ProjectScope::Owner, command_id, Killer::User),
+            )
         })
     }
 
     pub(super) fn move_command_to_front(&self, id: &kas_protocol::CommandId) -> Outcome {
         with_parsed_id(id, |command_id| {
-            match self.commands.move_to_front(command_id) {
+            match self.commands.move_to_front(ProjectScope::Owner, command_id) {
                 Ok(()) => done(),
                 Err(err) => failure(err),
             }

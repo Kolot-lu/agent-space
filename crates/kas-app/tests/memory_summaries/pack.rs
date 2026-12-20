@@ -1,6 +1,7 @@
 //! Context pack enqueues missing summaries and still builds.
 
 use super::support::fixture;
+use kas_app::ProjectScope;
 use kas_app::services::{ContextService, TaskService};
 use kas_domain::{RoleName, TaskSpec, TaskTitle};
 
@@ -24,7 +25,10 @@ async fn missing_summary_is_enqueued_and_the_pack_still_builds() {
         )
         .await
         .expect("task");
-    let pack = context.build(task.id(), None).await.expect("pack");
+    let pack = context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("pack");
     assert_ne!(pack.render(), "");
     let pending = memory.pending_summaries();
     assert!(

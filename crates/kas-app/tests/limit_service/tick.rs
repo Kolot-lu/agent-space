@@ -1,7 +1,7 @@
 use super::support::{
     advance, continue_prompt, fixture, hit, inbox_bodies, make_timer_due, seed_waiting,
 };
-use kas_app::FOLLOW_UP_GAP;
+use kas_app::{FOLLOW_UP_GAP, ProjectScope};
 use kas_domain::{AgentCommand, AgentKind, AgentStatus, LimitKind};
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ async fn tick_probes_coordinator_first_with_continue_prompt() {
     fx.limits.tick().await.unwrap();
     let session = fx
         .agents
-        .get(kas_app::ProjectScope::Owner, coord.id())
+        .get(ProjectScope::Owner, coord.id())
         .await
         .unwrap();
     assert!(
@@ -29,7 +29,7 @@ async fn tick_probes_coordinator_first_with_continue_prompt() {
     );
     assert!(matches!(
         fx.agents
-            .get(kas_app::ProjectScope::Owner, worker.id())
+            .get(ProjectScope::Owner, worker.id())
             .await
             .unwrap()
             .status(),
@@ -82,7 +82,7 @@ async fn crash_recovery_keeps_waiting_limit() {
     assert_eq!(recovered.len(), 0);
     assert!(matches!(
         fx.agents
-            .get(kas_app::ProjectScope::Owner, agent.id())
+            .get(ProjectScope::Owner, agent.id())
             .await
             .unwrap()
             .status(),
@@ -104,7 +104,7 @@ async fn earliest_worker_probed_without_coordinator() {
     fx.limits.tick().await.unwrap();
     assert!(matches!(
         fx.agents
-            .get(kas_app::ProjectScope::Owner, first.id())
+            .get(ProjectScope::Owner, first.id())
             .await
             .unwrap()
             .status(),
@@ -112,7 +112,7 @@ async fn earliest_worker_probed_without_coordinator() {
     ));
     assert!(matches!(
         fx.agents
-            .get(kas_app::ProjectScope::Owner, second.id())
+            .get(ProjectScope::Owner, second.id())
             .await
             .unwrap()
             .status(),

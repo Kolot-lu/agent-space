@@ -4,7 +4,7 @@ use super::sections::Candidates;
 use crate::ports::{ContextSnapshotRepo, PlanRepo};
 use crate::services::lookup::not_found;
 use crate::services::{MailboxService, MemoryService, RulesService};
-use crate::{AppResult, Deps};
+use crate::{AppResult, Deps, ProjectScope};
 use kas_domain::{ContextPack, TaskId, fit_pack};
 use std::sync::Arc;
 
@@ -75,8 +75,17 @@ impl ContextService {
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] when the task is missing, or port failures while
     /// loading the task, summaries, code map, records or messages.
-    pub async fn build(&self, task: TaskId, budget: Option<u32>) -> AppResult<ContextPack> {
-        let loaded = not_found("task", task.to_string(), self.deps.tasks.get(task).await?)?;
+    pub async fn build(
+        &self,
+        scope: ProjectScope,
+        task: TaskId,
+        budget: Option<u32>,
+    ) -> AppResult<ContextPack> {
+        let loaded = scope.check(not_found(
+            "task",
+            task.to_string(),
+            self.deps.tasks.get(task).await?,
+        )?)?;
         let budget = clamp_budget(budget);
         let Candidates { sections, notes } = self.candidates(&loaded).await?;
         let mut pack = fit_pack(task, budget, sections, self.deps.clock.now());

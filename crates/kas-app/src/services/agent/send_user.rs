@@ -2,7 +2,7 @@
 
 use super::AgentService;
 use crate::ports::{PromptAttachment, PromptInput};
-use crate::services::attachment::load_in_project;
+use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
 use kas_domain::{AgentId, Attachment, AttachmentId};
 
@@ -45,7 +45,8 @@ impl AgentService {
     ) -> AppResult<Vec<PromptAttachment>> {
         let mut loaded = Vec::with_capacity(ids.len());
         for id in ids {
-            let attachment = load_in_project(&self.deps, project, *id).await?;
+            let attachment =
+                load_attachment(&self.deps, ProjectScope::Project(project), *id).await?;
             loaded.push(prompt_attachment(&self.deps, &attachment));
         }
         Ok(loaded)

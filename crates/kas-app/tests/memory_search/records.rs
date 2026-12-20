@@ -2,7 +2,7 @@
 
 use super::support::{fact, fixture, memory_changed_count, query, remember_fact, save_project};
 use kas_app::AppError;
-use kas_domain::{RecordStatus, Sender};
+use kas_domain::{MemoryKind, NewRecord, RecordStatus, Sender};
 
 #[tokio::test]
 async fn superseded_record_is_not_returned_but_successor_is() {
@@ -129,4 +129,67 @@ async fn supersede_publishes_memory_changed() {
         .await
         .expect("supersede");
     assert_eq!(memory_changed_count(&fx), 2);
+}
+
+#[tokio::test]
+async fn remember_hides_foreign_task_and_record_links() {
+    let fx = fixture().await;
+    let other = save_project(&fx.deps, "AwayLinks", false).await;
+    let tasks = kas_app::TaskService::new(fx.deps.clone());
+    let foreign_task = kas_app::testing::create_titled_task(&tasks, other, "Away").await;
+    let foreign_record = fx
+        .service
+        .remember(other, Sender::User, fact("Away", "foreign record", None))
+        .await
+        .expect("foreign");
+    let missing_task = kas_domain::TaskId::from_uuid(uuid::Uuid::from_u128(0x99));
+    let missing_record = kas_domain::MemoryRecordId::from_uuid(uuid::Uuid::from_u128(0x98));
+    super::same_missing::hide_pair(
+        &remember_err(
+            &fx,
+            "Link task",
+            kas_domain::RecordLink::Task(foreign_task.id()),
+        )
+        .await,
+        &remember_err(&fx, "Link task", kas_domain::RecordLink::Task(missing_task)).await,
+        foreign_task.id(),
+        missing_task,
+    );
+    super::same_missing::hide_pair(
+        &remember_err(
+            &fx,
+            "Link rec",
+            kas_domain::RecordLink::Record(foreign_record.id()),
+        )
+        .await,
+        &remember_err(
+            &fx,
+            "Link rec",
+            kas_domain::RecordLink::Record(missing_record),
+        )
+        .await,
+        foreign_record.id(),
+        missing_record,
+    );
+}
+
+async fn remember_err(
+    fx: &super::support::Fixture,
+    title: &str,
+    link: kas_domain::RecordLink,
+) -> AppError {
+    fx.service
+        .remember(
+            fx.project,
+            Sender::User,
+            NewRecord {
+                kind: MemoryKind::Fact,
+                title: title.into(),
+                body: "should fail".into(),
+                tags: Vec::new(),
+                links: vec![link],
+            },
+        )
+        .await
+        .unwrap_err()
 }

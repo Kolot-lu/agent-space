@@ -1,7 +1,7 @@
 //! Cwd validation, list/load and finished-window eviction.
 
 use super::support::{await_status, fixture, other_req, quick_script, run_heavy};
-use kas_app::{AppEvent, CommandFilter};
+use kas_app::{AppEvent, CommandFilter, ProjectScope};
 use kas_domain::{CommandClass, CommandStatus, WaitMode};
 use std::path::PathBuf;
 
@@ -91,8 +91,12 @@ async fn finished_window_evicts_old_runs() {
         ..CommandFilter::default()
     });
     assert_eq!(kept.len(), 20);
-    assert!(fx.service.get(ids[0]).is_err());
-    assert!(fx.service.get(ids[4]).is_err());
-    assert!(fx.service.get(*ids.last().unwrap()).is_ok());
-    assert!(fx.service.output(ids[0], 10).is_err());
+    assert!(fx.service.get(ProjectScope::Owner, ids[0]).is_err());
+    assert!(fx.service.get(ProjectScope::Owner, ids[4]).is_err());
+    assert!(
+        fx.service
+            .get(ProjectScope::Owner, *ids.last().unwrap())
+            .is_ok()
+    );
+    assert!(fx.service.output(ProjectScope::Owner, ids[0], 10).is_err());
 }

@@ -25,7 +25,11 @@ impl Handler {
 
     pub(super) async fn resume_agent_now(&self, agent: kas_protocol::AgentId) -> Outcome {
         self.with_agent_id(agent, |id| async move {
-            match self.limits.resume_now(id).await {
+            match self
+                .limits
+                .resume_now(kas_app::ProjectScope::Owner, id)
+                .await
+            {
                 Ok(agent) => agent_ok(&agent),
                 Err(err) => failure(err),
             }

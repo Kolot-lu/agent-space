@@ -4,7 +4,7 @@ use super::CommandService;
 use super::queue::requeue_waiting;
 use super::types::CommandFilter;
 use crate::ports::{CommandLimits, SystemLoad};
-use crate::{AppError, AppEvent, AppResult};
+use crate::{AppError, AppEvent, AppResult, ProjectScope};
 use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, Killer};
 
 impl CommandService {
@@ -12,8 +12,8 @@ impl CommandService {
     ///
     /// # Errors
     /// [`AppError::NotFound`] when the id is unknown.
-    pub fn get(&self, id: CommandId) -> AppResult<CommandRun> {
-        self.lock_state().get_run(id).cloned()
+    pub fn get(&self, scope: ProjectScope, id: CommandId) -> AppResult<CommandRun> {
+        scope.check(self.lock_state().get_run(id)?.clone())
     }
 
     /// Lists active (and optionally finished) runs matching `filter`.
@@ -48,9 +48,15 @@ impl CommandService {
     ///
     /// # Errors
     /// [`AppError::NotFound`] when the id is unknown.
-    pub fn output(&self, id: CommandId, tail: usize) -> AppResult<Vec<String>> {
+    pub fn output(
+        &self,
+        scope: ProjectScope,
+        id: CommandId,
+        tail: usize,
+    ) -> AppResult<Vec<String>> {
         let state = self.lock_state();
-        let _ = state.get_run(id)?;
+        let run = state.get_run(id)?;
+        scope.check_ref(run)?;
         Ok(state.output_tail(id, tail))
     }
 
@@ -61,10 +67,17 @@ impl CommandService {
     ///
     /// # Errors
     /// [`AppError::NotFound`] or kill failures from the process port.
-    pub async fn kill(&self, id: CommandId, by: Killer, reason: String) -> AppResult<CommandRun> {
+    pub async fn kill(
+        &self,
+        scope: ProjectScope,
+        id: CommandId,
+        by: Killer,
+        reason: String,
+    ) -> AppResult<CommandRun> {
         let process = {
             let mut state = self.lock_state();
             let run = state.get_run(id)?;
+            scope.check_ref(run)?;
             if run.status().is_finished() {
                 return Ok(run.clone());
             }
@@ -123,18 +136,15 @@ impl CommandService {
     ///
     /// # Errors
     /// Validation when not queued, or [`AppError::NotFound`].
-    pub fn cancel(&self, id: CommandId, by: Killer) -> AppResult<CommandRun> {
+    pub fn cancel(&self, scope: ProjectScope, id: CommandId, by: Killer) -> AppResult<CommandRun> {
         let now = self.deps.clock.now();
         let run = {
             let mut state = self.lock_state();
-            {
-                let run = state.get_run(id)?;
-                if !matches!(run.status(), CommandStatus::Queued { .. }) {
-                    return Err(AppError::Validation(
-                        "only a queued command can be cancelled".to_owned(),
-                    ));
-                }
-            }
+            require_queued(
+                state.get_run(id)?,
+                scope,
+                "only a queued command can be cancelled",
+            )?;
             state.queue.retain(|queued| *queued != id);
             state.starting.remove(&id);
             state.envs.remove(&id);
@@ -171,18 +181,15 @@ impl CommandService {
     ///
     /// # Errors
     /// Validation when not queued, or [`AppError::NotFound`].
-    pub fn move_to_front(&self, id: CommandId) -> AppResult<()> {
+    pub fn move_to_front(&self, scope: ProjectScope, id: CommandId) -> AppResult<()> {
         let now = self.deps.clock.now();
         let mut state = self.lock_state();
-        let project = {
-            let run = state.get_run(id)?;
-            if !matches!(run.status(), CommandStatus::Queued { .. }) {
-                return Err(AppError::Validation(
-                    "only a queued command can be moved to the front".to_owned(),
-                ));
-            }
-            run.project()
-        };
+        let project = require_queued(
+            state.get_run(id)?,
+            scope,
+            "only a queued command can be moved to the front",
+        )?
+        .project();
         state.move_queued_to_project_front(id, project);
         let load = self.deps.monitor.sample();
         requeue_waiting(
@@ -259,8 +266,35 @@ impl CommandService {
         };
         for id in running {
             let _ = self
-                .kill(id, Killer::Guard, "daemon shutting down".to_owned())
+                .kill(
+                    self.scope_of(id),
+                    id,
+                    Killer::Guard,
+                    "daemon shutting down".to_owned(),
+                )
                 .await;
         }
+    }
+
+    pub(super) fn scope_of(&self, id: CommandId) -> ProjectScope {
+        self.lock_state()
+            .runs
+            .get(&id)
+            .map_or(ProjectScope::Owner, |run| {
+                ProjectScope::Project(run.project())
+            })
+    }
+}
+
+fn require_queued<'a>(
+    run: &'a CommandRun,
+    scope: ProjectScope,
+    message: &str,
+) -> AppResult<&'a CommandRun> {
+    scope.check_ref(run)?;
+    if matches!(run.status(), CommandStatus::Queued { .. }) {
+        Ok(run)
+    } else {
+        Err(AppError::Validation(message.to_owned()))
     }
 }

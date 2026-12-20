@@ -72,7 +72,11 @@ impl Handler {
             Ok(parts) => parts,
             Err(error) => return Outcome::Failure { error },
         };
-        match self.secrets.update(id, description, value).await {
+        match self
+            .secrets
+            .update(kas_app::ProjectScope::Owner, id, description, value)
+            .await
+        {
             Ok(secret) => secret_ok(&secret),
             Err(err) => failure(err),
         }
@@ -83,12 +87,10 @@ impl Handler {
             Ok(id) => id,
             Err(error) => return Outcome::Failure { error },
         };
-        match self.secrets.delete(id).await {
-            Ok(()) => Outcome::Success {
-                output: CommandOutput::Done,
-            },
-            Err(err) => failure(err),
-        }
+        super::mapped(
+            self.secrets.delete(kas_app::ProjectScope::Owner, id).await,
+            |()| CommandOutput::Done,
+        )
     }
 
     pub(super) async fn scan_env_files(&self, project: ProjectId) -> Outcome {

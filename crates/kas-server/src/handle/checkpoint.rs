@@ -1,20 +1,19 @@
 //! Checkpoint list / create / diff / rollback UI commands.
 
-use super::{Handler, failure};
+use super::Handler;
 use crate::mapping;
+use kas_app::ProjectScope;
 use kas_protocol::{CommandOutput, Outcome};
 
 impl Handler {
     pub(super) async fn list_checkpoints(&self, task: kas_protocol::TaskId) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.checkpoints.list(id).await {
-                Ok(checkpoints) => Outcome::Success {
-                    output: CommandOutput::TaskCheckpoints {
-                        checkpoints: mapping::task_checkpoints(&checkpoints),
-                    },
+            super::mapped(
+                self.checkpoints.list(ProjectScope::Owner, id).await,
+                |checkpoints| CommandOutput::TaskCheckpoints {
+                    checkpoints: mapping::task_checkpoints(&checkpoints),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }
@@ -25,28 +24,26 @@ impl Handler {
         label: String,
     ) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.checkpoints.create(id, label).await {
-                Ok(checkpoint) => Outcome::Success {
-                    output: CommandOutput::Checkpoint {
-                        checkpoint: mapping::checkpoint(&checkpoint),
-                    },
+            super::mapped(
+                self.checkpoints
+                    .create(ProjectScope::Owner, id, label)
+                    .await,
+                |checkpoint| CommandOutput::Checkpoint {
+                    checkpoint: mapping::checkpoint(&checkpoint),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }
 
     pub(super) async fn checkpoint_diff(&self, task: kas_protocol::TaskId, number: u32) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.checkpoints.diff(id, number).await {
-                Ok(files) => Outcome::Success {
-                    output: CommandOutput::FileChanges {
-                        files: mapping::file_changes(&files),
-                    },
+            super::mapped(
+                self.checkpoints.diff(ProjectScope::Owner, id, number).await,
+                |files| CommandOutput::FileChanges {
+                    files: mapping::file_changes(&files),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }
@@ -57,14 +54,14 @@ impl Handler {
         number: u32,
     ) -> Outcome {
         self.with_task(task, |id| async move {
-            match self.checkpoints.rollback(id, number).await {
-                Ok(outcome) => Outcome::Success {
-                    output: CommandOutput::RollbackOutcome {
-                        outcome: mapping::rollback_outcome(&outcome),
-                    },
+            super::mapped(
+                self.checkpoints
+                    .rollback(ProjectScope::Owner, id, number)
+                    .await,
+                |outcome| CommandOutput::RollbackOutcome {
+                    outcome: mapping::rollback_outcome(&outcome),
                 },
-                Err(err) => failure(err),
-            }
+            )
         })
         .await
     }

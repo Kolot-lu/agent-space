@@ -3,7 +3,7 @@
 use super::SecretsService;
 use super::service::{require_repo, require_scope};
 use super::types::{EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     Project, ProjectId, Repo, RepoId, Secret, SecretEnv, SecretName, SecretScope, SecretValue,
     env_label_for_file, is_example_env_file,
@@ -116,8 +116,13 @@ impl SecretsService {
             .await?
         {
             if request.overwrite {
-                self.update(existing.id(), Some(item.description.clone()), Some(value))
-                    .await?;
+                self.update(
+                    ProjectScope::Project(project.id()),
+                    existing.id(),
+                    Some(item.description.clone()),
+                    Some(value),
+                )
+                .await?;
                 result.imported.push(item.name.clone());
             } else {
                 result.skipped_existing.push(item.name.clone());

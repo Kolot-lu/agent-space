@@ -2,6 +2,7 @@ use super::support::{
     built_pack, create_task, pack_fx, pack_fx_with_repo, remember_kind, save_summary,
     spec_with_files,
 };
+use kas_app::ProjectScope;
 use kas_domain::{MemoryKind, PackSectionKind};
 
 #[tokio::test]
@@ -14,7 +15,11 @@ async fn modules_come_from_task_files() {
         spec_with_files(&["crates/a/src/lib.rs"]),
     )
     .await;
-    let pack = fx.context.build(task.id(), None).await.expect("pack");
+    let pack = fx
+        .context
+        .build(ProjectScope::Owner, task.id(), None)
+        .await
+        .expect("pack");
     let modules = pack
         .sections
         .iter()

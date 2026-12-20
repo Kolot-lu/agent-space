@@ -44,11 +44,15 @@ impl Handler {
     pub(super) async fn get_attachments(&self, ids: Vec<kas_protocol::AttachmentId>) -> Outcome {
         let mut attachments = Vec::new();
         for id in ids {
-            let parsed = match mapping::parse_attachment_id(&id) {
+            let parsed = match parse_one(&id) {
                 Ok(parsed) => parsed,
                 Err(error) => return Outcome::Failure { error },
             };
-            match self.attachments.get(parsed).await {
+            match self
+                .attachments
+                .get(kas_app::ProjectScope::Owner, parsed)
+                .await
+            {
                 Ok(attachment) => attachments.push(mapping::attachment(&attachment)),
                 Err(AppError::NotFound { .. }) => {}
                 Err(err) => return failure(err),
@@ -60,20 +64,26 @@ impl Handler {
     }
 
     pub(super) async fn get_attachment_content(&self, id: kas_protocol::AttachmentId) -> Outcome {
-        let parsed = match mapping::parse_attachment_id(&id) {
+        let parsed = match parse_one(&id) {
             Ok(parsed) => parsed,
             Err(error) => return Outcome::Failure { error },
         };
-        match self.attachments.image_content(parsed).await {
-            Ok((attachment, bytes)) => Outcome::Success {
-                output: CommandOutput::AttachmentContent {
-                    mime: attachment.mime().to_owned(),
-                    data_base64: mapping::encode_base64(&bytes),
-                },
+        super::mapped(
+            self.attachments
+                .image_content(kas_app::ProjectScope::Owner, parsed)
+                .await,
+            |(attachment, bytes)| CommandOutput::AttachmentContent {
+                mime: attachment.mime().to_owned(),
+                data_base64: mapping::encode_base64(&bytes),
             },
-            Err(err) => failure(err),
-        }
+        )
     }
+}
+
+fn parse_one(
+    id: &kas_protocol::AttachmentId,
+) -> Result<kas_domain::AttachmentId, kas_protocol::ApiError> {
+    mapping::parse_attachment_id(id)
 }
 
 fn attachment_ok(attachment: &kas_domain::Attachment) -> Outcome {

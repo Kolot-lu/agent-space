@@ -3,8 +3,8 @@
 use super::QuestionService;
 use super::types::{AnswerOutcome, SaveAs};
 use super::wait::WaitNotice;
-use crate::AppResult;
 use crate::services::feed::append_feed_line;
+use crate::{AppResult, ProjectScope};
 use kas_domain::{
     AnswerSource, FeedKind, MessageKind, Question, QuestionAnswer, QuestionId, Recipient, Sender,
 };
@@ -21,12 +21,14 @@ impl QuestionService {
     /// Missing question, illegal transition, invalid answer text, or storage failures.
     pub async fn answer(
         &self,
+        scope: ProjectScope,
         id: QuestionId,
         text: String,
         source: AnswerSource,
         save_as: Option<SaveAs>,
     ) -> AppResult<AnswerOutcome> {
-        let mut question = self.load(id).await?;
+        let mut question = self.get(scope, id).await?;
+        self.check_answer_source(&question, &source).await?;
         let at = self.deps.clock.now();
         let stored = QuestionAnswer::new(text, source, at)?;
         question.answer(stored.clone(), at)?;
@@ -46,8 +48,13 @@ impl QuestionService {
     ///
     /// # Errors
     /// Missing question, illegal transition, over-long note, or storage failures.
-    pub async fn escalate(&self, id: QuestionId, note: Option<String>) -> AppResult<Question> {
-        let mut question = self.load(id).await?;
+    pub async fn escalate(
+        &self,
+        scope: ProjectScope,
+        id: QuestionId,
+        note: Option<String>,
+    ) -> AppResult<Question> {
+        let mut question = self.get(scope, id).await?;
         question.escalate(note, self.deps.clock.now())?;
         self.questions.save(&question).await?;
         let snippet: String = question.text().chars().take(FEED_SNIPPET).collect();
@@ -63,6 +70,25 @@ impl QuestionService {
         .await?;
         self.publish(question.project(), id);
         Ok(question)
+    }
+
+    async fn check_answer_source(
+        &self,
+        question: &Question,
+        source: &AnswerSource,
+    ) -> AppResult<()> {
+        let project = ProjectScope::Project(question.project());
+        match source {
+            AnswerSource::Memory { record } => {
+                let loaded = self.memory.record(question.project(), *record).await?;
+                project.check_ref(&loaded)
+            }
+            AnswerSource::Agent { id } => {
+                let agent = self.load_agent(*id).await?;
+                project.check_ref(&agent)
+            }
+            _ => Ok(()),
+        }
     }
 
     async fn deliver_answer(&self, question: &Question, answer: QuestionAnswer) -> AppResult<()> {

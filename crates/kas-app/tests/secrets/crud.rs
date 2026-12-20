@@ -1,10 +1,10 @@
 //! Create, list, delete and repo-suite checks.
 
 use super::support::{LEAK, events_debug, fixture, new_secret, secret_value};
-use kas_app::AppError;
 use kas_app::ports::SecretStore;
 use kas_app::testing::suites::secret_repo;
 use kas_app::testing::{FakeSecretRepo, InMemoryProjectRepo};
+use kas_app::{AppError, ProjectScope};
 use kas_domain::{SecretEnv, SecretScope};
 
 #[tokio::test]
@@ -89,7 +89,10 @@ async fn delete_and_project_purge_remove_vault_values() {
         )
         .await
         .expect("create");
-    fx.service.delete(secret.id()).await.expect("delete");
+    fx.service
+        .delete(ProjectScope::Owner, secret.id())
+        .await
+        .expect("delete");
     assert!(fx.store.get(&secret.key()).expect("vault").is_none());
 
     let again = fx

@@ -6,6 +6,7 @@ mod service;
 mod summary;
 mod undo;
 mod view;
+mod view_helpers;
 mod view_types;
 
 pub use service::{ChangesetService, ChangesetTargets};

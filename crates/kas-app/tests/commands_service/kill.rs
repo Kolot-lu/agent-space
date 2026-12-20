@@ -4,7 +4,10 @@ use super::kill_race::{RaceProcess, race_fixture, run_heavy_on};
 use super::support::{
     await_deliveries, await_status, fixture, long_script, quick_script, run_heavy, seed_idle_agent,
 };
-use kas_app::{AgentService, AppEvent, MailboxService, MessageDeliverer, PanicService};
+use kas_app::{
+    AgentService, AppEvent, CommandService, MailboxService, MessageDeliverer, PanicService,
+    ProjectScope,
+};
 use kas_domain::{CommandStatus, Killer, WaitMode};
 use std::sync::Arc;
 
@@ -18,11 +21,7 @@ async fn kill_running_notifies_once() {
         matches!(s, CommandStatus::Running { .. })
     })
     .await;
-    let killed = fx
-        .service
-        .kill(run.id(), Killer::User, "too heavy".into())
-        .await
-        .unwrap();
+    let killed = kill_user(&fx.service, run.id(), "too heavy").await;
     assert_killed(&killed, "too heavy");
     assert!(fx.runner.spawned()[0].was_killed());
     let recorded = fx.deliverer.recorded();
@@ -40,10 +39,7 @@ async fn kill_when_wait_resolves_immediately_records_killed() {
         matches!(s, CommandStatus::Running { .. })
     })
     .await;
-    let killed = service
-        .kill(run.id(), Killer::User, "race now".into())
-        .await
-        .unwrap();
+    let killed = kill_user(&service, run.id(), "race now").await;
     assert_killed(&killed, "race now");
     assert_eq!(finished_saves(&fx, run.id()), 1);
     await_deliveries(&fx, 1).await;
@@ -62,14 +58,14 @@ async fn kill_when_wait_resolves_after_kill_records_killed() {
         matches!(s, CommandStatus::Running { .. })
     })
     .await;
-    let killed = service
-        .kill(run.id(), Killer::User, "race later".into())
-        .await
-        .unwrap();
+    let killed = kill_user(&service, run.id(), "race later").await;
     assert_killed(&killed, "race later");
     process.release_wait();
     await_status(&service, run.id(), CommandStatus::is_finished).await;
-    assert_killed(&service.get(run.id()).unwrap(), "race later");
+    assert_killed(
+        &service.get(ProjectScope::Owner, run.id()).unwrap(),
+        "race later",
+    );
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     assert_eq!(finished_saves(&fx, run.id()), 1);
     await_deliveries(&fx, 1).await;
@@ -95,7 +91,7 @@ async fn panic_counts_killed_when_wait_wins_the_race() {
     let report = panic.panic().await;
     assert_eq!(report.killed_commands, 1);
     assert_killed(
-        &service.get(run.id()).unwrap(),
+        &service.get(ProjectScope::Owner, run.id()).unwrap(),
         "panic: all agent work stopped by the user",
     );
 }
@@ -110,6 +106,17 @@ async fn normal_exit_without_kill_stays_exited() {
         finished.status(),
         CommandStatus::Exited { code: 0 }
     ));
+}
+
+async fn kill_user(
+    service: &CommandService,
+    id: kas_domain::CommandId,
+    reason: &str,
+) -> kas_domain::CommandRun {
+    service
+        .kill(ProjectScope::Owner, id, Killer::User, reason.into())
+        .await
+        .unwrap()
 }
 
 fn assert_killed(run: &kas_domain::CommandRun, reason: &str) {
