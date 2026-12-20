@@ -157,6 +157,11 @@ pub enum AppEvent {
         /// Appended feed entry.
         entry: FeedEntry,
     },
+    /// Secret metadata changed. Clients refetch secrets; values are never included.
+    SecretsChanged {
+        /// Project whose secrets changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

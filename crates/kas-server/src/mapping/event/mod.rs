@@ -114,5 +114,8 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::FeedAppended { entry } => Event::FeedAppended {
             entry: super::report::feed_entry(&entry),
         },
+        AppEvent::SecretsChanged { project } => Event::SecretsChanged {
+            project_id: wire::ProjectId::new(project.to_string()),
+        },
     }
 }

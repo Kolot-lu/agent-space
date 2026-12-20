@@ -149,4 +149,8 @@ entry: FeedEntryDto, } | { "type": "report_created",
 /**
  * Stored report.
  */
-report: ReportDto, };
+report: ReportDto, } | { "type": "secrets_changed", 
+/**
+ * Project whose secrets changed.
+ */
+project_id: ProjectId, };

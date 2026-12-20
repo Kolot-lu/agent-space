@@ -31,6 +31,7 @@ mod repos;
 mod resources;
 mod rules;
 mod search_index;
+mod secrets;
 mod settings_repo;
 mod storage;
 mod summaries;
@@ -89,6 +90,7 @@ pub use resources::{
 };
 pub use rules::RuleRepo;
 pub use search_index::SearchIndex;
+pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use storage::{ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
 pub use summaries::SummaryRepo;

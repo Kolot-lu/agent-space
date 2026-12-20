@@ -202,3 +202,15 @@ fn storage_changed_maps_to_wire() {
         }
     );
 }
+
+#[test]
+fn secrets_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
+    let wire = event(AppEvent::SecretsChanged { project });
+    assert_eq!(
+        wire,
+        Event::SecretsChanged {
+            project_id: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}

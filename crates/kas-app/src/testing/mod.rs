@@ -8,6 +8,7 @@ mod commands;
 mod context;
 mod delivery;
 mod deps;
+mod env_files;
 mod event_log;
 mod folder_scan;
 mod gate;
@@ -42,6 +43,7 @@ pub use deps::{
     mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
     rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
 };
+pub use env_files::FakeEnvFiles;
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
 pub use gate::FakeCompletionGate;
@@ -59,7 +61,7 @@ pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
-    FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSettingsRepo,
+    FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
     InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryFeedRepo,
     InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
     InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,

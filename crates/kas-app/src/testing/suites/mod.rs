@@ -21,6 +21,7 @@ pub mod project_repo;
 pub mod report_repo;
 pub mod rule_repo;
 pub mod search_index;
+pub mod secret_repo;
 pub mod secret_store;
 pub mod settings_repo;
 pub mod storage_marks;

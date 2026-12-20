@@ -203,6 +203,11 @@ path = "tests/report.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "secrets"
+path = "tests/secrets/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "timeline"
 path = "tests/timeline/main.rs"
 required-features = ["testing"]

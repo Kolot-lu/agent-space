@@ -1,0 +1,8 @@
+//! Secrets service, repo suite and leak checks on in-memory fakes.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod crud;
+mod import;
+mod leaks;
+mod support;

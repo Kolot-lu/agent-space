@@ -1,12 +1,16 @@
 //! Keychain names and values. Values never serialize and never render in `Debug`.
 
 mod dotenv;
+mod meta;
+mod names;
 
-use crate::ProviderId;
 use crate::error::DomainError;
+use crate::{ProviderId, SecretId};
 use std::fmt::{self, Display, Formatter};
 
 pub use dotenv::{DotenvParse, env_label_for_file, is_example_env_file, parse_dotenv};
+pub use meta::{Secret, SecretScope, SecretUse};
+pub use names::{SecretEnv, SecretName};
 
 /// Keychain entry name. Provider API keys use `provider.<id>.api_key`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -17,6 +21,12 @@ impl SecretKey {
     #[must_use]
     pub fn provider_api_key(provider: &ProviderId) -> Self {
         Self(format!("provider.{}.api_key", provider.as_str()))
+    }
+
+    /// Keychain name for a project secret (`secret.<uuid>`).
+    #[must_use]
+    pub fn for_secret(id: SecretId) -> Self {
+        Self(format!("secret.{id}"))
     }
 
     /// Returns the keychain entry name.
@@ -90,6 +100,13 @@ mod tests {
         let provider = ProviderId::new("claude").expect("provider");
         let key = SecretKey::provider_api_key(&provider);
         assert_eq!(key.as_str(), "provider.claude.api_key");
+    }
+
+    #[test]
+    fn for_secret_uses_uuid() {
+        let id = SecretId::from_uuid(uuid::Uuid::from_u128(7));
+        let key = SecretKey::for_secret(id);
+        assert_eq!(key.as_str(), format!("secret.{id}"));
     }
 
     #[test]

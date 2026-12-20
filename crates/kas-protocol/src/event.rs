@@ -164,4 +164,9 @@ pub enum Event {
         /// Stored report.
         report: ReportDto,
     },
+    /// Secret metadata changed. Clients refetch secrets; values are never included.
+    SecretsChanged {
+        /// Project whose secrets changed.
+        project_id: ProjectId,
+    },
 }

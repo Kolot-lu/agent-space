@@ -24,6 +24,7 @@ mod report;
 mod resources;
 mod review;
 mod rules;
+mod secrets;
 mod settings;
 mod storage;
 mod task;
@@ -71,6 +72,9 @@ pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use rules::{
     ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleGate, RuleInput, RulePairIssue,
     RuleView, RulesService, rule_issue_line,
+};
+pub use secrets::{
+    EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, SecretsService,
 };
 pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};

@@ -3,7 +3,7 @@
 use kas_app::testing::suites;
 use kas_app::testing::{
     FakeContextSnapshotRepo, FakeFolderScanner, FakeModelCatalogRepo, FakePlanRepo, FakeRuleRepo,
-    FakeSettingsRepo, InMemoryAgentRepo, InMemoryCodeMapRepo, InMemoryEventLog,
+    FakeSecretRepo, FakeSettingsRepo, InMemoryAgentRepo, InMemoryCodeMapRepo, InMemoryEventLog,
     InMemoryIdentityUndoRepo, InMemoryMemoryRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
     InMemoryProjectRepo, InMemorySearchIndex, InMemorySecretStore, InMemoryStorageMarks,
     InMemorySummaryRepo, InMemoryTaskRepo,
@@ -78,6 +78,11 @@ async fn model_catalog_repo_suite() {
 #[test]
 fn secret_store_suite() {
     suites::secret_store::run(&InMemorySecretStore::new());
+}
+
+#[tokio::test]
+async fn secret_repo_suite() {
+    suites::secret_repo::run(&InMemoryProjectRepo::new(), &FakeSecretRepo::new()).await;
 }
 
 #[tokio::test]

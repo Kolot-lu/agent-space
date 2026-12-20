@@ -56,7 +56,7 @@ pub use event::{
 };
 pub use ids::{
     AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, MessageId, PermissionRequestId,
-    PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, TaskId,
+    PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, SecretId, SecretUseId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -96,7 +96,8 @@ pub use rule::{
     rule_similarity, rule_tokens, scopes_overlap, split_rules,
 };
 pub use secret::{
-    DotenvParse, SecretKey, SecretValue, env_label_for_file, is_example_env_file, parse_dotenv,
+    DotenvParse, Secret, SecretEnv, SecretKey, SecretName, SecretScope, SecretUse, SecretValue,
+    env_label_for_file, is_example_env_file, parse_dotenv,
 };
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,

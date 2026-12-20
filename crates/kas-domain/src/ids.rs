@@ -102,6 +102,14 @@ define_id!(
     /// Identifies a [`FeedEntry`](crate::FeedEntry).
     FeedEntryId
 );
+define_id!(
+    /// Identifies a [`Secret`](crate::Secret).
+    SecretId
+);
+define_id!(
+    /// Identifies a [`SecretUse`](crate::SecretUse).
+    SecretUseId
+);
 
 #[cfg(test)]
 mod tests {

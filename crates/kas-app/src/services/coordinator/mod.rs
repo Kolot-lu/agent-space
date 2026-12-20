@@ -18,6 +18,7 @@ pub struct CoordinatorService {
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     settings: Arc<SettingsService>,
+    secrets: Mutex<Option<Arc<crate::services::SecretsService>>>,
     /// Per-project async locks so two concurrent [`Self::ensure_started`] calls for the same
     /// project never both spawn a coordinator.
     locks: Mutex<HashMap<ProjectId, Arc<AsyncMutex<()>>>>,
@@ -37,8 +38,14 @@ impl CoordinatorService {
             agents,
             mailbox,
             settings,
+            secrets: Mutex::new(None),
             locks: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Binds the secrets service used to delete vault values when a project is removed.
+    pub fn bind_secrets(&self, secrets: Arc<crate::services::SecretsService>) {
+        *crate::services::lock(&self.secrets) = Some(secrets);
     }
 
     /// Ensures a live coordinator exists for `project`: returns it if already live, resumes it
@@ -157,6 +164,10 @@ impl CoordinatorService {
         // Assets and undo before the project row so a mid-failure retry can finish.
         self.deps.project_assets.remove_project_assets(id).await?;
         self.deps.identity_undo.clear(id).await?;
+        let secrets = crate::services::lock(&self.secrets).clone();
+        if let Some(secrets) = secrets {
+            secrets.delete_project_secrets(id).await?;
+        }
         self.deps.projects.delete_data(id).await?;
         self.drop_lock_entry(id);
         self.deps.bus.publish(AppEvent::ProjectDeleted { id });
