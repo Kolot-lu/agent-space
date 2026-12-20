@@ -276,4 +276,44 @@ pub enum CommandOutput {
         /// Removed, kept and needs-approval items plus freed bytes.
         outcome: dto::CleanupOutcome,
     },
+    /// Depth-limited plan tree with progress and forecast.
+    PlanOverview {
+        /// Overview payload.
+        overview: dto::PlanOverview,
+    },
+    /// One plan node with breadcrumb, children and tasks.
+    PlanNodeDetail {
+        /// Node detail.
+        detail: dto::NodeDetail,
+    },
+    /// One phase with its tasks.
+    PlanPhaseDetail {
+        /// Phase detail.
+        detail: dto::PhaseDetail,
+    },
+    /// Product and per-phase progress.
+    PlanProgress {
+        /// Progress report.
+        report: dto::ProgressReport,
+    },
+    /// Canvas boxes for visible plan nodes.
+    PlanLayout {
+        /// Layout payload.
+        layout: dto::PlanLayout,
+    },
+    /// A stored plan node.
+    PlanNode {
+        /// Node.
+        node: dto::PlanNode,
+    },
+    /// Count of nodes removed by a delete.
+    PlanDeleted {
+        /// Deleted node count.
+        deleted: dto::PlanDeleted,
+    },
+    /// A stored phase.
+    PlanPhase {
+        /// Phase.
+        phase: dto::PlanPhase,
+    },
 }

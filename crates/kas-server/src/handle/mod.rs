@@ -12,6 +12,7 @@ mod mailbox;
 mod memory;
 mod overlap;
 mod panic;
+mod plan;
 mod projects;
 mod provider_setup;
 mod resources;
@@ -28,8 +29,8 @@ use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    OverlapService, PanicService, ProjectService, ProviderSetupService, ResourceGovernor,
-    ReviewService, SettingsService, StorageService, TaskService,
+    OverlapService, PanicService, PlanService, ProjectService, ProviderSetupService,
+    ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -58,6 +59,7 @@ pub(crate) struct Handler {
     setup: Arc<ProviderSetupService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
+    plan: Arc<PlanService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
@@ -96,6 +98,7 @@ impl Handler {
             setup: host.setup,
             model_catalog: host.model_catalog,
             memory: host.memory,
+            plan: host.plan,
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,

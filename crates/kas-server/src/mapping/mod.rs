@@ -18,6 +18,7 @@ mod memory_records;
 mod message;
 mod overlap;
 mod permission;
+mod plan;
 mod project;
 mod provider_setup;
 mod resources;
@@ -50,6 +51,11 @@ pub(crate) use memory_records::{
 pub(crate) use message::message;
 pub(crate) use overlap::overlap;
 pub(crate) use permission::permission_request;
+pub(crate) use plan::{
+    node_detail, node_input_in, parse_phase_id, parse_plan_node_id, phase_detail, phase_input_in,
+    plan_deleted, plan_edge_in, plan_layout, plan_node, plan_overview, plan_phase, progress_report,
+    task_plan_in,
+};
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use resources::{device_profile_in, resource_view};

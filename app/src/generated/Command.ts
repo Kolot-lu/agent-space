@@ -6,6 +6,7 @@ import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
+import type { Estimate } from "./Estimate";
 import type { IsolationMode } from "./IsolationMode";
 import type { MemoryKind } from "./MemoryKind";
 import type { MemoryRecordId } from "./MemoryRecordId";
@@ -14,6 +15,11 @@ import type { ModelDefaults } from "./ModelDefaults";
 import type { NewAgent } from "./NewAgent";
 import type { PermissionMode } from "./PermissionMode";
 import type { PermissionRequestId } from "./PermissionRequestId";
+import type { PhaseId } from "./PhaseId";
+import type { PlanEdge } from "./PlanEdge";
+import type { PlanNodeId } from "./PlanNodeId";
+import type { PlanNodeInput } from "./PlanNodeInput";
+import type { PlanPhaseInput } from "./PlanPhaseInput";
 import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { RepoId } from "./RepoId";
@@ -551,4 +557,124 @@ project_id: ProjectId,
 /**
  * Storage item id.
  */
-item_id: string, };
+item_id: string, } | { "type": "get_plan_overview", 
+/**
+ * Project whose plan to read.
+ */
+project_id: ProjectId, 
+/**
+ * Maximum node depth; omitted returns the whole tree.
+ */
+depth?: number, } | { "type": "get_plan_node", 
+/**
+ * Project that owns the node.
+ */
+project_id: ProjectId, 
+/**
+ * Node to load.
+ */
+node_id: PlanNodeId, } | { "type": "get_plan_phase", 
+/**
+ * Project that owns the phase.
+ */
+project_id: ProjectId, 
+/**
+ * Phase to load.
+ */
+phase_id: PhaseId, } | { "type": "get_plan_progress", 
+/**
+ * Project whose progress to read.
+ */
+project_id: ProjectId, } | { "type": "get_plan_layout", 
+/**
+ * Project whose layout to compute.
+ */
+project_id: ProjectId, 
+/**
+ * Nodes whose subtrees are hidden.
+ */
+collapsed: Array<PlanNodeId>, } | { "type": "upsert_plan_node", 
+/**
+ * Project that owns the node.
+ */
+project_id: ProjectId, 
+/**
+ * Existing node to update; omitted creates a node.
+ */
+node_id?: PlanNodeId, 
+/**
+ * Node fields.
+ */
+input: PlanNodeInput, } | { "type": "delete_plan_node", 
+/**
+ * Project that owns the node.
+ */
+project_id: ProjectId, 
+/**
+ * Node to delete.
+ */
+node_id: PlanNodeId, 
+/**
+ * When true, delete the subtree; otherwise children are refused.
+ */
+cascade: boolean, } | { "type": "link_plan_nodes", 
+/**
+ * Project that owns the nodes.
+ */
+project_id: ProjectId, 
+/**
+ * Edge to store.
+ */
+edge: PlanEdge, } | { "type": "unlink_plan_nodes", 
+/**
+ * Project that owns the nodes.
+ */
+project_id: ProjectId, 
+/**
+ * Edge to remove.
+ */
+edge: PlanEdge, } | { "type": "upsert_plan_phase", 
+/**
+ * Project that owns the phase.
+ */
+project_id: ProjectId, 
+/**
+ * Existing phase to update; omitted creates a phase.
+ */
+phase_id?: PhaseId, 
+/**
+ * Phase fields.
+ */
+input: PlanPhaseInput, } | { "type": "delete_plan_phase", 
+/**
+ * Project that owns the phase.
+ */
+project_id: ProjectId, 
+/**
+ * Phase to delete.
+ */
+phase_id: PhaseId, 
+/**
+ * Phase that receives the deleted phase's tasks.
+ */
+reassign_to?: PhaseId, } | { "type": "set_task_plan", 
+/**
+ * Project that owns the task.
+ */
+project_id: ProjectId, 
+/**
+ * Task to update.
+ */
+task_id: TaskId, 
+/**
+ * Phase to assign; omitted clears the phase.
+ */
+phase_id?: PhaseId, 
+/**
+ * Plan nodes to link. Empty clears the links.
+ */
+node_ids: Array<PlanNodeId>, 
+/**
+ * Estimate to store; omitted clears the estimate.
+ */
+estimate?: Estimate, };

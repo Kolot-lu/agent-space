@@ -155,6 +155,8 @@ mod messages;
 mod overlaps;
 #[path = "ws_client/permissions.rs"]
 mod permissions;
+#[path = "ws_client/plan.rs"]
+mod plan;
 #[path = "ws_client/resources.rs"]
 mod resources;
 #[path = "ws_client/shutdown.rs"]

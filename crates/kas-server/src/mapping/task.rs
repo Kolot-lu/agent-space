@@ -34,7 +34,7 @@ fn task_spec(spec: &domain::TaskSpec) -> TaskSpec {
     }
 }
 
-fn task_status(status: &domain::TaskStatus) -> TaskStatus {
+pub(crate) fn task_status(status: &domain::TaskStatus) -> TaskStatus {
     match status {
         domain::TaskStatus::Todo => TaskStatus::Todo,
         domain::TaskStatus::InProgress => TaskStatus::InProgress,

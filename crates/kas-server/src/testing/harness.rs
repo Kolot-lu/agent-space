@@ -6,11 +6,13 @@ use super::{
     test_storage_service,
 };
 use crate::{DaemonIdentity, MemoryService, ShutdownHandle, UiServer};
+use kas_app::PlanService;
 use kas_app::ports::EmbedderStatus;
+use kas_app::ports::PlanRepo;
 use kas_app::testing::{
     FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
-    FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes, ScriptedProviderSetup,
-    memory_deps, utc_limit_service,
+    FakePlanRepo, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes,
+    ScriptedProviderSetup, memory_deps, utc_limit_service,
 };
 use kas_app::{
     AgentService, BroadcastEventBus, CommandService, DataService, Deps, EventBus, LimitService,
@@ -56,6 +58,8 @@ pub struct UiHarness {
     pub secrets: Arc<InMemorySecretStore>,
     /// Memory fakes behind the test embedder switch.
     pub memory_fakes: MemoryFakes,
+    /// In-memory plan repo shared with the server.
+    pub plans: Arc<FakePlanRepo>,
     /// File that stores `{ "semantic_search": bool }` for this harness.
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
@@ -113,6 +117,11 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     memory_fakes.embedder.set_status(EmbedderStatus::Disabled);
     let semantic_settings = workspace_root.join("memory").join("settings.json");
     let memory = Arc::new(MemoryService::new(deps.clone(), memory_fakes.deps()));
+    let plans = Arc::new(FakePlanRepo::new());
+    let plan = Arc::new(PlanService::new(
+        deps.clone(),
+        Arc::clone(&plans) as Arc<dyn PlanRepo>,
+    ));
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
         Arc::clone(&memory_fakes.embedder),
@@ -165,6 +174,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             setup,
             model_catalog,
             memory,
+            plan,
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
@@ -206,6 +216,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         settings_repo,
         secrets,
         memory_fakes,
+        plans,
         semantic_settings,
         shutdown,
     }

@@ -327,8 +327,11 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             project_id: project.clone(),
         },
         Command::DismissStorageRequest {
-            project_id: project,
+            project_id: project.clone(),
             item_id: "00000000-0000-0000-0000-000000000008".into(),
         },
     ]
+    .into_iter()
+    .chain(super::plan_samples::plan_commands(&project))
+    .collect()
 }

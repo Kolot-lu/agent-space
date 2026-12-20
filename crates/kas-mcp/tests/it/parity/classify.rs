@@ -62,6 +62,17 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::RetireMemoryRecord { .. } => Parity::Tool("retire_memory"),
         Command::GetStorage { .. } => Parity::Tool("get_storage"),
         Command::CleanupStorage { .. } => Parity::Tool("cleanup_storage"),
+        Command::GetPlanOverview { .. } => Parity::Tool("get_plan_overview"),
+        Command::GetPlanNode { .. } => Parity::Tool("get_plan_node"),
+        Command::GetPlanPhase { .. } => Parity::Tool("get_phase"),
+        Command::GetPlanProgress { .. } => Parity::Tool("get_progress"),
+        Command::UpsertPlanNode { .. } => Parity::Tool("upsert_plan_node"),
+        Command::DeletePlanNode { .. } => Parity::Tool("delete_plan_node"),
+        Command::LinkPlanNodes { .. } => Parity::Tool("link_nodes"),
+        Command::UnlinkPlanNodes { .. } => Parity::Tool("unlink_nodes"),
+        Command::UpsertPlanPhase { .. } => Parity::Tool("upsert_phase"),
+        Command::DeletePlanPhase { .. } => Parity::Tool("delete_phase"),
+        Command::SetTaskPlan { .. } => Parity::Tool("set_task_plan"),
         _ => return None,
     })
 }
@@ -143,11 +154,13 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::DismissStorageRequest { .. } => {
             Parity::UiOnly("user declines an agent's cleanup request")
         }
+        Command::GetPlanLayout { .. } => Parity::UiOnly("canvas geometry"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn command_kind_name(command: &Command) -> &'static str {
     match command {
         Command::ListProjects => "ListProjects",
@@ -242,5 +255,17 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CleanupStorage { .. } => "CleanupStorage",
         Command::RescanStorage { .. } => "RescanStorage",
         Command::DismissStorageRequest { .. } => "DismissStorageRequest",
+        Command::GetPlanOverview { .. } => "GetPlanOverview",
+        Command::GetPlanNode { .. } => "GetPlanNode",
+        Command::GetPlanPhase { .. } => "GetPlanPhase",
+        Command::GetPlanProgress { .. } => "GetPlanProgress",
+        Command::GetPlanLayout { .. } => "GetPlanLayout",
+        Command::UpsertPlanNode { .. } => "UpsertPlanNode",
+        Command::DeletePlanNode { .. } => "DeletePlanNode",
+        Command::LinkPlanNodes { .. } => "LinkPlanNodes",
+        Command::UnlinkPlanNodes { .. } => "UnlinkPlanNodes",
+        Command::UpsertPlanPhase { .. } => "UpsertPlanPhase",
+        Command::DeletePlanPhase { .. } => "DeletePlanPhase",
+        Command::SetTaskPlan { .. } => "SetTaskPlan",
     }
 }

@@ -12,6 +12,7 @@ mod memory_records;
 mod message;
 mod overlap;
 mod permission;
+mod plan;
 mod project;
 mod provider_setup;
 mod resources;
@@ -44,6 +45,12 @@ pub use message::{Message, MessageKind, Recipient, Sender};
 pub use overlap::Overlap;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
+};
+pub use plan::{
+    Confidence, EdgeKind, Estimate, Forecast, NodeBox, NodeDetail, NodeStatus, NodeView,
+    PhaseDetail, PhaseView, PlanCrumb, PlanDecision, PlanDeleted, PlanEdge, PlanLayout, PlanNode,
+    PlanNodeInput, PlanNodeKind, PlanOverview, PlanPath, PlanPhase, PlanPhaseInput, Progress,
+    ProgressReport, Reconciliation, SourceRef, TaskBrief, TaskSize,
 };
 pub use project::{
     DetectedRepo, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,

@@ -212,6 +212,61 @@ impl Handler {
                 project_id,
                 item_id,
             } => self.dismiss_storage_request(project_id, item_id).await,
+            Command::GetPlanOverview { project_id, depth } => {
+                self.get_plan_overview(project_id, depth).await
+            }
+            Command::GetPlanNode {
+                project_id,
+                node_id,
+            } => self.get_plan_node(project_id, node_id).await,
+            Command::GetPlanPhase {
+                project_id,
+                phase_id,
+            } => self.get_plan_phase(project_id, phase_id).await,
+            Command::GetPlanProgress { project_id } => self.get_plan_progress(project_id).await,
+            Command::GetPlanLayout {
+                project_id,
+                collapsed,
+            } => self.get_plan_layout(project_id, collapsed).await,
+            Command::UpsertPlanNode {
+                project_id,
+                node_id,
+                input,
+            } => self.upsert_plan_node(project_id, node_id, input).await,
+            Command::DeletePlanNode {
+                project_id,
+                node_id,
+                cascade,
+            } => self.delete_plan_node(project_id, node_id, cascade).await,
+            Command::LinkPlanNodes { project_id, edge } => {
+                self.link_plan_nodes(project_id, edge).await
+            }
+            Command::UnlinkPlanNodes { project_id, edge } => {
+                self.unlink_plan_nodes(project_id, edge).await
+            }
+            Command::UpsertPlanPhase {
+                project_id,
+                phase_id,
+                input,
+            } => self.upsert_plan_phase(project_id, phase_id, input).await,
+            Command::DeletePlanPhase {
+                project_id,
+                phase_id,
+                reassign_to,
+            } => {
+                self.delete_plan_phase(project_id, phase_id, reassign_to)
+                    .await
+            }
+            Command::SetTaskPlan {
+                project_id,
+                task_id,
+                phase_id,
+                node_ids,
+                estimate,
+            } => {
+                self.set_task_plan(project_id, task_id, phase_id, node_ids, estimate)
+                    .await
+            }
         }
     }
 }

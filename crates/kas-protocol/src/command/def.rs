@@ -2,12 +2,12 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, CommandLimits, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
-    PermissionMode, ProjectIconInput, SearchKind,
+    AgentKind, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
+    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, SearchKind,
 };
 use crate::ids::{
-    AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, ProjectId, RepoId,
-    TaskId,
+    AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, PhaseId, PlanNodeId,
+    ProjectId, RepoId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -17,6 +17,7 @@ use ts_rs::TS;
 /// Each variant documents the [`CommandOutput`](crate::CommandOutput) variant returned on success.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     /// Lists all projects. Returns [`CommandOutput::Projects`](crate::CommandOutput::Projects).
     ListProjects,
@@ -664,5 +665,113 @@ pub enum Command {
         project_id: ProjectId,
         /// Storage item id.
         item_id: String,
+    },
+    /// Depth-limited plan tree. Returns [`CommandOutput::PlanOverview`](crate::CommandOutput::PlanOverview).
+    GetPlanOverview {
+        /// Project whose plan to read.
+        project_id: ProjectId,
+        /// Maximum node depth; omitted returns the whole tree.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        depth: Option<u32>,
+    },
+    /// One plan node with breadcrumb, children and tasks. Returns [`CommandOutput::PlanNodeDetail`](crate::CommandOutput::PlanNodeDetail).
+    GetPlanNode {
+        /// Project that owns the node.
+        project_id: ProjectId,
+        /// Node to load.
+        node_id: PlanNodeId,
+    },
+    /// One phase with its tasks. Returns [`CommandOutput::PlanPhaseDetail`](crate::CommandOutput::PlanPhaseDetail).
+    GetPlanPhase {
+        /// Project that owns the phase.
+        project_id: ProjectId,
+        /// Phase to load.
+        phase_id: PhaseId,
+    },
+    /// Product and per-phase progress. Returns [`CommandOutput::PlanProgress`](crate::CommandOutput::PlanProgress).
+    GetPlanProgress {
+        /// Project whose progress to read.
+        project_id: ProjectId,
+    },
+    /// Canvas boxes for visible plan nodes. Returns [`CommandOutput::PlanLayout`](crate::CommandOutput::PlanLayout).
+    GetPlanLayout {
+        /// Project whose layout to compute.
+        project_id: ProjectId,
+        /// Nodes whose subtrees are hidden.
+        collapsed: Vec<PlanNodeId>,
+    },
+    /// Creates or updates a plan node. Returns [`CommandOutput::PlanNode`](crate::CommandOutput::PlanNode).
+    UpsertPlanNode {
+        /// Project that owns the node.
+        project_id: ProjectId,
+        /// Existing node to update; omitted creates a node.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        node_id: Option<PlanNodeId>,
+        /// Node fields.
+        input: PlanNodeInput,
+    },
+    /// Deletes a plan node. Returns [`CommandOutput::PlanDeleted`](crate::CommandOutput::PlanDeleted).
+    DeletePlanNode {
+        /// Project that owns the node.
+        project_id: ProjectId,
+        /// Node to delete.
+        node_id: PlanNodeId,
+        /// When true, delete the subtree; otherwise children are refused.
+        cascade: bool,
+    },
+    /// Stores a plan edge. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    LinkPlanNodes {
+        /// Project that owns the nodes.
+        project_id: ProjectId,
+        /// Edge to store.
+        edge: PlanEdge,
+    },
+    /// Removes a plan edge. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    UnlinkPlanNodes {
+        /// Project that owns the nodes.
+        project_id: ProjectId,
+        /// Edge to remove.
+        edge: PlanEdge,
+    },
+    /// Creates or updates a phase. Returns [`CommandOutput::PlanPhase`](crate::CommandOutput::PlanPhase).
+    UpsertPlanPhase {
+        /// Project that owns the phase.
+        project_id: ProjectId,
+        /// Existing phase to update; omitted creates a phase.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        phase_id: Option<PhaseId>,
+        /// Phase fields.
+        input: PlanPhaseInput,
+    },
+    /// Deletes a phase. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    DeletePlanPhase {
+        /// Project that owns the phase.
+        project_id: ProjectId,
+        /// Phase to delete.
+        phase_id: PhaseId,
+        /// Phase that receives the deleted phase's tasks.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reassign_to: Option<PhaseId>,
+    },
+    /// Replaces a task's phase, nodes and estimate. Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    SetTaskPlan {
+        /// Project that owns the task.
+        project_id: ProjectId,
+        /// Task to update.
+        task_id: TaskId,
+        /// Phase to assign; omitted clears the phase.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        phase_id: Option<PhaseId>,
+        /// Plan nodes to link. Empty clears the links.
+        node_ids: Vec<PlanNodeId>,
+        /// Estimate to store; omitted clears the estimate.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        estimate: Option<Estimate>,
     },
 }

@@ -6,5 +6,7 @@
 mod checks;
 #[path = "parity/classify.rs"]
 mod classify;
+#[path = "parity/plan_samples.rs"]
+mod plan_samples;
 #[path = "parity/samples.rs"]
 mod samples;

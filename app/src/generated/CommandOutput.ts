@@ -21,8 +21,16 @@ import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
+import type { NodeDetail } from "./NodeDetail";
 import type { Overlap } from "./Overlap";
 import type { PermissionRequest } from "./PermissionRequest";
+import type { PhaseDetail } from "./PhaseDetail";
+import type { PlanDeleted } from "./PlanDeleted";
+import type { PlanLayout } from "./PlanLayout";
+import type { PlanNode } from "./PlanNode";
+import type { PlanOverview } from "./PlanOverview";
+import type { PlanPhase } from "./PlanPhase";
+import type { ProgressReport } from "./ProgressReport";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
@@ -277,4 +285,36 @@ report: StorageReport, } | { "type": "cleanup",
 /**
  * Removed, kept and needs-approval items plus freed bytes.
  */
-outcome: CleanupOutcome, };
+outcome: CleanupOutcome, } | { "type": "plan_overview", 
+/**
+ * Overview payload.
+ */
+overview: PlanOverview, } | { "type": "plan_node_detail", 
+/**
+ * Node detail.
+ */
+detail: NodeDetail, } | { "type": "plan_phase_detail", 
+/**
+ * Phase detail.
+ */
+detail: PhaseDetail, } | { "type": "plan_progress", 
+/**
+ * Progress report.
+ */
+report: ProgressReport, } | { "type": "plan_layout", 
+/**
+ * Layout payload.
+ */
+layout: PlanLayout, } | { "type": "plan_node", 
+/**
+ * Node.
+ */
+node: PlanNode, } | { "type": "plan_deleted", 
+/**
+ * Deleted node count.
+ */
+deleted: PlanDeleted, } | { "type": "plan_phase", 
+/**
+ * Phase.
+ */
+phase: PlanPhase, };

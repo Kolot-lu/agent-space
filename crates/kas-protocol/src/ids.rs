@@ -55,6 +55,10 @@ wire_id!(
     PhaseId
 );
 wire_id!(
+    /// Opaque plan-node id string on the wire.
+    PlanNodeId
+);
+wire_id!(
     /// Opaque message id string on the wire.
     MessageId
 );

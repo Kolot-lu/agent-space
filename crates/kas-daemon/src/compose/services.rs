@@ -83,6 +83,7 @@ impl AppServices {
                 setup: Arc::clone(&self.provider_setup),
                 model_catalog: Arc::clone(&self.model_catalog),
                 memory: Arc::clone(&self.memory),
+                plan: Arc::clone(&self.plan),
                 governor: Arc::clone(&self.governor),
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),

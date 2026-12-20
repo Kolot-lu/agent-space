@@ -21,21 +21,25 @@ pub use dto::{
     AutoCleanup, BackgroundGate, BackupInfo, BackupList, BackupReason, BinarySource, BranchReview,
     Checkpoint, CheckpointList, CheckpointTarget, CleanupAll, CleanupOutcome, CleanupRequest,
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus,
-    DetectedRepo, DeviceProfile, DiskLevel, DoctorReport, EmbedderState, FileChange, FolderScan,
-    HostFacts, IconColor, InstallProgress, InstallStep, IsolationMode, KeepReason, KeptItem,
-    Killer, KindCount, LimitState, LimitsMode, MemoryHit, MemoryKind, MemoryPolicy,
-    MemoryRecordView, MemorySearchView, MemoryStatus, Message, MessageKind, ModelChoice,
-    ModelDefaults, ModelOption, ModelSettings, Overlap, PauseReason, PermissionMode,
-    PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus, PlanEntry,
-    PlanEntryStatus, ProfileSource, Project, ProjectIcon, ProjectIconInput, ProjectRepo,
+    Confidence, DetectedRepo, DeviceProfile, DiskLevel, DoctorReport, EdgeKind, EmbedderState,
+    Estimate, FileChange, FolderScan, Forecast, HostFacts, IconColor, InstallProgress, InstallStep,
+    IsolationMode, KeepReason, KeptItem, Killer, KindCount, LimitState, LimitsMode, MemoryHit,
+    MemoryKind, MemoryPolicy, MemoryRecordView, MemorySearchView, MemoryStatus, Message,
+    MessageKind, ModelChoice, ModelDefaults, ModelOption, ModelSettings, NodeBox, NodeDetail,
+    NodeStatus, NodeView, Overlap, PauseReason, PermissionMode, PermissionOption,
+    PermissionOptionKind, PermissionRequest, PermissionStatus, PhaseDetail, PhaseView, PlanCrumb,
+    PlanDecision, PlanDeleted, PlanEdge, PlanEntry, PlanEntryStatus, PlanLayout, PlanNode,
+    PlanNodeInput, PlanNodeKind, PlanOverview, PlanPath, PlanPhase, PlanPhaseInput, ProfileSource,
+    Progress, ProgressReport, Project, ProjectIcon, ProjectIconInput, ProjectRepo,
     ProviderAvailability, ProviderBinary, ProviderCheck, ProviderInfo, ProviderSetupState,
-    ProviderSetupStatus, QueueReason, Recipient, RecordStatus, RecordVersion, ResourceBudget,
-    ResourceView, RestoreOutcome, ResumeStatus, ReviewTarget, RoleModel, RollbackOutcome,
-    SearchKind, SearchMode, SemanticModelInfo, SemanticSearchStatus, Sender, SetupProblem,
-    SignInProgress, StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind,
-    StorageReport, SystemLoad, SystemLoadSnapshot, Task, TaskCheckpoints, TaskReview, TaskSpec,
-    TaskStatus, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind,
-    UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
+    ProviderSetupStatus, QueueReason, Recipient, Reconciliation, RecordStatus, RecordVersion,
+    ResourceBudget, ResourceView, RestoreOutcome, ResumeStatus, ReviewTarget, RoleModel,
+    RollbackOutcome, SearchKind, SearchMode, SemanticModelInfo, SemanticSearchStatus, Sender,
+    SetupProblem, SignInProgress, SourceRef, StopReason, StorageClass, StorageDisk, StorageItem,
+    StorageItemKind, StorageReport, SystemLoad, SystemLoadSnapshot, Task, TaskBrief,
+    TaskCheckpoints, TaskReview, TaskSize, TaskSpec, TaskStatus, TokenUsage, ToolCallStatus,
+    ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto,
+    UsagePoolState, UsageSource, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
@@ -43,7 +47,7 @@ pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, CommandId, MemoryRecordId, MessageId, PermissionRequestId, PhaseId,
-    ProjectId, RepoId, RequestId, TaskId, UnixMillis,
+    PlanNodeId, ProjectId, RepoId, RequestId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 
