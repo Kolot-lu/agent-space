@@ -1,13 +1,13 @@
 //! [`ChangesetService`] propose, approve, reject, retry, undo and reads.
 
 use super::apply::{apply_kind, one_line_error};
-use super::pick::{indices_where, invalid_status, item_at, require_pending};
+use super::pick::{indices_where, item_at, require_pending};
 use super::summary::{count_statuses, summary_line};
 use crate::ports::{ChangesetRepo, FeedRepo};
 use crate::services::feed::append_feed_line;
 use crate::services::lookup::load_project;
 use crate::services::{
-    AutonomyService, MemoryService, RulesService, SecretsService, SettingsService,
+    AgentService, AutonomyService, MemoryService, RulesService, SecretsService, SettingsService,
 };
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
@@ -27,6 +27,8 @@ pub struct ChangesetTargets {
     pub secrets: Arc<SecretsService>,
     /// Autonomy policy.
     pub autonomy: Arc<AutonomyService>,
+    /// Agent lookup for [`super::MySettings`].
+    pub agents: Arc<AgentService>,
 }
 
 /// Turns proposed settings batches into applied, pending or undone items.
@@ -131,7 +133,7 @@ impl ChangesetService {
         let mut sheet = self.load_owned(project, id).await?;
         let item = item_at(&sheet, index)?;
         if !matches!(item.status(), ItemStatus::Failed { .. }) {
-            return Err(invalid_status());
+            return Err(super::pick::not_failed());
         }
         sheet.mark(index, ItemStatus::Pending, None, self.deps.clock.now())?;
         self.apply_one(&mut sheet, index).await?;

@@ -7,9 +7,9 @@ use kas_app::testing::{
     RecordingEventBus, monogram_new_project, sample_model, save_named_agent, write_bare_git_dir,
 };
 use kas_app::{
-    AgentConnector, AutonomyService, ChangesetService, ChangesetTargets, EventBus,
+    AgentConnector, AutonomyService, ChangesetService, ChangesetTargets, Deps, EventBus,
     MessageDeliverer, ProjectService, RulesService, SecretsService, SettingsService,
-    services::MemoryService,
+    build_agent_graph, services::MemoryService,
 };
 use kas_domain::{
     AgentId, AgentKind, ChangeAuthor, ChangeKind, ModelDefaults, Project, ProjectId, RoleName,
@@ -28,6 +28,7 @@ pub(crate) struct Fx {
     pub autonomy: Arc<AutonomyService>,
     pub secrets: SecretsService,
     pub service: Arc<ChangesetService>,
+    pub deps: Deps,
     pub project: ProjectId,
     pub other: ProjectId,
     pub repo: kas_domain::RepoId,
@@ -52,6 +53,8 @@ pub(crate) async fn fixture() -> Fx {
     let (memory, rules) = memory_and_rules(&deps);
     let secrets = secrets_service(&deps, &files);
     let autonomy = autonomy_service(&deps, &feed);
+    let (agents, _) = build_agent_graph(deps.clone());
+    let stored = deps.clone();
     let service = ChangesetService::new(
         deps,
         Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,
@@ -62,6 +65,7 @@ pub(crate) async fn fixture() -> Fx {
             memory,
             secrets: Arc::new(secrets.clone()),
             autonomy: Arc::clone(&autonomy),
+            agents,
         },
     );
     Fx {
@@ -73,6 +77,7 @@ pub(crate) async fn fixture() -> Fx {
         autonomy,
         secrets,
         service,
+        deps: stored,
         project: project.id(),
         other: other.id(),
         repo: repo.id(),
@@ -213,4 +218,12 @@ pub(crate) async fn propose(
 
 pub(crate) fn agent_author(fx: &Fx) -> ChangeAuthor {
     ChangeAuthor::Agent { agent: fx.agent }
+}
+
+pub(crate) async fn feed_len(fx: &Fx) -> usize {
+    fx.feed
+        .list(fx.project, None, 50)
+        .await
+        .expect("feed")
+        .len()
 }

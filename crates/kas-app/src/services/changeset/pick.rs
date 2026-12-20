@@ -45,3 +45,10 @@ pub(super) fn invalid_status() -> AppError {
         reason: "item is not pending",
     })
 }
+
+pub(super) fn not_failed() -> AppError {
+    AppError::Domain(kas_domain::DomainError::Invalid {
+        field: "status",
+        reason: "item is not failed",
+    })
+}

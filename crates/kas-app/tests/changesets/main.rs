@@ -4,14 +4,14 @@
 
 mod flow;
 mod support;
+mod view;
 
-use kas_app::ports::FeedRepo;
 use kas_app::testing::sample_model;
 use kas_app::{AppError, AppEvent};
 use kas_domain::{
     AutonomyMode, AutonomyPolicy, Budget, ChangeAuthor, ChangeClass, ChangeKind, ItemStatus,
 };
-use support::{agent_author, fixture, import_kind, plant_env, propose, role};
+use support::{agent_author, feed_len, fixture, import_kind, plant_env, propose, role};
 
 fn raise_auto() -> AutonomyPolicy {
     AutonomyPolicy::new(AutonomyMode::Auto, 3, Budget::default()).expect("policy")
@@ -22,19 +22,13 @@ fn applied(status: &ItemStatus) -> bool {
 }
 
 async fn feed_and_events(fx: &support::Fx) -> (usize, usize) {
-    let feed = fx
-        .feed
-        .list(fx.project, None, 50)
-        .await
-        .expect("feed")
-        .len();
     let events = fx
         .bus
         .published()
         .into_iter()
         .filter(|event| matches!(event, AppEvent::ChangesetChanged { .. }))
         .count();
-    (feed, events)
+    (feed_len(fx).await, events)
 }
 
 #[tokio::test]
