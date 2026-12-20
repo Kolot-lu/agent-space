@@ -88,6 +88,27 @@ async fn question_commands_round_trip_and_user_answer_source() {
 
     send_request(
         &mut ws,
+        RequestId(115),
+        Command::ListMessages {
+            project: wire_project.clone(),
+            limit: 50,
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::Messages { messages },
+    } = expect_success(&mut ws, RequestId(115)).await
+    else {
+        panic!("expected Messages");
+    };
+    let mail = messages
+        .iter()
+        .find(|message| message.kind == kas_protocol::MessageKind::Question)
+        .expect("question mail");
+    assert_eq!(questions[0].inbox_message.as_ref(), Some(&mail.id));
+
+    send_request(
+        &mut ws,
         RequestId(111),
         Command::GetQuestion {
             id: wire_id.clone(),

@@ -15,6 +15,7 @@ function question(
     text: "Need a decision",
     context: null,
     answer: null,
+    inbox_message: null,
     escalate_note: null,
     created_at: 1,
     updated_at: 1,

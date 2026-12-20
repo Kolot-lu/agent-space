@@ -1,6 +1,8 @@
 import { expect, test } from "nsh/test";
 import type { Message, QuestionDto } from "../../generated";
-import { questionForMessage, questionIdOfMessage } from "./question-match";
+import { questionForMessage } from "./question-match";
+
+const INBOX_ID = "mmmmmmmm-mmmm-4mmm-8mmm-mmmmmmmmmmm1";
 
 const QUESTION: QuestionDto = {
   id: "ffffffff-ffff-4fff-8fff-fffffffffff1",
@@ -12,6 +14,7 @@ const QUESTION: QuestionDto = {
   blocking: true,
   status: "escalated",
   answer: null,
+  inbox_message: INBOX_ID,
   escalate_note: null,
   created_at: 1,
   updated_at: 1,
@@ -19,9 +22,9 @@ const QUESTION: QuestionDto = {
   escalated_at: 1,
 };
 
-function message(extra: Record<string, unknown> = {}): Message {
+function message(patch: Partial<Message> = {}): Message {
   return {
-    id: "mmmmmmmm-mmmm-4mmm-8mmm-mmmmmmmmmmm1",
+    id: "nnnnnnnn-nnnn-4nnn-8nnn-nnnnnnnnnnn1",
     project_id: QUESTION.project,
     from: { type: "agent", id: QUESTION.asker },
     to: { type: "agent", id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
@@ -29,16 +32,33 @@ function message(extra: Record<string, unknown> = {}): Message {
     subject: "question",
     body: QUESTION.text,
     created_at: 1,
-    ...extra,
-  } as Message;
+    ...patch,
+  };
 }
 
-test("a message without a question id does not match", () => {
-  expect(questionIdOfMessage(message())).toBe(undefined);
+test("the question mail matches by id", () => {
+  const row = message({ id: INBOX_ID });
+  expect(questionForMessage(row, [QUESTION])?.id).toBe(QUESTION.id);
+});
+
+test("the answer mail matches by reply_to", () => {
+  const row = message({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9",
+    kind: "answer",
+    subject: "answer",
+    reply_to: INBOX_ID,
+  });
+  expect(questionForMessage(row, [QUESTION])?.id).toBe(QUESTION.id);
+});
+
+test("an unrelated message does not match", () => {
   expect(questionForMessage(message(), [QUESTION])).toBe(undefined);
 });
 
-test("a message that carries a question id matches that question", () => {
-  const row = message({ question: QUESTION.id });
-  expect(questionForMessage(row, [QUESTION])?.id).toBe(QUESTION.id);
+test("a message with the same text but a different id does not match", () => {
+  const row = message({
+    id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1",
+    body: QUESTION.text,
+  });
+  expect(questionForMessage(row, [QUESTION])).toBe(undefined);
 });

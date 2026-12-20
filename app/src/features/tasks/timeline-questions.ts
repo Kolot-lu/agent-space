@@ -30,7 +30,7 @@ export async function loadTimelineQuestions(
 }
 
 /**
- * Question for a selected Messages-lane entry, only when the message carries an id.
+ * Question for a selected Messages-lane entry, matched by the coordinator inbox mail.
  */
 export function questionForTimelineEntry(
   entry: TimelineEntry,

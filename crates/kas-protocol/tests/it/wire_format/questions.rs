@@ -66,6 +66,7 @@ fn question_output_shape() {
             source: AnswerSourceDto::User,
             at: UnixMillis(3),
         }),
+        inbox_message: Some(MessageId::new("m1")),
         escalate_note: None,
         created_at: UnixMillis(1),
         updated_at: UnixMillis(3),
@@ -108,6 +109,7 @@ fn sample_question_json() -> serde_json::Value {
             "source": { "type": "user" },
             "at": 3
         },
+        "inbox_message": "m1",
         "escalate_note": null,
         "created_at": 1,
         "updated_at": 3,

@@ -21,6 +21,9 @@ pub(crate) fn question(question: &Question) -> QuestionDto {
         blocking: question.blocking(),
         status: status_out(question.status()),
         answer: question.stored_answer().map(answer_out),
+        inbox_message: question
+            .inbox_message()
+            .map(|id| wire::MessageId::new(id.to_string())),
         escalate_note: question.escalate_note().map(ToOwned::to_owned),
         created_at: unix_millis(question.created_at()),
         updated_at: unix_millis(question.updated_at()),

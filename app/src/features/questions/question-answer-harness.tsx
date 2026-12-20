@@ -52,6 +52,7 @@ function answeredOutput(answer: string): CommandOutput {
       blocking: true,
       status: "answered",
       answer: { text: answer, source: { type: "user" }, at: 1 },
+      inbox_message: null,
       escalate_note: null,
       created_at: 1,
       updated_at: 2,

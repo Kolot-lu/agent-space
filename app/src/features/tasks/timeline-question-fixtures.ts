@@ -47,6 +47,7 @@ export const MEMORY_QUESTION: QuestionDto = {
     source: { type: "memory", record: "dddddddd-dddd-4ddd-8ddd-ddddddddddd1" },
     at: T0 + 12_000,
   },
+  inbox_message: MEMORY_MESSAGE_ID,
   escalate_note: null,
   created_at: T0 + 10_000,
   updated_at: T0 + 12_000,
@@ -64,6 +65,7 @@ export const WAITING_QUESTION: QuestionDto = {
   blocking: true,
   status: "escalated",
   answer: null,
+  inbox_message: WAITING_MESSAGE_ID,
   escalate_note: null,
   created_at: T0 + 20_000,
   updated_at: T0 + 22_000,
@@ -109,6 +111,5 @@ function message(id: string, question: QuestionDto, at: number): Message {
     subject: "question",
     body: question.text,
     created_at: at,
-    question: question.id,
-  } as Message;
+  };
 }

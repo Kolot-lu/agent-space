@@ -20,6 +20,7 @@ export const ESCALATED_QUESTION: QuestionDto = {
   blocking: true,
   status: "escalated",
   answer: null,
+  inbox_message: null,
   escalate_note: null,
   created_at: T0 + 5_000,
   updated_at: T0 + 8_000,

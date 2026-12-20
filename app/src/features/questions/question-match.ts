@@ -1,34 +1,34 @@
 import type { Message, QuestionDto, QuestionId } from "../../generated";
 
-/**
- * Question id carried by a mailbox message, if the wire includes one.
- * The current Message DTO has no question field.
- */
-export function questionIdOfMessage(message: Message): QuestionId | undefined {
-  const row = message as Message & {
-    readonly question?: unknown;
-    readonly question_id?: unknown;
-  };
-  if (typeof row.question === "string" && row.question !== "") {
-    return row.question;
+function matchesInbox(
+  message: Message,
+  inbox: QuestionDto["inbox_message"],
+): boolean {
+  if (inbox == null) {
+    return false;
   }
-  if (typeof row.question_id === "string" && row.question_id !== "") {
-    return row.question_id;
-  }
-  return undefined;
+  return message.id === inbox || message.reply_to === inbox;
 }
 
 /**
- * Matches a timeline message to a question only by an explicit question id.
- * Does not infer from text, subject, or timing.
+ * Question id of the question whose coordinator mail is this message or its reply.
+ */
+export function questionIdOfMessage(
+  message: Message,
+  questions: readonly QuestionDto[],
+): QuestionId | undefined {
+  return questionForMessage(message, questions)?.id;
+}
+
+/**
+ * Matches a timeline message to a question by the coordinator inbox mail id.
+ * The question mail matches by `id`; the answer mail matches by `reply_to`.
  */
 export function questionForMessage(
   message: Message,
   questions: readonly QuestionDto[],
 ): QuestionDto | undefined {
-  const id = questionIdOfMessage(message);
-  if (id == null) {
-    return undefined;
-  }
-  return questions.find((question) => question.id === id);
+  return questions.find((question) =>
+    matchesInbox(message, question.inbox_message),
+  );
 }

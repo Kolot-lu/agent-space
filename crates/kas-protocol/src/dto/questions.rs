@@ -1,6 +1,6 @@
 //! Coordinator-question DTOs for the UI wire.
 
-use crate::ids::{AgentId, MemoryRecordId, ProjectId, QuestionId, TaskId, UnixMillis};
+use crate::ids::{AgentId, MemoryRecordId, MessageId, ProjectId, QuestionId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -77,6 +77,8 @@ pub struct QuestionDto {
     pub status: QuestionStatusDto,
     /// Stored answer when the question is answered.
     pub answer: Option<QuestionAnswerDto>,
+    /// Mailbox message filed to the coordinator, if any.
+    pub inbox_message: Option<MessageId>,
     /// Note recorded when the question was escalated.
     pub escalate_note: Option<String>,
     /// When the question was created.
