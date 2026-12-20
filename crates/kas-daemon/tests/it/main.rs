@@ -15,3 +15,4 @@ mod pending_restore;
 mod plan_compose;
 mod project_identity_ws;
 mod provider_setup_ws;
+mod review_corrections_ws;

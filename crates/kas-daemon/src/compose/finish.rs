@@ -126,7 +126,11 @@ pub(super) fn assemble_services(
         storage: graph.storage,
         overlap: graph.overlap,
         panic: graph.panic,
-        review: graph.review,
+        // Review is built before crash recovery; attach rules once the memory stack exists
+        // so `/ui` and `/mcp` share one rules-aware instance.
+        review: graph
+            .review
+            .with_rules(Arc::clone(&ready.memory_stack.rules)),
         checkpoints: graph.checkpoints,
         data: graph.data,
         limits: ready.limits,

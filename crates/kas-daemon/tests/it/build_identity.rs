@@ -23,10 +23,7 @@ async fn welcome_includes_process_identity() {
         .expect("compose");
     let expected = process_identity();
     let (router, listener) = composed.into_router_and_listener();
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        axum::serve(listener, router).await.expect("serve");
-    });
+    let addr = crate::common::spawn_router(listener, router);
 
     let mut ws = connect(&format!("ws://{addr}/ui")).await;
     send_client(

@@ -92,10 +92,7 @@ pub(crate) async fn start_relay_server(
     let mcp_tokens = Arc::clone(&composed.mcp_tokens);
     let (router, listener) = composed.into_router_and_listener();
     let mcp_router = router.clone();
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        axum::serve(listener, router).await.expect("serve");
-    });
+    let addr = spawn_router(listener, router);
     RelayServer {
         addr,
         mcp_tokens,
@@ -136,6 +133,28 @@ pub(crate) async fn hello_and_welcome(ws: &mut kas_server::testing::WsStream, to
     )
     .await;
     expect_welcome(ws).await;
+}
+
+/// Composes a daemon, keeps [`kas_app::Deps`], and serves `/ui` + `/mcp`.
+pub(crate) async fn compose_serve_with_deps(
+    token: &str,
+) -> (kas_app::Deps, SocketAddr, tempfile::TempDir) {
+    let data = tempfile::tempdir().expect("data dir");
+    let composed = compose(compose_options(&data, token))
+        .await
+        .expect("compose");
+    let deps = composed.deps.clone();
+    let (app, listener) = composed.into_router_and_listener();
+    (deps, spawn_router(listener, app), data)
+}
+
+/// Serves `app` on an already-bound listener and returns the bound address.
+pub(crate) fn spawn_router(listener: tokio::net::TcpListener, app: axum::Router) -> SocketAddr {
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("serve");
+    });
+    addr
 }
 
 /// Starts a relay server, opens `/ui`, and completes the Hello/Welcome handshake.

@@ -22,15 +22,7 @@ fn sample_new_agent() -> NewAgent {
 }
 
 async fn serve_composed(token: &str) -> (String, tempfile::TempDir) {
-    let data = tempfile::tempdir().expect("data dir");
-    let composed = compose(crate::common::compose_options(&data, token))
-        .await
-        .expect("compose");
-    let (app, listener) = composed.into_router_and_listener();
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        axum::serve(listener, app).await.expect("serve");
-    });
+    let (_deps, addr, data) = crate::common::compose_serve_with_deps(token).await;
     (format!("ws://{addr}/ui"), data)
 }
 
