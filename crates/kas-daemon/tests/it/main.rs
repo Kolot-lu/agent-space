@@ -6,6 +6,7 @@ mod compose_bind_safety;
 mod coordinator_flow;
 mod coordinator_mcp;
 mod daemon_smoke;
+mod isolation;
 mod mailbox_delivery;
 mod mcp_streamable_session;
 mod memory_compose;
