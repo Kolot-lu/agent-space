@@ -12,6 +12,7 @@ import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { QuestionId } from "./QuestionId";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
@@ -166,4 +167,12 @@ project: ProjectId,
 /**
  * Changeset that changed.
  */
-changeset: ChangesetId, };
+changeset: ChangesetId, } | { "type": "question_changed", 
+/**
+ * Project that owns the question.
+ */
+project: ProjectId, 
+/**
+ * Question that changed.
+ */
+question: QuestionId, };

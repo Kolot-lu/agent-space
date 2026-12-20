@@ -24,6 +24,7 @@ mod panic;
 mod plan;
 mod project;
 mod provider_setup;
+mod question;
 mod report;
 mod resources;
 mod review;
@@ -74,6 +75,7 @@ pub use plan::{
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
+pub use question::{AnswerOutcome, AskResult, QuestionPolicy, QuestionService, SaveAs};
 pub use report::{CompleteArgs, ReportService};
 pub use resources::{
     DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,

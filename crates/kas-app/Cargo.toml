@@ -217,5 +217,10 @@ name = "timeline"
 path = "tests/timeline/main.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "questions"
+path = "tests/questions/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

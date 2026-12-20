@@ -216,6 +216,20 @@ fn autonomy_changed_maps_to_wire() {
 }
 
 #[test]
+fn question_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(12));
+    let question = kas_domain::QuestionId::from_uuid(Uuid::from_u128(13));
+    let wire = event(AppEvent::QuestionChanged { project, question });
+    assert_eq!(
+        wire,
+        Event::QuestionChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+            question: kas_protocol::QuestionId::new(question.to_string()),
+        }
+    );
+}
+
+#[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let wire = event(AppEvent::SecretsChanged { project });

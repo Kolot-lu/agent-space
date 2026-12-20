@@ -117,6 +117,7 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::AutonomyChanged { project } => autonomy_changed(project),
         AppEvent::SecretsChanged { project } => secrets_changed(project),
         AppEvent::ChangesetChanged { project, changeset } => changeset_changed(project, changeset),
+        AppEvent::QuestionChanged { project, question } => question_changed(project, question),
     }
 }
 
@@ -136,5 +137,12 @@ fn changeset_changed(project: kas_domain::ProjectId, changeset: kas_domain::Chan
     Event::ChangesetChanged {
         project: wire::ProjectId::new(project.to_string()),
         changeset: wire::ChangesetId::new(changeset.to_string()),
+    }
+}
+
+fn question_changed(project: kas_domain::ProjectId, question: kas_domain::QuestionId) -> Event {
+    Event::QuestionChanged {
+        project: wire::ProjectId::new(project.to_string()),
+        question: wire::QuestionId::new(question.to_string()),
     }
 }

@@ -118,8 +118,9 @@ pub(super) fn assemble_services(
     data_dir: PathBuf,
     local_offset: UtcOffset,
     deps: Deps,
-    secrets: Arc<SecretsService>,
+    held: (Arc<SecretsService>, Arc<kas_app::QuestionService>),
 ) -> AppServices {
+    let (secrets, questions) = held;
     AppServices {
         agents: Arc::clone(&graph.agents),
         mailbox: Arc::clone(&graph.mailbox),
@@ -146,6 +147,7 @@ pub(super) fn assemble_services(
         memory: ready.memory_stack.memory,
         context: ready.memory_stack.context,
         rules: ready.memory_stack.rules,
+        questions,
         plan: ready.plan,
         embedder: ready.memory_stack.embedder,
         data_dir,

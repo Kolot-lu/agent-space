@@ -3,7 +3,7 @@
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
     Agent, AgentEvent, AgentId, ChangesetId, CommandRun, FeedEntry, Message, PermissionRequest,
-    Project, ProjectId, ProviderId, Report, Task, TaskId,
+    Project, ProjectId, ProviderId, QuestionId, Report, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -173,6 +173,13 @@ pub enum AppEvent {
         project: ProjectId,
         /// Changeset that changed.
         changeset: ChangesetId,
+    },
+    /// A coordinator question was filed, answered, escalated, expired or cancelled.
+    QuestionChanged {
+        /// Project that owns the question.
+        project: ProjectId,
+        /// Question that changed.
+        question: QuestionId,
     },
 }
 
