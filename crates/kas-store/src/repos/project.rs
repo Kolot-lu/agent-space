@@ -147,6 +147,8 @@ impl ProjectRepo for SqliteProjectRepo {
             "DELETE FROM module_summaries WHERE project_id = ?1",
             "DELETE FROM search_chunks WHERE project_id = ?1",
             "DELETE FROM storage_marks WHERE project_id = ?1",
+            "DELETE FROM reports WHERE project_id = ?1",
+            "DELETE FROM feed_entries WHERE project_id = ?1",
             "DELETE FROM projects WHERE id = ?1",
         ];
         let project_id = id.to_string();

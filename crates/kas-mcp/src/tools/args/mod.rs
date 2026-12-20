@@ -25,7 +25,8 @@ pub(crate) use tasks::{
 };
 
 pub(crate) use project::{
-    AskCoordinatorArgs, CompleteTaskArgs, NoteArgs, SetProjectIsolationArgs, UpdateProjectArgs,
+    AskCoordinatorArgs, CompleteTaskArgs, NoteArgs, PostStatusArgs, SetProjectIsolationArgs,
+    UpdateProjectArgs,
 };
 
 pub(crate) use models::{

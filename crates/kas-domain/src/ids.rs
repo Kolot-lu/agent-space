@@ -94,6 +94,14 @@ define_id!(
     /// Identifies a [`MemoryRecord`](crate::MemoryRecord).
     MemoryRecordId
 );
+define_id!(
+    /// Identifies a [`Report`](crate::Report).
+    ReportId
+);
+define_id!(
+    /// Identifies a [`FeedEntry`](crate::FeedEntry).
+    FeedEntryId
+);
 
 #[cfg(test)]
 mod tests {

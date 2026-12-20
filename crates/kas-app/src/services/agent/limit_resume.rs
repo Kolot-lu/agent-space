@@ -69,6 +69,11 @@ impl AgentService {
             return Err(AppError::Domain(domain_err));
         }
         let _ = self.save_agent(agent).await?;
+        if let Some(reports) = self.reports()
+            && let Err(report_err) = reports.agent_failed(id, reason, false).await
+        {
+            tracing::warn!(agent_id = %id, %report_err, "agent failure report failed");
+        }
         Err(err)
     }
 }

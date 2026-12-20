@@ -37,6 +37,7 @@ pub struct AgentService {
     mailbox: Arc<MailboxService>,
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
     storage: Mutex<Option<Arc<crate::services::StorageService>>>,
+    reports: Mutex<Option<Arc<crate::services::ReportService>>>,
 }
 
 impl AgentService {
@@ -51,6 +52,7 @@ impl AgentService {
             mailbox,
             sessions: Arc::new(Mutex::new(HashMap::new())),
             storage: Mutex::new(None),
+            reports: Mutex::new(None),
         }
     }
 
@@ -63,12 +65,22 @@ impl AgentService {
         lock(&self.storage).clone()
     }
 
+    /// Binds the report service used when an agent fails or its process exits.
+    pub fn bind_reports(&self, reports: Arc<crate::services::ReportService>) {
+        *lock(&self.reports) = Some(reports);
+    }
+
+    pub(crate) fn reports(&self) -> Option<Arc<crate::services::ReportService>> {
+        lock(&self.reports).clone()
+    }
+
     fn make_sink(&self, agent_id: AgentId) -> Arc<dyn EventSink> {
         Arc::new(delivery::AgentEventSink::new(
             agent_id,
             self.deps.clone(),
             Arc::clone(&self.mailbox),
             Arc::clone(&self.sessions),
+            self.reports(),
         ))
     }
 

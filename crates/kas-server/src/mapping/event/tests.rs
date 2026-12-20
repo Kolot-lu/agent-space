@@ -60,7 +60,7 @@ fn limit_hit_maps_to_wire() {
 #[test]
 fn account_usage_changed_maps_to_wire() {
     let provider = kas_domain::ProviderId::new("claude").expect("provider");
-    let wire = event(AppEvent::AccountUsageChanged { provider });
+    let wire = event(AppEvent::AccountUsageChanged { provider }).expect("wire");
     assert_eq!(
         wire,
         Event::AccountUsageChanged {
@@ -72,7 +72,7 @@ fn account_usage_changed_maps_to_wire() {
 #[test]
 fn memory_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::MemoryChanged { project });
+    let wire = event(AppEvent::MemoryChanged { project }).expect("wire");
     assert_eq!(
         wire,
         Event::MemoryChanged {
@@ -88,7 +88,8 @@ fn memory_index_progress_maps_to_wire() {
         project,
         embedded: 3,
         total: 10,
-    });
+    })
+    .expect("wire");
     assert_eq!(
         wire,
         Event::MemoryIndexProgress {
@@ -102,7 +103,7 @@ fn memory_index_progress_maps_to_wire() {
 #[test]
 fn overlaps_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::OverlapsChanged { project });
+    let wire = event(AppEvent::OverlapsChanged { project }).expect("wire");
     assert_eq!(
         wire,
         Event::OverlapsChanged {
@@ -128,7 +129,8 @@ fn semantic_search_changed_maps_to_wire() {
     };
     let wire = event(AppEvent::SemanticSearchChanged {
         status: status.clone(),
-    });
+    })
+    .expect("wire");
     match wire {
         Event::SemanticSearchChanged { status: mapped } => {
             assert!(!mapped.enabled);
@@ -141,7 +143,7 @@ fn semantic_search_changed_maps_to_wire() {
 #[test]
 fn plan_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::PlanChanged { project });
+    let wire = event(AppEvent::PlanChanged { project }).expect("wire");
     assert_eq!(
         wire,
         Event::PlanChanged {
@@ -153,7 +155,7 @@ fn plan_changed_maps_to_wire() {
 #[test]
 fn rules_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::RulesChanged { project });
+    let wire = event(AppEvent::RulesChanged { project }).expect("wire");
     assert_eq!(
         wire,
         Event::RulesChanged {
@@ -165,7 +167,7 @@ fn rules_changed_maps_to_wire() {
 #[test]
 fn storage_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::StorageChanged { project });
+    let wire = event(AppEvent::StorageChanged { project }).expect("wire");
     assert_eq!(
         wire,
         Event::StorageChanged {

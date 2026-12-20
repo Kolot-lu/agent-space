@@ -5,7 +5,7 @@ use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
     MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
-    ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
+    ReportService, ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -32,6 +32,7 @@ pub struct McpApp {
     attachments: AttachmentService,
     plan: Option<Arc<PlanService>>,
     rules: Option<Arc<RulesService>>,
+    reports: Option<Arc<ReportService>>,
 }
 
 impl Clone for McpApp {
@@ -57,6 +58,7 @@ impl Clone for McpApp {
             attachments: AttachmentService::new(self.deps.clone()),
             plan: self.plan.clone(),
             rules: self.rules.clone(),
+            reports: self.reports.clone(),
         }
     }
 }
@@ -109,6 +111,7 @@ impl McpApp {
             deps,
             plan: None,
             rules: None,
+            reports: None,
         }
     }
 
@@ -132,6 +135,13 @@ impl McpApp {
         ));
         self.tasks = TaskService::new(self.deps.clone()).with_gate(gate);
         self.rules = Some(rules);
+        self
+    }
+
+    /// Attaches the report service. Call after [`Self::with_rules`] so completion stays gated.
+    #[must_use]
+    pub fn with_reports(mut self, reports: Arc<ReportService>) -> Self {
+        self.reports = Some(reports);
         self
     }
 
@@ -247,6 +257,12 @@ impl McpApp {
     #[must_use]
     pub fn rules(&self) -> Option<&RulesService> {
         self.rules.as_deref()
+    }
+
+    /// Work reports and the project feed, when wired.
+    #[must_use]
+    pub fn reports(&self) -> Option<&ReportService> {
+        self.reports.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

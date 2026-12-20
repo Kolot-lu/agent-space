@@ -60,9 +60,9 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
     FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSettingsRepo,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryIdentityUndoRepo,
-    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
-    InMemoryProjectRepo, InMemoryTaskRepo,
+    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryFeedRepo,
+    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
+    InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};

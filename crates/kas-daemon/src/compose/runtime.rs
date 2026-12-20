@@ -6,9 +6,9 @@ use crate::overlap_jobs::spawn_overlap_jobs;
 use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
     AgentService, CheckpointService, CommandService, DataService, Deps, MailboxNotifier,
-    MailboxService, MessageDeliverer, OverlapService, PanicService, ResourceGovernor,
-    ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner, StorageService,
-    TimelineService, build_agent_graph,
+    MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
+    ResourceGovernor, ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner,
+    StorageService, TaskService, TimelineService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -26,6 +26,7 @@ pub(super) struct RuntimeGraph {
     pub review: Arc<ReviewService>,
     pub checkpoints: Arc<CheckpointService>,
     pub timeline: Arc<TimelineService>,
+    pub reports: Arc<ReportService>,
     pub data: Arc<DataService>,
 }
 
@@ -47,6 +48,14 @@ pub(super) struct RuntimeInput<'a> {
 /// Returns command-service or data-service wiring failures.
 pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<RuntimeGraph> {
     let (agents, mailbox) = build_agent_graph(input.deps.clone());
+    let reports = Arc::new(ReportService::new(
+        input.deps.clone(),
+        Arc::new(input.store.reports()),
+        Arc::new(input.store.feed()),
+        Arc::clone(&mailbox),
+        TaskService::new(input.deps.clone()),
+    ));
+    agents.bind_reports(Arc::clone(&reports));
     let deliverer: Arc<dyn MessageDeliverer> =
         MailboxNotifier::new(Arc::clone(&mailbox), Arc::clone(&input.deps.agents));
     let storage = wire_storage(
@@ -91,6 +100,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         review,
         checkpoints,
         timeline,
+        reports,
         data,
     })
 }

@@ -72,41 +72,28 @@ impl McpHandler {
         Parameters(args): Parameters<CompleteTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_worker_caller(&ctx, &self.tokens)?;
-        let task_id = match self.app.tasks().list(caller.project_id).await {
-            Ok(tasks) => tasks
-                .into_iter()
-                .find(|task| task.assignee() == Some(caller.agent_id))
-                .map(|task| task.id()),
-            Err(err) => return Ok(app_err(&err)),
-        };
-        let Some(task_id) = task_id else {
-            return Ok(text_ok("no assigned task to complete"));
-        };
-        let task = match self
-            .app
-            .tasks()
-            .complete(task_id, args.summary.clone())
-            .await
-        {
-            Ok(task) => task,
-            Err(err) => return Ok(app_err(&err)),
+        let Some(reports) = self.app.reports() else {
+            return Ok(crate::format::text_err("reports are not available"));
         };
         let learnings = args.learnings.clone();
-        let body = complete_report_body(args);
-        if let CoordLookup::Found(coordinator) =
-            lookup_coordinator(&self.app, caller.project_id).await
-        {
-            let _ = send_to_coordinator(
-                &self.app,
-                caller.project_id,
+        let (task, _) = match reports
+            .complete_task(
                 caller.agent_id,
-                coordinator,
-                MessageKind::Handoff,
-                "task-report",
-                body,
+                kas_app::CompleteArgs {
+                    summary: args.summary,
+                    files_changed: args.files_changed,
+                    learnings: learnings.clone(),
+                    blockers: args.blockers,
+                },
             )
-            .await;
-        }
+            .await
+        {
+            Ok(done) => done,
+            Err(kas_app::AppError::NotFound { entity: "task", .. }) => {
+                return Ok(text_ok("no assigned task to complete"));
+            }
+            Err(err) => return Ok(app_err(&err)),
+        };
         let mut result = format!("completed {}", format_task(&task));
         if let Some(note) =
             save_learnings(&self.app, caller.project_id, caller.agent_id, &learnings).await
@@ -210,23 +197,6 @@ async fn send_to_coordinator(
             None,
         )
         .await
-}
-
-fn complete_report_body(args: CompleteTaskArgs) -> String {
-    let mut body = args.summary;
-    if !args.files_changed.is_empty() {
-        body.push_str("\nfiles: ");
-        body.push_str(&args.files_changed.join(", "));
-    }
-    if !args.learnings.is_empty() {
-        body.push_str("\nlearnings: ");
-        body.push_str(&args.learnings.join("; "));
-    }
-    if let Some(blockers) = args.blockers {
-        body.push_str("\nblockers: ");
-        body.push_str(&blockers);
-    }
-    body
 }
 
 async fn find_coordinator(

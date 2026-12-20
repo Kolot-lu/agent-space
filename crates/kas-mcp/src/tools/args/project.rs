@@ -26,6 +26,13 @@ pub(crate) struct CompleteTaskArgs {
     pub blockers: Option<String>,
 }
 
+/// `post_status` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct PostStatusArgs {
+    /// Status line for the project feed.
+    pub text: String,
+}
+
 /// `ask_coordinator` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct AskCoordinatorArgs {

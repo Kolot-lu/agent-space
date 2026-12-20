@@ -299,8 +299,29 @@ CREATE TABLE context_snapshots (
 CREATE INDEX context_snapshots_task_delivered ON context_snapshots (task_id, delivered_at);
 ";
 
+/// Schema V19: stored work reports and project-feed entries.
+pub(crate) const V19: &str = r"
+CREATE TABLE reports (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    task_id TEXT,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX reports_project_created ON reports (project_id, created_at, id);
+CREATE INDEX reports_task_created ON reports (task_id, created_at, id);
+
+CREATE TABLE feed_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX feed_entries_project_at ON feed_entries (project_id, at, id);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 18;
+pub const LATEST: u32 = 19;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -327,6 +348,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V16", V16),
         ("V17", V17),
         ("V18", V18),
+        ("V19", V19),
     ]
 }
 
@@ -368,6 +390,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (16, V16),
         (17, V17),
         (18, V18),
+        (19, V19),
     ];
     for &(version, sql) in steps {
         if version > target {

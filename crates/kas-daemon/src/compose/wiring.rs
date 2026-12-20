@@ -133,6 +133,12 @@ pub(super) fn build_mcp_surface(
     )
     .with_plan(Arc::clone(&services.plan));
     let mcp_app = wire_worker_completion_gate(mcp_app, Arc::clone(&services.rules));
+    let gated_reports = Arc::new(
+        (*services.reports)
+            .clone()
+            .with_tasks(mcp_app.tasks().clone()),
+    );
+    let mcp_app = mcp_app.with_reports(gated_reports);
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.
     // No SSE keep-alive pings, so finite POST bodies complete.

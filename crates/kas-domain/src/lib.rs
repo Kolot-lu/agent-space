@@ -8,6 +8,8 @@
 mod account_usage;
 mod agent;
 mod attachment;
+/// Autonomy policy, budget and stop-reason types.
+pub mod autonomy;
 pub mod command;
 mod error;
 mod event;
@@ -23,6 +25,7 @@ mod permission;
 mod plan;
 mod project;
 mod repo;
+mod report;
 mod rule;
 mod secret;
 mod storage;
@@ -41,6 +44,7 @@ pub use account_usage::{
 };
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use attachment::{Attachment, AttachmentKind};
+pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, Budget};
 pub use command::{
     CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
     QueueReason, WaitMode, classify_command,
@@ -51,8 +55,8 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, AttachmentId, CommandId, MemoryRecordId, MessageId, PermissionRequestId, PhaseId,
-    PlanNodeId, ProjectId, RepoId, TaskId,
+    AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, MessageId, PermissionRequestId,
+    PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -83,6 +87,7 @@ pub use project::{
     ProjectIcon, ProjectIdentity, ProjectPatch,
 };
 pub use repo::Repo;
+pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
 pub use rule::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CORRECTION_SIMILARITY, CheckKind,
     DUPLICATE_MIN_SIMILARITY, DaemonCheck, ExportFile, ImportCandidate, RuleCheck, RuleFileFormat,

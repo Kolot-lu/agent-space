@@ -2,6 +2,7 @@
 
 mod agents;
 mod checkpoints;
+mod feed;
 mod helpers;
 mod overlaps;
 mod permissions;

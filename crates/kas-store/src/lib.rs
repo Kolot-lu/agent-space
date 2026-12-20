@@ -22,10 +22,10 @@ pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
-    SqliteContextSnapshotRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
-    SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqliteProjectRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks,
-    SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteContextSnapshotRepo, SqliteFeedRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
+    SqliteMemoryRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqlitePermissionRepo,
+    SqlitePlanRepo, SqliteProjectRepo, SqliteReportRepo, SqliteRuleRepo, SqliteSearchIndex,
+    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -160,6 +160,18 @@ impl Store {
     #[must_use]
     pub fn attachments(&self) -> SqliteAttachmentRepo {
         SqliteAttachmentRepo::new(self.db.clone())
+    }
+
+    /// Stored work-report repository sharing this store's connection.
+    #[must_use]
+    pub fn reports(&self) -> SqliteReportRepo {
+        SqliteReportRepo::new(self.db.clone())
+    }
+
+    /// Project-feed repository sharing this store's connection.
+    #[must_use]
+    pub fn feed(&self) -> SqliteFeedRepo {
+        SqliteFeedRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

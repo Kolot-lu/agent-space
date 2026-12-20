@@ -7,8 +7,8 @@ use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
-    ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
-    TimelineService,
+    ProviderSetupService, ReportService, ResourceGovernor, ReviewService, SettingsService,
+    StorageService, TimelineService,
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
@@ -30,6 +30,7 @@ pub(super) struct AppServices {
     pub(super) review: Arc<ReviewService>,
     pub(super) checkpoints: Arc<CheckpointService>,
     pub(super) timeline: Arc<TimelineService>,
+    pub(super) reports: Arc<ReportService>,
     pub(super) data: Arc<DataService>,
     pub(super) limits: Arc<LimitService>,
     pub(super) settings: Arc<SettingsService>,

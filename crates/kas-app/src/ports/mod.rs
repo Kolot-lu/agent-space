@@ -26,6 +26,7 @@ mod provider_auth;
 mod provider_install;
 mod provider_setup;
 mod repo_files;
+mod reports;
 mod repos;
 mod resources;
 mod rules;
@@ -78,6 +79,7 @@ pub use provider_setup::{
     ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
 };
 pub use repo_files::RepoFiles;
+pub use reports::{FeedRepo, ReportRepo};
 pub use repos::{
     AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
 };

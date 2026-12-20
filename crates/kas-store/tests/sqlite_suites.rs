@@ -136,6 +136,18 @@ async fn rule_repo_suite() {
 }
 
 #[tokio::test]
+async fn report_repo_suite() {
+    let store = memory_store();
+    suites::report_repo::run(&store.projects(), &store.tasks(), &store.reports()).await;
+}
+
+#[tokio::test]
+async fn feed_repo_suite() {
+    let store = memory_store();
+    suites::feed_repo::run(&store.projects(), &store.feed()).await;
+}
+
+#[tokio::test]
 async fn context_snapshot_repo_suite() {
     let store = memory_store();
     suites::context_snapshot_repo::run(

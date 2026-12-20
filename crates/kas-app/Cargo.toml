@@ -198,6 +198,11 @@ path = "tests/rule_gate/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "report"
+path = "tests/report.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "timeline"
 path = "tests/timeline/main.rs"
 required-features = ["testing"]

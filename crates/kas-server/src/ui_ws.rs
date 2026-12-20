@@ -204,10 +204,11 @@ async fn serve_authenticated(
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
-                        let event = mapping::event(app_event);
-                        let message = ServerMessage::Event { event };
-                        if out_tx.send(message).is_err() {
-                            break;
+                        if let Some(event) = mapping::event(app_event) {
+                            let message = ServerMessage::Event { event };
+                            if out_tx.send(message).is_err() {
+                                break;
+                            }
                         }
                     }
                     None => {

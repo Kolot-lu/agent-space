@@ -18,6 +18,7 @@ pub(super) struct AgentEventSink {
     deps: Deps,
     mailbox: Arc<MailboxService>,
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+    reports: Option<Arc<crate::ReportService>>,
     turn: TurnClock,
 }
 
@@ -27,12 +28,14 @@ impl AgentEventSink {
         deps: Deps,
         mailbox: Arc<MailboxService>,
         sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+        reports: Option<Arc<crate::ReportService>>,
     ) -> Self {
         Self {
             agent_id,
             deps,
             mailbox,
             sessions,
+            reports,
             turn: TurnClock::new(),
         }
     }
@@ -82,12 +85,17 @@ impl EventSink for AgentEventSink {
                     .await;
             }
             AgentEventKind::Error { message } => {
-                let _ = apply_command(
+                let reason = message.clone();
+                if apply_command(
                     &self.deps,
                     self.agent_id,
                     AgentCommand::Fail { reason: message },
                 )
-                .await;
+                .await
+                .is_ok()
+                {
+                    self.note_agent_failed(reason, false).await;
+                }
             }
             AgentEventKind::LimitHit { resets_at, .. } => {
                 let Ok(agent) = load_agent(&self.deps, self.agent_id).await else {
@@ -117,8 +125,13 @@ impl EventSink for AgentEventSink {
                     Some(code) => format!("process exited with code {code}"),
                     None => "process exited".to_owned(),
                 };
-                let _ =
-                    apply_command(&self.deps, self.agent_id, AgentCommand::Fail { reason }).await;
+                let fail_reason = reason.clone();
+                if apply_command(&self.deps, self.agent_id, AgentCommand::Fail { reason })
+                    .await
+                    .is_ok()
+                {
+                    self.note_agent_failed(fail_reason, true).await;
+                }
             }
             AgentEventKind::UserMessage { .. }
             | AgentEventKind::Started
@@ -186,6 +199,17 @@ impl EventSink for AgentEventSink {
         self.deps
             .bus
             .publish(AppEvent::AccountUsageChanged { provider });
+    }
+}
+
+impl AgentEventSink {
+    async fn note_agent_failed(&self, error: String, crashed: bool) {
+        let Some(reports) = &self.reports else {
+            return;
+        };
+        if let Err(err) = reports.agent_failed(self.agent_id, error, crashed).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "agent failure report failed");
+        }
     }
 }
 

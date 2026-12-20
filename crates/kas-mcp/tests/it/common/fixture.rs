@@ -11,15 +11,16 @@ use kas_app::testing::{
     FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo, FakeProgressParsers, FakeRuleRepo,
     FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
-    InMemorySecretStore, InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
-    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
-    write_bare_git_dir,
+    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, InMemoryStorageMarks, MemoryFakes,
+    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, fake_context_service,
+    manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
     MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
-    PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService, SecretStore,
-    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService, ReportService,
+    SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
+    StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -243,6 +244,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&mailbox),
     );
     let plan = Arc::new(PlanService::new(deps.clone(), plan_repo));
+    let report_deps = deps.clone();
+    let report_mailbox = Arc::clone(&mailbox);
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -262,6 +265,15 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     )
     .with_plan(plan)
     .with_rules(rules);
+    let reports = Arc::new(ReportService::new(
+        report_deps,
+        Arc::new(InMemoryReportRepo::new()),
+        Arc::new(InMemoryFeedRepo::new()),
+        report_mailbox,
+        app.tasks().clone(),
+    ));
+    agents.bind_reports(Arc::clone(&reports));
+    let app = app.with_reports(reports);
     Fixture {
         tokens,
         app,

@@ -8,4 +8,5 @@ mod limits;
 mod mcp_http;
 mod overlaps;
 mod parity;
+mod reports;
 mod storage;

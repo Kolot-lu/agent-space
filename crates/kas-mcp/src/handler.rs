@@ -104,6 +104,7 @@ impl McpHandler {
             + Self::coord_checkpoints_router()
             + Self::coord_permissions_router()
             + Self::coord_project_router()
+            + Self::coord_feed_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()

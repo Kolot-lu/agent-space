@@ -2,8 +2,8 @@
 
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, CommandRun, Message, PermissionRequest, Project, ProjectId,
-    ProviderId, Task, TaskId,
+    Agent, AgentEvent, AgentId, CommandRun, FeedEntry, Message, PermissionRequest, Project,
+    ProjectId, ProviderId, Report, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -146,6 +146,16 @@ pub enum AppEvent {
     RulesChanged {
         /// Project whose rules changed.
         project: ProjectId,
+    },
+    /// A work report was stored.
+    ReportCreated {
+        /// Stored report.
+        report: Report,
+    },
+    /// A project-feed line was appended.
+    FeedAppended {
+        /// Appended feed entry.
+        entry: FeedEntry,
     },
 }
 
