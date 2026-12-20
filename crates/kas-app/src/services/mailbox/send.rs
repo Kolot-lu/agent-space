@@ -1,8 +1,8 @@
 //! Mailbox send and send-with-attachments.
 
 use super::MailboxService;
-use crate::AppResult;
 use crate::services::attachment::load_in_project;
+use crate::{AppResult, ProjectScope};
 use kas_domain::{AttachmentId, Message, MessageId, MessageKind, ProjectId, Recipient, Sender};
 
 impl MailboxService {
@@ -18,6 +18,7 @@ impl MailboxService {
     #[allow(clippy::too_many_arguments)]
     pub async fn send(
         &self,
+        scope: ProjectScope,
         project: ProjectId,
         from: Sender,
         to: Recipient,
@@ -26,8 +27,18 @@ impl MailboxService {
         body: String,
         reply_to: Option<MessageId>,
     ) -> AppResult<Vec<Message>> {
-        self.send_with_attachments(project, from, to, kind, subject, body, reply_to, Vec::new())
-            .await
+        self.send_with_attachments(
+            scope,
+            project,
+            from,
+            to,
+            kind,
+            subject,
+            body,
+            reply_to,
+            Vec::new(),
+        )
+        .await
     }
 
     /// Like [`Self::send`], and stores `attachments` on every fanned-out message.
@@ -39,6 +50,7 @@ impl MailboxService {
     #[allow(clippy::too_many_arguments)]
     pub async fn send_with_attachments(
         &self,
+        scope: ProjectScope,
         project: ProjectId,
         from: Sender,
         to: Recipient,
@@ -52,7 +64,7 @@ impl MailboxService {
         for id in &attachments {
             load_in_project(&self.deps, project, *id).await?;
         }
-        let recipients = self.resolve_recipients(project, &from, &to).await?;
+        let recipients = self.resolve_recipients(scope, project, &from, &to).await?;
         let created_at = self.deps.clock.now();
         let mut stored = Vec::with_capacity(recipients.len());
         for agent_id in recipients {

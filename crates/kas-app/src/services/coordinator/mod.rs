@@ -137,7 +137,9 @@ impl CoordinatorService {
         let agents = self.deps.agents.list_by_project(id).await?;
         for agent in &agents {
             if !agent.status().is_terminal() {
-                self.agents.stop(agent.id()).await?;
+                self.agents
+                    .stop(crate::ProjectScope::Project(id), agent.id())
+                    .await?;
             }
         }
         for agent in &agents {

@@ -32,7 +32,7 @@ async fn get_task_context_returns_snapshot_live_and_not_found() {
     let tasks = TaskService::new(ui.deps.clone());
     let assigned = create_task(&tasks, home_id, "Ship it").await;
     ui.context
-        .deliver(assigned.id(), to, from)
+        .deliver(kas_app::ProjectScope::Owner, assigned.id(), to, from)
         .await
         .expect("deliver");
 

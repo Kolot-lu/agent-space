@@ -61,7 +61,7 @@ async fn request_workspace_is_idempotent() {
         .unwrap();
     assert_eq!(first, second);
     assert_eq!(fx.workspace.created().len(), 1);
-    let saved = service.get(agent.id()).await.unwrap();
+    let saved = agent_row(&service, agent.id()).await;
     assert!(matches!(
         saved.workspace(),
         Some(AgentWorkspace::Worktree { cwd, .. }) if cwd == &first
@@ -131,7 +131,7 @@ async fn release_returns_in_place_and_keeps_files() {
         .unwrap();
     assert!(path.exists());
     service.release_workspace(agent.id()).await.unwrap();
-    let saved = service.get(agent.id()).await.unwrap();
+    let saved = agent_row(&service, agent.id()).await;
     assert!(matches!(
         saved.workspace(),
         Some(AgentWorkspace::InPlace { cwd }) if cwd == project.root()
@@ -175,7 +175,7 @@ async fn release_in_place_is_noop() {
     let fx = fixture();
     let (_git, project, service, agent) = spawn_in_place(&fx).await;
     service.release_workspace(agent.id()).await.unwrap();
-    let saved = service.get(agent.id()).await.unwrap();
+    let saved = agent_row(&service, agent.id()).await;
     assert_eq!(saved.workspace().unwrap().cwd(), project.root());
     assert_eq!(fx.workspace.removed().len(), 0);
 }

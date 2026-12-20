@@ -100,11 +100,15 @@ async fn begin_shared(harness: &UiHarness, project: DomainProject, title: &str, 
         .await
         .expect("create");
     tasks
-        .assign(created.id(), Some(agent))
+        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
         .await
         .expect("assign");
     tasks
-        .apply(created.id(), TaskCommand::Start)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            created.id(),
+            TaskCommand::Start,
+        )
         .await
         .expect("start");
 }

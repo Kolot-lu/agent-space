@@ -102,11 +102,19 @@ pub(crate) async fn assign_start(fx: &Fixture, task: Task, agent: AgentId) -> Ta
 pub(crate) async fn finish(fx: &Fixture, task: Task) -> Task {
     let task = fx
         .tasks
-        .apply(task.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("r");
     fx.tasks
-        .apply(task.id(), TaskCommand::Approve)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            TaskCommand::Approve,
+        )
         .await
         .expect("d")
 }
@@ -135,7 +143,11 @@ pub(crate) async fn task_in_review(fx: &Fixture) -> Task {
     let worker = seed_worker(fx, "worker", true).await;
     let started = assign_start(fx, new_task(fx, "T").await, worker.id()).await;
     fx.tasks
-        .apply(started.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            started.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("submit")
 }

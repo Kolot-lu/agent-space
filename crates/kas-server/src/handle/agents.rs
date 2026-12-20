@@ -2,6 +2,7 @@
 
 use super::{Handler, agent_ok, capped_limit, done, failure};
 use crate::mapping;
+use kas_app::ProjectScope;
 use kas_domain::Answerer;
 use kas_protocol::{CommandOutput, NewAgent, Outcome, PermissionMode};
 
@@ -76,7 +77,11 @@ impl Handler {
                     Err(error) => return Outcome::Failure { error },
                 }
             }
-            match self.agents.send_user_input(id, text, parsed).await {
+            match self
+                .agents
+                .send_user_input(ProjectScope::Owner, id, text, parsed)
+                .await
+            {
                 Ok(()) => done(),
                 Err(err) => failure(err),
             }
@@ -85,16 +90,18 @@ impl Handler {
     }
 
     pub(super) async fn pause_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.pause(id)).await
+        self.agent_mutation(agent, |id| self.agents.pause(ProjectScope::Owner, id))
+            .await
     }
 
     pub(super) async fn resume_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.resume(id))
+        self.agent_mutation(agent, |id| self.agents.resume(ProjectScope::Owner, id))
             .await
     }
 
     pub(super) async fn stop_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
-        self.agent_mutation(agent, |id| self.agents.stop(id)).await
+        self.agent_mutation(agent, |id| self.agents.stop(ProjectScope::Owner, id))
+            .await
     }
 
     pub(super) async fn set_permission_mode(
@@ -103,8 +110,11 @@ impl Handler {
         mode: PermissionMode,
     ) -> Outcome {
         let domain_mode = mapping::permission_mode_in(mode);
-        self.agent_mutation(agent, |id| self.agents.set_permission_mode(id, domain_mode))
-            .await
+        self.agent_mutation(agent, |id| {
+            self.agents
+                .set_permission_mode(ProjectScope::Owner, id, domain_mode)
+        })
+        .await
     }
 
     pub(super) async fn answer_permission(
@@ -118,7 +128,7 @@ impl Handler {
         };
         match self
             .agents
-            .answer_permission(id, option_id, Answerer::User)
+            .answer_permission(ProjectScope::Owner, id, option_id, Answerer::User)
             .await
         {
             Ok(_) => done(),

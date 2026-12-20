@@ -184,7 +184,11 @@ async fn assert_left_in_progress(fx: &Fx, task_id: TaskId) {
         .unwrap()
         .len();
     assert_eq!(saved, 0);
-    let still = fx.tasks.get(task_id).await.expect("task");
+    let still = fx
+        .tasks
+        .get(kas_app::ProjectScope::Owner, task_id)
+        .await
+        .expect("task");
     assert_eq!(still.status(), &TaskStatus::InProgress);
 }
 
@@ -218,7 +222,11 @@ async fn agent_failed_in_progress_keeps_task_status() {
         .expect("fail")
         .expect("report");
     assert_eq!(report.outcome(), ReportOutcome::Failed);
-    let unchanged = fx.tasks.get(task_id).await.expect("task");
+    let unchanged = fx
+        .tasks
+        .get(kas_app::ProjectScope::Owner, task_id)
+        .await
+        .expect("task");
     assert_eq!(unchanged.status(), &TaskStatus::InProgress);
     assert_eq!(unchanged.id(), task_id);
 }

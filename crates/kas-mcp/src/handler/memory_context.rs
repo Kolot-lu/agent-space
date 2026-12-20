@@ -111,12 +111,8 @@ async fn load_project_task(
     task_id: TaskId,
     project: ProjectId,
 ) -> Result<(), AppError> {
-    let task = app.tasks().get(task_id).await?;
-    if task.project_id() != project {
-        return Err(AppError::NotFound {
-            entity: "task",
-            id: task_id.to_string(),
-        });
-    }
+    app.tasks()
+        .get(kas_app::ProjectScope::Project(project), task_id)
+        .await?;
     Ok(())
 }

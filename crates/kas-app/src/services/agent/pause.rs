@@ -1,7 +1,7 @@
 //! Pause, resume and device-wide [`AgentService::pause_all`].
 
 use super::{AgentService, PauseAll};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{Agent, AgentCommand, AgentId, AgentStatus};
 
 impl AgentService {
@@ -13,8 +13,8 @@ impl AgentService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures.
-    pub async fn pause(&self, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
+    pub async fn pause(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        let mut agent = self.load_scoped_agent(scope, id).await?;
         let session = self.require_session(id)?;
         let turn_live = matches!(
             agent.status(),
@@ -39,8 +39,8 @@ impl AgentService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] or [`AppError::Domain`].
-    pub async fn resume(&self, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
+    pub async fn resume(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        let mut agent = self.load_scoped_agent(scope, id).await?;
         agent.apply(AgentCommand::Resume)?;
         self.save_agent(agent).await
     }
@@ -76,7 +76,10 @@ impl AgentService {
         for agent in candidates {
             let id = agent.id();
             let name = agent.name().to_string();
-            match self.pause(id).await {
+            match self
+                .pause(ProjectScope::Project(agent.project_id()), id)
+                .await
+            {
                 Ok(agent) => paused.push(agent),
                 Err(err) => failures.push((id, format!("{name}: pause failed: {err}"))),
             }

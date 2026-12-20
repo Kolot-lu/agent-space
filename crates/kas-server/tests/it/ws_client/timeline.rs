@@ -27,7 +27,7 @@ async fn get_task_timeline_round_trip_and_unknown_task() {
         .await
         .expect("create");
     tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
 

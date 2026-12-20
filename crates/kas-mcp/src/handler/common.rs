@@ -5,7 +5,9 @@ use crate::format::{
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient};
+use crate::resolve::{
+    caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient, project_scope,
+};
 use crate::tools::args::{ReadInboxArgs, SendMessageArgs};
 use kas_domain::Sender;
 
@@ -53,6 +55,7 @@ impl McpHandler {
             self.app
                 .mailbox()
                 .send_with_attachments(
+                    project_scope(&caller),
                     caller.project_id,
                     Sender::Agent {
                         id: caller.agent_id,

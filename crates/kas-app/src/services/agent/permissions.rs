@@ -3,7 +3,7 @@
 
 use super::{AgentService, load_agent, save_agent, session_from_map};
 use crate::ports::{AgentSession, PermissionPrompt};
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     Agent, AgentCommand, AgentId, AgentStatus, Answerer, PermissionMode, PermissionOptionKind,
     PermissionRequest, PermissionRequestId, ProjectId,
@@ -31,11 +31,41 @@ impl AgentService {
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures.
     pub async fn answer_permission(
         &self,
+        scope: ProjectScope,
         request: PermissionRequestId,
         option_id: String,
         by: Answerer,
     ) -> AppResult<PermissionRequest> {
+        self.require_permission_scope(scope, request).await?;
         resolve_permission(&self.deps, &self.sessions, request, option_id, by).await
+    }
+
+    async fn require_permission_scope(
+        &self,
+        scope: ProjectScope,
+        request_id: PermissionRequestId,
+    ) -> AppResult<()> {
+        let request = self
+            .deps
+            .permissions
+            .get(request_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "permission_request",
+                id: request_id.to_string(),
+            })?;
+        let hidden = || AppError::NotFound {
+            entity: "permission_request",
+            id: request_id.to_string(),
+        };
+        let agent = self.load_agent(request.agent_id()).await.map_err(|err| {
+            if matches!(err, AppError::NotFound { .. }) {
+                hidden()
+            } else {
+                err
+            }
+        })?;
+        scope.check(agent).map(|_| ()).map_err(|_| hidden())
     }
 
     /// Changes an agent's permission mode: stores it and re-applies policy to pending requests
@@ -50,8 +80,13 @@ impl AgentService {
     /// Returns [`AppError::NotFound`] when the agent is missing, or storage / domain failures
     /// while saving or answering pending requests. Live-session update failures are logged and
     /// do not roll back the stored mode.
-    pub async fn set_permission_mode(&self, id: AgentId, mode: PermissionMode) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
+    pub async fn set_permission_mode(
+        &self,
+        scope: ProjectScope,
+        id: AgentId,
+        mode: PermissionMode,
+    ) -> AppResult<Agent> {
+        let mut agent = self.load_scoped_agent(scope, id).await?;
         agent.set_permission_mode(mode);
         self.save_agent(agent).await?;
         apply_policy_to_pending(&self.deps, &self.sessions, id, mode).await?;

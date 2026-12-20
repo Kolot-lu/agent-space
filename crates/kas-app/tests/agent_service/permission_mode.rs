@@ -17,7 +17,11 @@ async fn set_permission_mode_live_updates_session_and_publishes() {
     let (service, agent) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
     let before = agent_saved_modes(&fx.bus).len();
     let updated = service
-        .set_permission_mode(agent.id(), PermissionMode::Auto)
+        .set_permission_mode(
+            kas_app::ProjectScope::Owner,
+            agent.id(),
+            PermissionMode::Auto,
+        )
         .await
         .unwrap();
     assert_eq!(updated.permission_mode(), PermissionMode::Auto);
@@ -48,7 +52,11 @@ async fn set_permission_mode_non_live_stores_without_session_call() {
     .await;
     let service = agents(&fx);
     let updated = service
-        .set_permission_mode(seeded.id(), PermissionMode::AcceptEdits)
+        .set_permission_mode(
+            kas_app::ProjectScope::Owner,
+            seeded.id(),
+            PermissionMode::AcceptEdits,
+        )
         .await
         .unwrap();
     assert_eq!(updated.permission_mode(), PermissionMode::AcceptEdits);
@@ -65,12 +73,20 @@ async fn set_permission_mode_session_error_still_stores_mode() {
         .unwrap()
         .fail_next_set_permission_mode();
     let updated = service
-        .set_permission_mode(agent.id(), PermissionMode::Auto)
+        .set_permission_mode(
+            kas_app::ProjectScope::Owner,
+            agent.id(),
+            PermissionMode::Auto,
+        )
         .await
         .expect("stored mode wins over live session failure");
     assert_eq!(updated.permission_mode(), PermissionMode::Auto);
     assert_eq!(
-        service.get(agent.id()).await.unwrap().permission_mode(),
+        service
+            .get(kas_app::ProjectScope::Owner, agent.id())
+            .await
+            .unwrap()
+            .permission_mode(),
         PermissionMode::Auto
     );
 }
@@ -98,7 +114,11 @@ async fn set_permission_mode_auto_answers_pending_by_policy() {
     let first = seed_pending(&fx, agent.id(), "Bash").await;
     let second = seed_pending(&fx, agent.id(), "Bash").await;
     service
-        .set_permission_mode(agent.id(), PermissionMode::Auto)
+        .set_permission_mode(
+            kas_app::ProjectScope::Owner,
+            agent.id(),
+            PermissionMode::Auto,
+        )
         .await
         .unwrap();
     for request_id in [first, second] {
@@ -117,7 +137,7 @@ async fn set_permission_mode_unknown_id_is_not_found() {
     let service = agents(&fx);
     let missing = AgentId::from_uuid(fx.deps.ids.next_uuid());
     let err = service
-        .set_permission_mode(missing, PermissionMode::Auto)
+        .set_permission_mode(kas_app::ProjectScope::Owner, missing, PermissionMode::Auto)
         .await
         .expect_err("missing agent");
     assert!(matches!(

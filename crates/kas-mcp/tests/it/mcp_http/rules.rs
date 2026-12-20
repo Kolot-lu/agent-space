@@ -83,7 +83,11 @@ async fn worker_get_rules_returns_only_matching_active_rules() {
     let id = task_id_from(&created);
     fx.app
         .tasks()
-        .assign(id.parse().expect("task id"), Some(fx.worker_id))
+        .assign(
+            kas_app::ProjectScope::Owner,
+            id.parse().expect("task id"),
+            Some(fx.worker_id),
+        )
         .await
         .expect("assign");
     let listed = call_worker_tool(&fx, "get_rules", "{}").await;

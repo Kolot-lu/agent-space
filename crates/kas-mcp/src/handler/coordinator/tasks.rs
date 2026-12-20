@@ -1,15 +1,14 @@
 //! Coordinator task workflow MCP tools.
 
 use super::helpers::{
-    format_task_review, map_approve_outcome, map_formatted_task, require_project_task,
-    with_scoped_task,
+    format_task_review, map_approve_outcome, map_formatted_task, with_scoped_task,
 };
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
     parse_agent_id, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
-    require_coord_caller,
+    project_scope, require_coord_caller,
 };
 use crate::tools::args::{AssignTaskArgs, CreateTaskArgs, GetTaskReviewArgs, UpdateTaskArgs};
 use kas_domain::{TaskCommand, TaskSpec};
@@ -68,15 +67,21 @@ impl McpHandler {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
         let id = parse_task_id(&args.task)?;
         let command = parse_task_command(&args.command)?;
-        if let Err(err) = require_project_task(&self.app, id, caller.project_id).await {
-            return Ok(app_err(&err));
-        }
+        let scope = project_scope(&caller);
         match command {
-            TaskCommand::Approve => Ok(map_approve_outcome(self.app.review().approve(id).await)),
+            TaskCommand::Approve => {
+                if let Err(err) = self.app.tasks().get(scope, id).await {
+                    return Ok(app_err(&err));
+                }
+                Ok(map_approve_outcome(self.app.review().approve(id).await))
+            }
             TaskCommand::RequestChanges => {
                 let Some(comment) = args.comment else {
                     return Ok(text_err("request_changes requires a comment argument"));
                 };
+                if let Err(err) = self.app.tasks().get(scope, id).await {
+                    return Ok(app_err(&err));
+                }
                 Ok(map_formatted_task(
                     "sent back",
                     self.app.review().send_back(id, comment).await,
@@ -84,7 +89,7 @@ impl McpHandler {
             }
             other => Ok(map_formatted_task(
                 "updated",
-                self.app.tasks().apply(id, other).await,
+                self.app.tasks().apply(scope, id, other).await,
             )),
         }
     }
@@ -122,10 +127,20 @@ impl McpHandler {
             Some(raw) => Some(parse_agent_id(raw)?),
             None => None,
         };
-        match self.app.tasks().assign(id, assignee).await {
-            Ok(task) => {
-                Ok(assigned_with_context(&self.app, &task, assignee, caller.agent_id).await)
-            }
+        match self
+            .app
+            .tasks()
+            .assign(project_scope(&caller), id, assignee)
+            .await
+        {
+            Ok(task) => Ok(assigned_with_context(
+                &self.app,
+                &task,
+                assignee,
+                caller.agent_id,
+                project_scope(&caller),
+            )
+            .await),
             Err(err) => Ok(app_err(&err)),
         }
     }
@@ -136,12 +151,13 @@ async fn assigned_with_context(
     task: &kas_domain::Task,
     assignee: Option<kas_domain::AgentId>,
     from: kas_domain::AgentId,
+    scope: kas_app::ProjectScope,
 ) -> CallToolResult {
     let mut text = format!("assigned {}", crate::format::format_task(task));
     let Some(agent) = assignee else {
         return text_ok(text);
     };
-    match app.context().deliver(task.id(), agent, from).await {
+    match app.context().deliver(scope, task.id(), agent, from).await {
         Ok(_) => text_ok(text),
         Err(err) => {
             let note = format!("note: context pack not delivered ({err})");

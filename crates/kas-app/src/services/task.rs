@@ -4,7 +4,7 @@ use super::checkpoint::{
     LABEL_BEFORE_START, LABEL_SENT_BACK, LABEL_SUBMITTED, maybe_auto_checkpoint,
 };
 use crate::ports::CompletionGate;
-use crate::{AppError, AppResult, Deps};
+use crate::{AppError, AppResult, Deps, ProjectScope};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
 };
@@ -52,8 +52,8 @@ impl TaskService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when missing, or storage failures.
-    pub async fn get(&self, id: TaskId) -> AppResult<Task> {
-        self.load_task(id).await
+    pub async fn get(&self, scope: ProjectScope, id: TaskId) -> AppResult<Task> {
+        scope.check(self.load_task(id).await?)
     }
 
     /// Lists tasks of a project ordered by id.
@@ -67,11 +67,38 @@ impl TaskService {
     /// Sets or clears the assignee and persists the task.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] when the task is missing, or storage failures.
-    pub async fn assign(&self, id: TaskId, assignee: Option<AgentId>) -> AppResult<Task> {
-        let mut task = self.load_task(id).await?;
+    /// Returns [`AppError::NotFound`] when the task or assignee is missing, or storage failures.
+    pub async fn assign(
+        &self,
+        scope: ProjectScope,
+        id: TaskId,
+        assignee: Option<AgentId>,
+    ) -> AppResult<Task> {
+        let mut task = self.get(scope, id).await?;
+        if let Some(agent_id) = assignee {
+            self.require_assignee(scope, &task, agent_id).await?;
+        }
         task.assign(assignee);
         self.save_task(task).await
+    }
+
+    async fn require_assignee(
+        &self,
+        scope: ProjectScope,
+        task: &Task,
+        agent_id: AgentId,
+    ) -> AppResult<()> {
+        let agent = self
+            .deps
+            .agents
+            .get(agent_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "agent",
+                id: agent_id.to_string(),
+            })?;
+        ProjectScope::Project(task.project_id()).check_ref(&agent)?;
+        scope.check_ref(&agent)
     }
 
     /// Applies a workflow command via [`Task::apply_at`] with the service clock.
@@ -79,8 +106,13 @@ impl TaskService {
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`] on invalid transitions, or storage
     /// failures.
-    pub async fn apply(&self, id: TaskId, command: TaskCommand) -> AppResult<Task> {
-        let mut task = self.load_task(id).await?;
+    pub async fn apply(
+        &self,
+        scope: ProjectScope,
+        id: TaskId,
+        command: TaskCommand,
+    ) -> AppResult<Task> {
+        let mut task = self.get(scope, id).await?;
         task.apply_at(command, self.deps.clock.now())?;
         let task = self.save_task(task).await?;
         match command {
@@ -106,8 +138,13 @@ impl TaskService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or storage failures.
-    pub async fn complete(&self, id: TaskId, summary: String) -> AppResult<Task> {
-        let mut task = self.load_task(id).await?;
+    pub async fn complete(
+        &self,
+        scope: ProjectScope,
+        id: TaskId,
+        summary: String,
+    ) -> AppResult<Task> {
+        let mut task = self.get(scope, id).await?;
         self.reject_if_gated(&task).await?;
         task.set_summary(Some(summary));
         let status = task.status().clone();

@@ -9,6 +9,7 @@ mod limits;
 mod mcp_http;
 mod overlaps;
 mod parity;
+mod project_scope;
 mod questions_ask;
 mod questions_coord;
 mod questions_scope;

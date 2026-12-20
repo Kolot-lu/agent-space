@@ -73,6 +73,7 @@ impl QuestionService {
         let from = coordinator.map_or(Sender::System, |id| Sender::Agent { id });
         self.mailbox
             .send(
+                crate::ProjectScope::Project(question.project()),
                 question.project(),
                 from,
                 Recipient::Agent {

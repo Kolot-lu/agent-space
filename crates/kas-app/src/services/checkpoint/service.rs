@@ -2,7 +2,9 @@
 
 use super::super::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use super::types::{CheckpointTarget, RollbackOutcome, TaskCheckpoints};
-use crate::{AgentService, AppError, AppResult, Checkpoint, Deps, FileChange, MailboxService};
+use crate::{
+    AgentService, AppError, AppResult, Checkpoint, Deps, FileChange, MailboxService, ProjectScope,
+};
 use kas_domain::{AgentId, AgentStatus, MessageKind, Recipient, Sender, Task, TaskId, TaskStatus};
 use std::sync::Arc;
 use time::Duration;
@@ -107,7 +109,9 @@ impl CheckpointService {
                 id: format!("{task_id}/{number}"),
             })?;
         let target_label = target.label.clone();
-        let paused_agent = self.pause_if_needed(paths.agent_id).await?;
+        let paused_agent = self
+            .pause_if_needed(task.project_id(), paths.agent_id)
+            .await?;
         let backup_label = format!("Backup before rolling back to “{target_label}”");
         let backup = self
             .deps
@@ -197,14 +201,19 @@ impl CheckpointService {
         Ok(deleted)
     }
 
-    async fn pause_if_needed(&self, agent_id: AgentId) -> AppResult<bool> {
-        let agent = self.agents.get(agent_id).await?;
+    async fn pause_if_needed(
+        &self,
+        project: kas_domain::ProjectId,
+        agent_id: AgentId,
+    ) -> AppResult<bool> {
+        let scope = ProjectScope::Project(project);
+        let agent = self.agents.get(scope, agent_id).await?;
         match agent.status() {
             AgentStatus::Pausing => Ok(true),
             AgentStatus::Running
             | AgentStatus::WaitingPermission
             | AgentStatus::WaitingLimit { .. } => {
-                self.agents.pause(agent_id).await?;
+                self.agents.pause(scope, agent_id).await?;
                 Ok(true)
             }
             _ => Ok(false),
@@ -222,6 +231,7 @@ impl CheckpointService {
         match self
             .mailbox
             .send(
+                ProjectScope::Project(task.project_id()),
                 task.project_id(),
                 Sender::User,
                 Recipient::Agent { id: agent_id },

@@ -10,6 +10,7 @@ mod events;
 mod path_check;
 pub mod ports;
 pub mod prompts;
+pub mod scope;
 pub mod services;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -40,6 +41,7 @@ pub use ports::{
     Unpack, UrlOpener, Verify, Workspace, WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
+pub use scope::{ProjectScope, Scoped};
 pub use services::{
     ATTACHMENT_MAX_BYTES, ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity,
     AgentService, AgentSummarizer, AnswerOutcome, ApproveOutcome, AskResult, AttachmentService,

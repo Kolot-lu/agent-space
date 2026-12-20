@@ -35,6 +35,7 @@ async fn post_note(fx: &MessageFixture, subject: &str, body: &str) {
     fx.harness
         .mailbox
         .send(
+            kas_app::ProjectScope::Owner,
             fx.domain_project,
             Sender::User,
             Recipient::Agent {

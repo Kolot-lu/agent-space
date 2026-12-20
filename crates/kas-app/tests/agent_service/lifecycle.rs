@@ -103,12 +103,18 @@ async fn send_input_runs_turn() {
     let fx = fixture();
     let (_git, service, agent) =
         spawn_worker_prompted(&fx, PermissionMode::Manual, "do the thing").await;
-    let running = service.get(agent.id()).await.unwrap();
+    let running = service
+        .get(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(running.status(), &AgentStatus::Running);
     let fake = fx.connector.session(agent.id()).unwrap();
     assert_eq!(fake.record().prompts, vec!["do the thing".to_owned()]);
     fake.emit_turn_finished().await;
-    let idle = service.get(agent.id()).await.unwrap();
+    let idle = service
+        .get(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(idle.status(), &AgentStatus::Idle);
 }
 
@@ -117,7 +123,10 @@ async fn spawn_busy_manual(
 ) -> (tempfile::TempDir, kas_app::AgentService, kas_domain::Agent) {
     let (git, project) = create_project(fx).await.unwrap();
     let (service, agent) = spawn_worker(fx, project.id(), PermissionMode::Manual).await;
-    service.send_input(agent.id(), "busy".into()).await.unwrap();
+    service
+        .send_input(kas_app::ProjectScope::Owner, agent.id(), "busy".into())
+        .await
+        .unwrap();
     (git, service, agent)
 }
 
@@ -125,10 +134,16 @@ async fn spawn_busy_manual(
 async fn pause_and_resume() {
     let fx = fixture();
     let (_git, service, agent) = spawn_busy_manual(&fx).await;
-    let paused = service.pause(agent.id()).await.unwrap();
+    let paused = service
+        .pause(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(paused.status(), &AgentStatus::Paused);
     assert_eq!(session_cancels(&fx, agent.id()), 1);
-    let resumed = service.resume(agent.id()).await.unwrap();
+    let resumed = service
+        .resume(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(resumed.status(), &AgentStatus::Running);
 }
 
@@ -136,7 +151,10 @@ async fn pause_and_resume() {
 async fn pause_from_waiting_limit() {
     let fx = fixture();
     let (_git, service, agent) = spawn_busy_manual(&fx).await;
-    let mut limited = service.get(agent.id()).await.unwrap();
+    let mut limited = service
+        .get(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     limited
         .apply(AgentCommand::LimitHit {
             provider: limited.model().provider.clone(),
@@ -145,10 +163,17 @@ async fn pause_from_waiting_limit() {
         .unwrap();
     fx.deps.agents.save(&limited).await.unwrap();
     assert!(matches!(
-        service.get(agent.id()).await.unwrap().status(),
+        service
+            .get(kas_app::ProjectScope::Owner, agent.id())
+            .await
+            .unwrap()
+            .status(),
         AgentStatus::WaitingLimit { .. }
     ));
-    let paused = service.pause(agent.id()).await.unwrap();
+    let paused = service
+        .pause(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(paused.status(), &AgentStatus::Paused);
     assert_eq!(session_cancels(&fx, agent.id()), 1);
 }
@@ -159,12 +184,15 @@ async fn stop_keeps_session_id() {
     let (_git, service, agent) = spawn_manual_worker(&fx).await;
     let session_id = agent.session_id().cloned();
     assert!(session_id.is_some());
-    let stopped = service.stop(agent.id()).await.unwrap();
+    let stopped = service
+        .stop(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(stopped.status(), &AgentStatus::Stopped);
     assert_eq!(stopped.session_id(), session_id.as_ref());
     assert!(fx.connector.session(agent.id()).unwrap().record().closed);
     let err = service
-        .send_input(agent.id(), "nope".into())
+        .send_input(kas_app::ProjectScope::Owner, agent.id(), "nope".into())
         .await
         .expect_err("live map empty");
     assert!(matches!(
@@ -202,7 +230,10 @@ async fn spawn_issues_mcp_credentials_by_kind() {
 async fn stop_revokes_mcp_credentials() {
     let fx = fixture();
     let (_git, service, agent) = spawn_manual_worker(&fx).await;
-    service.stop(agent.id()).await.unwrap();
+    service
+        .stop(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     assert_eq!(fx.mcp.revoked(), vec![agent.id()]);
 }
 
@@ -211,7 +242,10 @@ async fn restart_resumes_stopped_agent_with_fresh_mcp_credentials() {
     let fx = fixture();
     let (_git, service, agent) = spawn_manual_worker(&fx).await;
     assert!(agent.session_id().is_some());
-    service.stop(agent.id()).await.unwrap();
+    service
+        .stop(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
 
     let restarted = service.restart(agent.id()).await.unwrap();
     assert_eq!(restarted.status(), &AgentStatus::Idle);

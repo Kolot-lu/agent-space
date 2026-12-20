@@ -134,11 +134,15 @@ async fn started_task(fx: &Fixture, title: &str, files: &[&str], agent: AgentId)
         .await
         .expect("create");
     fx.tasks
-        .assign(created.id(), Some(agent))
+        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
         .await
         .expect("assign");
     fx.tasks
-        .apply(created.id(), TaskCommand::Start)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            created.id(),
+            TaskCommand::Start,
+        )
         .await
         .expect("start")
 }
@@ -247,16 +251,24 @@ async fn todo_and_done_tasks_are_ignored() {
         .await
         .expect("todo");
     fx.tasks
-        .assign(todo.id(), Some(queued.id()))
+        .assign(kas_app::ProjectScope::Owner, todo.id(), Some(queued.id()))
         .await
         .expect("assign");
     let done = started_task(&fx, "Done", &["x.rs"], finished.id()).await;
     fx.tasks
-        .apply(done.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            done.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("review");
     fx.tasks
-        .apply(done.id(), TaskCommand::Approve)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            done.id(),
+            TaskCommand::Approve,
+        )
         .await
         .expect("approve");
     let overlaps = fx.service.overlaps(fx.project).await.expect("overlaps");

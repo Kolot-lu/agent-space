@@ -2,7 +2,7 @@
 
 use super::MailboxService;
 use crate::ports::{AgentRepo, MessageDeliverer};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{AgentId, MessageKind, Recipient, Sender};
 use std::sync::Arc;
 
@@ -31,6 +31,7 @@ impl MessageDeliverer for MailboxNotifier {
         let subject = notice_subject(&body);
         self.mailbox
             .send(
+                ProjectScope::Project(loaded.project_id()),
                 loaded.project_id(),
                 Sender::System,
                 Recipient::Agent { id: agent },

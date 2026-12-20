@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 #[tokio::test]
 async fn unread_messages_of_assignee_are_included() {
     let fx = pack_fx().await;
-    let worker = worker_id(&fx);
+    let worker = worker_id(&fx).await;
     let task = create_task(&fx, "pack briefing", spec_with_files(&[])).await;
     assign(&fx, task.id(), worker).await;
     unread_note(
@@ -38,7 +38,7 @@ async fn unassigned_task_has_no_messages_section_items() {
     let fx = pack_fx().await;
     unread_note(
         &fx,
-        worker_id(&fx),
+        worker_id(&fx).await,
         "should stay out of an unassigned pack",
         OffsetDateTime::UNIX_EPOCH,
     )

@@ -2,6 +2,17 @@ use super::*;
 use kas_app::Clock;
 use kas_domain::{AgentEventKind, TaskCommand};
 
+async fn assign_and_start(fx: &Fixture, task: kas_domain::TaskId, worker: kas_domain::AgentId) {
+    fx.tasks
+        .assign(kas_app::ProjectScope::Owner, task, Some(worker))
+        .await
+        .expect("assign");
+    fx.tasks
+        .apply(kas_app::ProjectScope::Owner, task, TaskCommand::Start)
+        .await
+        .expect("start");
+}
+
 fn mailbox(fx: &Fixture) -> Arc<MailboxService> {
     Arc::new(MailboxService::new(
         fx.deps.clone(),
@@ -16,17 +27,25 @@ async fn start_and_approve_record_task_times() {
     let task = make_task(&fx, "work").await;
     let started = fx
         .tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     assert_eq!(started.started_at(), Some(fx.clock.now()));
     fx.tasks
-        .apply(task.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("review");
     fx.clock.advance(std::time::Duration::from_secs(5));
     review.approve(task.id()).await.expect("approve");
-    let done = fx.tasks.get(task.id()).await.expect("get");
+    let done = fx
+        .tasks
+        .get(kas_app::ProjectScope::Owner, task.id())
+        .await
+        .expect("get");
     assert_eq!(done.finished_at(), Some(fx.clock.now()));
 }
 
@@ -46,17 +65,10 @@ async fn two_turns_add_active_time_on_assignee_task() {
         .await
         .expect("spawn");
     let task = make_task(&fx, "turn-work").await;
-    fx.tasks
-        .assign(task.id(), Some(worker.id()))
-        .await
-        .expect("assign");
-    fx.tasks
-        .apply(task.id(), TaskCommand::Start)
-        .await
-        .expect("start");
+    assign_and_start(&fx, task.id(), worker.id()).await;
     let session = fx.connector.session(worker.id()).expect("session");
     agents
-        .send_input(worker.id(), "go".into())
+        .send_input(kas_app::ProjectScope::Owner, worker.id(), "go".into())
         .await
         .expect("prompt");
     session
@@ -67,7 +79,7 @@ async fn two_turns_add_active_time_on_assignee_task() {
     fx.clock.advance(std::time::Duration::from_secs(3));
     session.emit_turn_finished().await;
     agents
-        .send_input(worker.id(), "again".into())
+        .send_input(kas_app::ProjectScope::Owner, worker.id(), "again".into())
         .await
         .expect("prompt 2");
     session
@@ -77,6 +89,10 @@ async fn two_turns_add_active_time_on_assignee_task() {
         .await;
     fx.clock.advance(std::time::Duration::from_secs(4));
     session.emit_turn_finished().await;
-    let stored = fx.tasks.get(task.id()).await.expect("get");
+    let stored = fx
+        .tasks
+        .get(kas_app::ProjectScope::Owner, task.id())
+        .await
+        .expect("get");
     assert_eq!(stored.time_active(), std::time::Duration::from_secs(7));
 }

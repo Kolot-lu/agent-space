@@ -79,8 +79,8 @@ async fn source_label(app: &McpApp, source: &AnswerSource) -> String {
 }
 
 async fn agent_label(app: &McpApp, id: kas_domain::AgentId) -> String {
-    match app.agents().get(id).await {
-        Ok(agent) => agent.name().to_string(),
-        Err(_) => id.to_string(),
+    match app.deps().agents.get(id).await {
+        Ok(Some(agent)) => agent.name().to_string(),
+        Ok(None) | Err(_) => id.to_string(),
     }
 }

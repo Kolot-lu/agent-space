@@ -207,7 +207,11 @@ async fn worker_rules(
     let Some(task_id) = assigned_task_id(&handler.app, project, agent).await? else {
         return Ok(Vec::new());
     };
-    let task = handler.app.tasks().get(task_id).await?;
+    let task = handler
+        .app
+        .tasks()
+        .get(kas_app::ProjectScope::Project(project), task_id)
+        .await?;
     let target = rules.target_for_task(&task).await?;
     rules.for_target(project, &target).await
 }

@@ -7,7 +7,7 @@ async fn inplace_and_no_assignee_validation() {
     let task = new_task(&fx, "T").await;
     assert!(fx.checkpoints.create(task.id(), "x".into()).await.is_err());
     fx.tasks
-        .assign(task.id(), Some(inplace.id()))
+        .assign(kas_app::ProjectScope::Owner, task.id(), Some(inplace.id()))
         .await
         .unwrap();
     assert!(fx.checkpoints.create(task.id(), "x".into()).await.is_err());

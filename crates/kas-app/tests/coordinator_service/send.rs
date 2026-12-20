@@ -146,7 +146,11 @@ async fn direct_send_input_does_not_record_user_message() {
     let fx = fixture("fake-default").await;
     let (_git, _project, agent) = ensure_idle_coordinator(&fx, "digest").await;
     fx.agents
-        .send_input(agent.id(), "mailbox digest body".to_owned())
+        .send_input(
+            kas_app::ProjectScope::Owner,
+            agent.id(),
+            "mailbox digest body".to_owned(),
+        )
         .await
         .expect("digest prompt");
     assert!(

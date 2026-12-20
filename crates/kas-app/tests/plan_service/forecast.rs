@@ -26,16 +26,24 @@ async fn phase_task(
     }
     save_task(fx, &stored).await;
     fx.tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     if done {
         fx.tasks
-            .apply(task.id(), TaskCommand::SubmitForReview)
+            .apply(
+                kas_app::ProjectScope::Owner,
+                task.id(),
+                TaskCommand::SubmitForReview,
+            )
             .await
             .expect("review");
         fx.tasks
-            .apply(task.id(), TaskCommand::Approve)
+            .apply(
+                kas_app::ProjectScope::Owner,
+                task.id(),
+                TaskCommand::Approve,
+            )
             .await
             .expect("done");
     }

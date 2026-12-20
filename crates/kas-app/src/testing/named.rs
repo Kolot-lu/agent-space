@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
-use crate::{Deps, TaskService};
+use crate::{Deps, ProjectScope, TaskService};
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, PermissionMode, ProjectId, RoleName, Task, TaskCommand,
     TaskSpec, TaskTitle,
@@ -44,9 +44,12 @@ pub async fn create_titled_task(tasks: &TaskService, project: ProjectId, title: 
 
 /// Assigns `agent` and starts `task`.
 pub async fn assign_and_start(tasks: &TaskService, task: Task, agent: AgentId) -> Task {
-    let task = tasks.assign(task.id(), Some(agent)).await.expect("assign");
+    let task = tasks
+        .assign(ProjectScope::Owner, task.id(), Some(agent))
+        .await
+        .expect("assign");
     tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start")
 }

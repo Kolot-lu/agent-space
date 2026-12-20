@@ -79,15 +79,22 @@ async fn burst_emits_leading_then_trailing_after_window() {
 #[tokio::test]
 async fn linked_task_status_change_publishes_plan_changed() {
     let (bus, tasks, id, project, service) = started_linked_task("task-event", false).await;
-    tasks.apply(id, TaskCommand::Start).await.expect("start");
+    start_task(&tasks, id).await;
     wait_plan_changed(&bus, project).await;
     let _ = service;
+}
+
+async fn start_task(tasks: &TaskService, id: TaskId) {
+    tasks
+        .apply(kas_app::ProjectScope::Owner, id, TaskCommand::Start)
+        .await
+        .expect("start");
 }
 
 #[tokio::test]
 async fn first_linked_status_after_service_start_publishes_plan_changed() {
     let (bus, tasks, id, project, service) = started_linked_task("first-seen", true).await;
-    tasks.apply(id, TaskCommand::Start).await.expect("start");
+    start_task(&tasks, id).await;
     wait_plan_changed(&bus, project).await;
     let _ = service;
 }

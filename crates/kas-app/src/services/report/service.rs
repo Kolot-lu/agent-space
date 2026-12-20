@@ -109,7 +109,14 @@ impl ReportService {
             blockers: args.blockers,
         };
         draft.validate()?;
-        let task = self.tasks.complete(assigned.id(), args.summary).await?;
+        let task = self
+            .tasks
+            .complete(
+                crate::ProjectScope::Project(assigned.project_id()),
+                assigned.id(),
+                args.summary,
+            )
+            .await?;
         let report = self.submit(draft).await?;
         Ok((task, report))
     }
@@ -245,6 +252,7 @@ impl ReportService {
         };
         self.mailbox
             .send(
+                crate::ProjectScope::Project(report.project()),
                 report.project(),
                 Sender::Agent { id: report.agent() },
                 Recipient::Agent {

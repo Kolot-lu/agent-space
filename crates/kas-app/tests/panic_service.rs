@@ -136,11 +136,21 @@ async fn panic_pauses_running_leaves_idle_stops_commands() {
     assert_eq!(report.paused.len(), 1);
     assert_eq!(report.paused[0].id(), running.id());
     assert_eq!(
-        fx.graph.agents.get(running.id()).await.unwrap().status(),
+        fx.graph
+            .agents
+            .get(kas_app::ProjectScope::Owner, running.id())
+            .await
+            .unwrap()
+            .status(),
         &AgentStatus::Paused
     );
     assert_eq!(
-        fx.graph.agents.get(idle.id()).await.unwrap().status(),
+        fx.graph
+            .agents
+            .get(kas_app::ProjectScope::Owner, idle.id())
+            .await
+            .unwrap()
+            .status(),
         &AgentStatus::Idle
     );
     assert_eq!((report.cancelled_commands, report.killed_commands), (1, 1));

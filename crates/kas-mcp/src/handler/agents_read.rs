@@ -9,7 +9,7 @@ use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
     DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_permission_mode,
-    permission_mode_rank, require_coord_agent, require_coord_caller,
+    permission_mode_rank, project_scope, require_coord_agent, require_coord_caller,
 };
 use crate::tools::args::{
     AgentRefArgs, GetAgentOutputArgs, ListMessagesArgs, SetPermissionModeArgs,
@@ -33,7 +33,7 @@ impl McpHandler {
                 "cannot read the coordinator's own raw stream; pick a worker agent",
             ));
         }
-        if let Err(err) = require_project_agent(&self.app, id, caller.project_id).await {
+        if let Err(err) = self.app.agents().get(project_scope(&caller), id).await {
             return Ok(app_err(&err));
         }
         let limit = capped_limit(args.last_n, DEFAULT_LIST_LIMIT);
@@ -66,7 +66,7 @@ impl McpHandler {
         let activity = match self
             .app
             .agents()
-            .activity(agent.id(), self.app.commands())
+            .activity(project_scope(&caller), agent.id(), self.app.commands())
             .await
         {
             Ok(activity) => activity,
@@ -128,7 +128,7 @@ impl McpHandler {
     ) -> Result<CallToolResult, McpError> {
         let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
         let mode = parse_permission_mode(Some(args.mode.as_str()))?;
-        let target = match require_project_agent(&self.app, id, caller.project_id).await {
+        let target = match self.app.agents().get(project_scope(&caller), id).await {
             Ok(agent) => agent,
             Err(err) => return Ok(app_err(&err)),
         };
@@ -137,7 +137,12 @@ impl McpHandler {
                 "set_permission_mode only applies to worker agents, not the coordinator",
             ));
         }
-        let coordinator = match self.app.agents().get(caller.agent_id).await {
+        let coordinator = match self
+            .app
+            .agents()
+            .get(project_scope(&caller), caller.agent_id)
+            .await
+        {
             Ok(agent) => agent,
             Err(err) => return Ok(app_err(&err)),
         };
@@ -150,7 +155,10 @@ impl McpHandler {
             )));
         }
         Ok(map_app_result(
-            self.app.agents().set_permission_mode(id, mode).await,
+            self.app
+                .agents()
+                .set_permission_mode(project_scope(&caller), id, mode)
+                .await,
             |agent| {
                 text_ok(format!(
                     "permission_mode={} for {}",
@@ -170,7 +178,10 @@ async fn resolve_project_agent(
 ) -> Result<Agent, AppError> {
     let trimmed = raw.trim();
     if let Ok(id) = AgentId::from_str(trimmed) {
-        return require_project_agent(app, id, project_id).await;
+        return app
+            .agents()
+            .get(kas_app::ProjectScope::Project(project_id), id)
+            .await;
     }
     let name = AgentName::new(trimmed).map_err(|_| AppError::NotFound {
         entity: "agent",
@@ -184,20 +195,4 @@ async fn resolve_project_agent(
             entity: "agent",
             id: trimmed.to_owned(),
         })
-}
-
-/// Loads an agent and ensures it belongs to `project_id` (foreign → not found).
-pub(crate) async fn require_project_agent(
-    app: &McpApp,
-    agent_id: AgentId,
-    project_id: ProjectId,
-) -> Result<Agent, AppError> {
-    let agent = app.agents().get(agent_id).await?;
-    if agent.project_id() != project_id {
-        return Err(AppError::NotFound {
-            entity: "agent",
-            id: agent_id.to_string(),
-        });
-    }
-    Ok(agent)
 }

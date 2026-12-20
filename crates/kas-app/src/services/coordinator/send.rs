@@ -2,7 +2,7 @@
 
 use super::CoordinatorService;
 use super::prompts::first_prompt;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentKind, AgentName, AgentStatus, MessageKind, PermissionMode, ProjectId, Recipient,
     RoleName, Sender,
@@ -11,7 +11,15 @@ use kas_domain::{
 impl CoordinatorService {
     pub(super) async fn route_to_live(&self, agent: Agent, text: String) -> AppResult<()> {
         if matches!(agent.status(), AgentStatus::Idle) {
-            match self.agents.send_input(agent.id(), text.clone()).await {
+            match self
+                .agents
+                .send_input(
+                    ProjectScope::Project(agent.project_id()),
+                    agent.id(),
+                    text.clone(),
+                )
+                .await
+            {
                 Ok(()) => return Ok(()),
                 // Lost the race: the agent stopped being idle between our check above and the
                 // provider actually accepting the prompt. Fall through to the mailbox instead
@@ -22,6 +30,7 @@ impl CoordinatorService {
         }
         self.mailbox
             .send(
+                ProjectScope::Project(agent.project_id()),
                 agent.project_id(),
                 Sender::User,
                 Recipient::Agent { id: agent.id() },
@@ -73,8 +82,12 @@ impl CoordinatorService {
             self.agents.record_user_message(agent.id(), message).await?;
         }
         let prompt = first_prompt(&project_entity, first_message);
-        self.agents.send_input(agent.id(), prompt).await?;
-        self.agents.get(agent.id()).await
+        self.agents
+            .send_input(ProjectScope::Project(project), agent.id(), prompt)
+            .await?;
+        self.agents
+            .get(ProjectScope::Project(project), agent.id())
+            .await
     }
 }
 

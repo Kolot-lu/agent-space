@@ -49,7 +49,11 @@ async fn send_back_counts_as_failure() {
     let fx = fixture().await;
     let task = started_task(&fx, "review").await;
     fx.tasks
-        .apply(task, TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task,
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("review");
     for _ in 0..3 {
@@ -58,7 +62,11 @@ async fn send_back_counts_as_failure() {
             .await
             .expect("send back");
         fx.tasks
-            .apply(task, TaskCommand::SubmitForReview)
+            .apply(
+                kas_app::ProjectScope::Owner,
+                task,
+                TaskCommand::SubmitForReview,
+            )
             .await
             .expect("review again");
     }
@@ -177,7 +185,11 @@ async fn permission_unanswerable_stops_once() {
 
 async fn finish_task(fx: &Fx, task: TaskId) {
     fx.tasks
-        .apply(task, TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task,
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("review");
     fx.review.approve(task).await.expect("approve");

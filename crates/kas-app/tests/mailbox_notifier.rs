@@ -26,7 +26,10 @@ async fn notify_idle_delivers_prompt_immediately() {
 async fn notify_paused_holds_until_resume_and_turn() {
     let g = live_graph("notifier-paused").await;
     let agent = spawn_running(&g, "busy").await;
-    g.agents.pause(agent.id()).await.unwrap();
+    g.agents
+        .pause(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
     let before = g.connector.session(agent.id()).unwrap().record().prompts;
     let notifier = MailboxNotifier::new(Arc::clone(&g.mailbox), Arc::clone(&g.deps.agents));
     notifier
@@ -40,9 +43,12 @@ async fn notify_paused_holds_until_resume_and_turn() {
     let unread = g.mailbox.inbox(agent.id(), true).await.unwrap();
     assert_eq!(unread.len(), 1);
     assert!(unread[0].body().contains("command was killed"));
-    g.agents.resume(agent.id()).await.unwrap();
     g.agents
-        .send_input(agent.id(), "continue".into())
+        .resume(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap();
+    g.agents
+        .send_input(kas_app::ProjectScope::Owner, agent.id(), "continue".into())
         .await
         .unwrap();
     g.connector
@@ -59,6 +65,7 @@ async fn on_turn_finished_while_running_prompts_session() {
     let agent = spawn_running(&g, "runner").await;
     g.mailbox
         .send(
+            kas_app::ProjectScope::Owner,
             g.project,
             Sender::User,
             Recipient::Agent { id: agent.id() },

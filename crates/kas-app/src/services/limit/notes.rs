@@ -70,6 +70,7 @@ pub(super) async fn notify_project_coordinator(
     };
     match mailbox
         .send(
+            crate::ProjectScope::Project(coordinator.project_id()),
             coordinator.project_id(),
             Sender::System,
             to,

@@ -13,7 +13,7 @@ mod user_message;
 mod workspace_ops;
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
-use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
+use crate::{AppError, AppEvent, AppResult, Deps, MailboxService, ProjectScope};
 use kas_domain::{Agent, AgentId, ProjectId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -117,6 +117,10 @@ impl AgentService {
 
     async fn load_agent(&self, id: AgentId) -> AppResult<Agent> {
         load_agent(&self.deps, id).await
+    }
+
+    async fn load_scoped_agent(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        scope.check(self.load_agent(id).await?)
     }
 
     async fn save_agent(&self, agent: Agent) -> AppResult<Agent> {

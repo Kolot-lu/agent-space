@@ -1,7 +1,7 @@
 //! Resume an agent after a provider limit clears.
 
 use super::AgentService;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{Agent, AgentCommand, AgentId, AgentStatus};
 
 impl AgentService {
@@ -39,7 +39,10 @@ impl AgentService {
             return Err(AppError::Domain(err));
         }
         let agent = self.save_agent(agent).await?;
-        if let Err(err) = self.send_input(id, prompt).await {
+        if let Err(err) = self
+            .send_input(ProjectScope::Project(agent.project_id()), id, prompt)
+            .await
+        {
             return self.fail_limit_resume(id, err).await;
         }
         Ok(agent)
@@ -54,7 +57,11 @@ impl AgentService {
         if let Err(err) = self.restart(id).await {
             return self.fail_limit_resume(id, err).await;
         }
-        if let Err(err) = self.send_input(id, prompt).await {
+        let resumed = self.load_agent(id).await?;
+        if let Err(err) = self
+            .send_input(ProjectScope::Project(resumed.project_id()), id, prompt)
+            .await
+        {
             return self.fail_limit_resume(id, err).await;
         }
         self.load_agent(id).await

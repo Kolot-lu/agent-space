@@ -7,7 +7,7 @@ async fn limit_hit_while_running_waits_and_ignores_turn_finished() {
     let fx = fixture();
     let (_git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "busy").await;
     assert_eq!(
-        service.get(agent.id()).await.unwrap().status(),
+        agent_row(&service, agent.id()).await.status(),
         &AgentStatus::Running
     );
     let resets_at = Some(OffsetDateTime::UNIX_EPOCH);
@@ -18,7 +18,7 @@ async fn limit_hit_while_running_waits_and_ignores_turn_finished() {
         message: "5-hour limit reached".into(),
     })
     .await;
-    let limited = service.get(agent.id()).await.unwrap();
+    let limited = agent_row(&service, agent.id()).await;
     match limited.status() {
         AgentStatus::WaitingLimit {
             provider,
@@ -30,7 +30,7 @@ async fn limit_hit_while_running_waits_and_ignores_turn_finished() {
         other => panic!("expected WaitingLimit, got {other:?}"),
     }
     fake.emit_turn_finished().await;
-    let still = service.get(agent.id()).await.unwrap();
+    let still = agent_row(&service, agent.id()).await;
     assert!(matches!(still.status(), AgentStatus::WaitingLimit { .. }));
 }
 
@@ -39,7 +39,7 @@ async fn limit_hit_while_idle_is_dropped() {
     let fx = fixture();
     let (_git, service, agent) = spawn_manual_worker(&fx).await;
     assert_eq!(
-        service.get(agent.id()).await.unwrap().status(),
+        agent_row(&service, agent.id()).await.status(),
         &AgentStatus::Idle
     );
     let fake = fx.connector.session(agent.id()).unwrap();
@@ -49,6 +49,6 @@ async fn limit_hit_while_idle_is_dropped() {
         message: "usage limit".into(),
     })
     .await;
-    let after = service.get(agent.id()).await.unwrap();
+    let after = agent_row(&service, agent.id()).await;
     assert_eq!(after.status(), &AgentStatus::Idle);
 }

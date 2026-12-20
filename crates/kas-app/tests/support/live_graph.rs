@@ -79,8 +79,16 @@ pub(crate) async fn spawn_worker(graph: &LiveGraph, name: &str) -> Agent {
 pub(crate) async fn spawn_running(graph: &LiveGraph, name: &str) -> Agent {
     let agent = spawn_worker(graph, name).await;
     let prompt = format!("{name}-turn");
-    graph.agents.send_input(agent.id(), prompt).await.unwrap();
-    graph.agents.get(agent.id()).await.unwrap()
+    graph
+        .agents
+        .send_input(kas_app::ProjectScope::Owner, agent.id(), prompt)
+        .await
+        .unwrap();
+    graph
+        .agents
+        .get(kas_app::ProjectScope::Owner, agent.id())
+        .await
+        .unwrap()
 }
 
 pub(crate) async fn await_prompt_contains(

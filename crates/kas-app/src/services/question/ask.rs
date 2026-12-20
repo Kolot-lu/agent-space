@@ -210,15 +210,13 @@ impl QuestionService {
         }
         super::related::append_related(&mut body, related);
         let stored = self
-            .mailbox
-            .send(
+            .send_to_coordinator(
                 project,
-                Sender::Agent { id: asker },
-                Recipient::Agent { id: coordinator },
+                asker,
+                coordinator,
                 MessageKind::Question,
-                "question".into(),
+                "question",
                 body,
-                None,
             )
             .await?;
         stored
@@ -237,18 +235,39 @@ impl QuestionService {
         let coordinator = self.coordinator_id(project).await?;
         let agent = self.load_agent(asker).await?;
         let body = format!("repeat question from {}: {text}", agent.name());
+        self.send_to_coordinator(
+            project,
+            asker,
+            coordinator,
+            MessageKind::Note,
+            "repeat question",
+            body,
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn send_to_coordinator(
+        &self,
+        project: kas_domain::ProjectId,
+        asker: AgentId,
+        coordinator: AgentId,
+        kind: MessageKind,
+        subject: &str,
+        body: String,
+    ) -> AppResult<Vec<kas_domain::Message>> {
         self.mailbox
             .send(
+                crate::ProjectScope::Project(project),
                 project,
                 Sender::Agent { id: asker },
                 Recipient::Agent { id: coordinator },
-                MessageKind::Note,
-                "repeat question".into(),
+                kind,
+                subject.into(),
                 body,
                 None,
             )
-            .await?;
-        Ok(())
+            .await
     }
 }
 

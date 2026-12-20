@@ -52,7 +52,11 @@ async fn approve_conflicts_keeps_review() {
         ApproveOutcome::Conflicts { .. }
     ));
     assert_eq!(
-        *fx.tasks.get(task.id()).await.unwrap().status(),
+        *fx.tasks
+            .get(kas_app::ProjectScope::Owner, task.id())
+            .await
+            .unwrap()
+            .status(),
         TaskStatus::Review
     );
 }

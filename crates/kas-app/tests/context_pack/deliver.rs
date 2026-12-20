@@ -17,7 +17,7 @@ async fn deliver_stores_snapshot_and_sends_the_same_note() {
     let heading = format!("Task context for {}", task.title().as_str());
     let delivered = fx
         .context
-        .deliver(task.id(), to, from)
+        .deliver(kas_app::ProjectScope::Owner, task.id(), to, from)
         .await
         .expect("deliver");
     assert_eq!(delivered.task, expected.task);
@@ -47,7 +47,7 @@ async fn deliver_without_snapshots_still_sends() {
         .with_mailbox(Arc::clone(&mailbox));
     let task = create_task(&fx, "Ship it", spec_with_files(&[])).await;
     fx.context
-        .deliver(task.id(), to, from)
+        .deliver(kas_app::ProjectScope::Owner, task.id(), to, from)
         .await
         .expect("deliver");
     assert!(
@@ -71,11 +71,43 @@ async fn deliver_failed_send_stores_no_snapshot() {
     let missing = AgentId::from_uuid(fx.deps.ids.next_uuid());
     let err = fx
         .context
-        .deliver(task.id(), missing, from)
+        .deliver(kas_app::ProjectScope::Owner, task.id(), missing, from)
         .await
         .expect_err("send");
     assert!(matches!(err, kas_app::AppError::NotFound { .. }));
     assert!(snapshots.latest(task.id()).await.expect("latest").is_none());
+}
+
+#[tokio::test]
+async fn deliver_to_foreign_assignee_matches_missing() {
+    let mut fx = pack_fx().await;
+    let (from, _) = save_agents(&fx).await;
+    let _wired = wire_snapshots(&mut fx);
+    let task = create_task(&fx, "Ship it", spec_with_files(&[])).await;
+    let other = kas_domain::ProjectId::from_uuid(uuid::Uuid::from_u128(7));
+    let foreign = AgentId::from_uuid(fx.deps.ids.next_uuid());
+    fx.deps
+        .agents
+        .save(&sample_worker(foreign, other, "foreign"))
+        .await
+        .expect("foreign");
+    let missing = AgentId::from_uuid(fx.deps.ids.next_uuid());
+    let err_f = fx
+        .context
+        .deliver(kas_app::ProjectScope::Owner, task.id(), foreign, from)
+        .await
+        .expect_err("foreign");
+    let err_m = fx
+        .context
+        .deliver(kas_app::ProjectScope::Owner, task.id(), missing, from)
+        .await
+        .expect_err("missing");
+    super::same_missing::assert_same_missing(
+        &err_f,
+        &err_m,
+        &foreign.to_string(),
+        &missing.to_string(),
+    );
 }
 
 fn wire_snapshots(

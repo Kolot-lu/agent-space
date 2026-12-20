@@ -63,7 +63,11 @@ pub(crate) async fn assert_approve_done(
         }
     );
     assert_eq!(
-        *fx.tasks.get(task).await.expect("get").status(),
+        *fx.tasks
+            .get(kas_app::ProjectScope::Owner, task)
+            .await
+            .expect("get")
+            .status(),
         TaskStatus::Done
     );
 }
@@ -163,15 +167,23 @@ pub(crate) async fn task_in_review_titled(
 ) -> kas_domain::Task {
     let mut task = kas_app::testing::create_titled_task(&fx.tasks, fx.project, title).await;
     if let Some(id) = assignee {
-        task = fx.tasks.assign(task.id(), Some(id)).await.expect("assign");
+        task = fx
+            .tasks
+            .assign(kas_app::ProjectScope::Owner, task.id(), Some(id))
+            .await
+            .expect("assign");
     }
     task = fx
         .tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     fx.tasks
-        .apply(task.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .expect("submit")
 }

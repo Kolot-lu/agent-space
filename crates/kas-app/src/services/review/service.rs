@@ -183,6 +183,7 @@ impl ReviewService {
             if let Err(err) = self
                 .mailbox
                 .send(
+                    crate::ProjectScope::Project(project),
                     project,
                     Sender::User,
                     Recipient::Agent { id: agent_id },
@@ -263,6 +264,7 @@ impl ReviewService {
         if let Err(err) = self
             .mailbox
             .send(
+                crate::ProjectScope::Project(project),
                 project,
                 Sender::System,
                 Recipient::Agent {

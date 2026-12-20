@@ -1,6 +1,8 @@
 //! Window, lane assembly and empty-task cases.
 
-use super::support::{Fixture, checkpoint, fixture, new_task, seed_worker, wait_finished};
+use super::support::{
+    Fixture, apply_owner, assign_owner, checkpoint, fixture, new_task, seed_worker, wait_finished,
+};
 use kas_app::testing::FakeProcessScript;
 use kas_app::{CheckpointList, Clock, RunCommandRequest, TaskTimeline, TimelineLane};
 use kas_domain::{
@@ -29,7 +31,11 @@ async fn started_task_collects_lanes_in_time_order() {
     run_echo(&fx, worker.id()).await;
     send_note_and_checkpoints(&fx, worker.id()).await;
     fx.tasks
-        .apply(started.id(), TaskCommand::SubmitForReview)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            started.id(),
+            TaskCommand::SubmitForReview,
+        )
         .await
         .unwrap();
     fx.clock.advance(Duration::from_secs(1));
@@ -47,7 +53,7 @@ async fn events_outside_the_window_are_excluded() {
     let fx = fixture().await;
     let worker = seed_worker(&fx, fx.project, "worker").await;
     let task = new_task(&fx, "Window").await;
-    fx.tasks.assign(task.id(), Some(worker.id())).await.unwrap();
+    assign_owner(&fx, task.id(), worker.id()).await;
     append_prompt(
         &fx,
         worker.id(),
@@ -55,17 +61,11 @@ async fn events_outside_the_window_are_excluded() {
         "too early",
     )
     .await;
-    let started = fx.tasks.apply(task.id(), TaskCommand::Start).await.unwrap();
+    let started = apply_owner(&fx, task.id(), TaskCommand::Start).await;
     fx.clock.advance(Duration::from_secs(1));
     append_prompt(&fx, worker.id(), fx.clock.now(), "inside").await;
-    fx.tasks
-        .apply(started.id(), TaskCommand::SubmitForReview)
-        .await
-        .unwrap();
-    fx.tasks
-        .apply(started.id(), TaskCommand::Approve)
-        .await
-        .unwrap();
+    apply_owner(&fx, started.id(), TaskCommand::SubmitForReview).await;
+    apply_owner(&fx, started.id(), TaskCommand::Approve).await;
     fx.clock.advance(Duration::from_secs(5));
     append_prompt(&fx, worker.id(), fx.clock.now(), "too late").await;
 
@@ -81,8 +81,8 @@ async fn events_outside_the_window_are_excluded() {
 
 async fn start_assigned(fx: &Fixture, title: &str, worker: AgentId) -> Task {
     let task = new_task(fx, title).await;
-    fx.tasks.assign(task.id(), Some(worker)).await.unwrap();
-    fx.tasks.apply(task.id(), TaskCommand::Start).await.unwrap()
+    assign_owner(fx, task.id(), worker).await;
+    apply_owner(fx, task.id(), TaskCommand::Start).await
 }
 
 async fn append_turn(fx: &Fixture, worker: AgentId) {
@@ -172,6 +172,7 @@ async fn send_note_and_checkpoints(fx: &Fixture, worker: AgentId) {
     fx.clock.advance(Duration::from_secs(1));
     fx.mailbox
         .send(
+            kas_app::ProjectScope::Owner,
             fx.project,
             Sender::User,
             Recipient::Agent { id: worker },

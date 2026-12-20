@@ -8,8 +8,7 @@ use kas_app::RunCommandRequest;
 use kas_app::testing::{FakeProcessScript, force_waiting_limit, sample_model};
 use kas_domain::{
     AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, CommandClass, LimitKind, Message,
-    MessageId, MessageKind, NewReport, PermissionMode, PermissionOption, PermissionOptionKind,
-    PermissionRequest, PermissionRequestId, Recipient, ReportOutcome, RoleName, Sender,
+    MessageId, MessageKind, NewReport, PermissionMode, Recipient, ReportOutcome, RoleName, Sender,
     ToolCallStatus, ToolKind, WaitMode,
 };
 use std::time::Duration;
@@ -92,7 +91,11 @@ async fn spawn_named(fx: &Fixture, project: kas_domain::ProjectId, name: &str) -
 async fn activity_running_shows_tools_and_command() {
     let fx = fixture("kas-mcp-activity-run").await;
     fx.agents
-        .send_input(fx.worker_id, "keep going".into())
+        .send_input(
+            kas_app::ProjectScope::Owner,
+            fx.worker_id,
+            "keep going".into(),
+        )
         .await
         .expect("prompt");
     let now = fx.app.deps().clock.now();
@@ -164,29 +167,14 @@ async fn activity_shows_last_report_digest() {
 async fn activity_waiting_permission_includes_request_id() {
     let fx = fixture("kas-mcp-activity-perm").await;
     fx.agents
-        .send_input(fx.worker_id, "need bash".into())
+        .send_input(
+            kas_app::ProjectScope::Owner,
+            fx.worker_id,
+            "need bash".into(),
+        )
         .await
         .expect("prompt");
-    let request_id = PermissionRequestId::from_uuid(fx.app.deps().ids.next_uuid());
-    let request = PermissionRequest::new(
-        request_id,
-        fx.worker_id,
-        "Bash".into(),
-        "run ls".into(),
-        vec![PermissionOption {
-            id: "allow".into(),
-            label: "ok".into(),
-            kind: PermissionOptionKind::AllowOnce,
-        }],
-        OffsetDateTime::UNIX_EPOCH,
-    )
-    .expect("request");
-    fx.app
-        .deps()
-        .permissions
-        .save(&request)
-        .await
-        .expect("save permission");
+    let request_id = crate::common::permissions::save_pending_allow(&fx, fx.worker_id).await;
     let mut agent = fx
         .app
         .deps()

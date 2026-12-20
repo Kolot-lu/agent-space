@@ -14,7 +14,11 @@ async fn tick_probes_coordinator_first_with_continue_prompt() {
     hit(&fx, &coord, LimitKind::Unknown, None).await;
     make_timer_due(&fx).await;
     fx.limits.tick().await.unwrap();
-    let session = fx.agents.get(coord.id()).await.unwrap();
+    let session = fx
+        .agents
+        .get(kas_app::ProjectScope::Owner, coord.id())
+        .await
+        .unwrap();
     assert!(
         matches!(
             session.status(),
@@ -24,7 +28,11 @@ async fn tick_probes_coordinator_first_with_continue_prompt() {
         session.status()
     );
     assert!(matches!(
-        fx.agents.get(worker.id()).await.unwrap().status(),
+        fx.agents
+            .get(kas_app::ProjectScope::Owner, worker.id())
+            .await
+            .unwrap()
+            .status(),
         AgentStatus::WaitingLimit { .. }
     ));
     let _ = continue_prompt();
@@ -73,7 +81,11 @@ async fn crash_recovery_keeps_waiting_limit() {
     let recovered = fx.agents.recover_after_crash().await.unwrap();
     assert_eq!(recovered.len(), 0);
     assert!(matches!(
-        fx.agents.get(agent.id()).await.unwrap().status(),
+        fx.agents
+            .get(kas_app::ProjectScope::Owner, agent.id())
+            .await
+            .unwrap()
+            .status(),
         AgentStatus::WaitingLimit { .. }
     ));
 }
@@ -91,11 +103,19 @@ async fn earliest_worker_probed_without_coordinator() {
     make_timer_due(&fx).await;
     fx.limits.tick().await.unwrap();
     assert!(matches!(
-        fx.agents.get(first.id()).await.unwrap().status(),
+        fx.agents
+            .get(kas_app::ProjectScope::Owner, first.id())
+            .await
+            .unwrap()
+            .status(),
         AgentStatus::Running | AgentStatus::Idle | AgentStatus::Failed { .. }
     ));
     assert!(matches!(
-        fx.agents.get(second.id()).await.unwrap().status(),
+        fx.agents
+            .get(kas_app::ProjectScope::Owner, second.id())
+            .await
+            .unwrap()
+            .status(),
         AgentStatus::WaitingLimit { .. }
     ));
 }

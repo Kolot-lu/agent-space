@@ -48,6 +48,7 @@ async fn loop_guard_trips() {
     for i in 1..=3 {
         service
             .send(
+                kas_app::ProjectScope::Owner,
                 fx.project,
                 Sender::User,
                 Recipient::Agent { id: agent.id() },

@@ -32,7 +32,7 @@ async fn started_task() -> (TaskService, kas_domain::TaskId) {
         .await
         .expect("task");
     tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
         .await
         .expect("start");
     (tasks, task.id())
@@ -76,7 +76,10 @@ async fn failing_gate_returns_validation_lines_and_leaves_the_task() {
             ),
         ]),
     );
-    let err = gated.complete(id, "ready".into()).await.expect_err("gated");
+    let err = gated
+        .complete(kas_app::ProjectScope::Owner, id, "ready".into())
+        .await
+        .expect_err("gated");
     assert!(
         matches!(
             &err,
@@ -86,7 +89,10 @@ async fn failing_gate_returns_validation_lines_and_leaves_the_task() {
         ),
         "{err:?}"
     );
-    let saved = gated.get(id).await.expect("task");
+    let saved = gated
+        .get(kas_app::ProjectScope::Owner, id)
+        .await
+        .expect("task");
     assert_eq!(saved.status(), &TaskStatus::InProgress);
     assert_eq!(saved.summary(), None);
     assert_eq!(gate.calls(), 1);
@@ -97,7 +103,7 @@ async fn passing_gate_completes_like_an_ungated_service() {
     let (tasks, id) = started_task().await;
     let (gated, _) = gated_with(tasks, FakeCompletionGate::pass());
     let done = gated
-        .complete(id, "ready for review".into())
+        .complete(kas_app::ProjectScope::Owner, id, "ready for review".into())
         .await
         .expect("complete");
     assert_eq!(done.status(), &TaskStatus::Review);
@@ -115,6 +121,9 @@ async fn apply_is_not_gated() {
             "src/x.rs",
         )]),
     );
-    let blocked = gated.apply(id, TaskCommand::Block).await.expect("apply");
+    let blocked = gated
+        .apply(kas_app::ProjectScope::Owner, id, TaskCommand::Block)
+        .await
+        .expect("apply");
     assert!(matches!(blocked.status(), TaskStatus::Blocked { .. }));
 }

@@ -57,7 +57,7 @@ async fn complete_task_returns_gate_lines_and_stays_in_progress() {
     let task_id = TaskId::from_str(id).expect("task id");
     fx.app
         .tasks()
-        .apply(task_id, TaskCommand::Start)
+        .apply(kas_app::ProjectScope::Owner, task_id, TaskCommand::Start)
         .await
         .expect("start");
     let err = call_worker_tool(&fx, "complete_task", r#"{"summary":"done"}"#).await;
@@ -67,7 +67,12 @@ async fn complete_task_returns_gate_lines_and_stays_in_progress() {
         ),
         "{err}"
     );
-    let saved = fx.app.tasks().get(task_id).await.expect("task");
+    let saved = fx
+        .app
+        .tasks()
+        .get(kas_app::ProjectScope::Owner, task_id)
+        .await
+        .expect("task");
     assert_eq!(saved.status(), &TaskStatus::InProgress);
     assert_eq!(saved.summary(), None);
 }

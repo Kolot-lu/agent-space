@@ -3,7 +3,7 @@
 use super::ContextService;
 use crate::ports::ContextSnapshot;
 use crate::services::lookup::not_found;
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{AgentId, ContextPack, MessageKind, Recipient, Sender, TaskId};
 
 impl ContextService {
@@ -20,6 +20,7 @@ impl ContextService {
     /// send or the snapshot store.
     pub async fn deliver(
         &self,
+        scope: ProjectScope,
         task: TaskId,
         to: AgentId,
         from: AgentId,
@@ -28,12 +29,18 @@ impl ContextService {
             .mailbox
             .as_ref()
             .ok_or_else(|| AppError::Validation("mailbox is not wired".into()))?;
-        let loaded = not_found("task", task.to_string(), self.deps.tasks.get(task).await?)?;
+        let loaded = scope.check(not_found(
+            "task",
+            task.to_string(),
+            self.deps.tasks.get(task).await?,
+        )?)?;
+        self.require_assignee_in_task(&loaded, to).await?;
         let pack = self.build(task, None).await?;
         let heading = format!("Task context for {}", loaded.title().as_str());
         let body = format!("{heading}\n{}", pack.render());
         mailbox
             .send(
+                ProjectScope::Project(loaded.project_id()),
                 loaded.project_id(),
                 Sender::Agent { id: from },
                 Recipient::Agent { id: to },
@@ -56,6 +63,16 @@ impl ContextService {
             return Ok(None);
         };
         repo.latest(task).await
+    }
+
+    async fn require_assignee_in_task(
+        &self,
+        task: &kas_domain::Task,
+        to: AgentId,
+    ) -> AppResult<()> {
+        let agent = not_found("agent", to.to_string(), self.deps.agents.get(to).await?)?;
+        ProjectScope::Project(task.project_id()).check_ref(&agent)?;
+        Ok(())
     }
 
     async fn save_snapshot(

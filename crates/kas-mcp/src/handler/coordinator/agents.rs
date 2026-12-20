@@ -3,10 +3,10 @@
 use super::helpers::{AgentControl, map_formatted_agent, resolve_spawn_model, run_agent_control};
 use crate::format::{app_err, format_agent, text_ok};
 use crate::handler::McpHandler;
-use crate::handler::agents_read::require_project_agent;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_kind, parse_agent_name, parse_permission_mode, parse_role_name, require_coord_agent,
+    parse_agent_kind, parse_agent_name, parse_permission_mode, parse_role_name, project_scope,
+    require_coord_agent,
 };
 use crate::tools::args::{AgentRefArgs, SendInputArgs, SpawnAgentArgs};
 
@@ -53,10 +53,13 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<SendInputArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let _caller = coord_writer!(self, ctx);
+        let caller = coord_writer!(self, ctx);
         let id = crate::resolve::parse_agent_id(&args.agent)?;
         Ok(crate::format::map_app_result(
-            self.app.agents().send_input(id, args.text).await,
+            self.app
+                .agents()
+                .send_input(project_scope(&caller), id, args.text)
+                .await,
             |()| text_ok(format!("input sent to {id}")),
         ))
     }
@@ -90,7 +93,7 @@ impl McpHandler {
         Parameters(args): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
         let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
-        if let Err(err) = require_project_agent(&self.app, id, caller.project_id).await {
+        if let Err(err) = self.app.agents().get(project_scope(&caller), id).await {
             return Ok(app_err(&err));
         }
         Ok(map_formatted_agent(

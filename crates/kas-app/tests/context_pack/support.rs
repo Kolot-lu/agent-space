@@ -4,8 +4,8 @@ use kas_app::Deps;
 use kas_app::ports::{MemoryRepo, PlanRepo, SearchIndex, SummaryRepo};
 use kas_app::services::{ContextService, MemoryService, TaskService};
 use kas_app::testing::{
-    FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps, save_plan_node,
-    save_plan_phase,
+    FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps, sample_worker,
+    save_plan_node, save_plan_phase,
 };
 use kas_domain::test_support::abs_path;
 use kas_domain::{
@@ -186,7 +186,10 @@ pub(crate) async fn seed_learning(
 }
 
 pub(crate) async fn assign(fx: &PackFx, task: TaskId, agent: AgentId) -> Task {
-    fx.tasks.assign(task, Some(agent)).await.expect("assign")
+    fx.tasks
+        .assign(kas_app::ProjectScope::Owner, task, Some(agent))
+        .await
+        .expect("assign")
 }
 
 pub(crate) async fn unread_note(fx: &PackFx, agent: AgentId, body: &str, at: OffsetDateTime) {
@@ -205,8 +208,14 @@ pub(crate) async fn unread_note(fx: &PackFx, agent: AgentId, body: &str, at: Off
     fx.deps.messages.save(&message).await.expect("save message");
 }
 
-pub(crate) fn worker_id(fx: &PackFx) -> AgentId {
-    AgentId::from_uuid(fx.deps.ids.next_uuid())
+pub(crate) async fn worker_id(fx: &PackFx) -> AgentId {
+    let id = AgentId::from_uuid(fx.deps.ids.next_uuid());
+    fx.deps
+        .agents
+        .save(&sample_worker(id, fx.project, "worker"))
+        .await
+        .expect("worker");
+    id
 }
 
 pub(crate) fn attach_plans(fx: &mut PackFx) {

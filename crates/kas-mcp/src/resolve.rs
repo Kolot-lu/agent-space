@@ -3,6 +3,7 @@
 use crate::auth::{McpCaller, TokenRegistry, ToolsetKind, extract_bearer};
 use crate::format::bad_args;
 use axum::http::request::Parts;
+use kas_app::ProjectScope;
 use kas_domain::{
     AgentId, AgentKind, AgentName, AttachmentId, CommandClass, CommandId, IsolationMode,
     MemoryRecordId, MessageKind, ModelChoice, ModelId, PermissionMode, ProjectId, ProviderId,
@@ -25,6 +26,11 @@ pub(crate) fn caller_from_ctx(
     tokens
         .resolve(token)
         .ok_or_else(|| McpError::invalid_request("unknown bearer token", None))
+}
+
+/// Project scope bound to the bearer token.
+pub(crate) fn project_scope(caller: &McpCaller) -> ProjectScope {
+    ProjectScope::Project(caller.project_id)
 }
 
 /// Ensures the caller is a coordinator.

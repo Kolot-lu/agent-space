@@ -3,7 +3,7 @@
 use crate::format::{format_permission, map_app_list, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::require_coord_caller;
+use crate::resolve::{project_scope, require_coord_caller};
 use crate::tools::args::AnswerPermissionArgs;
 use kas_domain::Answerer;
 use std::str::FromStr;
@@ -57,7 +57,12 @@ impl McpHandler {
         Ok(map_app_result(
             self.app
                 .agents()
-                .answer_permission(id, args.choice, Answerer::Coordinator)
+                .answer_permission(
+                    project_scope(&caller),
+                    id,
+                    args.choice,
+                    Answerer::Coordinator,
+                )
                 .await,
             |request| text_ok(format!("answered {}", format_permission(&request))),
         ))

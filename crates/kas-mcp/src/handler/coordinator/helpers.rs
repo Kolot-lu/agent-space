@@ -4,14 +4,15 @@ use crate::format::{app_err, bad_args, format_agent, format_task, map_app_result
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_id, parse_model_choice, parse_reasoning_effort, parse_task_id, require_coord_caller,
+    parse_agent_id, parse_model_choice, parse_reasoning_effort, parse_task_id, project_scope,
+    require_coord_caller,
 };
 use crate::tools::args::{AgentRefArgs, SpawnAgentArgs};
 use kas_app::{
     AppError, ApproveOutcome, CheckpointTarget, ReviewTarget, RollbackOutcome, TaskCheckpoints,
     TaskReview,
 };
-use kas_domain::{Agent, AgentKind, ModelChoice, ProjectId, Task, TaskId};
+use kas_domain::{Agent, AgentKind, ModelChoice, Task, TaskId};
 
 #[derive(Clone, Copy)]
 pub(super) enum AgentControl {
@@ -36,12 +37,13 @@ pub(super) async fn run_agent_control(
     args: &AgentRefArgs,
     control: AgentControl,
 ) -> Result<CallToolResult, McpError> {
-    let _caller = require_coord_caller(ctx, &handler.tokens)?;
+    let caller = require_coord_caller(ctx, &handler.tokens)?;
     let id = parse_agent_id(&args.agent)?;
+    let scope = project_scope(&caller);
     let result = match control {
-        AgentControl::Pause => handler.app.agents().pause(id).await,
-        AgentControl::Resume => handler.app.agents().resume(id).await,
-        AgentControl::Stop => handler.app.agents().stop(id).await,
+        AgentControl::Pause => handler.app.agents().pause(scope, id).await,
+        AgentControl::Resume => handler.app.agents().resume(scope, id).await,
+        AgentControl::Stop => handler.app.agents().stop(scope, id).await,
     };
     Ok(map_formatted_agent(control.verb(), result))
 }
@@ -170,21 +172,6 @@ pub(super) fn format_task_review(review: &TaskReview) -> String {
     }
 }
 
-pub(super) async fn require_project_task(
-    app: &crate::app::McpApp,
-    task_id: TaskId,
-    project_id: ProjectId,
-) -> Result<Task, AppError> {
-    let task = app.tasks().get(task_id).await?;
-    if task.project_id() != project_id {
-        return Err(AppError::NotFound {
-            entity: "task",
-            id: task_id.to_string(),
-        });
-    }
-    Ok(task)
-}
-
 /// Parses `task`, scopes it to the caller's project, then runs `run`.
 pub(super) async fn with_scoped_task<'a, F, Fut>(
     handler: &'a McpHandler,
@@ -198,7 +185,7 @@ where
 {
     let caller = require_coord_caller(ctx, &handler.tokens)?;
     let id = parse_task_id(task)?;
-    if let Err(err) = require_project_task(&handler.app, id, caller.project_id).await {
+    if let Err(err) = handler.app.tasks().get(project_scope(&caller), id).await {
         return Ok(app_err(&err));
     }
     Ok(run(id).await)

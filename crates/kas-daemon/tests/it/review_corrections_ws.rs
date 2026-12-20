@@ -91,11 +91,15 @@ async fn review_task(
         .await
         .expect("task created");
     tasks
-        .assign(created.id(), Some(worker))
+        .assign(kas_app::ProjectScope::Owner, created.id(), Some(worker))
         .await
         .expect("assign");
     let submitted = tasks
-        .complete(created.id(), "ready for review".into())
+        .complete(
+            kas_app::ProjectScope::Owner,
+            created.id(),
+            "ready for review".into(),
+        )
         .await
         .expect("complete");
     WireTaskId::new(submitted.id().to_string())

@@ -33,7 +33,7 @@ async fn permission_manual_stays_pending() {
     let request = fx.deps.permissions.get(request_id).await.unwrap().unwrap();
     assert!(matches!(request.status(), PermissionStatus::Pending));
     assert_eq!(
-        service.get(agent.id()).await.unwrap().status(),
+        agent_row(&service, agent.id()).await.status(),
         &AgentStatus::WaitingPermission
     );
     assert_eq!(
@@ -55,7 +55,7 @@ async fn permission_auto_allows() {
     let request_id = prompt_bash(&fx, agent.id()).await;
     assert_policy_allow(&fx, request_id).await;
     assert_eq!(
-        service.get(agent.id()).await.unwrap().status(),
+        agent_row(&service, agent.id()).await.status(),
         &AgentStatus::Running
     );
     let answers = fx.connector.session(agent.id()).unwrap().record().answers;
@@ -94,7 +94,7 @@ async fn own_mcp_tool_is_allowed_by_policy_in_manual() {
     let answers = fx.connector.session(agent.id()).unwrap().record().answers;
     assert_eq!(answers, vec![(request_id, "allow".into())]);
     assert_eq!(
-        service.get(agent.id()).await.unwrap().status(),
+        agent_row(&service, agent.id()).await.status(),
         &AgentStatus::Running,
         "own MCP auto-allow must not leave the agent WaitingPermission"
     );

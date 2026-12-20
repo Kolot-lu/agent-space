@@ -2,7 +2,6 @@
 
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
-use crate::handler::agents_read::require_project_agent;
 use crate::handler::question_fmt::format_question_line;
 use crate::handler::tool_prelude::*;
 use crate::resolve::require_coord_caller;
@@ -200,7 +199,9 @@ async fn resolve_from_agent(
     raw: &str,
 ) -> Result<kas_domain::AgentId, String> {
     if let Ok(id) = kas_domain::AgentId::from_str(raw) {
-        return require_project_agent(app, id, project)
+        return app
+            .agents()
+            .get(kas_app::ProjectScope::Project(project), id)
             .await
             .map(|agent| agent.id())
             .map_err(|_| format!("unknown agent `{raw}`"));

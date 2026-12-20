@@ -26,7 +26,11 @@ async fn resume_agent_now_own_project_success() {
         text.contains("resumed now") && !text.starts_with("error:"),
         "unexpected: {text}"
     );
-    let agent = fx.agents.get(fx.worker_id).await.expect("get");
+    let agent = fx
+        .agents
+        .get(kas_app::ProjectScope::Owner, fx.worker_id)
+        .await
+        .expect("get");
     assert!(
         matches!(
             agent.status(),

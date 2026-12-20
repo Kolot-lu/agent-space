@@ -1,8 +1,8 @@
 //! Read model: what one agent is doing right now.
 
 use super::AgentService;
-use crate::AppResult;
 use crate::services::commands::{CommandFilter, CommandService};
+use crate::{AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentEvent, AgentEventKind, AgentId, AgentStatus, CommandRun, PermissionRequestId, Task,
     TaskId, TaskStatus, ToolCallStatus,
@@ -152,10 +152,11 @@ impl AgentService {
     /// [`crate::AppError::NotFound`] when the agent is missing, or storage failures.
     pub async fn activity(
         &self,
+        scope: ProjectScope,
         id: AgentId,
         commands: &CommandService,
     ) -> AppResult<AgentActivity> {
-        let agent = self.get(id).await?;
+        let agent = self.get(scope, id).await?;
         let unread = self.deps.messages.inbox(id, true).await?.len();
         let permission_id = self
             .deps

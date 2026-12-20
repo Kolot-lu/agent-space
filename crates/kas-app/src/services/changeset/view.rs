@@ -40,7 +40,11 @@ impl ChangesetService {
     /// # Errors
     /// Missing agent or project, or storage failures. This call never writes.
     pub async fn my_settings(&self, agent: AgentId) -> AppResult<MySettings> {
-        let loaded_agent = self.targets.agents.get(agent).await?;
+        let loaded_agent = crate::services::lookup::not_found(
+            "agent",
+            agent.to_string(),
+            self.deps.agents.get(agent).await?,
+        )?;
         let project = loaded_agent.project_id();
         let loaded = load_project(&self.deps, project).await?;
         let repo = agent_repo(&loaded_agent, &loaded);

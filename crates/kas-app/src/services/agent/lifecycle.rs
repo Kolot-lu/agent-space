@@ -2,7 +2,7 @@
 
 use super::AgentService;
 use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
-use crate::{AppError, AppResult, provider_not_supported_yet};
+use crate::{AppError, AppResult, ProjectScope, provider_not_supported_yet};
 use kas_domain::{
     Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus,
     AgentWorkspace, IsolationMode, ModelChoice, PermissionMode, Project, ProjectId, RoleName,
@@ -153,8 +153,8 @@ impl AgentService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when missing, or storage failures.
-    pub async fn get(&self, id: AgentId) -> AppResult<Agent> {
-        self.load_agent(id).await
+    pub async fn get(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        self.load_scoped_agent(scope, id).await
     }
 
     /// Lists agents of a project ordered by name.
@@ -170,7 +170,13 @@ impl AgentService {
     /// # Errors
     /// Returns [`AppError::NotFound`] when the agent or live session is missing,
     /// [`AppError::Domain`] on invalid transitions, or provider failures.
-    pub async fn send_input(&self, id: AgentId, text: String) -> AppResult<()> {
+    pub async fn send_input(
+        &self,
+        scope: ProjectScope,
+        id: AgentId,
+        text: String,
+    ) -> AppResult<()> {
+        self.load_scoped_agent(scope, id).await?;
         self.prompt_session(id, PromptInput::text(text)).await
     }
 
@@ -190,8 +196,8 @@ impl AgentService {
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider/runtime failures.
-    pub async fn stop(&self, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
+    pub async fn stop(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        let mut agent = self.load_scoped_agent(scope, id).await?;
         if let Some(session) = self.take_session(id) {
             session.close().await?;
         }
@@ -259,7 +265,9 @@ impl AgentService {
 impl MessageDeliverer for AgentService {
     /// Delivers a mailbox digest as a new prompt to the agent's own live session.
     async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
-        self.send_input(agent, body).await
+        let loaded = self.load_agent(agent).await?;
+        self.send_input(ProjectScope::Project(loaded.project_id()), agent, body)
+            .await
     }
 }
 

@@ -133,7 +133,12 @@ async fn send_user_input_records_ids_and_prompts_with_paths() {
         .unwrap();
     let (agents, agent) = spawn_idle(&hx, project.id()).await;
     agents
-        .send_user_input(agent.id(), "see file".into(), vec![att.id()])
+        .send_user_input(
+            kas_app::ProjectScope::Owner,
+            agent.id(),
+            "see file".into(),
+            vec![att.id()],
+        )
         .await
         .unwrap();
     let events = hx.deps.event_log.tail(agent.id(), 0, 50).await.unwrap();
@@ -159,7 +164,12 @@ async fn send_user_input_missing_or_foreign_is_not_found() {
     let missing = AttachmentId::from_uuid(Uuid::from_u128(99));
     assert_attachment_missing(
         &agents
-            .send_user_input(agent.id(), "x".into(), vec![missing])
+            .send_user_input(
+                kas_app::ProjectScope::Owner,
+                agent.id(),
+                "x".into(),
+                vec![missing],
+            )
             .await
             .unwrap_err(),
     );
@@ -171,7 +181,12 @@ async fn send_user_input_missing_or_foreign_is_not_found() {
         .unwrap();
     assert_attachment_missing(
         &agents
-            .send_user_input(agent.id(), "x".into(), vec![foreign.id()])
+            .send_user_input(
+                kas_app::ProjectScope::Owner,
+                agent.id(),
+                "x".into(),
+                vec![foreign.id()],
+            )
             .await
             .unwrap_err(),
     );
@@ -216,6 +231,7 @@ async fn mailbox_forward_stores_ids_and_digest_lists_paths() {
     );
     let stored = mailbox
         .send_with_attachments(
+            kas_app::ProjectScope::Owner,
             project,
             Sender::User,
             Recipient::Agent { id: agent_id },

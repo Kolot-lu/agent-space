@@ -1,5 +1,6 @@
 //! Shared fakes and helpers for timeline tests.
 
+use kas_app::ProjectScope;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
     FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeSystemMonitor, FakeWorkspace,
@@ -12,7 +13,7 @@ use kas_app::{
 };
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, PermissionMode, ProjectIcon, ProjectName,
-    RoleName, Task, TaskSpec, TaskTitle,
+    RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -126,6 +127,20 @@ pub(crate) async fn seed_worker(fx: &Fixture, project: kas_domain::ProjectId, na
     agent.set_workspace(AgentWorkspace::Worktree { cwd, repo });
     fx.deps.agents.save(&agent).await.expect("save");
     agent
+}
+
+pub(crate) async fn assign_owner(fx: &Fixture, task: TaskId, worker: AgentId) {
+    fx.tasks
+        .assign(ProjectScope::Owner, task, Some(worker))
+        .await
+        .unwrap();
+}
+
+pub(crate) async fn apply_owner(fx: &Fixture, task: TaskId, command: TaskCommand) -> Task {
+    fx.tasks
+        .apply(ProjectScope::Owner, task, command)
+        .await
+        .unwrap()
 }
 
 pub(crate) async fn new_task(fx: &Fixture, title: &str) -> Task {

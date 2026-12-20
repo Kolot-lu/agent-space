@@ -6,7 +6,7 @@ async fn task_create_assign_apply_complete() {
     let bus = Arc::new(RecordingEventBus::new());
     let deps = test_deps(Arc::clone(&bus));
     let projects = ProjectService::new(deps.clone());
-    let tasks = TaskService::new(deps);
+    let tasks = TaskService::new(deps.clone());
     let git = make_git_dir();
     let project = projects
         .create(new_project("Demo", git.path().to_path_buf()))
@@ -25,14 +25,34 @@ async fn task_create_assign_apply_complete() {
     assert_eq!(task.status(), &TaskStatus::Todo);
 
     let agent = AgentId::from_uuid(Uuid::from_u128(99));
-    let with_agent = tasks.assign(task.id(), Some(agent)).await.unwrap();
+    let row = kas_domain::Agent::new(
+        agent,
+        project.id(),
+        kas_domain::AgentName::new("worker").unwrap(),
+        RoleName::new("core").unwrap(),
+        kas_domain::AgentKind::Worker,
+        kas_app::testing::sample_model(),
+        kas_domain::PermissionMode::Manual,
+    );
+    deps.agents.save(&row).await.unwrap();
+    let with_agent = tasks
+        .assign(kas_app::ProjectScope::Owner, task.id(), Some(agent))
+        .await
+        .unwrap();
     assert_eq!(with_agent.assignee(), Some(agent));
 
-    let started = tasks.apply(task.id(), TaskCommand::Start).await.unwrap();
+    let started = tasks
+        .apply(kas_app::ProjectScope::Owner, task.id(), TaskCommand::Start)
+        .await
+        .unwrap();
     assert_eq!(started.status(), &TaskStatus::InProgress);
 
     let reviewed = tasks
-        .complete(task.id(), "ready for review".into())
+        .complete(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            "ready for review".into(),
+        )
         .await
         .unwrap();
     assert_eq!(reviewed.status(), &TaskStatus::Review);

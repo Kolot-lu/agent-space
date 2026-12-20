@@ -6,18 +6,7 @@ async fn broadcast_fans_out() {
     let a = save_agent(&fx.deps, fx.project, "alpha", "core", &idle_commands()).await;
     let b = save_agent(&fx.deps, fx.project, "beta", "ui", &idle_commands()).await;
     let service = mailbox(&fx);
-    let messages = service
-        .send(
-            fx.project,
-            Sender::System,
-            Recipient::Broadcast,
-            MessageKind::Note,
-            "all".into(),
-            "everyone".into(),
-            None,
-        )
-        .await
-        .unwrap();
+    let messages = broadcast_note(&service, &fx, Sender::System, "all", "everyone").await;
     assert_eq!(messages.len(), 2);
     let saved = fx
         .bus
@@ -45,18 +34,14 @@ async fn broadcast_skips_sender_and_rejects_empty() {
     let sender = save_agent(&fx.deps, fx.project, "coord", "lead", &idle_commands()).await;
     let peer = save_agent(&fx.deps, fx.project, "worker", "core", &idle_commands()).await;
     let service = mailbox(&fx);
-    let messages = service
-        .send(
-            fx.project,
-            Sender::Agent { id: sender.id() },
-            Recipient::Broadcast,
-            MessageKind::Note,
-            "plan".into(),
-            "first plan".into(),
-            None,
-        )
-        .await
-        .unwrap();
+    let messages = broadcast_note(
+        &service,
+        &fx,
+        Sender::Agent { id: sender.id() },
+        "plan",
+        "first plan",
+    )
+    .await;
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0].to(), &Recipient::Agent { id: peer.id() });
     assert_eq!(service.inbox(sender.id(), false).await.unwrap().len(), 0);
@@ -67,6 +52,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
     let alone_service = mailbox(&alone);
     let err = alone_service
         .send(
+            kas_app::ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Broadcast,
@@ -91,6 +77,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
     );
     let role_err = alone_service
         .send(
+            kas_app::ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Role {
@@ -113,6 +100,7 @@ async fn broadcast_skips_sender_and_rejects_empty() {
 
     let self_dm = alone_service
         .send(
+            kas_app::ProjectScope::Owner,
             alone.project,
             Sender::Agent { id: only.id() },
             Recipient::Agent { id: only.id() },

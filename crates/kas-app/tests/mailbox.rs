@@ -95,6 +95,28 @@ pub(crate) fn mailbox(fx: &Fixture) -> MailboxService {
     )
 }
 
+pub(crate) async fn broadcast_note(
+    service: &MailboxService,
+    fx: &Fixture,
+    from: Sender,
+    subject: &str,
+    body: &str,
+) -> Vec<kas_domain::Message> {
+    service
+        .send(
+            kas_app::ProjectScope::Owner,
+            fx.project,
+            from,
+            Recipient::Broadcast,
+            MessageKind::Note,
+            subject.into(),
+            body.into(),
+            None,
+        )
+        .await
+        .unwrap()
+}
+
 pub(crate) async fn post_note(
     service: &MailboxService,
     fx: &Fixture,
@@ -104,6 +126,7 @@ pub(crate) async fn post_note(
 ) {
     service
         .send(
+            kas_app::ProjectScope::Owner,
             fx.project,
             Sender::User,
             Recipient::Agent { id: agent_id },
@@ -153,3 +176,7 @@ pub(crate) async fn assert_inbox_cleared_after_delivery(
 mod broadcast;
 #[path = "mailbox/delivery.rs"]
 mod delivery;
+#[path = "support/same_missing.rs"]
+mod same_missing;
+#[path = "mailbox/scope.rs"]
+mod scope;

@@ -6,7 +6,11 @@ async fn auto_checkpoint_labels_on_workflow() {
     let fx = fixture().await;
     let task = task_in_review(&fx).await;
     fx.tasks
-        .apply(task.id(), TaskCommand::RequestChanges)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            TaskCommand::RequestChanges,
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -25,11 +29,19 @@ async fn complete_from_todo_only_submitted_label() {
     let worker = seed_worker(&fx, "solo", true).await;
     let task = fx
         .tasks
-        .assign(new_task(&fx, "Quick").await.id(), Some(worker.id()))
+        .assign(
+            kas_app::ProjectScope::Owner,
+            new_task(&fx, "Quick").await.id(),
+            Some(worker.id()),
+        )
         .await
         .unwrap();
     fx.tasks
-        .complete(task.id(), "done in one shot".into())
+        .complete(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            "done in one shot".into(),
+        )
         .await
         .unwrap();
     assert_eq!(create_labels(&fx.workspace), ["Submitted for review"]);

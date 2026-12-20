@@ -50,12 +50,16 @@ async fn start_task(fx: &crate::common::fixture::Fixture, title: &str, agent: ka
         .unwrap();
     fx.app
         .tasks()
-        .assign(created.id(), Some(agent))
+        .assign(kas_app::ProjectScope::Owner, created.id(), Some(agent))
         .await
         .unwrap();
     fx.app
         .tasks()
-        .apply(created.id(), TaskCommand::Start)
+        .apply(
+            kas_app::ProjectScope::Owner,
+            created.id(),
+            TaskCommand::Start,
+        )
         .await
         .unwrap();
 }

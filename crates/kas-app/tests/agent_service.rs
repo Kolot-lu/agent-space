@@ -102,7 +102,10 @@ pub(crate) async fn spawn_worker_prompted(
 ) -> (tempfile::TempDir, AgentService, Agent) {
     let (git, project) = create_project(fx).await.unwrap();
     let (service, agent) = spawn_worker(fx, project.id(), mode).await;
-    service.send_input(agent.id(), prompt.into()).await.unwrap();
+    service
+        .send_input(kas_app::ProjectScope::Owner, agent.id(), prompt.into())
+        .await
+        .unwrap();
     (git, service, agent)
 }
 
@@ -166,6 +169,10 @@ pub(crate) async fn spawn_coordinator(
         .await
         .unwrap();
     (service, agent)
+}
+
+pub(crate) async fn agent_row(service: &AgentService, id: AgentId) -> Agent {
+    service.get(kas_app::ProjectScope::Owner, id).await.unwrap()
 }
 
 pub(crate) async fn seed_agent(
@@ -253,5 +260,9 @@ mod permission_mode;
 mod permissions;
 #[path = "agent_service/recover.rs"]
 mod recover;
+#[path = "support/same_missing.rs"]
+mod same_missing;
+#[path = "agent_service/scope.rs"]
+mod scope;
 #[path = "agent_service/workspace.rs"]
 mod workspace;

@@ -1,6 +1,6 @@
 //! Scope, truncation, title clipping and missing-task cases.
 
-use super::support::{fixture, new_task, seed_worker};
+use super::support::{apply_owner, assign_owner, fixture, new_task, seed_worker};
 use kas_app::testing::write_bare_git_dir;
 use kas_app::{AppError, Clock, NewProject, ProjectService};
 use kas_domain::{AgentEventKind, ProjectIcon, ProjectName, TaskCommand};
@@ -21,11 +21,10 @@ async fn assignee_from_another_project_is_rejected() {
         .unwrap();
     let foreign = seed_worker(&fx, other.id(), "foreign").await;
     let task = new_task(&fx, "Scoped").await;
-    fx.tasks
-        .assign(task.id(), Some(foreign.id()))
-        .await
-        .unwrap();
-    fx.tasks.apply(task.id(), TaskCommand::Start).await.unwrap();
+    let mut stored = fx.deps.tasks.get(task.id()).await.unwrap().unwrap();
+    stored.assign(Some(foreign.id()));
+    fx.deps.tasks.save(&stored).await.unwrap();
+    apply_owner(&fx, task.id(), TaskCommand::Start).await;
     let err = fx.timeline.task_timeline(task.id()).await.unwrap_err();
     assert!(matches!(err, AppError::Validation(_)));
 }
@@ -35,8 +34,8 @@ async fn more_than_five_thousand_entries_are_truncated() {
     let fx = fixture().await;
     let worker = seed_worker(&fx, fx.project, "worker").await;
     let task = new_task(&fx, "Many").await;
-    fx.tasks.assign(task.id(), Some(worker.id())).await.unwrap();
-    fx.tasks.apply(task.id(), TaskCommand::Start).await.unwrap();
+    assign_owner(&fx, task.id(), worker.id()).await;
+    apply_owner(&fx, task.id(), TaskCommand::Start).await;
     for i in 0..5001 {
         fx.deps
             .event_log
@@ -61,8 +60,8 @@ async fn long_title_is_trimmed_with_ellipsis() {
     let fx = fixture().await;
     let worker = seed_worker(&fx, fx.project, "worker").await;
     let task = new_task(&fx, "Title").await;
-    fx.tasks.assign(task.id(), Some(worker.id())).await.unwrap();
-    fx.tasks.apply(task.id(), TaskCommand::Start).await.unwrap();
+    assign_owner(&fx, task.id(), worker.id()).await;
+    apply_owner(&fx, task.id(), TaskCommand::Start).await;
     let prompt = "x".repeat(140);
     fx.deps
         .event_log

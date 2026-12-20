@@ -2,7 +2,7 @@
 
 use super::DeliveryPolicy;
 use crate::ports::MessageDeliverer;
-use crate::{AppError, AppEvent, AppResult, Deps};
+use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     Agent, AgentId, AgentStatus, Message, MessageId, ProjectId, Recipient, RoleName, Sender,
 };
@@ -152,13 +152,16 @@ impl MailboxService {
 
     pub(super) async fn resolve_recipients(
         &self,
+        scope: ProjectScope,
         project: ProjectId,
         from: &Sender,
         to: &Recipient,
     ) -> AppResult<Vec<AgentId>> {
         match to {
             Recipient::Agent { id } => {
-                self.load_agent(*id).await?;
+                let agent = self.load_agent(*id).await?;
+                scope.check_ref(&agent)?;
+                ProjectScope::Project(project).check_ref(&agent)?;
                 Ok(vec![*id])
             }
             Recipient::Role { name } => {

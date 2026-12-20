@@ -2,7 +2,7 @@
 
 use super::{Handler, failure};
 use crate::mapping;
-use kas_app::AppError;
+use kas_app::ProjectScope;
 use kas_protocol::{CommandOutput, Outcome, ProjectId, TaskId};
 
 impl Handler {
@@ -38,14 +38,10 @@ impl Handler {
         project: kas_domain::ProjectId,
         task: kas_domain::TaskId,
     ) -> kas_app::AppResult<()> {
-        let loaded = self.tasks.get(task).await?;
-        if loaded.project_id() != project {
-            return Err(AppError::NotFound {
-                entity: "task",
-                id: task.to_string(),
-            });
-        }
-        Ok(())
+        self.tasks
+            .get(ProjectScope::Project(project), task)
+            .await
+            .map(|_| ())
     }
 }
 

@@ -25,7 +25,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use time::OffsetDateTime;
-
 pub(crate) struct Fx {
     pub deps: kas_app::Deps,
     pub clock: Arc<FixedClock>,
@@ -165,7 +164,6 @@ fn command_service(
         ),
     )
 }
-
 pub(crate) async fn inplace(fx: &mut Fx) {
     let mut agent = fx
         .deps
@@ -179,7 +177,6 @@ pub(crate) async fn inplace(fx: &mut Fx) {
     });
     fx.deps.agents.save(&agent).await.expect("save");
 }
-
 pub(crate) async fn task_with(fx: &Fx, files: &[&str]) -> Task {
     let task = fx
         .tasks
@@ -196,12 +193,17 @@ pub(crate) async fn task_with(fx: &Fx, files: &[&str]) -> Task {
         )
         .await
         .expect("task");
+    start_owned(fx, task.id()).await
+}
+
+async fn start_owned(fx: &Fx, task: kas_domain::TaskId) -> Task {
+    let owner = kas_app::ProjectScope::Owner;
     fx.tasks
-        .assign(task.id(), Some(fx.worker))
+        .assign(owner, task, Some(fx.worker))
         .await
         .expect("assign");
     fx.tasks
-        .apply(task.id(), TaskCommand::Start)
+        .apply(owner, task, TaskCommand::Start)
         .await
         .expect("start")
 }
@@ -285,7 +287,6 @@ async fn await_finished(commands: &CommandService, id: CommandId) -> CommandRun 
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
-
 pub(crate) fn assert_pass(failures: &[kas_app::GateFailure]) {
     assert_eq!(failures, &[] as &[kas_app::GateFailure]);
 }

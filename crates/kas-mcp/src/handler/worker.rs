@@ -189,6 +189,7 @@ async fn send_to_coordinator(
 ) -> Result<Vec<kas_domain::Message>, AppError> {
     app.mailbox()
         .send(
+            kas_app::ProjectScope::Project(project),
             project,
             Sender::Agent { id: from },
             Recipient::Agent { id: coordinator },

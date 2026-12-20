@@ -1,9 +1,9 @@
 //! Send a human user message with optional attachments to a live agent.
 
 use super::AgentService;
-use crate::AppResult;
 use crate::ports::{PromptAttachment, PromptInput};
 use crate::services::attachment::load_in_project;
+use crate::{AppResult, ProjectScope};
 use kas_domain::{AgentId, Attachment, AttachmentId};
 
 impl AgentService {
@@ -17,11 +17,12 @@ impl AgentService {
     /// [`crate::AppError::Domain`] on invalid transitions, or provider failures.
     pub async fn send_user_input(
         &self,
+        scope: ProjectScope,
         id: AgentId,
         text: String,
         attachments: Vec<AttachmentId>,
     ) -> AppResult<()> {
-        let agent = self.load_agent(id).await?;
+        let agent = self.load_scoped_agent(scope, id).await?;
         let loaded = self
             .load_prompt_attachments(agent.project_id(), &attachments)
             .await?;
