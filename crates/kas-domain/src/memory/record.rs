@@ -209,6 +209,29 @@ impl MemoryRecord {
         Ok(())
     }
 
+    /// Activates a proposed rule (`Proposed` → `Active`). Only [`MemoryKind::Rule`] records may change.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when the record is not a rule, or
+    /// [`DomainError::InvalidTransition`] when the record is not proposed.
+    pub fn activate(&mut self) -> Result<(), DomainError> {
+        if self.kind != MemoryKind::Rule {
+            return Err(DomainError::Invalid {
+                field: "kind",
+                reason: "only rules can be activated",
+            });
+        }
+        if self.status != RecordStatus::Proposed {
+            return Err(DomainError::InvalidTransition {
+                machine: "memory_record",
+                from: self.status.name(),
+                command: "activate",
+            });
+        }
+        self.status = RecordStatus::Active;
+        Ok(())
+    }
+
     /// Withdraws an [`RecordStatus::Active`] or [`RecordStatus::Proposed`] record.
     ///
     /// # Errors

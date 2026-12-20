@@ -16,6 +16,7 @@ pub mod model_catalog_repo;
 pub mod permission_repo;
 pub mod plan_repo;
 pub mod project_repo;
+pub mod rule_repo;
 pub mod search_index;
 pub mod secret_store;
 pub mod settings_repo;

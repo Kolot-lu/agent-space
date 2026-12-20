@@ -55,7 +55,7 @@ pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
-    FakePlanRepo, FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
+    FakePlanRepo, FakeRuleRepo, FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
     InMemoryAttachmentRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
     InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryTaskRepo,
 };

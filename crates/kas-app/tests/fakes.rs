@@ -2,10 +2,11 @@
 
 use kas_app::testing::suites;
 use kas_app::testing::{
-    FakeFolderScanner, FakeModelCatalogRepo, FakePlanRepo, FakeSettingsRepo, InMemoryAgentRepo,
-    InMemoryCodeMapRepo, InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryMemoryRepo,
-    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo, InMemorySearchIndex,
-    InMemorySecretStore, InMemoryStorageMarks, InMemorySummaryRepo, InMemoryTaskRepo,
+    FakeFolderScanner, FakeModelCatalogRepo, FakePlanRepo, FakeRuleRepo, FakeSettingsRepo,
+    InMemoryAgentRepo, InMemoryCodeMapRepo, InMemoryEventLog, InMemoryIdentityUndoRepo,
+    InMemoryMemoryRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectRepo,
+    InMemorySearchIndex, InMemorySecretStore, InMemoryStorageMarks, InMemorySummaryRepo,
+    InMemoryTaskRepo,
 };
 
 #[tokio::test]
@@ -26,6 +27,17 @@ async fn task_repo_suite() {
 #[tokio::test]
 async fn plan_repo_suite() {
     suites::plan_repo::run(&FakePlanRepo::new()).await;
+}
+
+#[tokio::test]
+async fn rule_repo_suite() {
+    let memory = std::sync::Arc::new(InMemoryMemoryRepo::new());
+    suites::rule_repo::run(
+        &InMemoryProjectRepo::new(),
+        memory.as_ref(),
+        &FakeRuleRepo::new(memory.clone()),
+    )
+    .await;
 }
 
 #[tokio::test]

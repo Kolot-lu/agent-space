@@ -26,6 +26,7 @@ mod provider_setup;
 mod repo_files;
 mod repos;
 mod resources;
+mod rules;
 mod search_index;
 mod settings_repo;
 mod storage;
@@ -80,6 +81,7 @@ pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, HostProbe, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView, StoredResources,
 };
+pub use rules::RuleRepo;
 pub use search_index::SearchIndex;
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use storage::{ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};

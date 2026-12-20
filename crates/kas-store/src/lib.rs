@@ -24,7 +24,8 @@ pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteCodeMapRepo,
     SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
     SqliteModelCatalogRepo, SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo,
-    SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteRuleRepo, SqliteSearchIndex, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
+    SqliteTaskRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -135,6 +136,12 @@ impl Store {
     #[must_use]
     pub fn plans(&self) -> SqlitePlanRepo {
         SqlitePlanRepo::new(self.db.clone())
+    }
+
+    /// Rule-metadata repository handle sharing this store's connection.
+    #[must_use]
+    pub fn rules(&self) -> SqliteRuleRepo {
+        SqliteRuleRepo::new(self.db.clone())
     }
 
     /// Message repository handle sharing this store's connection.

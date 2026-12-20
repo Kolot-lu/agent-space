@@ -23,6 +23,7 @@ mod permission;
 mod plan;
 mod project;
 mod repo;
+mod rule;
 mod secret;
 mod storage;
 mod task;
@@ -82,6 +83,9 @@ pub use project::{
     ProjectIcon, ProjectIdentity, ProjectPatch,
 };
 pub use repo::Repo;
+pub use rule::{
+    CheckKind, RuleCheck, RuleGlob, RuleMeta, RuleScope, RuleSource, RuleTarget, rule_applies,
+};
 pub use secret::{SecretKey, SecretValue};
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,

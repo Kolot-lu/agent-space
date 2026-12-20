@@ -273,8 +273,22 @@ CREATE TABLE plan_phases (
 CREATE INDEX plan_phases_project_number ON plan_phases (project_id, number);
 ";
 
+/// Schema V17: rule metadata next to memory records of kind Rule.
+pub(crate) const V17: &str = r"
+CREATE TABLE rule_meta (
+    record_id TEXT PRIMARY KEY NOT NULL REFERENCES memory_records(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    source TEXT NOT NULL,
+    reason TEXT,
+    proposed_by TEXT NOT NULL,
+    enforced_by TEXT NOT NULL,
+    last_confirmed_at INTEGER,
+    last_matched_at INTEGER
+);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 16;
+pub const LATEST: u32 = 17;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -299,6 +313,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V14", V14),
         ("V15", V15),
         ("V16", V16),
+        ("V17", V17),
     ]
 }
 
@@ -338,6 +353,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (14, V14),
         (15, V15),
         (16, V16),
+        (17, V17),
     ];
     for &(version, sql) in steps {
         if version > target {

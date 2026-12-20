@@ -129,6 +129,12 @@ async fn plan_repo_suite() {
     suites::plan_repo::run(&store.plans()).await;
 }
 
+#[tokio::test]
+async fn rule_repo_suite() {
+    let store = memory_store();
+    suites::rule_repo::run(&store.projects(), &store.memory(), &store.rules()).await;
+}
+
 async fn seed_plan_projects(store: &Store) {
     for (n, name) in [(31, "Plan"), (32, "Other")] {
         let mut project = Project::new(
