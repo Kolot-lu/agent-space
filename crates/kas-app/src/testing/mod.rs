@@ -63,11 +63,11 @@ pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
 pub use repos::{
-    FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
-    InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
-    InMemoryTaskRepo,
+    FakeChangesetRepo, FakeContextSnapshotRepo, FakePlanRepo, FakeRuleRepo, FakeSecretRepo,
+    FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo,
+    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo,
+    InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo,
+    InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};

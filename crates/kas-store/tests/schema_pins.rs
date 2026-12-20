@@ -18,9 +18,8 @@ fn sha256_abc_hex_is_stable() {
 
 /// Pinned SHA-256 of every shipped `Vn` SQL text. Editing an old migration must fail this test
 /// (add a new version instead).
-#[test]
-fn migration_sql_hashes_are_pinned() {
-    let expected: &[(&str, &str)] = &[
+fn pinned_migration_hashes() -> &'static [(&'static str, &'static str)] {
+    &[
         (
             "V1",
             "81aed91d85a04efcbb3c0e47e6d098b11d01239674919128639213ef5a976946",
@@ -105,7 +104,16 @@ fn migration_sql_hashes_are_pinned() {
             "V21",
             "3edfe8ad98a91d1d6c63310ca242ce1b5d82a9d3c302ab1b9d86cab049eb8d7e",
         ),
-    ];
+        (
+            "V22",
+            "96e4a12bf640c4cdefbb647640a71b62ec293975ed9584ddf2b51d382972c6aa",
+        ),
+    ]
+}
+
+#[test]
+fn migration_sql_hashes_are_pinned() {
+    let expected = pinned_migration_hashes();
     let actual = version_sql();
     assert_eq!(
         actual.len(),

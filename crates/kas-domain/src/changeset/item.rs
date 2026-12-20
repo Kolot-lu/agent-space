@@ -1,0 +1,112 @@
+//! One item inside a changeset, its status, and the data needed to undo it.
+
+use super::kind::{ChangeClass, ChangeKind};
+use crate::{AutonomyPolicy, MemoryRecordId, ModelChoice, RoleName, SecretId};
+use serde::{Deserialize, Serialize};
+
+/// Lifecycle of one changeset item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ItemStatus {
+    /// Waiting to be applied or approved.
+    Pending,
+    /// Applied to the project.
+    Applied,
+    /// Rejected by the user.
+    Rejected,
+    /// Apply failed; the user may retry.
+    Failed {
+        /// Why the apply failed.
+        error: String,
+    },
+    /// Previously applied, then reversed.
+    Undone,
+}
+
+/// Data stored when an item is applied, used later by undo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum UndoData {
+    /// Restore the previous role model (`None` means there was no override).
+    RoleModel {
+        /// Role that was changed.
+        role: RoleName,
+        /// Choice before the change.
+        previous: Option<ModelChoice>,
+    },
+    /// Retire the rule that this item proposed.
+    RetireRule {
+        /// Proposed rule to retire.
+        rule: MemoryRecordId,
+    },
+    /// Restore the previous autonomy policy.
+    Autonomy {
+        /// Policy before the change.
+        previous: AutonomyPolicy,
+    },
+    /// Delete secrets that this item imported. The source file is not restored.
+    DeleteSecrets {
+        /// Secrets created by the import.
+        secrets: Vec<SecretId>,
+    },
+}
+
+/// One classified change inside a [`super::Changeset`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangeItem {
+    index: u16,
+    kind: ChangeKind,
+    class: ChangeClass,
+    status: ItemStatus,
+    undo: Option<UndoData>,
+}
+
+impl ChangeItem {
+    pub(super) fn new(index: u16, kind: ChangeKind, class: ChangeClass) -> Self {
+        Self {
+            index,
+            kind,
+            class,
+            status: ItemStatus::Pending,
+            undo: None,
+        }
+    }
+
+    /// Position of this item in the changeset, starting at 0.
+    #[must_use]
+    pub const fn index(&self) -> u16 {
+        self.index
+    }
+
+    /// What this item does.
+    #[must_use]
+    pub fn kind(&self) -> &ChangeKind {
+        &self.kind
+    }
+
+    /// Classification computed when the changeset was created.
+    #[must_use]
+    pub const fn class(&self) -> ChangeClass {
+        self.class
+    }
+
+    /// Current lifecycle status.
+    #[must_use]
+    pub fn status(&self) -> &ItemStatus {
+        &self.status
+    }
+
+    /// Undo payload filled when the item is applied.
+    #[must_use]
+    pub fn undo(&self) -> Option<&UndoData> {
+        self.undo.as_ref()
+    }
+
+    pub(super) fn set_status(&mut self, status: ItemStatus) {
+        self.status = status;
+    }
+
+    pub(super) fn set_undo(&mut self, undo: Option<UndoData>) {
+        self.undo = undo;
+    }
+}

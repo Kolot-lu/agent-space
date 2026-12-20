@@ -110,6 +110,10 @@ define_id!(
     /// Identifies a [`SecretUse`](crate::SecretUse).
     SecretUseId
 );
+define_id!(
+    /// Identifies a [`Changeset`](crate::Changeset).
+    ChangesetId
+);
 
 #[cfg(test)]
 mod tests {

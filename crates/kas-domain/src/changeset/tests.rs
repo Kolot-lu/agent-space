@@ -1,0 +1,144 @@
+//! Classification, validation and class assignment of changesets.
+
+use super::test_helpers::{
+    changeset, id, import_secrets, model, policy, project, role, rule_input,
+};
+use super::{ChangeAuthor, ChangeClass, ChangeKind, Changeset, ItemStatus};
+use crate::{AutonomyMode, AutonomyPolicy, DomainError};
+use time::OffsetDateTime;
+
+#[test]
+fn classification_table() {
+    let current = policy(AutonomyMode::Semi, 3, Some(1_000), Some(30));
+    assert_eq!(
+        ChangeKind::SetRoleModel {
+            role: role(),
+            choice: Some(model()),
+        }
+        .class(&current),
+        ChangeClass::Safe
+    );
+    assert_eq!(
+        ChangeKind::ProposeRule {
+            input: rule_input()
+        }
+        .class(&current),
+        ChangeClass::Safe
+    );
+    assert_eq!(ChangeKind::StartIndexing.class(&current), ChangeClass::Safe);
+    assert_eq!(import_secrets().class(&current), ChangeClass::Sensitive);
+
+    let raise_mode = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Auto, 3, Some(1_000), Some(30)),
+    };
+    assert_eq!(raise_mode.class(&current), ChangeClass::Sensitive);
+
+    let lower_mode = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Manual, 3, Some(1_000), Some(30)),
+    };
+    assert_eq!(lower_mode.class(&current), ChangeClass::Safe);
+
+    let raise_tokens = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Semi, 3, Some(2_000), Some(30)),
+    };
+    assert_eq!(raise_tokens.class(&current), ChangeClass::Sensitive);
+
+    let lower_tokens = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Semi, 3, Some(500), Some(30)),
+    };
+    assert_eq!(lower_tokens.class(&current), ChangeClass::Safe);
+
+    let unlimited = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Semi, 3, None, Some(30)),
+    };
+    assert_eq!(unlimited.class(&current), ChangeClass::Sensitive);
+
+    let raise_failures = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Semi, 4, Some(1_000), Some(30)),
+    };
+    assert_eq!(raise_failures.class(&current), ChangeClass::Sensitive);
+
+    let lower_failures = ChangeKind::SetAutonomy {
+        policy: policy(AutonomyMode::Semi, 2, Some(1_000), Some(30)),
+    };
+    assert_eq!(lower_failures.class(&current), ChangeClass::Safe);
+}
+
+#[test]
+fn new_validates_reason_and_item_count() {
+    let current = AutonomyPolicy::new_default();
+    let kinds = vec![ChangeKind::StartIndexing];
+    let empty = Changeset::new(
+        id(1),
+        project(),
+        ChangeAuthor::User,
+        "   ".into(),
+        kinds.clone(),
+        &current,
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    assert!(matches!(
+        empty,
+        Err(DomainError::Invalid {
+            field: "reason",
+            ..
+        })
+    ));
+    let long = Changeset::new(
+        id(1),
+        project(),
+        ChangeAuthor::User,
+        "x".repeat(501),
+        kinds.clone(),
+        &current,
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    assert!(matches!(
+        long,
+        Err(DomainError::Invalid {
+            field: "reason",
+            ..
+        })
+    ));
+    let none = Changeset::new(
+        id(1),
+        project(),
+        ChangeAuthor::User,
+        "ok".into(),
+        Vec::new(),
+        &current,
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    assert!(matches!(
+        none,
+        Err(DomainError::Invalid { field: "items", .. })
+    ));
+    let too_many = Changeset::new(
+        id(1),
+        project(),
+        ChangeAuthor::User,
+        "ok".into(),
+        vec![ChangeKind::StartIndexing; 201],
+        &current,
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    assert!(matches!(
+        too_many,
+        Err(DomainError::Invalid { field: "items", .. })
+    ));
+}
+
+#[test]
+fn new_assigns_index_and_class() {
+    let current = AutonomyPolicy::new_default();
+    let sheet = changeset(vec![ChangeKind::StartIndexing, import_secrets()], &current);
+    assert_eq!(sheet.reason(), "apply settings");
+    assert_eq!(sheet.items().len(), 2);
+    assert_eq!(sheet.items()[0].index(), 0);
+    assert_eq!(sheet.items()[0].class(), ChangeClass::Safe);
+    assert_eq!(sheet.items()[1].index(), 1);
+    assert_eq!(sheet.items()[1].class(), ChangeClass::Sensitive);
+    assert!(matches!(sheet.items()[0].status(), ItemStatus::Pending));
+    assert!(sheet.items()[0].undo().is_none());
+    assert!(sheet.open());
+}

@@ -10,6 +10,7 @@ mod agent;
 mod attachment;
 /// Autonomy policy, budget and stop-reason types.
 pub mod autonomy;
+mod changeset;
 pub mod command;
 mod error;
 mod event;
@@ -48,6 +49,9 @@ pub use autonomy::{
     AutonomyMode, AutonomyPolicy, AutonomyState, Budget, StopReason as AutonomyStopReason,
     format_token_count,
 };
+pub use changeset::{
+    ChangeAuthor, ChangeClass, ChangeItem, ChangeKind, Changeset, ItemStatus, UndoData,
+};
 pub use command::{
     CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
     QueueReason, WaitMode, classify_command,
@@ -58,8 +62,9 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, MessageId, PermissionRequestId,
-    PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, SecretId, SecretUseId, TaskId,
+    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId, MessageId,
+    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, SecretId, SecretUseId,
+    TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -94,13 +99,14 @@ pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
 pub use rule::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CORRECTION_SIMILARITY, CheckKind,
     DUPLICATE_MIN_SIMILARITY, DaemonCheck, ExportFile, ImportCandidate, RuleCheck, RuleFileFormat,
-    RuleGlob, RuleIssue, RuleIssueKind, RuleMeta, RuleScope, RuleSource, RuleTarget, STALE_WEEKS,
-    StaleReason, StaleRule, classify_pair, has_negation, make_title, render_rules, rule_applies,
-    rule_similarity, rule_tokens, scopes_overlap, split_rules,
+    RuleGlob, RuleInput, RuleIssue, RuleIssueKind, RuleMeta, RuleScope, RuleSource, RuleTarget,
+    STALE_WEEKS, StaleReason, StaleRule, classify_pair, has_negation, make_title, render_rules,
+    rule_applies, rule_similarity, rule_tokens, scopes_overlap, split_rules,
 };
 pub use secret::{
-    DotenvParse, Secret, SecretEnv, SecretKey, SecretName, SecretScope, SecretUse, SecretValue,
-    env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv,
+    DotenvParse, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
+    SecretUse, SecretValue, env_label_for_file, is_env_file_name, is_example_env_file,
+    parse_dotenv,
 };
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,

@@ -6,6 +6,7 @@ pub mod account_usage;
 pub mod agent_repo;
 pub mod attachments;
 pub mod autonomy_repo;
+pub mod changeset_repo;
 pub mod code_map_repo;
 pub mod context_snapshot_repo;
 pub mod event_log;

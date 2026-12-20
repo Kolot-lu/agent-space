@@ -6,6 +6,7 @@ mod names;
 
 use crate::error::DomainError;
 use crate::{ProviderId, SecretId};
+use serde::{Deserialize, Serialize};
 use std::fmt::{self, Display, Formatter};
 
 pub use dotenv::{
@@ -13,6 +14,15 @@ pub use dotenv::{
 };
 pub use meta::{Secret, SecretScope, SecretUse};
 pub use names::{SecretEnv, SecretName};
+
+/// One `.env` key proposed for import into the vault (names only, never values).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SecretImportItem {
+    /// Environment-variable name.
+    pub name: SecretName,
+    /// Human-readable description stored with the secret.
+    pub description: String,
+}
 
 /// Keychain entry name. Provider API keys use `provider.<id>.api_key`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]

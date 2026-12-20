@@ -6,6 +6,7 @@ mod attachment_files;
 mod attachments;
 mod autonomy;
 mod backup_store;
+mod changesets;
 mod code_indexer;
 mod code_map;
 mod commands;
@@ -50,6 +51,7 @@ pub use attachment_files::{AttachmentFiles, StoredFile};
 pub use attachments::AttachmentRepo;
 pub use autonomy::AutonomyRepo;
 pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};
+pub use changesets::ChangesetRepo;
 pub use code_indexer::CodeIndexer;
 pub use code_map::CodeMapRepo;
 pub use commands::{

@@ -351,8 +351,20 @@ CREATE TABLE secret_uses (
 CREATE INDEX secret_uses_project ON secret_uses (project_id);
 ";
 
+/// Schema V22: settings changesets stored as JSON payloads.
+pub(crate) const V22: &str = r"
+CREATE TABLE changesets (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    open INTEGER NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX changesets_project_open_created ON changesets (project_id, open, created_at);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 21;
+pub const LATEST: u32 = 22;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -382,6 +394,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V19", V19),
         ("V20", V20),
         ("V21", V21),
+        ("V22", V22),
     ]
 }
 
@@ -426,6 +439,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (19, V19),
         (20, V20),
         (21, V21),
+        (22, V22),
     ];
     for &(version, sql) in steps {
         if version > target {

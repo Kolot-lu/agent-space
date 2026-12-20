@@ -4,6 +4,7 @@ mod check;
 mod glob;
 mod hygiene;
 mod import;
+mod input;
 mod meta;
 mod scope;
 
@@ -19,6 +20,7 @@ pub use hygiene::{
 pub use import::{
     ExportFile, ImportCandidate, RuleFileFormat, make_title, render_rules, split_rules,
 };
+pub use input::RuleInput;
 pub use meta::{RuleMeta, RuleSource};
 pub use scope::RuleScope;
 

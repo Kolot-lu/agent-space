@@ -5,20 +5,7 @@ use kas_domain::{
     RuleMeta, RuleScope,
 };
 
-/// Title, body, scope and tags for a new or edited rule.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuleInput {
-    /// One-line rule text.
-    pub title: String,
-    /// Details and rationale.
-    pub body: String,
-    /// Where the rule applies.
-    pub scope: RuleScope,
-    /// Record tags.
-    pub tags: Vec<String>,
-    /// Why the rule was proposed, if given.
-    pub reason: Option<String>,
-}
+pub use kas_domain::RuleInput;
 
 /// A rule record together with its metadata row.
 #[derive(Debug, Clone, PartialEq, Eq)]

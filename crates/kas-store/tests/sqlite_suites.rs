@@ -2,8 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use kas_app::ProjectRepo;
 use kas_app::testing::suites;
+use kas_app::{ChangesetRepo, ProjectRepo};
 use kas_domain::test_support::abs_path;
 use kas_domain::{Project, ProjectId, ProjectName};
 use kas_store::{Store, open_in_memory};
@@ -157,6 +157,39 @@ async fn autonomy_repo_suite() {
 async fn secret_repo_suite() {
     let store = memory_store();
     suites::secret_repo::run(&store.projects(), &store.secrets()).await;
+}
+
+#[tokio::test]
+async fn changeset_repo_suite() {
+    let store = memory_store();
+    suites::changeset_repo::run(&store.projects(), &store.changesets()).await;
+}
+
+#[tokio::test]
+async fn project_delete_removes_changesets() {
+    let store = memory_store();
+    let project = ProjectId::from_uuid(Uuid::from_u128(51));
+    let mut entity = Project::new(
+        project,
+        ProjectName::new("ChgDel").expect("name"),
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    entity.set_root(abs_path("changeset-delete")).expect("root");
+    store.projects().save(&entity).await.expect("project");
+    let sheet = kas_domain::Changeset::new(
+        kas_domain::ChangesetId::from_uuid(Uuid::from_u128(61)),
+        project,
+        kas_domain::ChangeAuthor::User,
+        "delete me".into(),
+        vec![kas_domain::ChangeKind::StartIndexing],
+        &kas_domain::AutonomyPolicy::new_default(),
+        OffsetDateTime::UNIX_EPOCH,
+    )
+    .expect("changeset");
+    store.changesets().save(&sheet).await.expect("save");
+    store.projects().delete_data(project).await.expect("delete");
+    let loaded = store.changesets().get(sheet.id()).await.expect("get");
+    assert_eq!(loaded, None);
 }
 
 #[tokio::test]
