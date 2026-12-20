@@ -15,13 +15,16 @@ testing = []
 [dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
+aes-gcm = { workspace = true }
 async-trait = { workspace = true }
 flate2 = { workspace = true }
+getrandom = { workspace = true }
 futures-util = { workspace = true }
 hex = { workspace = true }
 image = { workspace = true }
 keyring = { workspace = true }
 reqwest = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 sysinfo = { workspace = true }
 tar = { workspace = true }

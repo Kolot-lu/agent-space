@@ -27,6 +27,6 @@ pub use git::{GitFolderScanner, GitRepoFiles, GitWorkspace};
 pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, StdioKind, kill_tree};
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;
-pub use secrets::KeyringSecretStore;
+pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
 pub use storage::FsStorageScanner;
 pub use url_opener::SystemUrlOpener;

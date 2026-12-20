@@ -14,8 +14,8 @@ use kas_providers::{
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
 use kas_runtime::{
-    FsAttachmentFiles, FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher,
-    KeyringSecretStore, SystemUrlOpener,
+    FileVaultSecretStore, FsAttachmentFiles, FsProjectAssets, GitFolderScanner, GitWorkspace,
+    HttpArtifactFetcher, KeyringSecretStore, SecretStoreChain, SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -35,6 +35,16 @@ pub(super) struct Host {
     pub deps: Deps,
 }
 
+/// Keychain first; encrypted file vault under `<data dir>/secrets` when the OS has no keychain.
+fn secret_store_chain(
+    data_dir: &Path,
+) -> SecretStoreChain<KeyringSecretStore, FileVaultSecretStore> {
+    let dir = data_dir.join("secrets");
+    SecretStoreChain::lazy(KeyringSecretStore::new("agent-space"), move || {
+        FileVaultSecretStore::open(&dir)
+    })
+}
+
 /// Builds secrets, the provider registry, MCP access and application [`Deps`].
 ///
 /// # Errors
@@ -49,8 +59,10 @@ pub(super) fn prepare_host(
     local_offset: UtcOffset,
 ) -> anyhow::Result<Host> {
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
-    let secrets: Arc<dyn SecretStore> =
-        secrets_override.unwrap_or_else(|| Arc::new(KeyringSecretStore::new("agent-space")));
+    let secrets: Arc<dyn SecretStore> = match secrets_override {
+        Some(store) => store,
+        None => Arc::new(secret_store_chain(&config.data_dir)),
+    };
     let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
