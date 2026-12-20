@@ -163,6 +163,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>
         <AgentDetail
           agent={props.selectedAgent}
+          agents={props.agents}
           client={props.client}
           busy={props.busy}
           error={props.error}

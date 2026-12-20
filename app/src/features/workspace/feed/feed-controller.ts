@@ -2,6 +2,7 @@ import { cleanup, effect, signal, untracked } from "nsh";
 import {
   errorMessage,
   listFeed,
+  listQuestions,
   listReports,
   type DaemonClient,
 } from "../../../api";
@@ -9,6 +10,7 @@ import type {
   Event,
   FeedEntryDto,
   Project,
+  QuestionDto,
   ReportDto,
 } from "../../../generated";
 import {
@@ -20,8 +22,10 @@ import {
   upsertById,
 } from "./feed-helpers";
 
+const QUESTIONS_PAGE_SIZE = 50;
+
 /**
- * Project feed store: initial pages, live merge, load older.
+ * Project feed store: initial pages, live merge, load older, open questions.
  */
 export function createFeedController(options: {
   readonly client: () => DaemonClient;
@@ -29,12 +33,14 @@ export function createFeedController(options: {
 }) {
   const entries = signal<FeedEntryDto[]>([]);
   const reports = signal<ReportDto[]>([]);
+  const questions = signal<QuestionDto[]>([]);
   const feedReady = signal(false);
   const feedError = signal<string | null>(null);
   const hasMore = signal(false);
   const loadingOlder = signal(false);
 
   let generation = 0;
+  let questionTick = 0;
   let liveFeed: FeedEntryDto[] = [];
   let liveReports: ReportDto[] = [];
 
@@ -64,6 +70,26 @@ export function createFeedController(options: {
       }
       feedError.set(errorMessage(err));
       feedReady.set(true);
+    }
+    void loadQuestions();
+  }
+
+  async function loadQuestions(): Promise<void> {
+    const tick = ++questionTick;
+    try {
+      const rows = await listQuestions(
+        untracked(() => options.client()),
+        untracked(() => options.project()).id,
+        true,
+        QUESTIONS_PAGE_SIZE,
+      );
+      if (tick === questionTick) {
+        questions.set(rows);
+      }
+    } catch {
+      if (tick === questionTick) {
+        questions.set([]);
+      }
     }
   }
 
@@ -104,6 +130,12 @@ export function createFeedController(options: {
 
   function applyEvent(event: Event): void {
     const projectId = untracked(() => options.project()).id;
+    if (event.type === "question_changed") {
+      if (event.project === projectId) {
+        void loadQuestions();
+      }
+      return;
+    }
     if (event.type === "feed_appended") {
       if (event.entry.project !== projectId) {
         return;
@@ -134,11 +166,13 @@ export function createFeedController(options: {
     const client = options.client();
     entries.set([]);
     reports.set([]);
+    questions.set([]);
     hasMore.set(false);
     void loadAll();
     const unsubscribe = client.subscribe(applyEvent);
     cleanup(() => {
       generation += 1;
+      questionTick += 1;
       unsubscribe();
     });
   });
@@ -146,6 +180,7 @@ export function createFeedController(options: {
   return {
     entries,
     reports,
+    questions,
     feedReady,
     feedError,
     hasMore,

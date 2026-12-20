@@ -21,6 +21,7 @@ export type AgentDetailHeaderProps = {
   readonly agent: Agent;
   readonly busy?: boolean;
   readonly clientPresent: boolean;
+  readonly waitLabel?: string | null;
   readonly showLimit: boolean;
   readonly limit: LimitState | null;
   readonly nowMs?: number;
@@ -52,8 +53,16 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
           else={
             <Badge
               testID="workspace-detail-status"
-              status={mapAgentStatus(props.agent.status).kind}
-              label={mapAgentStatus(props.agent.status).label}
+              status={
+                props.waitLabel != null && props.waitLabel !== ""
+                  ? "waiting"
+                  : mapAgentStatus(props.agent.status).kind
+              }
+              label={
+                props.waitLabel != null && props.waitLabel !== ""
+                  ? props.waitLabel
+                  : mapAgentStatus(props.agent.status).label
+              }
             />
           }
         >

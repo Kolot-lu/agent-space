@@ -263,6 +263,7 @@ export function TaskDetail(props: TaskDetailProps) {
             client={props.client}
             active={tab() === "timeline"}
             fingerprint={liveFingerprint()}
+            agents={props.agents}
             onOpenAgent={props.onOpenAgent}
           />
         </If>

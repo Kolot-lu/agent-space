@@ -43,6 +43,7 @@ export type FeedStreamProps = {
   readonly loadingOlder: boolean;
   readonly onLoadOlder: () => void;
   readonly onOpenTask?: (taskId: TaskId) => void;
+  readonly onOpenQuestion?: (questionId: string) => void;
 };
 
 /**
@@ -136,6 +137,7 @@ export function FeedStream(props: FeedStreamProps) {
                       agents={() => props.agents}
                       tasks={() => props.tasks}
                       onOpenTask={props.onOpenTask}
+                      onOpenQuestion={props.onOpenQuestion}
                     />
                   </If>
                 </View>

@@ -1,6 +1,8 @@
 import { Scroll, Text, View } from "nsh";
 import type {
+  Agent,
   FileChange,
+  QuestionDto,
   TaskTimeline,
   TimelineEntry,
 } from "../../generated";
@@ -18,6 +20,8 @@ export type TaskDetailTimelineProps = {
   readonly timeline: TaskTimeline | null;
   readonly replay: Omit<TimelineReplayProps, "from" | "to">;
   readonly selectedIndex: number | null;
+  readonly selectedQuestion?: QuestionDto | null;
+  readonly agents?: readonly Agent[];
   readonly canOpenAgent: boolean;
   readonly diffFiles: readonly FileChange[] | null;
   readonly diffLoading: boolean;
@@ -130,6 +134,8 @@ function TimelineBody(
           canOpenAgent={props.canOpenAgent}
           diffFiles={props.diffFiles}
           diffLoading={props.diffLoading}
+          question={props.selectedQuestion}
+          agents={props.agents}
           onOpenAgent={props.onOpenAgent}
           onShowDiff={props.onShowDiff}
         />

@@ -1,5 +1,6 @@
 import { View } from "nsh";
 import type { Agent, ReportDto, Task, TaskId } from "../../../generated";
+import { FeedQuestionLine } from "./feed-question-line";
 import { FeedStatusLine } from "./feed-status-line";
 import {
   agentNameOf,
@@ -18,6 +19,7 @@ export type FeedEntryRowProps = {
   readonly agents: () => readonly Agent[];
   readonly tasks: () => readonly Task[] | null | undefined;
   readonly onOpenTask?: (taskId: TaskId) => void;
+  readonly onOpenQuestion?: (questionId: string) => void;
 };
 
 /**
@@ -42,7 +44,25 @@ export function FeedEntryRow(props: FeedEntryRowProps) {
           onOpenTask={props.onOpenTask}
         />
       </If>
-      <If when={entry().kind.kind !== "report" || report() == null}>
+      <If when={entry().kind.kind === "question"}>
+        <FeedQuestionLine
+          testID={`feed-line-${entry().id}`}
+          at={entry().at}
+          text={entry().text}
+          onOpen={() => {
+            const kind = entry().kind;
+            if (kind.kind === "question") {
+              props.onOpenQuestion?.(kind.question);
+            }
+          }}
+        />
+      </If>
+      <If
+        when={
+          entry().kind.kind !== "question" &&
+          (entry().kind.kind !== "report" || report() == null)
+        }
+      >
         <FeedStatusLine
           testID={`feed-line-${entry().id}`}
           at={entry().at}

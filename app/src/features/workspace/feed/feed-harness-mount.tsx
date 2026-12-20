@@ -4,38 +4,26 @@ import { createDaemonClient } from "../../../api";
 import { PROTOCOL_VERSION } from "../../../api/constants";
 import { FakeWebSocket } from "../../../api/fake-socket";
 import type {
-  AutonomyState,
-  ClientMessage,
-  CommandOutput,
-  Event,
-  FeedEntryDto,
-  ReportDto,
-  RequestId,
-  ServerMessage,
+  AutonomyState, ClientMessage, CommandOutput, Event, FeedEntryDto,
+  QuestionDto, ReportDto, RequestId, ServerMessage,
 } from "../../../generated";
-import { Button } from "../../../ui";
 import { SAMPLE_AGENTS } from "../sample-agents";
+import { FeedHarnessTools } from "./feed-harness-tools";
 import { FeedScreen } from "./feed-screen";
 import {
-  FEED_CHAT,
-  FEED_COORD,
-  FEED_ENTRIES,
-  FEED_POLICY,
-  FEED_PROJECT,
-  FEED_RUNNING,
-  FEED_STOPPED,
-  FEED_TASKS,
-  OTHER_PROJECT,
-  REPORT_BLOCKED_DTO,
-  REPORT_DONE_DTO,
-  olderFeedPage,
+  FEED_CHAT, FEED_COORD, FEED_ENTRIES, FEED_POLICY, FEED_PROJECT,
+  FEED_RUNNING, FEED_STOPPED, FEED_TASKS, OTHER_PROJECT,
+  REPORT_BLOCKED_DTO, REPORT_DONE_DTO, olderFeedPage,
 } from "./feed-fixtures";
+import { ANSWERED_QUESTION, ESCALATED_QUESTION, FEED_QUESTION_ENTRY } from "./feed-question-fixtures";
+import { questionChangedEvent, replyQuestionCommand } from "./feed-harness-questions-cmd";
 
 export type FeedHarnessOptions = {
   readonly failLoads?: boolean;
   readonly empty?: boolean;
   readonly stopped?: boolean;
   readonly tools?: boolean;
+  readonly questions?: boolean;
 };
 
 /**
@@ -57,7 +45,14 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
       options.empty === true ? [] : [REPORT_DONE_DTO, REPORT_BLOCKED_DTO],
     );
     const liveFeed = signal<FeedEntryDto[]>(
-      options.empty === true ? [] : [...FEED_ENTRIES],
+      options.empty === true
+        ? []
+        : options.questions === true
+          ? [...FEED_ENTRIES, FEED_QUESTION_ENTRY]
+          : [...FEED_ENTRIES],
+    );
+    const liveQuestions = signal<QuestionDto[]>(
+      options.questions === true ? [ESCALATED_QUESTION] : [],
     );
 
     const client = createDaemonClient({
@@ -130,6 +125,26 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
         );
         replyOk(id, { type: "done" });
         pushEvent({ type: "autonomy_changed", project: FEED_PROJECT.id });
+        return;
+      }
+      if (
+        replyQuestionCommand(
+          command,
+          id,
+          liveQuestions,
+          replyOk,
+          (failId, message) =>
+            reply({
+              type: "response",
+              id: failId,
+              outcome: {
+                status: "failure",
+                error: { code: "not_found", message },
+              },
+            }),
+          (answered) => pushEvent(questionChangedEvent(answered)),
+        )
+      ) {
         return;
       }
       if (command.type === "tail_events") {
@@ -230,18 +245,30 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
     }
 
     client.start();
-
     return (
       <View class="flex-1">
         <If when={showTools}>
-          <View class="flex-row flex-wrap items-center gap-2 px-2 py-1 border-b border-border flex-none">
-            <Button label="Allow loads" size="sm" testID="feed-harness-fail" onPress={() => failLoads.set(false)} />
-            <Button label="Reload fail" size="sm" testID="feed-harness-reload-fail" onPress={() => { failLoads.set(true); remount(); }} />
-            <Button label="Older pages" size="sm" testID="feed-harness-older" onPress={() => { older.set(true); remount(); }} />
-            <Button label="Stop now" size="sm" testID="feed-harness-stop" onPress={() => { autonomy.set(FEED_STOPPED); pushEvent({ type: "autonomy_changed", project: FEED_PROJECT.id }); }} />
-            <Button label="Push live" size="sm" testID="feed-harness-live" onPress={() => pushLive()} />
-            <Button label="Other project" size="sm" testID="feed-harness-other" onPress={() => pushOther()} />
-          </View>
+          <FeedHarnessTools
+            onAllow={() => failLoads.set(false)}
+            onReloadFail={() => {
+              failLoads.set(true);
+              remount();
+            }}
+            onOlder={() => {
+              older.set(true);
+              remount();
+            }}
+            onStop={() => {
+              autonomy.set(FEED_STOPPED);
+              pushEvent({ type: "autonomy_changed", project: FEED_PROJECT.id });
+            }}
+            onLive={() => pushLive()}
+            onOther={() => pushOther()}
+            onResolveQuestion={() => {
+              liveQuestions.set([ANSWERED_QUESTION]);
+              pushEvent(questionChangedEvent(ANSWERED_QUESTION));
+            }}
+          />
         </If>
         <If when={ready() && mounted()}>
           <View class="flex-1 min-h-0">

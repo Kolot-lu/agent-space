@@ -1,7 +1,8 @@
 import { Text, View } from "nsh";
-import type { FileChange, TimelineEntry } from "../../generated";
+import type { Agent, FileChange, QuestionDto, TimelineEntry } from "../../generated";
 import { Button, Panel } from "../../ui";
 import { formatClockHm } from "../../ui";
+import { QuestionBubble } from "../questions";
 import { FileChangesPanel } from "./file-changes-panel";
 import { LANE_LABELS } from "./timeline-helpers";
 
@@ -10,6 +11,8 @@ export type TimelineSelectionProps = {
   readonly canOpenAgent: boolean;
   readonly diffFiles: readonly FileChange[] | null;
   readonly diffLoading: boolean;
+  readonly question?: QuestionDto | null;
+  readonly agents?: readonly Agent[];
   readonly onOpenAgent: () => void;
   readonly onShowDiff: () => void;
 };
@@ -51,12 +54,19 @@ export function TimelineSelection(props: TimelineSelectionProps) {
           />
         </If>
       </View>
-      <Text
-        testID="timeline-selection-title"
-        class="text-[13px] leading-[18px] text-foreground"
-      >
-        {`${LANE_LABELS[props.entry.lane]} · ${props.entry.title}`}
-      </Text>
+      <If when={props.question}>
+        {(question) => (
+          <QuestionBubble question={question()} agents={props.agents} />
+        )}
+      </If>
+      <If when={props.question == null}>
+        <Text
+          testID="timeline-selection-title"
+          class="text-[13px] leading-[18px] text-foreground"
+        >
+          {`${LANE_LABELS[props.entry.lane]} · ${props.entry.title}`}
+        </Text>
+      </If>
       <If when={props.diffLoading}>
         <Text
           testID="timeline-diff-loading"

@@ -1,9 +1,10 @@
 import { cleanup, effect, keymap, signal } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { AgentId, FileChange, Task, TaskTimeline } from "../../generated";
+import type { Agent, AgentId, FileChange, Task, TaskTimeline } from "../../generated";
 import { runCheckpointDiff } from "./checkpoint-actions";
 import { TaskDetailTimeline } from "./task-detail-timeline";
 import { loadTimelineIfNeeded } from "./timeline-actions";
+import { createTimelineQuestionMatch } from "./timeline-question-load";
 import {
   PLAY_TICK_MS,
   buildPlayMap,
@@ -20,6 +21,7 @@ export type TaskDetailTimelineHostProps = {
   readonly client: DaemonClient;
   readonly active: boolean;
   readonly fingerprint: string;
+  readonly agents?: readonly Agent[];
   readonly onOpenAgent?: (agentId: AgentId) => void;
 };
 
@@ -45,6 +47,11 @@ export function TaskDetailTimelineHost(props: TaskDetailTimelineHostProps) {
   let timer: ReturnType<typeof setInterval> | null = null;
   let unbindKeys: (() => void) | null = null;
   const signals = { timeline, loading, error, loadedFingerprint };
+  const asked = createTimelineQuestionMatch({
+    client: () => props.client,
+    task: () => props.task,
+    active: () => props.active,
+  });
 
   function stopPlay(): void {
     playing.set(false);
@@ -272,6 +279,8 @@ export function TaskDetailTimelineHost(props: TaskDetailTimelineHostProps) {
         onSliderFocus: (focused) => sliderFocused.set(focused),
       }}
       selectedIndex={selectedIndex()}
+      selectedQuestion={asked.questionFor(selectedEntry())}
+      agents={props.agents}
       canOpenAgent={props.onOpenAgent != null}
       diffFiles={diffFiles()}
       diffLoading={diffLoading()}

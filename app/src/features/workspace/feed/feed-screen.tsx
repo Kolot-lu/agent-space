@@ -30,6 +30,8 @@ import {
 } from "./autonomy-header";
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
+import { FeedQuestionStack } from "./feed-question-stack";
+import { FeedQuestionSummary } from "./feed-question-summary";
 import { FeedStream } from "./feed-stream";
 
 export type FeedScreenProps = {
@@ -66,6 +68,7 @@ export function FeedScreen(props: FeedScreenProps) {
     client: () => props.client,
     project: () => props.project,
   });
+  const highlightId = signal<string | null>(null);
   const autonomyOf = bindProjectAutonomy({
     client: () => props.client,
     projectId: () => props.project.id,
@@ -132,8 +135,14 @@ export function FeedScreen(props: FeedScreenProps) {
     }
   }
 
+  const escalatedCount = (): number =>
+    feed.questions().filter((question) => question.status === "escalated")
+      .length;
+
   const showEmpty = (): boolean =>
-    props.coordinator == null && feed.entries().length === 0;
+    props.coordinator == null &&
+    feed.entries().length === 0 &&
+    escalatedCount() === 0;
 
   const showStream = (): boolean =>
     props.coordinator != null || feed.entries().length > 0;
@@ -186,6 +195,14 @@ export function FeedScreen(props: FeedScreenProps) {
           }}
         />
 
+        <FeedQuestionStack
+          questions={feed.questions()}
+          client={props.client}
+          agents={props.agents}
+          tasks={props.tasks}
+          highlightId={highlightId()}
+        />
+
         <If when={showEmpty()}>
           <EmptyState
             testID="feed-empty"
@@ -207,6 +224,7 @@ export function FeedScreen(props: FeedScreenProps) {
             loadingOlder={feed.loadingOlder()}
             onLoadOlder={() => void feed.loadOlder()}
             onOpenTask={props.onOpenTask}
+            onOpenQuestion={(questionId) => highlightId.set(questionId)}
           />
         </If>
 
@@ -258,6 +276,7 @@ export function FeedScreen(props: FeedScreenProps) {
           onAnswer={props.onAnswer}
           onSelectAgent={props.onSelectAgent}
         />
+        <FeedQuestionSummary questions={feed.questions()} />
         <FeedProjectTokens agents={props.agents} />
       </View>
     </View>

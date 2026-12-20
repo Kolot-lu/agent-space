@@ -21,6 +21,8 @@ import { AgentDetailHeader } from "./agent-detail-header";
 import { ChatDropHost } from "./chat-drop-host";
 import type { PickChatFilesFn } from "./pick-chat-files";
 import type { ComposerHandle } from "../../ui";
+import { AgentOpenQuestion } from "./agent-open-question";
+import { createAgentQuestions } from "./agent-question";
 import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { agentActionFlags } from "./agent-actions";
@@ -59,6 +61,8 @@ export type AgentDetailProps = {
   readonly limits?: readonly LimitState[];
   /** Clock for relative "in N min" text (minute tick). */
   readonly nowMs?: number;
+  /** Project agents, used to name an answering agent on a question. */
+  readonly agents?: readonly Agent[];
 } & AgentActionHandlers;
 
 /**
@@ -70,6 +74,10 @@ export function AgentDetail(props: AgentDetailProps) {
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const modeChange = createPermissionModeChange();
   const catalog = props.client != null ? createModelCatalog(props.client) : null;
+  const asked = createAgentQuestions({
+    client: () => props.client,
+    agent: () => props.agent,
+  });
 
   effect(() => {
     const agent = props.agent;
@@ -172,6 +180,7 @@ export function AgentDetail(props: AgentDetailProps) {
               busy={props.busy}
               clientPresent={props.client != null}
               showLimit={showLimit()}
+              waitLabel={asked.waitLabel()}
               limit={activeLimit()}
               nowMs={props.nowMs}
               commandHint={commandHint()}
@@ -188,6 +197,11 @@ export function AgentDetail(props: AgentDetailProps) {
               onResume={props.onResume}
               onStop={props.onStop}
               runAction={runAction}
+            />
+
+            <AgentOpenQuestion
+              question={asked.openQuestion()}
+              agents={props.agents}
             />
 
             <If
