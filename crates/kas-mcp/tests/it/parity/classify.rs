@@ -80,6 +80,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::RetireRule { .. } => Parity::Tool("retire_rule"),
         Command::ListStaleRules { .. } => Parity::Tool("list_stale_rules"),
         Command::GetTaskContext { .. } => Parity::Tool("get_task_context"),
+        Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
+            "project feed and reports for the app; post_status is the MCP write side",
+        ),
         _ => return None,
     })
 }
@@ -306,5 +309,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ExportRules { .. } => "ExportRules",
         Command::SetRuleChecks { .. } => "SetRuleChecks",
         Command::GetTaskContext { .. } => "GetTaskContext",
+        Command::ListFeed { .. } => "ListFeed",
+        Command::ListReports { .. } => "ListReports",
     }
 }

@@ -44,6 +44,7 @@ export {
 export { listLimits, resumeAgentNow } from "./limits";
 export { listAccountUsage } from "./account-usage";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
+export { listFeed, listReports } from "./feed";
 export {
   listProviders,
   listModels,

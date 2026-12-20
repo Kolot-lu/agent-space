@@ -17,8 +17,8 @@ use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
     DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
-    SettingsService, StorageService, TimelineService,
+    PanicService, PlanService, ProviderSetupService, ReportService, ResourceGovernor,
+    ReviewService, RulesService, SettingsService, StorageService, TimelineService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -48,6 +48,7 @@ pub(crate) struct UiState {
     pub(crate) governor: Arc<ResourceGovernor>,
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
+    pub(crate) reports: Arc<ReportService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
@@ -102,6 +103,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             governor: Arc::clone(&state.governor),
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),
+            reports: Arc::clone(&state.reports),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
             doctor: Arc::clone(&state.doctor),
@@ -204,11 +206,10 @@ async fn serve_authenticated(
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
-                        if let Some(event) = mapping::event(app_event) {
-                            let message = ServerMessage::Event { event };
-                            if out_tx.send(message).is_err() {
-                                break;
-                            }
+                        let event = mapping::event(app_event);
+                        let message = ServerMessage::Event { event };
+                        if out_tx.send(message).is_err() {
+                            break;
                         }
                     }
                     None => {

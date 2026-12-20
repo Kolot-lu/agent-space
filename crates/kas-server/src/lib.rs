@@ -25,8 +25,8 @@ pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, CheckpointService, CommandService, ContextService, CoordinatorService,
     DataService, Deps, LimitService, MailboxService, ModelCatalogService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, ResourceGovernor, ReviewService, RulesService,
-    SettingsService, StorageService, TimelineService,
+    PanicService, PlanService, ProviderSetupService, ReportService, ResourceGovernor,
+    ReviewService, RulesService, SettingsService, StorageService, TimelineService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -85,6 +85,8 @@ pub struct UiHost {
     pub storage: Arc<StorageService>,
     /// Overlap detection across active tasks.
     pub overlap: Arc<OverlapService>,
+    /// Work reports and the project feed, shared with `/mcp`.
+    pub reports: Arc<ReportService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -120,6 +122,7 @@ pub struct UiServer {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    reports: Arc<ReportService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -168,6 +171,7 @@ impl UiServer {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            reports: host.reports,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -201,6 +205,7 @@ impl UiServer {
             governor: self.governor,
             storage: self.storage,
             overlap: self.overlap,
+            reports: self.reports,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

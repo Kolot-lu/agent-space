@@ -4,12 +4,14 @@ import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { CommandLimits } from "./CommandLimits";
 import type { CommandRun } from "./CommandRun";
+import type { FeedEntryDto } from "./FeedEntryDto";
 import type { InstallProgress } from "./InstallProgress";
 import type { Message } from "./Message";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SystemLoad } from "./SystemLoad";
@@ -139,4 +141,12 @@ project: ProjectId, } | { "type": "rules_changed",
 /**
  * Project whose rules changed.
  */
-project_id: ProjectId, };
+project_id: ProjectId, } | { "type": "feed_appended", 
+/**
+ * Appended feed entry.
+ */
+entry: FeedEntryDto, } | { "type": "report_created", 
+/**
+ * Stored report.
+ */
+report: ReportDto, };

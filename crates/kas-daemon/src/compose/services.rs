@@ -94,6 +94,7 @@ impl AppServices {
                 governor: Arc::clone(&self.governor),
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),
+                reports: Arc::clone(&self.reports),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

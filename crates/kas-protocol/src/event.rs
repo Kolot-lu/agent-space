@@ -1,8 +1,9 @@
 //! Server-pushed events on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, CommandLimits, CommandRun, InstallProgress, Message, PermissionRequest,
-    Project, ProviderSetupStatus, ResourceView, SemanticSearchStatus, SystemLoad, Task,
+    Agent, AgentEvent, CommandLimits, CommandRun, FeedEntryDto, InstallProgress, Message,
+    PermissionRequest, Project, ProviderSetupStatus, ReportDto, ResourceView, SemanticSearchStatus,
+    SystemLoad, Task,
 };
 use crate::ids::{AgentId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -152,5 +153,15 @@ pub enum Event {
     RulesChanged {
         /// Project whose rules changed.
         project_id: ProjectId,
+    },
+    /// A project-feed line was appended.
+    FeedAppended {
+        /// Appended feed entry.
+        entry: FeedEntryDto,
+    },
+    /// A work report was stored.
+    ReportCreated {
+        /// Stored report.
+        report: ReportDto,
     },
 }

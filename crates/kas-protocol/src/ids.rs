@@ -78,6 +78,14 @@ wire_id!(
     /// Opaque memory-record id string on the wire.
     MemoryRecordId
 );
+wire_id!(
+    /// Opaque report id string on the wire.
+    ReportId
+);
+wire_id!(
+    /// Opaque feed-entry id string on the wire.
+    FeedEntryId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

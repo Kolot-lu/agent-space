@@ -7,8 +7,8 @@ use crate::dto::{
     RuleCheck, RuleFileFormat, RuleInput, RuleScope, SearchKind,
 };
 use crate::ids::{
-    AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, PhaseId, PlanNodeId,
-    ProjectId, RepoId, TaskId,
+    AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, PermissionRequestId, PhaseId,
+    PlanNodeId, ProjectId, RepoId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -936,5 +936,33 @@ pub enum Command {
         task_id: TaskId,
         /// When `true`, rebuild the pack now; when `false`, return the latest snapshot.
         live: bool,
+    },
+    /// Newest project-feed entries. Default limit 50, max 500.
+    /// Returns [`CommandOutput::Feed`](crate::CommandOutput::Feed).
+    ListFeed {
+        /// Project whose feed to list.
+        project: ProjectId,
+        /// Return entries strictly older than this id.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        before: Option<FeedEntryId>,
+        /// Page size; omitted uses 50, capped at 500.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
+    /// Reports for a project (newest first) or one task (oldest first).
+    /// Returns [`CommandOutput::Reports`](crate::CommandOutput::Reports).
+    ListReports {
+        /// Project whose reports to list.
+        project: ProjectId,
+        /// Restrict to one task; omitted lists the project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        task: Option<TaskId>,
+        /// Page size; omitted uses 50, capped at 500.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        limit: Option<u32>,
     },
 }

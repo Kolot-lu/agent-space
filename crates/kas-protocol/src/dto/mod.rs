@@ -16,6 +16,7 @@ mod permission;
 mod plan;
 mod project;
 mod provider_setup;
+mod report;
 mod resources;
 mod rules;
 mod settings;
@@ -67,6 +68,7 @@ pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
     ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
 };
+pub use report::{FeedEntryDto, FeedKind, ReportDto, ReportOutcome};
 pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView,

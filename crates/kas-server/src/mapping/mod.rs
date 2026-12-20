@@ -22,6 +22,7 @@ mod permission;
 mod plan;
 mod project;
 mod provider_setup;
+mod report;
 mod resources;
 mod review;
 mod rules;
@@ -45,8 +46,9 @@ pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
 pub(crate) use files::file_changes;
 pub(crate) use ids::{
-    agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_memory_record_id,
-    parse_permission_request_id, parse_project_id, parse_repo_id, parse_task_id, project_id_out,
+    agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_feed_entry_id,
+    parse_memory_record_id, parse_permission_request_id, parse_project_id, parse_repo_id,
+    parse_task_id, project_id_out,
 };
 pub(crate) use limit::limit_state;
 pub(crate) use memory::{memory_status, semantic_search_status};
@@ -63,6 +65,7 @@ pub(crate) use plan::{
 };
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
+pub(crate) use report::{feed_entry, report};
 pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use rules::{

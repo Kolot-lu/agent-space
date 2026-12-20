@@ -7,6 +7,7 @@ import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
 import type { Estimate } from "./Estimate";
+import type { FeedEntryId } from "./FeedEntryId";
 import type { IsolationMode } from "./IsolationMode";
 import type { MemoryKind } from "./MemoryKind";
 import type { MemoryRecordId } from "./MemoryRecordId";
@@ -846,4 +847,28 @@ task_id: TaskId,
 /**
  * When `true`, rebuild the pack now; when `false`, return the latest snapshot.
  */
-live: boolean, };
+live: boolean, } | { "type": "list_feed", 
+/**
+ * Project whose feed to list.
+ */
+project: ProjectId, 
+/**
+ * Return entries strictly older than this id.
+ */
+before?: FeedEntryId, 
+/**
+ * Page size; omitted uses 50, capped at 500.
+ */
+limit?: number, } | { "type": "list_reports", 
+/**
+ * Project whose reports to list.
+ */
+project: ProjectId, 
+/**
+ * Restrict to one task; omitted lists the project.
+ */
+task?: TaskId, 
+/**
+ * Page size; omitted uses 50, capped at 500.
+ */
+limit?: number, };

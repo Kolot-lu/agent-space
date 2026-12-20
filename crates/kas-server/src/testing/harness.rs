@@ -65,6 +65,8 @@ pub struct UiHarness {
     pub rules: Arc<RulesService>,
     /// Context packs and assignment snapshots shared with the server.
     pub context: Arc<ContextService>,
+    /// Work reports and the project feed shared with the server.
+    pub reports: Arc<kas_app::ReportService>,
     /// File that stores `{ "semantic_search": bool }` for this harness.
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
@@ -109,6 +111,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
     let timeline = kas_app::TimelineService::new(deps.clone(), Arc::clone(&commands));
+    let reports = super::test_report_service(&deps, Arc::clone(&mailbox));
+    agents.bind_reports(Arc::clone(&reports));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let data = DataService::new(
@@ -204,6 +208,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
+            reports: Arc::clone(&reports),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),
@@ -245,6 +250,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         plans,
         rules,
         context,
+        reports,
         semantic_settings,
         shutdown,
     }

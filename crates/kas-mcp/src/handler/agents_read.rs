@@ -63,13 +63,27 @@ impl McpHandler {
             Ok(agent) => agent,
             Err(err) => return Ok(app_err(&err)),
         };
-        Ok(map_app_result(
-            self.app
-                .agents()
-                .activity(agent.id(), self.app.commands())
-                .await,
-            |activity| text_ok(format_agent_activity(&activity, self.app.local_offset())),
-        ))
+        let activity = match self
+            .app
+            .agents()
+            .activity(agent.id(), self.app.commands())
+            .await
+        {
+            Ok(activity) => activity,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        let last_report = match self.app.reports() {
+            Some(reports) => match reports.last_for_agent(agent.id()).await {
+                Ok(report) => report,
+                Err(err) => return Ok(app_err(&err)),
+            },
+            None => None,
+        };
+        Ok(text_ok(format_agent_activity(
+            &activity,
+            last_report.as_ref(),
+            self.app.local_offset(),
+        )))
     }
 
     /// Project mailbox timeline (newest first).

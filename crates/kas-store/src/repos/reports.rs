@@ -6,7 +6,7 @@ use crate::error::StoreError;
 use crate::repos::{blocking, query_payloads, sql_limit};
 use kas_app::ports::{FeedRepo, ReportRepo};
 use kas_app::{AppError, AppResult};
-use kas_domain::{FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
+use kas_domain::{AgentId, FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
 use rusqlite::{OptionalExtension, params};
 
 /// SQLite-backed report store.
@@ -102,6 +102,22 @@ impl ReportRepo for SqliteReportRepo {
                  ORDER BY created_at ASC, id ASC",
                 params![task],
             )
+        })
+        .await
+    }
+
+    async fn latest_by_agent(&self, agent: AgentId) -> AppResult<Option<Report>> {
+        let agent = agent.to_string();
+        blocking(&self.db, move |conn| {
+            let mut rows: Vec<Report> = query_payloads(
+                conn,
+                "SELECT payload FROM reports
+                 WHERE json_extract(payload, '$.agent') = ?1
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT 1",
+                params![agent],
+            )?;
+            Ok(rows.pop())
         })
         .await
     }

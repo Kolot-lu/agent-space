@@ -171,6 +171,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         governor: Arc::clone(&governor),
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
+        reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

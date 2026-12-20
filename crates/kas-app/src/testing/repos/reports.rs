@@ -3,7 +3,7 @@
 use crate::AppResult;
 use crate::ports::{FeedRepo, ReportRepo};
 use crate::testing::util::{lock, sort_by_created_then_id};
-use kas_domain::{FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
+use kas_domain::{AgentId, FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -49,6 +49,14 @@ impl ReportRepo for InMemoryReportRepo {
             |report| report.task() == Some(task),
             true,
         ))
+    }
+
+    async fn latest_by_agent(&self, agent: AgentId) -> AppResult<Option<Report>> {
+        Ok(
+            collect_reports(&self.rows, |report| report.agent() == agent, false)
+                .into_iter()
+                .next(),
+        )
     }
 }
 

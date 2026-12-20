@@ -11,6 +11,7 @@ import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
+import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { LimitState } from "./LimitState";
@@ -36,6 +37,7 @@ import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { RecordVersion } from "./RecordVersion";
+import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
@@ -371,4 +373,12 @@ files: Array<RuleExportFile>, } | { "type": "task_context",
 /**
  * Snapshot or live pack. `None` when `live` is false and no snapshot exists.
  */
-context: TaskContextView | null, };
+context: TaskContextView | null, } | { "type": "feed", 
+/**
+ * Feed lines.
+ */
+entries: Array<FeedEntryDto>, } | { "type": "reports", 
+/**
+ * Reports in the requested order.
+ */
+reports: Array<ReportDto>, };

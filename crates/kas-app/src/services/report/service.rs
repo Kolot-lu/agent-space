@@ -215,6 +215,11 @@ impl ReportService {
         }
     }
 
+    /// Newest stored report for `agent`, or `None`.
+    pub async fn last_for_agent(&self, agent: AgentId) -> AppResult<Option<Report>> {
+        self.reports.latest_by_agent(agent).await
+    }
+
     async fn load_agent(&self, agent: AgentId) -> AppResult<Agent> {
         crate::services::lookup::not_found(
             "agent",

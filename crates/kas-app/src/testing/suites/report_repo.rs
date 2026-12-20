@@ -60,6 +60,26 @@ pub async fn run(projects: &dyn ProjectRepo, tasks: &dyn TaskRepo, repo: &dyn Re
     assert_eq!(ids(&listed), vec![third.id(), second.id()]);
     let by_task = unwrap_ok(repo.list_by_task(task_a).await).unwrap_or_default();
     assert_eq!(ids(&by_task), vec![first.id(), second.id()]);
+
+    let agent = first.agent();
+    let Some(later) = must_report_for_agent(
+        5,
+        project,
+        agent,
+        Some(task_b),
+        t0 + Duration::seconds(4),
+        "later",
+    ) else {
+        return;
+    };
+    assert!(repo.save(&later).await.is_ok());
+    let latest = unwrap_ok(repo.latest_by_agent(agent).await).flatten();
+    assert_eq!(latest.as_ref().map(Report::id), Some(later.id()));
+    let missing_agent = AgentId::from_uuid(Uuid::from_u128(99));
+    assert_eq!(
+        unwrap_ok(repo.latest_by_agent(missing_agent).await).flatten(),
+        None
+    );
 }
 
 async fn persist_task(tasks: &dyn TaskRepo, id: TaskId, project: ProjectId, title: &str) {
@@ -79,10 +99,28 @@ fn must_report(
     at: OffsetDateTime,
     summary: &str,
 ) -> Option<Report> {
+    must_report_for_agent(
+        n,
+        project,
+        AgentId::from_uuid(Uuid::from_u128(40 + n)),
+        task,
+        at,
+        summary,
+    )
+}
+
+fn must_report_for_agent(
+    n: u128,
+    project: ProjectId,
+    agent: AgentId,
+    task: Option<TaskId>,
+    at: OffsetDateTime,
+    summary: &str,
+) -> Option<Report> {
     unwrap_ok(Report::new(
         NewReport {
             project,
-            agent: AgentId::from_uuid(Uuid::from_u128(40 + n)),
+            agent,
             task,
             outcome: if task.is_some() {
                 ReportOutcome::Completed

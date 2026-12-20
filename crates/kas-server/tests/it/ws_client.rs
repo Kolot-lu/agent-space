@@ -143,6 +143,8 @@ mod concurrency;
 mod context;
 #[path = "ws_client/events.rs"]
 mod events;
+#[path = "ws_client/feed.rs"]
+mod feed;
 #[path = "ws_client/flow.rs"]
 mod flow;
 #[path = "ws_client/handshake.rs"]

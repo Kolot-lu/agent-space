@@ -1,7 +1,7 @@
 //! Persistence for stored reports and project-feed entries.
 
 use crate::AppResult;
-use kas_domain::{FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
+use kas_domain::{AgentId, FeedEntry, FeedEntryId, ProjectId, Report, ReportId, TaskId};
 
 /// Persistence for [`Report`]s.
 #[async_trait::async_trait]
@@ -29,6 +29,12 @@ pub trait ReportRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn list_by_task(&self, task: TaskId) -> AppResult<Vec<Report>>;
+
+    /// Newest report for `agent`, if any.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn latest_by_agent(&self, agent: AgentId) -> AppResult<Option<Report>>;
 }
 
 /// Persistence for [`FeedEntry`]s.

@@ -368,4 +368,14 @@ pub enum CommandOutput {
         /// Snapshot or live pack. `None` when `live` is false and no snapshot exists.
         context: Option<dto::TaskContextView>,
     },
+    /// Project feed entries, newest first.
+    Feed {
+        /// Feed lines.
+        entries: Vec<dto::FeedEntryDto>,
+    },
+    /// Stored work reports.
+    Reports {
+        /// Reports in the requested order.
+        reports: Vec<dto::ReportDto>,
+    },
 }

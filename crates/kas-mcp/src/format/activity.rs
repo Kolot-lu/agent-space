@@ -4,13 +4,17 @@ use super::agent::format_waiting_limit;
 use super::commands::{format_command_progress, format_command_run};
 use super::events::format_tool_status;
 use kas_app::AgentActivity;
-use kas_domain::AgentStatus;
+use kas_domain::{AgentStatus, Report, ReportOutcome};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
 /// Formats an activity snapshot as short lines (token economy).
 #[must_use]
-pub(crate) fn format_agent_activity(activity: &AgentActivity, local_offset: UtcOffset) -> String {
+pub(crate) fn format_agent_activity(
+    activity: &AgentActivity,
+    last_report: Option<&Report>,
+    local_offset: UtcOffset,
+) -> String {
     let mut lines = vec![status_line(activity, local_offset)];
     lines.push(task_line(activity));
     lines.push(turn_line(activity));
@@ -29,8 +33,30 @@ pub(crate) fn format_agent_activity(activity: &AgentActivity, local_offset: UtcO
             lines.push(command_line(command));
         }
     }
-    lines.push("last report: n/a".into());
+    lines.push(last_report_line(last_report));
     lines.join("\n")
+}
+
+fn outcome_label(outcome: ReportOutcome) -> &'static str {
+    match outcome {
+        ReportOutcome::Failed => "failed",
+        ReportOutcome::Crashed => "crashed",
+        ReportOutcome::Blocked => "blocked",
+        ReportOutcome::Completed => "completed",
+    }
+}
+
+fn last_report_line(report: Option<&Report>) -> String {
+    let Some(report) = report else {
+        return "last report: none".into();
+    };
+    let outcome = outcome_label(report.outcome());
+    let task = report.task().map_or_default(|id| format!(" {id}"));
+    let summary: String = report.summary().chars().take(80).collect();
+    format!(
+        "last report: {outcome}{task} {} — {summary}",
+        rfc3339(report.created_at())
+    )
 }
 
 fn status_line(activity: &AgentActivity, local_offset: UtcOffset) -> String {

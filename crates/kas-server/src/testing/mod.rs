@@ -16,14 +16,17 @@ mod ws;
 
 use crate::DoctorRunner;
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
+use kas_app::ports::{FeedRepo, ReportRepo};
 use kas_app::testing::{
     FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeStorageScanner,
     FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
+use kas_app::testing::{InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, CoordinatorService, Deps,
-    DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ResourceGovernor, SettingsRepo,
-    SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService, ToolHealth,
+    DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ReportService,
+    ResourceGovernor, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
+    StorageService, TaskService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -161,6 +164,18 @@ pub fn test_storage_service(deps: &Deps, governor: Arc<ResourceGovernor>) -> Tes
         deliverer: Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
     });
     TestStorage { service, scanner }
+}
+
+/// In-memory [`ReportService`] for UI harnesses.
+#[must_use]
+pub fn test_report_service(deps: &Deps, mailbox: Arc<MailboxService>) -> Arc<ReportService> {
+    Arc::new(ReportService::new(
+        deps.clone(),
+        Arc::new(InMemoryReportRepo::new()) as Arc<dyn ReportRepo>,
+        Arc::new(InMemoryFeedRepo::new()) as Arc<dyn FeedRepo>,
+        mailbox,
+        TaskService::new(deps.clone()),
+    ))
 }
 
 /// Static doctor runner that reports the fake provider as healthy (WS tests).

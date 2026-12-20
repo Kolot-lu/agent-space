@@ -63,6 +63,14 @@ pub(crate) fn parse_memory_record_id(
     parse_uuid_id(id.as_str(), "memory record")
 }
 
+/// Parses a wire feed-entry id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_feed_entry_id(id: &wire::FeedEntryId) -> Result<domain::FeedEntryId, ApiError> {
+    parse_uuid_id(id.as_str(), "feed entry")
+}
+
 /// Parses a wire attachment id into a domain id.
 ///
 /// # Errors

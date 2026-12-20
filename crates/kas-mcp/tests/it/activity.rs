@@ -8,9 +8,9 @@ use kas_app::RunCommandRequest;
 use kas_app::testing::{FakeProcessScript, force_waiting_limit, sample_model};
 use kas_domain::{
     AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, CommandClass, LimitKind, Message,
-    MessageId, MessageKind, PermissionMode, PermissionOption, PermissionOptionKind,
-    PermissionRequest, PermissionRequestId, Recipient, RoleName, Sender, ToolCallStatus, ToolKind,
-    WaitMode,
+    MessageId, MessageKind, NewReport, PermissionMode, PermissionOption, PermissionOptionKind,
+    PermissionRequest, PermissionRequestId, Recipient, ReportOutcome, RoleName, Sender,
+    ToolCallStatus, ToolKind, WaitMode,
 };
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -130,8 +130,34 @@ async fn activity_running_shows_tools_and_command() {
     assert!(text.contains("Read src/lib.rs"), "{text}");
     assert!(text.contains("completed"), "{text}");
     assert!(text.contains(&id), "{text}");
-    assert!(text.contains("last report: n/a"), "{text}");
+    assert!(text.contains("last report: none"), "{text}");
     assert!(text.lines().count() <= 25, "{text}");
+}
+
+#[tokio::test]
+async fn activity_shows_last_report_digest() {
+    let fx = fixture("kas-mcp-activity-report").await;
+    let summary = "a".repeat(90);
+    fx.app
+        .reports()
+        .expect("reports")
+        .submit(NewReport {
+            project: fx.project_id,
+            agent: fx.worker_id,
+            task: None,
+            outcome: ReportOutcome::Failed,
+            summary: summary.clone(),
+            files_changed: Vec::new(),
+            learnings: Vec::new(),
+            blockers: None,
+        })
+        .await
+        .expect("submit");
+    let text = activity_of(&fx, "worker").await;
+    assert!(text.contains("last report: failed"), "{text}");
+    assert!(text.contains("1970-01-01T00:00:00Z"), "{text}");
+    assert!(text.contains(&"a".repeat(80)), "{text}");
+    assert!(!text.contains(&summary), "{text}");
 }
 
 #[tokio::test]
