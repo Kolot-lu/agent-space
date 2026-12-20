@@ -3,7 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::testing::suites;
-use kas_app::{ChangesetRepo, ProjectRepo};
+use kas_app::{ChangesetRepo, ProjectRepo, QuestionRepo};
 use kas_domain::test_support::abs_path;
 use kas_domain::{Project, ProjectId, ProjectName};
 use kas_store::{Store, open_in_memory};
@@ -206,6 +206,42 @@ async fn project_delete_removes_changesets() {
     store.changesets().save(&sheet).await.expect("save");
     store.projects().delete_data(project).await.expect("delete");
     let loaded = store.changesets().get(sheet.id()).await.expect("get");
+    assert_eq!(loaded, None);
+}
+
+#[tokio::test]
+async fn question_repo_suite() {
+    let store = memory_store();
+    suites::question_repo::run(&store.projects(), &store.questions()).await;
+}
+
+#[tokio::test]
+async fn project_delete_removes_questions() {
+    let store = memory_store();
+    let project = ProjectId::from_uuid(Uuid::from_u128(71));
+    let mut entity = Project::new(
+        project,
+        ProjectName::new("AskDel").expect("name"),
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    entity.set_root(abs_path("question-delete")).expect("root");
+    store.projects().save(&entity).await.expect("project");
+    let question = kas_domain::Question::new(
+        kas_domain::QuestionId::from_uuid(Uuid::from_u128(91)),
+        kas_domain::NewQuestion {
+            project,
+            task: None,
+            asker: kas_domain::AgentId::from_uuid(Uuid::from_u128(73)),
+            text: "delete me".into(),
+            context: None,
+            blocking: false,
+        },
+        OffsetDateTime::UNIX_EPOCH,
+    )
+    .expect("question");
+    store.questions().save(&question).await.expect("save");
+    store.projects().delete_data(project).await.expect("delete");
+    let loaded = store.questions().get(question.id()).await.expect("get");
     assert_eq!(loaded, None);
 }
 

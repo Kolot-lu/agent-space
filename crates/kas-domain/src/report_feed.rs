@@ -1,6 +1,6 @@
 //! Project-feed lines.
 
-use crate::{AgentId, DomainError, FeedEntryId, ProjectId, ReportId};
+use crate::{AgentId, DomainError, FeedEntryId, ProjectId, QuestionId, ReportId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -19,6 +19,11 @@ pub enum FeedKind {
     Status,
     /// Autonomy stopped, paused or resumed (text says why).
     Autonomy,
+    /// A question was escalated to the user.
+    Question {
+        /// Question this feed line refers to.
+        question: QuestionId,
+    },
 }
 
 /// Stored project-feed line.

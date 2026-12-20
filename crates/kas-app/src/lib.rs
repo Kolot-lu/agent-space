@@ -32,12 +32,12 @@ pub use ports::{
     ParsedEnv, PauseReason, PermissionPrompt, PermissionRepo, ProcessEnv, ProfileSource,
     ProgressParser, ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo,
     PromptAttachment, PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth,
-    ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, RepoDetector, ReportRepo,
-    ResourceBudget, ResourceView, RestoreOutcome, RunningProcess, ScanSnapshot, ScannedNode,
-    SecretRepo, SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, StorageMarks,
-    StorageScanner, StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome,
-    SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify,
-    Workspace, WorktreeRemoval, validate_version,
+    ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, QuestionRepo,
+    RepoDetector, ReportRepo, ResourceBudget, ResourceView, RestoreOutcome, RunningProcess,
+    ScanSnapshot, ScannedNode, SecretRepo, SecretStore, SettingsRepo, SetupProblem, SignInProgress,
+    SignInStart, StorageMarks, StorageScanner, StoredFile, StoredModelCatalog, StoredResources,
+    StoredSettings, SyncOutcome, SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth,
+    Unpack, UrlOpener, Verify, Workspace, WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{

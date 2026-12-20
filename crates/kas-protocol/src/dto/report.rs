@@ -1,6 +1,6 @@
 //! Work reports and project-feed lines on the wire.
 
-use crate::ids::{AgentId, FeedEntryId, ProjectId, ReportId, TaskId, UnixMillis};
+use crate::ids::{AgentId, FeedEntryId, ProjectId, QuestionId, ReportId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -60,6 +60,11 @@ pub enum FeedKind {
     Status,
     /// Autonomy stopped, paused or resumed.
     Autonomy,
+    /// A question was escalated to the user.
+    Question {
+        /// Question this feed line refers to.
+        question: QuestionId,
+    },
 }
 
 /// Stored project-feed line on the wire.

@@ -51,5 +51,8 @@ fn feed_kind(kind: &domain::FeedKind) -> FeedKind {
         },
         domain::FeedKind::Status => FeedKind::Status,
         domain::FeedKind::Autonomy => FeedKind::Autonomy,
+        domain::FeedKind::Question { question } => FeedKind::Question {
+            question: wire::QuestionId::new(question.to_string()),
+        },
     }
 }

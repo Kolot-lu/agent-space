@@ -94,6 +94,10 @@ wire_id!(
     /// Opaque changeset id string on the wire.
     ChangesetId
 );
+wire_id!(
+    /// Opaque question id string on the wire.
+    QuestionId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

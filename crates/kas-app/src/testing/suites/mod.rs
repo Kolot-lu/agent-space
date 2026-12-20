@@ -21,6 +21,7 @@ pub mod onboarding_repo;
 pub mod permission_repo;
 pub mod plan_repo;
 pub mod project_repo;
+pub mod question_repo;
 pub mod report_repo;
 pub mod rule_repo;
 pub mod search_index;

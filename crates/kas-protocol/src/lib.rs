@@ -53,8 +53,8 @@ pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId, MessageId,
-    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, RequestId, SecretId,
-    TaskId, UnixMillis,
+    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId, RequestId,
+    SecretId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 

@@ -374,8 +374,26 @@ CREATE TABLE onboarding_findings (
 CREATE INDEX onboarding_findings_project ON onboarding_findings (project_id);
 ";
 
+/// Schema V24: worker questions to the coordinator.
+pub(crate) const V24: &str = r"
+CREATE TABLE questions (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    asker_id TEXT NOT NULL,
+    task_id TEXT,
+    status TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    answered_at INTEGER,
+    payload TEXT NOT NULL
+);
+CREATE INDEX questions_project_status_created ON questions (project_id, status, created_at);
+CREATE INDEX questions_asker_status ON questions (asker_id, status);
+CREATE INDEX questions_project_fingerprint ON questions (project_id, fingerprint);
+";
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 23;
+pub const LATEST: u32 = 24;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -407,6 +425,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V21", V21),
         ("V22", V22),
         ("V23", V23),
+        ("V24", V24),
     ]
 }
 
@@ -453,6 +472,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (21, V21),
         (22, V22),
         (23, V23),
+        (24, V24),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -26,6 +26,7 @@ mod paths;
 mod permission;
 mod plan;
 mod project;
+mod question;
 mod repo;
 mod report;
 mod rule;
@@ -64,8 +65,8 @@ pub use event::{
 };
 pub use ids::{
     AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId, MessageId,
-    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, RepoId, ReportId, SecretId, SecretUseId,
-    TaskId,
+    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId, SecretId,
+    SecretUseId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -98,6 +99,9 @@ pub use plan::{
 pub use project::{
     IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
     ProjectIcon, ProjectIdentity, ProjectPatch,
+};
+pub use question::{
+    AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionStatus, question_fingerprint,
 };
 pub use repo::Repo;
 pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};

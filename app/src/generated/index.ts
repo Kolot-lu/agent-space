@@ -139,6 +139,7 @@ export * from "./ProviderCheck";
 export * from "./ProviderInfo";
 export * from "./ProviderSetupState";
 export * from "./ProviderSetupStatus";
+export * from "./QuestionId";
 export * from "./QueueReason";
 export * from "./Recipient";
 export * from "./Reconciliation";

@@ -28,6 +28,7 @@ mod project_assets;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
+mod questions;
 mod repo_files;
 mod reports;
 mod repos;
@@ -85,6 +86,7 @@ pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderSetup,
     ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
 };
+pub use questions::QuestionRepo;
 pub use repo_files::RepoFiles;
 pub use reports::{FeedRepo, ReportRepo};
 pub use repos::{

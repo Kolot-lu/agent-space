@@ -114,6 +114,10 @@ define_id!(
     /// Identifies a [`Changeset`](crate::Changeset).
     ChangesetId
 );
+define_id!(
+    /// Identifies a [`Question`](crate::Question).
+    QuestionId
+);
 
 #[cfg(test)]
 mod tests {
