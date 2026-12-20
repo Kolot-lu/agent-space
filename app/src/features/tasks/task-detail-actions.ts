@@ -8,7 +8,13 @@ import {
 import type { ApproveOutcome, ReviewTarget, Task } from "../../generated";
 import { SEND_BACK_MAX } from "./review-send-back";
 
-export type DetailTab = "spec" | "context" | "report" | "review" | "checkpoints";
+export type DetailTab =
+  | "spec"
+  | "context"
+  | "report"
+  | "review"
+  | "checkpoints"
+  | "timeline";
 
 export type ReviewLoadSignals = {
   readonly tab: { (): DetailTab; set(v: DetailTab): void };

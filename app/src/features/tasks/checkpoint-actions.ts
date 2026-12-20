@@ -6,6 +6,7 @@ import {
   listCheckpoints,
   rollbackCheckpoint,
 } from "../../api";
+import { loadTabIfNeeded } from "./tab-load";
 import type {
   Checkpoint,
   FileChange,
@@ -48,32 +49,16 @@ export async function loadCheckpointsIfNeeded(
   signals: CheckpointLoadSignals,
   options: CheckpointFetchOptions,
 ): Promise<void> {
-  if (!options.active) {
-    return;
-  }
-  const cached = signals.loadedFingerprint();
-  if (
-    !options.force &&
-    cached === options.fingerprint &&
-    signals.checkpoints() != null
-  ) {
-    return;
-  }
-  if (signals.loading()) {
-    return;
-  }
-  signals.loading.set(true);
-  signals.error.set(null);
-  try {
-    signals.checkpoints.set(await listCheckpoints(client, task.id));
-    signals.loadedFingerprint.set(options.fingerprint);
-  } catch (err) {
-    signals.error.set(errorMessage(err));
-    signals.checkpoints.set(null);
-    signals.loadedFingerprint.set(null);
-  } finally {
-    signals.loading.set(false);
-  }
+  await loadTabIfNeeded(
+    {
+      data: signals.checkpoints,
+      loading: signals.loading,
+      error: signals.error,
+      loadedFingerprint: signals.loadedFingerprint,
+    },
+    options,
+    () => listCheckpoints(client, task.id),
+  );
 }
 
 /**

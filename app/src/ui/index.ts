@@ -91,6 +91,7 @@ export {
   type ResourceGaugeProps,
 } from "./resource-gauge";
 export { SelectField, type SelectFieldOption, type SelectFieldProps } from "./select-field";
+export { Slider, type SliderProps } from "./slider";
 export {
   SegmentedControl,
   type SegmentedControlProps,

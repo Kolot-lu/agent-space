@@ -2,6 +2,7 @@ import { Text, View, cleanup, effect, keymap, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type {
   Agent,
+  AgentId,
   ApproveOutcome,
   ReviewTarget,
   Task,
@@ -24,6 +25,7 @@ import {
 } from "./task-detail-actions";
 import { TaskDetailCheckpointHost } from "./task-detail-checkpoint-host";
 import { TaskDetailContextHost } from "./task-detail-context-host";
+import { TaskDetailTimelineHost } from "./task-detail-timeline-host";
 import { taskFingerprint } from "./task-fingerprint";
 import { TaskDetailReport } from "./task-detail-report";
 import { TaskDetailReview } from "./task-detail-review";
@@ -38,6 +40,7 @@ export type TaskDetailProps = {
   readonly repoName?: string;
   readonly onClose: () => void;
   readonly onOpenRules?: () => void;
+  readonly onOpenAgent?: (agentId: AgentId) => void;
 };
 
 const TAB_ITEMS: readonly TabItem[] = [
@@ -46,10 +49,11 @@ const TAB_ITEMS: readonly TabItem[] = [
   { value: "report", label: "Report" },
   { value: "review", label: "Review" },
   { value: "checkpoints", label: "Checkpoints" },
+  { value: "timeline", label: "Timeline" },
 ];
 
 /**
- * Right-hand task detail: header, tabs, Spec / Context / Report / Review / Checkpoints.
+ * Right-hand task detail: header, tabs, Spec / Context / Report / Review / Checkpoints / Timeline.
  */
 export function TaskDetail(props: TaskDetailProps) {
   const tab = signal<DetailTab>("spec");
@@ -251,6 +255,15 @@ export function TaskDetail(props: TaskDetailProps) {
             active={tab() === "checkpoints"}
             fingerprint={liveFingerprint()}
             status={liveTaskStatus()}
+          />
+        </If>
+        <If when={tab() === "timeline"}>
+          <TaskDetailTimelineHost
+            task={props.task}
+            client={props.client}
+            active={tab() === "timeline"}
+            fingerprint={liveFingerprint()}
+            onOpenAgent={props.onOpenAgent}
           />
         </If>
       </View>

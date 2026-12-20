@@ -16,6 +16,7 @@ import {
   REVIEW_TASK_CLEAN,
   reviewForTask,
 } from "./tasks-review-sample";
+import { timelineForTask } from "./tasks-timeline-sample";
 
 export type TasksReviewDaemon = {
   readonly tasks: () => Task[];
@@ -23,6 +24,8 @@ export type TasksReviewDaemon = {
   readonly lastCommand: () => string | null;
   readonly setApproveOutcome: (outcome: ApproveOutcome) => void;
   readonly setRollbackPaused: (paused: boolean) => void;
+  readonly setTimelineTruncated: (truncated: boolean) => void;
+  readonly setTimelineFailOnce: (fail: boolean) => void;
   readonly pushTaskSaved: (task: Task) => void;
 };
 
@@ -45,6 +48,8 @@ export function bindTasksReviewFakeDaemon(args: {
     lists: new Map(),
     rollbackPaused: true,
   };
+  let timelineTruncated = false;
+  let timelineFailOnce = false;
 
   const originalSend = args.socket.send.bind(args.socket);
   args.socket.send = (data: string) => {
@@ -230,6 +235,44 @@ export function bindTasksReviewFakeDaemon(args: {
     ) {
       return;
     }
+    if (command.type === "get_task_timeline") {
+      if (timelineFailOnce) {
+        timelineFailOnce = false;
+        reply({
+          type: "response",
+          id,
+          outcome: {
+            status: "failure",
+            error: { code: "internal", message: "timeline unavailable" },
+          },
+        });
+        return;
+      }
+      const task = tasks.find((t) => t.id === command.task);
+      if (task == null) {
+        reply({
+          type: "response",
+          id,
+          outcome: {
+            status: "failure",
+            error: { code: "not_found", message: "task not found" },
+          },
+        });
+        return;
+      }
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "success",
+          output: {
+            type: "task_timeline",
+            timeline: timelineForTask(task.id, timelineTruncated),
+          },
+        },
+      });
+      return;
+    }
     reply({
       type: "response",
       id,
@@ -258,6 +301,12 @@ export function bindTasksReviewFakeDaemon(args: {
     },
     setRollbackPaused: (paused) => {
       checkpointState.rollbackPaused = paused;
+    },
+    setTimelineTruncated: (truncated) => {
+      timelineTruncated = truncated;
+    },
+    setTimelineFailOnce: (fail) => {
+      timelineFailOnce = fail;
     },
     pushTaskSaved: (task) => {
       tasks = tasks.map((t) => (t.id === task.id ? task : t));

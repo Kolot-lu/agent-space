@@ -155,6 +155,7 @@ export function TasksScreen(props: TasksScreenProps) {
                   agentName={assigneeName(task().assignee, props.agents)}
                   onClose={() => selectedId.set(null)}
                   onOpenRules={props.onOpenRules}
+                  onOpenAgent={props.onSelectAssignee}
                 />
               </View>
             )}

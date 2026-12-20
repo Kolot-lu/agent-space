@@ -40,7 +40,11 @@ export type TasksReviewHarnessView =
   | "checkpoints-inplace"
   | "checkpoints-none"
   | "checkpoints-done"
-  | "checkpoints-no-pause";
+  | "checkpoints-no-pause"
+  | "timeline"
+  | "timeline-empty"
+  | "timeline-error"
+  | "timeline-truncated";
 
 /**
  * Real app shell (top bar + workspace) seeded for task review tests/screenshots.
@@ -88,6 +92,12 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     }
     if (view === "checkpoints-no-pause") {
       daemon.setRollbackPaused(false);
+    }
+    if (view === "timeline-truncated") {
+      daemon.setTimelineTruncated(true);
+    }
+    if (view === "timeline-error") {
+      daemon.setTimelineFailOnce(true);
     }
 
     client.start();
@@ -185,6 +195,12 @@ export function seedTaskId(view: TasksReviewHarnessView): string {
       return REVIEW_TASK_CP_NONE;
     case "checkpoints-done":
       return REVIEW_TASK_CP_DONE;
+    case "timeline":
+    case "timeline-error":
+    case "timeline-truncated":
+      return REVIEW_TASK_CHECKPOINTS;
+    case "timeline-empty":
+      return REVIEW_TASK_TODO;
     case "review-clean":
     case "review-merged":
     case "review-dirty":
