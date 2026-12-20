@@ -40,13 +40,14 @@ pub use ports::{
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use services::{
-    ATTACHMENT_MAX_BYTES, AgentService, AgentSummarizer, ApproveOutcome, AttachmentService,
-    BACKOFF_MINUTES, CONTINUE_PROMPT, CheckpointService, CheckpointTarget, CommandDeps,
-    CommandFilter, CommandLimits, CommandService, ContextService, CoordinatorService,
-    DEFAULT_KEEP_DAILY, DataService, Delay, DeliveryPolicy, DiskLevel, EditOrigin, FOLLOW_UP_GAP,
-    GuardOutcome, GuardState, ImportPreview, ImportPreviewItem, ImportSource, InstantDelay,
-    KEEP_DAILY_MAX, KEEP_DAILY_MIN, LastAutoCleanup, LimitService, MailboxNotifier, MailboxService,
-    MemoryPolicy, ModelCatalogService, ModelCatalogView, NewProject, NodeDetail, NodeView, Overlap,
+    ATTACHMENT_MAX_BYTES, ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity,
+    AgentService, AgentSummarizer, ApproveOutcome, AttachmentService, BACKOFF_MINUTES,
+    CONTINUE_PROMPT, CheckpointService, CheckpointTarget, CommandDeps, CommandFilter,
+    CommandLimits, CommandService, ContextService, CoordinatorService, DEFAULT_KEEP_DAILY,
+    DataService, Delay, DeliveryPolicy, DiskLevel, EditOrigin, FOLLOW_UP_GAP, GuardOutcome,
+    GuardState, ImportPreview, ImportPreviewItem, ImportSource, InstantDelay, KEEP_DAILY_MAX,
+    KEEP_DAILY_MIN, LastAutoCleanup, LimitService, MailboxNotifier, MailboxService, MemoryPolicy,
+    ModelCatalogService, ModelCatalogView, NewProject, NodeDetail, NodeView, Overlap,
     OverlapService, PanicPreview, PanicReport, PanicService, PauseAll, PhaseDetail, PhaseView,
     PlanOverview, PlanService, ProgressReport, ProjectService, ProviderAuthPorts,
     ProviderInstallPorts, ProviderSetupService, RESET_GRACE, RecordingDelay, ResourceGovernor,

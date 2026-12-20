@@ -2,8 +2,8 @@
 
 use crate::app::McpApp;
 use crate::format::{
-    app_err, format_agent, format_agent_event, format_message, map_app_list, map_app_result,
-    text_err, text_ok,
+    app_err, format_agent, format_agent_activity, format_agent_event, format_message, map_app_list,
+    map_app_result, text_err, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -11,9 +11,12 @@ use crate::resolve::{
     DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_permission_mode,
     permission_mode_rank, require_coord_agent, require_coord_caller,
 };
-use crate::tools::args::{GetAgentOutputArgs, ListMessagesArgs, SetPermissionModeArgs};
+use crate::tools::args::{
+    AgentRefArgs, GetAgentOutputArgs, ListMessagesArgs, SetPermissionModeArgs,
+};
 use kas_app::AppError;
-use kas_domain::{Agent, AgentId, AgentKind, ProjectId};
+use kas_domain::{Agent, AgentId, AgentKind, AgentName, ProjectId};
+use std::str::FromStr;
 
 #[tool_router(router = agents_read_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -43,6 +46,29 @@ impl McpHandler {
             self.app.agents().tail_events(id, after_seq, limit).await,
             "(no events)",
             format_agent_event,
+        ))
+    }
+
+    /// Short snapshot of what an agent is doing right now.
+    #[tool(
+        description = "Current agent activity: status, waiting-on, task, turn, last tool calls, running commands"
+    )]
+    async fn get_agent_activity(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<AgentRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let agent = match resolve_project_agent(&self.app, caller.project_id, &args.agent).await {
+            Ok(agent) => agent,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        Ok(map_app_result(
+            self.app
+                .agents()
+                .activity(agent.id(), self.app.commands())
+                .await,
+            |activity| text_ok(format_agent_activity(&activity, self.app.local_offset())),
         ))
     }
 
@@ -112,6 +138,30 @@ impl McpHandler {
             },
         ))
     }
+}
+
+/// Resolves a coordinator agent argument as uuid or project-local name.
+async fn resolve_project_agent(
+    app: &McpApp,
+    project_id: ProjectId,
+    raw: &str,
+) -> Result<Agent, AppError> {
+    let trimmed = raw.trim();
+    if let Ok(id) = AgentId::from_str(trimmed) {
+        return require_project_agent(app, id, project_id).await;
+    }
+    let name = AgentName::new(trimmed).map_err(|_| AppError::NotFound {
+        entity: "agent",
+        id: trimmed.to_owned(),
+    })?;
+    app.deps()
+        .agents
+        .find_by_name(project_id, &name)
+        .await?
+        .ok_or(AppError::NotFound {
+            entity: "agent",
+            id: trimmed.to_owned(),
+        })
 }
 
 /// Loads an agent and ensures it belongs to `project_id` (foreign → not found).

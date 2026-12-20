@@ -15,7 +15,6 @@ const COORDINATOR_STUBS: &[&str] = &[
     "escalate_question",
     "import_plan",
     "reconcile_plan",
-    "get_agent_activity",
     "list_mcp_servers",
     "request_mcp_server",
     "get_project_settings",

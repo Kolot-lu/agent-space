@@ -1,5 +1,6 @@
 //! Agent lifecycle, live sessions and permission policy.
 
+mod activity;
 mod delivery;
 mod lifecycle;
 mod limit_resume;
@@ -16,6 +17,8 @@ use crate::{AppError, AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{Agent, AgentId, ProjectId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+pub use activity::{ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity};
 
 pub(super) use crate::services::lock;
 

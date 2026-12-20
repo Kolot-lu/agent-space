@@ -1,5 +1,6 @@
 //! Short text formatting for MCP tool results.
 
+mod activity;
 mod agent;
 mod attachment;
 mod commands;
@@ -16,6 +17,7 @@ mod summary;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use activity::format_agent_activity;
 pub(crate) use agent::{format_agent, format_agent_with_limits};
 pub(crate) use attachment::format_attachment;
 pub(crate) use commands::{

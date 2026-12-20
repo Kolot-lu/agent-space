@@ -81,7 +81,7 @@ fn format_tool_kind(kind: ToolKind) -> &'static str {
     }
 }
 
-fn format_tool_status(status: ToolCallStatus) -> &'static str {
+pub(crate) fn format_tool_status(status: ToolCallStatus) -> &'static str {
     match status {
         ToolCallStatus::Pending => "pending",
         ToolCallStatus::InProgress => "in_progress",
