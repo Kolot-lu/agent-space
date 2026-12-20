@@ -2,6 +2,7 @@
 
 mod commands;
 mod common;
+mod gate;
 mod limits;
 mod mcp_http;
 mod overlaps;

@@ -63,8 +63,8 @@ pub use resources::{
 };
 pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
 pub use rules::{
-    ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleInput, RulePairIssue, RuleView,
-    RulesService, rule_issue_line,
+    ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleGate, RuleInput, RulePairIssue,
+    RuleView, RulesService, rule_issue_line,
 };
 pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};

@@ -187,5 +187,15 @@ name = "rules_service"
 path = "tests/rules_service/main.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "task_gate"
+path = "tests/task_gate.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "rule_gate"
+path = "tests/rule_gate/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

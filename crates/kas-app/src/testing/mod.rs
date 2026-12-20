@@ -10,6 +10,7 @@ mod delivery;
 mod deps;
 mod event_log;
 mod folder_scan;
+mod gate;
 mod host;
 mod limits;
 mod mcp_access;
@@ -43,6 +44,7 @@ pub use deps::{
 };
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
+pub use gate::FakeCompletionGate;
 pub use host::{FakeHostProbe, auto_governor, auto_governor_on, manual_governor};
 pub use limits::{force_waiting_limit, utc_limit_service};
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};

@@ -168,6 +168,8 @@ impl Workspace for FakeWorkspace {
     }
 
     async fn changed_paths(&self, worktree: &Path, _base: &str) -> AppResult<Vec<String>> {
+        self.changed_calls
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if lock(&self.fail_changed).remove(worktree) {
             return Err(AppError::Runtime("fake changed_paths failed".into()));
         }

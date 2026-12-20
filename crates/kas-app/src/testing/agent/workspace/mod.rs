@@ -8,6 +8,7 @@ use crate::testing::util::lock;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::oneshot;
 
 /// Workspace that returns deterministic worktree paths under a root directory.
@@ -32,6 +33,7 @@ pub struct FakeWorkspace {
     pub(super) restore_calls: Mutex<Vec<(PathBuf, String, u32)>>,
     pub(super) changed: Mutex<HashMap<PathBuf, Vec<String>>>,
     pub(super) fail_changed: Mutex<HashSet<PathBuf>>,
+    pub(super) changed_calls: AtomicUsize,
 }
 
 impl FakeWorkspace {
@@ -57,6 +59,7 @@ impl FakeWorkspace {
             restore_calls: Mutex::new(Vec::new()),
             changed: Mutex::new(HashMap::new()),
             fail_changed: Mutex::new(HashSet::new()),
+            changed_calls: AtomicUsize::new(0),
         }
     }
 
@@ -149,5 +152,11 @@ impl FakeWorkspace {
     /// Next [`crate::ports::Workspace::changed_paths`] for `worktree` returns a runtime error.
     pub fn fail_changed_paths(&self, worktree: PathBuf) {
         lock(&self.fail_changed).insert(worktree);
+    }
+
+    /// How many times [`crate::ports::Workspace::changed_paths`] ran.
+    #[must_use]
+    pub fn changed_path_calls(&self) -> usize {
+        self.changed_calls.load(Ordering::SeqCst)
     }
 }

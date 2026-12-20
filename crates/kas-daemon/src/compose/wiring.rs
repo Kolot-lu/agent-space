@@ -119,13 +119,18 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.context),
         services.local_offset,
     )
-    .with_plan(Arc::clone(&services.plan))
-    .with_rules(Arc::clone(&services.rules));
+    .with_plan(Arc::clone(&services.plan));
+    let mcp_app = wire_worker_completion_gate(mcp_app, Arc::clone(&services.rules));
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.
     // No SSE keep-alive pings, so finite POST bodies complete.
     let mcp_config = StreamableHttpServerConfig::default().with_sse_keep_alive(None);
     McpSurface::new(mcp_tokens, mcp_app).with_config(mcp_config)
+}
+
+/// Attaches project rules to MCP tools and gates worker `complete_task` on daemon checks.
+fn wire_worker_completion_gate(app: McpApp, rules: Arc<kas_app::RulesService>) -> McpApp {
+    app.with_rules(rules)
 }
 
 pub(super) fn build_provider_setup(

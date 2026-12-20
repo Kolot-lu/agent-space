@@ -1,0 +1,191 @@
+//! Daemon checks that run when a worker completes a task.
+
+use super::RulesService;
+use crate::ports::{CompletionGate, GateFailure};
+use crate::services::CommandService;
+use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use crate::{AppResult, CommandFilter, Deps};
+use kas_domain::{CommandRun, CommandStatus, DaemonCheck, RuleCheck, RuleGlob, Task};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// How many outside paths a failed owned-paths check lists before `+N more`.
+const OUTSIDE_PATH_CAP: usize = 5;
+
+/// [`CompletionGate`] that evaluates daemon checks on rules that match the task.
+pub struct RuleGate {
+    rules: Arc<RulesService>,
+    deps: Deps,
+    commands: Arc<CommandService>,
+}
+
+impl RuleGate {
+    /// Builds a gate over the process-wide rules service, deps and command queue.
+    #[must_use]
+    pub fn new(rules: Arc<RulesService>, deps: Deps, commands: Arc<CommandService>) -> Self {
+        Self {
+            rules,
+            deps,
+            commands,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl CompletionGate for RuleGate {
+    async fn check(&self, task: &Task) -> AppResult<Vec<GateFailure>> {
+        let target = self.rules.target_for_task(task).await?;
+        let views = self.rules.for_target(task.project_id(), &target).await?;
+        let linked: Vec<_> = views
+            .into_iter()
+            .filter(|view| {
+                view.meta
+                    .enforced_by()
+                    .iter()
+                    .any(|check| check.daemon().is_some())
+            })
+            .collect();
+        if linked.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut outcomes = HashMap::new();
+        for view in &linked {
+            for check in view.meta.enforced_by().iter().filter_map(RuleCheck::daemon) {
+                if outcomes.contains_key(&check) {
+                    continue;
+                }
+                outcomes.insert(check, self.evaluate(task, check).await?);
+            }
+        }
+        let mut failures = Vec::new();
+        for view in &linked {
+            for check in view.meta.enforced_by().iter().filter_map(RuleCheck::daemon) {
+                if let Some(Some(detail)) = outcomes.get(&check) {
+                    failures.push(GateFailure {
+                        rule: view.record.id(),
+                        title: view.record.title().to_owned(),
+                        check,
+                        detail: detail.clone(),
+                    });
+                }
+            }
+        }
+        Ok(failures)
+    }
+}
+
+impl RuleGate {
+    async fn evaluate(&self, task: &Task, check: DaemonCheck) -> AppResult<Option<String>> {
+        match check {
+            DaemonCheck::OwnedPathsOnly => self.owned_paths(task).await,
+            DaemonCheck::TestsPass => Ok(self.tests_pass(task)),
+        }
+    }
+
+    async fn owned_paths(&self, task: &Task) -> AppResult<Option<String>> {
+        let files = &task.spec().files;
+        if files.is_empty() {
+            return Ok(None);
+        }
+        let WorktreeResolution::Worktree(resolved) =
+            resolve_agent_worktree(&self.deps, task).await?
+        else {
+            return Ok(None);
+        };
+        let changed = self
+            .deps
+            .workspace
+            .changed_paths(&resolved.worktree, &resolved.default_branch)
+            .await?;
+        let outside: Vec<String> = changed
+            .into_iter()
+            .filter(|path| !path_allowed(path, files))
+            .collect();
+        if outside.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(outside_detail(&outside)))
+    }
+
+    fn tests_pass(&self, task: &Task) -> Option<String> {
+        let assignee = task.assignee()?;
+        let started = task.started_at();
+        let runs = self.commands.list(CommandFilter {
+            project: None,
+            agent: Some(assignee),
+            include_finished: true,
+        });
+        let mut qualifying: Vec<&CommandRun> = runs
+            .iter()
+            .filter(|run| is_test_run(run.argv()) && started_in_window(run, started))
+            .filter(|run| run.status().is_finished())
+            .collect();
+        qualifying.sort_by(|left, right| {
+            left.finished_at()
+                .cmp(&right.finished_at())
+                .then_with(|| left.queued_at().cmp(&right.queued_at()))
+                .then_with(|| left.id().cmp(&right.id()))
+        });
+        match qualifying.last() {
+            None => Some("no test run through run_command since the task started".into()),
+            Some(run) => match run.status() {
+                CommandStatus::Exited { code: 0 } => None,
+                CommandStatus::Exited { code } => Some(format!("last test run exited with {code}")),
+                other => Some(failure_text(other)),
+            },
+        }
+    }
+}
+
+fn path_allowed(path: &str, files: &[String]) -> bool {
+    files.iter().any(|entry| spec_covers(entry, path))
+}
+
+fn spec_covers(entry: &str, path: &str) -> bool {
+    if entry.contains('*') || entry.contains('?') {
+        return RuleGlob::new(entry).is_ok_and(|glob| glob.matches(path));
+    }
+    if let Some(folder) = entry.strip_suffix('/') {
+        return path == folder || path.starts_with(entry);
+    }
+    path == entry
+}
+
+fn outside_detail(paths: &[String]) -> String {
+    let shown = paths
+        .iter()
+        .take(OUTSIDE_PATH_CAP)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let extra = paths.len().saturating_sub(OUTSIDE_PATH_CAP);
+    if extra == 0 {
+        shown
+    } else {
+        format!("{shown} +{extra} more")
+    }
+}
+
+fn is_test_run(argv: &[String]) -> bool {
+    argv.iter()
+        .any(|word| matches!(word.as_str(), "test" | "nextest" | "ci"))
+}
+
+fn started_in_window(run: &CommandRun, started: Option<time::OffsetDateTime>) -> bool {
+    let Some(task_started) = started else {
+        return false;
+    };
+    run.started_at().is_some_and(|at| at >= task_started)
+}
+
+fn failure_text(status: &CommandStatus) -> String {
+    match status {
+        CommandStatus::Failed { message } => message.clone(),
+        CommandStatus::Killed { reason, .. } => reason.clone(),
+        CommandStatus::Cancelled { .. } => "cancelled".into(),
+        CommandStatus::Exited { code } => format!("last test run exited with {code}"),
+        CommandStatus::Queued { .. } | CommandStatus::Running { .. } => {
+            "last test run did not finish".into()
+        }
+    }
+}

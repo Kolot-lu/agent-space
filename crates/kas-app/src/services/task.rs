@@ -3,21 +3,32 @@
 use super::checkpoint::{
     LABEL_BEFORE_START, LABEL_SENT_BACK, LABEL_SUBMITTED, maybe_auto_checkpoint,
 };
+use crate::ports::CompletionGate;
 use crate::{AppError, AppResult, Deps};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
 };
+use std::sync::Arc;
 
 /// Creates and advances tasks within a project.
+#[derive(Clone)]
 pub struct TaskService {
     deps: Deps,
+    gate: Option<Arc<dyn CompletionGate>>,
 }
 
 impl TaskService {
     /// Builds a service over the shared dependency bundle.
     #[must_use]
     pub fn new(deps: Deps) -> Self {
-        Self { deps }
+        Self { deps, gate: None }
+    }
+
+    /// Runs `gate` at the start of [`Self::complete`].
+    #[must_use]
+    pub fn with_gate(mut self, gate: Arc<dyn CompletionGate>) -> Self {
+        self.gate = Some(gate);
+        self
     }
 
     /// Creates a todo task after ensuring the project exists.
@@ -97,6 +108,7 @@ impl TaskService {
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or storage failures.
     pub async fn complete(&self, id: TaskId, summary: String) -> AppResult<Task> {
         let mut task = self.load_task(id).await?;
+        self.reject_if_gated(&task).await?;
         task.set_summary(Some(summary));
         let status = task.status().clone();
         let now = self.deps.clock.now();
@@ -120,6 +132,27 @@ impl TaskService {
             maybe_auto_checkpoint(&self.deps, &task, label).await;
         }
         Ok(task)
+    }
+
+    async fn reject_if_gated(&self, task: &Task) -> AppResult<()> {
+        let Some(gate) = self.gate.as_ref() else {
+            return Ok(());
+        };
+        let failures = gate.check(task).await?;
+        if failures.is_empty() {
+            return Ok(());
+        }
+        let lines = failures
+            .iter()
+            .map(|failure| {
+                format!(
+                    "rule \"{}\" ({}): {}",
+                    failure.title, failure.check, failure.detail
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        Err(AppError::Validation(lines))
     }
 
     async fn require_project(&self, id: ProjectId) -> AppResult<()> {

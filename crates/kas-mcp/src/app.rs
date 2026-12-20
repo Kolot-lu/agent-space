@@ -1,6 +1,7 @@
 //! Application service handles shared by MCP tools.
 
-use kas_app::services::{ContextService, MemoryService, RulesService};
+use kas_app::ports::CompletionGate;
+use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
     MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
@@ -52,7 +53,7 @@ impl Clone for McpApp {
             memory: Arc::clone(&self.memory),
             context: Arc::clone(&self.context),
             projects: ProjectService::new(self.deps.clone()),
-            tasks: TaskService::new(self.deps.clone()),
+            tasks: self.tasks.clone(),
             attachments: AttachmentService::new(self.deps.clone()),
             plan: self.plan.clone(),
             rules: self.rules.clone(),
@@ -119,8 +120,17 @@ impl McpApp {
     }
 
     /// Attaches the process-wide rules service used by rule MCP tools.
+    ///
+    /// Also gates [`TaskService::complete`] with [`RuleGate`] over these rules and the
+    /// process-wide command queue.
     #[must_use]
     pub fn with_rules(mut self, rules: Arc<RulesService>) -> Self {
+        let gate: Arc<dyn CompletionGate> = Arc::new(RuleGate::new(
+            Arc::clone(&rules),
+            self.deps.clone(),
+            Arc::clone(&self.commands),
+        ));
+        self.tasks = TaskService::new(self.deps.clone()).with_gate(gate);
         self.rules = Some(rules);
         self
     }

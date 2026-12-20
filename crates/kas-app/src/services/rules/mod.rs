@@ -2,6 +2,7 @@
 
 mod checks;
 mod corrections;
+mod gate;
 mod hygiene;
 mod import;
 mod notify;
@@ -10,6 +11,7 @@ mod service;
 mod types;
 mod write;
 
+pub use gate::RuleGate;
 pub use service::RulesService;
 pub use types::{
     ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleInput, RulePairIssue, RuleView,
