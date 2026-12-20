@@ -60,6 +60,7 @@ export type WorkspacePanesProps = {
   readonly commandsStore?: CommandsStore;
   readonly onSelectCommands?: () => void;
   readonly onSelectAgentById: (id: AgentId) => void;
+  readonly onSelectRules?: () => void;
   readonly providers?: readonly ProviderInfo[];
   readonly onSetupProvider?: () => void;
   readonly isReady?: (provider: string) => boolean;
@@ -127,6 +128,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           loading={props.tasksLoading || props.loading}
           onSelectAssignee={props.onSelectAgentById}
+          onOpenRules={props.onSelectRules}
         />
       </If>
       <If when={props.selection.type === "plan"}>

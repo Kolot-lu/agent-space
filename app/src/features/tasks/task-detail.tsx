@@ -1,6 +1,7 @@
 import { Text, View, cleanup, effect, keymap, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type {
+  Agent,
   ApproveOutcome,
   ReviewTarget,
   Task,
@@ -22,6 +23,7 @@ import {
   type DetailTab,
 } from "./task-detail-actions";
 import { TaskDetailCheckpointHost } from "./task-detail-checkpoint-host";
+import { TaskDetailContextHost } from "./task-detail-context-host";
 import { taskFingerprint } from "./task-fingerprint";
 import { TaskDetailReport } from "./task-detail-report";
 import { TaskDetailReview } from "./task-detail-review";
@@ -31,20 +33,23 @@ import { taskStatusKind, taskStatusLabel } from "./task-status-kind";
 export type TaskDetailProps = {
   readonly task: Task;
   readonly client: DaemonClient;
+  readonly agents?: readonly Agent[];
   readonly agentName?: string;
   readonly repoName?: string;
   readonly onClose: () => void;
+  readonly onOpenRules?: () => void;
 };
 
 const TAB_ITEMS: readonly TabItem[] = [
   { value: "spec", label: "Spec" },
+  { value: "context", label: "Context at start" },
   { value: "report", label: "Report" },
   { value: "review", label: "Review" },
   { value: "checkpoints", label: "Checkpoints" },
 ];
 
 /**
- * Right-hand task detail: header, tabs, Spec / Report / Review / Checkpoints.
+ * Right-hand task detail: header, tabs, Spec / Context / Report / Review / Checkpoints.
  */
 export function TaskDetail(props: TaskDetailProps) {
   const tab = signal<DetailTab>("spec");
@@ -186,6 +191,15 @@ export function TaskDetail(props: TaskDetailProps) {
       <View class="flex-1 min-h-0 px-4 pt-3.5 pb-5">
         <If when={tab() === "spec"}>
           <TaskDetailSpec spec={liveSpec()} />
+        </If>
+        <If when={tab() === "context"}>
+          <TaskDetailContextHost
+            task={props.task}
+            client={props.client}
+            agents={props.agents ?? []}
+            active={tab() === "context"}
+            onOpenRules={() => props.onOpenRules?.()}
+          />
         </If>
         <If when={tab() === "report"}>
           <TaskDetailReport summary={liveSummary()} role={liveRole()} />

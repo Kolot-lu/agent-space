@@ -279,6 +279,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         commandsStore={props.commandsStore}
         onSelectCommands={props.onCommands}
         onSelectAgentById={nav.selectAgentById}
+        onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}
         isReady={props.isReady}

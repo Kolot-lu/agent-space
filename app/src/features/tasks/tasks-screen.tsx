@@ -23,6 +23,7 @@ export type TasksScreenProps = {
   readonly client: DaemonClient;
   readonly loading?: boolean;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
+  readonly onOpenRules?: () => void;
 };
 
 /**
@@ -150,8 +151,10 @@ export function TasksScreen(props: TasksScreenProps) {
                 <TaskDetail
                   task={task()}
                   client={props.client}
+                  agents={props.agents}
                   agentName={assigneeName(task().assignee, props.agents)}
                   onClose={() => selectedId.set(null)}
+                  onOpenRules={props.onOpenRules}
                 />
               </View>
             )}
