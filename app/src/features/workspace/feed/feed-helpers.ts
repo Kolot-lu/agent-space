@@ -1,14 +1,16 @@
 import type {
   Agent,
-  AutonomyMode,
-  AutonomyStopReason,
   FeedEntryDto,
   ReportDto,
   ReportOutcome,
   Task,
 } from "../../../generated";
 import type { StatusKind } from "../../../ui";
-import { formatTokenCount } from "../token-format";
+export {
+  autonomyModeHint,
+  autonomyModeLabel,
+  stopReasonText,
+} from "../../autonomy/autonomy-copy";
 
 /** Default page size for `list_feed` / `list_reports`. */
 export const FEED_PAGE_SIZE = 50;
@@ -33,18 +35,6 @@ export type StreamRow =
       readonly at: number;
       readonly entry: FeedEntryDto;
     };
-
-const MODE_LABEL: Record<AutonomyMode, string> = {
-  manual: "Manual",
-  semi: "Semi",
-  auto: "Auto",
-};
-
-const MODE_HINT: Record<AutonomyMode, string> = {
-  manual: "approves every task start",
-  semi: "asks before merges",
-  auto: "runs until a stop condition",
-};
 
 /**
  * Inserts or replaces an item keyed by `id`. Later writes win.
@@ -125,31 +115,6 @@ export function outcomeBadge(outcome: ReportOutcome): OutcomeBadge {
 }
 
 /**
- * One-line autonomy stop reason for the banner and system feed lines.
- */
-export function stopReasonText(reason: AutonomyStopReason): string {
-  if (reason.kind === "budget_tokens") {
-    return `used ${formatTokenCount(reason.used)} of ${formatTokenCount(reason.limit)} tokens`;
-  }
-  if (reason.kind === "budget_time") {
-    return `used ${reason.minutes} minutes`;
-  }
-  if (reason.kind === "repeated_failures") {
-    return `task failed ${reason.count} times`;
-  }
-  if (reason.kind === "unanswerable_permission") {
-    return "permission";
-  }
-  if (reason.kind === "phase_finished") {
-    return "phase finished";
-  }
-  if (reason.kind === "plan_finished") {
-    return "plan finished";
-  }
-  return "paused by you";
-}
-
-/**
  * Compact system line for an autonomy feed entry.
  */
 export function autonomyLineText(entry: FeedEntryDto): string {
@@ -158,14 +123,6 @@ export function autonomyLineText(entry: FeedEntryDto): string {
     return text;
   }
   return "Autonomy stopped";
-}
-
-export function autonomyModeLabel(mode: AutonomyMode): string {
-  return MODE_LABEL[mode];
-}
-
-export function autonomyModeHint(mode: AutonomyMode): string {
-  return MODE_HINT[mode];
 }
 
 /**

@@ -1,6 +1,7 @@
 import { effect, signal, View } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { Project } from "../../generated";
+import { AutonomySettings } from "../autonomy";
 import { StorageSettings } from "../storage";
 import { ProjectAgentsSettings } from "./project-agents-settings";
 import {
@@ -82,6 +83,9 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             project={props.project}
             nowMs={props.nowMs}
           />
+        </If>
+        <If when={section() === "autonomy"}>
+          <AutonomySettings client={props.client} project={props.project} />
         </If>
       </View>
     </View>

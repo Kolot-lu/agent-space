@@ -1,18 +1,14 @@
 import { Text, View } from "nsh";
 import { Menu, MenuItem } from "nsh/base";
 import type { AutonomyPolicy, AutonomyState } from "../../../generated";
+import { Button, Chip, IconButton } from "../../../ui";
 import {
-  Banner,
-  Button,
-  Chip,
-  IconButton,
-  formatClockHm,
-} from "../../../ui";
-import {
+  AutonomyStoppedBanner,
   autonomyModeHint,
   autonomyModeLabel,
-  stopReasonText,
-} from "./feed-helpers";
+} from "../../autonomy";
+
+export { AutonomyStoppedBanner };
 
 export type AutonomyHeaderProps = {
   readonly policy: AutonomyPolicy | null;
@@ -66,49 +62,6 @@ export function AutonomyHeader(props: AutonomyHeaderProps) {
         </Menu>
       </If>
     </View>
-  );
-}
-
-export type AutonomyStoppedBannerProps = {
-  readonly state: AutonomyState | null;
-  readonly acting?: boolean;
-  readonly onResume: () => void;
-};
-
-/**
- * Banner while autonomy is stopped: reason, time, Resume.
- */
-export function AutonomyStoppedBanner(props: AutonomyStoppedBannerProps) {
-  const stopped = () =>
-    props.state != null && props.state.kind === "stopped" ? props.state : null;
-  return (
-    <If when={stopped()}>
-      {(halt) => (
-        <Banner
-          testID="feed-autonomy-banner"
-          tone="warn"
-          actions={
-            <Button
-              label="Resume"
-              size="sm"
-              variant="primary"
-              testID="feed-autonomy-resume"
-              disabled={props.acting === true}
-              onPress={() => props.onResume()}
-            />
-          }
-        >
-          <View class="gap-0.5">
-            <Text class="text-[13px] leading-[18px] text-foreground">
-              {`Autonomy stopped: ${stopReasonText(halt().reason)}`}
-            </Text>
-            <Text class="font-mono text-[12px] leading-[16px] text-muted-foreground">
-              {formatClockHm(halt().at)}
-            </Text>
-          </View>
-        </Banner>
-      )}
-    </If>
   );
 }
 

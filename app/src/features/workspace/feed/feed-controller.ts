@@ -1,16 +1,11 @@
 import { cleanup, effect, signal, untracked } from "nsh";
 import {
   errorMessage,
-  getAutonomy,
   listFeed,
   listReports,
-  pauseAutonomy,
-  resumeAutonomy,
   type DaemonClient,
 } from "../../../api";
 import type {
-  AutonomyPolicy,
-  AutonomyState,
   Event,
   FeedEntryDto,
   Project,
@@ -25,15 +20,8 @@ import {
   upsertById,
 } from "./feed-helpers";
 
-export type FeedAutonomySnapshot = {
-  readonly policy: AutonomyPolicy;
-  readonly state: AutonomyState;
-  readonly tokensUsed: number;
-  readonly minutesUsed: number;
-};
-
 /**
- * Project feed store: initial pages, live merge, load older, autonomy.
+ * Project feed store: initial pages, live merge, load older.
  */
 export function createFeedController(options: {
   readonly client: () => DaemonClient;
@@ -43,11 +31,8 @@ export function createFeedController(options: {
   const reports = signal<ReportDto[]>([]);
   const feedReady = signal(false);
   const feedError = signal<string | null>(null);
-  const autonomy = signal<FeedAutonomySnapshot | null>(null);
-  const autonomyError = signal<string | null>(null);
   const hasMore = signal(false);
   const loadingOlder = signal(false);
-  const acting = signal(false);
 
   let generation = 0;
   let liveFeed: FeedEntryDto[] = [];
@@ -58,15 +43,13 @@ export function createFeedController(options: {
     const client = untracked(() => options.client());
     const project = untracked(() => options.project());
     feedError.set(null);
-    autonomyError.set(null);
     feedReady.set(false);
     liveFeed = [];
     liveReports = [];
     try {
-      const [feedPage, reportPage, snap] = await Promise.all([
+      const [feedPage, reportPage] = await Promise.all([
         listFeed(client, project.id, undefined, FEED_PAGE_SIZE),
         listReports(client, project.id, undefined, FEED_PAGE_SIZE),
-        getAutonomy(client, project.id),
       ]);
       if (gen !== generation) {
         return;
@@ -74,34 +57,13 @@ export function createFeedController(options: {
       entries.set(sortFeedByTime(mergeById(feedPage, liveFeed)));
       reports.set(mergeById(reportPage, liveReports));
       hasMore.set(pageHasMore(feedPage.length));
-      autonomy.set(snap);
       feedReady.set(true);
     } catch (err) {
       if (gen !== generation) {
         return;
       }
       feedError.set(errorMessage(err));
-      autonomyError.set(errorMessage(err));
       feedReady.set(true);
-    }
-  }
-
-  async function reloadAutonomy(): Promise<void> {
-    const gen = generation;
-    const client = untracked(() => options.client());
-    const project = untracked(() => options.project());
-    try {
-      const snap = await getAutonomy(client, project.id);
-      if (gen !== generation) {
-        return;
-      }
-      autonomy.set(snap);
-      autonomyError.set(null);
-    } catch (err) {
-      if (gen !== generation) {
-        return;
-      }
-      autonomyError.set(errorMessage(err));
     }
   }
 
@@ -140,29 +102,6 @@ export function createFeedController(options: {
     }
   }
 
-  async function runAutonomy(action: typeof pauseAutonomy): Promise<void> {
-    acting.set(true);
-    autonomyError.set(null);
-    try {
-      await action(
-        untracked(() => options.client()),
-        untracked(() => options.project()).id,
-      );
-    } catch (err) {
-      autonomyError.set(errorMessage(err));
-    } finally {
-      acting.set(false);
-    }
-  }
-
-  async function pause(): Promise<void> {
-    await runAutonomy(pauseAutonomy);
-  }
-
-  async function resume(): Promise<void> {
-    await runAutonomy(resumeAutonomy);
-  }
-
   function applyEvent(event: Event): void {
     const projectId = untracked(() => options.project()).id;
     if (event.type === "feed_appended") {
@@ -187,10 +126,6 @@ export function createFeedController(options: {
         return;
       }
       reports.set(upsertById(untracked(() => reports()), event.report));
-      return;
-    }
-    if (event.type === "autonomy_changed" && event.project === projectId) {
-      void reloadAutonomy();
     }
   }
 
@@ -199,7 +134,6 @@ export function createFeedController(options: {
     const client = options.client();
     entries.set([]);
     reports.set([]);
-    autonomy.set(null);
     hasMore.set(false);
     void loadAll();
     const unsubscribe = client.subscribe(applyEvent);
@@ -214,15 +148,10 @@ export function createFeedController(options: {
     reports,
     feedReady,
     feedError,
-    autonomy,
-    autonomyError,
     hasMore,
     loadingOlder,
-    acting,
     loadAll,
     loadOlder,
-    pause,
-    resume,
   };
 }
 

@@ -1,14 +1,16 @@
-import { Scroll, Text, View, signal } from "nsh";
+import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
 import { Button as NshButton, Popover } from "nsh/base";
-import type { ProjectIconCache } from "../api";
+import { getAutonomy, type DaemonClient, type ProjectIconCache } from "../api";
 import type { Project, ProjectId } from "../generated";
+import { mapLimit } from "../features/autonomy/autonomy-pool";
 import { ResolvedProjectIcon } from "../features/projects";
-import { Button, Icon, TextInput } from "../ui";
+import { Button, Chip, Icon, TextInput } from "../ui";
 import { createControlledOpen } from "../ui/controlled-open";
 
 export type TopBarSwitcherProps = {
   readonly project: Project;
   readonly projects: readonly Project[];
+  readonly client?: DaemonClient | null;
   readonly iconCache?: ProjectIconCache;
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
@@ -22,7 +24,42 @@ export type TopBarSwitcherProps = {
  */
 export function TopBarSwitcher(props: TopBarSwitcherProps) {
   const query = signal("");
+  const stoppedIds = signal<ReadonlySet<string>>(new Set());
   const { isOpen, setOpen: setOpenFlag } = createControlledOpen(props);
+  effect(() => {
+    if (!isOpen()) {
+      return;
+    }
+    const client = props.client;
+    const projects = props.projects;
+    stoppedIds.set(new Set());
+    if (client == null) {
+      return;
+    }
+    let cancelled = false;
+    cleanup(() => {
+      cancelled = true;
+    });
+    void mapLimit(projects, 4, async (project) => {
+      try {
+        const snap = await getAutonomy(client, project.id);
+        if (cancelled) {
+          return;
+        }
+        stoppedIds.update((ids) => {
+          const next = new Set(ids);
+          if (snap.state.kind === "stopped") {
+            next.add(project.id);
+          } else {
+            next.delete(project.id);
+          }
+          return next;
+        });
+      } catch {
+        // Keep the project list usable when one autonomy read fails.
+      }
+    });
+  });
   const setOpen = (next: boolean): void => {
     setOpenFlag(next);
     if (!next) {
@@ -97,6 +134,7 @@ export function TopBarSwitcher(props: TopBarSwitcherProps) {
                 project={project()}
                 currentId={props.project.id}
                 iconCache={props.iconCache}
+                stopped={stoppedIds().has(project().id)}
                 onPress={() => pick(project())}
               />
             )}
@@ -135,6 +173,7 @@ function ProjectMenuRow(props: {
   readonly project: Project;
   readonly currentId: ProjectId;
   readonly iconCache?: ProjectIconCache;
+  readonly stopped?: boolean;
   readonly onPress: () => void;
 }) {
   const selected = props.project.id === props.currentId;
@@ -167,6 +206,13 @@ function ProjectMenuRow(props: {
           </Text>
         </If>
       </View>
+      <If when={props.stopped === true}>
+        <Chip
+          label="Stopped"
+          tone="warning"
+          testID={`top-bar-project-stopped-${props.project.id}`}
+        />
+      </If>
       <If when={selected}>
         <Icon name="check" size={12} color="accent" decorative />
       </If>

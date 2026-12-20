@@ -1,6 +1,7 @@
 import { Text, View, keymap } from "nsh";
 import { Button as NshButton, Tooltip } from "nsh/base";
-import type { ConnStatus, ProjectIconCache } from "../api";
+import type { ConnStatus, DaemonClient, ProjectIconCache } from "../api";
+import { AutonomySwitch } from "../features/autonomy";
 import type { AccountUsageDto, LimitState, Project, ProviderInfo } from "../generated";
 import {
   Button,
@@ -28,6 +29,7 @@ export type TopBarProps = {
   /** Open project (workspace / project context). */
   readonly project?: Project | null;
   readonly projects?: readonly Project[];
+  readonly client?: DaemonClient | null;
   readonly iconCache?: ProjectIconCache;
   /** Current git branch when the app already knows it. */
   readonly branch?: string | null;
@@ -92,6 +94,7 @@ export function TopBar(props: TopBarProps) {
           <TopBarSwitcher
             project={props.project!}
             projects={props.projects ?? []}
+            client={props.client}
             iconCache={props.iconCache}
             open={props.projectSwitcherOpen}
             onOpenChange={props.onProjectSwitcherOpenChange}
@@ -172,8 +175,7 @@ export function TopBar(props: TopBarProps) {
         </If>
       </View>
 
-      {/* Reserved: Autonomy segmented control (feature not ready). */}
-      <View testID="top-bar-autonomy-slot" class="hidden" />
+      <AutonomySwitch project={props.project} client={props.client} />
       <TopBarUsage
         usage={props.usage ?? []}
         providers={props.usageProviders ?? []}

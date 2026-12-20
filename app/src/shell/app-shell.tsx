@@ -78,6 +78,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         detail={session.detail()}
         showBrand
         devMode={isDevMode()}
+        client={session.clientRef()}
         showProjects={providersAllowContinue(session.providerSetup.statuses())}
         project={session.currentProject()}
         projects={session.projects() ?? []}

@@ -22,7 +22,12 @@ import {
 } from "../../permissions";
 import { Composer, EmptyState } from "../../../ui";
 import { agentActionFlags } from "../agent-actions";
-import { AutonomyHeader, AutonomyStoppedBanner, FeedLoadError } from "./autonomy-header";
+import { bindProjectAutonomy } from "../../autonomy";
+import {
+  AutonomyHeader,
+  AutonomyStoppedBanner,
+  FeedLoadError,
+} from "./autonomy-header";
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
 import { FeedStream } from "./feed-stream";
@@ -60,6 +65,10 @@ export function FeedScreen(props: FeedScreenProps) {
   const feed = createFeedController({
     client: () => props.client,
     project: () => props.project,
+  });
+  const autonomyOf = bindProjectAutonomy({
+    client: () => props.client,
+    projectId: () => props.project.id,
   });
 
   function selectedMode(): PermissionMode {
@@ -130,7 +139,7 @@ export function FeedScreen(props: FeedScreenProps) {
     props.coordinator != null || feed.entries().length > 0;
 
   const loadError = (): string | null =>
-    feed.feedError() ?? feed.autonomyError();
+    feed.feedError() ?? autonomyOf()?.error() ?? null;
 
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
@@ -147,10 +156,10 @@ export function FeedScreen(props: FeedScreenProps) {
               Coordinator
             </Text>
             <AutonomyHeader
-              policy={feed.autonomy()?.policy ?? null}
-              state={feed.autonomy()?.state ?? null}
-              acting={feed.acting()}
-              onPause={() => void feed.pause()}
+              policy={autonomyOf()?.snapshot()?.policy ?? null}
+              state={autonomyOf()?.snapshot()?.state ?? null}
+              acting={autonomyOf()?.acting() === true}
+              onPause={() => void autonomyOf()?.pause(props.client)}
             />
           </View>
           <PermissionModeSelect
@@ -164,14 +173,17 @@ export function FeedScreen(props: FeedScreenProps) {
         </View>
 
         <AutonomyStoppedBanner
-          state={feed.autonomy()?.state ?? null}
-          acting={feed.acting()}
-          onResume={() => void feed.resume()}
+          state={autonomyOf()?.snapshot()?.state ?? null}
+          acting={autonomyOf()?.acting() === true}
+          onResume={() => void autonomyOf()?.resume(props.client)}
         />
 
         <FeedLoadError
           message={loadError()}
-          onRetry={() => void feed.loadAll()}
+          onRetry={() => {
+            void feed.loadAll();
+            void autonomyOf()?.load(props.client);
+          }}
         />
 
         <If when={showEmpty()}>
