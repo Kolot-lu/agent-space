@@ -348,6 +348,47 @@ impl Handler {
             }
             Command::PauseAutonomy { project } => self.pause_autonomy(project).await,
             Command::ResumeAutonomy { project } => self.resume_autonomy(project).await,
+            Command::ListSecrets { project, repo, env } => {
+                self.list_secrets(project, repo, env).await
+            }
+            Command::CreateSecret {
+                project,
+                name,
+                description,
+                scope,
+                env,
+                value,
+            } => {
+                self.create_secret(project, name, description, scope, env, value)
+                    .await
+            }
+            Command::UpdateSecret {
+                secret,
+                description,
+                value,
+            } => self.update_secret(secret, description, value).await,
+            Command::DeleteSecret { secret } => self.delete_secret(secret).await,
+            Command::ScanEnvFiles { project } => self.scan_env_files(project).await,
+            Command::ImportEnv {
+                project,
+                repo,
+                relative,
+                env,
+                items,
+                overwrite,
+                delete_source,
+            } => {
+                self.import_env(super::secrets::ImportEnvCall {
+                    project,
+                    repo,
+                    relative,
+                    env,
+                    items,
+                    overwrite,
+                    delete_source,
+                })
+                .await
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ mod provider_setup;
 mod report;
 mod resources;
 mod rules;
+mod secrets;
 mod settings;
 mod storage;
 mod task;
@@ -80,6 +81,7 @@ pub use rules::{
     RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, RuleSource,
     RuleView, StaleReason, StaleRule,
 };
+pub use secrets::{EnvFindingDto, EnvImportItemDto, EnvKeyDto, SecretDto, SecretScopeDto};
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };

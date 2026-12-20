@@ -2,13 +2,14 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, AutonomyPolicy, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice,
-    ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
-    RecordStatus, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SearchKind,
+    AgentKind, AutonomyPolicy, CommandLimits, EnvImportItemDto, Estimate, IsolationMode,
+    MemoryKind, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
+    PlanPhaseInput, ProjectIconInput, RecordStatus, RuleCheck, RuleFileFormat, RuleInput,
+    RuleScope, SearchKind, SecretScopeDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, PermissionRequestId, PhaseId,
-    PlanNodeId, ProjectId, RepoId, TaskId,
+    PlanNodeId, ProjectId, RepoId, SecretId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -990,5 +991,79 @@ pub enum Command {
     ResumeAutonomy {
         /// Project to resume.
         project: ProjectId,
+    },
+    /// Secret metadata for a project. Values are never included.
+    /// Returns [`CommandOutput::Secrets`](crate::CommandOutput::Secrets).
+    ListSecrets {
+        /// Project whose secrets to list.
+        project: ProjectId,
+        /// Restrict to this repo plus project-scoped secrets.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        repo: Option<RepoId>,
+        /// Restrict to this environment label.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        env: Option<String>,
+    },
+    /// Creates a secret. The value travels UI → daemon only.
+    /// Returns [`CommandOutput::Secret`](crate::CommandOutput::Secret).
+    CreateSecret {
+        /// Owning project.
+        project: ProjectId,
+        /// Env-var style name.
+        name: String,
+        /// Short description shown to agents.
+        description: String,
+        /// Project or repo scope.
+        scope: SecretScopeDto,
+        /// Environment label.
+        env: String,
+        /// Vault value. Redacted in `Debug`.
+        value: SensitiveString,
+    },
+    /// Updates description and/or vault value.
+    /// Returns [`CommandOutput::Secret`](crate::CommandOutput::Secret).
+    UpdateSecret {
+        /// Secret to update.
+        secret: SecretId,
+        /// Replacement description.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        description: Option<String>,
+        /// Replacement vault value. Redacted in `Debug`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        value: Option<SensitiveString>,
+    },
+    /// Deletes metadata and the vault value.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    DeleteSecret {
+        /// Secret to delete.
+        secret: SecretId,
+    },
+    /// Scans project repos for `.env*` files. Findings carry key names only.
+    /// Returns [`CommandOutput::EnvFindings`](crate::CommandOutput::EnvFindings).
+    ScanEnvFiles {
+        /// Project to scan.
+        project: ProjectId,
+    },
+    /// Imports selected keys from a re-read `.env*` file. Values come from the file.
+    /// Returns [`CommandOutput::EnvImported`](crate::CommandOutput::EnvImported).
+    ImportEnv {
+        /// Owning project.
+        project: ProjectId,
+        /// Repository that owns the file.
+        repo: RepoId,
+        /// Path relative to the repository root.
+        relative: String,
+        /// Environment label for the imported secrets.
+        env: String,
+        /// Keys to import with descriptions.
+        items: Vec<EnvImportItemDto>,
+        /// When false, existing secrets are left unchanged.
+        overwrite: bool,
+        /// Delete the source file after every value is stored.
+        delete_source: bool,
     },
 }

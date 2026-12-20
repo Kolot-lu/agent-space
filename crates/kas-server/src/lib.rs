@@ -26,7 +26,7 @@ use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
     OverlapService, PanicService, PlanService, ProviderSetupService, ReportService,
-    ResourceGovernor, ReviewService, RulesService, SettingsService, StorageService,
+    ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService, StorageService,
     TimelineService,
 };
 use std::sync::Arc;
@@ -90,6 +90,8 @@ pub struct UiHost {
     pub reports: Arc<ReportService>,
     /// Per-project autonomy policy, stop conditions and resume.
     pub autonomy: Arc<AutonomyService>,
+    /// Secret metadata, vault values and `.env*` import, shared with `/mcp`.
+    pub secrets: Arc<SecretsService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -127,6 +129,7 @@ pub struct UiServer {
     overlap: Arc<OverlapService>,
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
+    secrets: Arc<SecretsService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -177,6 +180,7 @@ impl UiServer {
             overlap: host.overlap,
             reports: host.reports,
             autonomy: host.autonomy,
+            secrets: host.secrets,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -212,6 +216,7 @@ impl UiServer {
             overlap: self.overlap,
             reports: self.reports,
             autonomy: self.autonomy,
+            secrets: self.secrets,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

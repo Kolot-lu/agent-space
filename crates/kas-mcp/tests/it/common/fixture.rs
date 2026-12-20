@@ -8,10 +8,10 @@ use kas_app::ports::{MemoryRepo, RuleRepo};
 use kas_app::services::MemoryService;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
-    FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
+    FakeArtifactFetcher, FakeCommandRunner, FakeConnector, FakeEnvFiles, FakeInstallPlanner,
     FakeModelCatalogRepo, FakeModelDiscovery, FakePlanRepo, FakeProgressParsers, FakeRuleRepo,
-    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
-    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
+    FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace,
+    FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
     InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
     ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
     write_bare_git_dir,
@@ -20,8 +20,8 @@ use kas_app::{
     AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, EventBus,
     LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService,
     ModelOption, PlanService, ProjectService, ProviderInstallPorts, ProviderSetupService,
-    ReportService, SecretStore, SettingsRepo, SettingsService, StorageDeps, StorageMarks,
-    StorageScanner, StorageService,
+    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
+    StorageMarks, StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -255,6 +255,15 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::new(RecordingDeliverer::new()),
     );
     let review = review.with_autonomy(Arc::clone(&autonomy));
+    let secret_repo = Arc::new(FakeSecretRepo::new());
+    let env_files = Arc::new(FakeEnvFiles::new());
+    let secret_store = Arc::new(InMemorySecretStore::new());
+    let secrets = Arc::new(SecretsService::new(
+        deps.clone(),
+        secret_repo,
+        env_files,
+        secret_store as Arc<dyn SecretStore>,
+    ));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -283,7 +292,10 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     ));
     reports.bind_autonomy(Arc::clone(&autonomy));
     agents.bind_reports(Arc::clone(&reports));
-    let app = app.with_reports(reports).with_autonomy(autonomy);
+    let app = app
+        .with_reports(reports)
+        .with_autonomy(autonomy)
+        .with_secrets(secrets);
     Fixture {
         tokens,
         app,

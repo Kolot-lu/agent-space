@@ -13,6 +13,7 @@ import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
+import type { EnvFindingDto } from "./EnvFindingDto";
 import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
@@ -49,6 +50,7 @@ import type { RuleImportSource } from "./RuleImportSource";
 import type { RuleIssue } from "./RuleIssue";
 import type { RulePairIssue } from "./RulePairIssue";
 import type { RuleView } from "./RuleView";
+import type { SecretDto } from "./SecretDto";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { StaleRule } from "./StaleRule";
 import type { StorageReport } from "./StorageReport";
@@ -399,4 +401,28 @@ tokens_used: number,
 /**
  * Whole minutes since the run started.
  */
-minutes_used: number, };
+minutes_used: number, } | { "type": "secrets", 
+/**
+ * Secrets in name then env order.
+ */
+secrets: Array<SecretDto>, } | { "type": "secret", 
+/**
+ * Secret metadata.
+ */
+secret: SecretDto, } | { "type": "env_findings", 
+/**
+ * Findings in repo and path order.
+ */
+findings: Array<EnvFindingDto>, } | { "type": "env_imported", 
+/**
+ * Names stored or overwritten.
+ */
+imported: Array<string>, 
+/**
+ * Names left unchanged because they already existed.
+ */
+skipped_existing: Array<string>, 
+/**
+ * Whether the source file was deleted.
+ */
+deleted_source: boolean, };

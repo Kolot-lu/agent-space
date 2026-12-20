@@ -10,4 +10,5 @@ mod mcp_http;
 mod overlaps;
 mod parity;
 mod reports;
+mod secrets;
 mod storage;

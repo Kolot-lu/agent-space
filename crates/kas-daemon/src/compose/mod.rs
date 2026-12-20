@@ -169,6 +169,7 @@ async fn finish_compose(
     let ready =
         finish::load_after_recovery(&config, local_offset, &host, &governor, &graph, &store)
             .await?;
+    let secrets = finish::build_secrets(&store, host.deps.clone(), Arc::clone(&host.secrets));
     let services = finish::assemble_services(
         graph,
         governor,
@@ -176,12 +177,8 @@ async fn finish_compose(
         config.data_dir,
         local_offset,
         host.deps.clone(),
+        Arc::clone(&secrets),
     );
-    finish::bind_secrets(
-        &store,
-        host.deps.clone(),
-        Arc::clone(&host.secrets),
-        services.coordinator.as_ref(),
-    );
+    services.coordinator.bind_secrets(secrets);
     Ok(services.into_composed(host.deps, host.mcp_tokens, listener, config.ui_token))
 }

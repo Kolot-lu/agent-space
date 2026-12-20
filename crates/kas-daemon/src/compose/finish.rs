@@ -118,6 +118,7 @@ pub(super) fn assemble_services(
     data_dir: PathBuf,
     local_offset: UtcOffset,
     deps: Deps,
+    secrets: Arc<SecretsService>,
 ) -> AppServices {
     AppServices {
         agents: Arc::clone(&graph.agents),
@@ -136,6 +137,7 @@ pub(super) fn assemble_services(
         timeline: graph.timeline,
         reports: graph.reports,
         autonomy: graph.autonomy,
+        secrets,
         data: graph.data,
         limits: ready.limits,
         settings: Arc::clone(&ready.settings),
@@ -157,18 +159,16 @@ pub(super) fn assemble_services(
     }
 }
 
-/// Builds [`SecretsService`] and binds it so project delete can drop vault values.
-pub(super) fn bind_secrets(
+/// Builds [`SecretsService`] once for coordinator delete, `/ui` and `/mcp`.
+pub(super) fn build_secrets(
     store: &Store,
     deps: Deps,
     vault: Arc<dyn kas_app::SecretStore>,
-    coordinator: &CoordinatorService,
-) {
-    let service = Arc::new(SecretsService::new(
+) -> Arc<SecretsService> {
+    Arc::new(SecretsService::new(
         deps,
         Arc::new(store.secrets()),
         Arc::new(FsEnvFiles::new()),
         vault,
-    ));
-    coordinator.bind_secrets(service);
+    ))
 }

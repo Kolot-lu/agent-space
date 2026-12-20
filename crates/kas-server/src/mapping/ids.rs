@@ -71,6 +71,14 @@ pub(crate) fn parse_feed_entry_id(id: &wire::FeedEntryId) -> Result<domain::Feed
     parse_uuid_id(id.as_str(), "feed entry")
 }
 
+/// Parses a wire secret id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_secret_id(id: &wire::SecretId) -> Result<domain::SecretId, ApiError> {
+    parse_uuid_id(id.as_str(), "secret")
+}
+
 /// Parses a wire attachment id into a domain id.
 ///
 /// # Errors

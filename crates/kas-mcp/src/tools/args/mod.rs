@@ -8,6 +8,7 @@ mod models;
 mod plan;
 mod project;
 mod rules;
+mod secrets;
 mod storage;
 mod tasks;
 
@@ -46,6 +47,7 @@ pub(crate) use memory::{
 };
 
 pub(crate) use rules::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs};
+pub(crate) use secrets::ListSecretsArgs;
 
 pub(crate) use plan::{
     DeletePhaseArgs, DeletePlanNodeArgs, GetPhaseArgs, GetPlanNodeArgs, GetPlanOverviewArgs,

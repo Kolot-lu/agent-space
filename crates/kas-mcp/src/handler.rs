@@ -30,6 +30,7 @@ pub(crate) mod plan_write;
 mod project_identity;
 mod project_ops;
 mod rules;
+mod secrets;
 mod storage;
 mod worker;
 
@@ -71,6 +72,7 @@ impl McpHandler {
             + Self::storage_router()
             + Self::plan_read_router()
             + Self::rules_router()
+            + Self::secrets_router()
             + stubs::worker_stubs();
         Self::with_router(tokens, app, tools)
     }
@@ -97,6 +99,7 @@ impl McpHandler {
             + Self::memory_router()
             + Self::memory_write_router()
             + Self::memory_context_router()
+            + Self::secrets_router()
             + Self::memory_coord_router()
             + Self::coord_agents_router()
             + Self::coord_tasks_router()

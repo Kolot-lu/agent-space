@@ -4,7 +4,7 @@ use kas_protocol::{
     AgentId as WireAgentId, AgentKind as WireAgentKind, Command, CommandId, CommandLimits,
     IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
     PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
-    ProjectId as WireProjectId, RepoId, TaskId,
+    ProjectId as WireProjectId, RepoId, SecretId, SecretScopeDto, SensitiveString, TaskId,
 };
 
 #[allow(clippy::too_many_lines)]
@@ -369,6 +369,49 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .chain(std::iter::once(Command::PauseAutonomy {
         project: project.clone(),
     }))
-    .chain(std::iter::once(Command::ResumeAutonomy { project }))
+    .chain(std::iter::once(Command::ResumeAutonomy {
+        project: project.clone(),
+    }))
+    .chain(secret_samples(&project))
     .collect()
+}
+
+fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let secret = SecretId::new("00000000-0000-0000-0000-000000000009");
+    [
+        Command::ListSecrets {
+            project: project.clone(),
+            repo: None,
+            env: None,
+        },
+        Command::CreateSecret {
+            project: project.clone(),
+            name: "PARITY_TOKEN".into(),
+            description: "parity sample".into(),
+            scope: SecretScopeDto::Project,
+            env: "staging".into(),
+            value: SensitiveString::new("fake-parity-secret"),
+        },
+        Command::UpdateSecret {
+            secret: secret.clone(),
+            description: None,
+            value: None,
+        },
+        Command::DeleteSecret {
+            secret: secret.clone(),
+        },
+        Command::ScanEnvFiles {
+            project: project.clone(),
+        },
+        Command::ImportEnv {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-00000000000a"),
+            relative: ".env".into(),
+            env: "default".into(),
+            items: Vec::new(),
+            overwrite: false,
+            delete_source: false,
+        },
+    ]
+    .into_iter()
 }

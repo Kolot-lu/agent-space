@@ -18,7 +18,7 @@ use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
     OverlapService, PanicService, PlanService, ProviderSetupService, ReportService,
-    ResourceGovernor, ReviewService, RulesService, SettingsService, StorageService,
+    ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService, StorageService,
     TimelineService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
@@ -51,6 +51,7 @@ pub(crate) struct UiState {
     pub(crate) overlap: Arc<OverlapService>,
     pub(crate) reports: Arc<ReportService>,
     pub(crate) autonomy: Arc<AutonomyService>,
+    pub(crate) secrets: Arc<SecretsService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
@@ -107,6 +108,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             overlap: Arc::clone(&state.overlap),
             reports: Arc::clone(&state.reports),
             autonomy: Arc::clone(&state.autonomy),
+            secrets: Arc::clone(&state.secrets),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
             doctor: Arc::clone(&state.doctor),

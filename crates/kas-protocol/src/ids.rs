@@ -86,6 +86,10 @@ wire_id!(
     /// Opaque feed-entry id string on the wire.
     FeedEntryId
 );
+wire_id!(
+    /// Opaque secret id string on the wire.
+    SecretId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

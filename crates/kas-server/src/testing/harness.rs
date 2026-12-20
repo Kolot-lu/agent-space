@@ -69,6 +69,8 @@ pub struct UiHarness {
     pub reports: Arc<kas_app::ReportService>,
     /// Autonomy policy and stop conditions shared with the server.
     pub autonomy: Arc<kas_app::AutonomyService>,
+    /// Planted `.env*` files for scan/import tests.
+    pub secret_files: Arc<kas_app::testing::FakeEnvFiles>,
     /// File that stores `{ "semantic_search": bool }` for this harness.
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
@@ -130,6 +132,8 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         9,
     );
     let secrets = Arc::new(InMemorySecretStore::new());
+    let (secrets_service, secret_files) =
+        super::test_secrets_service(&deps, Arc::clone(&secrets) as Arc<dyn SecretStore>);
     let memory_fakes = MemoryFakes::new();
     memory_fakes.embedder.set_status(EmbedderStatus::Disabled);
     let semantic_settings = workspace_root.join("memory").join("settings.json");
@@ -217,6 +221,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             overlap,
             reports: Arc::clone(&reports),
             autonomy: Arc::clone(&autonomy),
+            secrets: Arc::clone(&secrets_service),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),
@@ -260,6 +265,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         context,
         reports,
         autonomy,
+        secret_files,
         semantic_settings,
         shutdown,
     }

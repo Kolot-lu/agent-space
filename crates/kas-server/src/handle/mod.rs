@@ -22,6 +22,7 @@ mod resources;
 mod review;
 mod rules;
 mod rules_import;
+mod secrets;
 mod settings;
 mod shutdown;
 mod storage;
@@ -37,7 +38,7 @@ use kas_app::{
     CommandService, ContextService, CoordinatorService, DataService, Deps, LimitService,
     MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, ReportService, ResourceGovernor, ReviewService, RulesService,
-    SettingsService, StorageService, TaskService, TimelineService,
+    SecretsService, SettingsService, StorageService, TaskService, TimelineService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -75,6 +76,7 @@ pub(crate) struct Handler {
     overlap: Arc<OverlapService>,
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
+    secrets: Arc<SecretsService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -119,6 +121,7 @@ impl Handler {
             overlap: host.overlap,
             reports: host.reports,
             autonomy: host.autonomy,
+            secrets: host.secrets,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

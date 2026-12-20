@@ -7,6 +7,7 @@ import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
+import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
 import type { FeedEntryId } from "./FeedEntryId";
 import type { IsolationMode } from "./IsolationMode";
@@ -31,6 +32,8 @@ import type { RuleFileFormat } from "./RuleFileFormat";
 import type { RuleInput } from "./RuleInput";
 import type { RuleScope } from "./RuleScope";
 import type { SearchKind } from "./SearchKind";
+import type { SecretId } from "./SecretId";
+import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SensitiveString } from "./SensitiveString";
 import type { TaskId } from "./TaskId";
 
@@ -892,4 +895,88 @@ project: ProjectId, } | { "type": "resume_autonomy",
 /**
  * Project to resume.
  */
-project: ProjectId, };
+project: ProjectId, } | { "type": "list_secrets", 
+/**
+ * Project whose secrets to list.
+ */
+project: ProjectId, 
+/**
+ * Restrict to this repo plus project-scoped secrets.
+ */
+repo?: RepoId, 
+/**
+ * Restrict to this environment label.
+ */
+env?: string, } | { "type": "create_secret", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Env-var style name.
+ */
+name: string, 
+/**
+ * Short description shown to agents.
+ */
+description: string, 
+/**
+ * Project or repo scope.
+ */
+scope: SecretScopeDto, 
+/**
+ * Environment label.
+ */
+env: string, 
+/**
+ * Vault value. Redacted in `Debug`.
+ */
+value: SensitiveString, } | { "type": "update_secret", 
+/**
+ * Secret to update.
+ */
+secret: SecretId, 
+/**
+ * Replacement description.
+ */
+description?: string, 
+/**
+ * Replacement vault value. Redacted in `Debug`.
+ */
+value?: SensitiveString, } | { "type": "delete_secret", 
+/**
+ * Secret to delete.
+ */
+secret: SecretId, } | { "type": "scan_env_files", 
+/**
+ * Project to scan.
+ */
+project: ProjectId, } | { "type": "import_env", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Repository that owns the file.
+ */
+repo: RepoId, 
+/**
+ * Path relative to the repository root.
+ */
+relative: string, 
+/**
+ * Environment label for the imported secrets.
+ */
+env: string, 
+/**
+ * Keys to import with descriptions.
+ */
+items: Array<EnvImportItemDto>, 
+/**
+ * When false, existing secrets are left unchanged.
+ */
+overwrite: boolean, 
+/**
+ * Delete the source file after every value is stored.
+ */
+delete_source: boolean, };

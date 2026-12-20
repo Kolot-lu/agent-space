@@ -389,4 +389,28 @@ pub enum CommandOutput {
         /// Whole minutes since the run started.
         minutes_used: u32,
     },
+    /// Secret metadata. Values are never included.
+    Secrets {
+        /// Secrets in name then env order.
+        secrets: Vec<dto::SecretDto>,
+    },
+    /// One secret after create or update. The value is never included.
+    Secret {
+        /// Secret metadata.
+        secret: dto::SecretDto,
+    },
+    /// `.env*` files found while scanning a project. Values are never included.
+    EnvFindings {
+        /// Findings in repo and path order.
+        findings: Vec<dto::EnvFindingDto>,
+    },
+    /// Outcome of importing selected keys from an `.env*` file.
+    EnvImported {
+        /// Names stored or overwritten.
+        imported: Vec<String>,
+        /// Names left unchanged because they already existed.
+        skipped_existing: Vec<String>,
+        /// Whether the source file was deleted.
+        deleted_source: bool,
+    },
 }

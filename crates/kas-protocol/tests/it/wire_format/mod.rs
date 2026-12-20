@@ -15,5 +15,6 @@ mod memory;
 mod overlaps;
 mod plan;
 mod rules;
+mod secrets;
 mod semantic;
 mod storage;

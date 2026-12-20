@@ -5,7 +5,8 @@ use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, AutonomyService, CheckpointService, CommandService, Deps,
     LimitService, MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
-    ReportService, ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
+    ReportService, ResourceGovernor, ReviewService, SecretsService, SettingsService,
+    StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -34,6 +35,7 @@ pub struct McpApp {
     rules: Option<Arc<RulesService>>,
     reports: Option<Arc<ReportService>>,
     autonomy: Option<Arc<AutonomyService>>,
+    secrets: Option<Arc<SecretsService>>,
 }
 
 impl Clone for McpApp {
@@ -61,6 +63,7 @@ impl Clone for McpApp {
             rules: self.rules.clone(),
             reports: self.reports.clone(),
             autonomy: self.autonomy.clone(),
+            secrets: self.secrets.clone(),
         }
     }
 }
@@ -115,6 +118,7 @@ impl McpApp {
             rules: None,
             reports: None,
             autonomy: None,
+            secrets: None,
         }
     }
 
@@ -152,6 +156,13 @@ impl McpApp {
     #[must_use]
     pub fn with_autonomy(mut self, autonomy: Arc<AutonomyService>) -> Self {
         self.autonomy = Some(autonomy);
+        self
+    }
+
+    /// Attaches secret metadata listing (`list_secrets`).
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: Arc<SecretsService>) -> Self {
+        self.secrets = Some(secrets);
         self
     }
 
@@ -279,6 +290,12 @@ impl McpApp {
     #[must_use]
     pub fn autonomy(&self) -> Option<&AutonomyService> {
         self.autonomy.as_deref()
+    }
+
+    /// Secret metadata, when wired. Values stay in the vault.
+    #[must_use]
+    pub fn secrets(&self) -> Option<&SecretsService> {
+        self.secrets.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

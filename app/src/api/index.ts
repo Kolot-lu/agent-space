@@ -52,6 +52,14 @@ export {
   resumeAutonomy,
 } from "./autonomy";
 export {
+  listSecrets,
+  createSecret,
+  updateSecret,
+  deleteSecret,
+  scanEnvFiles,
+  importEnv,
+} from "./secrets";
+export {
   listProviders,
   listModels,
   getModelSettings,

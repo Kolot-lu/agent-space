@@ -18,15 +18,15 @@ use crate::DoctorRunner;
 use kas_app::ports::{AutonomyRepo, FeedRepo, ReportRepo};
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProgressParsers, FakeSettingsRepo, FakeStorageScanner,
-    FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
+    FakeCommandRunner, FakeEnvFiles, FakeProgressParsers, FakeSecretRepo, FakeSettingsRepo,
+    FakeStorageScanner, FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
 use kas_app::testing::{InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
     AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, CoordinatorService,
     Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ReportService,
-    ResourceGovernor, SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner,
-    StorageService, TaskService, ToolHealth,
+    ResourceGovernor, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
+    StorageMarks, StorageScanner, StorageService, TaskService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -175,6 +175,22 @@ pub fn test_autonomy_service(deps: &Deps, feed: Arc<dyn FeedRepo>) -> Arc<Autono
         feed,
         Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
     )
+}
+
+/// In-memory [`SecretsService`] plus the `.env*` fake tests can plant files on.
+#[must_use]
+pub fn test_secrets_service(
+    deps: &Deps,
+    store: Arc<dyn SecretStore>,
+) -> (Arc<SecretsService>, Arc<FakeEnvFiles>) {
+    let files = Arc::new(FakeEnvFiles::new());
+    let service = Arc::new(SecretsService::new(
+        deps.clone(),
+        Arc::new(FakeSecretRepo::new()) as Arc<dyn kas_app::SecretRepo>,
+        Arc::clone(&files) as Arc<dyn kas_app::EnvFiles>,
+        store,
+    ));
+    (service, files)
 }
 
 /// In-memory [`ReportService`] for UI harnesses.

@@ -81,6 +81,7 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::ListStaleRules { .. } => Parity::Tool("list_stale_rules"),
         Command::GetTaskContext { .. } => Parity::Tool("get_task_context"),
         Command::GetAutonomy { .. } => Parity::Tool("get_autonomy"),
+        Command::ListSecrets { .. } => Parity::Tool("list_secrets"),
         Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
             "project feed and reports for the app; post_status is the MCP write side",
         ),
@@ -88,6 +89,13 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::PauseAutonomy { .. }
         | Command::ResumeAutonomy { .. } => {
             Parity::UiOnly("autonomy policy, pause and resume are user controls")
+        }
+        Command::CreateSecret { .. }
+        | Command::UpdateSecret { .. }
+        | Command::DeleteSecret { .. }
+        | Command::ScanEnvFiles { .. }
+        | Command::ImportEnv { .. } => {
+            Parity::UiOnly("secret values and .env import are user flows")
         }
         _ => return None,
     })
@@ -321,5 +329,11 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SetAutonomyPolicy { .. } => "SetAutonomyPolicy",
         Command::PauseAutonomy { .. } => "PauseAutonomy",
         Command::ResumeAutonomy { .. } => "ResumeAutonomy",
+        Command::ListSecrets { .. } => "ListSecrets",
+        Command::CreateSecret { .. } => "CreateSecret",
+        Command::UpdateSecret { .. } => "UpdateSecret",
+        Command::DeleteSecret { .. } => "DeleteSecret",
+        Command::ScanEnvFiles { .. } => "ScanEnvFiles",
+        Command::ImportEnv { .. } => "ImportEnv",
     }
 }
