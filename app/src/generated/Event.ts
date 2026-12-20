@@ -2,6 +2,7 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { ChangesetId } from "./ChangesetId";
 import type { CommandLimits } from "./CommandLimits";
 import type { CommandRun } from "./CommandRun";
 import type { FeedEntryDto } from "./FeedEntryDto";
@@ -157,4 +158,12 @@ project: ProjectId, } | { "type": "secrets_changed",
 /**
  * Project whose secrets changed.
  */
-project_id: ProjectId, };
+project_id: ProjectId, } | { "type": "changeset_changed", 
+/**
+ * Project that owns the changeset.
+ */
+project: ProjectId, 
+/**
+ * Changeset that changed.
+ */
+changeset: ChangesetId, };

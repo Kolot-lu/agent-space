@@ -115,14 +115,26 @@ pub(crate) fn event(event: AppEvent) -> Event {
             entry: super::report::feed_entry(&entry),
         },
         AppEvent::AutonomyChanged { project } => autonomy_changed(project),
-        AppEvent::SecretsChanged { project } => Event::SecretsChanged {
-            project_id: wire::ProjectId::new(project.to_string()),
-        },
+        AppEvent::SecretsChanged { project } => secrets_changed(project),
+        AppEvent::ChangesetChanged { project, changeset } => changeset_changed(project, changeset),
     }
 }
 
 fn autonomy_changed(project: kas_domain::ProjectId) -> Event {
     Event::AutonomyChanged {
         project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn secrets_changed(project: kas_domain::ProjectId) -> Event {
+    Event::SecretsChanged {
+        project_id: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn changeset_changed(project: kas_domain::ProjectId, changeset: kas_domain::ChangesetId) -> Event {
+    Event::ChangesetChanged {
+        project: wire::ProjectId::new(project.to_string()),
+        changeset: wire::ChangesetId::new(changeset.to_string()),
     }
 }

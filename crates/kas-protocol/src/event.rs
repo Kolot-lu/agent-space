@@ -5,7 +5,7 @@ use crate::dto::{
     PermissionRequest, Project, ProviderSetupStatus, ReportDto, ResourceView, SemanticSearchStatus,
     SystemLoad, Task,
 };
-use crate::ids::{AgentId, ProjectId, TaskId};
+use crate::ids::{AgentId, ChangesetId, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -173,5 +173,12 @@ pub enum Event {
     SecretsChanged {
         /// Project whose secrets changed.
         project_id: ProjectId,
+    },
+    /// A settings changeset changed. Clients refetch the changeset.
+    ChangesetChanged {
+        /// Project that owns the changeset.
+        project: ProjectId,
+        /// Changeset that changed.
+        changeset: ChangesetId,
     },
 }

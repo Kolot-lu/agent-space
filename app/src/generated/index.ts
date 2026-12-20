@@ -27,6 +27,7 @@ export * from "./BackupReason";
 export * from "./BinarySource";
 export * from "./BranchReview";
 export * from "./Budget";
+export * from "./ChangesetId";
 export * from "./CheckKind";
 export * from "./Checkpoint";
 export * from "./CheckpointList";

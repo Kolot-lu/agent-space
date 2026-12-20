@@ -4,6 +4,7 @@ mod agent;
 mod agent_worktree;
 mod attachment;
 mod autonomy;
+mod changeset;
 mod checkpoint;
 mod commands;
 mod context;
@@ -39,6 +40,7 @@ pub use agent::{
 pub(crate) use attachment::append_path_fallback;
 pub use attachment::{ATTACHMENT_MAX_BYTES, AttachmentService, append_prompt_fallback};
 pub use autonomy::{AutonomyService, AutonomySnapshot};
+pub use changeset::{ChangesetService, ChangesetTargets};
 pub use checkpoint::{CheckpointService, CheckpointTarget, RollbackOutcome, TaskCheckpoints};
 pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,

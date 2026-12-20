@@ -90,6 +90,10 @@ wire_id!(
     /// Opaque secret id string on the wire.
     SecretId
 );
+wire_id!(
+    /// Opaque changeset id string on the wire.
+    ChangesetId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
