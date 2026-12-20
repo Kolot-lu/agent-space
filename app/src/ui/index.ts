@@ -42,7 +42,13 @@ export {
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { pressableClass } from "./pressable";
 export { displayHomePath } from "./display-path";
-export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons";
+export {
+  Icon,
+  ICON_NAMES,
+  type IconColorToken,
+  type IconName,
+  type IconProps,
+} from "./icons";
 export { AppIconTile, Mark, PRODUCT_NAME, type AppIconTileProps, type MarkProps } from "./mark";
 export {
   CommandPalette,
@@ -70,6 +76,13 @@ export {
   type SegmentedBarSegment,
   type SegmentedBarTone,
 } from "./segmented-bar";
+export {
+  RadioCard,
+  RadioCardGroup,
+  type RadioCardGroupProps,
+  type RadioCardProps,
+} from "./radio-card";
+export { StatusPill, type StatusPillProps } from "./status-pill";
 export { Toast, type ToastProps } from "./toast";
 export {
   ResourceGauge,

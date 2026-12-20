@@ -151,3 +151,10 @@ export {
   onStorageChanged,
   type StorageChangedHandler,
 } from "./storage";
+export {
+  getResources,
+  setDeviceProfile,
+  useAutomaticLimits,
+  onResourcesChanged,
+  type ResourcesChangedHandler,
+} from "./resources";

@@ -7,6 +7,7 @@ import type {
   CommandRun,
   ServerMessage,
 } from "../src/generated";
+import { defaultResourceView } from "./resources-default-view";
 
 /**
  * Answers hello / commands / system load / set_command_limits for harnesses.
@@ -85,6 +86,20 @@ export function bindMemoryGuardFakeDaemon(input: {
               ...sampleSnapshot({ ram: input.getRam(), cpu: 70 }),
               limits: input.getLimits(),
             },
+          },
+        },
+      });
+      return;
+    }
+    if (command.type === "get_resources") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "success",
+          output: {
+            type: "resources",
+            view: defaultResourceView(input.getLimits(), "manual"),
           },
         },
       });

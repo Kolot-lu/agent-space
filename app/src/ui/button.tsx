@@ -26,10 +26,11 @@ const LABEL_CLASS: Record<ButtonVariant, string> = {
   danger: "text-destructive-foreground",
   dangerOutline: "text-destructive",
   ghost: "text-muted-foreground",
+  link: "text-accent",
 };
 
 /**
- * Text button: 28 px (24 sm), radius from tokens, primary / danger / ghost variants.
+ * Text button: 28 px (24 sm), radius from tokens, primary / danger / ghost / link variants.
  */
 export function Button(props: ButtonProps) {
   const variant = props.variant ?? "default";
@@ -55,7 +56,11 @@ export function Button(props: ButtonProps) {
           />
         )}
       </If>
-      <Text class={`text-[13px] font-normal ${labelClass()}`}>{props.label}</Text>
+      <Text
+        class={`${variant === "link" ? "text-[12px]" : "text-[13px]"} font-normal ${labelClass()}`}
+      >
+        {props.label}
+      </Text>
     </Pressable>
   );
 }

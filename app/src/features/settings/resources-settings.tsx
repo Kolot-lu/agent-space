@@ -1,17 +1,13 @@
-import type { JSX } from "nsh";
 import { Text, View, effect, signal } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { MemoryPolicy, Project } from "../../generated";
+import type { Project } from "../../generated";
 import { ResourcesStorageSummary } from "../storage";
-import {
-  Button,
-  Panel,
-  SegmentedControl,
-  Stepper,
-  TextInput,
-} from "../../ui";
+import { Toast } from "../../ui";
 import type { CommandsStore } from "../commands";
-import { FieldError } from "./field-error";
+import { DeviceProfileCard } from "./device-profile-card";
+import { customLimitFields } from "./resources-copy";
+import { ResourcesLimitsCard } from "./resources-limits-card";
+import { createResourcesProfileController } from "./resources-profile";
 import { SettingsPage } from "./settings-page";
 import {
   draftFromLimits,
@@ -28,17 +24,8 @@ export type ResourcesSettingsProps = {
   readonly onOpenProjectStorage?: (project: Project) => void;
 };
 
-const POLICY_OPTIONS: readonly {
-  readonly value: MemoryPolicy;
-  readonly label: string;
-}[] = [
-  { value: "warn", label: "Warn" },
-  { value: "ask", label: "Ask" },
-  { value: "auto", label: "Auto-kill" },
-];
-
 /**
- * Settings › Resources: heavy cap, memory policy, warn/act thresholds.
+ * Settings › Resources: device profile, storage summary, and command limits.
  */
 export function ResourcesSettings(props: ResourcesSettingsProps) {
   const store = props.store;
@@ -46,6 +33,20 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
   const baseline = signal<ResourcesDraft | null>(null);
   const saving = signal(false);
   const saveError = signal<string | null>(null);
+  const profile = createResourcesProfileController({
+    getClient: () => props.client ?? null,
+    onLimits: (limits) => {
+      store.limits.set(limits);
+    },
+  });
+
+  effect(() => {
+    if (props.client == null) {
+      return;
+    }
+    profile.bindEvents();
+    void profile.reload();
+  });
 
   effect(() => {
     const limits = store.limits();
@@ -73,6 +74,21 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
     return value != null
       ? validateResourcesDraft(value)
       : { warnAt: null, actAt: null };
+  };
+
+  const custom = () => {
+    const value = draft();
+    const view = profile.view();
+    if (value == null || view == null) {
+      return {
+        heavy: false,
+        policy: false,
+        warn: false,
+        act: false,
+        count: 0,
+      };
+    }
+    return customLimitFields(view.limits_mode, value, view.auto_limits);
   };
 
   function patch(partial: Partial<ResourcesDraft>): void {
@@ -103,161 +119,90 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
         draft.set(synced);
         baseline.set(synced);
       }
+      if (props.client != null) {
+        await profile.reload();
+      }
     }
     saving.set(false);
   }
 
   return (
-    <SettingsPage
-      testID="resources-settings"
-      title="Resources"
-      titleTestID="resources-title"
-      subtitle="Keep agents from freezing this machine. Heavy = Test, E2E and Build commands."
-    >
-      <If when={props.client != null && (props.projects?.length ?? 0) > 0}>
-        <ResourcesStorageSummary
-          client={props.client!}
-          projects={props.projects ?? []}
-          onOpenProjectStorage={props.onOpenProjectStorage}
+    <View class="flex-1 min-w-0 relative">
+      <SettingsPage
+        testID="resources-settings"
+        title="Resources"
+        titleTestID="resources-title"
+        subtitle="Keep agents from freezing this machine. Heavy = Test, E2E and Build commands."
+      >
+        <If when={profile.loading() && profile.view() == null}>
+          <Text
+            testID="resources-profile-loading"
+            class="text-[13px] text-muted-foreground"
+          >
+            Loading device…
+          </Text>
+        </If>
+        <If when={profile.loadError() != null && profile.view() == null}>
+          <Text
+            testID="resources-profile-load-error"
+            class="text-[13px] text-destructive"
+          >
+            {profile.loadError() ?? ""}
+          </Text>
+        </If>
+        <If when={profile.view()}>
+          {(view) => (
+            <DeviceProfileCard view={view()} controller={profile} />
+          )}
+        </If>
+        <If when={props.client != null && (props.projects?.length ?? 0) > 0}>
+          <ResourcesStorageSummary
+            client={props.client!}
+            projects={props.projects ?? []}
+            onOpenProjectStorage={props.onOpenProjectStorage}
+          />
+        </If>
+        <If when={draft() == null}>
+          <Text
+            testID="resources-loading"
+            class="text-[13px] text-muted-foreground"
+          >
+            Loading limits…
+          </Text>
+        </If>
+        <If when={draft()}>
+          {(value) => (
+            <ResourcesLimitsCard
+              draft={value()}
+              errors={errors()}
+              saving={saving()}
+              saveError={saveError()}
+              limitsMode={profile.view()?.limits_mode ?? null}
+              custom={custom()}
+              busy={profile.busy()}
+              onPatch={patch}
+              onSave={() => {
+                void save();
+              }}
+              onUseAutomatic={() => {
+                void profile.useAutomatic();
+              }}
+            />
+          )}
+        </If>
+      </SettingsPage>
+      <If when={profile.toast() != null}>
+        <Toast
+          testID="resources-toast"
+          text={profile.toast() ?? ""}
+          actionLabel="Undo"
+          actionTestID="resources-toast-undo"
+          onAction={() => {
+            void profile.undoProfile();
+          }}
+          onDismiss={profile.hideToast}
         />
       </If>
-      <If when={draft() == null}>
-        <Text
-          testID="resources-loading"
-          class="text-[13px] text-muted-foreground"
-        >
-          Loading limits…
-        </Text>
-      </If>
-      <If when={draft()}>
-        {(value) => (
-          <Panel testID="resources-panel" class="px-4 py-1">
-            <ResourceRow
-              title="Max heavy commands at once"
-              help="Extra ones wait in a queue, oldest first."
-              testID="resources-heavy"
-            >
-              <Stepper
-                value={value().heavyCap}
-                min={1}
-                max={8}
-                disabled={saving()}
-                testID="resources-heavy-stepper"
-                accessibilityLabel="Max heavy commands at once"
-                onChange={(heavyCap) => patch({ heavyCap })}
-              />
-            </ResourceRow>
-            <ResourceRow
-              title="Memory policy"
-              help="What happens at the “act” threshold. Observed commands are never killed."
-              testID="resources-policy"
-              wrap
-            >
-              <SegmentedControl
-                options={POLICY_OPTIONS}
-                value={value().policy}
-                disabled={saving()}
-                testID="resources-policy-seg"
-                accessibilityLabel="Memory policy"
-                onChange={(policy) => patch({ policy })}
-              />
-            </ResourceRow>
-            <ResourceRow
-              title="Warn at"
-              help="Shows a banner and queues new heavy commands."
-              testID="resources-warn"
-            >
-              <PercentField
-                value={value().warnAt}
-                testID="resources-warn-input"
-                accessibilityLabel="Warn threshold percent"
-                disabled={saving()}
-                onChange={(warnAt) => patch({ warnAt })}
-              />
-            </ResourceRow>
-            <If when={errors().warnAt != null}>
-              <FieldError
-                testID="resources-warn-error"
-                message={errors().warnAt}
-              />
-            </If>
-            <ResourceRow
-              title="Act at"
-              help="Asks you which heavy commands to kill."
-              testID="resources-act"
-              last
-            >
-              <PercentField
-                value={value().actAt}
-                testID="resources-act-input"
-                accessibilityLabel="Act threshold percent"
-                disabled={saving()}
-                onChange={(actAt) => patch({ actAt })}
-              />
-            </ResourceRow>
-            <If when={errors().actAt != null}>
-              <FieldError
-                testID="resources-act-error"
-                message={errors().actAt}
-              />
-            </If>
-            <View class="flex-row items-center gap-2 py-3">
-              <Button
-                label="Save"
-                variant="primary"
-                testID="resources-save"
-                disabled={saving() || !resourcesDraftValid(value())}
-                busy={saving()}
-                onPress={() => {
-                  void save();
-                }}
-              />
-              <If when={saveError() != null}>
-                <Text
-                  testID="resources-save-error"
-                  class="text-[12px] text-destructive"
-                >
-                  {() => saveError() ?? ""}
-                </Text>
-              </If>
-            </View>
-          </Panel>
-        )}
-      </If>
-    </SettingsPage>
-  );
-}
-
-function ResourceRow(props: {
-  readonly title: string;
-  readonly help: string;
-  readonly testID: string;
-  readonly children?: JSX.Element;
-  readonly wrap?: boolean;
-  readonly last?: boolean;
-}) {
-  return (
-    <View
-      testID={props.testID}
-      class={[
-        "flex-row items-center gap-4 py-3",
-        props.wrap === true ? "flex-wrap" : "",
-        props.last === true ? "" : "border-b border-border",
-      ].join(" ")}
-    >
-      <View
-        class={
-          props.wrap === true
-            ? "flex-1 min-w-[240px] gap-0.5"
-            : "flex-1 gap-0.5"
-        }
-      >
-        <Text class="text-[13px] font-medium text-foreground">
-          {props.title}
-        </Text>
-        <Text class="text-[12px] leading-[16px] text-fg-3">{props.help}</Text>
-      </View>
-      {props.children}
     </View>
   );
 }
@@ -268,32 +213,5 @@ function draftsEqual(a: ResourcesDraft, b: ResourcesDraft): boolean {
     a.policy === b.policy &&
     a.warnAt === b.warnAt &&
     a.actAt === b.actAt
-  );
-}
-
-function PercentField(props: {
-  readonly value: number;
-  readonly testID: string;
-  readonly accessibilityLabel: string;
-  readonly disabled?: boolean;
-  readonly onChange: (value: number) => void;
-}) {
-  return (
-    <View class="flex-row items-center gap-1.5">
-      <TextInput
-        value={String(props.value)}
-        testID={props.testID}
-        accessibilityLabel={props.accessibilityLabel}
-        disabled={props.disabled}
-        class="w-14 text-right"
-        onChange={(text) => {
-          const parsed = Number.parseInt(text.replace(/[^\d-]/g, ""), 10);
-          if (Number.isFinite(parsed)) {
-            props.onChange(parsed);
-          }
-        }}
-      />
-      <Text class="text-[12px] text-fg-3">% RAM</Text>
-    </View>
   );
 }

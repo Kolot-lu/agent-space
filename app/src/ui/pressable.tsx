@@ -2,7 +2,13 @@ import type { JSX } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import type { IconColorToken } from "./icons";
 
-export type ButtonVariant = "default" | "primary" | "danger" | "dangerOutline" | "ghost";
+export type ButtonVariant =
+  | "default"
+  | "primary"
+  | "danger"
+  | "dangerOutline"
+  | "ghost"
+  | "link";
 export type ButtonSize = "default" | "sm";
 export type PressableKind = "label" | "icon";
 
@@ -36,6 +42,8 @@ const LABEL_VARIANT_CLASS: Record<ButtonVariant, string> = {
   dangerOutline: "border border-border bg-card text-destructive hover:bg-destructive-soft",
   ghost:
     "border border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-surface-3 hover:text-foreground",
+  link:
+    "border border-transparent bg-transparent text-accent shadow-none hover:bg-transparent hover:underline active:underline",
 };
 
 const ICON_VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -44,6 +52,7 @@ const ICON_VARIANT_CLASS: Record<ButtonVariant, string> = {
   danger: `border border-transparent bg-destructive-solid ${SOLID_STATES}`,
   dangerOutline: "border border-border bg-card hover:bg-destructive-soft",
   ghost: "border border-transparent bg-transparent shadow-none hover:bg-surface-3",
+  link: "border border-transparent bg-transparent shadow-none hover:bg-transparent",
 };
 
 const LABEL_SIZE_CLASS: Record<ButtonSize, string> = {
@@ -67,6 +76,7 @@ export const BUTTON_ICON_COLOR: Record<ButtonVariant, IconColorToken> = {
   danger: "destructive-foreground",
   dangerOutline: "destructive",
   ghost: "muted-foreground",
+  link: "accent",
 };
 
 /**

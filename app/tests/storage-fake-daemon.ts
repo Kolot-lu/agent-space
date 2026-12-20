@@ -20,6 +20,7 @@ import type {
   StorageItem,
   StorageReport,
 } from "../src/generated";
+import { defaultResourceView } from "./resources-default-view";
 
 export const LANDING_PROJECT_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -121,6 +122,10 @@ export function bindStorageFakeDaemon(options: {
     }
     if (command.type === "list_providers") {
       replyOk(id, { type: "providers", providers: [] });
+      return;
+    }
+    if (command.type === "get_resources") {
+      replyOk(id, { type: "resources", view: defaultResourceView() });
       return;
     }
     if (command.type === "list_tasks") {
