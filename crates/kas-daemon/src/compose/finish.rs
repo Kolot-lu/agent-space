@@ -1,0 +1,150 @@
+//! Settings, memory, plan and limits wired after crash recovery.
+
+use super::limits;
+use super::memory;
+use super::plan;
+use super::runtime::RuntimeGraph;
+use super::services::AppServices;
+use super::wiring::{self, Host};
+use crate::config::Config;
+use crate::embed_jobs::spawn_embed_jobs;
+use crate::memory_jobs::spawn_memory_jobs;
+use crate::model_catalog_jobs::wire_model_catalog;
+use crate::summary_jobs::spawn_summary_jobs;
+use kas_app::{
+    CoordinatorService, Deps, LimitService, ModelCatalogService, PlanService, ProviderSetupService,
+    ResourceGovernor, SettingsService,
+};
+use kas_store::Store;
+use std::path::PathBuf;
+use std::sync::Arc;
+use time::UtcOffset;
+
+/// Services that must be built after crash recovery.
+pub(super) struct AfterRecovery {
+    pub settings: Arc<SettingsService>,
+    pub provider_setup: Arc<ProviderSetupService>,
+    pub model_catalog: Arc<ModelCatalogService>,
+    pub memory_stack: memory::MemoryStack,
+    pub plan: Arc<PlanService>,
+    pub limits: Arc<LimitService>,
+}
+
+/// Loads settings, provider setup, memory, plan and limits after crash recovery.
+///
+/// Starts memory, embed, summary, model-catalog and limit background jobs in the same order
+/// as the previous compose body.
+///
+/// # Errors
+/// Returns settings or provider-setup failures.
+pub(super) async fn load_after_recovery(
+    config: &Config,
+    local_offset: UtcOffset,
+    host: &Host,
+    governor: &Arc<ResourceGovernor>,
+    graph: &RuntimeGraph,
+    store: &Store,
+) -> anyhow::Result<AfterRecovery> {
+    let settings = wiring::load_settings(
+        store,
+        Arc::clone(&host.deps.connector),
+        Arc::clone(&host.deps.bus),
+        host.fallback.clone(),
+    )
+    .await?;
+    let provider_setup = wiring::build_provider_setup(
+        &host.deps,
+        Arc::clone(&host.settings_repo),
+        Arc::clone(&host.secrets),
+        host.roots.clone(),
+        config.data_dir.join("providers"),
+    )?;
+    let model_catalog =
+        wire_model_catalog(&host.deps, store, host.connector.as_ref(), &provider_setup);
+    let memory_stack = wire_memory_jobs(config, host, governor, graph, store, &settings)?;
+    let plan = plan::build_plan(&host.deps, store);
+    let limits = limits::wire_limit_service(
+        &host.deps,
+        Arc::clone(&graph.agents),
+        Arc::clone(&graph.mailbox),
+        local_offset,
+    );
+    Ok(AfterRecovery {
+        settings,
+        provider_setup,
+        model_catalog,
+        memory_stack,
+        plan,
+        limits,
+    })
+}
+
+fn wire_memory_jobs(
+    config: &Config,
+    host: &Host,
+    governor: &Arc<ResourceGovernor>,
+    graph: &RuntimeGraph,
+    store: &Store,
+    settings: &Arc<SettingsService>,
+) -> anyhow::Result<memory::MemoryStack> {
+    let memory_stack = memory::build_memory(
+        &host.deps,
+        store,
+        &config.data_dir,
+        Arc::clone(settings),
+        Arc::clone(&graph.mailbox),
+    )?;
+    spawn_memory_jobs(
+        Arc::clone(&memory_stack.memory),
+        host.deps.clone(),
+        Arc::clone(governor),
+    );
+    spawn_embed_jobs(
+        Arc::clone(&memory_stack.memory),
+        host.deps.clone(),
+        Arc::clone(&memory_stack.embedder),
+        Arc::clone(governor),
+    );
+    spawn_summary_jobs(Arc::clone(&memory_stack.memory), Arc::clone(governor));
+    Ok(memory_stack)
+}
+
+/// Packs the runtime graph and post-recovery services into [`AppServices`].
+pub(super) fn assemble_services(
+    graph: RuntimeGraph,
+    governor: Arc<ResourceGovernor>,
+    ready: AfterRecovery,
+    data_dir: PathBuf,
+    local_offset: UtcOffset,
+    deps: Deps,
+) -> AppServices {
+    AppServices {
+        agents: Arc::clone(&graph.agents),
+        mailbox: Arc::clone(&graph.mailbox),
+        commands: graph.commands,
+        governor,
+        storage: graph.storage,
+        overlap: graph.overlap,
+        panic: graph.panic,
+        review: graph.review,
+        checkpoints: graph.checkpoints,
+        data: graph.data,
+        limits: ready.limits,
+        settings: Arc::clone(&ready.settings),
+        provider_setup: ready.provider_setup,
+        model_catalog: ready.model_catalog,
+        memory: ready.memory_stack.memory,
+        context: ready.memory_stack.context,
+        rules: ready.memory_stack.rules,
+        plan: ready.plan,
+        embedder: ready.memory_stack.embedder,
+        data_dir,
+        coordinator: Arc::new(CoordinatorService::new(
+            deps,
+            graph.agents,
+            graph.mailbox,
+            ready.settings,
+        )),
+        local_offset,
+    }
+}

@@ -1,0 +1,175 @@
+#![allow(clippy::expect_used)]
+
+use super::*;
+use kas_domain::{self as domain, AgentEvent as DomainAgentEvent, AgentId};
+use kas_protocol::{AgentEventKind, Event};
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::mapping::time::unix_millis;
+
+#[test]
+fn user_message_maps_to_wire() {
+    let domain = DomainAgentEvent {
+        agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
+        seq: 3,
+        at: OffsetDateTime::UNIX_EPOCH,
+        kind: domain::AgentEventKind::UserMessage {
+            text: "hello from me".into(),
+            attachments: Vec::new(),
+        },
+    };
+    let wire = agent_event(&domain);
+    assert_eq!(wire.seq, 3);
+    match wire.kind {
+        AgentEventKind::UserMessage { text, attachments } => {
+            assert_eq!(text, "hello from me");
+            assert_eq!(attachments, [] as [kas_protocol::AttachmentId; 0]);
+        }
+        other => panic!("expected UserMessage, got {other:?}"),
+    }
+}
+
+#[test]
+fn limit_hit_maps_to_wire() {
+    let domain = DomainAgentEvent {
+        agent_id: AgentId::from_uuid(Uuid::from_u128(2)),
+        seq: 4,
+        at: OffsetDateTime::UNIX_EPOCH,
+        kind: domain::AgentEventKind::LimitHit {
+            kind: domain::LimitKind::Weekly,
+            resets_at: Some(OffsetDateTime::UNIX_EPOCH),
+            message: "weekly limit reached".into(),
+        },
+    };
+    let wire = agent_event(&domain);
+    match wire.kind {
+        AgentEventKind::LimitHit {
+            kind,
+            resets_at,
+            message,
+        } => {
+            assert_eq!(kind, "weekly");
+            assert_eq!(resets_at, Some(unix_millis(OffsetDateTime::UNIX_EPOCH)));
+            assert_eq!(message, "weekly limit reached");
+        }
+        other => panic!("expected LimitHit, got {other:?}"),
+    }
+}
+
+#[test]
+fn account_usage_changed_maps_to_wire() {
+    let provider = kas_domain::ProviderId::new("claude").expect("provider");
+    let wire = event(AppEvent::AccountUsageChanged { provider });
+    assert_eq!(
+        wire,
+        Event::AccountUsageChanged {
+            provider: "claude".into()
+        }
+    );
+}
+
+#[test]
+fn memory_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::MemoryChanged { project });
+    assert_eq!(
+        wire,
+        Event::MemoryChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
+fn memory_index_progress_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::MemoryIndexProgress {
+        project,
+        embedded: 3,
+        total: 10,
+    });
+    assert_eq!(
+        wire,
+        Event::MemoryIndexProgress {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+            embedded: 3,
+            total: 10,
+        }
+    );
+}
+
+#[test]
+fn overlaps_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::OverlapsChanged { project });
+    assert_eq!(
+        wire,
+        Event::OverlapsChanged {
+            project_id: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
+fn semantic_search_changed_maps_to_wire() {
+    let status = kas_app::SemanticSearchStatus {
+        enabled: false,
+        embedder: kas_app::ports::EmbedderStatus::Disabled,
+        model: kas_app::SemanticModelInfo {
+            name: "EmbeddingGemma 300M".into(),
+            download_bytes: 10,
+            location: std::env::temp_dir()
+                .join("kas-models")
+                .to_string_lossy()
+                .into_owned(),
+            disk_free_bytes: 4,
+        },
+    };
+    let wire = event(AppEvent::SemanticSearchChanged {
+        status: status.clone(),
+    });
+    match wire {
+        Event::SemanticSearchChanged { status: mapped } => {
+            assert!(!mapped.enabled);
+            assert_eq!(mapped.model.download_bytes, 10);
+        }
+        other => panic!("expected SemanticSearchChanged, got {other:?}"),
+    }
+}
+
+#[test]
+fn plan_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::PlanChanged { project });
+    assert_eq!(
+        wire,
+        Event::PlanChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
+fn rules_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::RulesChanged { project });
+    assert_eq!(
+        wire,
+        Event::RulesChanged {
+            project_id: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
+fn storage_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+    let wire = event(AppEvent::StorageChanged { project });
+    assert_eq!(
+        wire,
+        Event::StorageChanged {
+            project_id: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}

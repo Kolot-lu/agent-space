@@ -1,5 +1,6 @@
 //! Adapter wiring helpers used by [`super::compose`].
 
+use crate::config::Config;
 use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
@@ -14,13 +15,80 @@ use kas_providers::{
 };
 use kas_runtime::{
     FsAttachmentFiles, FsProjectAssets, GitFolderScanner, GitWorkspace, HttpArtifactFetcher,
-    SystemUrlOpener,
+    KeyringSecretStore, SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use time::UtcOffset;
+
+/// Host adapters, connector and [`Deps`] built after the store opens.
+pub(super) struct Host {
+    pub settings_repo: Arc<dyn SettingsRepo>,
+    pub secrets: Arc<dyn SecretStore>,
+    pub roots: SearchRoots,
+    pub fallback: ModelDefaults,
+    pub connector: Arc<AcpConnector>,
+    pub mcp_tokens: Arc<TokenRegistry>,
+    pub deps: Deps,
+}
+
+/// Builds secrets, the provider registry, MCP access and application [`Deps`].
+///
+/// # Errors
+/// Returns workspace, asset, registry or default-model failures.
+pub(super) fn prepare_host(
+    config: &Config,
+    store: &Store,
+    bound_addr: SocketAddr,
+    fake_binary: Option<PathBuf>,
+    fake_script: Option<PathBuf>,
+    secrets_override: Option<Arc<dyn SecretStore>>,
+    local_offset: UtcOffset,
+) -> anyhow::Result<Host> {
+    let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
+    let secrets: Arc<dyn SecretStore> =
+        secrets_override.unwrap_or_else(|| Arc::new(KeyringSecretStore::new("agent-space")));
+    let roots = SearchRoots::host();
+    let workspace = GitWorkspace::new(config.worktrees_dir())
+        .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
+    let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
+    let script = resolve_fake_script(&config.data_dir, fake_script)?;
+    let registry = build_registry(fake_bin, Some(script), local_offset)?;
+    let fallback = default_model_defaults(&registry, &config.provider_default)?;
+    let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
+    let mcp_tokens = Arc::new(TokenRegistry::new());
+    let mcp = Arc::new(TokenMcpAccess::new(
+        Arc::clone(&mcp_tokens),
+        format!("http://{bound_addr}/mcp"),
+    ));
+    let project_assets = FsProjectAssets::new(&config.data_dir)
+        .map_err(|err| anyhow::anyhow!("project assets: {err}"))?;
+    let attachment_files = FsAttachmentFiles::new(&config.data_dir)
+        .map_err(|err| anyhow::anyhow!("attachment files: {err}"))?;
+    let deps = app_deps(
+        store,
+        Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
+        mcp,
+        workspace,
+        project_assets,
+        attachment_files,
+        Arc::clone(&settings_repo),
+        Arc::clone(&secrets),
+        roots.clone(),
+    );
+    Ok(Host {
+        settings_repo,
+        secrets,
+        roots,
+        fallback,
+        connector,
+        mcp_tokens,
+        deps,
+    })
+}
 
 /// Minimal script so `fake-acp-agent` can complete `session/new` without `FAKE_ACP_SCRIPT`.
 const DEFAULT_FAKE_SCRIPT: &str = "{

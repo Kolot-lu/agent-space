@@ -4,9 +4,21 @@ use kas_app::ports::{CommandRunner, HostProbe, ProgressParsers, SettingsRepo, Sy
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, Deps, EventBus, MessageDeliverer, ResourceGovernor,
 };
-use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoMonitor};
+use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoHostProbe, SysinfoMonitor};
 use std::sync::Arc;
 use std::time::Duration;
+
+/// Builds a host probe and loads the process-wide resource governor.
+///
+/// # Errors
+/// Returns when the host probe cannot be initialised or settings load fails.
+pub(super) async fn build_resource_governor(
+    bus: Arc<dyn EventBus>,
+    settings: Arc<dyn SettingsRepo>,
+) -> anyhow::Result<Arc<ResourceGovernor>> {
+    let probe = SysinfoHostProbe::new().map_err(|err| anyhow::anyhow!("host probe: {err}"))?;
+    load_resource_governor(bus, settings, Arc::new(probe) as Arc<dyn HostProbe>).await
+}
 
 /// Builds the process-wide command queue, resource governor and 2 s admission ticker.
 ///
