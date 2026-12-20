@@ -4,7 +4,8 @@ use kas_protocol::{
     AgentId as WireAgentId, AgentKind as WireAgentKind, Command, CommandId, CommandLimits,
     IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
     PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
-    ProjectId as WireProjectId, RepoId, SecretId, SecretScopeDto, SensitiveString, TaskId,
+    ProjectId as WireProjectId, QuestionId, RepoId, SecretId, SecretScopeDto, SensitiveString,
+    TaskId,
 };
 
 #[allow(clippy::too_many_lines)]
@@ -373,7 +374,31 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         project: project.clone(),
     }))
     .chain(secret_samples(&project))
+    .chain(question_samples(&project))
     .collect()
+}
+
+fn question_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let id = QuestionId::new("00000000-0000-0000-0000-00000000000b");
+    [
+        Command::ListQuestions {
+            project: project.clone(),
+            open_only: true,
+            limit: 10,
+        },
+        Command::GetQuestion { id: id.clone() },
+        Command::AnswerQuestion {
+            id: id.clone(),
+            answer: "yes".into(),
+            save_as: None,
+        },
+        Command::EscalateQuestion {
+            id: id.clone(),
+            note: None,
+        },
+        Command::CancelQuestion { id },
+    ]
+    .into_iter()
 }
 
 fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {

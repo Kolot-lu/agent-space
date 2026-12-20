@@ -17,6 +17,7 @@ mod ws;
 use crate::DoctorRunner;
 use kas_app::ports::{AutonomyRepo, FeedRepo, ReportRepo};
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
+use kas_app::services::MemoryService;
 use kas_app::testing::{
     FakeCommandRunner, FakeEnvFiles, FakeProgressParsers, FakeSecretRepo, FakeSettingsRepo,
     FakeStorageScanner, FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
@@ -24,9 +25,10 @@ use kas_app::testing::{
 use kas_app::testing::{InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
     AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, CoordinatorService,
-    Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, ReportService,
-    ResourceGovernor, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService, TaskService, ToolHealth,
+    Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, QuestionRepo,
+    QuestionService, ReportService, ResourceGovernor, RulesService, SecretStore, SecretsService,
+    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    TaskService, ToolHealth,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -174,6 +176,25 @@ pub fn test_autonomy_service(deps: &Deps, feed: Arc<dyn FeedRepo>) -> Arc<Autono
         Arc::new(InMemoryAutonomyRepo::new()) as Arc<dyn AutonomyRepo>,
         feed,
         Arc::new(kas_app::NoopDeliverer) as Arc<dyn MessageDeliverer>,
+    )
+}
+
+/// In-memory [`QuestionService`] for UI harnesses.
+#[must_use]
+pub fn test_question_service(
+    deps: &Deps,
+    mailbox: Arc<MailboxService>,
+    memory: Arc<MemoryService>,
+    rules: Arc<RulesService>,
+    feed: Arc<dyn FeedRepo>,
+) -> Arc<QuestionService> {
+    QuestionService::new(
+        deps.clone(),
+        Arc::new(kas_app::testing::FakeQuestionRepo::new()) as Arc<dyn QuestionRepo>,
+        feed,
+        mailbox,
+        memory,
+        rules,
     )
 }
 

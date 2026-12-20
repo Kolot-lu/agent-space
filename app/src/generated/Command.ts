@@ -25,12 +25,14 @@ import type { PlanNodeInput } from "./PlanNodeInput";
 import type { PlanPhaseInput } from "./PlanPhaseInput";
 import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
+import type { QuestionId } from "./QuestionId";
 import type { RecordStatus } from "./RecordStatus";
 import type { RepoId } from "./RepoId";
 import type { RuleCheck } from "./RuleCheck";
 import type { RuleFileFormat } from "./RuleFileFormat";
 import type { RuleInput } from "./RuleInput";
 import type { RuleScope } from "./RuleScope";
+import type { SaveAsDto } from "./SaveAsDto";
 import type { SearchKind } from "./SearchKind";
 import type { SecretId } from "./SecretId";
 import type { SecretScopeDto } from "./SecretScopeDto";
@@ -979,4 +981,44 @@ overwrite: boolean,
 /**
  * Delete the source file after every value is stored.
  */
-delete_source: boolean, };
+delete_source: boolean, } | { "type": "list_questions", 
+/**
+ * Project whose questions to list.
+ */
+project: ProjectId, 
+/**
+ * When true, only open and escalated questions.
+ */
+open_only: boolean, 
+/**
+ * Maximum number of questions to return.
+ */
+limit: number, } | { "type": "get_question", 
+/**
+ * Question to load.
+ */
+id: QuestionId, } | { "type": "answer_question", 
+/**
+ * Question to answer.
+ */
+id: QuestionId, 
+/**
+ * Answer text.
+ */
+answer: string, 
+/**
+ * Optional save-as choice.
+ */
+save_as?: SaveAsDto, } | { "type": "escalate_question", 
+/**
+ * Question to escalate.
+ */
+id: QuestionId, 
+/**
+ * Optional note for the user.
+ */
+note?: string, } | { "type": "cancel_question", 
+/**
+ * Question to cancel.
+ */
+id: QuestionId, };

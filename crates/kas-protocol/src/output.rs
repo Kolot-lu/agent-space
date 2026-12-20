@@ -413,4 +413,14 @@ pub enum CommandOutput {
         /// Whether the source file was deleted.
         deleted_source: bool,
     },
+    /// Questions of a project, newest first.
+    Questions {
+        /// Questions in list order.
+        questions: Vec<dto::QuestionDto>,
+    },
+    /// One question after get, answer, escalate or cancel.
+    Question {
+        /// Question payload.
+        question: dto::QuestionDto,
+    },
 }

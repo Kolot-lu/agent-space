@@ -12,18 +12,20 @@ use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
     FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakePlanRepo,
-    FakeProgressParsers, FakeRepoDetector, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock, InMemoryAutonomyRepo,
-    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, InMemoryStorageMarks, MemoryFakes,
-    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, fake_context_service,
-    manual_governor, memory_deps, sample_model, write_bare_git_dir,
+    FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeRuleRepo, FakeSecretRepo,
+    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
+    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
+    InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, ChangesetTargets, CommandDeps, CommandLimits,
     CommandService, EventBus, LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo,
     ModelCatalogService, ModelOption, OnboardingService, PlanService, ProjectService,
-    ProviderInstallPorts, ProviderSetupService, ReportService, SecretStore, SecretsService,
-    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    ProviderInstallPorts, ProviderSetupService, QuestionPolicy, QuestionRepo, QuestionService,
+    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
+    StorageMarks, StorageScanner, StorageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -269,6 +271,11 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     ));
     let changeset_deps = deps.clone();
     let changeset_feed: Arc<dyn FeedRepo> = Arc::clone(&feed);
+    let question_deps = deps.clone();
+    let question_mailbox = Arc::clone(&mailbox);
+    let question_memory = Arc::clone(&memory);
+    let question_rules = Arc::clone(&rules);
+    let question_feed: Arc<dyn FeedRepo> = Arc::clone(&feed);
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -319,12 +326,25 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&memory_fakes.files) as Arc<dyn RepoFiles>,
         Arc::new(RecordingDeliverer::new()) as Arc<dyn MessageDeliverer>,
     );
+    let questions = QuestionService::with_policy(
+        question_deps,
+        Arc::new(FakeQuestionRepo::new()) as Arc<dyn QuestionRepo>,
+        question_feed,
+        question_mailbox,
+        question_memory,
+        question_rules,
+        QuestionPolicy {
+            wait: std::time::Duration::from_secs(8),
+            ..QuestionPolicy::default()
+        },
+    );
     let app = app
         .with_reports(reports)
         .with_autonomy(autonomy)
         .with_secrets(secrets)
         .with_changesets(changesets)
-        .with_onboarding(onboarding);
+        .with_onboarding(onboarding)
+        .with_questions(questions);
     Fixture {
         tokens,
         app,

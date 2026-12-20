@@ -39,6 +39,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { QuestionDto } from "./QuestionDto";
 import type { RecordVersion } from "./RecordVersion";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
@@ -425,4 +426,12 @@ skipped_existing: Array<string>,
 /**
  * Whether the source file was deleted.
  */
-deleted_source: boolean, };
+deleted_source: boolean, } | { "type": "questions", 
+/**
+ * Questions in list order.
+ */
+questions: Array<QuestionDto>, } | { "type": "question", 
+/**
+ * Question payload.
+ */
+question: QuestionDto, };

@@ -15,6 +15,7 @@ mod output;
 mod serde_opt;
 
 pub use command::{Command, NewAgent, SensitiveString};
+pub use dto::AnswerSourceDto;
 pub use dto::{
     AccountLabel, AccountUsageDto, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus,
     AgentWorkspace, Answerer, ApproveOutcome, AttachmentDto, AttachmentKind, AuthMethod,
@@ -34,18 +35,19 @@ pub use dto::{
     PlanEntryStatus, PlanLayout, PlanNode, PlanNodeInput, PlanNodeKind, PlanOverview, PlanPath,
     PlanPhase, PlanPhaseInput, ProfileSource, Progress, ProgressReport, Project, ProjectIcon,
     ProjectIconInput, ProjectRepo, ProviderAvailability, ProviderBinary, ProviderCheck,
-    ProviderInfo, ProviderSetupState, ProviderSetupStatus, QueueReason, Recipient, Reconciliation,
-    RecordStatus, RecordVersion, ReportDto, ReportOutcome, ResourceBudget, ResourceView,
-    RestoreOutcome, ResumeStatus, ReviewTarget, RoleModel, RollbackOutcome, RuleCheck,
-    RuleExportFile, RuleFileFormat, RuleImportCandidate, RuleImportPreview, RuleImportSource,
-    RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, RuleSource, RuleView,
-    SearchKind, SearchMode, SecretDto, SecretScopeDto, SemanticModelInfo, SemanticSearchStatus,
-    Sender, SetupProblem, SignInProgress, SourceRef, StaleReason, StaleRule, StopReason,
-    StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
-    SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
-    TaskReview, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry, TimelineLane,
-    TimelineRef, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind,
-    UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
+    ProviderInfo, ProviderSetupState, ProviderSetupStatus, QuestionAnswerDto, QuestionDto,
+    QuestionStatusDto, QueueReason, Recipient, Reconciliation, RecordStatus, RecordVersion,
+    ReportDto, ReportOutcome, ResourceBudget, ResourceView, RestoreOutcome, ResumeStatus,
+    ReviewTarget, RoleModel, RollbackOutcome, RuleCheck, RuleExportFile, RuleFileFormat,
+    RuleImportCandidate, RuleImportPreview, RuleImportSource, RuleInput, RuleIssue, RuleIssueKind,
+    RulePairIssue, RuleScope, RuleSource, RuleView, SaveAsDto, SearchKind, SearchMode, SecretDto,
+    SecretScopeDto, SemanticModelInfo, SemanticSearchStatus, Sender, SetupProblem, SignInProgress,
+    SourceRef, StaleReason, StaleRule, StopReason, StorageClass, StorageDisk, StorageItem,
+    StorageItemKind, StorageReport, SystemLoad, SystemLoadSnapshot, Task, TaskBrief,
+    TaskCheckpoints, TaskContextKind, TaskContextView, TaskReview, TaskSize, TaskSpec, TaskStatus,
+    TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TokenUsage, ToolCallStatus, ToolCheck,
+    ToolKind, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
+    UsageSource, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

@@ -17,6 +17,7 @@ mod permission;
 mod plan;
 mod project;
 mod provider_setup;
+mod questions;
 mod report;
 mod resources;
 mod rules;
@@ -70,6 +71,9 @@ pub use project::{
 pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,
     ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
+};
+pub use questions::{
+    AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionStatusDto, SaveAsDto,
 };
 pub use report::{FeedEntryDto, FeedKind, ReportDto, ReportOutcome};
 pub use resources::{

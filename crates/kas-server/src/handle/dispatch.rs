@@ -389,6 +389,19 @@ impl Handler {
                 })
                 .await
             }
+            Command::ListQuestions {
+                project,
+                open_only,
+                limit,
+            } => self.list_questions(project, open_only, limit).await,
+            Command::GetQuestion { id } => self.get_question(id).await,
+            Command::AnswerQuestion {
+                id,
+                answer,
+                save_as,
+            } => self.answer_question(id, answer, save_as).await,
+            Command::EscalateQuestion { id, note } => self.escalate_question(id, note).await,
+            Command::CancelQuestion { id } => self.cancel_question(id).await,
         }
     }
 }

@@ -1,8 +1,9 @@
 //! Worker-only MCP tools.
 
 use super::coordinator::format_my_settings;
-use crate::format::{app_err, format_task, map_app_result, text_lines_or_empty, text_ok};
+use crate::format::{app_err, format_task, map_app_result, text_err, text_lines_or_empty, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::question_fmt::format_ask_result;
 use crate::handler::tool_prelude::*;
 use crate::resolve::require_worker_caller;
 use crate::tools::args::{AskCoordinatorArgs, CompleteTaskArgs, NoteArgs};
@@ -123,47 +124,28 @@ impl McpHandler {
         Ok(text_ok(result))
     }
 
-    /// Asks the project coordinator a question via the mailbox.
+    /// Asks the project coordinator a question.
     #[tool(description = "Ask the coordinator a question")]
     async fn ask_coordinator(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AskCoordinatorArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (caller, coordinator) =
+        let (caller, _) =
             match worker_with_coordinator(self, &ctx, "no coordinator agent in project").await? {
                 Ok(pair) => pair,
                 Err(early) => return Ok(early),
             };
-        let mut body = args.question;
-        if let Some(context) = args.context {
-            body.push_str("\n\ncontext:\n");
-            body.push_str(&context);
+        let Some(questions) = self.app.questions() else {
+            return Ok(text_err("questions are not available"));
+        };
+        match questions
+            .ask(caller.agent_id, args.question, args.context, args.blocking)
+            .await
+        {
+            Ok(result) => Ok(text_ok(format_ask_result(&self.app, result).await)),
+            Err(err) => Ok(app_err(&err)),
         }
-        Ok(map_app_result(
-            send_to_coordinator(
-                &self.app,
-                caller.project_id,
-                caller.agent_id,
-                coordinator,
-                MessageKind::Question,
-                "question",
-                body,
-            )
-            .await,
-            |stored| {
-                let id = stored
-                    .first()
-                    .map_or_else(|| "(unknown)".into(), |message| message.id().to_string());
-                if args.blocking {
-                    text_ok(format!(
-                        "question sent id={id} (blocking wait not implemented; poll inbox)"
-                    ))
-                } else {
-                    text_ok(format!("question sent id={id}"))
-                }
-            },
-        ))
     }
 }
 

@@ -4,7 +4,7 @@
 
 use crate::common::fixture::{Fixture, create_other_project, fixture};
 use crate::common::http::{
-    call_coord_tool, call_worker_tool, combined_router, post_ok, router_for, tool_names, tool_text,
+    call_combined_as_worker, call_coord_tool, call_worker_tool, post_ok, router_for, tool_names,
 };
 use crate::common::{INIT_BODY, LIST_BODY};
 use kas_domain::PlanNodeKind;
@@ -41,20 +41,6 @@ async fn phase_id_by_name(fx: &Fixture, name: &str) -> String {
         .phase
         .id()
         .to_string()
-}
-
-async fn call_combined_as_worker(fx: &Fixture, name: &str, args: &str) -> String {
-    let router = combined_router(fx);
-    let body = format!(
-        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
-    );
-    let value = post_ok(router, "tok-worker", &body).await;
-    let text = tool_text(&value);
-    if text.is_empty() {
-        value.to_string()
-    } else {
-        text
-    }
 }
 
 #[tokio::test]

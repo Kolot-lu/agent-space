@@ -181,6 +181,14 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             Arc::clone(&secrets) as Arc<dyn SecretStore>,
         )
         .0,
+        questions: kas_server::testing::test_question_service(
+            &deps,
+            Arc::clone(&mailbox),
+            test_memory(&deps),
+            test_rules(&deps),
+            Arc::new(kas_app::testing::InMemoryFeedRepo::new())
+                as Arc<dyn kas_app::ports::FeedRepo>,
+        ),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

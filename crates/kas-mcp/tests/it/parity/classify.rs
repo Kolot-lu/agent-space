@@ -82,6 +82,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::GetTaskContext { .. } => Parity::Tool("get_task_context"),
         Command::GetAutonomy { .. } => Parity::Tool("get_autonomy"),
         Command::ListSecrets { .. } => Parity::Tool("list_secrets"),
+        Command::ListQuestions { .. } => Parity::Tool("list_questions"),
+        Command::AnswerQuestion { .. } => Parity::Tool("answer_question"),
+        Command::EscalateQuestion { .. } => Parity::Tool("escalate_question"),
         Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
             "project feed and reports for the app; post_status is the MCP write side",
         ),
@@ -96,6 +99,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::ScanEnvFiles { .. }
         | Command::ImportEnv { .. } => {
             Parity::UiOnly("secret values and .env import are user flows")
+        }
+        Command::GetQuestion { .. } | Command::CancelQuestion { .. } => {
+            Parity::UiOnly("question detail and cancel are user flows")
         }
         _ => return None,
     })
@@ -335,5 +341,10 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::DeleteSecret { .. } => "DeleteSecret",
         Command::ScanEnvFiles { .. } => "ScanEnvFiles",
         Command::ImportEnv { .. } => "ImportEnv",
+        Command::ListQuestions { .. } => "ListQuestions",
+        Command::GetQuestion { .. } => "GetQuestion",
+        Command::AnswerQuestion { .. } => "AnswerQuestion",
+        Command::EscalateQuestion { .. } => "EscalateQuestion",
+        Command::CancelQuestion { .. } => "CancelQuestion",
     }
 }

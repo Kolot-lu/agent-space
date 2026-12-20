@@ -9,9 +9,6 @@ use rmcp::{
 
 const COORDINATOR_STUBS: &[&str] = &[
     "get_output",
-    "list_questions",
-    "answer_question",
-    "escalate_question",
     "import_plan",
     "reconcile_plan",
     "list_mcp_servers",

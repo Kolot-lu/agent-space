@@ -29,6 +29,7 @@ pub(crate) mod plan_task;
 pub(crate) mod plan_write;
 mod project_identity;
 mod project_ops;
+mod question_fmt;
 mod rules;
 mod secrets;
 mod settings_parse;
@@ -121,6 +122,7 @@ impl McpHandler {
             + Self::plan_write_router()
             + Self::rules_router()
             + Self::rules_coord_router()
+            + Self::coord_questions_router()
             + stubs::coordinator_stubs()
     }
 

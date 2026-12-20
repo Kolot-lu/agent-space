@@ -5,11 +5,11 @@ use crate::dto::{
     AgentKind, AutonomyPolicy, CommandLimits, EnvImportItemDto, Estimate, IsolationMode,
     MemoryKind, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
     PlanPhaseInput, ProjectIconInput, RecordStatus, RuleCheck, RuleFileFormat, RuleInput,
-    RuleScope, SearchKind, SecretScopeDto,
+    RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, FeedEntryId, MemoryRecordId, PermissionRequestId, PhaseId,
-    PlanNodeId, ProjectId, RepoId, SecretId, TaskId,
+    PlanNodeId, ProjectId, QuestionId, RepoId, SecretId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -1065,5 +1065,49 @@ pub enum Command {
         overwrite: bool,
         /// Delete the source file after every value is stored.
         delete_source: bool,
+    },
+    /// Newest questions of a project.
+    /// Returns [`CommandOutput::Questions`](crate::CommandOutput::Questions).
+    ListQuestions {
+        /// Project whose questions to list.
+        project: ProjectId,
+        /// When true, only open and escalated questions.
+        open_only: bool,
+        /// Maximum number of questions to return.
+        limit: u32,
+    },
+    /// Loads one question by id.
+    /// Returns [`CommandOutput::Question`](crate::CommandOutput::Question).
+    GetQuestion {
+        /// Question to load.
+        id: QuestionId,
+    },
+    /// Answers a question as the user.
+    /// Returns [`CommandOutput::Question`](crate::CommandOutput::Question).
+    AnswerQuestion {
+        /// Question to answer.
+        id: QuestionId,
+        /// Answer text.
+        answer: String,
+        /// Optional save-as choice.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        save_as: Option<SaveAsDto>,
+    },
+    /// Escalates an open question to the user.
+    /// Returns [`CommandOutput::Question`](crate::CommandOutput::Question).
+    EscalateQuestion {
+        /// Question to escalate.
+        id: QuestionId,
+        /// Optional note for the user.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        note: Option<String>,
+    },
+    /// Cancels an open or escalated question.
+    /// Returns [`CommandOutput::Question`](crate::CommandOutput::Question).
+    CancelQuestion {
+        /// Question to cancel.
+        id: QuestionId,
     },
 }

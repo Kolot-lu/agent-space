@@ -97,18 +97,34 @@ pub(crate) async fn call_worker_tool(fx: &Fixture, name: &str, args: &str) -> St
     call_tool_as(fx, ToolsetKind::Worker, "tok-worker", name, args).await
 }
 
-async fn call_tool_as(
+/// Calls a coordinator tool with a worker token on the combined router.
+pub(crate) async fn call_combined_as_worker(fx: &Fixture, name: &str, args: &str) -> String {
+    let value = post_ok(
+        combined_router(fx),
+        "tok-worker",
+        &tool_call_body(name, args),
+    )
+    .await;
+    match tool_text(&value) {
+        text if text.is_empty() => value.to_string(),
+        text => text,
+    }
+}
+
+fn tool_call_body(name: &str, args: &str) -> String {
+    format!(
+        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+    )
+}
+
+pub(crate) async fn call_tool_as(
     fx: &Fixture,
     kind: ToolsetKind,
     token: &str,
     name: &str,
     args: &str,
 ) -> String {
-    let router = router_for(fx, kind);
-    let body = format!(
-        r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
-    );
-    tool_text(&post_ok(router, token, &body).await)
+    tool_text(&post_ok(router_for(fx, kind), token, &tool_call_body(name, args)).await)
 }
 
 /// Finds a tool's `inputSchema` (and top-level description) from a tools/list response.

@@ -103,6 +103,7 @@ impl AppServices {
                 reports: Arc::clone(&self.reports),
                 autonomy: Arc::clone(&self.autonomy),
                 secrets: Arc::clone(&self.secrets),
+                questions: Arc::clone(&self.questions),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

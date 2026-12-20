@@ -1,5 +1,6 @@
 //! Application service handles shared by MCP tools.
 
+use kas_app::QuestionService;
 use kas_app::ports::CompletionGate;
 use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
@@ -38,6 +39,7 @@ pub struct McpApp {
     secrets: Option<Arc<SecretsService>>,
     changesets: Option<Arc<ChangesetService>>,
     onboarding: Option<Arc<OnboardingService>>,
+    questions: Option<Arc<QuestionService>>,
 }
 
 impl Clone for McpApp {
@@ -68,6 +70,7 @@ impl Clone for McpApp {
             secrets: self.secrets.clone(),
             changesets: self.changesets.clone(),
             onboarding: self.onboarding.clone(),
+            questions: self.questions.clone(),
         }
     }
 }
@@ -125,6 +128,7 @@ impl McpApp {
             secrets: None,
             changesets: None,
             onboarding: None,
+            questions: None,
         }
     }
 
@@ -183,6 +187,13 @@ impl McpApp {
     #[must_use]
     pub fn with_onboarding(mut self, onboarding: Arc<OnboardingService>) -> Self {
         self.onboarding = Some(onboarding);
+        self
+    }
+
+    /// Attaches coordinator questions (`ask_coordinator`, list/answer/escalate).
+    #[must_use]
+    pub fn with_questions(mut self, questions: Arc<QuestionService>) -> Self {
+        self.questions = Some(questions);
         self
     }
 
@@ -328,6 +339,12 @@ impl McpApp {
     #[must_use]
     pub fn onboarding(&self) -> Option<&OnboardingService> {
         self.onboarding.as_deref()
+    }
+
+    /// Coordinator questions, when wired.
+    #[must_use]
+    pub fn questions(&self) -> Option<&QuestionService> {
+        self.questions.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

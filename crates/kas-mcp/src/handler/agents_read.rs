@@ -79,11 +79,19 @@ impl McpHandler {
             },
             None => None,
         };
-        Ok(text_ok(format_agent_activity(
-            &activity,
-            last_report.as_ref(),
-            self.app.local_offset(),
-        )))
+        let mut text =
+            format_agent_activity(&activity, last_report.as_ref(), self.app.local_offset());
+        if let Some(line) = crate::handler::question_fmt::waiting_for_agent(
+            &self.app,
+            caller.project_id,
+            agent.id(),
+        )
+        .await
+        {
+            text.push('\n');
+            text.push_str(&line);
+        }
+        Ok(text_ok(text))
     }
 
     /// Project mailbox timeline (newest first).

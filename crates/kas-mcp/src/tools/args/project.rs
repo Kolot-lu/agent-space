@@ -41,7 +41,7 @@ pub(crate) struct AskCoordinatorArgs {
     /// Optional extra context.
     #[serde(default)]
     pub context: Option<String>,
-    /// When true, tool result notes that a blocking wait is not implemented yet.
+    /// When true, wait for the answer before the tool returns.
     #[serde(default)]
     pub blocking: bool,
 }

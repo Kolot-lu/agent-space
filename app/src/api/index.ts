@@ -60,6 +60,13 @@ export {
   importEnv,
 } from "./secrets";
 export {
+  listQuestions,
+  getQuestion,
+  answerQuestion,
+  escalateQuestion,
+  cancelQuestion,
+} from "./questions";
+export {
   listProviders,
   listModels,
   getModelSettings,

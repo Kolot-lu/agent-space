@@ -25,9 +25,9 @@ pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, ContextService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    OverlapService, PanicService, PlanService, ProviderSetupService, ReportService,
-    ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService, StorageService,
-    TimelineService,
+    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
+    ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
+    StorageService, TimelineService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -92,6 +92,8 @@ pub struct UiHost {
     pub autonomy: Arc<AutonomyService>,
     /// Secret metadata, vault values and `.env*` import, shared with `/mcp`.
     pub secrets: Arc<SecretsService>,
+    /// Coordinator questions, shared with `/mcp`.
+    pub questions: Arc<QuestionService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -130,6 +132,7 @@ pub struct UiServer {
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
+    questions: Arc<QuestionService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -181,6 +184,7 @@ impl UiServer {
             reports: host.reports,
             autonomy: host.autonomy,
             secrets: host.secrets,
+            questions: host.questions,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -217,6 +221,7 @@ impl UiServer {
             reports: self.reports,
             autonomy: self.autonomy,
             secrets: self.secrets,
+            questions: self.questions,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,
