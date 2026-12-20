@@ -12,7 +12,7 @@ import {
 } from "./rules-fake-daemon";
 import { RULES_NOW_MS } from "./rules-sample";
 
-export type RulesHarnessView = "full" | "empty";
+export type RulesHarnessView = "full" | "empty" | "no-sources";
 
 /**
  * Fake-daemon Rules harness for interaction tests and screenshots.
@@ -20,8 +20,12 @@ export type RulesHarnessView = "full" | "empty";
 export function mountRulesView(view: RulesHarnessView): void {
   function Harness() {
     const commandLog = signal("");
+    const clipboardLog = signal("");
     const project = sampleProject();
-    const state = defaultRulesFakeState(view === "empty");
+    const state = defaultRulesFakeState(
+      view === "empty",
+      view === "no-sources" ? [] : undefined,
+    );
     const socket = new FakeWebSocket({ autoOpen: true });
     const client = createDaemonClient({
       token: "test-token",
@@ -40,6 +44,10 @@ export function mountRulesView(view: RulesHarnessView): void {
       getClient: () => client,
       getProjectId: () => project.id,
       nowMs: () => RULES_NOW_MS,
+      writeClipboard: async (text) => {
+        clipboardLog.set(text);
+        return "written";
+      },
     });
 
     return (
@@ -86,8 +94,18 @@ export function mountRulesView(view: RulesHarnessView): void {
             fake.pushRulesChanged();
           }}
         />
+        <View
+          testID="rules-fail-import"
+          class="h-px w-px overflow-hidden"
+          onPress={() => {
+            state.importError = "Title is required.";
+          }}
+        />
         <Text testID="rules-command-log" class="h-px opacity-0">
           {commandLog()}
+        </Text>
+        <Text testID="rules-clipboard-log" class="h-px opacity-0">
+          {clipboardLog()}
         </Text>
       </View>
     );

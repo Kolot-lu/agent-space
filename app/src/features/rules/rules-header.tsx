@@ -43,6 +43,17 @@ export function RulesHeader(props: RulesHeaderProps) {
           </Text>
         </View>
         <Button
+          label="Import…"
+          icon="file"
+          testID="rules-import-open"
+          onPress={() => void controller.openImport()}
+        />
+        <Button
+          label="Export…"
+          testID="rules-export-open"
+          onPress={() => void controller.openExport()}
+        />
+        <Button
           label="Add rule"
           icon="plus"
           variant="primary"

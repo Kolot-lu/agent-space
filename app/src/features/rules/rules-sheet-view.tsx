@@ -1,8 +1,8 @@
 import { Text, View } from "nsh";
 import { Dialog } from "nsh/base";
-import type { RuleIssue } from "../../generated";
-import { Button, Chip, SelectField, TextInput } from "../../ui";
+import { Button, SelectField, TextInput } from "../../ui";
 import type { RulesController } from "./rules-controller";
+import { RuleIssueLine } from "./rules-issue";
 
 export type RulesSheetViewProps = {
   readonly controller: RulesController;
@@ -119,7 +119,7 @@ export function RulesSheetView(props: RulesSheetViewProps) {
             <View testID="rules-sheet-issues" class="gap-1.5">
               <Each of={[...controller.issues()]}>
                 {(issue) => (
-                  <IssueLine
+                  <RuleIssueLine
                     issue={issue()}
                     onOpen={() => controller.openIssue(issue().other)}
                   />
@@ -152,28 +152,6 @@ export function RulesSheetView(props: RulesSheetViewProps) {
         </View>
       </View>
     </Dialog>
-  );
-}
-
-function IssueLine(props: {
-  readonly issue: RuleIssue;
-  readonly onOpen: () => void;
-}) {
-  const label = () =>
-    props.issue.kind === "conflict"
-      ? `Possible conflict with “${props.issue.other_title}”`
-      : `Possible duplicate of “${props.issue.other_title}”`;
-  return (
-    <View class="gap-1">
-      <Chip label={label()} tone="warning" wrap />
-      <Button
-        label={`Open “${props.issue.other_title}”`}
-        size="sm"
-        variant="link"
-        testID={`rules-issue-${props.issue.other}`}
-        onPress={props.onOpen}
-      />
-    </View>
   );
 }
 

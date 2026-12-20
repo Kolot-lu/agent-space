@@ -1,24 +1,28 @@
 import { Text, View, cleanup, effect, untracked } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { LoadingIndicator } from "../../ui";
+import { LoadingIndicator, Toast } from "../../ui";
 import { RulesActive } from "./rules-active";
 import {
   createRulesController,
   type RulesController,
 } from "./rules-controller";
 import { RulesConflicts } from "./rules-conflicts";
+import { RulesExportView } from "./rules-export-view";
 import { RulesHeader } from "./rules-header";
+import { RulesImportView } from "./rules-import-view";
 import { RulesInspector } from "./rules-inspector";
 import { RulesProposed } from "./rules-proposed";
 import { RulesReason } from "./rules-reason";
 import { RulesSheetView } from "./rules-sheet-view";
 import { RulesStale } from "./rules-stale";
+import type { ClipboardWrite } from "./rules-import";
 
 export type RulesScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
   readonly controller?: RulesController;
+  readonly writeClipboard?: ClipboardWrite;
 };
 
 /**
@@ -30,6 +34,7 @@ export function RulesScreen(props: RulesScreenProps) {
     createRulesController({
       getClient: () => props.client,
       getProjectId: () => props.project.id,
+      writeClipboard: props.writeClipboard,
     });
 
   effect(() => {
@@ -94,6 +99,15 @@ export function RulesScreen(props: RulesScreenProps) {
       </View>
       <RulesSheetView controller={controller} />
       <RulesReason controller={controller} />
+      <RulesImportView controller={controller} />
+      <RulesExportView controller={controller} />
+      <If when={controller.toast() != null}>
+        <Toast
+          testID="rules-toast"
+          text={controller.toast() ?? ""}
+          onDismiss={controller.hideToast}
+        />
+      </If>
     </View>
   );
 }

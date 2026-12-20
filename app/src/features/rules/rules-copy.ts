@@ -163,7 +163,8 @@ export function countersLine(counts: {
   ].join(" · ");
 }
 
-function counted(n: number, one: string, many: string): string {
+/** `1 conflict` / `2 conflicts`, and the same pattern for other counters. */
+export function counted(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 

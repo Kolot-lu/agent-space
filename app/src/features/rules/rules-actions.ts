@@ -5,15 +5,13 @@ import {
   errorMessage,
   rejectRule,
   retireRule,
-  type DaemonClient,
 } from "../../api";
-import type { MemoryRecordId, ProjectId, RulePairIssue } from "../../generated";
+import type { MemoryRecordId, RulePairIssue } from "../../generated";
+import { rulesSession, type RulesDaemonHost } from "./rules-host";
 
 export type ReasonKind = "reject" | "retire";
 
-export type RulesActionHost = {
-  readonly getClient: () => DaemonClient | null;
-  readonly getProjectId: () => ProjectId | null;
+export type RulesActionHost = RulesDaemonHost & {
   readonly alive: () => boolean;
   readonly refresh: () => Promise<void>;
   readonly selectedId: Signal<MemoryRecordId | null>;
@@ -46,17 +44,8 @@ export function createRulesActions(host: RulesActionHost) {
     }
   }
 
-  function session(): { client: DaemonClient; projectId: ProjectId } | null {
-    const client = host.getClient();
-    const projectId = host.getProjectId();
-    if (client == null || projectId == null) {
-      return null;
-    }
-    return { client, projectId };
-  }
-
   async function approve(id: MemoryRecordId): Promise<void> {
-    const ready = session();
+    const ready = rulesSession(host);
     if (ready == null) {
       return;
     }
@@ -76,7 +65,7 @@ export function createRulesActions(host: RulesActionHost) {
   }
 
   async function submitReason(): Promise<void> {
-    const ready = session();
+    const ready = rulesSession(host);
     const id = reasonRuleId();
     if (ready == null || id == null) {
       return;
@@ -98,7 +87,7 @@ export function createRulesActions(host: RulesActionHost) {
   }
 
   async function keepPair(pair: RulePairIssue, keep: "a" | "b"): Promise<void> {
-    const ready = session();
+    const ready = rulesSession(host);
     if (ready == null) {
       return;
     }
@@ -112,7 +101,7 @@ export function createRulesActions(host: RulesActionHost) {
   }
 
   async function confirm(id: MemoryRecordId): Promise<void> {
-    const ready = session();
+    const ready = rulesSession(host);
     if (ready == null) {
       return;
     }

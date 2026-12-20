@@ -95,4 +95,38 @@ test("screenshots of the Rules screen", async () => {
   await takeOrSkip(() =>
     empty.screenshot(`${SCREENSHOT_DIR}/rules-empty-active-light.png`),
   );
+
+  const imported = await openRules("./tests/test-rules.tsx", "light");
+  await imported.waitFor("id:rules-import-open");
+  await imported.press("id:rules-import-open");
+  await imported.waitFor("id:rules-import-list");
+  await takeOrSkip(() =>
+    imported.screenshot(`${SCREENSHOT_DIR}/rules-import-duplicate-light.png`),
+  );
+
+  const importedDark = await openRules("./tests/test-rules.tsx", "dark");
+  await importedDark.waitFor("id:rules-import-open");
+  await importedDark.press("id:rules-import-open");
+  await importedDark.waitFor("id:rules-import-list");
+  await importedDark.setColorScheme("dark");
+  await takeOrSkip(() =>
+    importedDark.screenshot(`${SCREENSHOT_DIR}/rules-import-dark.png`),
+  );
+
+  const noSources = await openRules("./tests/test-rules-no-sources.tsx", "light");
+  await noSources.waitFor("id:rules-import-open");
+  await noSources.press("id:rules-import-open");
+  await noSources.waitFor("id:rules-import-empty");
+  await takeOrSkip(() =>
+    noSources.screenshot(`${SCREENSHOT_DIR}/rules-import-empty-light.png`),
+  );
+
+  const exported = await openRules("./tests/test-rules.tsx", "light");
+  await exported.waitFor("id:rules-export-open");
+  await exported.press("id:rules-export-open");
+  await exported.waitFor("id:rules-export");
+  await exported.waitFor("AGENTS.md");
+  await takeOrSkip(() =>
+    exported.screenshot(`${SCREENSHOT_DIR}/rules-export-light.png`),
+  );
 });

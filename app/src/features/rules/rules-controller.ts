@@ -16,7 +16,12 @@ import type {
 } from "../../generated";
 import { waitUntilOpen } from "../storage/wait-open";
 import { createRulesActions, type ReasonKind } from "./rules-actions";
+import { rulesSession } from "./rules-host";
 import type { PlanNodeName, ScopeKind } from "./rules-copy";
+import {
+  createRulesTransfer,
+  type ClipboardWrite,
+} from "./rules-import";
 import { loadRulesSnapshot, type RulesSnapshot } from "./rules-load";
 import { createRulesSheet } from "./rules-sheet";
 
@@ -30,6 +35,7 @@ export type RulesControllerOptions = {
   readonly getClient: () => DaemonClient | null;
   readonly getProjectId: () => ProjectId | null;
   readonly nowMs?: () => number;
+  readonly writeClipboard?: ClipboardWrite;
 };
 
 /** Lists, filters, inspector, sheet and hygiene actions for the Rules screen. */
@@ -57,6 +63,13 @@ export function createRulesController(options: RulesControllerOptions) {
     getProjectId: () => options.getProjectId(),
     alive: () => alive,
     refresh: () => refresh(),
+  });
+
+  const transfer = createRulesTransfer({
+    getClient: () => options.getClient(),
+    getProjectId: () => options.getProjectId(),
+    alive: () => alive,
+    writeClipboard: options.writeClipboard,
   });
 
   cleanup(() => {
@@ -125,12 +138,10 @@ export function createRulesController(options: RulesControllerOptions) {
   }
 
   function session(): { client: DaemonClient; projectId: ProjectId } | null {
-    const client = options.getClient();
-    const projectId = options.getProjectId();
-    if (client == null || projectId == null) {
-      return null;
-    }
-    return { client, projectId };
+    return rulesSession({
+      getClient: () => options.getClient(),
+      getProjectId: () => options.getProjectId(),
+    });
   }
 
   async function reload(): Promise<void> {
@@ -259,7 +270,8 @@ export function createRulesController(options: RulesControllerOptions) {
     inspectError,
     loading,
     loadError,
-    busy: () => actions.acting() || sheet.sheetBusy(),
+    busy: () =>
+      actions.acting() || sheet.sheetBusy() || transfer.transferBusy(),
     visibleActive,
     counts,
     catalogEmpty,
@@ -270,5 +282,6 @@ export function createRulesController(options: RulesControllerOptions) {
     dispose,
     ...actions,
     ...sheet,
+    ...transfer,
   };
 }

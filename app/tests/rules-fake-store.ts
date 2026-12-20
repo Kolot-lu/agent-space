@@ -1,6 +1,7 @@
 import type {
   ModelSettings,
   RecordStatus,
+  RuleImportSource,
   RuleInput,
   RuleIssue,
   RuleView,
@@ -16,6 +17,8 @@ export type RulesFakeState = {
   active: RuleView[];
   proposed: RuleView[];
   empty?: boolean;
+  importSources?: RuleImportSource[];
+  importError?: string;
 };
 
 export const RULES_FAKE_SETTINGS: ModelSettings = {
@@ -29,13 +32,17 @@ export const RULES_FAKE_SETTINGS: ModelSettings = {
   ],
 };
 
-export function defaultRulesFakeState(empty = false): RulesFakeState {
+export function defaultRulesFakeState(
+  empty = false,
+  importSources?: RuleImportSource[],
+): RulesFakeState {
   if (empty) {
-    return { active: [], proposed: [], empty: true };
+    return { active: [], proposed: [], empty: true, importSources };
   }
   return {
     active: sampleActiveRules(),
     proposed: sampleProposedRules(),
+    importSources,
   };
 }
 

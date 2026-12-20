@@ -20,6 +20,7 @@ import {
   ruleFromInput,
   type RulesFakeState,
 } from "./rules-fake-store";
+import { handleFakeImport } from "./rules-fake-import";
 
 export type { RulesFakeState };
 export { defaultRulesFakeState };
@@ -146,7 +147,11 @@ export function bindRulesFakeDaemon(options: {
       });
       return true;
     }
-    return false;
+    return handleFakeImport(id, command, state, {
+      ok: replyOk,
+      fail: replyFail,
+      changed: pushRulesChanged,
+    });
   }
 
   function handleMutation(id: number, command: Command): void {
