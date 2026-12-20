@@ -56,8 +56,8 @@ pub use ids::{
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
     MemoryQuery, MemoryRecord, ModuleSummary, NewRecord, PackItem, PackSection, PackSectionKind,
-    PackSource, RecordLink, RecordStatus, SearchHit, SearchKind, SearchMode, SearchResults,
-    SummaryView, Symbol, SymbolKind, fit_pack,
+    PackSource, PlanRef, RecordLink, RecordStatus, SearchHit, SearchKind, SearchMode,
+    SearchResults, SummaryView, Symbol, SymbolKind, fit_pack, plan_text_hash,
 };
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;

@@ -171,6 +171,14 @@ export function sampleIndexHits(): SampleIndexHit[] {
       score: 0.66,
       haystack: "idempotency IdempotencyRecord",
     },
+    {
+      kind: "plan",
+      title: "Login form",
+      snippet: "Collect credentials and start a session.",
+      path: "app/src/features/login",
+      score: 0.61,
+      haystack: "login form plan node",
+    },
   ];
 }
 

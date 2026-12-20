@@ -22,6 +22,7 @@ import {
   hitKey,
   isRecordHit,
   isSearchOnlyChip,
+  isStaticHit,
   MEMORY_CHIPS,
   RECORD_SEARCH_DEBOUNCE_MS,
   type MemoryChipId,
@@ -209,7 +210,7 @@ export function createRecordsController(options: RecordsControllerOptions) {
       return;
     }
     const first = nextHits[0];
-    if (first == null) {
+    if (first == null || isStaticHit(first.kind)) {
       selectedKey.set(null);
       record.set(null);
       editing.set(false);
@@ -219,6 +220,9 @@ export function createRecordsController(options: RecordsControllerOptions) {
   }
 
   async function selectHit(hit: MemoryHit): Promise<void> {
+    if (isStaticHit(hit.kind)) {
+      return;
+    }
     selectedKey.set(hitKey(hit));
     editing.set(false);
     editError.set(null);

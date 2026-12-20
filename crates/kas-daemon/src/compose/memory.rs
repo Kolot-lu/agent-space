@@ -1,6 +1,7 @@
 //! Memory and context services wired at the composition root.
 
 use crate::memory_settings::{load_semantic_search, local_embedder_config};
+use crate::plan_index_jobs::spawn_plan_index_jobs;
 use kas_app::services::{AgentSummarizer, ContextService, MemoryDeps, MemoryService};
 use kas_app::{Deps, SettingsService};
 use kas_embed::{LocalEmbedder, SwitchableEmbedder};
@@ -36,27 +37,34 @@ pub(crate) fn build_memory(
     let enabled = load_semantic_search(data_dir);
     let local = Arc::new(LocalEmbedder::new(local_embedder_config(data_dir)));
     let embedder = Arc::new(SwitchableEmbedder::from_local(local, enabled));
-    let memory = Arc::new(MemoryService::new(
-        deps.clone(),
-        MemoryDeps {
-            records: Arc::new(store.memory()),
-            code_map: Arc::new(store.code_map()),
-            summaries: Arc::new(store.summaries()),
-            search: Arc::new(store.search_index()),
-            embedder: Arc::clone(&embedder) as Arc<dyn kas_app::ports::Embedder>,
-            indexer: Arc::new(
-                TreeSitterIndexer::new().map_err(|err| anyhow::anyhow!("code indexer: {err}"))?,
-            ),
-            files: Arc::new(GitRepoFiles::new()),
-            summarizer: Arc::new(AgentSummarizer::new(
-                deps.clone(),
-                settings,
-                Arc::clone(&deps.connector),
-            )),
-        },
-    ));
+    let plans = Arc::new(store.plans());
+    let memory = Arc::new(
+        MemoryService::new(
+            deps.clone(),
+            MemoryDeps {
+                records: Arc::new(store.memory()),
+                code_map: Arc::new(store.code_map()),
+                summaries: Arc::new(store.summaries()),
+                search: Arc::new(store.search_index()),
+                embedder: Arc::clone(&embedder) as Arc<dyn kas_app::ports::Embedder>,
+                indexer: Arc::new(
+                    TreeSitterIndexer::new()
+                        .map_err(|err| anyhow::anyhow!("code indexer: {err}"))?,
+                ),
+                files: Arc::new(GitRepoFiles::new()),
+                summarizer: Arc::new(AgentSummarizer::new(
+                    deps.clone(),
+                    settings,
+                    Arc::clone(&deps.connector),
+                )),
+            },
+        )
+        .with_plans(Arc::clone(&plans) as Arc<dyn kas_app::ports::PlanRepo>),
+    );
+    spawn_plan_index_jobs(Arc::clone(&memory), deps.clone());
     let context = Arc::new(
-        ContextService::new(deps.clone(), Arc::clone(&memory)).with_plans(Arc::new(store.plans())),
+        ContextService::new(deps.clone(), Arc::clone(&memory))
+            .with_plans(plans as Arc<dyn kas_app::ports::PlanRepo>),
     );
     Ok(MemoryStack {
         memory,

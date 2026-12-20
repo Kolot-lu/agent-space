@@ -3,6 +3,7 @@ import {
   chipCount,
   hitKey,
   isRecordHit,
+  kindLabel,
   MEMORY_CHIPS,
   recordSearchModeLabel,
   visibleMemoryChips,
@@ -27,7 +28,7 @@ test("All chip sums counts and Decisions reads its own", () => {
   expect(chipCount(MEMORY_CHIPS[5]!, counts)).toBe(0);
 });
 
-test("browse hides summary and symbol chips until a query is typed", () => {
+test("browse hides summary, symbol and plan chips until a query is typed", () => {
   expect(visibleMemoryChips("").map((item) => item.id)).toEqual([
     "all",
     "decision",
@@ -37,6 +38,14 @@ test("browse hides summary and symbol chips until a query is typed", () => {
   expect(visibleMemoryChips("idempotency").map((item) => item.id)).toContain(
     "symbol",
   );
+});
+
+test("Plan chip is last and labelled Plan", () => {
+  const last = MEMORY_CHIPS[MEMORY_CHIPS.length - 1];
+  expect(last?.id).toBe("plan");
+  expect(last?.label).toBe("Plan");
+  expect(kindLabel("plan")).toBe("Plan");
+  expect(isRecordHit("plan", null)).toBe(false);
 });
 
 test("search_memory mode labels match hybrid and keyword_only", () => {

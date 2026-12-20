@@ -151,7 +151,7 @@ impl MemoryService {
     ) -> AppResult<Option<ChunkRecord>> {
         match chunk.source {
             ChunkSource::Record(id) => self.owned_record_meta(project, id).await,
-            ChunkSource::Symbol { .. } | ChunkSource::Summary { .. } => {
+            ChunkSource::Symbol { .. } | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => {
                 Ok(Some(ChunkRecord::Plain))
             }
         }

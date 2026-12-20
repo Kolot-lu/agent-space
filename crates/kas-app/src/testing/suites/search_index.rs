@@ -2,7 +2,7 @@
 
 use crate::ports::{EmbedModel, ProjectRepo, SearchIndex};
 use crate::testing::suites::helpers::save_suite_project;
-use kas_domain::{Chunk, ChunkSource, MemoryRecordId, ProjectId, SearchKind};
+use kas_domain::{Chunk, ChunkSource, ProjectId, SearchKind};
 use uuid::Uuid;
 
 /// Runs the generic search-index checks against `index`.
@@ -82,15 +82,52 @@ pub async fn run(projects: &dyn ProjectRepo, index: &dyn SearchIndex) {
     let gone = index.chunks(project, &["rec:a".into()]).await.ok();
     assert_eq!(gone.as_ref().map(Vec::len), Some(0));
     assert_eq!(index.coverage(project, &model).await.ok(), Some((1, 1)));
+
+    index
+        .upsert_chunks(
+            project,
+            &[
+                chunk("plan:node:1@aa", SearchKind::Plan, "Node", "plan node"),
+                chunk("sum:src@h", SearchKind::Summary, "src", "summary"),
+            ],
+        )
+        .await
+        .ok();
+    index
+        .upsert_chunks(
+            other,
+            &[chunk(
+                "plan:node:2@bb",
+                SearchKind::Plan,
+                "Foreign",
+                "foreign plan",
+            )],
+        )
+        .await
+        .ok();
+    let prefixed = index.chunk_keys(project, "plan:").await.ok();
+    assert_eq!(
+        prefixed.as_deref(),
+        Some(["plan:node:1@aa".to_string()].as_slice())
+    );
+    let recs = index.chunk_keys(project, "rec:").await.ok();
+    assert_eq!(recs.as_deref(), Some(["rec:b".to_string()].as_slice()));
+    let isolated = index.chunk_keys(other, "plan:").await.ok();
+    assert_eq!(
+        isolated.as_deref(),
+        Some(["plan:node:2@bb".to_string()].as_slice())
+    );
 }
 
 fn chunk(key: &str, kind: SearchKind, title: &str, text: &str) -> Chunk {
     Chunk {
-        key: key.into(),
+        key: key.to_owned(),
         kind,
-        source: ChunkSource::Record(MemoryRecordId::from_uuid(Uuid::from_u128(7))),
-        path: None,
-        title: title.into(),
-        text: text.into(),
+        source: ChunkSource::Summary {
+            path: "suite".into(),
+        },
+        path: Some("suite".into()),
+        title: title.to_owned(),
+        text: text.to_owned(),
     }
 }

@@ -3,6 +3,7 @@
 mod deps;
 mod embed_queue;
 mod index;
+mod plan_chunks;
 mod rank;
 mod records;
 mod search;

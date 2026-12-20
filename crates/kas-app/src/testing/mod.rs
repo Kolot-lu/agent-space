@@ -46,7 +46,8 @@ pub use limits::{force_waiting_limit, utc_limit_service};
 pub use mcp_access::{FakeMcpAccess, IssuedCredential};
 pub use memory::{
     FakeCodeIndexer, FakeEmbedder, FakeRepoFiles, FakeSummarizer, InMemoryCodeMapRepo,
-    InMemoryMemoryRepo, InMemorySearchIndex, InMemorySummaryRepo, MemoryFakes,
+    InMemoryMemoryRepo, InMemorySearchIndex, InMemorySummaryRepo, MemoryFakes, save_plan_node,
+    save_plan_phase, save_plan_task,
 };
 pub use model_catalog::{FakeModelCatalogRepo, FakeModelDiscovery};
 pub use project_assets::FakeProjectAssets;

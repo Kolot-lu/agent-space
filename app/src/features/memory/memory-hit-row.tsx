@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import type { MemoryHit } from "../../api";
 import { Chip, Icon } from "../../ui";
-import { hitKey, kindIcon, kindLabel } from "./record-kinds";
+import { hitKey, isStaticHit, kindIcon, kindLabel } from "./record-kinds";
 
 export type MemoryHitRowProps = {
   readonly hit: MemoryHit;
@@ -12,8 +12,20 @@ export type MemoryHitRowProps = {
 
 /**
  * One search result: icon, title, type, snippet, path and optional score.
+ * Plan hits are not clickable until a plan screen exists.
  */
 export function MemoryHitRow(props: MemoryHitRowProps) {
+  if (isStaticHit(props.hit.kind)) {
+    return (
+      <View
+        testID={`memory-hit-${hitKey(props.hit)}`}
+        accessibilityLabel={props.hit.title}
+        class="w-full flex-row items-start gap-3 px-3 py-2.5 border-b border-line"
+      >
+        <HitBody hit={props.hit} />
+      </View>
+    );
+  }
   return (
     <NshButton
       testID={`memory-hit-${hitKey(props.hit)}`}
@@ -25,6 +37,14 @@ export function MemoryHitRow(props: MemoryHitRowProps) {
         props.selected ? "bg-accent-soft" : "hover:bg-surface-2 active:bg-surface-3",
       ].join(" ")}
     >
+      <HitBody hit={props.hit} />
+    </NshButton>
+  );
+}
+
+function HitBody(props: { readonly hit: MemoryHit }) {
+  return (
+    <>
       <Icon name={kindIcon(props.hit.kind)} size={16} color="fg-2" decorative />
       <View class="flex-1 min-w-0 gap-0.5">
         <View class="flex-row items-center gap-2 flex-wrap">
@@ -63,7 +83,7 @@ export function MemoryHitRow(props: MemoryHitRowProps) {
           {formatScore(props.hit.score ?? 0)}
         </Text>
       </If>
-    </NshButton>
+    </>
   );
 }
 

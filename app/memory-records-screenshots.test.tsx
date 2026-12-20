@@ -61,6 +61,19 @@ test("screenshots of Memory search, records and dialogs", async () => {
     dark.screenshot(`${SCREENSHOT_DIR}/memory-results-dark.png`),
   );
 
+  const plan = await open("./tests/test-memory-records.tsx", {
+    ...SIZE,
+    colorScheme: "light",
+  });
+  await plan.waitFor("id:memory-search");
+  await plan.type("id:memory-search", "login form");
+  await plan.waitFor("id:memory-chip-plan");
+  await plan.press("id:memory-chip-plan");
+  await plan.waitFor("Login form");
+  await takeOrSkip(() =>
+    plan.screenshot(`${SCREENSHOT_DIR}/memory-plan-light.png`),
+  );
+
   const symbol = await open("./tests/test-memory-records.tsx", {
     ...SIZE,
     colorScheme: "light",

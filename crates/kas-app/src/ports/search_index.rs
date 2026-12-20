@@ -79,4 +79,10 @@ pub trait SearchIndex: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn coverage(&self, project: ProjectId, model: &EmbedModel) -> AppResult<(u64, u64)>;
+
+    /// Chunk keys in `project` that start with `prefix`.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn chunk_keys(&self, project: ProjectId, prefix: &str) -> AppResult<Vec<String>>;
 }

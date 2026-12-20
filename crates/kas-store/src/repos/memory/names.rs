@@ -2,7 +2,7 @@
 
 use crate::codec::parse_id;
 use kas_app::{AppError, AppResult};
-use kas_domain::{ChunkSource, MemoryRecordId, RecordLink, TaskId};
+use kas_domain::{ChunkSource, MemoryRecordId, PhaseId, PlanNodeId, PlanRef, RecordLink, TaskId};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -83,6 +83,15 @@ fn source_value(source: &ChunkSource) -> Value {
             json!({"type": "symbol", "path": path, "qualified": qualified})
         }
         ChunkSource::Summary { path } => json!({"type": "summary", "path": path}),
+        ChunkSource::Plan(plan) => plan_source_value(*plan),
+    }
+}
+
+fn plan_source_value(plan: PlanRef) -> Value {
+    match plan {
+        PlanRef::Node(id) => json!({"type": "plan", "plan": "node", "id": id.to_string()}),
+        PlanRef::Phase(id) => json!({"type": "plan", "plan": "phase", "id": id.to_string()}),
+        PlanRef::Task(id) => json!({"type": "plan", "plan": "task", "id": id.to_string()}),
     }
 }
 
@@ -100,8 +109,22 @@ fn parse_source(value: &Value) -> AppResult<ChunkSource> {
         "summary" => Ok(ChunkSource::Summary {
             path: required_str(value, "path", "chunk source")?.to_owned(),
         }),
+        "plan" => Ok(ChunkSource::Plan(parse_plan_ref(value)?)),
         other => Err(AppError::Storage(format!(
             "unknown chunk source type `{other}`"
+        ))),
+    }
+}
+
+fn parse_plan_ref(value: &Value) -> AppResult<PlanRef> {
+    let kind = required_str(value, "plan", "chunk source")?;
+    let id = required_str(value, "id", "chunk source")?;
+    match kind {
+        "node" => Ok(PlanRef::Node(parse_id::<PlanNodeId>(id, "plan node")?)),
+        "phase" => Ok(PlanRef::Phase(parse_id::<PhaseId>(id, "plan phase")?)),
+        "task" => Ok(PlanRef::Task(parse_id::<TaskId>(id, "plan task")?)),
+        other => Err(AppError::Storage(format!(
+            "unknown plan source kind `{other}`"
         ))),
     }
 }

@@ -57,6 +57,8 @@ pub enum SearchKind {
     Symbol,
     /// Module or project summary.
     Summary,
+    /// Plan node, phase or task spec.
+    Plan,
 }
 
 /// Whether search used vectors or keyword-only fallback.

@@ -17,7 +17,7 @@ fn search_and_get_memory_commands_round_trip() {
             Command::SearchMemory {
                 project_id: ProjectId::new(PROJECT),
                 query: "lock".into(),
-                kinds: vec![SearchKind::Fact],
+                kinds: vec![SearchKind::Fact, SearchKind::Plan],
                 limit: Some(10),
             },
         ),
@@ -28,7 +28,7 @@ fn search_and_get_memory_commands_round_trip() {
                 "type": "search_memory",
                 "project_id": PROJECT,
                 "query": "lock",
-                "kinds": ["fact"],
+                "kinds": ["fact", "plan"],
                 "limit": 10
             }
         }),
@@ -136,10 +136,16 @@ fn memory_search_and_record_outputs_round_trip() {
                         score: Some(0.5),
                         supersedes_title: Some("Old lock".into()),
                     }],
-                    counts: vec![KindCount {
-                        kind: SearchKind::Fact,
-                        count: 1,
-                    }],
+                    counts: vec![
+                        KindCount {
+                            kind: SearchKind::Fact,
+                            count: 1,
+                        },
+                        KindCount {
+                            kind: SearchKind::Plan,
+                            count: 1,
+                        },
+                    ],
                 },
             },
         },
@@ -164,7 +170,10 @@ fn memory_search_and_record_outputs_round_trip() {
                             "score": 0.5,
                             "supersedes_title": "Old lock"
                         }],
-                        "counts": [{ "kind": "fact", "count": 1 }]
+                        "counts": [
+                            { "kind": "fact", "count": 1 },
+                            { "kind": "plan", "count": 1 }
+                        ]
                     }
                 }
             }

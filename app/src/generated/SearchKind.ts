@@ -3,4 +3,4 @@
 /**
  * Kind filter used by memory search.
  */
-export type SearchKind = "decision" | "contract" | "fact" | "known_issue" | "learning" | "rule" | "symbol" | "summary";
+export type SearchKind = "decision" | "contract" | "fact" | "known_issue" | "learning" | "rule" | "symbol" | "summary" | "plan";

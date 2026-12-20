@@ -134,6 +134,7 @@ function countKinds(hits: readonly MemoryHit[]) {
     "rule",
     "symbol",
     "summary",
+    "plan",
   ];
   return kinds.map((kind) => ({
     kind,

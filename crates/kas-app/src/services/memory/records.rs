@@ -117,7 +117,7 @@ impl MemoryService {
     }
 
     /// Live records of `project`, newest first. Empty `kinds` means every record kind.
-    /// Symbol and summary kinds are ignored; a filter of only those kinds yields no rows.
+    /// Symbol, summary and plan kinds are ignored; a filter of only those kinds yields no rows.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] for an unknown project, or storage failures.

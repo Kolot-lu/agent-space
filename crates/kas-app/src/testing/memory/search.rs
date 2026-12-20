@@ -25,6 +25,16 @@ impl InMemorySearchIndex {
     pub fn new() -> Self {
         Self::default()
     }
+
+    fn with_project<T>(
+        &self,
+        project: ProjectId,
+        missing: T,
+        visit: impl FnOnce(&ProjectIndex) -> T,
+    ) -> T {
+        let projects = lock(&self.projects);
+        projects.get(&project).map_or(missing, visit)
+    }
 }
 
 #[async_trait::async_trait]
@@ -57,33 +67,25 @@ impl SearchIndex for InMemorySearchIndex {
         kinds: &[SearchKind],
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        let projects = lock(&self.projects);
-        let Some(index) = projects.get(&project) else {
-            return Ok(Vec::new());
-        };
-        let words = query_words(query);
-        let mut scored: Vec<(u32, String)> = index
-            .chunks
-            .values()
-            .filter(|chunk| kind_ok(chunk.kind, kinds))
-            .filter_map(|chunk| {
-                let score = word_count(&chunk.title, &chunk.text, &words);
-                (score > 0).then_some((score, chunk.key.clone()))
-            })
-            .collect();
-        scored.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
-        Ok(scored.into_iter().take(limit).map(|(_, key)| key).collect())
+        Ok(self.with_project(project, Vec::new(), |index| {
+            let words = query_words(query);
+            let mut scored: Vec<(u32, String)> = matching_chunks(index, kinds)
+                .filter_map(|chunk| {
+                    let score = word_count(&chunk.title, &chunk.text, &words);
+                    (score > 0).then_some((score, chunk.key.clone()))
+                })
+                .collect();
+            scored.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
+            take_keys(scored, limit)
+        }))
     }
 
     async fn chunks(&self, project: ProjectId, keys: &[String]) -> AppResult<Vec<Chunk>> {
-        let projects = lock(&self.projects);
-        let Some(index) = projects.get(&project) else {
-            return Ok(Vec::new());
-        };
-        Ok(keys
-            .iter()
-            .filter_map(|key| index.chunks.get(key).cloned())
-            .collect())
+        Ok(self.with_project(project, Vec::new(), |index| {
+            keys.iter()
+                .filter_map(|key| index.chunks.get(key).cloned())
+                .collect()
+        }))
     }
 
     async fn unembedded(
@@ -92,23 +94,17 @@ impl SearchIndex for InMemorySearchIndex {
         model: &EmbedModel,
         limit: usize,
     ) -> AppResult<Vec<Chunk>> {
-        let projects = lock(&self.projects);
-        let Some(index) = projects.get(&project) else {
-            return Ok(Vec::new());
-        };
-        let mut missing: Vec<Chunk> = index
-            .chunks
-            .values()
-            .filter(|chunk| {
-                !index
-                    .vectors
-                    .contains_key(&(model.id.clone(), chunk.key.clone()))
-            })
-            .cloned()
-            .collect();
-        missing.sort_by(|left, right| left.key.cmp(&right.key));
-        missing.truncate(limit);
-        Ok(missing)
+        Ok(self.with_project(project, Vec::new(), |index| {
+            let mut missing: Vec<Chunk> = index
+                .chunks
+                .values()
+                .filter(|chunk| !has_vector(index, model, &chunk.key))
+                .cloned()
+                .collect();
+            missing.sort_by(|left, right| left.key.cmp(&right.key));
+            missing.truncate(limit);
+            missing
+        }))
     }
 
     async fn store_vectors(
@@ -137,48 +133,70 @@ impl SearchIndex for InMemorySearchIndex {
         kinds: &[SearchKind],
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        let projects = lock(&self.projects);
-        let Some(index) = projects.get(&project) else {
-            return Ok(Vec::new());
-        };
-        let mut scored: Vec<(f64, String)> = index
-            .chunks
-            .values()
-            .filter(|chunk| kind_ok(chunk.kind, kinds))
-            .filter_map(|chunk| {
-                index
-                    .vectors
-                    .get(&(model.id.clone(), chunk.key.clone()))
-                    .map(|stored| (cosine(stored, vector), chunk.key.clone()))
-            })
-            .collect();
-        scored.sort_by(|left, right| {
-            right
-                .0
-                .partial_cmp(&left.0)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| left.1.cmp(&right.1))
-        });
-        Ok(scored.into_iter().take(limit).map(|(_, key)| key).collect())
+        Ok(self.with_project(project, Vec::new(), |index| {
+            let mut scored: Vec<(f64, String)> = matching_chunks(index, kinds)
+                .filter_map(|chunk| {
+                    index
+                        .vectors
+                        .get(&(model.id.clone(), chunk.key.clone()))
+                        .map(|stored| (cosine(stored, vector), chunk.key.clone()))
+                })
+                .collect();
+            scored.sort_by(|left, right| {
+                right
+                    .0
+                    .partial_cmp(&left.0)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| left.1.cmp(&right.1))
+            });
+            take_keys(scored, limit)
+        }))
     }
 
     async fn coverage(&self, project: ProjectId, model: &EmbedModel) -> AppResult<(u64, u64)> {
-        let projects = lock(&self.projects);
-        let Some(index) = projects.get(&project) else {
-            return Ok((0, 0));
-        };
-        let total = u64::try_from(index.chunks.len()).unwrap_or(u64::MAX);
-        let embedded = index
-            .chunks
-            .keys()
-            .filter(|key| {
-                index
-                    .vectors
-                    .contains_key(&(model.id.clone(), (*key).clone()))
-            })
-            .count();
-        Ok((u64::try_from(embedded).unwrap_or(u64::MAX), total))
+        Ok(self.with_project(project, (0, 0), |index| {
+            let total = u64::try_from(index.chunks.len()).unwrap_or(u64::MAX);
+            let embedded = index
+                .chunks
+                .keys()
+                .filter(|key| has_vector(index, model, key))
+                .count();
+            (u64::try_from(embedded).unwrap_or(u64::MAX), total)
+        }))
     }
+
+    async fn chunk_keys(&self, project: ProjectId, prefix: &str) -> AppResult<Vec<String>> {
+        Ok(self.with_project(project, Vec::new(), |index| {
+            let mut keys: Vec<String> = index
+                .chunks
+                .keys()
+                .filter(|key| key.starts_with(prefix))
+                .cloned()
+                .collect();
+            keys.sort();
+            keys
+        }))
+    }
+}
+
+fn matching_chunks<'a>(
+    index: &'a ProjectIndex,
+    kinds: &'a [SearchKind],
+) -> impl Iterator<Item = &'a Chunk> {
+    index
+        .chunks
+        .values()
+        .filter(move |chunk| kind_ok(chunk.kind, kinds))
+}
+
+fn has_vector(index: &ProjectIndex, model: &EmbedModel, key: &str) -> bool {
+    index
+        .vectors
+        .contains_key(&(model.id.clone(), key.to_owned()))
+}
+
+fn take_keys<S>(scored: Vec<(S, String)>, limit: usize) -> Vec<String> {
+    scored.into_iter().take(limit).map(|(_, key)| key).collect()
 }
 
 fn kind_ok(kind: SearchKind, kinds: &[SearchKind]) -> bool {

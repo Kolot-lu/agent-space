@@ -9,7 +9,8 @@ export type MemoryChipId =
   | "fact"
   | "known_issue"
   | "summary"
-  | "symbol";
+  | "symbol"
+  | "plan";
 
 export type MemoryChip = {
   readonly id: MemoryChipId;
@@ -24,13 +25,13 @@ export function visibleMemoryChips(query: string): readonly MemoryChip[] {
     return MEMORY_CHIPS;
   }
   return MEMORY_CHIPS.filter(
-    (item) => item.id !== "summary" && item.id !== "symbol",
+    (item) => item.id !== "summary" && item.id !== "symbol" && item.id !== "plan",
   );
 }
 
 /** True when the chip is only meaningful for a typed search. */
 export function isSearchOnlyChip(id: MemoryChipId): boolean {
-  return id === "summary" || id === "symbol";
+  return id === "summary" || id === "symbol" || id === "plan";
 }
 
 /** Type chips shown on the Memory screen. All sends an empty kinds list. */
@@ -51,6 +52,7 @@ export const MEMORY_CHIPS: readonly MemoryChip[] = [
     kinds: ["summary"],
   },
   { id: "symbol", label: "Code symbols", icon: "code", kinds: ["symbol"] },
+  { id: "plan", label: "Plan", icon: "kanban", kinds: ["plan"] },
 ];
 
 export const ADD_RECORD_KINDS: readonly {
@@ -71,6 +73,7 @@ const KIND_LABEL: Record<SearchKind, string> = {
   rule: "Rule",
   symbol: "Symbol",
   summary: "Module summary",
+  plan: "Plan",
 };
 
 const KIND_ICON: Record<SearchKind, IconName> = {
@@ -82,6 +85,7 @@ const KIND_ICON: Record<SearchKind, IconName> = {
   rule: "file",
   symbol: "code",
   summary: "layers",
+  plan: "kanban",
 };
 
 /** Display label for a search or record kind. */
@@ -104,7 +108,18 @@ export function kindIcon(kind: SearchKind | MemoryKind): IconName {
 
 /** True when the hit is an authored record the inspector can edit. */
 export function isRecordHit(kind: SearchKind, recordId?: string | null): boolean {
-  return recordId != null && recordId !== "" && kind !== "symbol" && kind !== "summary";
+  return (
+    recordId != null &&
+    recordId !== "" &&
+    kind !== "symbol" &&
+    kind !== "summary" &&
+    kind !== "plan"
+  );
+}
+
+/** True when the hit has no screen to open yet. */
+export function isStaticHit(kind: SearchKind): boolean {
+  return kind === "plan";
 }
 
 /** Chip count: All sums every kind; other chips read their own count. */

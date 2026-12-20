@@ -2,8 +2,8 @@
 
 use super::format_sender;
 use kas_domain::{
-    ChunkSource, CodeMapSlice, MemoryKind, MemoryRecord, RecordLink, RecordStatus, SearchHit,
-    SearchMode, SearchResults, SummaryView, Symbol,
+    ChunkSource, CodeMapSlice, MemoryKind, MemoryRecord, PlanRef, RecordLink, RecordStatus,
+    SearchHit, SearchMode, SearchResults, SummaryView, Symbol,
 };
 
 /// Default overview code-map token budget.
@@ -140,7 +140,20 @@ fn format_chunk_source(source: &ChunkSource) -> String {
         ChunkSource::Symbol { path, qualified } => format!("{path}:{qualified}"),
         ChunkSource::Summary { path } if path.is_empty() => "overview".into(),
         ChunkSource::Summary { path } => path.clone(),
+        ChunkSource::Plan(plan) => format_plan_ref(*plan),
     }
+}
+
+fn format_plan_ref(plan: PlanRef) -> String {
+    match plan {
+        PlanRef::Node(id) => format!("plan node {}", short_id(&id.to_string())),
+        PlanRef::Phase(id) => format!("plan phase {}", short_id(&id.to_string())),
+        PlanRef::Task(id) => format!("plan task {}", short_id(&id.to_string())),
+    }
+}
+
+fn short_id(id: &str) -> String {
+    id.chars().filter(|ch| *ch != '-').take(8).collect()
 }
 
 fn format_record_link(link: &RecordLink) -> String {

@@ -136,7 +136,9 @@ impl MemoryService {
                 let title = self.supersedes_title(project, id).await?;
                 (Some(id), title)
             }
-            ChunkSource::Symbol { .. } | ChunkSource::Summary { .. } => (None, None),
+            ChunkSource::Symbol { .. } | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => {
+                (None, None)
+            }
         };
         Ok(MemoryHitView {
             kind: hit.kind,

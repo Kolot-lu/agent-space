@@ -50,6 +50,7 @@ fn parse_search_kind(raw: &str) -> Result<SearchKind, String> {
         "rule" => Ok(SearchKind::Rule),
         "symbol" => Ok(SearchKind::Symbol),
         "summary" => Ok(SearchKind::Summary),
+        "plan" => Ok(SearchKind::Plan),
         other => Err(format!("unknown search kind: {other}")),
     }
 }

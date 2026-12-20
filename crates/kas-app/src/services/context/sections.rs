@@ -143,6 +143,9 @@ impl ContextService {
     }
 
     async fn record_item(&self, task: &Task, hit: &SearchHit) -> AppResult<Option<PackItem>> {
+        if hit.kind == SearchKind::Plan {
+            return Ok(None);
+        }
         let ChunkSource::Record(id) = hit.source else {
             return Ok(None);
         };
@@ -239,7 +242,7 @@ fn hit_path(hit: &SearchHit) -> Option<String> {
     }
     match &hit.source {
         ChunkSource::Symbol { path, .. } => Some(path.clone()),
-        ChunkSource::Record(_) | ChunkSource::Summary { .. } => None,
+        ChunkSource::Record(_) | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => None,
     }
 }
 

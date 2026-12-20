@@ -1,5 +1,8 @@
 use super::support::{built_pack, pack_fx, remember_kind, seed_learning};
-use kas_domain::{MemoryKind, PackSectionKind, PackSource, Sender};
+use kas_app::ports::SearchIndex;
+use kas_domain::{
+    Chunk, ChunkSource, MemoryKind, PackSectionKind, PackSource, PlanNodeId, SearchKind, Sender,
+};
 
 #[tokio::test]
 async fn superseded_record_is_not_in_pack() {
@@ -58,6 +61,42 @@ async fn old_learning_is_excluded_but_recent_one_kept() {
     let kept = record_ids(&built_pack(&fx, "pack briefing").await);
     assert!(!kept.contains(&old), "{kept:?}");
     assert!(kept.contains(&recent), "{kept:?}");
+}
+
+#[tokio::test]
+async fn plan_hit_does_not_appear_in_records() {
+    let fx = pack_fx().await;
+    let plan_id = PlanNodeId::from_uuid(fx.deps.ids.next_uuid());
+    fx.fakes
+        .search
+        .upsert_chunks(
+            fx.project,
+            &[Chunk {
+                key: "plan:node:pack@abcdabcdabcdabcd".into(),
+                kind: SearchKind::Plan,
+                source: ChunkSource::Plan(kas_domain::PlanRef::Node(plan_id)),
+                path: None,
+                title: "pack briefing node".into(),
+                text: "pack briefing plan node body".into(),
+            }],
+        )
+        .await
+        .expect("plan chunk");
+    let pack = built_pack(&fx, "pack briefing").await;
+    let records = pack
+        .sections
+        .iter()
+        .find(|section| section.kind == PackSectionKind::Records);
+    if let Some(section) = records {
+        assert!(
+            section
+                .items
+                .iter()
+                .all(|item| !item.text.contains("pack briefing node")),
+            "{:?}",
+            section.items
+        );
+    }
 }
 
 fn record_ids(pack: &kas_domain::ContextPack) -> Vec<kas_domain::MemoryRecordId> {

@@ -20,6 +20,7 @@ mod memory_settings;
 mod migrate;
 mod model_catalog_jobs;
 mod overlap_jobs;
+mod plan_index_jobs;
 mod semantic_search;
 mod storage_jobs;
 mod summary_jobs;

@@ -1,6 +1,6 @@
 //! Search chunks, queries and ranked hits.
 
-use crate::{MemoryKind, MemoryRecordId};
+use crate::{MemoryKind, MemoryRecordId, PhaseId, PlanNodeId, TaskId};
 use serde::{Deserialize, Serialize};
 
 /// Kind filter used by memory search; MCP `kinds` uses these strings.
@@ -23,6 +23,8 @@ pub enum SearchKind {
     Symbol,
     /// Module or project summary.
     Summary,
+    /// Plan node, phase or task spec.
+    Plan,
 }
 
 impl SearchKind {
@@ -38,10 +40,11 @@ impl SearchKind {
             Self::Rule => "rule",
             Self::Symbol => "symbol",
             Self::Summary => "summary",
+            Self::Plan => "plan",
         }
     }
 
-    /// Authored-record kind, or `None` for symbols and summaries.
+    /// Authored-record kind, or `None` for symbols, summaries and plan items.
     #[must_use]
     pub const fn record_kind(self) -> Option<MemoryKind> {
         match self {
@@ -51,13 +54,13 @@ impl SearchKind {
             Self::KnownIssue => Some(MemoryKind::KnownIssue),
             Self::Learning => Some(MemoryKind::Learning),
             Self::Rule => Some(MemoryKind::Rule),
-            Self::Symbol | Self::Summary => None,
+            Self::Symbol | Self::Summary | Self::Plan => None,
         }
     }
 
     /// Every search kind, in chip order.
     #[must_use]
-    pub const fn all() -> [Self; 8] {
+    pub const fn all() -> [Self; 9] {
         [
             Self::Decision,
             Self::Contract,
@@ -67,8 +70,47 @@ impl SearchKind {
             Self::Rule,
             Self::Symbol,
             Self::Summary,
+            Self::Plan,
         ]
     }
+}
+
+/// Plan entity a search chunk was built from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum PlanRef {
+    /// Plan tree node.
+    Node(PlanNodeId),
+    /// Plan phase.
+    Phase(PhaseId),
+    /// Task with a spec or a plan link.
+    Task(TaskId),
+}
+
+impl PlanRef {
+    /// Stable chunk key: `plan:node|phase|task:<id>@<h>` with `h` from [`plan_text_hash`].
+    #[must_use]
+    pub fn chunk_key(self, text: &str) -> String {
+        let hash = plan_text_hash(text);
+        match self {
+            Self::Node(id) => format!("plan:node:{id}@{hash}"),
+            Self::Phase(id) => format!("plan:phase:{id}@{hash}"),
+            Self::Task(id) => format!("plan:task:{id}@{hash}"),
+        }
+    }
+}
+
+/// 16 lowercase hex chars of 64-bit FNV-1a over `text`.
+#[must_use]
+pub fn plan_text_hash(text: &str) -> String {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let mut hash = OFFSET;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(PRIME);
+    }
+    format!("{hash:016x}")
 }
 
 impl From<MemoryKind> for SearchKind {
@@ -102,11 +144,14 @@ pub enum ChunkSource {
         /// Repo-relative folder path; `""` is the project overview.
         path: String,
     },
+    /// Plan node, phase or task.
+    Plan(PlanRef),
 }
 
 /// One searchable unit. `key` is stable so unchanged files are never re-embedded.
 ///
-/// Keys: `rec:<id>` | `sym:<blob>:<qualified>` | `sum:<path>@<source_hash>`.
+/// Keys: `rec:<id>` | `sym:<blob>:<qualified>` | `sum:<path>@<source_hash>` |
+/// `plan:node|phase|task:<id>@<h>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chunk {
     /// Stable chunk key.
@@ -193,23 +238,36 @@ pub struct SearchResults {
 
 #[cfg(test)]
 mod tests {
-    use super::SearchKind;
+    use super::{PlanRef, SearchKind, plan_text_hash};
+    use crate::PlanNodeId;
 
     #[test]
     fn search_kind_label_matches_serde() {
-        let kinds = [
-            SearchKind::Decision,
-            SearchKind::Contract,
-            SearchKind::Fact,
-            SearchKind::KnownIssue,
-            SearchKind::Learning,
-            SearchKind::Rule,
-            SearchKind::Symbol,
-            SearchKind::Summary,
-        ];
-        for kind in kinds {
+        for kind in SearchKind::all() {
             let serde = serde_json::to_value(kind).expect("serde");
             assert_eq!(kind.label(), serde.as_str().expect("string"));
         }
+    }
+
+    #[test]
+    fn search_kind_all_has_plan_last() {
+        let kinds = SearchKind::all();
+        assert_eq!(kinds.len(), 9);
+        assert_eq!(kinds.last().copied(), Some(SearchKind::Plan));
+        assert_eq!(SearchKind::Plan.label(), "plan");
+        assert_eq!(SearchKind::Plan.record_kind(), None);
+    }
+
+    #[test]
+    fn plan_chunk_key_changes_iff_text_changes() {
+        let id = PlanNodeId::from_uuid(uuid::Uuid::from_u128(1));
+        let source = PlanRef::Node(id);
+        let first = source.chunk_key("Login form [feature]");
+        let same = source.chunk_key("Login form [feature]");
+        let edited = source.chunk_key("Sign-in form [feature]");
+        assert_eq!(first, same);
+        assert_ne!(first, edited);
+        assert!(first.starts_with("plan:node:"));
+        assert_eq!(plan_text_hash("abc").len(), 16);
     }
 }

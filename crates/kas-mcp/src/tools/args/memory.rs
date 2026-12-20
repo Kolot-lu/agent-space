@@ -26,7 +26,7 @@ pub(crate) struct GetModuleSummaryArgs {
 pub(crate) struct SearchMemoryArgs {
     /// Free-text query.
     pub query: String,
-    /// Optional kind filter (`decision`, `contract`, `fact`, `known_issue`, `learning`, `rule`, `symbol`, `summary`).
+    /// Optional kind filter (`decision`, `contract`, `fact`, `known_issue`, `learning`, `rule`, `symbol`, `summary`, `plan`).
     #[serde(default)]
     pub kinds: Option<Vec<String>>,
     /// Optional repo-relative path prefix.

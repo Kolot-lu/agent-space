@@ -181,6 +181,34 @@ impl SearchIndex for SqliteSearchIndex {
         })
         .await
     }
+
+    async fn chunk_keys(&self, project: ProjectId, prefix: &str) -> AppResult<Vec<String>> {
+        let project = project.to_string();
+        let pattern = like_prefix(prefix);
+        blocking(&self.db, move |conn| {
+            query_mapped(
+                conn,
+                "SELECT key FROM search_chunks
+                 WHERE project_id = ?1 AND key LIKE ?2 ESCAPE '\\'
+                 ORDER BY key",
+                params![project, pattern],
+                |row| row.get::<_, String>(0),
+            )
+        })
+        .await
+    }
+}
+
+fn like_prefix(prefix: &str) -> String {
+    let mut escaped = String::with_capacity(prefix.len().saturating_add(1));
+    for ch in prefix.chars() {
+        if matches!(ch, '%' | '_' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped.push('%');
+    escaped
 }
 
 struct EncodedChunk {

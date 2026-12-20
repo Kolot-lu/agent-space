@@ -6,9 +6,12 @@ use super::memory_support::{create_and_assign, seed_memory, task_id_from};
 use crate::common::fixture::{create_other_project, fixture};
 use crate::common::http::{call_coord_tool, call_worker_tool, post_ok, router_for, tool_names};
 use crate::common::{INIT_BODY, LIST_BODY};
-use kas_app::ports::EmbedderStatus;
-use kas_domain::{MemoryKind, NewRecord, Sender};
+use kas_app::ports::{EmbedderStatus, SearchIndex};
+use kas_domain::{
+    Chunk, ChunkSource, MemoryKind, NewRecord, PlanNodeId, PlanRef, SearchKind, Sender,
+};
 use kas_mcp::ToolsetKind;
+use std::str::FromStr;
 
 #[tokio::test]
 async fn memory_tools_are_listed_and_worker_omits_supersede() {
@@ -149,6 +152,35 @@ async fn search_memory_reports_keyword_only_when_embedder_disabled() {
     )
     .await;
     assert!(unknown.contains("unknown search kind"), "{unknown}");
+}
+
+#[tokio::test]
+async fn search_memory_kinds_plan_returns_a_plan_hit_line() {
+    let fx = fixture("kas-mcp-memory-wt").await;
+    let node = PlanNodeId::from_str("1a2b3c4d-0000-0000-0000-000000000001").expect("node");
+    fx.memory_fakes
+        .search
+        .upsert_chunks(
+            fx.project_id,
+            &[Chunk {
+                key: "plan:node:login@0123456789abcdef".into(),
+                kind: SearchKind::Plan,
+                source: ChunkSource::Plan(PlanRef::Node(node)),
+                path: None,
+                title: "Login form".into(),
+                text: "Login form collect credentials".into(),
+            }],
+        )
+        .await
+        .expect("plan chunk");
+    let search = call_coord_tool(
+        &fx,
+        "search_memory",
+        r#"{"query":"Login form","kinds":["plan"]}"#,
+    )
+    .await;
+    assert!(search.contains("[plan] Login form"), "{search}");
+    assert!(search.contains("plan node 1a2b3c4d"), "{search}");
 }
 
 #[tokio::test]

@@ -3,13 +3,16 @@
 use kas_app::Deps;
 use kas_app::ports::{MemoryRepo, PlanRepo, SearchIndex, SummaryRepo};
 use kas_app::services::{ContextService, MemoryService, TaskService};
-use kas_app::testing::{FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps};
+use kas_app::testing::{
+    FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps, save_plan_node,
+    save_plan_phase,
+};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     AgentId, Chunk, ChunkSource, MemoryKind, MemoryRecord, MemoryRecordId, Message, MessageId,
-    MessageKind, ModuleSummary, NewRecord, NodeInput, Phase, PhaseId, PhaseInput, PlanNode,
-    PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, Recipient, RecordStatus, Repo,
-    RepoId, RepoName, RoleName, SearchKind, Sender, Task, TaskId, TaskSpec, TaskTitle,
+    MessageKind, ModuleSummary, NewRecord, Phase, PhaseId, PlanNode, PlanNodeId, Project,
+    ProjectId, ProjectName, Recipient, RecordStatus, Repo, RepoId, RepoName, RoleName, SearchKind,
+    Sender, Task, TaskId, TaskSpec, TaskTitle,
 };
 use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
@@ -221,44 +224,21 @@ pub(crate) async fn save_node(
     title: &str,
     description: &str,
 ) -> PlanNode {
-    let node = PlanNode::new(
-        PlanNodeId::from_uuid(fx.deps.ids.next_uuid()),
+    save_plan_node(
+        fx.deps.ids.as_ref(),
+        fx.plans.as_ref(),
         project,
-        NodeInput {
-            parent: None,
-            kind: PlanNodeKind::Product,
-            title: title.into(),
-            description: description.into(),
-            stack: Vec::new(),
-            paths: Vec::new(),
-            decisions: Vec::new(),
-            repo: None,
-            order: None,
-        },
-        0,
-        OffsetDateTime::UNIX_EPOCH,
+        title,
+        description,
     )
-    .expect("node");
-    fx.plans.save_node(&node).await.expect("save node");
-    node
+    .await
+    .expect("node")
 }
 
 pub(crate) async fn save_phase(fx: &PackFx, project: ProjectId, name: &str, goal: &str) -> Phase {
-    let phase = Phase::new(
-        PhaseId::from_uuid(fx.deps.ids.next_uuid()),
-        project,
-        PhaseInput {
-            number: Some(1),
-            name: name.into(),
-            goal: goal.into(),
-            exit_criteria: Vec::new(),
-        },
-        1,
-        OffsetDateTime::UNIX_EPOCH,
-    )
-    .expect("phase");
-    fx.plans.save_phase(&phase).await.expect("save phase");
-    phase
+    save_plan_phase(fx.deps.ids.as_ref(), fx.plans.as_ref(), project, name, goal)
+        .await
+        .expect("phase")
 }
 
 pub(crate) async fn link_plan(

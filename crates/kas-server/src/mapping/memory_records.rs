@@ -74,6 +74,7 @@ pub(crate) fn search_kind_in(kind: SearchKind) -> DomainSearchKind {
         SearchKind::Rule => DomainSearchKind::Rule,
         SearchKind::Symbol => DomainSearchKind::Symbol,
         SearchKind::Summary => DomainSearchKind::Summary,
+        SearchKind::Plan => DomainSearchKind::Plan,
     }
 }
 
@@ -136,6 +137,7 @@ fn search_kind(kind: DomainSearchKind) -> SearchKind {
         DomainSearchKind::Rule => SearchKind::Rule,
         DomainSearchKind::Symbol => SearchKind::Symbol,
         DomainSearchKind::Summary => SearchKind::Summary,
+        DomainSearchKind::Plan => SearchKind::Plan,
     }
 }
 

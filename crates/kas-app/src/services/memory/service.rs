@@ -5,11 +5,11 @@
 use super::MemoryDeps;
 use super::lookup_project;
 use super::summaries::SummaryQueue;
-use crate::ports::{EmbedderStatus, RecordFilter};
+use crate::ports::{EmbedderStatus, PlanRepo, RecordFilter};
 use crate::{AppResult, Deps};
 use kas_domain::ProjectId;
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use time::OffsetDateTime;
 
 /// Project memory use cases: indexing, embedding queue, search, records and views.
@@ -18,6 +18,7 @@ pub struct MemoryService {
     pub(super) memory: MemoryDeps,
     last_indexed: Mutex<HashMap<ProjectId, OffsetDateTime>>,
     pub(super) summaries_queue: SummaryQueue,
+    pub(super) plans: Option<Arc<dyn PlanRepo>>,
 }
 
 /// Outcome of one incremental code-map refresh (`MemoryService::refresh_index`).
@@ -61,7 +62,16 @@ impl MemoryService {
             memory,
             last_indexed: Mutex::new(HashMap::new()),
             summaries_queue: SummaryQueue::new(),
+            plans: None,
         }
+    }
+
+    /// Indexes plan nodes, phases and task specs into search. Without this, [`Self::index_plan`]
+    /// is a no-op.
+    #[must_use]
+    pub fn with_plans(mut self, plans: Arc<dyn PlanRepo>) -> Self {
+        self.plans = Some(plans);
+        self
     }
 
     /// Counts files, symbols, records and vectors of `project`.
