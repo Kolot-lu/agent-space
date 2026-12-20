@@ -164,6 +164,38 @@ impl Handler {
             Command::GetAttachments { ids } => self.get_attachments(ids).await,
             Command::GetAttachmentContent { id } => self.get_attachment_content(id).await,
             Command::MemoryStatus { project_id } => self.memory_status(project_id).await,
+            Command::SearchMemory {
+                project_id,
+                query,
+                kinds,
+                limit,
+            } => self.search_memory(project_id, query, kinds, limit).await,
+            Command::GetMemoryRecord {
+                project_id,
+                record_id,
+            } => self.get_memory_record(project_id, record_id).await,
+            Command::RememberMemoryRecord {
+                project_id,
+                kind,
+                title,
+                body,
+                tags,
+            } => {
+                self.remember_memory_record(project_id, kind, title, body, tags)
+                    .await
+            }
+            Command::SupersedeMemoryRecord {
+                project_id,
+                record_id,
+                body,
+            } => {
+                self.supersede_memory_record(project_id, record_id, body)
+                    .await
+            }
+            Command::RetireMemoryRecord {
+                project_id,
+                record_id,
+            } => self.retire_memory_record(project_id, record_id).await,
             Command::SetSemanticSearch { enabled } => self.set_semantic_search(enabled).await,
             Command::GetSemanticSearch => self.get_semantic_search().await,
             Command::GetResources => self.get_resources(),

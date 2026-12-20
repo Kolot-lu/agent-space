@@ -23,7 +23,7 @@ pub enum MemoryKind {
     Rule,
 }
 
-/// Lifecycle of a memory record. `Proposed` and `Retired` are for rules.
+/// Lifecycle of a memory record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordStatus {
@@ -33,7 +33,7 @@ pub enum RecordStatus {
     Proposed,
     /// Replaced by a successor.
     Superseded,
-    /// Withdrawn (rules).
+    /// Withdrawn. Search and packs drop retired records.
     Retired,
 }
 
@@ -207,6 +207,26 @@ impl MemoryRecord {
         self.status = RecordStatus::Superseded;
         self.superseded_by = Some(by);
         Ok(())
+    }
+
+    /// Withdraws an [`RecordStatus::Active`] or [`RecordStatus::Proposed`] record.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::InvalidTransition`] when the record is already superseded or retired.
+    pub fn retire(&mut self) -> Result<(), DomainError> {
+        match self.status {
+            RecordStatus::Active | RecordStatus::Proposed => {
+                self.status = RecordStatus::Retired;
+                Ok(())
+            }
+            RecordStatus::Superseded | RecordStatus::Retired => {
+                Err(DomainError::InvalidTransition {
+                    machine: "memory_record",
+                    from: self.status.name(),
+                    command: "retire",
+                })
+            }
+        }
     }
 
     /// True when the record is [`RecordStatus::Active`].

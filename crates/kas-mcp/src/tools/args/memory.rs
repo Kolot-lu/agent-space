@@ -98,3 +98,10 @@ pub(crate) struct SupersedeArgs {
     /// New body for the successor.
     pub new_body: String,
 }
+
+/// `retire_memory` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct RetireMemoryArgs {
+    /// Active or proposed record id to withdraw (uuid).
+    pub record_id: String,
+}

@@ -1,7 +1,7 @@
 //! `/ui` memory status and semantic-search switch.
 
 use super::*;
-use kas_protocol::EmbedderState;
+use kas_protocol::{EmbedderState, MemoryKind, RecordStatus, SearchKind, Sender as WireSender};
 use std::time::Duration;
 
 #[tokio::test]
@@ -126,4 +126,113 @@ async fn enable_semantic_search(
         panic!("expected SemanticSearch");
     };
     status
+}
+
+#[tokio::test]
+async fn remember_supersede_get_retire_and_search_round_trip() {
+    let (mut ws, _harness) = connect_welcomed("secret").await;
+    let git = make_git_dir();
+    let project_id = create_project(
+        &mut ws,
+        "MemoryRecords",
+        git.path().to_string_lossy().into_owned(),
+    )
+    .await;
+
+    send_request(
+        &mut ws,
+        RequestId(2),
+        Command::RememberMemoryRecord {
+            project_id: project_id.clone(),
+            kind: MemoryKind::Fact,
+            title: "Lock".into(),
+            body: "wirelock original body".into(),
+            tags: vec!["core".into()],
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::MemoryRecord { record },
+    } = expect_success(&mut ws, RequestId(2)).await
+    else {
+        panic!("expected MemoryRecord");
+    };
+    assert_eq!(record.author, WireSender::User);
+    assert_eq!(record.history.len(), 1);
+    let original_id = record.id.clone();
+
+    send_request(
+        &mut ws,
+        RequestId(3),
+        Command::SupersedeMemoryRecord {
+            project_id: project_id.clone(),
+            record_id: original_id.clone(),
+            body: "wirelock successor body".into(),
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::MemoryRecord { record },
+    } = expect_success(&mut ws, RequestId(3)).await
+    else {
+        panic!("expected MemoryRecord");
+    };
+    assert_eq!(record.body, "wirelock successor body");
+    assert_eq!(record.history.len(), 2);
+    assert_eq!(record.history[0].id, record.id);
+    assert_eq!(record.history[1].id, original_id);
+    let successor_id = record.id.clone();
+
+    send_request(
+        &mut ws,
+        RequestId(4),
+        Command::GetMemoryRecord {
+            project_id: project_id.clone(),
+            record_id: successor_id.clone(),
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::MemoryRecord { record },
+    } = expect_success(&mut ws, RequestId(4)).await
+    else {
+        panic!("expected MemoryRecord");
+    };
+    assert_eq!(record.history.len(), 2);
+
+    send_request(
+        &mut ws,
+        RequestId(5),
+        Command::RetireMemoryRecord {
+            project_id: project_id.clone(),
+            record_id: successor_id,
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::MemoryRecord { record },
+    } = expect_success(&mut ws, RequestId(5)).await
+    else {
+        panic!("expected MemoryRecord");
+    };
+    assert_eq!(record.status, RecordStatus::Retired);
+
+    send_request(
+        &mut ws,
+        RequestId(6),
+        Command::SearchMemory {
+            project_id,
+            query: "wirelock".into(),
+            kinds: vec![SearchKind::Fact],
+            limit: Some(10),
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::MemorySearch { results },
+    } = expect_success(&mut ws, RequestId(6)).await
+    else {
+        panic!("expected MemorySearch");
+    };
+    assert!(results.hits.is_empty(), "{:?}", results.hits);
 }

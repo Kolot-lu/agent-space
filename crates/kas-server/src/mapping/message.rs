@@ -11,13 +11,7 @@ pub(crate) fn message(message: &domain::Message) -> Message {
     Message {
         id: wire::MessageId::new(message.id().to_string()),
         project_id: wire::ProjectId::new(message.project_id().to_string()),
-        from: match message.from() {
-            domain::Sender::Agent { id } => Sender::Agent {
-                id: wire::AgentId::new(id.to_string()),
-            },
-            domain::Sender::User => Sender::User,
-            domain::Sender::System => Sender::System,
-        },
+        from: sender(message.from()),
         to: match message.to() {
             domain::Recipient::Agent { id } => Recipient::Agent {
                 id: wire::AgentId::new(id.to_string()),
@@ -41,5 +35,17 @@ pub(crate) fn message(message: &domain::Message) -> Message {
             .map(|id| wire::MessageId::new(id.to_string())),
         created_at: unix_millis(message.created_at()),
         read_at: message.read_at().map(unix_millis),
+    }
+}
+
+/// Maps a domain sender onto the wire DTO.
+#[must_use]
+pub(crate) fn sender(from: &domain::Sender) -> Sender {
+    match from {
+        domain::Sender::Agent { id } => Sender::Agent {
+            id: wire::AgentId::new(id.to_string()),
+        },
+        domain::Sender::User => Sender::User,
+        domain::Sender::System => Sender::System,
     }
 }

@@ -14,6 +14,8 @@ import type { DoctorReport } from "./DoctorReport";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { LimitState } from "./LimitState";
+import type { MemoryRecordView } from "./MemoryRecordView";
+import type { MemorySearchView } from "./MemorySearchView";
 import type { MemoryStatus } from "./MemoryStatus";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
@@ -251,7 +253,15 @@ data_base64: string, } | { "type": "memory_status",
 /**
  * Status snapshot.
  */
-status: MemoryStatus, } | { "type": "semantic_search", 
+status: MemoryStatus, } | { "type": "memory_search", 
+/**
+ * Hits, mode and kind counts.
+ */
+results: MemorySearchView, } | { "type": "memory_record", 
+/**
+ * Inspector view.
+ */
+record: MemoryRecordView, } | { "type": "semantic_search", 
 /**
  * New switch and embedder state.
  */

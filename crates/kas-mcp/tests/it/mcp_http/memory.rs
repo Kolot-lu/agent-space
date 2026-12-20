@@ -25,6 +25,7 @@ async fn memory_tools_are_listed_and_worker_omits_supersede() {
         "get_task_context",
         "remember",
         "supersede",
+        "retire_memory",
     ] {
         assert!(
             coord_names.iter().any(|listed| listed == name),
@@ -35,6 +36,10 @@ async fn memory_tools_are_listed_and_worker_omits_supersede() {
     let worker_names = tool_names(&post_ok(worker, "tok-worker", LIST_BODY).await);
     assert!(
         !worker_names.iter().any(|listed| listed == "supersede"),
+        "{worker_names:?}"
+    );
+    assert!(
+        !worker_names.iter().any(|listed| listed == "retire_memory"),
         "{worker_names:?}"
     );
     assert!(worker_names.iter().any(|listed| listed == "remember"));

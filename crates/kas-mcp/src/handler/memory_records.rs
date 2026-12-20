@@ -1,11 +1,11 @@
-//! Memory write tools: `remember` (both toolsets) and coordinator `supersede`.
+//! Memory write tools: `remember` (both toolsets) and coordinator `supersede` / `retire_memory`.
 
 use super::memory_parse::{parse_record_links, parse_remember_kind};
 use crate::format::{map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{caller_from_ctx, parse_memory_record_id, require_coord_caller};
-use crate::tools::args::{RememberArgs, SupersedeArgs};
+use crate::tools::args::{RememberArgs, RetireMemoryArgs, SupersedeArgs};
 use kas_domain::{NewRecord, Sender};
 
 #[tool_router(router = memory_write_router, vis = "pub(crate)")]
@@ -68,6 +68,21 @@ impl McpHandler {
                     },
                 )
                 .await,
+            |record| text_ok(record.id().to_string()),
+        ))
+    }
+
+    /// Withdraws an active or proposed record. Coordinator only.
+    #[tool(description = "Retire a memory record")]
+    async fn retire_memory(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<RetireMemoryArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let id = parse_memory_record_id(&args.record_id)?;
+        Ok(map_app_result(
+            self.app.memory().retire(caller.project_id, id).await,
             |record| text_ok(record.id().to_string()),
         ))
     }

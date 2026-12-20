@@ -9,6 +9,7 @@ mod envelope;
 mod events;
 mod helpers;
 mod limits;
+mod memory;
 mod overlaps;
 mod semantic;
 mod storage;

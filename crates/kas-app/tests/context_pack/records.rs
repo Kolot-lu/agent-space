@@ -27,6 +27,24 @@ async fn superseded_record_is_not_in_pack() {
 }
 
 #[tokio::test]
+async fn retired_record_is_not_in_pack() {
+    let fx = pack_fx().await;
+    let record = remember_kind(
+        &fx,
+        MemoryKind::Decision,
+        "pack retire",
+        "pack briefing retiretoken body",
+    )
+    .await;
+    fx.memory
+        .retire(fx.project, record.id())
+        .await
+        .expect("retire");
+    let records = record_ids(&built_pack(&fx, "pack briefing").await);
+    assert!(!records.contains(&record.id()), "{records:?}");
+}
+
+#[tokio::test]
 async fn old_learning_is_excluded_but_recent_one_kept() {
     let fx = pack_fx().await;
     let old = seed_learning(

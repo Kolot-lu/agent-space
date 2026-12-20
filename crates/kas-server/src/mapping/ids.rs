@@ -53,6 +53,16 @@ pub(crate) fn parse_task_id(id: &wire::TaskId) -> Result<domain::TaskId, ApiErro
     parse_uuid_id(id.as_str(), "task")
 }
 
+/// Parses a wire memory-record id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_memory_record_id(
+    id: &wire::MemoryRecordId,
+) -> Result<domain::MemoryRecordId, ApiError> {
+    parse_uuid_id(id.as_str(), "memory record")
+}
+
 /// Parses a wire attachment id into a domain id.
 ///
 /// # Errors

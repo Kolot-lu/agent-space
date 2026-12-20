@@ -24,6 +24,18 @@ impl MemoryService {
     /// and the search continues keyword-only.
     pub async fn search(&self, project: ProjectId, query: MemoryQuery) -> AppResult<SearchResults> {
         lookup_project(&self.deps, project).await?;
+        let cap = query.clamped_limit();
+        let (hits, mode) = self.ranked_hits(project, query, cap).await?;
+        Ok(SearchResults { hits, mode })
+    }
+
+    /// Ranked live hits without the MCP default clamp of 50. `cap` is applied after sorting.
+    pub(in crate::services::memory) async fn ranked_hits(
+        &self,
+        project: ProjectId,
+        query: MemoryQuery,
+        cap: usize,
+    ) -> AppResult<(Vec<SearchHit>, SearchMode)> {
         let text = query.text.trim();
         if text.is_empty() {
             return Err(AppError::Validation("query text must not be blank".into()));
@@ -33,11 +45,8 @@ impl MemoryService {
         filter_live(&mut hits);
         apply_boosts(&mut hits, &query, self.deps.clock.now());
         sort_hits(&mut hits);
-        hits.truncate(query.clamped_limit());
-        Ok(SearchResults {
-            hits: hits.into_iter().map(to_hit).collect(),
-            mode,
-        })
+        hits.truncate(cap);
+        Ok((hits.into_iter().map(to_hit).collect(), mode))
     }
 
     async fn candidate_lists(

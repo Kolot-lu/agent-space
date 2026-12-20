@@ -246,6 +246,16 @@ pub enum CommandOutput {
         /// Status snapshot.
         status: dto::MemoryStatus,
     },
+    /// Memory search or browse results.
+    MemorySearch {
+        /// Hits, mode and kind counts.
+        results: dto::MemorySearchView,
+    },
+    /// One authored memory record with history.
+    MemoryRecord {
+        /// Inspector view.
+        record: dto::MemoryRecordView,
+    },
     /// Semantic-search switch after a change.
     SemanticSearch {
         /// New switch and embedder state.

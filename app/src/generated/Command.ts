@@ -7,6 +7,8 @@ import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
 import type { IsolationMode } from "./IsolationMode";
+import type { MemoryKind } from "./MemoryKind";
+import type { MemoryRecordId } from "./MemoryRecordId";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelDefaults } from "./ModelDefaults";
 import type { NewAgent } from "./NewAgent";
@@ -15,6 +17,7 @@ import type { PermissionRequestId } from "./PermissionRequestId";
 import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { RepoId } from "./RepoId";
+import type { SearchKind } from "./SearchKind";
 import type { SensitiveString } from "./SensitiveString";
 import type { TaskId } from "./TaskId";
 
@@ -448,7 +451,71 @@ agent: AgentId, } | { "type": "memory_status",
 /**
  * Project whose memory to inspect.
  */
-project_id: ProjectId, } | { "type": "set_semantic_search", 
+project_id: ProjectId, } | { "type": "search_memory", 
+/**
+ * Project to search.
+ */
+project_id: ProjectId, 
+/**
+ * Free-text query. Empty means browse live records.
+ */
+query: string, 
+/**
+ * Kind filter; empty means every kind.
+ */
+kinds: Array<SearchKind>, 
+/**
+ * Hit limit; omitted uses 50, capped at 100.
+ */
+limit?: number, } | { "type": "get_memory_record", 
+/**
+ * Project that owns the record.
+ */
+project_id: ProjectId, 
+/**
+ * Record to load.
+ */
+record_id: MemoryRecordId, } | { "type": "remember_memory_record", 
+/**
+ * Project that will own the record.
+ */
+project_id: ProjectId, 
+/**
+ * Record kind.
+ */
+kind: MemoryKind, 
+/**
+ * Title.
+ */
+title: string, 
+/**
+ * Body.
+ */
+body: string, 
+/**
+ * Tags.
+ */
+tags: Array<string>, } | { "type": "supersede_memory_record", 
+/**
+ * Project that owns the record.
+ */
+project_id: ProjectId, 
+/**
+ * Live record to replace.
+ */
+record_id: MemoryRecordId, 
+/**
+ * New body for the successor.
+ */
+body: string, } | { "type": "retire_memory_record", 
+/**
+ * Project that owns the record.
+ */
+project_id: ProjectId, 
+/**
+ * Record to retire.
+ */
+record_id: MemoryRecordId, } | { "type": "set_semantic_search", 
 /**
  * Whether semantic search should be on.
  */

@@ -282,6 +282,32 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::MemoryStatus {
             project_id: project.clone(),
         },
+        Command::SearchMemory {
+            project_id: project.clone(),
+            query: "q".into(),
+            kinds: Vec::new(),
+            limit: None,
+        },
+        Command::GetMemoryRecord {
+            project_id: project.clone(),
+            record_id: kas_protocol::MemoryRecordId::new("00000000-0000-0000-0000-000000000009"),
+        },
+        Command::RememberMemoryRecord {
+            project_id: project.clone(),
+            kind: kas_protocol::MemoryKind::Fact,
+            title: "t".into(),
+            body: "b".into(),
+            tags: Vec::new(),
+        },
+        Command::SupersedeMemoryRecord {
+            project_id: project.clone(),
+            record_id: kas_protocol::MemoryRecordId::new("00000000-0000-0000-0000-000000000009"),
+            body: "next".into(),
+        },
+        Command::RetireMemoryRecord {
+            project_id: project.clone(),
+            record_id: kas_protocol::MemoryRecordId::new("00000000-0000-0000-0000-000000000009"),
+        },
         Command::SetSemanticSearch { enabled: false },
         Command::GetSemanticSearch,
         Command::GetResources,

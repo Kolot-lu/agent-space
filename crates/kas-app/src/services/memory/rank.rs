@@ -182,6 +182,7 @@ mod tests {
                 RecordStatus::Active,
             ),
             scored("old", Some("src/old.rs"), RecordStatus::Superseded),
+            scored("gone", Some("src/gone.rs"), RecordStatus::Retired),
         ];
         let mut query = MemoryQuery::new("plain under");
         query.path = Some("crates/kas-app".into());
@@ -196,5 +197,6 @@ mod tests {
         let order: Vec<&str> = hits.iter().map(|hit| hit.chunk.key.as_str()).collect();
         assert_eq!(order, ["under", "plain"]);
         assert!(hits.iter().all(|hit| hit.chunk.key != "old"));
+        assert!(hits.iter().all(|hit| hit.chunk.key != "gone"));
     }
 }

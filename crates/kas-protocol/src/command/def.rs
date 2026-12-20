@@ -2,11 +2,12 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, CommandLimits, IsolationMode, ModelChoice, ModelDefaults, PermissionMode,
-    ProjectIconInput,
+    AgentKind, CommandLimits, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
+    PermissionMode, ProjectIconInput, SearchKind,
 };
 use crate::ids::{
-    AgentId, AttachmentId, CommandId, PermissionRequestId, ProjectId, RepoId, TaskId,
+    AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, ProjectId, RepoId,
+    TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -557,6 +558,60 @@ pub enum Command {
     MemoryStatus {
         /// Project whose memory to inspect.
         project_id: ProjectId,
+    },
+    /// Searches project memory, or browses live records when `query` is empty.
+    /// Returns [`CommandOutput::MemorySearch`](crate::CommandOutput::MemorySearch).
+    SearchMemory {
+        /// Project to search.
+        project_id: ProjectId,
+        /// Free-text query. Empty means browse live records.
+        query: String,
+        /// Kind filter; empty means every kind.
+        kinds: Vec<SearchKind>,
+        /// Hit limit; omitted uses 50, capped at 100.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
+    /// Loads one authored memory record and its supersede history.
+    /// Returns [`CommandOutput::MemoryRecord`](crate::CommandOutput::MemoryRecord).
+    GetMemoryRecord {
+        /// Project that owns the record.
+        project_id: ProjectId,
+        /// Record to load.
+        record_id: MemoryRecordId,
+    },
+    /// Saves a new authored record as the user.
+    /// Returns [`CommandOutput::MemoryRecord`](crate::CommandOutput::MemoryRecord).
+    RememberMemoryRecord {
+        /// Project that will own the record.
+        project_id: ProjectId,
+        /// Record kind.
+        kind: MemoryKind,
+        /// Title.
+        title: String,
+        /// Body.
+        body: String,
+        /// Tags.
+        tags: Vec<String>,
+    },
+    /// Replaces a live record with a successor body, authored as the user.
+    /// Returns [`CommandOutput::MemoryRecord`](crate::CommandOutput::MemoryRecord).
+    SupersedeMemoryRecord {
+        /// Project that owns the record.
+        project_id: ProjectId,
+        /// Live record to replace.
+        record_id: MemoryRecordId,
+        /// New body for the successor.
+        body: String,
+    },
+    /// Withdraws an active or proposed record.
+    /// Returns [`CommandOutput::MemoryRecord`](crate::CommandOutput::MemoryRecord).
+    RetireMemoryRecord {
+        /// Project that owns the record.
+        project_id: ProjectId,
+        /// Record to retire.
+        record_id: MemoryRecordId,
     },
     /// Turns semantic search on or off. Persists the flag; does not download the model.
     /// Returns [`CommandOutput::SemanticSearch`](crate::CommandOutput::SemanticSearch).

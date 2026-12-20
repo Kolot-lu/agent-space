@@ -14,6 +14,7 @@ mod files;
 mod ids;
 mod limit;
 mod memory;
+mod memory_records;
 mod message;
 mod overlap;
 mod permission;
@@ -38,11 +39,14 @@ pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
 pub(crate) use files::file_changes;
 pub(crate) use ids::{
-    agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id,
+    agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_memory_record_id,
     parse_permission_request_id, parse_project_id, parse_repo_id, parse_task_id, project_id_out,
 };
 pub(crate) use limit::limit_state;
 pub(crate) use memory::{memory_status, semantic_search_status};
+pub(crate) use memory_records::{
+    memory_kind_in, memory_record_view, memory_search, search_kind_in,
+};
 pub(crate) use message::message;
 pub(crate) use overlap::overlap;
 pub(crate) use permission::permission_request;

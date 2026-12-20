@@ -40,6 +40,35 @@ impl SearchKind {
             Self::Summary => "summary",
         }
     }
+
+    /// Authored-record kind, or `None` for symbols and summaries.
+    #[must_use]
+    pub const fn record_kind(self) -> Option<MemoryKind> {
+        match self {
+            Self::Decision => Some(MemoryKind::Decision),
+            Self::Contract => Some(MemoryKind::Contract),
+            Self::Fact => Some(MemoryKind::Fact),
+            Self::KnownIssue => Some(MemoryKind::KnownIssue),
+            Self::Learning => Some(MemoryKind::Learning),
+            Self::Rule => Some(MemoryKind::Rule),
+            Self::Symbol | Self::Summary => None,
+        }
+    }
+
+    /// Every search kind, in chip order.
+    #[must_use]
+    pub const fn all() -> [Self; 8] {
+        [
+            Self::Decision,
+            Self::Contract,
+            Self::Fact,
+            Self::KnownIssue,
+            Self::Learning,
+            Self::Rule,
+            Self::Symbol,
+            Self::Summary,
+        ]
+    }
 }
 
 impl From<MemoryKind> for SearchKind {

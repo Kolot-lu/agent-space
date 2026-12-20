@@ -8,6 +8,7 @@ mod command;
 mod doctor;
 mod limit;
 mod memory;
+mod memory_records;
 mod message;
 mod overlap;
 mod permission;
@@ -35,6 +36,10 @@ pub use command::{
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use limit::LimitState;
 pub use memory::{EmbedderState, MemoryStatus, SemanticModelInfo, SemanticSearchStatus};
+pub use memory_records::{
+    KindCount, MemoryHit, MemoryKind, MemoryRecordView, MemorySearchView, RecordStatus,
+    RecordVersion, SearchKind, SearchMode,
+};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use overlap::Overlap;
 pub use permission::{

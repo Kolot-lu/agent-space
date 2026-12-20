@@ -70,6 +70,10 @@ wire_id!(
     /// Opaque attachment id string on the wire.
     AttachmentId
 );
+wire_id!(
+    /// Opaque memory-record id string on the wire.
+    MemoryRecordId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

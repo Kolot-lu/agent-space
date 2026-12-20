@@ -39,5 +39,5 @@ pub(crate) use storage::{CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceAr
 
 pub(crate) use memory::{
     GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,
-    RememberLinkArgs, SearchMemoryArgs, SupersedeArgs,
+    RememberLinkArgs, RetireMemoryArgs, SearchMemoryArgs, SupersedeArgs,
 };

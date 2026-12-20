@@ -6,4 +6,5 @@ mod records;
 mod search;
 mod status;
 mod support;
+mod ui;
 mod views;

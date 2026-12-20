@@ -138,3 +138,35 @@ fn rule_starts_proposed() {
     assert_eq!(fact.status(), RecordStatus::Active);
     assert!(fact.is_live());
 }
+
+#[test]
+fn retire_transitions() {
+    let mut fact = create(MemoryKind::Fact, "Fact", "body").expect("fact");
+    assert!(fact.retire().is_ok());
+    assert_eq!(fact.status(), RecordStatus::Retired);
+    assert!(!fact.is_live());
+    assert_eq!(
+        fact.retire(),
+        Err(DomainError::InvalidTransition {
+            machine: "memory_record",
+            from: "retired",
+            command: "retire",
+        })
+    );
+
+    let mut rule = create(MemoryKind::Rule, "No unwrap", "body").expect("rule");
+    assert!(rule.retire().is_ok());
+    assert_eq!(rule.status(), RecordStatus::Retired);
+
+    let mut superseded = create(MemoryKind::Decision, "Use RRF", "body").expect("decision");
+    let next_id = MemoryRecordId::from_uuid(Uuid::from_u128(3));
+    superseded.mark_superseded(next_id).expect("supersede");
+    assert_eq!(
+        superseded.retire(),
+        Err(DomainError::InvalidTransition {
+            machine: "memory_record",
+            from: "superseded",
+            command: "retire",
+        })
+    );
+}
