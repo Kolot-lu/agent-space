@@ -1,17 +1,20 @@
 import { Text, View } from "nsh";
-import { Button } from "../../ui";
+import { Badge, Button } from "../../ui";
 
 /** Sections available in project settings today. */
 export type ProjectSettingsSection =
   | "general"
   | "agents"
   | "storage"
-  | "autonomy";
+  | "autonomy"
+  | "history";
 
 export type ProjectSettingsNavProps = {
   readonly section: ProjectSettingsSection;
   readonly onSelect: (section: ProjectSettingsSection) => void;
   readonly projectName: string;
+  /** Pending change items; the history badge is hidden at zero. */
+  readonly pendingCount?: number;
 };
 
 /**
@@ -22,6 +25,8 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const agentsSelected = () => props.section === "agents";
   const storageSelected = () => props.section === "storage";
   const autonomySelected = () => props.section === "autonomy";
+  const historySelected = () => props.section === "history";
+  const pending = () => props.pendingCount ?? 0;
   return (
     <View
       testID="project-settings-nav"
@@ -83,6 +88,32 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
           autonomySelected() ? "bg-accent-soft" : "",
         ].join(" ")}
       />
+      <View class="flex-row items-center gap-1">
+        <Button
+          label="Change history"
+          icon="history"
+          size="sm"
+          variant={historySelected() ? "default" : "ghost"}
+          testID="project-settings-nav-history"
+          accessibilityLabel={
+            pending() > 0
+              ? `Change history, ${pending()} pending`
+              : "Change history"
+          }
+          onPress={() => props.onSelect("history")}
+          class={[
+            "justify-start flex-1 min-w-0",
+            historySelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+        />
+        <If when={pending() > 0}>
+          <Badge
+            status="waiting"
+            label={String(pending())}
+            testID="project-settings-nav-history-badge"
+          />
+        </If>
+      </View>
     </View>
   );
 }

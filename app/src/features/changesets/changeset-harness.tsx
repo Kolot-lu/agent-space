@@ -1,18 +1,22 @@
 import { View, mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
-import type { ChangesetDto, Command, CommandOutput } from "../../generated";
+import type { ChangesetDto } from "../../generated";
 import { TopBar } from "../../shell/top-bar";
+import { ProjectSettingsShell } from "../settings/project-settings-shell";
 import { Button } from "../../ui";
-import { createChangesetFakeClient, type FakeReply } from "./changeset-fake-client";
+import { ChangeHistoryScreen } from "./change-history-screen";
+import { createChangesetFakeClient } from "./changeset-fake-client";
+import { answerHarness, markPendingApplied } from "./changeset-harness-answer";
+import { isHistoryMode } from "./changeset-harness-history";
 import { ChangesetReviewScreen } from "./changeset-review-screen";
 import {
   CHANGESET_PROJECT,
-  ONBOARD_CHANGESET_ID,
+  HISTORY_NOW_MS,
   OTHER_CHANGESET_ID,
   REVIEW_CHANGESET_ID,
+  historyChangesets,
   pendingOnlyChangeset,
   reviewChangeset,
-  sampleFindings,
 } from "./changeset-fixtures";
 import { OnboardingScreen } from "./onboarding-screen";
 import { PendingChangesBadge } from "./pending-changes-badge";
@@ -25,19 +29,19 @@ export type ChangesetHarnessMode =
   | "onboard-fail"
   | "badge"
   | "badge-empty"
-  | "topbar";
-
-type SheetBox = {
-  (): ChangesetDto;
-  set: (value: ChangesetDto) => void;
-};
+  | "topbar"
+  | "history"
+  | "history-shot"
+  | "nav"
+  | "nav-empty";
 
 /**
- * Fake-daemon harness for review, onboarding and the pending-changes badge.
+ * Fake-daemon harness for review, onboarding, the pending badge and history.
  */
 export function mountChangesetHarness(mode: ChangesetHarnessMode): void {
   function Harness() {
     const last = signal("");
+    const log = { value: "" };
     const sheet = signal(reviewChangeset());
     const pending = signal(
       mode === "badge-empty"
@@ -47,31 +51,46 @@ export function mountChangesetHarness(mode: ChangesetHarnessMode): void {
             pendingOnlyChangeset(OTHER_CHANGESET_ID, 1),
           ],
     );
+    const history = signal(mode === "nav-empty" ? [] : historyChangesets());
     const fake = createChangesetFakeClient((command) =>
-      answer(command, last, sheet, pending, mode),
+      answerHarness(command, last, log, sheet, pending, history, mode),
     );
 
     return (
       <View class="flex-1 bg-background">
-        <If when={mode === "review"}>
+        <If when={mode === "review" || mode === "history"}>
           <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border">
-            <Button
-              label="Reload applied"
-              size="sm"
-              testID="changeset-harness-apply"
-              onPress={() => {
-                sheet.set(markPendingApplied(sheet()));
-                fake.emit({
-                  type: "changeset_changed",
-                  project: CHANGESET_PROJECT.id,
-                  changeset: REVIEW_CHANGESET_ID,
-                });
-              }}
-            />
+            <If when={mode === "review"}>
+              <Button
+                label="Reload applied"
+                size="sm"
+                testID="changeset-harness-apply"
+                onPress={() => {
+                  sheet.set(markPendingApplied(sheet()));
+                  fake.emit({
+                    type: "changeset_changed",
+                    project: CHANGESET_PROJECT.id,
+                    changeset: REVIEW_CHANGESET_ID,
+                  });
+                }}
+              />
+            </If>
+            <If when={mode === "history"}>
+              <Button
+                label="Reload list"
+                size="sm"
+                testID="change-history-harness-reload"
+                onPress={() => reloadHistory(history, fake.emit)}
+              />
+            </If>
             <Button
               label={last() === "" ? "no-command" : last()}
               size="sm"
-              testID="changeset-last-command"
+              testID={
+                mode === "history"
+                  ? "change-history-last-command"
+                  : "changeset-last-command"
+              }
             />
           </View>
         </If>
@@ -82,6 +101,7 @@ export function mountChangesetHarness(mode: ChangesetHarnessMode): void {
     );
   }
 
+  closeChangesetReview();
   mount(() => (
     <Window id="changeset-harness">
       <Harness />
@@ -103,10 +123,7 @@ function HarnessBody(props: {
         />
       </If>
       <If when={props.mode === "onboard" || props.mode === "onboard-fail"}>
-        <OnboardingScreen
-          client={props.client}
-          project={CHANGESET_PROJECT.id}
-        />
+        <OnboardingScreen client={props.client} project={CHANGESET_PROJECT.id} />
       </If>
       <If when={props.mode === "badge" || props.mode === "badge-empty"}>
         <View class="p-4">
@@ -115,6 +132,23 @@ function HarnessBody(props: {
             projectId={CHANGESET_PROJECT.id}
           />
         </View>
+      </If>
+      <If when={props.mode === "history" || props.mode === "history-shot"}>
+        <ChangeHistoryScreen
+          client={props.client}
+          project={CHANGESET_PROJECT}
+          nowMs={() => HISTORY_NOW_MS}
+        />
+      </If>
+      <If when={props.mode === "nav" || props.mode === "nav-empty"}>
+        <ProjectSettingsShell
+          client={props.client}
+          project={CHANGESET_PROJECT}
+          initialSection="history"
+        />
+      </If>
+      <If when={isHistoryMode(props.mode)}>
+        <ReviewOverlay client={props.client} />
       </If>
       <If when={props.mode === "topbar"}>
         <TopBar
@@ -135,98 +169,48 @@ function HarnessBody(props: {
           onProjects={() => undefined}
           onPanic={() => undefined}
         />
-        <If when={reviewChangesetId()}>
-          {(id) => (
-            <ChangesetReviewScreen
-              client={props.client}
-              project={CHANGESET_PROJECT.id}
-              changeset={id()}
-              onClose={() => closeChangesetReview()}
-            />
-          )}
-        </If>
+        <ReviewOverlay client={props.client} />
       </If>
     </View>
   );
 }
 
-function answer(
-  command: Command,
-  last: { set: (value: string) => void },
-  sheet: SheetBox,
-  pending: { (): ChangesetDto[] },
-  mode: ChangesetHarnessMode,
-): FakeReply {
-  last.set(JSON.stringify(command));
-  if (command.type === "get_changeset") {
-    const id =
-      command.id === ONBOARD_CHANGESET_ID ? ONBOARD_CHANGESET_ID : sheet().id;
-    return {
-      ok: {
-        type: "changeset",
-        changeset:
-          command.id === ONBOARD_CHANGESET_ID
-            ? reviewChangeset({ id })
-            : sheet(),
-      },
-    };
-  }
-  if (command.type === "list_changesets") {
-    const rows =
-      mode === "badge" || mode === "badge-empty" || mode === "topbar"
-        ? pending()
-        : [];
-    return { ok: { type: "changesets", changesets: rows } };
-  }
-  if (command.type === "approve_change") {
-    const next = {
-      ...markPendingApplied(sheet(), command.index),
-      reason: JSON.stringify(command),
-    };
-    sheet.set(next);
-    return { ok: { type: "changeset", changeset: next } };
-  }
-  if (command.type === "onboard_project") {
-    if (mode === "onboard-fail") {
-      return { fail: "scan failed" };
-    }
-    return { ok: { type: "onboarding", findings: sampleFindings() } };
-  }
-  if (command.type === "get_autonomy") {
-    return autonomyOk();
-  }
-  if (command.type === "send_to_coordinator") {
-    return { ok: { type: "done" } };
-  }
-  return { ok: { type: "changeset", changeset: sheet() } };
+function ReviewOverlay(props: {
+  readonly client: ReturnType<typeof createChangesetFakeClient>["client"];
+}) {
+  return (
+    <If when={reviewChangesetId()}>
+      {(id) => (
+        <ChangesetReviewScreen
+          client={props.client}
+          project={CHANGESET_PROJECT.id}
+          changeset={id()}
+          onClose={() => closeChangesetReview()}
+        />
+      )}
+    </If>
+  );
 }
 
-function markPendingApplied(
-  sheet: ChangesetDto,
-  index?: number,
-): ChangesetDto {
-  return {
-    ...sheet,
-    items: sheet.items.map((item) => {
-      if (item.status !== "pending") {
-        return item;
-      }
-      if (index != null && item.index !== index) {
-        return item;
-      }
-      return { ...item, status: "applied", has_undo: true };
-    }),
-  };
-}
-
-function autonomyOk(): { ok: CommandOutput } {
-  return {
-    ok: {
-      type: "autonomy",
-      policy: { mode: "semi", max_consecutive_failures: 3, budget: {} },
-      state: { kind: "running", since: 1 },
-      tokens_used: 0,
-      minutes_used: 0,
+function reloadHistory(
+  history: {
+    (): ChangesetDto[];
+    set: (value: ChangesetDto[]) => void;
+  },
+  emit: ReturnType<typeof createChangesetFakeClient>["emit"],
+): void {
+  history.set([
+    {
+      ...historyChangesets()[1]!,
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa08",
+      reason: "Reloaded applied change",
+      created_at: HISTORY_NOW_MS,
     },
-  };
+    ...history(),
+  ]);
+  emit({
+    type: "changeset_changed",
+    project: CHANGESET_PROJECT.id,
+    changeset: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa08",
+  });
 }

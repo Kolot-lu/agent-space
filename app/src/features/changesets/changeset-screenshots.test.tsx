@@ -5,6 +5,7 @@
 import process from "process";
 import { open, test } from "nsh/test";
 import { appTexts } from "../questions/question-test-texts";
+import { HISTORY_PENDING_ID } from "./changeset-fixtures";
 
 const SCREENSHOT_DIR = (process.env.KAS_SCREENSHOT_DIR ?? "").trim();
 
@@ -55,7 +56,27 @@ test("screenshots of onboarding, review and the pending badge", async () => {
   });
   await topbar.waitFor("id:top-bar-pending-changes");
   await topbar.screenshot(`${SCREENSHOT_DIR}/topbar-badge-light.png`);
+
+  await shotHistory("light", `${SCREENSHOT_DIR}/history-light.png`);
+  await shotHistory("dark", `${SCREENSHOT_DIR}/history-dark.png`);
 });
+
+async function shotHistory(
+  scheme: "light" | "dark",
+  path: string,
+): Promise<void> {
+  const app = await open("./change-history-shot.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+    colorScheme: scheme,
+  });
+  await app.waitFor("id:project-settings-nav-history-badge");
+  await app.waitFor(`id:change-history-row-${HISTORY_PENDING_ID}`);
+  await app.press(`id:change-history-toggle-${HISTORY_PENDING_ID}`);
+  await app.waitFor(`id:change-history-items-${HISTORY_PENDING_ID}`);
+  await app.screenshot(path);
+}
 
 async function saveShot(shot: () => Promise<unknown>): Promise<boolean> {
   try {

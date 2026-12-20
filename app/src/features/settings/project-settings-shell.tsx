@@ -1,7 +1,8 @@
-import { effect, signal, View } from "nsh";
+import { cleanup, effect, signal, View } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { Project } from "../../generated";
 import { AutonomySettings } from "../autonomy";
+import { bindPendingChanges, ChangeHistoryScreen } from "../changesets";
 import { StorageSettings } from "../storage";
 import { ProjectAgentsSettings } from "./project-agents-settings";
 import {
@@ -31,15 +32,22 @@ export type ProjectSettingsShellProps = {
 };
 
 /**
- * Project settings: left nav (General · Agents & roles · Storage) and the active page.
+ * Project settings: left nav and the active page.
  */
 export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
   const section = signal<ProjectSettingsSection>(
     props.initialSection ?? "general",
   );
+  const pendingCount = signal(0);
   const pickImage: PickProjectIconFn =
     props.pickImage ?? defaultPickProjectIcon;
   let appliedInitial = props.initialSection;
+  let boundClient = props.client;
+  let boundProject = props.project.id;
+  let stopPending = bindPendingChanges(boundClient, boundProject, (next) => {
+    pendingCount.set(next.count);
+  });
+  cleanup(() => stopPending());
 
   effect(() => {
     const next = props.initialSection;
@@ -52,11 +60,27 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
     }
   });
 
+  effect(() => {
+    const client = props.client;
+    const projectId = props.project.id;
+    if (client === boundClient && projectId === boundProject) {
+      return;
+    }
+    stopPending();
+    boundClient = client;
+    boundProject = projectId;
+    pendingCount.set(0);
+    stopPending = bindPendingChanges(client, projectId, (next) => {
+      pendingCount.set(next.count);
+    });
+  });
+
   return (
     <View testID="project-settings-shell" class="flex-1 flex-row min-w-0 bg-background">
       <ProjectSettingsNav
         section={section()}
         projectName={props.project.name}
+        pendingCount={pendingCount()}
         onSelect={section.set}
       />
       <View class="flex-1 min-w-0">
@@ -86,6 +110,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
         </If>
         <If when={section() === "autonomy"}>
           <AutonomySettings client={props.client} project={props.project} />
+        </If>
+        <If when={section() === "history"}>
+          <ChangeHistoryScreen
+            client={props.client}
+            project={props.project}
+            nowMs={props.nowMs}
+          />
         </If>
       </View>
     </View>

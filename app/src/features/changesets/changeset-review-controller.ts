@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { effect, signal, untracked } from "nsh";
 import {
   approveChange,
   errorMessage,
@@ -10,6 +10,7 @@ import {
   type DaemonClient,
 } from "../../api";
 import type { ChangesetDto, ChangesetId, ProjectId } from "../../generated";
+import { bindChangesetReload, createLoadGate, settleLoad } from "./changeset-load";
 
 export type ReviewController = ReturnType<typeof createReviewController>;
 
@@ -27,32 +28,21 @@ export function createReviewController(options: {
   const error = signal<string | null>(null);
   const askOpen = signal(false);
   const askDraft = signal("");
-  let generation = 0;
+  const gate = createLoadGate();
 
   async function load(): Promise<void> {
-    const gen = ++generation;
-    loading.set(true);
-    error.set(null);
-    try {
-      const next = await getChangeset(
-        untracked(() => options.client()),
-        untracked(() => options.project()),
-        untracked(() => options.changeset()),
-      );
-      if (gen !== generation) {
-        return;
-      }
-      sheet.set(next);
-    } catch (err) {
-      if (gen !== generation) {
-        return;
-      }
-      error.set(errorMessage(err));
-    } finally {
-      if (gen === generation) {
-        loading.set(false);
-      }
-    }
+    await settleLoad(
+      gate,
+      loading,
+      error,
+      () =>
+        getChangeset(
+          untracked(() => options.client()),
+          untracked(() => options.project()),
+          untracked(() => options.changeset()),
+        ),
+      (next) => sheet.set(next),
+    );
   }
 
   async function run(task: () => Promise<ChangesetDto>): Promise<void> {
@@ -141,19 +131,15 @@ export function createReviewController(options: {
     options.changeset();
     const client = options.client();
     void load();
-    const unsubscribe = client.subscribe((event) => {
-      if (
-        event.type === "changeset_changed" &&
-        event.project === untracked(() => options.project()) &&
-        event.changeset === untracked(() => options.changeset())
-      ) {
+    bindChangesetReload(
+      client,
+      () => options.project(),
+      () => {
         void load();
-      }
-    });
-    cleanup(() => {
-      generation += 1;
-      unsubscribe();
-    });
+      },
+      gate,
+      () => options.changeset(),
+    );
   });
 
   return {
