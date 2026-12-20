@@ -1,12 +1,16 @@
 //! Task aggregate and task specification.
 
+mod estimate;
+mod links;
 mod status;
 
+pub use estimate::{Estimate, TaskSize};
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
 
-use crate::{AgentId, DomainError, PhaseId, ProjectId, RoleName, TaskId, TaskTitle};
+use crate::{AgentId, DomainError, PhaseId, PlanNodeId, ProjectId, RoleName, TaskId, TaskTitle};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use time::OffsetDateTime;
 
 /// Structured specification attached to a task.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -35,6 +39,14 @@ pub struct Task {
     depends_on: Vec<TaskId>,
     time_active: Duration,
     summary: Option<String>,
+    #[serde(default)]
+    nodes: Vec<PlanNodeId>,
+    #[serde(default)]
+    estimate: Option<Estimate>,
+    #[serde(default)]
+    started_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    finished_at: Option<OffsetDateTime>,
 }
 
 impl Task {
@@ -59,6 +71,10 @@ impl Task {
             depends_on: Vec::new(),
             time_active: Duration::ZERO,
             summary: None,
+            nodes: Vec::new(),
+            estimate: None,
+            started_at: None,
+            finished_at: None,
         }
     }
 
@@ -158,13 +174,7 @@ impl Task {
                 reason: "task cannot depend on itself",
             });
         }
-        let mut deduped = Vec::with_capacity(depends_on.len());
-        for id in depends_on {
-            if !deduped.contains(&id) {
-                deduped.push(id);
-            }
-        }
-        self.depends_on = deduped;
+        self.depends_on = dedupe_keep_first(depends_on);
         Ok(())
     }
 
@@ -177,6 +187,16 @@ impl Task {
     pub fn set_summary(&mut self, summary: Option<String>) {
         self.summary = summary;
     }
+}
+
+fn dedupe_keep_first<T: PartialEq>(items: Vec<T>) -> Vec<T> {
+    let mut deduped = Vec::with_capacity(items.len());
+    for item in items {
+        if !deduped.contains(&item) {
+            deduped.push(item);
+        }
+    }
+    deduped
 }
 
 #[cfg(test)]

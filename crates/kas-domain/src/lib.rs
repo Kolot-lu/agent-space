@@ -20,6 +20,7 @@ mod names;
 mod overlap;
 mod paths;
 mod permission;
+mod plan;
 mod project;
 mod repo;
 mod secret;
@@ -50,7 +51,7 @@ pub use event::{
 };
 pub use ids::{
     AgentId, AttachmentId, CommandId, MemoryRecordId, MessageId, PermissionRequestId, PhaseId,
-    ProjectId, RepoId, TaskId,
+    PlanNodeId, ProjectId, RepoId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -70,6 +71,12 @@ pub use paths::plain_path;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
+pub use plan::{
+    Confidence, DurationSample, EdgeKind, Forecast, LayoutOptions, NodeBox, NodeInput, NodeStatus,
+    Phase, PhaseInput, PlanEdge, PlanNode, PlanNodeKind, PlanPath, Progress, Reconciliation,
+    RemainingTask, SourceRef, TaskFacts, check_parent, layout_tree, rollup_all, rollup_nodes,
+    rollup_phase, task_progress,
+};
 pub use project::{
     IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
     ProjectIcon, ProjectIdentity, ProjectPatch,
@@ -82,5 +89,5 @@ pub use storage::{
     StorageMark, StorageReport, classify_artifact, classify_cache, classify_other, classify_temp,
     classify_worktree, is_cache_dir_name,
 };
-pub use task::{ResumeStatus, Task, TaskCommand, TaskSpec, TaskStatus};
+pub use task::{Estimate, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus};
 pub use usage::TokenUsage;

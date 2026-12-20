@@ -67,6 +67,10 @@ define_id!(
     PhaseId
 );
 define_id!(
+    /// Identifies a [`PlanNode`](crate::PlanNode) in a project plan tree.
+    PlanNodeId
+);
+define_id!(
     /// Identifies a [`Message`](crate::Message).
     MessageId
 );
