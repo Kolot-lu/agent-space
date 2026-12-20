@@ -38,10 +38,7 @@ impl ContextService {
         let mut notes = vec![RULES_NOTE.to_owned()];
         let folders = self.folders_for(task, &mut notes).await;
         let sections = vec![
-            pack_section(
-                PackSectionKind::Task,
-                vec![pack_item(task_card(task), PackSource::Task(task.id()))],
-            ),
+            self.task_section(task).await?,
             self.overview_section(task).await?,
             self.modules_section(task, &folders).await?,
             self.code_map_section(task, folders.first().map(String::as_str))
@@ -51,6 +48,12 @@ impl ContextService {
             self.messages_section(task).await?,
         ];
         Ok(Candidates { sections, notes })
+    }
+
+    async fn task_section(&self, task: &Task) -> AppResult<PackSection> {
+        let mut items = vec![pack_item(task_card(task), PackSource::Task(task.id()))];
+        items.extend(self.plan_pack_items(task).await?);
+        Ok(pack_section(PackSectionKind::Task, items))
     }
 
     async fn overview_section(&self, task: &Task) -> AppResult<PackSection> {

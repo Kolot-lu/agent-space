@@ -1,6 +1,7 @@
 //! [`ContextService`]: loads a task and returns a budgeted [`ContextPack`].
 
 use super::sections::Candidates;
+use crate::ports::PlanRepo;
 use crate::services::MemoryService;
 use crate::services::lookup::not_found;
 use crate::{AppResult, Deps};
@@ -18,13 +19,25 @@ const MAX_BUDGET: u32 = 32_000;
 pub struct ContextService {
     pub(super) deps: Deps,
     pub(super) memory: Arc<MemoryService>,
+    pub(super) plans: Option<Arc<dyn PlanRepo>>,
 }
 
 impl ContextService {
     /// Builds the service over shared deps and the process-wide memory service.
     #[must_use]
     pub fn new(deps: Deps, memory: Arc<MemoryService>) -> Self {
-        Self { deps, memory }
+        Self {
+            deps,
+            memory,
+            plans: None,
+        }
+    }
+
+    /// Adds plan context (task nodes and phase goal) to packs built by this service.
+    #[must_use]
+    pub fn with_plans(mut self, plans: Arc<dyn PlanRepo>) -> Self {
+        self.plans = Some(plans);
+        self
     }
 
     /// Assembles a budgeted context pack for `task`.

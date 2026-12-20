@@ -1,15 +1,15 @@
 //! Compact pack fixture: one project, memory fakes and a context builder.
 
 use kas_app::Deps;
-use kas_app::ports::{MemoryRepo, SearchIndex, SummaryRepo};
+use kas_app::ports::{MemoryRepo, PlanRepo, SearchIndex, SummaryRepo};
 use kas_app::services::{ContextService, MemoryService, TaskService};
-use kas_app::testing::{MemoryFakes, RecordingEventBus, rejecting_memory_deps};
+use kas_app::testing::{FakePlanRepo, MemoryFakes, RecordingEventBus, rejecting_memory_deps};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     AgentId, Chunk, ChunkSource, MemoryKind, MemoryRecord, MemoryRecordId, Message, MessageId,
-    MessageKind, ModuleSummary, NewRecord, Project, ProjectId, ProjectName, Recipient,
-    RecordStatus, Repo, RepoId, RepoName, RoleName, SearchKind, Sender, Task, TaskId, TaskSpec,
-    TaskTitle,
+    MessageKind, ModuleSummary, NewRecord, NodeInput, Phase, PhaseId, PhaseInput, PlanNode,
+    PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, Recipient, RecordStatus, Repo,
+    RepoId, RepoName, RoleName, SearchKind, Sender, Task, TaskId, TaskSpec, TaskTitle,
 };
 use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
@@ -20,6 +20,7 @@ pub(crate) struct PackFx {
     pub(crate) memory: Arc<MemoryService>,
     pub(crate) context: ContextService,
     pub(crate) tasks: TaskService,
+    pub(crate) plans: Arc<FakePlanRepo>,
     pub(crate) project: ProjectId,
 }
 
@@ -37,6 +38,7 @@ async fn pack_fx_repo(with_repo: bool) -> PackFx {
     let memory = Arc::new(MemoryService::new(deps.clone(), fakes.deps()));
     let context = ContextService::new(deps.clone(), Arc::clone(&memory));
     let tasks = TaskService::new(deps.clone());
+    let plans = Arc::new(FakePlanRepo::new());
     let project = store_project(&deps, with_repo).await;
     PackFx {
         deps,
@@ -44,6 +46,7 @@ async fn pack_fx_repo(with_repo: bool) -> PackFx {
         memory,
         context,
         tasks,
+        plans,
         project,
     }
 }
@@ -201,4 +204,83 @@ pub(crate) async fn unread_note(fx: &PackFx, agent: AgentId, body: &str, at: Off
 
 pub(crate) fn worker_id(fx: &PackFx) -> AgentId {
     AgentId::from_uuid(fx.deps.ids.next_uuid())
+}
+
+pub(crate) fn attach_plans(fx: &mut PackFx) {
+    fx.context = ContextService::new(fx.deps.clone(), Arc::clone(&fx.memory))
+        .with_plans(Arc::clone(&fx.plans) as Arc<dyn PlanRepo>);
+}
+
+pub(crate) async fn extra_project(fx: &PackFx) -> ProjectId {
+    store_project(&fx.deps, false).await
+}
+
+pub(crate) async fn save_node(
+    fx: &PackFx,
+    project: ProjectId,
+    title: &str,
+    description: &str,
+) -> PlanNode {
+    let node = PlanNode::new(
+        PlanNodeId::from_uuid(fx.deps.ids.next_uuid()),
+        project,
+        NodeInput {
+            parent: None,
+            kind: PlanNodeKind::Product,
+            title: title.into(),
+            description: description.into(),
+            stack: Vec::new(),
+            paths: Vec::new(),
+            decisions: Vec::new(),
+            repo: None,
+            order: None,
+        },
+        0,
+        OffsetDateTime::UNIX_EPOCH,
+    )
+    .expect("node");
+    fx.plans.save_node(&node).await.expect("save node");
+    node
+}
+
+pub(crate) async fn save_phase(fx: &PackFx, project: ProjectId, name: &str, goal: &str) -> Phase {
+    let phase = Phase::new(
+        PhaseId::from_uuid(fx.deps.ids.next_uuid()),
+        project,
+        PhaseInput {
+            number: Some(1),
+            name: name.into(),
+            goal: goal.into(),
+            exit_criteria: Vec::new(),
+        },
+        1,
+        OffsetDateTime::UNIX_EPOCH,
+    )
+    .expect("phase");
+    fx.plans.save_phase(&phase).await.expect("save phase");
+    phase
+}
+
+pub(crate) async fn link_plan(
+    fx: &PackFx,
+    mut task: Task,
+    nodes: Vec<PlanNodeId>,
+    phase: Option<PhaseId>,
+) -> Task {
+    task.set_nodes(nodes).expect("nodes");
+    task.set_phase(phase);
+    fx.deps.tasks.save(&task).await.expect("save task");
+    task
+}
+
+pub(crate) fn task_text(pack: &kas_domain::ContextPack) -> String {
+    pack.sections
+        .iter()
+        .find(|section| section.kind == kas_domain::PackSectionKind::Task)
+        .expect("task")
+        .items
+        .iter()
+        .map(|item| item.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -4,6 +4,7 @@ mod commands;
 mod data;
 mod limits;
 mod memory;
+mod plan;
 mod services;
 mod wiring;
 
@@ -20,7 +21,7 @@ use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxNotifier,
     MailboxService, MessageDeliverer, ModelCatalogService, OverlapService, PanicService,
-    ProviderSetupService, ResourceGovernor, ReviewService, SecretStore, SettingsRepo,
+    PlanService, ProviderSetupService, ResourceGovernor, ReviewService, SecretStore, SettingsRepo,
     SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService, build_agent_graph,
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
@@ -78,6 +79,8 @@ pub struct Composed {
     pub memory: Arc<MemoryService>,
     /// Task context packs, shared with `/mcp` in a later step.
     pub context: Arc<ContextService>,
+    /// Process-wide plan graph, shared by later `/ui` and `/mcp` layers.
+    pub plan: Arc<PlanService>,
     /// Bearer-token registry `/mcp` authenticates against; register a spawned agent's token
     /// here before it connects (same registry `McpSurface` resolves against).
     pub mcp_tokens: Arc<TokenRegistry>,
@@ -264,6 +267,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&governor),
     );
     spawn_summary_jobs(Arc::clone(&memory_stack.memory), Arc::clone(&governor));
+    let plan = plan::build_plan(&deps, &store);
     let limits = limits::wire_limit_service(
         &deps,
         Arc::clone(&agents),
@@ -287,6 +291,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         model_catalog,
         memory: memory_stack.memory,
         context: memory_stack.context,
+        plan,
         embedder: memory_stack.embedder,
         data_dir: config.data_dir,
         coordinator: Arc::new(CoordinatorService::new(

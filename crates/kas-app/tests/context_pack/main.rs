@@ -4,6 +4,7 @@
 
 mod budget;
 mod messages;
+mod plan;
 mod records;
 mod sections;
 mod support;

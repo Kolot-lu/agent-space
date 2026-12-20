@@ -55,7 +55,9 @@ pub(crate) fn build_memory(
             )),
         },
     ));
-    let context = Arc::new(ContextService::new(deps.clone(), Arc::clone(&memory)));
+    let context = Arc::new(
+        ContextService::new(deps.clone(), Arc::clone(&memory)).with_plans(Arc::new(store.plans())),
+    );
     Ok(MemoryStack {
         memory,
         context,

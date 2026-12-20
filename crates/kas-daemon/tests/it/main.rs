@@ -12,5 +12,6 @@ mod memory_compose;
 mod model_settings_ws;
 mod panic_cli;
 mod pending_restore;
+mod plan_compose;
 mod project_identity_ws;
 mod provider_setup_ws;

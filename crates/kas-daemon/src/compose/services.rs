@@ -6,7 +6,7 @@ use crate::doctor::collect_report_with_setup;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService,
+    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
     ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
 };
 use kas_embed::SwitchableEmbedder;
@@ -35,6 +35,7 @@ pub(super) struct AppServices {
     pub(super) model_catalog: Arc<ModelCatalogService>,
     pub(super) memory: Arc<MemoryService>,
     pub(super) context: Arc<ContextService>,
+    pub(super) plan: Arc<PlanService>,
     pub(super) embedder: Arc<SwitchableEmbedder>,
     pub(super) data_dir: PathBuf,
     pub(super) coordinator: Arc<CoordinatorService>,
@@ -107,6 +108,7 @@ impl AppServices {
             model_catalog: self.model_catalog,
             memory: self.memory,
             context: self.context,
+            plan: self.plan,
             mcp_tokens,
             listener,
             shutdown,
