@@ -146,6 +146,17 @@ function Harness() {
       });
       return;
     }
+    if (command.type === "get_overlaps") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "success",
+          output: { type: "overlaps", overlaps: [] },
+        },
+      });
+      return;
+    }
     if (command.type === "list_messages") {
       reply({
         type: "response",

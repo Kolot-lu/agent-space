@@ -1,6 +1,12 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
-import type { Agent, AgentId, Task } from "../../generated";
+import type { Agent, AgentId, Overlap, Task } from "../../generated";
+import { Chip } from "../../ui";
+import {
+  overlapChipCopy,
+  showsOverlapChip,
+  taskTitles,
+} from "./overlap-chip";
 
 export type TaskCardProps = {
   readonly task: Task;
@@ -9,6 +15,8 @@ export type TaskCardProps = {
   readonly onSelect?: (task: Task) => void;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
   readonly testID?: string;
+  readonly overlaps?: readonly Overlap[];
+  readonly tasks?: readonly Task[];
 };
 
 /**
@@ -23,6 +31,7 @@ export function TaskCard(props: TaskCardProps) {
     selected()
       ? "rounded-(--radius-sm) bg-transparent px-1.5 h-[20px] items-center justify-center"
       : "rounded-(--radius-sm) bg-surface-3/80 px-1.5 h-[20px] items-center justify-center";
+  const overlap = () => cardOverlap(props);
   return (
     <NshButton
       testID={props.testID}
@@ -70,8 +79,31 @@ export function TaskCard(props: TaskCardProps) {
           {props.task.summary}
         </Text>
       </If>
+      <If when={overlap()}>
+        {(copy) => (
+          <Chip
+            testID={
+              props.testID != null ? `${props.testID}-overlap` : undefined
+            }
+            label={copy().text}
+            accessibilityLabel={copy().accessibilityLabel}
+            icon="warn"
+            tone="warning"
+            wrap
+          />
+        )}
+      </If>
     </NshButton>
   );
+}
+
+function cardOverlap(props: TaskCardProps) {
+  if (!showsOverlapChip(props.task.status)) {
+    return null;
+  }
+  const overlaps = props.overlaps ?? [];
+  const tasks = props.tasks ?? [];
+  return overlapChipCopy(props.task.id, overlaps, taskTitles(tasks));
 }
 
 function resolveAssignee(

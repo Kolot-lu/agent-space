@@ -1,7 +1,7 @@
 export { AgentNavItem, type AgentNavItemProps } from "./agent-nav-item";
 export { Badge, type BadgeProps } from "./badge";
 export { Banner, type BannerProps, type BannerTone } from "./banner";
-export { Chip, type ChipProps } from "./chip";
+export { Chip, type ChipProps, type ChipTone } from "./chip";
 export { Checkbox, type CheckboxProps } from "./checkbox";
 export {
   ProviderLogo,

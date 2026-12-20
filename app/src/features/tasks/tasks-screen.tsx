@@ -2,6 +2,7 @@ import { Scroll, Text, View, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Agent, AgentId, Task, TaskId } from "../../generated";
 import { EmptyState, LoadingIndicator } from "../../ui";
+import { bindBoardOverlaps } from "./board-overlaps";
 import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
 import { TaskCard } from "./task-card";
 import { TaskDetail } from "./task-detail";
@@ -29,6 +30,10 @@ export type TasksScreenProps = {
  */
 export function TasksScreen(props: TasksScreenProps) {
   const selectedId = signal<TaskId | null>(null);
+  const boardOverlaps = bindBoardOverlaps({
+    client: props.client,
+    tasks: () => props.tasks,
+  });
   const empty =
     props.tasks != null &&
     props.tasks.length === 0 &&
@@ -120,6 +125,8 @@ export function TasksScreen(props: TasksScreenProps) {
                             selected={selectedId() === task().id}
                             onSelect={(picked) => selectedId.set(picked.id)}
                             onSelectAssignee={props.onSelectAssignee}
+                            overlaps={boardOverlaps.overlaps()}
+                            tasks={props.tasks ?? []}
                           />
                         )}
                       </Each>

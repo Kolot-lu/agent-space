@@ -1,6 +1,8 @@
 import { Text, View } from "nsh";
 import { Button, Tooltip } from "nsh/base";
-import { Icon, type IconName } from "./icons";
+import { Icon, type IconColorToken, type IconName } from "./icons";
+
+export type ChipTone = "default" | "warning";
 
 export type ChipProps = {
   readonly label: string;
@@ -14,27 +16,37 @@ export type ChipProps = {
   readonly tooltip?: string;
   readonly selected?: boolean;
   readonly onPress?: () => void;
+  /** Allow the label to wrap onto several lines. */
+  readonly wrap?: boolean;
+  /** Warning uses the waiting-status color and warn icon unless `icon` is set. */
+  readonly tone?: ChipTone;
 };
 
 /**
  * Compact label chip (design `.chip`): optional icon, optional mono label,
  * optional emphasized value and tooltip. Pressable when `onPress` is set.
+ * `wrap` lets a long warning label grow to several lines.
  */
 export function Chip(props: ChipProps) {
   const selected = props.selected === true;
+  const wrap = props.wrap === true;
+  const tone = props.tone ?? "default";
   const look = [
-    "flex-row items-center gap-1 self-start rounded-(--radius-sm)",
+    "flex-row gap-1 rounded-(--radius-sm)",
+    wrap ? "items-start w-full max-w-full min-w-0" : "items-center self-start",
     selected ? "bg-accent-soft" : "bg-surface-3",
-    props.onPress != null ? "h-[26px] px-2.5" : "h-(--status-h) px-1.5",
+    chipPad(props.onPress != null, wrap),
     props.class ?? "",
   ].join(" ");
   const body = (
     <ChipBody
       label={props.label}
       value={props.value}
-      icon={props.icon}
+      icon={chipIcon(props.icon, tone)}
       mono={props.mono}
       selected={selected}
+      wrap={wrap}
+      tone={tone}
     />
   );
   if (props.onPress != null) {
@@ -63,33 +75,50 @@ export function Chip(props: ChipProps) {
   );
 }
 
+function chipPad(pressable: boolean, wrap: boolean): string {
+  if (wrap) {
+    return pressable ? "min-h-[26px] py-[3px] px-2.5" : "min-h-(--status-h) py-[3px] px-[7px]";
+  }
+  return pressable ? "h-[26px] px-2.5" : "h-(--status-h) px-1.5";
+}
+
+function chipIcon(icon: IconName | undefined, tone: ChipTone): IconName | undefined {
+  if (icon != null) {
+    return icon;
+  }
+  return tone === "warning" ? "warn" : undefined;
+}
+
 function ChipBody(props: {
   readonly label: string;
   readonly value?: string;
   readonly icon?: IconName;
   readonly mono?: boolean;
   readonly selected: boolean;
+  readonly wrap: boolean;
+  readonly tone: ChipTone;
 }) {
-  const textClass = props.mono
-    ? "font-mono text-[11px] text-muted-foreground"
-    : props.selected
-      ? "text-[11px] text-accent"
-      : "text-[11px] text-muted-foreground";
+  const textClass = chipTextClass(props);
+  const iconColor = chipIconColor(props.selected, props.tone);
   return (
-    <View class="flex-row items-center gap-1">
+    <View
+      class={[
+        "flex-row gap-1",
+        props.wrap ? "items-start min-w-0 w-full" : "items-center",
+      ].join(" ")}
+    >
       <If when={props.icon}>
         {(name) => (
-          <Icon
-            name={name()}
-            size={12}
-            color={props.selected ? "accent" : "muted-foreground"}
-            decorative
-          />
+          <Icon name={name()} size={12} color={iconColor} decorative />
         )}
       </If>
       <If
         when={props.value != null && props.value !== ""}
-        else={<Text class={textClass}>{props.label}</Text>}
+        else={
+          <Text class={props.wrap ? `${textClass} flex-1 min-w-0` : textClass}>
+            {props.label}
+          </Text>
+        }
       >
         <Text class={textClass}>
           {props.label}
@@ -101,6 +130,33 @@ function ChipBody(props: {
       </If>
     </View>
   );
+}
+
+function chipTextClass(props: {
+  readonly mono?: boolean;
+  readonly selected: boolean;
+  readonly tone: ChipTone;
+}): string {
+  if (props.mono) {
+    return "font-mono text-[11px] text-muted-foreground";
+  }
+  if (props.selected) {
+    return "text-[11px] text-accent";
+  }
+  if (props.tone === "warning") {
+    return "text-[11px] leading-[14px] text-s-wait";
+  }
+  return "text-[11px] text-muted-foreground";
+}
+
+function chipIconColor(selected: boolean, tone: ChipTone): IconColorToken {
+  if (selected) {
+    return "accent";
+  }
+  if (tone === "warning") {
+    return "s-wait";
+  }
+  return "muted-foreground";
 }
 
 function chipAccessibilityLabel(props: ChipProps): string {

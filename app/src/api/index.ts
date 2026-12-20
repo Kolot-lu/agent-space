@@ -81,6 +81,11 @@ export {
   sendBackTask,
 } from "./tasks";
 export {
+  getOverlaps,
+  onOverlapsChanged,
+  type OverlapsChangedHandler,
+} from "./overlaps";
+export {
   listCheckpoints,
   createCheckpoint,
   checkpointDiff,
