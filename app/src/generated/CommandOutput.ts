@@ -35,10 +35,15 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
+import type { RecordVersion } from "./RecordVersion";
 import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
+import type { RuleIssue } from "./RuleIssue";
+import type { RulePairIssue } from "./RulePairIssue";
+import type { RuleView } from "./RuleView";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
+import type { StaleRule } from "./StaleRule";
 import type { StorageReport } from "./StorageReport";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
 import type { Task } from "./Task";
@@ -317,4 +322,28 @@ deleted: PlanDeleted, } | { "type": "plan_phase",
 /**
  * Phase.
  */
-phase: PlanPhase, };
+phase: PlanPhase, } | { "type": "rules", 
+/**
+ * Rules in store order after the filter.
+ */
+rules: Array<RuleView>, } | { "type": "rule", 
+/**
+ * Rule view.
+ */
+rule: RuleView, 
+/**
+ * This rule and its predecessors, newest first. Empty after a write.
+ */
+history: Array<RecordVersion>, } | { "type": "stale_rules", 
+/**
+ * Stale rules, oldest first.
+ */
+rules: Array<StaleRule>, } | { "type": "rule_conflicts", 
+/**
+ * Pairs, Conflict first, then similarity descending.
+ */
+pairs: Array<RulePairIssue>, } | { "type": "rule_issues", 
+/**
+ * Hits, Conflict first, then similarity descending.
+ */
+issues: Array<RuleIssue>, };

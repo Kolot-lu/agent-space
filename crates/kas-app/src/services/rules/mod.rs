@@ -8,7 +8,7 @@ mod types;
 mod write;
 
 pub use service::RulesService;
-pub use types::{RuleFilter, RuleInput, RuleView};
+pub use types::{RuleFilter, RuleInput, RulePairIssue, RuleView};
 
 /// One user-facing line for a duplicate or conflict hit.
 #[must_use]

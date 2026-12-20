@@ -159,6 +159,8 @@ mod permissions;
 mod plan;
 #[path = "ws_client/resources.rs"]
 mod resources;
+#[path = "ws_client/rules/mod.rs"]
+mod rules;
 #[path = "ws_client/shutdown.rs"]
 mod shutdown;
 #[path = "ws_client/storage.rs"]

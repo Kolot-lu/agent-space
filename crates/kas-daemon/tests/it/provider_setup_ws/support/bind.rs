@@ -164,6 +164,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         model_catalog,
         memory: test_memory(&deps),
         plan: test_plan(&deps),
+        rules: test_rules(&deps),
         governor: Arc::clone(&governor),
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
@@ -202,6 +203,22 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
     .await;
     expect_welcome(&mut ws).await;
     ws
+}
+
+fn test_rules(deps: &kas_app::Deps) -> Arc<kas_app::RulesService> {
+    let fakes = kas_app::testing::MemoryFakes::new();
+    Arc::new(
+        kas_app::RulesService::new(
+            deps.clone(),
+            fakes.deps(),
+            Arc::new(kas_app::testing::FakeRuleRepo::new(
+                Arc::clone(&fakes.records) as Arc<dyn kas_app::ports::MemoryRepo>,
+            )) as Arc<dyn kas_app::ports::RuleRepo>,
+        )
+        .with_plans(
+            Arc::new(kas_app::testing::FakePlanRepo::new()) as Arc<dyn kas_app::ports::PlanRepo>
+        ),
+    )
 }
 
 fn test_plan(deps: &kas_app::Deps) -> Arc<kas_app::PlanService> {

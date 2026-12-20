@@ -56,7 +56,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::GetSystemLoad => Parity::Tool("get_system_load"),
         Command::GetAttachments { .. } => Parity::Tool("get_attachment"),
         Command::SearchMemory { .. } => Parity::Tool("search_memory"),
-        Command::GetMemoryRecord { .. } => Parity::Tool("get_memory_record"),
+        Command::GetMemoryRecord { .. } | Command::GetRule { .. } => {
+            Parity::Tool("get_memory_record")
+        }
         Command::RememberMemoryRecord { .. } => Parity::Tool("remember"),
         Command::SupersedeMemoryRecord { .. } => Parity::Tool("supersede"),
         Command::RetireMemoryRecord { .. } => Parity::Tool("retire_memory"),
@@ -73,6 +75,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::UpsertPlanPhase { .. } => Parity::Tool("upsert_phase"),
         Command::DeletePlanPhase { .. } => Parity::Tool("delete_phase"),
         Command::SetTaskPlan { .. } => Parity::Tool("set_task_plan"),
+        Command::ListRules { .. } => Parity::Tool("get_rules"),
+        Command::RetireRule { .. } => Parity::Tool("retire_rule"),
+        Command::ListStaleRules { .. } => Parity::Tool("list_stale_rules"),
         _ => return None,
     })
 }
@@ -155,6 +160,13 @@ fn classify_ui_only(command: &Command) -> Parity {
             Parity::UiOnly("user declines an agent's cleanup request")
         }
         Command::GetPlanLayout { .. } => Parity::UiOnly("canvas geometry"),
+        Command::AddRule { .. } => Parity::UiOnly("only the user adds active rules"),
+        Command::ApproveRule { .. } => Parity::UiOnly("only the user activates rules"),
+        Command::RejectRule { .. } => Parity::UiOnly("user decision on a proposal"),
+        Command::EditRule { .. } => Parity::UiOnly("changing an active rule needs the user"),
+        Command::ConfirmRule { .. } => Parity::UiOnly("user confirmation"),
+        Command::ListRuleConflicts { .. } => Parity::UiOnly("review aid"),
+        Command::CheckRule { .. } => Parity::UiOnly("form check while typing"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
@@ -267,5 +279,16 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::UpsertPlanPhase { .. } => "UpsertPlanPhase",
         Command::DeletePlanPhase { .. } => "DeletePlanPhase",
         Command::SetTaskPlan { .. } => "SetTaskPlan",
+        Command::ListRules { .. } => "ListRules",
+        Command::GetRule { .. } => "GetRule",
+        Command::AddRule { .. } => "AddRule",
+        Command::ApproveRule { .. } => "ApproveRule",
+        Command::RejectRule { .. } => "RejectRule",
+        Command::EditRule { .. } => "EditRule",
+        Command::RetireRule { .. } => "RetireRule",
+        Command::ConfirmRule { .. } => "ConfirmRule",
+        Command::ListStaleRules { .. } => "ListStaleRules",
+        Command::ListRuleConflicts { .. } => "ListRuleConflicts",
+        Command::CheckRule { .. } => "CheckRule",
     }
 }

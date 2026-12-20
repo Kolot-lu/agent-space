@@ -1,7 +1,7 @@
 //! Duplicate/conflict check and staleness listing for project rules.
 
 use super::RulesService;
-use super::types::RuleInput;
+use super::types::{RuleInput, RulePairIssue, RuleView};
 use crate::AppResult;
 use crate::services::lookup::load_project;
 use kas_domain::{
@@ -10,6 +10,9 @@ use kas_domain::{
 };
 use std::collections::HashSet;
 use time::{Duration, OffsetDateTime};
+
+/// Maximum conflict pairs kept from one listing.
+const CONFLICT_PAIR_CAP: usize = 50;
 
 impl RulesService {
     /// Duplicate and conflict hits against Active and Proposed rules of `project`.
@@ -47,7 +50,9 @@ impl RulesService {
                 });
             }
         }
-        issues.sort_by(issue_order);
+        issues.sort_by(|left, right| {
+            hygiene_order(left.kind, left.similarity, right.kind, right.similarity)
+        });
         issues.truncate(CHECK_ISSUE_CAP);
         Ok(issues)
     }
@@ -93,6 +98,58 @@ impl RulesService {
         rows.sort_by_key(|(created, _)| *created);
         Ok(rows.into_iter().map(|(_, rule)| rule).collect())
     }
+
+    /// Pairwise duplicate and conflict hits among Active rules of `project`.
+    ///
+    /// Conflict pairs come first, then similarity descending, at most 50.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] for an unknown project, or port failures.
+    pub async fn conflicts(&self, project: ProjectId) -> AppResult<Vec<RulePairIssue>> {
+        load_project(&self.deps, project).await?;
+        let views = self.views_for(project, &[RecordStatus::Active]).await?;
+        let mut pairs = Vec::new();
+        for (index, left) in views.iter().enumerate() {
+            for right in views.iter().skip(index + 1) {
+                if let Some(issue) = pair_issue(left, right) {
+                    pairs.push(issue);
+                }
+            }
+        }
+        pairs.sort_by(|left, right| {
+            hygiene_order(left.kind, left.similarity, right.kind, right.similarity)
+        });
+        pairs.truncate(CONFLICT_PAIR_CAP);
+        Ok(pairs)
+    }
+}
+
+fn pair_issue(left: &RuleView, right: &RuleView) -> Option<RulePairIssue> {
+    let left_text = rule_text(left.record.title(), left.record.body());
+    let right_text = rule_text(right.record.title(), right.record.body());
+    let (kind, similarity) = classify_pair(
+        &left_text,
+        left.meta.scope(),
+        &right_text,
+        right.meta.scope(),
+    )?;
+    Some(RulePairIssue {
+        kind,
+        a: left.clone(),
+        b: right.clone(),
+        similarity,
+    })
+}
+
+fn hygiene_order(
+    left_kind: RuleIssueKind,
+    left_similarity: f64,
+    right_kind: RuleIssueKind,
+    right_similarity: f64,
+) -> std::cmp::Ordering {
+    kind_rank(left_kind)
+        .cmp(&kind_rank(right_kind))
+        .then_with(|| right_similarity.total_cmp(&left_similarity))
 }
 
 fn stale_reasons(
@@ -137,12 +194,6 @@ fn weeks_if_stale(now: OffsetDateTime, then: OffsetDateTime) -> Option<u32> {
 
 fn rule_text(title: &str, body: &str) -> String {
     format!("{title} {body}")
-}
-
-fn issue_order(left: &RuleIssue, right: &RuleIssue) -> std::cmp::Ordering {
-    kind_rank(left.kind)
-        .cmp(&kind_rank(right.kind))
-        .then_with(|| right.similarity.total_cmp(&left.similarity))
 }
 
 fn kind_rank(kind: RuleIssueKind) -> u8 {

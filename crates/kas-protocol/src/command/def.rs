@@ -3,7 +3,8 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
-    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, SearchKind,
+    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
+    RuleInput, RuleScope, SearchKind,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, PhaseId, PlanNodeId,
@@ -773,5 +774,111 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         estimate: Option<Estimate>,
+    },
+    /// Lists project rules. Empty `statuses` means Active only.
+    /// Returns [`CommandOutput::Rules`](crate::CommandOutput::Rules).
+    ListRules {
+        /// Project whose rules to list.
+        project_id: ProjectId,
+        /// Statuses to keep; empty selects Active.
+        #[serde(default)]
+        statuses: Vec<RecordStatus>,
+        /// Exact tag match, if set.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        tag: Option<String>,
+        /// Exact scope match, if set.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        scope: Option<RuleScope>,
+    },
+    /// Loads one rule and its supersede history.
+    /// Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    GetRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Rule to load.
+        rule_id: MemoryRecordId,
+    },
+    /// Adds an Active rule as the user.
+    /// Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    AddRule {
+        /// Project that will own the rule.
+        project_id: ProjectId,
+        /// Rule fields.
+        input: RuleInput,
+    },
+    /// Activates a proposed rule. Optional `edit` replaces the text first.
+    /// Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    ApproveRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Proposed rule to activate.
+        rule_id: MemoryRecordId,
+        /// Edited fields stored before activation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        edit: Option<RuleInput>,
+    },
+    /// Rejects a proposed rule. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RejectRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Proposed rule to reject.
+        rule_id: MemoryRecordId,
+        /// Optional reject reason.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reason: Option<String>,
+    },
+    /// Supersedes an Active rule. Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    EditRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Active rule to replace.
+        rule_id: MemoryRecordId,
+        /// Successor fields.
+        input: RuleInput,
+    },
+    /// Retires an Active or Proposed rule. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RetireRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Rule to retire.
+        rule_id: MemoryRecordId,
+        /// Optional retire reason.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reason: Option<String>,
+    },
+    /// Records that the user confirmed a rule. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    ConfirmRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Rule to confirm.
+        rule_id: MemoryRecordId,
+    },
+    /// Lists stale Active rules. Returns [`CommandOutput::StaleRules`](crate::CommandOutput::StaleRules).
+    ListStaleRules {
+        /// Project whose stale rules to list.
+        project_id: ProjectId,
+    },
+    /// Lists duplicate and conflict pairs among Active rules.
+    /// Returns [`CommandOutput::RuleConflicts`](crate::CommandOutput::RuleConflicts).
+    ListRuleConflicts {
+        /// Project whose conflicts to list.
+        project_id: ProjectId,
+    },
+    /// Checks a draft rule against Active and Proposed rules.
+    /// Returns [`CommandOutput::RuleIssues`](crate::CommandOutput::RuleIssues).
+    CheckRule {
+        /// Project whose rules to check against.
+        project_id: ProjectId,
+        /// Draft rule.
+        input: RuleInput,
+        /// Rule to skip (the one being edited).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        exclude: Option<MemoryRecordId>,
     },
 }

@@ -24,6 +24,16 @@ impl RulesService {
         Ok(views)
     }
 
+    /// Loads one rule of `project` in any status.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] when the project or rule is missing, or port failures.
+    pub async fn get(&self, project: ProjectId, id: MemoryRecordId) -> AppResult<RuleView> {
+        load_project(&self.deps, project).await?;
+        let (record, meta) = self.load_rule(project, id).await?;
+        Ok(RuleView { record, meta })
+    }
+
     /// Active rules that apply to `target`, most specific first, newest first on ties.
     /// Sets `last_matched_at` on every returned rule in one batch of saves.
     ///

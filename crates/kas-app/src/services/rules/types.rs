@@ -1,6 +1,6 @@
 //! Public rule-service input, view and list filter.
 
-use kas_domain::{MemoryRecord, RecordStatus, RuleMeta, RuleScope};
+use kas_domain::{MemoryRecord, RecordStatus, RuleIssueKind, RuleMeta, RuleScope};
 
 /// Title, body, scope and tags for a new or edited rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,4 +35,17 @@ pub struct RuleFilter {
     pub tag: Option<String>,
     /// Exact scope match, if set.
     pub scope: Option<RuleScope>,
+}
+
+/// Duplicate or conflict between two Active rules.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RulePairIssue {
+    /// Duplicate or conflict.
+    pub kind: RuleIssueKind,
+    /// First rule of the pair.
+    pub a: RuleView,
+    /// Second rule of the pair.
+    pub b: RuleView,
+    /// Token Jaccard similarity, 0..=1, rounded to two decimals.
+    pub similarity: f64,
 }

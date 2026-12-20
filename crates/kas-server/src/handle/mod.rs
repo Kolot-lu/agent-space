@@ -17,6 +17,7 @@ mod projects;
 mod provider_setup;
 mod resources;
 mod review;
+mod rules;
 mod settings;
 mod shutdown;
 mod storage;
@@ -30,7 +31,7 @@ use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
     OverlapService, PanicService, PlanService, ProjectService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SettingsService, StorageService, TaskService,
+    ResourceGovernor, ReviewService, RulesService, SettingsService, StorageService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -60,6 +61,7 @@ pub(crate) struct Handler {
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
     plan: Arc<PlanService>,
+    rules: Arc<RulesService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
@@ -99,6 +101,7 @@ impl Handler {
             model_catalog: host.model_catalog,
             memory: host.memory,
             plan: host.plan,
+            rules: host.rules,
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,

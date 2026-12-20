@@ -22,7 +22,10 @@ import type { PlanNodeInput } from "./PlanNodeInput";
 import type { PlanPhaseInput } from "./PlanPhaseInput";
 import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
+import type { RecordStatus } from "./RecordStatus";
 import type { RepoId } from "./RepoId";
+import type { RuleInput } from "./RuleInput";
+import type { RuleScope } from "./RuleScope";
 import type { SearchKind } from "./SearchKind";
 import type { SensitiveString } from "./SensitiveString";
 import type { TaskId } from "./TaskId";
@@ -677,4 +680,112 @@ node_ids: Array<PlanNodeId>,
 /**
  * Estimate to store; omitted clears the estimate.
  */
-estimate?: Estimate, };
+estimate?: Estimate, } | { "type": "list_rules", 
+/**
+ * Project whose rules to list.
+ */
+project_id: ProjectId, 
+/**
+ * Statuses to keep; empty selects Active.
+ */
+statuses: Array<RecordStatus>, 
+/**
+ * Exact tag match, if set.
+ */
+tag?: string, 
+/**
+ * Exact scope match, if set.
+ */
+scope?: RuleScope, } | { "type": "get_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Rule to load.
+ */
+rule_id: MemoryRecordId, } | { "type": "add_rule", 
+/**
+ * Project that will own the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Rule fields.
+ */
+input: RuleInput, } | { "type": "approve_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Proposed rule to activate.
+ */
+rule_id: MemoryRecordId, 
+/**
+ * Edited fields stored before activation.
+ */
+edit?: RuleInput, } | { "type": "reject_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Proposed rule to reject.
+ */
+rule_id: MemoryRecordId, 
+/**
+ * Optional reject reason.
+ */
+reason?: string, } | { "type": "edit_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Active rule to replace.
+ */
+rule_id: MemoryRecordId, 
+/**
+ * Successor fields.
+ */
+input: RuleInput, } | { "type": "retire_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Rule to retire.
+ */
+rule_id: MemoryRecordId, 
+/**
+ * Optional retire reason.
+ */
+reason?: string, } | { "type": "confirm_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Rule to confirm.
+ */
+rule_id: MemoryRecordId, } | { "type": "list_stale_rules", 
+/**
+ * Project whose stale rules to list.
+ */
+project_id: ProjectId, } | { "type": "list_rule_conflicts", 
+/**
+ * Project whose conflicts to list.
+ */
+project_id: ProjectId, } | { "type": "check_rule", 
+/**
+ * Project whose rules to check against.
+ */
+project_id: ProjectId, 
+/**
+ * Draft rule.
+ */
+input: RuleInput, 
+/**
+ * Rule to skip (the one being edited).
+ */
+exclude?: MemoryRecordId, };

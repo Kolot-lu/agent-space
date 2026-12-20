@@ -333,5 +333,6 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     ]
     .into_iter()
     .chain(super::plan_samples::plan_commands(&project))
+    .chain(super::rule_samples::rule_commands(&project))
     .collect()
 }

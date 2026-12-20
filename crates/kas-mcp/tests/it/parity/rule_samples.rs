@@ -1,0 +1,68 @@
+//! Sample rule [`kas_protocol::Command`] values for the parity table.
+
+use kas_protocol::{Command, MemoryRecordId, ProjectId as WireProjectId, RuleInput, RuleScope};
+
+pub(super) fn rule_commands(project: &WireProjectId) -> Vec<Command> {
+    let rule_id = MemoryRecordId::new("00000000-0000-0000-0000-000000000021");
+    vec![
+        Command::ListRules {
+            project_id: project.clone(),
+            statuses: Vec::new(),
+            tag: None,
+            scope: None,
+        },
+        Command::GetRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+        },
+        Command::AddRule {
+            project_id: project.clone(),
+            input: sample_input(),
+        },
+        Command::ApproveRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+            edit: None,
+        },
+        Command::RejectRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+            reason: None,
+        },
+        Command::EditRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+            input: sample_input(),
+        },
+        Command::RetireRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+            reason: None,
+        },
+        Command::ConfirmRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+        },
+        Command::ListStaleRules {
+            project_id: project.clone(),
+        },
+        Command::ListRuleConflicts {
+            project_id: project.clone(),
+        },
+        Command::CheckRule {
+            project_id: project.clone(),
+            input: sample_input(),
+            exclude: Some(rule_id),
+        },
+    ]
+}
+
+fn sample_input() -> RuleInput {
+    RuleInput {
+        title: "Squash merges only".into(),
+        body: "Use squash merges".into(),
+        scope: RuleScope::Project,
+        tags: Vec::new(),
+        reason: None,
+    }
+}

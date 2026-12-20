@@ -6,18 +6,18 @@ use super::{
     test_storage_service,
 };
 use crate::{DaemonIdentity, MemoryService, ShutdownHandle, UiServer};
-use kas_app::PlanService;
 use kas_app::ports::EmbedderStatus;
-use kas_app::ports::PlanRepo;
+use kas_app::ports::{MemoryRepo, PlanRepo, RuleRepo};
 use kas_app::testing::{
     FakeBackupStore, FakeCommandRunner, FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery,
-    FakePlanRepo, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes,
+    FakePlanRepo, FakeRuleRepo, FakeSettingsRepo, FakeWorkspace, InMemorySecretStore, MemoryFakes,
     ScriptedProviderSetup, memory_deps, utc_limit_service,
 };
 use kas_app::{
     AgentService, BroadcastEventBus, CommandService, DataService, Deps, EventBus, LimitService,
     MailboxService, ModelCatalogService, ProviderSetupService, SecretStore, SettingsRepo,
 };
+use kas_app::{PlanService, RulesService};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -60,6 +60,8 @@ pub struct UiHarness {
     pub memory_fakes: MemoryFakes,
     /// In-memory plan repo shared with the server.
     pub plans: Arc<FakePlanRepo>,
+    /// Rules service shared with the server (tests seed proposals here).
+    pub rules: Arc<RulesService>,
     /// File that stores `{ "semantic_search": bool }` for this harness.
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
@@ -122,6 +124,16 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         deps.clone(),
         Arc::clone(&plans) as Arc<dyn PlanRepo>,
     ));
+    let rules = Arc::new(
+        RulesService::new(
+            deps.clone(),
+            memory_fakes.deps(),
+            Arc::new(FakeRuleRepo::new(
+                Arc::clone(&memory_fakes.records) as Arc<dyn MemoryRepo>
+            )) as Arc<dyn RuleRepo>,
+        )
+        .with_plans(Arc::clone(&plans) as Arc<dyn PlanRepo>),
+    );
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
         Arc::clone(&memory_fakes.embedder),
@@ -175,6 +187,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             model_catalog,
             memory,
             plan,
+            rules: Arc::clone(&rules),
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
@@ -217,6 +230,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         secrets,
         memory_fakes,
         plans,
+        rules,
         semantic_settings,
         shutdown,
     }

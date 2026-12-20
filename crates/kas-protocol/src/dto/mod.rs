@@ -16,6 +16,7 @@ mod plan;
 mod project;
 mod provider_setup;
 mod resources;
+mod rules;
 mod settings;
 mod storage;
 mod task;
@@ -63,6 +64,10 @@ pub use provider_setup::{
 pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView,
+};
+pub use rules::{
+    CheckKind, RuleCheck, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope,
+    RuleSource, RuleView, StaleReason, StaleRule,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

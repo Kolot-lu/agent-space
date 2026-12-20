@@ -316,4 +316,31 @@ pub enum CommandOutput {
         /// Phase.
         phase: dto::PlanPhase,
     },
+    /// Project rules matching a list filter.
+    Rules {
+        /// Rules in store order after the filter.
+        rules: Vec<dto::RuleView>,
+    },
+    /// One rule, with supersede history on `GetRule` and empty history after a write.
+    Rule {
+        /// Rule view.
+        rule: dto::RuleView,
+        /// This rule and its predecessors, newest first. Empty after a write.
+        history: Vec<dto::RecordVersion>,
+    },
+    /// Active rules that look unused, unconfirmed, or point at gone files or modules.
+    StaleRules {
+        /// Stale rules, oldest first.
+        rules: Vec<dto::StaleRule>,
+    },
+    /// Duplicate and conflict pairs among Active rules.
+    RuleConflicts {
+        /// Pairs, Conflict first, then similarity descending.
+        pairs: Vec<dto::RulePairIssue>,
+    },
+    /// Duplicate and conflict hits for a draft rule.
+    RuleIssues {
+        /// Hits, Conflict first, then similarity descending.
+        issues: Vec<dto::RuleIssue>,
+    },
 }

@@ -8,5 +8,7 @@ mod checks;
 mod classify;
 #[path = "parity/plan_samples.rs"]
 mod plan_samples;
+#[path = "parity/rule_samples.rs"]
+mod rule_samples;
 #[path = "parity/samples.rs"]
 mod samples;

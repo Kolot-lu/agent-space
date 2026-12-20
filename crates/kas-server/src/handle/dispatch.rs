@@ -267,6 +267,48 @@ impl Handler {
                 self.set_task_plan(project_id, task_id, phase_id, node_ids, estimate)
                     .await
             }
+            Command::ListRules {
+                project_id,
+                statuses,
+                tag,
+                scope,
+            } => self.list_rules(project_id, statuses, tag, scope).await,
+            Command::GetRule {
+                project_id,
+                rule_id,
+            } => self.get_rule(project_id, rule_id).await,
+            Command::AddRule { project_id, input } => self.add_rule(project_id, input).await,
+            Command::ApproveRule {
+                project_id,
+                rule_id,
+                edit,
+            } => self.approve_rule(project_id, rule_id, edit).await,
+            Command::RejectRule {
+                project_id,
+                rule_id,
+                reason,
+            } => self.reject_rule(project_id, rule_id, reason).await,
+            Command::EditRule {
+                project_id,
+                rule_id,
+                input,
+            } => self.edit_rule(project_id, rule_id, input).await,
+            Command::RetireRule {
+                project_id,
+                rule_id,
+                reason,
+            } => self.retire_rule(project_id, rule_id, reason).await,
+            Command::ConfirmRule {
+                project_id,
+                rule_id,
+            } => self.confirm_rule(project_id, rule_id).await,
+            Command::ListStaleRules { project_id } => self.list_stale_rules(project_id).await,
+            Command::ListRuleConflicts { project_id } => self.list_rule_conflicts(project_id).await,
+            Command::CheckRule {
+                project_id,
+                input,
+                exclude,
+            } => self.check_rule(project_id, input, exclude).await,
         }
     }
 }
