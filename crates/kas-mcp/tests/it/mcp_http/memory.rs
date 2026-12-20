@@ -61,7 +61,10 @@ async fn memory_read_tools_return_seeded_data() {
     let summary = call_coord_tool(&fx, "get_module_summary", r#"{"path":"src"}"#).await;
     assert!(summary.contains("src module"), "{summary}");
     let missing = call_coord_tool(&fx, "get_module_summary", r#"{"path":"missing"}"#).await;
-    assert_eq!(missing, "no summary for missing yet");
+    assert_eq!(
+        missing,
+        "summary of missing is being written; ask again in a minute"
+    );
     let search = call_coord_tool(&fx, "search_memory", r#"{"query":"write lock"}"#).await;
     assert!(search.contains("[fact] Index lock"), "{search}");
     assert!(
@@ -79,6 +82,47 @@ async fn memory_read_tools_return_seeded_data() {
     assert!(record.contains("kind=fact"), "{record}");
     assert!(record.contains("title=Kept"), "{record}");
     assert!(record.contains("body=remember returns an id"), "{record}");
+}
+
+#[tokio::test]
+async fn missing_summary_is_queued_and_reported_as_being_written() {
+    let fx = fixture("kas-mcp-memory-wt").await;
+    let missing = call_coord_tool(&fx, "get_module_summary", r#"{"path":"missing"}"#).await;
+    assert_eq!(
+        missing,
+        "summary of missing is being written; ask again in a minute"
+    );
+    let pending = fx.app.memory().pending_summaries();
+    assert!(
+        pending.iter().any(|(_, path)| path == "missing"),
+        "{pending:?}"
+    );
+}
+
+#[tokio::test]
+async fn stale_summary_keeps_the_stale_note_and_is_queued() {
+    let fx = fixture("kas-mcp-memory-wt").await;
+    seed_memory(&fx).await;
+    let summary = call_coord_tool(&fx, "get_module_summary", r#"{"path":"src"}"#).await;
+    assert!(summary.contains("src module"), "{summary}");
+    assert!(summary.contains("(stale)"), "{summary}");
+    let pending = fx.app.memory().pending_summaries();
+    assert!(pending.iter().any(|(_, path)| path == "src"), "{pending:?}");
+}
+
+#[tokio::test]
+async fn missing_overview_is_queued_and_reported_as_being_written() {
+    let fx = fixture("kas-mcp-memory-wt").await;
+    let overview = call_coord_tool(&fx, "get_project_overview", "{}").await;
+    assert!(
+        overview.contains("summary of project overview is being written; ask again in a minute"),
+        "{overview}"
+    );
+    let pending = fx.app.memory().pending_summaries();
+    assert!(
+        pending.iter().any(|(_, path)| path.is_empty()),
+        "{pending:?}"
+    );
 }
 
 #[tokio::test]

@@ -9,6 +9,7 @@ mod search;
 mod search_view;
 mod semantic;
 mod service;
+mod summaries;
 mod views;
 
 pub use deps::MemoryDeps;
@@ -17,6 +18,7 @@ pub(crate) use search::snippet;
 pub use search_view::{MemoryHitView, MemorySearchPage};
 pub use semantic::{SemanticModelInfo, SemanticSearchStatus};
 pub use service::{IndexReport, MemoryService, MemoryStatus};
+pub use summaries::AgentSummarizer;
 pub(crate) use views::render_symbol;
 
 use super::lookup::load_project as lookup_project;

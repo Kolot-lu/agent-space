@@ -1,9 +1,8 @@
 //! Memory and context services wired at the composition root.
 
 use crate::memory_settings::{load_semantic_search, local_embedder_config};
-use kas_app::ports::{Summarizer, SummaryRequest};
-use kas_app::services::{ContextService, MemoryDeps, MemoryService};
-use kas_app::{AppError, AppResult, Deps};
+use kas_app::services::{AgentSummarizer, ContextService, MemoryDeps, MemoryService};
+use kas_app::{Deps, SettingsService};
 use kas_embed::{LocalEmbedder, SwitchableEmbedder};
 use kas_index::TreeSitterIndexer;
 use kas_runtime::GitRepoFiles;
@@ -32,6 +31,7 @@ pub(crate) fn build_memory(
     deps: &Deps,
     store: &Store,
     data_dir: &Path,
+    settings: Arc<SettingsService>,
 ) -> anyhow::Result<MemoryStack> {
     let enabled = load_semantic_search(data_dir);
     let local = Arc::new(LocalEmbedder::new(local_embedder_config(data_dir)));
@@ -48,7 +48,11 @@ pub(crate) fn build_memory(
                 TreeSitterIndexer::new().map_err(|err| anyhow::anyhow!("code indexer: {err}"))?,
             ),
             files: Arc::new(GitRepoFiles::new()),
-            summarizer: Arc::new(UnavailableSummarizer),
+            summarizer: Arc::new(AgentSummarizer::new(
+                deps.clone(),
+                settings,
+                Arc::clone(&deps.connector),
+            )),
         },
     ));
     let context = Arc::new(ContextService::new(deps.clone(), Arc::clone(&memory)));
@@ -57,16 +61,4 @@ pub(crate) fn build_memory(
         context,
         embedder,
     })
-}
-
-/// Summarizer used until module summaries are wired.
-struct UnavailableSummarizer;
-
-#[async_trait::async_trait]
-impl Summarizer for UnavailableSummarizer {
-    async fn summarize(&self, _request: SummaryRequest) -> AppResult<String> {
-        Err(AppError::Provider(
-            "module summaries are not available yet".into(),
-        ))
-    }
 }

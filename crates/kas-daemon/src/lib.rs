@@ -22,6 +22,7 @@ mod model_catalog_jobs;
 mod overlap_jobs;
 mod semantic_search;
 mod storage_jobs;
+mod summary_jobs;
 mod system;
 mod tracing_init;
 

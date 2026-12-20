@@ -21,7 +21,7 @@ pub(crate) use commands::{
 pub(crate) use events::format_agent_event;
 pub(crate) use memory::{
     OVERVIEW_CODE_MAP_BUDGET, format_code_map, format_memory_record, format_module_summary,
-    format_project_memory_overview, format_search_results,
+    format_project_memory_overview, format_search_results, format_summary_pending,
 };
 pub(crate) use models::{format_model_catalog, format_model_settings, format_provider};
 

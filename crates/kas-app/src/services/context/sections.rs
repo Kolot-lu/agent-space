@@ -73,8 +73,16 @@ impl ContextService {
 
     async fn summary_item(&self, task: &Task, path: &str) -> AppResult<Option<PackItem>> {
         match self.memory.module_summary(task.project_id(), path).await {
-            Ok(view) => Ok(Some(summary_pack_item(view, path))),
-            Err(AppError::NotFound { .. }) => Ok(None),
+            Ok(view) => {
+                if view.stale {
+                    self.memory.request_summary(task.project_id(), path);
+                }
+                Ok(Some(summary_pack_item(view, path)))
+            }
+            Err(AppError::NotFound { .. }) => {
+                self.memory.request_summary(task.project_id(), path);
+                Ok(None)
+            }
             Err(err) => Err(err),
         }
     }

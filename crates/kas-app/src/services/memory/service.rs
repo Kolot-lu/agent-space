@@ -4,6 +4,7 @@
 
 use super::MemoryDeps;
 use super::lookup_project;
+use super::summaries::SummaryQueue;
 use crate::ports::{EmbedderStatus, RecordFilter};
 use crate::{AppResult, Deps};
 use kas_domain::ProjectId;
@@ -16,6 +17,7 @@ pub struct MemoryService {
     pub(super) deps: Deps,
     pub(super) memory: MemoryDeps,
     last_indexed: Mutex<HashMap<ProjectId, OffsetDateTime>>,
+    pub(super) summaries_queue: SummaryQueue,
 }
 
 /// Outcome of one incremental code-map refresh (`MemoryService::refresh_index`).
@@ -58,6 +60,7 @@ impl MemoryService {
             deps,
             memory,
             last_indexed: Mutex::new(HashMap::new()),
+            summaries_queue: SummaryQueue::new(),
         }
     }
 

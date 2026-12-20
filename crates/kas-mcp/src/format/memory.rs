@@ -34,6 +34,17 @@ pub(crate) fn format_code_map(slice: &CodeMapSlice) -> String {
     lines.join("\n")
 }
 
+/// MCP note when a summary is missing and a background write was queued.
+#[must_use]
+pub(crate) fn format_summary_pending(path: &str) -> String {
+    let label = if path.is_empty() {
+        "project overview"
+    } else {
+        path
+    };
+    format!("summary of {label} is being written; ask again in a minute")
+}
+
 /// Summary text, with a `(stale)` note when the cached tree hash is outdated.
 #[must_use]
 pub(crate) fn format_module_summary(view: &SummaryView) -> String {

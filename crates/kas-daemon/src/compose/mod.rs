@@ -14,6 +14,7 @@ use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
 use crate::overlap_jobs::spawn_overlap_jobs;
 use crate::storage_jobs::spawn_storage_jobs;
+use crate::summary_jobs::spawn_summary_jobs;
 use commands::build_command_service;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
@@ -249,7 +250,8 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         config.data_dir.join("providers"),
     )?;
     let model_catalog = wire_model_catalog(&deps, &store, connector.as_ref(), &provider_setup);
-    let memory_stack = memory::build_memory(&deps, &store, &config.data_dir)?;
+    let memory_stack =
+        memory::build_memory(&deps, &store, &config.data_dir, Arc::clone(&settings))?;
     spawn_memory_jobs(
         Arc::clone(&memory_stack.memory),
         deps.clone(),
@@ -261,6 +263,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         Arc::clone(&memory_stack.embedder),
         Arc::clone(&governor),
     );
+    spawn_summary_jobs(Arc::clone(&memory_stack.memory), Arc::clone(&governor));
     let limits = limits::wire_limit_service(
         &deps,
         Arc::clone(&agents),
