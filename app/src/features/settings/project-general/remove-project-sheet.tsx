@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button } from "../../../ui";
+import { AppDialog, Button } from "../../../ui";
 import { FieldError } from "../field-error";
 import { middleTruncatePath } from "./middle-truncate-path";
 import type { RemoveProjectController } from "./remove-project-controller";
@@ -21,7 +20,7 @@ export function RemoveProjectSheet(props: RemoveProjectSheetProps) {
   const isBusy = () => sheet.busy();
 
   return (
-    <Dialog
+    <AppDialog
       open={sheet.open()}
       animation="fade"
       role="alertdialog"
@@ -34,7 +33,6 @@ export function RemoveProjectSheet(props: RemoveProjectSheetProps) {
           sheet.closeSheet();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[480px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="remove-project-sheet" class="gap-3 p-4">
@@ -76,6 +74,6 @@ export function RemoveProjectSheet(props: RemoveProjectSheetProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

@@ -1,7 +1,6 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
 import type { MemoryKind } from "../../api";
-import { Button, SelectField, TextInput } from "../../ui";
+import { AppDialog, Button, SelectField, TextInput } from "../../ui";
 import { ADD_RECORD_KINDS } from "./record-kinds";
 import type { RecordsController } from "./records-controller";
 
@@ -17,7 +16,7 @@ export function MemoryAddDialog(props: MemoryAddDialogProps) {
   const draft = () => controller.addDraft();
   const errors = () => controller.addErrors();
   return (
-    <Dialog
+    <AppDialog
       open={controller.addOpen()}
       animation="fade"
       accessibilityLabel="Add record"
@@ -26,7 +25,6 @@ export function MemoryAddDialog(props: MemoryAddDialogProps) {
           controller.closeAdd();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[460px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="memory-add-dialog" class="gap-0">
@@ -97,7 +95,7 @@ export function MemoryAddDialog(props: MemoryAddDialogProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

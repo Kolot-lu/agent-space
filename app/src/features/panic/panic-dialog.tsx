@@ -1,6 +1,5 @@
 import { Text, View, keymap } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, Icon } from "../../ui";
+import { AppDialog, Button, Icon } from "../../ui";
 import {
   formatAgentsPreviewLine,
   formatCommandsPreviewLine,
@@ -30,7 +29,7 @@ export function PanicDialog(props: PanicDialogProps) {
   };
 
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       role="alertdialog"
@@ -42,7 +41,6 @@ export function PanicDialog(props: PanicDialogProps) {
           props.onClose();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[500px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="panic-dialog" class="gap-0">
@@ -141,7 +139,7 @@ export function PanicDialog(props: PanicDialogProps) {
           </If>
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

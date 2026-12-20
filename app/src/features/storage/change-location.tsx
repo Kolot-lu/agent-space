@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, TextInput } from "../../ui";
+import { AppDialog, Button, TextInput } from "../../ui";
 import { FieldError } from "../settings/field-error";
 import type { StorageController } from "./controller";
 import { formatStorageSize } from "./format";
@@ -17,7 +16,7 @@ export type ChangeLocationDialogProps = {
 export function ChangeLocationDialog(props: ChangeLocationDialogProps) {
   const controller = props.controller;
   return (
-    <Dialog
+    <AppDialog
       open={controller.locationOpen()}
       animation="fade"
       accessibilityLabel="Change storage location"
@@ -26,7 +25,6 @@ export function ChangeLocationDialog(props: ChangeLocationDialogProps) {
           controller.closeLocation();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[480px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="storage-location-dialog" class="gap-3 p-4">
@@ -83,6 +81,6 @@ export function ChangeLocationDialog(props: ChangeLocationDialogProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

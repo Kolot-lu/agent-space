@@ -1,6 +1,5 @@
 import { Text, View, signal } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, TextInput } from "../../ui";
+import { AppDialog, Button, TextInput } from "../../ui";
 import { FieldError } from "../settings/field-error";
 import { providerMeta } from "./provider-meta";
 
@@ -45,7 +44,7 @@ export function ApiKeySheet(props: ApiKeySheetProps) {
   }
 
   return (
-    <Dialog
+    <AppDialog
       open={open()}
       animation="fade"
       accessibilityLabel={`Use an API key for ${name()}`}
@@ -54,7 +53,6 @@ export function ApiKeySheet(props: ApiKeySheetProps) {
           close();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[500px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="api-key-sheet" class="gap-3 p-4">
@@ -124,6 +122,6 @@ export function ApiKeySheet(props: ApiKeySheetProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

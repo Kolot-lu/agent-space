@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, SelectField, TextInput } from "../../ui";
+import { AppDialog, Button, SelectField, TextInput } from "../../ui";
 import type { RulesController } from "./rules-controller";
 import { RuleIssueLine } from "./rules-issue";
 
@@ -28,7 +27,7 @@ export function RulesSheetView(props: RulesSheetViewProps) {
   const roles = () =>
     controller.roles().map((role) => ({ value: role, label: role }));
   return (
-    <Dialog
+    <AppDialog
       open={controller.sheetOpen()}
       animation="fade"
       accessibilityLabel={title()}
@@ -37,7 +36,6 @@ export function RulesSheetView(props: RulesSheetViewProps) {
           controller.closeSheet();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[520px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="rules-sheet" class="gap-0">
@@ -151,7 +149,7 @@ export function RulesSheetView(props: RulesSheetViewProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

@@ -1,6 +1,5 @@
 import { Text } from "nsh";
-import { Dialog } from "nsh/base";
-import { LoadingIndicator, Panel } from "../../../ui";
+import { AppDialog, LoadingIndicator, Panel } from "../../../ui";
 
 export type RestoreOverlayProps = {
   readonly open: boolean;
@@ -13,14 +12,13 @@ export type RestoreOverlayProps = {
 export function RestoreOverlay(props: RestoreOverlayProps) {
   const label = () => props.label ?? "the selected backup";
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       role="alertdialog"
       accessibilityLabel="Restoring backup"
       closeOnEscape={false}
       closeOnBackdropPress={false}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[360px] max-w-[92%]"
     >
       <Panel
@@ -38,6 +36,6 @@ export function RestoreOverlay(props: RestoreOverlayProps) {
           }
         </Text>
       </Panel>
-    </Dialog>
+    </AppDialog>
   );
 }

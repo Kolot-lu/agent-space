@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button } from "../../ui";
+import { AppDialog, Button } from "../../ui";
 import type { OutdatedDaemonController } from "./controller";
 
 export type OutdatedDaemonConfirmSheetProps = {
@@ -18,7 +17,7 @@ export function OutdatedDaemonConfirmSheet(
   const title = "Stop agents and restart?";
 
   return (
-    <Dialog
+    <AppDialog
       open={controller.confirmOpen()}
       animation="fade"
       role="alertdialog"
@@ -31,7 +30,6 @@ export function OutdatedDaemonConfirmSheet(
           controller.closeConfirm();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[480px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="outdated-daemon-confirm" class="gap-3 p-4">
@@ -67,6 +65,6 @@ export function OutdatedDaemonConfirmSheet(
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

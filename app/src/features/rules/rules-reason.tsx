@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, TextInput } from "../../ui";
+import { AppDialog, Button, TextInput } from "../../ui";
 import type { RulesController } from "./rules-controller";
 
 export type RulesReasonProps = {
@@ -15,7 +14,7 @@ export function RulesReason(props: RulesReasonProps) {
   const title = () =>
     controller.reasonKind() === "reject" ? "Reject rule" : "Retire rule";
   return (
-    <Dialog
+    <AppDialog
       open={controller.reasonOpen()}
       animation="fade"
       accessibilityLabel={title()}
@@ -24,7 +23,6 @@ export function RulesReason(props: RulesReasonProps) {
           controller.closeReason();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[420px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="rules-reason" class="gap-3 px-[18px] py-4">
@@ -56,6 +54,6 @@ export function RulesReason(props: RulesReasonProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

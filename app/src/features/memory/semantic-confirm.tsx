@@ -1,7 +1,12 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
 import type { SemanticModelInfo } from "../../generated";
-import { Button, Icon, displayHomePath, formatByteSize } from "../../ui";
+import {
+  AppDialog,
+  Button,
+  Icon,
+  displayHomePath,
+  formatByteSize,
+} from "../../ui";
 
 export type SemanticConfirmProps = {
   readonly open: boolean;
@@ -37,7 +42,7 @@ export function SemanticConfirmDialog(props: SemanticConfirmProps) {
     return formatByteSize(bytes);
   };
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       role="alertdialog"
@@ -47,7 +52,6 @@ export function SemanticConfirmDialog(props: SemanticConfirmProps) {
           props.onClose();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[460px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="memory-sem-confirm" class="gap-0">
@@ -101,7 +105,7 @@ export function SemanticConfirmDialog(props: SemanticConfirmProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

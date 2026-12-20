@@ -1,5 +1,4 @@
 import { Text, View, cleanup, effect, signal, untracked } from "nsh";
-import { Dialog } from "nsh/base";
 import {
   errorMessage,
   resolveModel,
@@ -7,6 +6,7 @@ import {
   type DaemonClient,
 } from "../../api";
 import type { Agent, ModelChoice, ProjectId } from "../../generated";
+import { AppDialog } from "../../ui";
 import { copyChoice, createModelCatalog } from "../settings";
 import { NewAgentFields, NewAgentFooter, DEFAULT_PERMISSION_MODE } from "./new-agent-fields";
 import {
@@ -208,7 +208,7 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
   };
 
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       accessibilityLabel="New agent"
@@ -217,7 +217,6 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
           close();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[560px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="new-agent-sheet" class="gap-3 p-4">
@@ -253,6 +252,6 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
           onCreate={() => void submit()}
         />
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, Checkbox, Icon, Panel } from "../../ui";
+import { AppDialog, Button, Checkbox, Icon, Panel } from "../../ui";
 import type { CommandRun } from "../../generated";
 import {
   classLabel,
@@ -30,7 +29,7 @@ export function MemoryAskDialog(props: MemoryAskDialogProps) {
   const selectedCount = () => controller.selectedCount();
 
   return (
-    <Dialog
+    <AppDialog
       open={controller.dialogOpen()}
       animation="fade"
       role="dialog"
@@ -42,7 +41,6 @@ export function MemoryAskDialog(props: MemoryAskDialogProps) {
           controller.closeDialog();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[600px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="memory-ask-dialog" class="gap-0">
@@ -148,7 +146,7 @@ export function MemoryAskDialog(props: MemoryAskDialogProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

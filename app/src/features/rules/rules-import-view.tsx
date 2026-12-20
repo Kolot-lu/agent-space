@@ -1,7 +1,7 @@
 import { List, Text, View } from "nsh";
-import { Dialog } from "nsh/base";
 import type { RuleFileFormat, RuleImportCandidate } from "../../generated";
 import {
+  AppDialog,
   Button,
   EmptyState,
   LoadingIndicator,
@@ -50,7 +50,7 @@ export function RulesImportView(props: RulesImportViewProps) {
       controller.importSelected(),
     );
   return (
-    <Dialog
+    <AppDialog
       open={controller.importOpen()}
       animation="fade"
       accessibilityLabel="Import rules"
@@ -59,7 +59,6 @@ export function RulesImportView(props: RulesImportViewProps) {
           controller.closeImport();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[760px] max-w-[92%] max-h-[86%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="rules-import" class="gap-0">
@@ -231,6 +230,6 @@ export function RulesImportView(props: RulesImportViewProps) {
           </If>
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

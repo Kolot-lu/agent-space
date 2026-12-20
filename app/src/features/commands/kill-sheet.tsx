@@ -1,6 +1,5 @@
 import { Text, View, signal } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button, TextInput } from "../../ui";
+import { AppDialog, Button, TextInput } from "../../ui";
 
 export type KillSheetProps = {
   readonly open: boolean;
@@ -28,7 +27,7 @@ export function KillSheet(props: KillSheetProps) {
   }
 
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       role="alertdialog"
@@ -40,7 +39,6 @@ export function KillSheet(props: KillSheetProps) {
           close();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[480px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="kill-command-sheet" class="gap-3 p-4">
@@ -87,6 +85,6 @@ export function KillSheet(props: KillSheetProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

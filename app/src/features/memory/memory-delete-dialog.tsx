@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button } from "../../ui";
+import { AppDialog, Button } from "../../ui";
 import type { RecordsController } from "./records-controller";
 
 export type MemoryDeleteDialogProps = {
@@ -14,7 +13,7 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps) {
   const controller = props.controller;
   const title = () => controller.record()?.title ?? "this record";
   return (
-    <Dialog
+    <AppDialog
       open={controller.deleteOpen()}
       animation="fade"
       role="alertdialog"
@@ -24,7 +23,6 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps) {
           controller.cancelDelete();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[400px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="memory-delete-dialog" class="gap-0">
@@ -51,6 +49,6 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

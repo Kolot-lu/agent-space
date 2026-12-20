@@ -2,10 +2,10 @@ import type { JSX } from "nsh";
 import { Text, View } from "nsh";
 import {
   Command,
-  Dialog,
   type CommandEntry,
   type CommandItem,
 } from "nsh/base";
+import { AppDialog } from "./app-dialog";
 
 export type CommandPaletteProps = {
   readonly open: boolean;
@@ -31,12 +31,11 @@ export type CommandPaletteProps = {
 export function CommandPalette(props: CommandPaletteProps) {
   const emptyLabel = () => props.emptyLabel ?? "No matches";
   return (
-    <Dialog
+    <AppDialog
       open={props.open}
       animation="fade"
       accessibilityLabel={props.accessibilityLabel ?? "Command palette"}
       onOpenChange={({ open }) => props.onOpenChange?.(open)}
-      backdropClass="bg-foreground/40"
       class="m-auto mt-[90px] mb-auto w-[580px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm overflow-hidden"
     >
       <View testID={props.testID ?? "command-palette"} class="w-full">
@@ -81,6 +80,6 @@ export function CommandPalette(props: CommandPaletteProps) {
           renderItem={props.renderItem}
         />
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }

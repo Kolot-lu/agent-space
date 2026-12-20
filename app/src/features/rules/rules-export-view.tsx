@@ -1,7 +1,7 @@
 import { Scroll, Text, View } from "nsh";
-import { Dialog } from "nsh/base";
 import type { RuleExportFile, RuleFileFormat } from "../../generated";
 import {
+  AppDialog,
   Button,
   LoadingIndicator,
   SegmentedControl,
@@ -22,7 +22,7 @@ export type RulesExportViewProps = {
 export function RulesExportView(props: RulesExportViewProps) {
   const controller = props.controller;
   return (
-    <Dialog
+    <AppDialog
       open={controller.exportOpen()}
       animation="fade"
       accessibilityLabel="Export rules"
@@ -31,7 +31,6 @@ export function RulesExportView(props: RulesExportViewProps) {
           controller.closeExport();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[640px] max-w-[92%] max-h-[86%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
     >
       <View testID="rules-export" class="gap-0">
@@ -102,7 +101,7 @@ export function RulesExportView(props: RulesExportViewProps) {
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
 

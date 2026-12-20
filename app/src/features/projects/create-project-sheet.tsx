@@ -1,6 +1,5 @@
 import { Scroll, Text, View } from "nsh";
-import { Dialog } from "nsh/base";
-import { Button } from "../../ui";
+import { AppDialog, Button } from "../../ui";
 import type { ProjectSheetState } from "./create-project-state";
 import { ChooseFolder } from "./new-project/choose-folder";
 import { IdentityFields } from "./new-project/identity-fields";
@@ -12,7 +11,7 @@ import { ScanPanel } from "./new-project/scan-panel";
 export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState }) {
   const sheet = props.sheet;
   return (
-    <Dialog
+    <AppDialog
       open={sheet.sheetOpen()}
       animation="fade"
       accessibilityLabel="New project"
@@ -21,7 +20,6 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
           sheet.closeSheet();
         }
       }}
-      backdropClass="bg-foreground/40"
       class="m-auto w-[600px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
     >
       <View testID="projects-create-sheet">
@@ -156,6 +154,6 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
           />
         </View>
       </View>
-    </Dialog>
+    </AppDialog>
   );
 }
