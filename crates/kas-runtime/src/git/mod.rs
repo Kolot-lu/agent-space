@@ -1,5 +1,6 @@
 //! Git worktree lifecycle, folder scanning and code-map file reads.
 
+mod changed;
 mod checkpoint;
 mod cmd;
 mod folder_scan;

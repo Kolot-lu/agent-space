@@ -93,6 +93,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         scanner: storage_scanner,
     } = test_storage_service(&deps, Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
+    let overlap = kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer) as _);
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
@@ -158,6 +159,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             memory,
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
+            overlap,
             set_semantic_search,
             doctor: fake_doctor_runner(),
             identity: DaemonIdentity::for_tests(),

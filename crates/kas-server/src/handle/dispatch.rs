@@ -41,6 +41,7 @@ impl Handler {
             }
             Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
+            Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
             Command::GetTaskReview { task } => self.get_task_review(task).await,
             Command::ApproveTask { task } => self.approve_task(task).await,
             Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,

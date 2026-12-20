@@ -92,6 +92,7 @@ impl McpHandler {
             + Self::memory_coord_router()
             + Self::coord_agents_router()
             + Self::coord_tasks_router()
+            + Self::coord_overlaps_router()
             + Self::coord_checkpoints_router()
             + Self::coord_permissions_router()
             + Self::coord_project_router()

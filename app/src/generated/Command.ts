@@ -184,7 +184,11 @@ permission_mode?: PermissionMode, } | { "type": "list_tasks",
 /**
  * Project whose tasks to list.
  */
-project: ProjectId, } | { "type": "get_task_review", 
+project: ProjectId, } | { "type": "get_overlaps", 
+/**
+ * Project whose overlaps to list.
+ */
+project_id: ProjectId, } | { "type": "get_task_review", 
 /**
  * Task to review.
  */

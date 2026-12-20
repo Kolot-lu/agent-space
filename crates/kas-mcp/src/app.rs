@@ -3,8 +3,8 @@
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
-    MailboxService, ModelCatalogService, ProjectService, ResourceGovernor, ReviewService,
-    SettingsService, StorageService, TaskService,
+    MailboxService, ModelCatalogService, OverlapService, ProjectService, ResourceGovernor,
+    ReviewService, SettingsService, StorageService, TaskService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -21,6 +21,7 @@ pub struct McpApp {
     commands: Arc<CommandService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
+    overlap: Arc<OverlapService>,
     settings: Arc<SettingsService>,
     model_catalog: Arc<ModelCatalogService>,
     memory: Arc<MemoryService>,
@@ -43,6 +44,7 @@ impl Clone for McpApp {
             commands: Arc::clone(&self.commands),
             governor: Arc::clone(&self.governor),
             storage: Arc::clone(&self.storage),
+            overlap: Arc::clone(&self.overlap),
             settings: Arc::clone(&self.settings),
             model_catalog: Arc::clone(&self.model_catalog),
             memory: Arc::clone(&self.memory),
@@ -71,6 +73,7 @@ impl McpApp {
         commands: Arc<CommandService>,
         governor: Arc<ResourceGovernor>,
         storage: Arc<StorageService>,
+        overlap: Arc<OverlapService>,
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
@@ -93,6 +96,7 @@ impl McpApp {
             commands,
             governor,
             storage,
+            overlap,
             settings,
             model_catalog,
             memory,
@@ -129,6 +133,12 @@ impl McpApp {
     #[must_use]
     pub fn storage(&self) -> &StorageService {
         &self.storage
+    }
+
+    /// Overlap detection across active tasks.
+    #[must_use]
+    pub fn overlap(&self) -> &OverlapService {
+        &self.overlap
     }
 
     /// In-memory model defaults and last-used choices.

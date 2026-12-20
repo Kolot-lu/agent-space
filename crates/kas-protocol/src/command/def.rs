@@ -203,6 +203,12 @@ pub enum Command {
         /// Project whose tasks to list.
         project: ProjectId,
     },
+    /// Current overlapping active-task pairs in a project.
+    /// Returns [`CommandOutput::Overlaps`](crate::CommandOutput::Overlaps).
+    GetOverlaps {
+        /// Project whose overlaps to list.
+        project_id: ProjectId,
+    },
     /// Branch review snapshot for a task in Review.
     /// Returns [`CommandOutput::TaskReview`](crate::CommandOutput::TaskReview).
     GetTaskReview {

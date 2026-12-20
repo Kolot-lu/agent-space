@@ -151,6 +151,8 @@ mod limits;
 mod memory;
 #[path = "ws_client/messages.rs"]
 mod messages;
+#[path = "ws_client/overlaps.rs"]
+mod overlaps;
 #[path = "ws_client/permissions.rs"]
 mod permissions;
 #[path = "ws_client/resources.rs"]

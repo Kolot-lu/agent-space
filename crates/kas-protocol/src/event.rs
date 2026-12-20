@@ -133,4 +133,9 @@ pub enum Event {
         /// Project whose zone changed.
         project_id: ProjectId,
     },
+    /// Overlapping active-task pairs changed. Clients refetch with `GetOverlaps`.
+    OverlapsChanged {
+        /// Project whose overlaps changed.
+        project_id: ProjectId,
+    },
 }

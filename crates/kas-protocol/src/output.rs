@@ -57,6 +57,11 @@ pub enum CommandOutput {
         /// Tasks.
         tasks: Vec<Task>,
     },
+    /// Overlapping active-task pairs.
+    Overlaps {
+        /// Pairs sorted with `task_a` before `task_b`.
+        overlaps: Vec<dto::Overlap>,
+    },
     /// A single task.
     Task {
         /// Task.

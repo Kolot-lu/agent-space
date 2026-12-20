@@ -17,6 +17,7 @@ mod message;
 mod model;
 mod model_defaults;
 mod names;
+mod overlap;
 mod paths;
 mod permission;
 mod project;
@@ -64,6 +65,7 @@ pub use names::{
     AgentName, ModelId, ProjectName, ProviderId, ReasoningEffort, RepoName, RoleName, SessionId,
     TaskTitle,
 };
+pub use overlap::overlapping_paths;
 pub use paths::plain_path;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,

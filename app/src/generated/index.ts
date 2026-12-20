@@ -68,6 +68,7 @@ export * from "./ModelOption";
 export * from "./ModelSettings";
 export * from "./NewAgent";
 export * from "./Outcome";
+export * from "./Overlap";
 export * from "./PauseReason";
 export * from "./PermissionMode";
 export * from "./PermissionOption";

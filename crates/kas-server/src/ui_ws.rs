@@ -16,8 +16,8 @@ use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SettingsService, StorageService,
+    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService,
+    ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -42,6 +42,7 @@ pub(crate) struct UiState {
     pub(crate) memory: Arc<MemoryService>,
     pub(crate) governor: Arc<ResourceGovernor>,
     pub(crate) storage: Arc<StorageService>,
+    pub(crate) overlap: Arc<OverlapService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
     pub(crate) identity: DaemonIdentity,
@@ -90,6 +91,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             memory: Arc::clone(&state.memory),
             governor: Arc::clone(&state.governor),
             storage: Arc::clone(&state.storage),
+            overlap: Arc::clone(&state.overlap),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             doctor: Arc::clone(&state.doctor),
             identity: state.identity.clone(),

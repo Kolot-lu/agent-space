@@ -9,6 +9,7 @@ mod doctor;
 mod limit;
 mod memory;
 mod message;
+mod overlap;
 mod permission;
 mod project;
 mod provider_setup;
@@ -35,6 +36,7 @@ pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use limit::LimitState;
 pub use memory::{EmbedderState, MemoryStatus, SemanticSearchStatus};
 pub use message::{Message, MessageKind, Recipient, Sender};
+pub use overlap::Overlap;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };

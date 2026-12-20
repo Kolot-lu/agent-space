@@ -8,8 +8,8 @@ use kas_app::ports::Embedder;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SettingsService, StorageService,
+    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService,
+    ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
@@ -28,6 +28,7 @@ pub(super) struct AppServices {
     pub(super) commands: Arc<CommandService>,
     pub(super) governor: Arc<ResourceGovernor>,
     pub(super) storage: Arc<StorageService>,
+    pub(super) overlap: Arc<OverlapService>,
     pub(super) panic: Arc<PanicService>,
     pub(super) review: Arc<ReviewService>,
     pub(super) checkpoints: Arc<CheckpointService>,
@@ -83,6 +84,7 @@ impl AppServices {
                 memory: Arc::clone(&self.memory),
                 governor: Arc::clone(&self.governor),
                 storage: Arc::clone(&self.storage),
+                overlap: Arc::clone(&self.overlap),
                 set_semantic_search,
                 doctor,
                 identity: DaemonIdentity {

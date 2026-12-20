@@ -4,8 +4,9 @@ use super::StorageService;
 use super::resolve_zone;
 use crate::AppEvent;
 use crate::ports::DeviceProfile;
+use crate::services::coordinator_note::note_coordinator;
 use crate::services::resources::{DiskLevel, disk_free_percent, disk_level};
-use kas_domain::{Actor, AgentKind, CleanupRequest, Project, ProjectId};
+use kas_domain::{Actor, CleanupRequest, Project, ProjectId};
 use std::path::PathBuf;
 use std::sync::MutexGuard;
 
@@ -136,7 +137,7 @@ impl StorageService {
                 format_bytes(zone_free),
                 format_bytes(zone_auto)
             );
-            self.note_coordinator(project.id(), body).await;
+            self.send_coordinator_note(project.id(), body).await;
         }
     }
 
@@ -151,7 +152,7 @@ impl StorageService {
                 "Disk space is critically low: {} free ({percent} %). Cleanup would free: {listing}. No files were deleted. Use cleanup_storage or free space.",
                 format_bytes(free)
             );
-            self.note_coordinator(project.id(), body).await;
+            self.send_coordinator_note(project.id(), body).await;
         }
     }
 
@@ -205,20 +206,15 @@ impl StorageService {
             .map_or((0, 0), |report| (report.free_bytes, report.auto_bytes))
     }
 
-    async fn note_coordinator(&self, project: ProjectId, body: String) {
-        let Ok(agents) = self.deps.agents.list_by_project(project).await else {
-            return;
-        };
-        let Some(coord) = agents
-            .into_iter()
-            .find(|agent| agent.kind() == AgentKind::Coordinator)
-        else {
-            return;
-        };
-        let agent = coord.id();
-        if let Err(err) = self.deps.deliverer.deliver_inbox_prompt(agent, body).await {
-            tracing::warn!(%agent, %err, "disk note delivery failed");
-        }
+    async fn send_coordinator_note(&self, project: ProjectId, body: String) {
+        note_coordinator(
+            self.deps.agents.as_ref(),
+            self.deps.deliverer.as_ref(),
+            project,
+            body,
+            "disk",
+        )
+        .await;
     }
 }
 

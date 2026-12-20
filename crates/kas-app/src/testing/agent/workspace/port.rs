@@ -1,0 +1,179 @@
+//! [`Workspace`] implementation for [`FakeWorkspace`].
+
+use super::FakeWorkspace;
+use crate::ports::{
+    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
+    WorktreeRemoval,
+};
+use crate::testing::util::lock;
+use crate::{AppError, AppResult};
+use kas_domain::AgentName;
+use std::path::{Path, PathBuf};
+
+#[async_trait::async_trait]
+impl Workspace for FakeWorkspace {
+    async fn create_worktree(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+    ) -> AppResult<PathBuf> {
+        self.create_worktree_on(zone, agent, repo, "kas/fake", "main")
+            .await
+    }
+
+    async fn create_worktree_on(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        _branch: &str,
+        _base: &str,
+    ) -> AppResult<PathBuf> {
+        let repo_name = repo
+            .file_name()
+            .map_or_else(|| "repo".into(), |name| name.to_string_lossy().into_owned());
+        let path = zone.join("worktrees").join(agent.as_str()).join(repo_name);
+        let _ = std::fs::create_dir_all(&path);
+        lock(&self.created).push((zone.to_path_buf(), agent.as_str().to_owned(), path.clone()));
+        Ok(path)
+    }
+
+    async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
+        Ok(SyncOutcome::UpToDate)
+    }
+
+    async fn remove_worktree(&self, _zone: &Path, worktree: &Path) -> AppResult<WorktreeRemoval> {
+        let blocked = lock(&self.block_remove).take();
+        if let Some(receiver) = blocked {
+            let _ = receiver.await;
+        }
+        lock(&self.removed).push(worktree.to_path_buf());
+        if *lock(&self.fail_remove) {
+            *lock(&self.fail_remove) = false;
+            return Err(AppError::Runtime("fake worktree remove failed".into()));
+        }
+        if *lock(&self.keep_dirty) {
+            *lock(&self.keep_dirty) = false;
+            return Ok(WorktreeRemoval::KeptWithChanges);
+        }
+        Ok(WorktreeRemoval::Removed)
+    }
+
+    async fn create_first_commit(&self, _repo: &Path) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn branch_review(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        target: &str,
+    ) -> AppResult<BranchReview> {
+        if let Some(result) = lock(&self.branch_reviews).pop_front() {
+            return result;
+        }
+        Ok(BranchReview {
+            branch: "kas/fake/agent".into(),
+            target: target.to_owned(),
+            commits_ahead: 0,
+            files: Vec::new(),
+            uncommitted_files: 0,
+            conflicts: Vec::new(),
+        })
+    }
+
+    async fn merge_branch(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<MergeOutcome> {
+        if let Some(result) = lock(&self.merge_outcomes).pop_front() {
+            return result;
+        }
+        Ok(MergeOutcome::NothingToMerge)
+    }
+
+    async fn create_checkpoint(
+        &self,
+        worktree: &Path,
+        task: &str,
+        label: &str,
+    ) -> AppResult<Checkpoint> {
+        lock(&self.create_calls).push((worktree.to_path_buf(), task.to_owned(), label.to_owned()));
+        if let Some(result) = lock(&self.checkpoints).pop_front() {
+            return result;
+        }
+        Ok(Checkpoint {
+            number: 1,
+            label: label.to_owned(),
+            created_at: 0,
+            commit: "fake-commit".into(),
+            head: "fake-head".into(),
+            files: 0,
+            added: 0,
+            removed: 0,
+        })
+    }
+
+    async fn list_checkpoints(&self, _worktree: &Path, _task: &str) -> AppResult<CheckpointList> {
+        if let Some(result) = lock(&self.checkpoint_lists).pop_front() {
+            return result;
+        }
+        Ok(CheckpointList {
+            items: Vec::new(),
+            current: None,
+        })
+    }
+
+    async fn checkpoint_diff(
+        &self,
+        _worktree: &Path,
+        _task: &str,
+        _number: u32,
+    ) -> AppResult<Vec<FileChange>> {
+        if let Some(result) = lock(&self.checkpoint_diffs).pop_front() {
+            return result;
+        }
+        Ok(Vec::new())
+    }
+
+    async fn restore_checkpoint(&self, worktree: &Path, task: &str, number: u32) -> AppResult<()> {
+        lock(&self.restore_calls).push((worktree.to_path_buf(), task.to_owned(), number));
+        if let Some(result) = lock(&self.restores).pop_front() {
+            return result;
+        }
+        Ok(())
+    }
+
+    async fn checkpoint_tasks(&self, _repo: &Path) -> AppResult<Vec<(String, i64)>> {
+        if let Some(result) = lock(&self.checkpoint_task_lists).pop_front() {
+            return result;
+        }
+        Ok(Vec::new())
+    }
+
+    async fn delete_checkpoints(
+        &self,
+        _repo: &Path,
+        _task: &str,
+        _keep_newest: u32,
+    ) -> AppResult<u32> {
+        if let Some(result) = lock(&self.deletes).pop_front() {
+            return result;
+        }
+        Ok(0)
+    }
+
+    async fn changed_paths(&self, worktree: &Path, _base: &str) -> AppResult<Vec<String>> {
+        if lock(&self.fail_changed).remove(worktree) {
+            return Err(AppError::Runtime("fake changed_paths failed".into()));
+        }
+        Ok(lock(&self.changed)
+            .get(worktree)
+            .cloned()
+            .unwrap_or_default())
+    }
+}

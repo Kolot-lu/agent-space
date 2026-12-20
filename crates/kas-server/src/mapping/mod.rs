@@ -15,6 +15,7 @@ mod ids;
 mod limit;
 mod memory;
 mod message;
+mod overlap;
 mod permission;
 mod project;
 mod provider_setup;
@@ -43,6 +44,7 @@ pub(crate) use ids::{
 pub(crate) use limit::limit_state;
 pub(crate) use memory::{memory_status, semantic_search_status};
 pub(crate) use message::message;
+pub(crate) use overlap::overlap;
 pub(crate) use permission::permission_request;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};

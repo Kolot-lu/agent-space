@@ -7,6 +7,7 @@ mod checkpoint;
 mod commands;
 mod context;
 mod coordinator;
+mod coordinator_note;
 mod data;
 mod limit;
 mod lookup;
@@ -14,6 +15,7 @@ mod mailbox;
 mod mailbox_notifier;
 mod memory;
 mod model_catalog;
+mod overlap;
 mod panic;
 mod project;
 mod provider_setup;
@@ -45,6 +47,7 @@ pub use memory::{
     apply_boosts, filter_live, rrf_merge,
 };
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
+pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};

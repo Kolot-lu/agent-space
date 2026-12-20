@@ -10,6 +10,7 @@ mod dispatch;
 mod limits;
 mod mailbox;
 mod memory;
+mod overlap;
 mod panic;
 mod projects;
 mod provider_setup;
@@ -27,8 +28,8 @@ use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, CheckpointService, CommandService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
-    PanicService, ProjectService, ProviderSetupService, ResourceGovernor, ReviewService,
-    SettingsService, StorageService, TaskService,
+    OverlapService, PanicService, ProjectService, ProviderSetupService, ResourceGovernor,
+    ReviewService, SettingsService, StorageService, TaskService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -59,6 +60,7 @@ pub(crate) struct Handler {
     memory: Arc<MemoryService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
+    overlap: Arc<OverlapService>,
     semantic_search: crate::SetSemanticSearch,
     doctor: DoctorRunner,
     shutdown: ShutdownHandle,
@@ -95,6 +97,7 @@ impl Handler {
             memory: host.memory,
             governor: host.governor,
             storage: host.storage,
+            overlap: host.overlap,
             semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             shutdown: host.shutdown,

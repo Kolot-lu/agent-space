@@ -95,6 +95,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::StorageChanged { project } => Event::StorageChanged {
             project_id: wire::ProjectId::new(project.to_string()),
         },
+        AppEvent::OverlapsChanged { project } => Event::OverlapsChanged {
+            project_id: wire::ProjectId::new(project.to_string()),
+        },
     }
 }
 
@@ -309,6 +312,18 @@ mod tests {
                 project: kas_protocol::ProjectId::new(project.to_string()),
                 embedded: 3,
                 total: 10,
+            }
+        );
+    }
+
+    #[test]
+    fn overlaps_changed_maps_to_wire() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        let wire = event(AppEvent::OverlapsChanged { project });
+        assert_eq!(
+            wire,
+            Event::OverlapsChanged {
+                project_id: kas_protocol::ProjectId::new(project.to_string()),
             }
         );
     }

@@ -150,4 +150,8 @@ impl Workspace for RejectingWorkspace {
     ) -> AppResult<u32> {
         Err(AppError::Runtime("stub".into()))
     }
+
+    async fn changed_paths(&self, _worktree: &Path, _base: &str) -> AppResult<Vec<String>> {
+        Err(AppError::Runtime("stub".into()))
+    }
 }

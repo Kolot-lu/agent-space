@@ -19,6 +19,7 @@ mod memory_jobs;
 mod memory_settings;
 mod migrate;
 mod model_catalog_jobs;
+mod overlap_jobs;
 mod storage_jobs;
 mod system;
 mod tracing_init;

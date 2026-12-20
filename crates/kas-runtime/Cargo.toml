@@ -87,6 +87,11 @@ path = "tests/branch_review_merge.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "changed_paths"
+path = "tests/changed_paths.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "checkpoints"
 path = "tests/checkpoints.rs"
 required-features = ["testing"]

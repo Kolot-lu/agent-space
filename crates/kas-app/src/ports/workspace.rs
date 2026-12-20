@@ -261,4 +261,13 @@ pub trait Workspace: Send + Sync {
     /// Returns [`crate::AppError::Validation`] for an invalid task id, or runtime failures.
     async fn delete_checkpoints(&self, repo: &Path, task: &str, keep_newest: u32)
     -> AppResult<u32>;
+
+    /// Repo-relative changed paths in `worktree` versus `base`.
+    ///
+    /// Covers committed changes since `merge-base(HEAD, base)`, plus staged, unstaged and
+    /// untracked (not ignored) files. Paths use `/` separators, sorted and unique.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>>;
 }

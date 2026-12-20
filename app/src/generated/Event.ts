@@ -122,4 +122,8 @@ view: ResourceView, } | { "type": "storage_changed",
 /**
  * Project whose zone changed.
  */
+project_id: ProjectId, } | { "type": "overlaps_changed", 
+/**
+ * Project whose overlaps changed.
+ */
 project_id: ProjectId, };

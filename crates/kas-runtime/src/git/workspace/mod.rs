@@ -155,4 +155,8 @@ impl Workspace for GitWorkspace {
     ) -> AppResult<u32> {
         super::checkpoint::delete_checkpoints(repo, task, keep_newest).await
     }
+
+    async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>> {
+        super::changed::changed_paths(worktree, base).await
+    }
 }

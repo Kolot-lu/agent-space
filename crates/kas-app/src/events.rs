@@ -127,6 +127,11 @@ pub enum AppEvent {
         /// Project whose storage zone changed.
         project: ProjectId,
     },
+    /// The overlapping active-task pairs for a project changed.
+    OverlapsChanged {
+        /// Project whose overlaps changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

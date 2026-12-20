@@ -12,14 +12,15 @@ use crate::embed_jobs::spawn_embed_jobs;
 use crate::fake_binary::resolve_fake_binary;
 use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
+use crate::overlap_jobs::spawn_overlap_jobs;
 use crate::storage_jobs::spawn_storage_jobs;
 use commands::build_command_service;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, Deps, MailboxNotifier,
-    MailboxService, MessageDeliverer, ModelCatalogService, PanicService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SecretStore, SettingsRepo, SettingsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService, build_agent_graph,
+    MailboxService, MessageDeliverer, ModelCatalogService, OverlapService, PanicService,
+    ProviderSetupService, ResourceGovernor, ReviewService, SecretStore, SettingsRepo,
+    SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService, build_agent_graph,
 };
 use kas_mcp::{McpSurface, TokenMcpAccess, TokenRegistry};
 use kas_providers::{AcpConnector, SearchRoots};
@@ -194,12 +195,14 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     agents.bind_storage(Arc::clone(&storage));
     let commands = build_command_service(
         &deps,
-        deliverer,
+        Arc::clone(&deliverer),
         Arc::clone(&settings_repo),
         Arc::clone(&storage),
         Arc::clone(&governor),
     )
     .await?;
+    let overlap = OverlapService::new(deps.clone(), deliverer);
+    spawn_overlap_jobs(Arc::clone(&overlap), deps.clone(), Arc::clone(&governor));
     spawn_storage_jobs(Arc::clone(&storage));
     tracing::info!(
         profile = governor.budget().profile.as_str(),
@@ -270,6 +273,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         commands: Arc::clone(&commands),
         governor,
         storage,
+        overlap,
         panic,
         review,
         checkpoints,

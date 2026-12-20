@@ -24,8 +24,8 @@ pub use shutdown::ShutdownHandle;
 pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, ModelCatalogService, PanicService, ProviderSetupService,
-    ResourceGovernor, ReviewService, SettingsService, StorageService,
+    LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService,
+    ProviderSetupService, ResourceGovernor, ReviewService, SettingsService, StorageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -74,6 +74,8 @@ pub struct UiHost {
     pub governor: Arc<ResourceGovernor>,
     /// Project storage zone, cached reports and cleanup.
     pub storage: Arc<StorageService>,
+    /// Overlap detection across active tasks.
+    pub overlap: Arc<OverlapService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Health report runner, so this crate never depends on the daemon.
@@ -102,6 +104,7 @@ pub struct UiServer {
     memory: Arc<MemoryService>,
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
+    overlap: Arc<OverlapService>,
     set_semantic_search: SetSemanticSearch,
     doctor: DoctorRunner,
     identity: DaemonIdentity,
@@ -144,6 +147,7 @@ impl UiServer {
             memory: host.memory,
             governor: host.governor,
             storage: host.storage,
+            overlap: host.overlap,
             set_semantic_search: host.set_semantic_search,
             doctor: host.doctor,
             identity: host.identity,
@@ -171,6 +175,7 @@ impl UiServer {
             memory: self.memory,
             governor: self.governor,
             storage: self.storage,
+            overlap: self.overlap,
             set_semantic_search: self.set_semantic_search,
             doctor: self.doctor,
             identity: self.identity,

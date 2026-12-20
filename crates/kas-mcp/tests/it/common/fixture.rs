@@ -212,6 +212,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let (storage, storage_scanner) =
         mcp_storage_service(&deps, Arc::clone(&workspace_port), Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
+    let overlap_notes = Arc::new(RecordingDeliverer::new());
+    let overlap = kas_app::OverlapService::new(deps.clone(), overlap_notes);
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
@@ -227,6 +229,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&commands),
         governor,
         Arc::clone(&storage),
+        overlap,
         Arc::clone(&settings),
         catalog,
         review,

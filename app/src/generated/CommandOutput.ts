@@ -19,6 +19,7 @@ import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
+import type { Overlap } from "./Overlap";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
@@ -74,7 +75,11 @@ events: Array<AgentEvent>, } | { "type": "tasks",
 /**
  * Tasks.
  */
-tasks: Array<Task>, } | { "type": "task", 
+tasks: Array<Task>, } | { "type": "overlaps", 
+/**
+ * Pairs sorted with `task_a` before `task_b`.
+ */
+overlaps: Array<Overlap>, } | { "type": "task", 
 /**
  * Task.
  */
