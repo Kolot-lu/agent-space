@@ -3,6 +3,7 @@ import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
 import { LoadingIndicator, Toast } from "../../ui";
 import { RulesActive } from "./rules-active";
+import { RulesChecksView } from "./rules-checks-view";
 import {
   createRulesController,
   type RulesController,
@@ -98,6 +99,7 @@ export function RulesScreen(props: RulesScreenProps) {
         </If>
       </View>
       <RulesSheetView controller={controller} />
+      <RulesChecksView controller={controller} />
       <RulesReason controller={controller} />
       <RulesImportView controller={controller} />
       <RulesExportView controller={controller} />

@@ -23,6 +23,7 @@ export const RULE_IDS = {
   proposedHandlers: "50000000-0000-4000-8000-000000000012",
   staleCart: "50000000-0000-4000-8000-000000000021",
   staleReqwest: "50000000-0000-4000-8000-000000000022",
+  retiredHook: "50000000-0000-4000-8000-000000000031",
 } as const;
 
 function rule(partial: RuleView): RuleView {
@@ -40,7 +41,10 @@ export function sampleActiveRules(): RuleView[] {
       scope: { type: "glob", value: "crates/**" },
       source: "coordinator",
       proposed_by: { type: "user" },
-      enforced_by: [{ kind: "lint_config", reference: "clippy lint" }],
+      enforced_by: [
+        { kind: "lint_config", reference: "clippy.toml" },
+        { kind: "ci_step", reference: ".github/workflows/ci.yml#clippy" },
+      ],
       last_matched_at: RULES_NOW_MS - 3 * DAY,
       created_at: RULES_NOW_MS - 24 * DAY,
       updated_at: RULES_NOW_MS - 17 * DAY,
@@ -54,7 +58,7 @@ export function sampleActiveRules(): RuleView[] {
       scope: { type: "project" },
       source: "user",
       proposed_by: { type: "user" },
-      enforced_by: [{ kind: "daemon", reference: "merge setting" }],
+      enforced_by: [{ kind: "git_hook", reference: "pre-commit" }],
       last_matched_at: RULES_NOW_MS - DAY,
       created_at: RULES_NOW_MS - 22 * DAY,
       updated_at: RULES_NOW_MS - 22 * DAY,
@@ -68,7 +72,7 @@ export function sampleActiveRules(): RuleView[] {
       scope: { type: "role", value: "backend" },
       source: "correction",
       proposed_by: { type: "user" },
-      enforced_by: [{ kind: "daemon", reference: "before completion" }],
+      enforced_by: [{ kind: "daemon", reference: "tests_pass" }],
       last_matched_at: RULES_NOW_MS - DAY,
       created_at: RULES_NOW_MS - 14 * DAY,
       updated_at: RULES_NOW_MS - 14 * DAY,
@@ -96,7 +100,9 @@ export function sampleActiveRules(): RuleView[] {
       scope: { type: "module", value: PLAN_IDS.ordersApi },
       source: "coordinator",
       proposed_by: { type: "user" },
-      enforced_by: [{ kind: "ci_step", reference: "CI contract check" }],
+      enforced_by: [
+        { kind: "ci_step", reference: ".github/workflows/ci.yml#contracts" },
+      ],
       created_at: RULES_NOW_MS - 19 * DAY,
       updated_at: RULES_NOW_MS - 19 * DAY,
     }),
@@ -184,12 +190,9 @@ export function sampleProposedRules(): RuleView[] {
       tags: ["code", "review"],
       status: "proposed",
       scope: { type: "module", value: PLAN_IDS.ordersApi },
-      source: "coordinator",
+      source: "correction",
       reason: "Same review comment 3 times.",
-      proposed_by: {
-        type: "agent",
-        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      },
+      proposed_by: { type: "system" },
       enforced_by: [],
       created_at: RULES_NOW_MS - DAY,
       updated_at: RULES_NOW_MS - DAY,
@@ -213,6 +216,22 @@ export function sampleConflicts(active: readonly RuleView[]): RulePairIssue[] {
   ];
 }
 
+export function sampleRetiredRule(): RuleView {
+  return {
+    record_id: RULE_IDS.retiredHook,
+    title: "Don't commit generated files",
+    body: "Generated files stay out of git.",
+    tags: ["git"],
+    status: "retired",
+    scope: { type: "project" },
+    source: "user",
+    proposed_by: { type: "user" },
+    enforced_by: [{ kind: "git_hook", reference: "pre-commit" }],
+    created_at: RULES_NOW_MS - 30 * DAY,
+    updated_at: RULES_NOW_MS - 4 * DAY,
+  };
+}
+
 export function sampleStale(): StaleRule[] {
   return [
     {
@@ -220,6 +239,7 @@ export function sampleStale(): StaleRule[] {
       title: "Cart totals are computed on the client",
       reasons: [
         { type: "dead_glob", value: "crates/legacy-cart/**" },
+        { type: "dead_check", value: "clippy.toml" },
         { type: "unmatched", weeks: 8 },
       ],
     },

@@ -53,9 +53,8 @@ test("inspector shows history and Advice only", async () => {
   expect(joined(app)).toContain("Use thiserror for errors.");
   await app.press("Never log request bodies under /payments");
   await app.waitFor("id:rules-advice-only");
-  expect(joined(app)).toContain(
-    "Advice only. Agents get it in their context, nothing checks it.",
-  );
+  expect(joined(app)).toContain("Advice only — nothing checks this rule");
+  expect(app.shows("id:rules-turn-into-check")).toBe(true);
 });
 
 test("Approve activates a proposal", async () => {
@@ -113,6 +112,7 @@ test("Stale Confirm and Retire send the matching commands", async () => {
   await app.waitFor("id:rules-stale-footnote");
   expect(joined(app)).toContain("8 weeks");
   expect(joined(app)).toContain("Not matched by any task for 8 weeks");
+  expect(joined(app)).toContain("Check file is gone: clippy.toml");
   expect(joined(app)).toContain("Not confirmed for 12 weeks");
   await app.press(`id:rules-confirm-${RULE_IDS.staleCart}`);
   await app.waitUntil(() => joined(app).includes('"type":"confirm_rule"'));

@@ -1,14 +1,15 @@
 import { Scroll, Text, View } from "nsh";
-import { Button, Chip, EmptyState, Icon } from "../../ui";
+import { Button, Chip, EmptyState } from "../../ui";
 import { formatRelativeTime } from "../memory";
+import { ruleStatusLabel } from "./rules-check-copy";
 import {
-  enforcedLabel,
   lastUsedValue,
   scopeIcon,
   scopeLabel,
   sourceLabel,
 } from "./rules-copy";
 import type { RulesController } from "./rules-controller";
+import { RulesEnforcedSection } from "./rules-enforced";
 import { RulesHistory } from "./rules-history";
 
 export type RulesInspectorProps = {
@@ -54,12 +55,11 @@ function InspectBody(props: {
 }) {
   const inspect = () => props.inspect;
   const rule = () => inspect().rule;
-  const advice = () => rule().enforced_by.length === 0;
   return (
     <Scroll class="flex-1 min-h-0">
       <View class="gap-3.5">
         <View class="flex-row items-center gap-1.5">
-          <Chip label="Active" />
+          <Chip label={ruleStatusLabel(rule().status)} />
           <View class="flex-1" />
           <Button
             label="Edit"
@@ -109,24 +109,7 @@ function InspectBody(props: {
           label="Last used"
           value={lastUsedValue(rule().last_matched_at, props.controller.nowMs())}
         />
-        <Text class="text-[11px] leading-[14px] font-semibold text-fg-3 uppercase">
-          Enforced by
-        </Text>
-        <If
-          when={!advice()}
-          else={
-            <Text
-              testID="rules-advice-only"
-              class="text-[12px] leading-[16px] text-muted-foreground"
-            >
-              Advice only. Agents get it in their context, nothing checks it.
-            </Text>
-          }
-        >
-          <Text class="text-[12px] leading-[16px] text-foreground">
-            {enforcedLabel(rule().enforced_by)}
-          </Text>
-        </If>
+        <RulesEnforcedSection controller={props.controller} rule={rule()} />
         <Text class="text-[11px] leading-[14px] font-semibold text-fg-3 uppercase">
           History
         </Text>

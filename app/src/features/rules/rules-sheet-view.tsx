@@ -1,6 +1,12 @@
 import { Text, View } from "nsh";
-import { AppDialog, Button, SelectField, TextInput } from "../../ui";
+import { SelectField, TextInput } from "../../ui";
 import type { RulesController } from "./rules-controller";
+import {
+  RULES_DIALOG_FORM,
+  RulesDialog,
+  RulesDialogFooter,
+  RulesDialogTitle,
+} from "./rules-dialog";
 import { RuleIssueLine } from "./rules-issue";
 
 export type RulesSheetViewProps = {
@@ -27,26 +33,17 @@ export function RulesSheetView(props: RulesSheetViewProps) {
   const roles = () =>
     controller.roles().map((role) => ({ value: role, label: role }));
   return (
-    <AppDialog
+    <RulesDialog
       open={controller.sheetOpen()}
-      animation="fade"
-      accessibilityLabel={title()}
-      onOpenChange={({ open: next }) => {
-        if (!next) {
-          controller.closeSheet();
-        }
-      }}
-      class="m-auto w-[520px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-lg"
+      label={title()}
+      class={RULES_DIALOG_FORM}
+      onClose={() => controller.closeSheet()}
     >
       <View testID="rules-sheet" class="gap-0">
-        <View class="px-[18px] pt-4 pb-1.5 gap-1">
-          <Text class="text-[15px] leading-[20px] font-semibold text-foreground">
-            {title()}
-          </Text>
-          <Text class="text-[12px] leading-[16px] text-muted-foreground">
-            Title is the rule in one line. Scope decides which tasks receive it.
-          </Text>
-        </View>
+        <RulesDialogTitle
+          title={title()}
+          hint="Title is the rule in one line. Scope decides which tasks receive it."
+        />
         <View class="px-[18px] pt-2 pb-3.5 gap-3">
           <Field
             label="Title"
@@ -134,22 +131,16 @@ export function RulesSheetView(props: RulesSheetViewProps) {
             </Text>
           </If>
         </View>
-        <View class="flex-row justify-end gap-2 px-[18px] py-3 border-t border-border">
-          <Button
-            label="Cancel"
-            testID="rules-sheet-cancel"
-            onPress={() => controller.closeSheet()}
-          />
-          <Button
-            label={controller.sheetMode() === "approve" ? "Approve" : "Save"}
-            variant="primary"
-            testID="rules-sheet-save"
-            busy={controller.busy()}
-            onPress={() => void controller.submitSheet()}
-          />
-        </View>
+        <RulesDialogFooter
+          cancelTestID="rules-sheet-cancel"
+          onCancel={() => controller.closeSheet()}
+          saveLabel={controller.sheetMode() === "approve" ? "Approve" : "Save"}
+          saveTestID="rules-sheet-save"
+          busy={controller.busy()}
+          onSave={() => void controller.submitSheet()}
+        />
       </View>
-    </AppDialog>
+    </RulesDialog>
   );
 }
 

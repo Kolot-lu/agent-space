@@ -28,7 +28,7 @@ export function RulesStale(props: RulesStaleProps) {
           <List
             each={[...controller.stale()]}
             keyExtractor={(row: StaleRule) => row.id}
-            estimatedItemSize={52}
+            estimatedItemSize={68}
             testID="rules-stale-list"
             class="flex-1"
             accessibilityLabel="Stale rules"

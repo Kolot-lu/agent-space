@@ -1,6 +1,7 @@
 import type {
   ModelSettings,
   RecordStatus,
+  RuleCheck,
   RuleImportSource,
   RuleInput,
   RuleIssue,
@@ -10,12 +11,14 @@ import {
   sampleActiveRules,
   sampleConflicts,
   sampleProposedRules,
+  sampleRetiredRule,
   sampleStale,
 } from "./rules-sample";
 
 export type RulesFakeState = {
   active: RuleView[];
   proposed: RuleView[];
+  retired: RuleView[];
   empty?: boolean;
   importSources?: RuleImportSource[];
   importError?: string;
@@ -37,11 +40,12 @@ export function defaultRulesFakeState(
   importSources?: RuleImportSource[],
 ): RulesFakeState {
   if (empty) {
-    return { active: [], proposed: [], empty: true, importSources };
+    return { active: [], proposed: [], retired: [], empty: true, importSources };
   }
   return {
     active: sampleActiveRules(),
     proposed: sampleProposedRules(),
+    retired: [sampleRetiredRule()],
     importSources,
   };
 }
@@ -68,8 +72,45 @@ export function findFakeRule(
 ): RuleView | undefined {
   return (
     state.active.find((rule) => rule.record_id === id) ??
-    state.proposed.find((rule) => rule.record_id === id)
+    state.proposed.find((rule) => rule.record_id === id) ??
+    state.retired.find((rule) => rule.record_id === id)
   );
+}
+
+/** Replaces checks on an Active or Proposed fake rule. */
+export function setFakeChecks(
+  state: RulesFakeState,
+  ruleId: string,
+  checks: readonly RuleCheck[],
+): RuleView | string {
+  const found = findFakeRule(state, ruleId);
+  if (found == null) {
+    return "Rule not found.";
+  }
+  if (found.status !== "active" && found.status !== "proposed") {
+    return "Only Active or Proposed rules can change checks.";
+  }
+  if (checks.length > 10) {
+    return "A rule can have at most 10 checks.";
+  }
+  for (const check of checks) {
+    if (check.reference.includes("missing")) {
+      const path = check.reference.split("#")[0] ?? check.reference;
+      return `no tracked file ${path}`;
+    }
+  }
+  const next: RuleView = {
+    ...found,
+    enforced_by: checks.map((check) => ({ ...check })),
+    updated_at: Date.now(),
+  };
+  state.active = state.active.map((rule) =>
+    rule.record_id === ruleId ? next : rule,
+  );
+  state.proposed = state.proposed.map((rule) =>
+    rule.record_id === ruleId ? next : rule,
+  );
+  return next;
 }
 
 export function checkFakeIssues(

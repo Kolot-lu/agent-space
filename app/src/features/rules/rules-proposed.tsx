@@ -2,6 +2,7 @@ import { Scroll, Text, View } from "nsh";
 import type { RuleView } from "../../generated";
 import { Button, Chip, EmptyState, Icon, StatusPill } from "../../ui";
 import { formatRelativeTime } from "../memory";
+import { proposalSourceLine } from "./rules-check-copy";
 import { scopeIcon, scopeLabel, senderLabel } from "./rules-copy";
 import type { RulesController } from "./rules-controller";
 
@@ -61,6 +62,12 @@ function ProposedCard(props: {
         />
         <Each of={rule.tags}>{(tag) => <Chip label={tag()} />}</Each>
       </View>
+      <Text
+        testID={`rules-proposed-source-${rule.record_id}`}
+        class="text-[12px] leading-[16px] text-muted-foreground"
+      >
+        {proposalSourceLine(rule.source)}
+      </Text>
       <Text class="text-[14px] leading-[20px] font-semibold text-foreground">
         {rule.title}
       </Text>

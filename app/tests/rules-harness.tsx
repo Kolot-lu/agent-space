@@ -10,7 +10,7 @@ import {
   bindRulesFakeDaemon,
   defaultRulesFakeState,
 } from "./rules-fake-daemon";
-import { RULES_NOW_MS } from "./rules-sample";
+import { RULE_IDS, RULES_NOW_MS } from "./rules-sample";
 
 export type RulesHarnessView = "full" | "empty" | "no-sources";
 
@@ -100,6 +100,11 @@ export function mountRulesView(view: RulesHarnessView): void {
           onPress={() => {
             state.importError = "Title is required.";
           }}
+        />
+        <View
+          testID="rules-select-retired"
+          class="h-px w-px overflow-hidden"
+          onPress={() => controller.select(RULE_IDS.retiredHook)}
         />
         <Text testID="rules-command-log" class="h-px opacity-0">
           {commandLog()}

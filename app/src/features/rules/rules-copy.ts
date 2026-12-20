@@ -10,6 +10,7 @@ import type {
 } from "../../generated";
 import type { IconName } from "../../ui";
 import { formatRelativeTime } from "../memory";
+import { checkReferenceLabel } from "./rules-check-copy";
 
 /** Hygiene threshold from the rules contract (`STALE_WEEKS`). */
 export const STALE_WEEKS = 8;
@@ -75,7 +76,7 @@ export function enforcedLabel(checks: readonly RuleCheck[]): string {
   if (checks.length === 0) {
     return "Advice";
   }
-  return checks.map((check) => check.reference).join(", ");
+  return checks.map((check) => checkReferenceLabel(check)).join(", ");
 }
 
 /** Last-used line from `last_matched_at` only. */

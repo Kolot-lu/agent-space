@@ -23,6 +23,7 @@ import {
   type ClipboardWrite,
 } from "./rules-import";
 import { loadRulesSnapshot, type RulesSnapshot } from "./rules-load";
+import { createRulesChecks } from "./rules-checks";
 import { createRulesSheet } from "./rules-sheet";
 
 export type RulesTab = "active" | "proposed" | "conflicts" | "stale";
@@ -59,6 +60,13 @@ export function createRulesController(options: RulesControllerOptions) {
   let unsub: (() => void) | null = null;
 
   const sheet = createRulesSheet({
+    getClient: () => options.getClient(),
+    getProjectId: () => options.getProjectId(),
+    alive: () => alive,
+    refresh: () => refresh(),
+  });
+
+  const checks = createRulesChecks({
     getClient: () => options.getClient(),
     getProjectId: () => options.getProjectId(),
     alive: () => alive,
@@ -271,7 +279,10 @@ export function createRulesController(options: RulesControllerOptions) {
     loading,
     loadError,
     busy: () =>
-      actions.acting() || sheet.sheetBusy() || transfer.transferBusy(),
+      actions.acting() ||
+      sheet.sheetBusy() ||
+      transfer.transferBusy() ||
+      checks.checksBusy(),
     visibleActive,
     counts,
     catalogEmpty,
@@ -282,6 +293,7 @@ export function createRulesController(options: RulesControllerOptions) {
     dispose,
     ...actions,
     ...sheet,
+    ...checks,
     ...transfer,
   };
 }

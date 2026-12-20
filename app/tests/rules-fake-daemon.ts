@@ -18,6 +18,7 @@ import {
   rejectFakeRule,
   retireFakeRule,
   ruleFromInput,
+  setFakeChecks,
   type RulesFakeState,
 } from "./rules-fake-store";
 import { handleFakeImport } from "./rules-fake-import";
@@ -191,6 +192,16 @@ export function bindRulesFakeDaemon(options: {
     if (command.type === "retire_rule") {
       retireFakeRule(state, command.rule_id);
       replyOk(id, { type: "done" });
+      return;
+    }
+    if (command.type === "set_rule_checks") {
+      const next = setFakeChecks(state, command.rule_id, command.checks);
+      if (typeof next === "string") {
+        replyFail(id, next);
+        return;
+      }
+      replyOk(id, { type: "rule", rule: next, history: [] });
+      pushRulesChanged();
       return;
     }
     if (command.type === "confirm_rule") {
