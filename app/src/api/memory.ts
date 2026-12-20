@@ -1,0 +1,128 @@
+import type {
+  EmbedderState,
+  Event,
+  MemoryStatus,
+  ProjectId,
+  SemanticModelInfo,
+  SemanticSearchStatus,
+} from "../generated";
+import type { DaemonClient } from "./client";
+import { expectOutput } from "./expect-output";
+
+/**
+ * Size and health of a project's memory (`memory_status`).
+ */
+export async function getMemoryStatus(
+  client: DaemonClient,
+  projectId: ProjectId,
+): Promise<MemoryStatus> {
+  const outcome = await client.request({
+    type: "memory_status",
+    project_id: projectId,
+  });
+  return expectOutput(outcome, "memory_status", "memory_status").status;
+}
+
+/**
+ * Device-wide semantic-search switch (`get_semantic_search`).
+ */
+export async function getSemanticSearch(
+  client: DaemonClient,
+): Promise<SemanticSearchStatus> {
+  const outcome = await client.request({ type: "get_semantic_search" });
+  return expectOutput(outcome, "semantic_search", "get_semantic_search").status;
+}
+
+/**
+ * Turns semantic search on or off (`set_semantic_search`).
+ */
+export async function setSemanticSearch(
+  client: DaemonClient,
+  enabled: boolean,
+): Promise<SemanticSearchStatus> {
+  const outcome = await client.request({
+    type: "set_semantic_search",
+    enabled,
+  });
+  return expectOutput(outcome, "semantic_search", "set_semantic_search").status;
+}
+
+export type MemoryIndexProgressHandler = (progress: {
+  readonly project: ProjectId;
+  readonly embedded: number;
+  readonly total: number;
+}) => void;
+
+export type MemoryChangedHandler = (project: ProjectId) => void;
+
+export type SemanticSearchChangedHandler = (
+  status: SemanticSearchStatus,
+) => void;
+
+/**
+ * Subscribes to `memory_index_progress`. Returns an unsubscribe function.
+ */
+export function onMemoryIndexProgress(
+  client: DaemonClient,
+  handler: MemoryIndexProgressHandler,
+): () => void {
+  return subscribe(client, (event) => {
+    if (event.type === "memory_index_progress") {
+      handler({
+        project: event.project,
+        embedded: event.embedded,
+        total: event.total,
+      });
+    }
+  });
+}
+
+/**
+ * Subscribes to `memory_changed`. Returns an unsubscribe function.
+ */
+export function onMemoryChanged(
+  client: DaemonClient,
+  handler: MemoryChangedHandler,
+): () => void {
+  return subscribe(client, (event) => {
+    if (event.type === "memory_changed") {
+      handler(event.project);
+    }
+  });
+}
+
+/**
+ * Subscribes to `semantic_search_changed`.
+ */
+export function onSemanticSearchChanged(
+  client: DaemonClient,
+  handler: SemanticSearchChangedHandler,
+): () => void {
+  return subscribe(client, (event) => {
+    if (event.type === "semantic_search_changed") {
+      handler(event.status);
+    }
+  });
+}
+
+/** Reads model files from a switch snapshot when it is loaded. */
+export function modelInfoOf(
+  status: SemanticSearchStatus | null,
+): SemanticModelInfo | null {
+  return status?.model ?? null;
+}
+
+/** True when the embedder is switched off. */
+export function isEmbedderOff(embedder: EmbedderState): boolean {
+  return embedder.state === "disabled";
+}
+
+function subscribe(
+  client: DaemonClient,
+  handler: (event: Event) => void,
+): () => void {
+  if (typeof client.subscribe !== "function") {
+    return () => undefined;
+  }
+  return client.subscribe(handler);
+}

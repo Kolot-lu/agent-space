@@ -20,6 +20,12 @@ import type {
 } from "../src/generated";
 import { TopBar } from "../src/shell/top-bar";
 import { sampleBackupList } from "./data-settings-sample";
+import {
+  sampleDownloading,
+  sampleMemoryStatus,
+  sampleSwitch,
+} from "./memory-sample";
+import { defaultResourceView } from "./resources-default-view";
 
 export type DataSettingsHarnessView =
   | "default"
@@ -28,7 +34,10 @@ export type DataSettingsHarnessView =
   | "restarting"
   | "empty"
   | "error"
-  | "backedUp";
+  | "backedUp"
+  | "semOff"
+  | "semDownloading"
+  | "semNoProject";
 
 /**
  * Real app shell chrome seeded for Settings › Data tests and screenshots.
@@ -122,6 +131,49 @@ export function mountDataSettingsView(view: DataSettingsHarnessView): void {
       if (command.type === "set_backup_keep_daily") {
         stored.set({ ...stored(), keep_daily: command.keep });
         replyOk(id, { type: "backup_keep_daily", keep: command.keep });
+        return;
+      }
+      const downloading = view === "semDownloading";
+      const off = view === "semOff" || view === "semNoProject" || view === "default" || view === "confirm" || view === "blocked" || view === "restarting" || view === "empty" || view === "error" || view === "backedUp";
+      if (command.type === "memory_status") {
+        replyOk(id, {
+          type: "memory_status",
+          status: sampleMemoryStatus({
+            embedder: downloading
+              ? sampleDownloading()
+              : off
+                ? { state: "disabled" }
+                : { state: "ready" },
+          }),
+        });
+        return;
+      }
+      if (command.type === "get_semantic_search") {
+        replyOk(id, {
+          type: "semantic_search",
+          status: sampleSwitch({
+            enabled: downloading,
+            embedder: downloading
+              ? sampleDownloading()
+              : { state: "disabled" },
+          }),
+        });
+        return;
+      }
+      if (command.type === "set_semantic_search") {
+        replyOk(id, {
+          type: "semantic_search",
+          status: sampleSwitch({
+            enabled: command.enabled,
+            embedder: command.enabled
+              ? { state: "not_downloaded" }
+              : { state: "disabled" },
+          }),
+        });
+        return;
+      }
+      if (command.type === "get_resources") {
+        replyOk(id, { type: "resources", view: defaultResourceView() });
       }
     }
 
@@ -223,6 +275,10 @@ export function mountDataSettingsView(view: DataSettingsHarnessView): void {
           onSectionChange={section.set}
           reconnectDaemon={async () => undefined}
           dataController={controller}
+          currentProject={
+            view === "semNoProject" ? null : SAMPLE_WORKSPACE_PROJECT
+          }
+          onOpenProjectMemory={() => undefined}
         />
       </View>
     );

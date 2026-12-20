@@ -158,3 +158,16 @@ export {
   onResourcesChanged,
   type ResourcesChangedHandler,
 } from "./resources";
+export {
+  getMemoryStatus,
+  getSemanticSearch,
+  setSemanticSearch,
+  onMemoryChanged,
+  onMemoryIndexProgress,
+  onSemanticSearchChanged,
+  modelInfoOf,
+  isEmbedderOff,
+  type MemoryChangedHandler,
+  type MemoryIndexProgressHandler,
+  type SemanticSearchChangedHandler,
+} from "./memory";

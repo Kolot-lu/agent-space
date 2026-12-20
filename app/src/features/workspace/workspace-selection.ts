@@ -5,5 +5,6 @@ export type WorkspaceSelection =
   | { readonly type: "feed" }
   | { readonly type: "tasks" }
   | { readonly type: "messages" }
+  | { readonly type: "memory" }
   | { readonly type: "settings" }
   | { readonly type: "agent"; readonly id: AgentId };

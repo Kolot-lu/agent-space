@@ -96,6 +96,7 @@ export {
   type SegmentedOption,
 } from "./segmented-control";
 export { StatusDot, type StatusDotProps } from "./status-dot";
+export { Switch, type SwitchProps } from "./switch";
 export { Stepper, type StepperProps } from "./stepper";
 export { Tabs, type TabItem, type TabsProps } from "./tabs";
 export { TextInput, type TextInputProps } from "./text-input";

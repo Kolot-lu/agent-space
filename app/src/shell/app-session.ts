@@ -45,6 +45,7 @@ export function createAppSession() {
   const screen = signal<AppScreen>("doctor");
   const settingsSection = signal<AppSettingsSection>("models");
   const projectSettingsSection = signal<ProjectSettingsSection | null>(null);
+  const openMemory = signal(false);
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
   const doctorLoading = signal(true);
@@ -106,6 +107,7 @@ export function createAppSession() {
   function goToProjects(): void {
     createFollowUpError.set(null);
     projectSettingsSection.set(null);
+    openMemory.set(false);
     screen.set("projects");
     pendingPermissionCount.set(0);
     quickSwitcherOpen.set(false);
@@ -117,12 +119,14 @@ export function createAppSession() {
   function openSettings(section: AppSettingsSection = "models"): void {
     settingsSection.set(section);
     projectSettingsSection.set(null);
+    openMemory.set(false);
     screen.set("settings");
   }
 
   function openProject(project: Project): void {
     createFollowUpError.set(null);
     projectSettingsSection.set(null);
+    openMemory.set(false);
     currentProjectId.set(project.id);
     screen.set("workspace");
     pendingPermissionCount.set(0);
@@ -133,6 +137,17 @@ export function createAppSession() {
     createFollowUpError.set(null);
     currentProjectId.set(project.id);
     projectSettingsSection.set("storage");
+    openMemory.set(false);
+    screen.set("workspace");
+    pendingPermissionCount.set(0);
+    quickSwitcherOpen.set(false);
+  }
+
+  function openProjectMemory(project: Project): void {
+    createFollowUpError.set(null);
+    currentProjectId.set(project.id);
+    projectSettingsSection.set(null);
+    openMemory.set(true);
     screen.set("workspace");
     pendingPermissionCount.set(0);
     quickSwitcherOpen.set(false);
@@ -140,6 +155,10 @@ export function createAppSession() {
 
   function clearProjectSettingsSection(): void {
     projectSettingsSection.set(null);
+  }
+
+  function clearOpenMemory(): void {
+    openMemory.set(false);
   }
 
   function setPendingPermissionCount(count: number): void {
@@ -237,9 +256,12 @@ export function createAppSession() {
     screen,
     settingsSection,
     projectSettingsSection,
+    openMemory,
     openSettings,
     openProjectStorage,
+    openProjectMemory,
     clearProjectSettingsSection,
+    clearOpenMemory,
     report,
     doctorError,
     doctorLoading,

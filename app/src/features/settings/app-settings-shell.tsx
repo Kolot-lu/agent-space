@@ -25,7 +25,9 @@ export type AppSettingsShellProps = {
   /** Injected for tests / screenshots. */
   readonly dataController?: DataSettingsController;
   readonly projects?: readonly Project[] | null;
+  readonly currentProject?: Project | null;
   readonly onOpenProjectStorage?: (project: Project) => void;
+  readonly onOpenProjectMemory?: (project: Project) => void;
 };
 
 /**
@@ -61,6 +63,8 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
               props.reconnectDaemon ?? (() => undefined)
             }
             controller={props.dataController}
+            currentProject={props.currentProject ?? null}
+            onOpenProjectMemory={props.onOpenProjectMemory}
           />
         </If>
       </View>

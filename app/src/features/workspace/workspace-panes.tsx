@@ -12,6 +12,7 @@ import type {
   Task,
 } from "../../generated";
 import type { CommandsStore } from "../commands";
+import { MemoryScreen } from "../memory";
 import { MessagesScreen } from "../messages";
 import type { ProjectIconCache } from "../../api";
 import {
@@ -132,6 +133,9 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           agents={props.agents}
           loading={props.messagesLoading || props.loading}
         />
+      </If>
+      <If when={props.selection.type === "memory"}>
+        <MemoryScreen project={props.project} client={props.client} />
       </If>
       <If when={props.selection.type === "settings"}>
         <ProjectSettingsShell

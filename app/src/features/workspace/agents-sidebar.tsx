@@ -35,6 +35,7 @@ export type AgentsSidebarProps = {
   readonly onSelectFeed?: () => void;
   readonly onSelectTasks?: () => void;
   readonly onSelectMessages?: () => void;
+  readonly onSelectMemory?: () => void;
   readonly onSelectSettings?: () => void;
   readonly onSelect?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
@@ -52,6 +53,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
   const feedSelected = () => props.selection.type === "feed";
   const tasksSelected = () => props.selection.type === "tasks";
   const messagesSelected = () => props.selection.type === "messages";
+  const memorySelected = () => props.selection.type === "memory";
   const settingsSelected = () => props.selection.type === "settings";
   const pending = () => props.pendingCount ?? 0;
   const openTasks = () => props.openTaskCount ?? null;
@@ -129,6 +131,19 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             messagesSelected() ? "bg-accent-soft" : "",
           ].join(" ")}
           onPress={props.onSelectMessages}
+        />
+        <Button
+          icon="search"
+          label="Memory"
+          size="sm"
+          variant={memorySelected() ? "default" : "ghost"}
+          testID="workspace-nav-memory"
+          accessibilityLabel="Memory"
+          class={[
+            "w-full justify-start",
+            memorySelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+          onPress={props.onSelectMemory}
         />
         <Button
           icon="sliders"

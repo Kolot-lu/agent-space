@@ -19,3 +19,7 @@ export {
   keepDailyError,
   parseKeepDaily,
 } from "./keep-daily";
+export {
+  SemanticSearchRow,
+  type SemanticSearchRowProps,
+} from "./semantic-row";

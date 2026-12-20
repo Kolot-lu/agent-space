@@ -62,6 +62,9 @@ export type WorkspaceScreenProps = {
   ) => void;
   readonly projectSettingsSection?: ProjectSettingsSection | null;
   readonly onProjectSettingsSectionApplied?: () => void;
+  /** When true, open the Memory pane (from Settings › Data). */
+  readonly openMemory?: boolean;
+  readonly onOpenMemoryApplied?: () => void;
 };
 
 /**
@@ -143,6 +146,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     requestedSettingsSection.set(section);
     nav.clearAndSelect({ type: "settings" });
     props.onProjectSettingsSectionApplied?.();
+  });
+
+  effect(() => {
+    if (props.openMemory !== true) {
+      return;
+    }
+    nav.clearAndSelect({ type: "memory" });
+    props.onOpenMemoryApplied?.();
   });
 
   effect(() => {
@@ -233,6 +244,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
         onSelectTasks={() => nav.clearAndSelect({ type: "tasks" })}
         onSelectMessages={() => nav.clearAndSelect({ type: "messages" })}
+        onSelectMemory={() => nav.clearAndSelect({ type: "memory" })}
         onSelectSettings={() => nav.clearAndSelect({ type: "settings" })}
         onSelect={nav.selectAgent}
         onNewAgent={nav.openNewAgent}

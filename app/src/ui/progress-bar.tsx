@@ -33,7 +33,7 @@ export function ProgressBar(props: ProgressBarProps) {
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       class={["w-full", props.class ?? ""].join(" ")}
-      trackClass={`${height} w-full overflow-hidden rounded-full bg-muted`}
+      trackClass={`${height} w-full overflow-hidden rounded-full bg-surface-3`}
       indicatorClass={`${height} rounded-full ${INDICATOR[tone]}`}
     />
   );

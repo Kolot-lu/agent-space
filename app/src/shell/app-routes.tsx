@@ -93,6 +93,8 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     onProjectSettingsSectionApplied={
                       session.clearProjectSettingsSection
                     }
+                    openMemory={session.openMemory()}
+                    onOpenMemoryApplied={session.clearOpenMemory}
                   />
                 )}
               </If>
@@ -126,7 +128,9 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               onSetupProvider={() => session.screen.set("doctor")}
               reconnectDaemon={() => session.connectDaemon()}
               projects={session.projects()}
+              currentProject={session.currentProject()}
               onOpenProjectStorage={session.openProjectStorage}
+              onOpenProjectMemory={session.openProjectMemory}
             />
           )}
         </If>

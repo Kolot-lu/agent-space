@@ -1,5 +1,7 @@
 import { Text, View, cleanup, effect, signal } from "nsh";
 import type { DaemonClient } from "../../../api";
+import type { Project } from "../../../generated";
+import type { SemanticSearchController } from "../../memory";
 import {
   Banner,
   Button,
@@ -18,6 +20,7 @@ import {
 } from "./controller";
 import { formatByteSize } from "./format";
 import { RestoreOverlay } from "./restore-overlay";
+import { SemanticSearchRow } from "./semantic-row";
 
 export type DataSettingsProps = {
   readonly client: DaemonClient;
@@ -25,6 +28,10 @@ export type DataSettingsProps = {
   readonly reconnectDaemon: () => void | Promise<void>;
   /** Injected controller for tests and screenshots. */
   readonly controller?: DataSettingsController;
+  /** Open project whose Memory screen the index link should open. */
+  readonly currentProject?: Project | null;
+  readonly onOpenProjectMemory?: (project: Project) => void;
+  readonly semanticController?: SemanticSearchController;
 };
 
 /**
@@ -142,6 +149,13 @@ export function DataSettings(props: DataSettingsProps) {
                 testID="data-db-size"
               />
             </Panel>
+
+            <SemanticSearchRow
+              client={props.client}
+              currentProject={props.currentProject ?? null}
+              onOpenProjectMemory={props.onOpenProjectMemory}
+              controller={props.semanticController}
+            />
 
             <Panel testID="data-backups-panel" class="px-4 py-3.5 gap-3">
               <View class="gap-0.5">
