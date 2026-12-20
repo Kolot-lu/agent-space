@@ -3,7 +3,9 @@
 use super::guard::GuardState;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
-use kas_domain::{CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer};
+use kas_domain::{
+    CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer, ProjectId,
+};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Instant;
@@ -20,8 +22,10 @@ pub(super) type LiveProcess = Arc<dyn crate::ports::RunningProcess>;
 /// Mutable service state guarded by one mutex.
 pub(super) struct State {
     pub(super) limits: CommandLimits,
-    /// Heavy commands waiting to start (FIFO).
+    /// Heavy commands waiting to start (FIFO inside each project).
     pub(super) queue: VecDeque<CommandId>,
+    /// Project of the last heavy run admitted from the queue.
+    pub(super) last_admitted_project: Option<ProjectId>,
     /// Heavy ids popped for start but not yet `Running` (counts toward the cap).
     pub(super) starting: HashSet<CommandId>,
     pub(super) runs: HashMap<CommandId, CommandRun>,
@@ -49,6 +53,7 @@ impl State {
         Self {
             limits,
             queue: VecDeque::new(),
+            last_admitted_project: None,
             starting: HashSet::new(),
             runs: HashMap::new(),
             outputs: HashMap::new(),
@@ -70,6 +75,24 @@ impl State {
             .values()
             .filter(|run| is_running_heavy(run) && is_stoppable_origin(run.origin()))
             .filter_map(|run| run.started_at().map(|started| (run.id(), started)))
+            .collect()
+    }
+
+    /// Moves `id` to the front of `project`'s queued runs.
+    pub(super) fn move_queued_to_project_front(&mut self, id: CommandId, project: ProjectId) {
+        super::fair_order::move_to_project_front(&mut self.queue, &self.runs, id, project);
+    }
+
+    /// Queued heavy runs in current queue order, skipping ids without a snapshot.
+    pub(super) fn queued_waiting(&self) -> Vec<super::fair_order::QueuedRun> {
+        self.queue
+            .iter()
+            .filter_map(|id| {
+                self.runs.get(id).map(|run| super::fair_order::QueuedRun {
+                    id: *id,
+                    project: run.project(),
+                })
+            })
             .collect()
     }
 

@@ -11,7 +11,8 @@ use kas_app::{
 };
 use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentWorkspace, CommandClass, CommandId,
-    CommandRun, CommandStatus, PermissionMode, ProjectIcon, ProjectName, RoleName, WaitMode,
+    CommandRun, CommandStatus, PermissionMode, ProjectIcon, ProjectId, ProjectName, RoleName,
+    WaitMode,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -152,8 +153,16 @@ pub(crate) fn quick_script(lines: Vec<&str>, code: i32) -> FakeProcessScript {
 }
 
 pub(crate) fn heavy_req(fx: &Fixture, agent: Option<AgentId>, wait: WaitMode) -> RunCommandRequest {
+    heavy_req_for(fx.project_id, agent, wait)
+}
+
+pub(crate) fn heavy_req_for(
+    project: ProjectId,
+    agent: Option<AgentId>,
+    wait: WaitMode,
+) -> RunCommandRequest {
     RunCommandRequest {
-        project: fx.project_id,
+        project,
         agent,
         argv: vec!["cargo".into(), "test".into()],
         cwd: None,
@@ -161,6 +170,22 @@ pub(crate) fn heavy_req(fx: &Fixture, agent: Option<AgentId>, wait: WaitMode) ->
         wait,
         env: Vec::new(),
     }
+}
+
+pub(crate) async fn extra_project(fx: &Fixture, name: &str) -> (ProjectId, tempfile::TempDir) {
+    let root = tempfile::tempdir().unwrap();
+    write_bare_git_dir(root.path(), "main");
+    let projects = ProjectService::new(fx.deps.clone());
+    let project = projects
+        .create(NewProject {
+            name: ProjectName::new(name).unwrap(),
+            root: root.path().to_path_buf(),
+            description: None,
+            icon: ProjectIcon::Monogram,
+        })
+        .await
+        .unwrap();
+    (project.id(), root)
 }
 
 pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
@@ -177,6 +202,13 @@ pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
 
 pub(crate) async fn run_heavy(fx: &Fixture, agent: Option<AgentId>, wait: WaitMode) -> CommandRun {
     fx.service.run(heavy_req(fx, agent, wait)).await.unwrap()
+}
+
+pub(crate) async fn run_heavy_for(fx: &Fixture, project: ProjectId) -> CommandRun {
+    fx.service
+        .run(heavy_req_for(project, None, WaitMode::Detached))
+        .await
+        .unwrap()
 }
 
 pub(crate) async fn await_status(

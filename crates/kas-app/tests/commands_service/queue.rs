@@ -1,8 +1,8 @@
 //! Heavy-queue admission, move/cancel and starting-slot races.
 
 use super::support::{
-    await_status, fixture, fixture_with_limits, healthy_load, long_script, low_ram_load,
-    quick_script, run_heavy,
+    await_status, extra_project, fixture, fixture_with_limits, healthy_load, long_script,
+    low_ram_load, quick_script, run_heavy, run_heavy_for,
 };
 use kas_app::CommandLimits;
 use kas_domain::{CommandStatus, Killer, QueueReason, WaitMode};
@@ -135,4 +135,89 @@ async fn heavy_cap_counts_starting_during_slow_spawn() {
     let first = first_handle.await.unwrap().unwrap();
     assert!(matches!(first.status(), CommandStatus::Running { .. }));
     fx.runner.clear_spawn_gate();
+}
+
+fn queued_position(status: &CommandStatus) -> Option<u32> {
+    match status {
+        CommandStatus::Queued { position, .. } => Some(*position),
+        _ => None,
+    }
+}
+
+fn assert_queued_at(service: &kas_app::CommandService, id: kas_domain::CommandId, position: u32) {
+    let run = service.get(id).unwrap();
+    assert_eq!(
+        queued_position(run.status()),
+        Some(position),
+        "id={id} status={:?}",
+        run.status()
+    );
+}
+
+#[tokio::test]
+async fn fair_share_alternates_two_projects() {
+    let fx = fixture_with_limits(CommandLimits {
+        heavy_cap: 1,
+        ..CommandLimits::default()
+    })
+    .await;
+    let (project_b, _root_b) = extra_project(&fx, "other").await;
+    for pid in 1..=6 {
+        fx.runner.push_script(long_script(pid));
+    }
+    let a1 = run_heavy_for(&fx, fx.project_id).await;
+    let a2 = run_heavy_for(&fx, fx.project_id).await;
+    let a3 = run_heavy_for(&fx, fx.project_id).await;
+    let b1 = run_heavy_for(&fx, project_b).await;
+    let b2 = run_heavy_for(&fx, project_b).await;
+    let b3 = run_heavy_for(&fx, project_b).await;
+    assert!(matches!(a1.status(), CommandStatus::Running { .. }));
+    assert_queue_order(&fx.service, &[b1.id(), a2.id(), b2.id(), a3.id(), b3.id()]);
+    let admitted = [a1.id(), b1.id(), a2.id(), b2.id(), a3.id(), b3.id()];
+    for (index, current) in admitted.iter().enumerate() {
+        await_status(&fx.service, *current, |status| {
+            matches!(status, CommandStatus::Running { .. })
+        })
+        .await;
+        if index + 1 == admitted.len() {
+            break;
+        }
+        fx.service
+            .kill(*current, Killer::User, "next turn".into())
+            .await
+            .unwrap();
+        assert_queue_order(&fx.service, &admitted[index + 2..]);
+    }
+}
+
+fn assert_queue_order(service: &kas_app::CommandService, ids: &[kas_domain::CommandId]) {
+    for (index, id) in ids.iter().enumerate() {
+        let position = u32::try_from(index.saturating_add(1)).unwrap();
+        assert_queued_at(service, *id, position);
+    }
+}
+
+#[tokio::test]
+async fn move_to_front_stays_inside_own_project() {
+    let fx = fixture_with_limits(CommandLimits {
+        heavy_cap: 1,
+        ..CommandLimits::default()
+    })
+    .await;
+    let (project_b, _root_b) = extra_project(&fx, "other").await;
+    for pid in 1..=4 {
+        fx.runner.push_script(long_script(pid));
+    }
+    let a1 = run_heavy_for(&fx, fx.project_id).await;
+    let a2 = run_heavy_for(&fx, fx.project_id).await;
+    let a3 = run_heavy_for(&fx, fx.project_id).await;
+    let b1 = run_heavy_for(&fx, project_b).await;
+    assert!(matches!(a1.status(), CommandStatus::Running { .. }));
+    assert_queued_at(&fx.service, b1.id(), 1);
+    assert_queued_at(&fx.service, a2.id(), 2);
+    assert_queued_at(&fx.service, a3.id(), 3);
+    fx.service.move_to_front(a3.id()).unwrap();
+    assert_queued_at(&fx.service, b1.id(), 1);
+    assert_queued_at(&fx.service, a3.id(), 2);
+    assert_queued_at(&fx.service, a2.id(), 3);
 }

@@ -2,6 +2,7 @@
 
 mod admission;
 mod cwd;
+mod fair_order;
 mod guard;
 mod notify;
 mod ops;

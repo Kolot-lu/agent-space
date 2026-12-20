@@ -167,21 +167,23 @@ impl CommandService {
         Ok(run)
     }
 
-    /// Moves a queued command to the front of the heavy queue.
+    /// Moves a queued command to the front of its own project's turn.
     ///
     /// # Errors
     /// Validation when not queued, or [`AppError::NotFound`].
     pub fn move_to_front(&self, id: CommandId) -> AppResult<()> {
         let now = self.deps.clock.now();
         let mut state = self.lock_state();
-        let run = state.get_run(id)?;
-        if !matches!(run.status(), CommandStatus::Queued { .. }) {
-            return Err(AppError::Validation(
-                "only a queued command can be moved to the front".to_owned(),
-            ));
-        }
-        state.queue.retain(|queued| *queued != id);
-        state.queue.push_front(id);
+        let project = {
+            let run = state.get_run(id)?;
+            if !matches!(run.status(), CommandStatus::Queued { .. }) {
+                return Err(AppError::Validation(
+                    "only a queued command can be moved to the front".to_owned(),
+                ));
+            }
+            run.project()
+        };
+        state.move_queued_to_project_front(id, project);
         let load = self.deps.monitor.sample();
         requeue_waiting(
             &mut state,
