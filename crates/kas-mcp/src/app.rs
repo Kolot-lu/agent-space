@@ -1,6 +1,6 @@
 //! Application service handles shared by MCP tools.
 
-use kas_app::services::{ContextService, MemoryService};
+use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
     AgentService, AttachmentService, CheckpointService, CommandService, Deps, LimitService,
     MailboxService, ModelCatalogService, OverlapService, PlanService, ProjectService,
@@ -30,6 +30,7 @@ pub struct McpApp {
     tasks: TaskService,
     attachments: AttachmentService,
     plan: Option<Arc<PlanService>>,
+    rules: Option<Arc<RulesService>>,
 }
 
 impl Clone for McpApp {
@@ -54,6 +55,7 @@ impl Clone for McpApp {
             tasks: TaskService::new(self.deps.clone()),
             attachments: AttachmentService::new(self.deps.clone()),
             plan: self.plan.clone(),
+            rules: self.rules.clone(),
         }
     }
 }
@@ -105,6 +107,7 @@ impl McpApp {
             context,
             deps,
             plan: None,
+            rules: None,
         }
     }
 
@@ -112,6 +115,13 @@ impl McpApp {
     #[must_use]
     pub fn with_plan(mut self, plan: Arc<PlanService>) -> Self {
         self.plan = Some(plan);
+        self
+    }
+
+    /// Attaches the process-wide rules service used by rule MCP tools.
+    #[must_use]
+    pub fn with_rules(mut self, rules: Arc<RulesService>) -> Self {
+        self.rules = Some(rules);
         self
     }
 
@@ -221,6 +231,12 @@ impl McpApp {
     #[must_use]
     pub fn plan(&self) -> Option<&PlanService> {
         self.plan.as_deref()
+    }
+
+    /// Project rules service, when the daemon wired it.
+    #[must_use]
+    pub fn rules(&self) -> Option<&RulesService> {
+        self.rules.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

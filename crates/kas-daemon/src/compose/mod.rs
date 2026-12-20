@@ -291,6 +291,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         model_catalog,
         memory: memory_stack.memory,
         context: memory_stack.context,
+        rules: memory_stack.rules,
         plan,
         embedder: memory_stack.embedder,
         data_dir: config.data_dir,

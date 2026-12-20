@@ -15,6 +15,7 @@ mod views;
 
 pub use deps::MemoryDeps;
 pub use rank::{RRF_K, RecordMeta, ScoredChunk, apply_boosts, filter_live, rrf_merge};
+pub(crate) use records::persist_indexed;
 pub(crate) use search::snippet;
 pub use search_view::{MemoryHitView, MemorySearchPage};
 pub use semantic::{SemanticModelInfo, SemanticSearchStatus};

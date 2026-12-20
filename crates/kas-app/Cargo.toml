@@ -182,5 +182,10 @@ name = "plan_service"
 path = "tests/plan_service/main.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "rules_service"
+path = "tests/rules_service/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

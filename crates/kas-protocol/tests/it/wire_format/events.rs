@@ -79,6 +79,25 @@ fn ids_and_times_are_plain_json() {
 }
 
 #[test]
+fn rules_changed_event_shape() {
+    let msg = ServerMessage::Event {
+        event: Event::RulesChanged {
+            project_id: ProjectId::new("p1"),
+        },
+    };
+    assert_wire(
+        &msg,
+        json!({
+            "type": "event",
+            "event": {
+                "type": "rules_changed",
+                "project_id": "p1"
+            }
+        }),
+    );
+}
+
+#[test]
 fn project_includes_repos() {
     let project = Project {
         id: ProjectId::new("p1"),

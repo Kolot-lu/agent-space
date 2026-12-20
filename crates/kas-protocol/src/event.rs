@@ -148,4 +148,9 @@ pub enum Event {
         /// Project whose plan changed.
         project: ProjectId,
     },
+    /// Project rules changed. Clients refetch the rules list.
+    RulesChanged {
+        /// Project whose rules changed.
+        project_id: ProjectId,
+    },
 }

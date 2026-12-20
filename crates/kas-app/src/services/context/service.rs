@@ -2,8 +2,8 @@
 
 use super::sections::Candidates;
 use crate::ports::PlanRepo;
-use crate::services::MemoryService;
 use crate::services::lookup::not_found;
+use crate::services::{MemoryService, RulesService};
 use crate::{AppResult, Deps};
 use kas_domain::{ContextPack, TaskId, fit_pack};
 use std::sync::Arc;
@@ -20,6 +20,7 @@ pub struct ContextService {
     pub(super) deps: Deps,
     pub(super) memory: Arc<MemoryService>,
     pub(super) plans: Option<Arc<dyn PlanRepo>>,
+    pub(super) rules: Option<Arc<RulesService>>,
 }
 
 impl ContextService {
@@ -30,6 +31,7 @@ impl ContextService {
             deps,
             memory,
             plans: None,
+            rules: None,
         }
     }
 
@@ -37,6 +39,13 @@ impl ContextService {
     #[must_use]
     pub fn with_plans(mut self, plans: Arc<dyn PlanRepo>) -> Self {
         self.plans = Some(plans);
+        self
+    }
+
+    /// Fills the Rules pack section from matching active project rules.
+    #[must_use]
+    pub fn with_rules(mut self, rules: Arc<RulesService>) -> Self {
+        self.rules = Some(rules);
         self
     }
 

@@ -51,7 +51,8 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.context),
         services.local_offset,
     )
-    .with_plan(Arc::clone(&services.plan));
+    .with_plan(Arc::clone(&services.plan))
+    .with_rules(Arc::clone(&services.rules));
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.
     // No SSE keep-alive pings, so finite POST bodies complete.

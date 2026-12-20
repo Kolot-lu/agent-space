@@ -14,6 +14,8 @@ mod memory_support;
 mod plan;
 #[path = "mcp_http/project.rs"]
 mod project;
+#[path = "mcp_http/rules.rs"]
+mod rules;
 #[path = "mcp_http/schemas.rs"]
 mod schemas;
 #[path = "mcp_http/support.rs"]

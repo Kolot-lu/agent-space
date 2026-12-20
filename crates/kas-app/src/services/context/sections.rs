@@ -6,7 +6,7 @@ use crate::services::memory::{render_symbol, snippet};
 use crate::{AppError, AppResult};
 use kas_domain::{
     ChunkSource, MemoryQuery, MemoryRecordId, PackItem, PackSection, PackSectionKind, PackSource,
-    SearchHit, SearchKind, SearchMode, SummaryView, Task,
+    RuleScope, SearchHit, SearchKind, SearchMode, SummaryView, Task,
 };
 use time::Duration;
 
@@ -35,7 +35,10 @@ impl ContextService {
         &self,
         task: &Task,
     ) -> AppResult<Candidates> {
-        let mut notes = vec![RULES_NOTE.to_owned()];
+        let mut notes = Vec::new();
+        if self.rules.is_none() {
+            notes.push(RULES_NOTE.to_owned());
+        }
         let folders = self.folders_for(task, &mut notes).await;
         let sections = vec![
             self.task_section(task).await?,
@@ -44,10 +47,28 @@ impl ContextService {
             self.code_map_section(task, folders.first().map(String::as_str))
                 .await?,
             self.records_section(task, &mut notes).await?,
-            pack_section(PackSectionKind::Rules, Vec::new()),
+            self.rules_section(task).await?,
             self.messages_section(task).await?,
         ];
         Ok(Candidates { sections, notes })
+    }
+
+    async fn rules_section(&self, task: &Task) -> AppResult<PackSection> {
+        let Some(rules) = self.rules.as_deref() else {
+            return Ok(pack_section(PackSectionKind::Rules, Vec::new()));
+        };
+        let target = rules.target_for_task(task).await?;
+        let views = rules.for_target(task.project_id(), &target).await?;
+        let items = views
+            .iter()
+            .map(|view| {
+                pack_item(
+                    rule_item_text(view.record.title(), view.meta.scope()),
+                    PackSource::Record(view.record.id()),
+                )
+            })
+            .collect();
+        Ok(pack_section(PackSectionKind::Rules, items))
     }
 
     async fn task_section(&self, task: &Task) -> AppResult<PackSection> {
@@ -243,6 +264,14 @@ fn hit_path(hit: &SearchHit) -> Option<String> {
     match &hit.source {
         ChunkSource::Symbol { path, .. } => Some(path.clone()),
         ChunkSource::Record(_) | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => None,
+    }
+}
+
+fn rule_item_text(title: &str, scope: &RuleScope) -> String {
+    if matches!(scope, RuleScope::Project) {
+        format!("- {title}")
+    } else {
+        format!("- {title} ({scope})")
     }
 }
 

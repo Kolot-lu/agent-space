@@ -7,6 +7,7 @@ mod memory;
 mod models;
 mod plan;
 mod project;
+mod rules;
 mod storage;
 mod tasks;
 
@@ -42,6 +43,8 @@ pub(crate) use memory::{
     GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,
     RememberLinkArgs, RetireMemoryArgs, SearchMemoryArgs, SupersedeArgs,
 };
+
+pub(crate) use rules::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs};
 
 pub(crate) use plan::{
     DeletePhaseArgs, DeletePlanNodeArgs, GetPhaseArgs, GetPlanNodeArgs, GetPlanOverviewArgs,

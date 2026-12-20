@@ -22,6 +22,7 @@ mod project;
 mod provider_setup;
 mod resources;
 mod review;
+mod rules;
 mod settings;
 mod storage;
 mod task;
@@ -61,6 +62,7 @@ pub use resources::{
     DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
 };
 pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
+pub use rules::{RuleFilter, RuleInput, RuleView, RulesService};
 pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;

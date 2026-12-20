@@ -32,8 +32,7 @@ impl MemoryService {
             input,
             self.deps.clock.now(),
         )?;
-        self.memory.records.save(&record).await?;
-        self.upsert_record_chunk(project, &record).await?;
+        persist_indexed(&*self.memory.records, &*self.memory.search, &record).await?;
         self.publish_changed(project);
         Ok(record)
     }
@@ -60,10 +59,9 @@ impl MemoryService {
             author,
             self.deps.clock.now(),
         )?;
-        self.memory.records.save(&successor).await?;
+        persist_indexed(&*self.memory.records, &*self.memory.search, &successor).await?;
         old.mark_superseded(successor.id())?;
         self.memory.records.save(&old).await?;
-        self.upsert_record_chunk(project, &successor).await?;
         self.publish_changed(project);
         Ok(successor)
     }
@@ -165,20 +163,21 @@ impl MemoryService {
         Ok(record)
     }
 
-    async fn upsert_record_chunk(
-        &self,
-        project: ProjectId,
-        record: &MemoryRecord,
-    ) -> AppResult<()> {
-        self.memory
-            .search
-            .upsert_chunks(project, &[record_chunk(record)])
-            .await
-    }
-
     fn publish_changed(&self, project: ProjectId) {
         self.deps.bus.publish(AppEvent::MemoryChanged { project });
     }
+}
+
+/// Saves `record` and refreshes its search chunk on the shared memory path.
+pub(crate) async fn persist_indexed(
+    records: &dyn crate::ports::MemoryRepo,
+    search: &dyn crate::ports::SearchIndex,
+    record: &MemoryRecord,
+) -> AppResult<()> {
+    records.save(record).await?;
+    search
+        .upsert_chunks(record.project(), &[record_chunk(record)])
+        .await
 }
 
 fn record_chunk(record: &MemoryRecord) -> Chunk {

@@ -135,4 +135,8 @@ project_id: ProjectId, } | { "type": "plan_changed",
 /**
  * Project whose plan changed.
  */
-project: ProjectId, };
+project: ProjectId, } | { "type": "rules_changed", 
+/**
+ * Project whose rules changed.
+ */
+project_id: ProjectId, };

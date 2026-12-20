@@ -2,7 +2,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
+use kas_app::RulesService;
 use kas_app::ports::{CommandRunner, PlanRepo, ProgressParsers, SystemLoad, SystemMonitor};
+use kas_app::ports::{MemoryRepo, RuleRepo};
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
@@ -12,7 +14,7 @@ use kas_app::testing::{
     InMemoryStorageMarks, RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup,
     manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
-use kas_app::testing::{FakePlanRepo, MemoryFakes};
+use kas_app::testing::{FakePlanRepo, FakeRuleRepo, MemoryFakes};
 use kas_app::{
     AgentService, CommandDeps, CommandLimits, CommandService, EventBus, LimitService,
     MailboxService, MessageDeliverer, ModelCatalogRepo, ModelCatalogService, ModelOption,
@@ -220,12 +222,25 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .with_checkpoints(Arc::clone(&checkpoints));
     let limits = utc_limit_service(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let memory_fakes = MemoryFakes::new();
-    let memory = Arc::new(MemoryService::new(deps.clone(), memory_fakes.deps()));
-    let context = Arc::new(ContextService::new(deps.clone(), Arc::clone(&memory)));
-    let plan = Arc::new(PlanService::new(
-        deps.clone(),
-        Arc::new(FakePlanRepo::new()) as Arc<dyn PlanRepo>,
-    ));
+    let plan_repo = Arc::new(FakePlanRepo::new()) as Arc<dyn PlanRepo>;
+    let memory = Arc::new(
+        MemoryService::new(deps.clone(), memory_fakes.deps()).with_plans(Arc::clone(&plan_repo)),
+    );
+    let fake_rules = FakeRuleRepo::new(Arc::clone(&memory_fakes.records) as Arc<dyn MemoryRepo>);
+    let rules = Arc::new(
+        RulesService::new(
+            deps.clone(),
+            memory_fakes.deps(),
+            Arc::new(fake_rules) as Arc<dyn RuleRepo>,
+        )
+        .with_plans(Arc::clone(&plan_repo)),
+    );
+    let context = Arc::new(
+        ContextService::new(deps.clone(), Arc::clone(&memory))
+            .with_plans(Arc::clone(&plan_repo))
+            .with_rules(Arc::clone(&rules)),
+    );
+    let plan = Arc::new(PlanService::new(deps.clone(), plan_repo));
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -243,7 +258,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         context,
         UtcOffset::UTC,
     )
-    .with_plan(plan);
+    .with_plan(plan)
+    .with_rules(rules);
     Fixture {
         tokens,
         app,

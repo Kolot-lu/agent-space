@@ -3,7 +3,7 @@
 use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
-use kas_app::services::{ContextService, MemoryService};
+use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
     AgentService, CheckpointService, CommandService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, OverlapService, PanicService, PlanService,
@@ -35,6 +35,7 @@ pub(super) struct AppServices {
     pub(super) model_catalog: Arc<ModelCatalogService>,
     pub(super) memory: Arc<MemoryService>,
     pub(super) context: Arc<ContextService>,
+    pub(super) rules: Arc<RulesService>,
     pub(super) plan: Arc<PlanService>,
     pub(super) embedder: Arc<SwitchableEmbedder>,
     pub(super) data_dir: PathBuf,

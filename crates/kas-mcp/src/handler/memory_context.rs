@@ -94,7 +94,7 @@ async fn worker_task(
     Ok(Ok(id))
 }
 
-async fn assigned_task_id(
+pub(crate) async fn assigned_task_id(
     app: &crate::app::McpApp,
     project: ProjectId,
     agent: AgentId,

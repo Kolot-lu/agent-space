@@ -104,6 +104,9 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::PlanChanged { project } => Event::PlanChanged {
             project: wire::ProjectId::new(project.to_string()),
         },
+        AppEvent::RulesChanged { project } => Event::RulesChanged {
+            project_id: wire::ProjectId::new(project.to_string()),
+        },
     }
 }
 
@@ -369,6 +372,18 @@ mod tests {
             wire,
             Event::PlanChanged {
                 project: kas_protocol::ProjectId::new(project.to_string()),
+            }
+        );
+    }
+
+    #[test]
+    fn rules_changed_maps_to_wire() {
+        let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
+        let wire = event(AppEvent::RulesChanged { project });
+        assert_eq!(
+            wire,
+            Event::RulesChanged {
+                project_id: kas_protocol::ProjectId::new(project.to_string()),
             }
         );
     }

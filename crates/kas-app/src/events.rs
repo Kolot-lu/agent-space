@@ -142,6 +142,11 @@ pub enum AppEvent {
         /// Project whose plan changed.
         project: ProjectId,
     },
+    /// Project rules changed (propose, approve, edit, retire or confirm).
+    RulesChanged {
+        /// Project whose rules changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.
