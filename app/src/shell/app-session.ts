@@ -8,7 +8,10 @@ import {
 import { createCommandsStore } from "../features/commands";
 import { createProviderSetupStore } from "../features/providers";
 import type { ProjectCreatedOptions } from "../features/projects";
-import type { AppSettingsSection } from "../features/settings";
+import type {
+  AppSettingsSection,
+  ProjectSettingsSection,
+} from "../features/settings";
 import type {
   AgentId,
   DoctorReport,
@@ -41,6 +44,7 @@ export function createAppSession() {
   const detail = signal("starting");
   const screen = signal<AppScreen>("doctor");
   const settingsSection = signal<AppSettingsSection>("models");
+  const projectSettingsSection = signal<ProjectSettingsSection | null>(null);
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
   const doctorLoading = signal(true);
@@ -101,6 +105,7 @@ export function createAppSession() {
 
   function goToProjects(): void {
     createFollowUpError.set(null);
+    projectSettingsSection.set(null);
     screen.set("projects");
     pendingPermissionCount.set(0);
     quickSwitcherOpen.set(false);
@@ -111,15 +116,30 @@ export function createAppSession() {
 
   function openSettings(section: AppSettingsSection = "models"): void {
     settingsSection.set(section);
+    projectSettingsSection.set(null);
     screen.set("settings");
   }
 
   function openProject(project: Project): void {
     createFollowUpError.set(null);
+    projectSettingsSection.set(null);
     currentProjectId.set(project.id);
     screen.set("workspace");
     pendingPermissionCount.set(0);
     quickSwitcherOpen.set(false);
+  }
+
+  function openProjectStorage(project: Project): void {
+    createFollowUpError.set(null);
+    currentProjectId.set(project.id);
+    projectSettingsSection.set("storage");
+    screen.set("workspace");
+    pendingPermissionCount.set(0);
+    quickSwitcherOpen.set(false);
+  }
+
+  function clearProjectSettingsSection(): void {
+    projectSettingsSection.set(null);
   }
 
   function setPendingPermissionCount(count: number): void {
@@ -164,6 +184,7 @@ export function createAppSession() {
     projects.set([...existing.filter((p) => p.id !== project.id), project]);
     currentProjectId.set(project.id);
     createFollowUpError.set(options.followUpError ?? null);
+    projectSettingsSection.set(null);
     screen.set("workspace");
     const client = requireOpenClient();
     if (client != null) {
@@ -215,7 +236,10 @@ export function createAppSession() {
     detail,
     screen,
     settingsSection,
+    projectSettingsSection,
     openSettings,
+    openProjectStorage,
+    clearProjectSettingsSection,
     report,
     doctorError,
     doctorLoading,

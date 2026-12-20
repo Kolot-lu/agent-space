@@ -37,12 +37,14 @@ export const ICON_NAMES = [
   "circle",
   "clock",
   "cpu",
+  "database",
   "diff",
   "doctor",
   "external",
   "eye",
   "feed",
   "file",
+  "folder",
   "paperclip",
   "grid",
   "history",
@@ -50,6 +52,7 @@ export const ICON_NAMES = [
   "kanban",
   "key",
   "kill",
+  "layers",
   "list",
   "message",
   "moon",
@@ -57,11 +60,13 @@ export const ICON_NAMES = [
   "plus",
   "power",
   "ram",
+  "refresh",
   "search",
   "shield",
   "sliders",
   "square",
   "terminal",
+  "trash",
   "warn",
   "wrench",
   "x",
@@ -117,6 +122,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     rect(9, 9, 6, 6),
     path("M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"),
   ],
+  database: [
+    path("M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3"),
+    path("M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"),
+    path("M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"),
+  ],
   diff: [
     circle(18, 18, 3),
     circle(6, 6, 3),
@@ -134,6 +144,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   file: [
     path("M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"),
     path("M14 2v4a2 2 0 0 0 2 2h4"),
+  ],
+  folder: [
+    path(
+      "M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+    ),
   ],
   paperclip: [
     path(
@@ -163,6 +178,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     circle(7.5, 15.5, 1.5),
   ],
   kill: [circle(12, 12, 10), path("M4.9 4.9l14.2 14.2")],
+  layers: [
+    path("M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"),
+    path("M22 12.5 13.5 16.4a2 2 0 0 1-1.66 0L2 12.5"),
+    path("M22 17.5 13.5 21.4a2 2 0 0 1-1.66 0L2 17.5"),
+  ],
   list: [path("M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01")],
   message: [path("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")],
   moon: [path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")],
@@ -176,6 +196,12 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M19 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 16 6.5V10"),
     rect(3, 10, 18, 6, 2),
   ],
+  refresh: [
+    path("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"),
+    path("M21 3v5h-5"),
+    path("M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"),
+    path("M8 16H3v5"),
+  ],
   search: [circle(11, 11, 8), path("m21 21-4.3-4.3")],
   shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
   sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
@@ -183,6 +209,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   terminal: [
     path("M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"),
     path("m8 10 3 3-3 3M13 16h4"),
+  ],
+  trash: [
+    path("M3 6h18"),
+    path("M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"),
+    path("M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"),
   ],
   warn: [
     path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),

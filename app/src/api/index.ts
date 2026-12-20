@@ -143,3 +143,11 @@ export {
   type AttachmentCache,
 } from "./attachment-cache";
 export { bytesToBase64 } from "./bytes-base64";
+export {
+  getStorage,
+  cleanupStorage,
+  rescanStorage,
+  dismissStorageRequest,
+  onStorageChanged,
+  type StorageChangedHandler,
+} from "./storage";

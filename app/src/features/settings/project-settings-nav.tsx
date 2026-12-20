@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import { Button } from "../../ui";
 
 /** Sections available in project settings today. */
-export type ProjectSettingsSection = "general" | "agents";
+export type ProjectSettingsSection = "general" | "agents" | "storage";
 
 export type ProjectSettingsNavProps = {
   readonly section: ProjectSettingsSection;
@@ -16,6 +16,7 @@ export type ProjectSettingsNavProps = {
 export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const generalSelected = () => props.section === "general";
   const agentsSelected = () => props.section === "agents";
+  const storageSelected = () => props.section === "storage";
   return (
     <View
       testID="project-settings-nav"
@@ -49,6 +50,19 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
         class={[
           "justify-start w-full",
           agentsSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
+      <Button
+        label="Storage"
+        icon="database"
+        size="sm"
+        variant={storageSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-storage"
+        accessibilityLabel="Storage"
+        onPress={() => props.onSelect("storage")}
+        class={[
+          "justify-start w-full",
+          storageSelected() ? "bg-accent-soft" : "",
         ].join(" ")}
       />
     </View>

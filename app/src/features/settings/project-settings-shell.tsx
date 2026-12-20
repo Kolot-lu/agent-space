@@ -1,6 +1,7 @@
-import { signal, View } from "nsh";
+import { effect, signal, View } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { Project } from "../../generated";
+import { StorageSettings } from "../storage";
 import { ProjectAgentsSettings } from "./project-agents-settings";
 import {
   defaultPickProjectIcon,
@@ -24,10 +25,12 @@ export type ProjectSettingsShellProps = {
   readonly initialSection?: ProjectSettingsSection;
   /** After removing the project from Kolot Agent Space. */
   readonly onProjectRemoved?: () => void;
+  /** Injected clock for Storage screenshots and tests. */
+  readonly nowMs?: () => number;
 };
 
 /**
- * Project settings: left nav (General · Agents & roles) and the active page.
+ * Project settings: left nav (General · Agents & roles · Storage) and the active page.
  */
 export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
   const section = signal<ProjectSettingsSection>(
@@ -35,6 +38,18 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
   );
   const pickImage: PickProjectIconFn =
     props.pickImage ?? defaultPickProjectIcon;
+  let appliedInitial = props.initialSection;
+
+  effect(() => {
+    const next = props.initialSection;
+    if (next != null && next !== appliedInitial) {
+      appliedInitial = next;
+      section.set(next);
+    }
+    if (next == null) {
+      appliedInitial = undefined;
+    }
+  });
 
   return (
     <View testID="project-settings-shell" class="flex-1 flex-row min-w-0 bg-background">
@@ -59,6 +74,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             project={props.project}
             onSetupProvider={props.onSetupProvider}
             isReady={props.isReady}
+          />
+        </If>
+        <If when={section() === "storage"}>
+          <StorageSettings
+            client={props.client}
+            project={props.project}
+            nowMs={props.nowMs}
           />
         </If>
       </View>

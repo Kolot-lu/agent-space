@@ -14,7 +14,10 @@ import type {
 import type { CommandsStore } from "../commands";
 import { MessagesScreen } from "../messages";
 import type { ProjectIconCache } from "../../api";
-import { ProjectSettingsShell } from "../settings";
+import {
+  ProjectSettingsShell,
+  type ProjectSettingsSection,
+} from "../settings";
 import { TasksScreen } from "../tasks";
 import { AgentDetail } from "./agent-detail";
 import type { WorkspaceSelection } from "./agents-sidebar";
@@ -61,6 +64,7 @@ export type WorkspacePanesProps = {
   readonly onProjectRemoved?: () => void;
   readonly limits?: readonly LimitState[];
   readonly limitsNowMs?: number;
+  readonly projectSettingsSection?: ProjectSettingsSection | null;
 };
 
 /**
@@ -137,6 +141,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           onSetupProvider={props.onSetupProvider}
           isReady={props.isReady}
           onProjectRemoved={props.onProjectRemoved}
+          initialSection={props.projectSettingsSection ?? undefined}
         />
       </If>
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>

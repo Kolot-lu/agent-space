@@ -89,6 +89,10 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                     limits={session.limits.limits()}
                     limitsNowMs={session.limits.nowMs()}
                     onBindOpenWaitingAgent={session.bindOpenWaitingAgent}
+                    projectSettingsSection={session.projectSettingsSection()}
+                    onProjectSettingsSectionApplied={
+                      session.clearProjectSettingsSection
+                    }
                   />
                 )}
               </If>
@@ -121,6 +125,8 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               }
               onSetupProvider={() => session.screen.set("doctor")}
               reconnectDaemon={() => session.connectDaemon()}
+              projects={session.projects()}
+              onOpenProjectStorage={session.openProjectStorage}
             />
           )}
         </If>

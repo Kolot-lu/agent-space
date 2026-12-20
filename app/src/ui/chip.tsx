@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { Tooltip } from "nsh/base";
+import { Button, Tooltip } from "nsh/base";
 import { Icon, type IconName } from "./icons";
 
 export type ChipProps = {
@@ -12,30 +12,79 @@ export type ChipProps = {
   readonly class?: string;
   readonly accessibilityLabel?: string;
   readonly tooltip?: string;
+  readonly selected?: boolean;
+  readonly onPress?: () => void;
 };
 
 /**
  * Compact label chip (design `.chip`): optional icon, optional mono label,
- * optional emphasized value and tooltip.
+ * optional emphasized value and tooltip. Pressable when `onPress` is set.
  */
 export function Chip(props: ChipProps) {
-  const textClass = props.mono
-    ? "font-mono text-[11px] text-muted-foreground"
-    : "text-[11px] text-muted-foreground";
+  const selected = props.selected === true;
+  const look = [
+    "flex-row items-center gap-1 self-start rounded-(--radius-sm)",
+    selected ? "bg-accent-soft" : "bg-surface-3",
+    props.onPress != null ? "h-[26px] px-2.5" : "h-(--status-h) px-1.5",
+    props.class ?? "",
+  ].join(" ");
+  const body = (
+    <ChipBody
+      label={props.label}
+      value={props.value}
+      icon={props.icon}
+      mono={props.mono}
+      selected={selected}
+    />
+  );
+  if (props.onPress != null) {
+    return (
+      <Button
+        testID={props.testID}
+        accessibilityLabel={chipAccessibilityLabel(props)}
+        selected={selected}
+        onPress={props.onPress}
+        tooltip={chipTooltip(props.tooltip)}
+        class={[look, "hover:bg-surface-2"].join(" ")}
+      >
+        {body}
+      </Button>
+    );
+  }
   return (
     <View
       testID={props.testID}
       accessibilityLabel={chipAccessibilityLabel(props)}
       tooltip={chipTooltip(props.tooltip)}
-      class={[
-        "flex-row items-center gap-1 self-start rounded-(--radius-sm)",
-        "h-(--status-h) px-1.5 bg-surface-3",
-        props.class ?? "",
-      ].join(" ")}
+      class={look}
     >
+      {body}
+    </View>
+  );
+}
+
+function ChipBody(props: {
+  readonly label: string;
+  readonly value?: string;
+  readonly icon?: IconName;
+  readonly mono?: boolean;
+  readonly selected: boolean;
+}) {
+  const textClass = props.mono
+    ? "font-mono text-[11px] text-muted-foreground"
+    : props.selected
+      ? "text-[11px] text-accent"
+      : "text-[11px] text-muted-foreground";
+  return (
+    <View class="flex-row items-center gap-1">
       <If when={props.icon}>
         {(name) => (
-          <Icon name={name()} size={12} color="muted-foreground" decorative />
+          <Icon
+            name={name()}
+            size={12}
+            color={props.selected ? "accent" : "muted-foreground"}
+            decorative
+          />
         )}
       </If>
       <If

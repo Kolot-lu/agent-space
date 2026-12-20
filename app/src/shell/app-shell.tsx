@@ -10,6 +10,10 @@ import {
   MemoryWarnBanner,
   createMemoryGuardController,
 } from "../features/memory-guard";
+import {
+  DiskStorageBanner,
+  createDiskBannerController,
+} from "../features/storage";
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
@@ -34,6 +38,10 @@ export function AppShell(props: { readonly session: AppSession }) {
     getProjects: () => session.projects(),
     getAgents: () => null,
     onOpenResources: () => session.openSettings("resources"),
+  });
+  const diskBanner = createDiskBannerController({
+    getClient: () => session.clientRef(),
+    getProjects: () => session.projects(),
   });
 
   const unbindPanic = keymap.bind(
@@ -100,6 +108,18 @@ export function AppShell(props: { readonly session: AppSession }) {
       />
       <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <MemoryWarnBanner controller={memoryGuard} />
+      <DiskStorageBanner
+        disk={diskBanner.model()}
+        onOpenStorage={() => {
+          const disk = diskBanner.model();
+          const project = session
+            .projects()
+            ?.find((item) => item.id === disk?.projectId);
+          if (project != null) {
+            session.openProjectStorage(project);
+          }
+        }}
+      />
       <If when={panic.result() != null}>
         <PanicResultBanner
           result={panic.result()!}

@@ -12,7 +12,7 @@ import type {
 import type { CommandsStore } from "../commands";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
-import { createModelCatalog } from "../settings";
+import { createModelCatalog, type ProjectSettingsSection } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
 import { QuickSwitcher } from "../switcher";
 import { countOpenTasks } from "../tasks";
@@ -60,6 +60,8 @@ export type WorkspaceScreenProps = {
   readonly onBindOpenWaitingAgent?: (
     handler: ((agentId: AgentId) => void) | null,
   ) => void;
+  readonly projectSettingsSection?: ProjectSettingsSection | null;
+  readonly onProjectSettingsSectionApplied?: () => void;
 };
 
 /**
@@ -73,6 +75,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const agentsExpanded = signal(true);
   const localSwitcherOpen = signal(false);
   const newAgentOpen = signal(false);
+  const requestedSettingsSection = signal<ProjectSettingsSection | null>(
+    props.projectSettingsSection ?? null,
+  );
 
   function switcherOpen(): boolean {
     return props.switcherOpen ?? localSwitcherOpen();
@@ -128,6 +133,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   effect(() => {
     void refreshWorkspace(props.client, props.project, store);
     void catalog.loadProviders().catch(() => undefined);
+  });
+
+  effect(() => {
+    const section = props.projectSettingsSection;
+    if (section == null) {
+      return;
+    }
+    requestedSettingsSection.set(section);
+    nav.clearAndSelect({ type: "settings" });
+    props.onProjectSettingsSectionApplied?.();
+  });
+
+  effect(() => {
+    if (selection().type !== "settings" && props.projectSettingsSection == null) {
+      requestedSettingsSection.set(null);
+    }
   });
 
   effect(() => {
@@ -250,6 +271,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onProjectRemoved={props.onBack}
         limits={props.limits}
         limitsNowMs={props.limitsNowMs}
+        projectSettingsSection={requestedSettingsSection()}
       />
       <QuickSwitcher
         open={switcherOpen()}

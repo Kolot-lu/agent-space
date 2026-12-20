@@ -1,6 +1,8 @@
 import type { JSX } from "nsh";
 import { Text, View, effect, signal } from "nsh";
-import type { MemoryPolicy } from "../../generated";
+import type { DaemonClient } from "../../api";
+import type { MemoryPolicy, Project } from "../../generated";
+import { ResourcesStorageSummary } from "../storage";
 import {
   Button,
   Panel,
@@ -21,6 +23,9 @@ import {
 
 export type ResourcesSettingsProps = {
   readonly store: CommandsStore;
+  readonly client?: DaemonClient;
+  readonly projects?: readonly Project[] | null;
+  readonly onOpenProjectStorage?: (project: Project) => void;
 };
 
 const POLICY_OPTIONS: readonly {
@@ -109,6 +114,13 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
       titleTestID="resources-title"
       subtitle="Keep agents from freezing this machine. Heavy = Test, E2E and Build commands."
     >
+      <If when={props.client != null && (props.projects?.length ?? 0) > 0}>
+        <ResourcesStorageSummary
+          client={props.client!}
+          projects={props.projects ?? []}
+          onOpenProjectStorage={props.onOpenProjectStorage}
+        />
+      </If>
       <If when={draft() == null}>
         <Text
           testID="resources-loading"

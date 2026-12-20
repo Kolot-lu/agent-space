@@ -65,6 +65,13 @@ export {
   type ProgressBarTone,
 } from "./progress-bar";
 export {
+  SegmentedBar,
+  type SegmentedBarProps,
+  type SegmentedBarSegment,
+  type SegmentedBarTone,
+} from "./segmented-bar";
+export { Toast, type ToastProps } from "./toast";
+export {
   ResourceGauge,
   gaugeTone,
   type ResourceGaugeProps,

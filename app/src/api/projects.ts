@@ -28,6 +28,8 @@ export type UpdateProjectParams = {
   readonly name?: string;
   readonly description?: string | null;
   readonly icon?: ProjectIconInput;
+  /** Absolute zone path, or `null` to clear the override. */
+  readonly storage_path?: string | null;
 };
 
 /**
@@ -124,6 +126,9 @@ export async function updateProject(
       ? { description: params.description }
       : {}),
     ...(params.icon != null ? { icon: params.icon } : {}),
+    ...(params.storage_path !== undefined
+      ? { storage_path: params.storage_path }
+      : {}),
   });
   return expectOutput(outcome, "project", "update_project").project;
 }

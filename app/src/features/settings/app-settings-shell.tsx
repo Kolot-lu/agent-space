@@ -1,5 +1,6 @@
 import { View } from "nsh";
 import type { DaemonClient } from "../../api";
+import type { Project } from "../../generated";
 import type { CommandsStore } from "../commands";
 import {
   AppSettingsNav,
@@ -23,6 +24,8 @@ export type AppSettingsShellProps = {
   readonly reconnectDaemon?: () => void | Promise<void>;
   /** Injected for tests / screenshots. */
   readonly dataController?: DataSettingsController;
+  readonly projects?: readonly Project[] | null;
+  readonly onOpenProjectStorage?: (project: Project) => void;
 };
 
 /**
@@ -44,7 +47,12 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
           />
         </If>
         <If when={props.section === "resources"}>
-          <ResourcesSettings store={props.commands} />
+          <ResourcesSettings
+            store={props.commands}
+            client={props.client}
+            projects={props.projects}
+            onOpenProjectStorage={props.onOpenProjectStorage}
+          />
         </If>
         <If when={props.section === "data"}>
           <DataSettings
