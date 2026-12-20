@@ -1,6 +1,8 @@
 //! Sample rule [`kas_protocol::Command`] values for the parity table.
 
-use kas_protocol::{Command, MemoryRecordId, ProjectId as WireProjectId, RuleInput, RuleScope};
+use kas_protocol::{
+    Command, MemoryRecordId, ProjectId as WireProjectId, RuleFileFormat, RuleInput, RuleScope,
+};
 
 pub(super) fn rule_commands(project: &WireProjectId) -> Vec<Command> {
     let rule_id = MemoryRecordId::new("00000000-0000-0000-0000-000000000021");
@@ -53,6 +55,21 @@ pub(super) fn rule_commands(project: &WireProjectId) -> Vec<Command> {
             project_id: project.clone(),
             input: sample_input(),
             exclude: Some(rule_id),
+        },
+        Command::ListRuleImportSources {
+            project_id: project.clone(),
+        },
+        Command::PreviewRuleImport {
+            project_id: project.clone(),
+            path: "AGENTS.md".into(),
+        },
+        Command::ImportRules {
+            project_id: project.clone(),
+            rules: vec![sample_input()],
+        },
+        Command::ExportRules {
+            project_id: project.clone(),
+            format: RuleFileFormat::AgentsMd,
         },
     ]
 }

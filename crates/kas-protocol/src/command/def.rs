@@ -4,7 +4,7 @@ use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, CommandLimits, Estimate, IsolationMode, MemoryKind, ModelChoice, ModelDefaults,
     PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RuleInput, RuleScope, SearchKind,
+    RuleFileFormat, RuleInput, RuleScope, SearchKind,
 };
 use crate::ids::{
     AgentId, AttachmentId, CommandId, MemoryRecordId, PermissionRequestId, PhaseId, PlanNodeId,
@@ -880,5 +880,35 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         exclude: Option<MemoryRecordId>,
+    },
+    /// Lists tracked rule files the user can import.
+    /// Returns [`CommandOutput::RuleImportSources`](crate::CommandOutput::RuleImportSources).
+    ListRuleImportSources {
+        /// Project whose first repo to scan.
+        project_id: ProjectId,
+    },
+    /// Splits one import source into candidates with hygiene hits.
+    /// Returns [`CommandOutput::RuleImportPreview`](crate::CommandOutput::RuleImportPreview).
+    PreviewRuleImport {
+        /// Project that owns the file.
+        project_id: ProjectId,
+        /// Repo-relative path from [`Self::ListRuleImportSources`].
+        path: String,
+    },
+    /// Stores chosen candidates as Active imported rules.
+    /// Returns [`CommandOutput::Rules`](crate::CommandOutput::Rules).
+    ImportRules {
+        /// Project that will own the rules.
+        project_id: ProjectId,
+        /// Rules to store. Between 1 and 200 items.
+        rules: Vec<RuleInput>,
+    },
+    /// Renders Active rules in the given file format.
+    /// Returns [`CommandOutput::RuleExport`](crate::CommandOutput::RuleExport).
+    ExportRules {
+        /// Project whose active rules to render.
+        project_id: ProjectId,
+        /// Target file format.
+        format: RuleFileFormat,
     },
 }

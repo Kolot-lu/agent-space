@@ -24,6 +24,7 @@ mod provider_setup;
 mod resources;
 mod review;
 mod rules;
+mod rules_import;
 mod settings;
 mod storage;
 mod task;
@@ -63,6 +64,9 @@ pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};
 pub(crate) use rules::{
     rule_filter_in, rule_history, rule_input_in, rule_issue, rule_pair, rule_view, stale_rule,
+};
+pub(crate) use rules_import::{
+    rule_export_file, rule_format_in, rule_import_preview, rule_import_source,
 };
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,

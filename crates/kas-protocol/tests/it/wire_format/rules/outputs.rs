@@ -4,8 +4,9 @@ use super::samples::{
     OTHER, RULE, assert_out, history_json, sample_history, sample_view, view_json,
 };
 use kas_protocol::{
-    CommandOutput, MemoryRecordId, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, StaleReason,
-    StaleRule,
+    CommandOutput, MemoryRecordId, RuleExportFile, RuleFileFormat, RuleImportCandidate,
+    RuleImportPreview, RuleImportSource, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope,
+    StaleReason, StaleRule,
 };
 use serde_json::json;
 
@@ -122,6 +123,72 @@ fn rule_view_round_trips_module_and_glob_scopes() {
                 view_json(&json!({ "type": "module", "value": super::samples::NODE })),
                 view_json(&json!({ "type": "glob", "value": "crates/**/*.rs" }))
             ]
+        }),
+    );
+    assert_out(
+        7,
+        CommandOutput::RuleImportSources {
+            sources: vec![RuleImportSource {
+                path: "AGENTS.md".into(),
+                format: RuleFileFormat::AgentsMd,
+                lines: 12,
+            }],
+        },
+        &json!({
+            "type": "rule_import_sources",
+            "sources": [{
+                "path": "AGENTS.md",
+                "format": "agents_md",
+                "lines": 12
+            }]
+        }),
+    );
+    assert_out(
+        8,
+        CommandOutput::RuleImportPreview {
+            preview: RuleImportPreview {
+                path: "AGENTS.md".into(),
+                format: RuleFileFormat::AgentsMd,
+                candidates: vec![RuleImportCandidate {
+                    title: "Squash merges only".into(),
+                    body: "Use squash merges".into(),
+                    scope: RuleScope::Project,
+                    tags: vec!["git".into()],
+                    line: 3,
+                    issues: Vec::new(),
+                }],
+            },
+        },
+        &json!({
+            "type": "rule_import_preview",
+            "preview": {
+                "path": "AGENTS.md",
+                "format": "agents_md",
+                "candidates": [{
+                    "title": "Squash merges only",
+                    "body": "Use squash merges",
+                    "scope": { "type": "project" },
+                    "tags": ["git"],
+                    "line": 3,
+                    "issues": []
+                }]
+            }
+        }),
+    );
+    assert_out(
+        9,
+        CommandOutput::RuleExport {
+            files: vec![RuleExportFile {
+                path: "AGENTS.md".into(),
+                content: "# Project rules\nNo active rules.\n".into(),
+            }],
+        },
+        &json!({
+            "type": "rule_export",
+            "files": [{
+                "path": "AGENTS.md",
+                "content": "# Project rules\nNo active rules.\n"
+            }]
         }),
     );
 }

@@ -309,6 +309,18 @@ impl Handler {
                 input,
                 exclude,
             } => self.check_rule(project_id, input, exclude).await,
+            Command::ListRuleImportSources { project_id } => {
+                self.list_rule_import_sources(project_id).await
+            }
+            Command::PreviewRuleImport { project_id, path } => {
+                self.preview_rule_import(project_id, path).await
+            }
+            Command::ImportRules { project_id, rules } => {
+                self.import_rules(project_id, rules).await
+            }
+            Command::ExportRules { project_id, format } => {
+                self.export_rules(project_id, format).await
+            }
         }
     }
 }

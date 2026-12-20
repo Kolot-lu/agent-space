@@ -7,11 +7,18 @@ use crate::services::lookup::not_found;
 use crate::services::memory::persist_indexed;
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{
-    MemoryKind, MemoryRecord, MemoryRecordId, PlanNode, PlanNodeId, ProjectId, RecordStatus,
-    RuleMeta, RuleTarget, Task,
+    BlobHash, MemoryKind, MemoryRecord, MemoryRecordId, PlanNode, PlanNodeId, ProjectId,
+    RecordStatus, RuleMeta, RuleTarget, Task,
 };
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
+
+/// First-repo path and tracked files used by staleness and import.
+pub(super) struct FirstRepoFiles {
+    pub root: PathBuf,
+    pub tracked: Vec<(String, BlobHash)>,
+}
 
 /// Open proposals one sender may keep waiting for the user.
 pub(super) const OPEN_PROPOSAL_CAP: usize = 5;
@@ -77,6 +84,22 @@ impl RulesService {
 
     pub(super) async fn persist_record(&self, record: &MemoryRecord) -> AppResult<()> {
         persist_indexed(&*self.memory.records, &*self.memory.search, record).await
+    }
+
+    /// Tracked files of the project's first repo, or `None` when the project has no repo.
+    pub(super) async fn first_repo_files(
+        &self,
+        project: ProjectId,
+    ) -> AppResult<Option<FirstRepoFiles>> {
+        let loaded = crate::services::lookup::load_project(&self.deps, project).await?;
+        let Some(repo) = loaded.repos().first() else {
+            return Ok(None);
+        };
+        let tracked = self.memory.files.tracked(repo.path()).await?;
+        Ok(Some(FirstRepoFiles {
+            root: repo.path().to_path_buf(),
+            tracked,
+        }))
     }
 
     pub(super) fn publish(&self, project: ProjectId) {

@@ -1,7 +1,8 @@
-//! Project rules: scope, glob matching, metadata, apply check and hygiene.
+//! Project rules: scope, glob matching, metadata, apply check, hygiene and import.
 
 mod glob;
 mod hygiene;
+mod import;
 mod meta;
 mod scope;
 
@@ -12,6 +13,7 @@ pub use hygiene::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, DUPLICATE_MIN_SIMILARITY, RuleIssue, RuleIssueKind,
     STALE_WEEKS, StaleReason, StaleRule, classify_pair, has_negation, rule_tokens, scopes_overlap,
 };
+pub use import::{ExportFile, ImportCandidate, RuleFileFormat, render_rules, split_rules};
 pub use meta::{CheckKind, RuleCheck, RuleMeta, RuleSource};
 pub use scope::RuleScope;
 

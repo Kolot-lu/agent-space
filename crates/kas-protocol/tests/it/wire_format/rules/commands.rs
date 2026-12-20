@@ -3,7 +3,7 @@
 use super::samples::{
     NODE, OTHER, PROJECT, RULE, assert_cmd, input_json, module_scope, pid, rid, sample_input,
 };
-use kas_protocol::{Command, RecordStatus, RuleScope};
+use kas_protocol::{Command, RecordStatus, RuleFileFormat, RuleScope};
 use serde_json::json;
 
 #[test]
@@ -143,6 +143,53 @@ fn rule_write_and_hygiene_commands_round_trip() {
             "project_id": PROJECT,
             "input": input_json(&json!({ "type": "project" })),
             "exclude": OTHER
+        }),
+    );
+}
+
+#[test]
+fn rule_import_and_export_commands_round_trip() {
+    assert_cmd(
+        12,
+        Command::ListRuleImportSources { project_id: pid() },
+        &json!({
+            "type": "list_rule_import_sources", "project_id": PROJECT
+        }),
+    );
+    assert_cmd(
+        13,
+        Command::PreviewRuleImport {
+            project_id: pid(),
+            path: "AGENTS.md".into(),
+        },
+        &json!({
+            "type": "preview_rule_import",
+            "project_id": PROJECT,
+            "path": "AGENTS.md"
+        }),
+    );
+    assert_cmd(
+        14,
+        Command::ImportRules {
+            project_id: pid(),
+            rules: vec![sample_input(RuleScope::Project)],
+        },
+        &json!({
+            "type": "import_rules",
+            "project_id": PROJECT,
+            "rules": [input_json(&json!({ "type": "project" }))]
+        }),
+    );
+    assert_cmd(
+        15,
+        Command::ExportRules {
+            project_id: pid(),
+            format: RuleFileFormat::CursorMdc,
+        },
+        &json!({
+            "type": "export_rules",
+            "project_id": PROJECT,
+            "format": "cursor_mdc"
         }),
     );
 }

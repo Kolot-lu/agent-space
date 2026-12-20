@@ -62,13 +62,13 @@ impl RulesService {
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] for an unknown project, or port failures.
     pub async fn stale(&self, project: ProjectId) -> AppResult<Vec<StaleRule>> {
-        let loaded = load_project(&self.deps, project).await?;
+        load_project(&self.deps, project).await?;
         let now = self.deps.clock.now();
         let views = self.views_for(project, &[RecordStatus::Active]).await?;
-        let tracked = match loaded.repos().first() {
-            Some(repo) => Some(self.memory.files.tracked(repo.path()).await?),
-            None => None,
-        };
+        let tracked = self
+            .first_repo_files(project)
+            .await?
+            .map(|files| files.tracked);
         let nodes = match self.plans.as_deref() {
             Some(plans) => Some(
                 plans

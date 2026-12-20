@@ -39,6 +39,9 @@ import type { RecordVersion } from "./RecordVersion";
 import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { RollbackOutcome } from "./RollbackOutcome";
+import type { RuleExportFile } from "./RuleExportFile";
+import type { RuleImportPreview } from "./RuleImportPreview";
+import type { RuleImportSource } from "./RuleImportSource";
 import type { RuleIssue } from "./RuleIssue";
 import type { RulePairIssue } from "./RulePairIssue";
 import type { RuleView } from "./RuleView";
@@ -346,4 +349,16 @@ pairs: Array<RulePairIssue>, } | { "type": "rule_issues",
 /**
  * Hits, Conflict first, then similarity descending.
  */
-issues: Array<RuleIssue>, };
+issues: Array<RuleIssue>, } | { "type": "rule_import_sources", 
+/**
+ * Sources sorted by path.
+ */
+sources: Array<RuleImportSource>, } | { "type": "rule_import_preview", 
+/**
+ * Preview of the requested file.
+ */
+preview: RuleImportPreview, } | { "type": "rule_export", 
+/**
+ * Files in group order.
+ */
+files: Array<RuleExportFile>, };

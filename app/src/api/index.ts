@@ -245,3 +245,13 @@ export {
   type RuleView,
   type StaleRule,
 } from "./rules";
+export {
+  listRuleImportSources,
+  previewRuleImport,
+  importRules,
+  exportRules,
+  type RuleExportFile,
+  type RuleFileFormat,
+  type RuleImportPreview,
+  type RuleImportSource,
+} from "./rules-import";

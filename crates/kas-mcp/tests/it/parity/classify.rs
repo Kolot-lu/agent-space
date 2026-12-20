@@ -161,12 +161,18 @@ fn classify_ui_only(command: &Command) -> Parity {
         }
         Command::GetPlanLayout { .. } => Parity::UiOnly("canvas geometry"),
         Command::AddRule { .. } => Parity::UiOnly("only the user adds active rules"),
-        Command::ApproveRule { .. } => Parity::UiOnly("only the user activates rules"),
+        Command::ApproveRule { .. } | Command::ImportRules { .. } => {
+            Parity::UiOnly("only the user activates rules")
+        }
         Command::RejectRule { .. } => Parity::UiOnly("user decision on a proposal"),
         Command::EditRule { .. } => Parity::UiOnly("changing an active rule needs the user"),
         Command::ConfirmRule { .. } => Parity::UiOnly("user confirmation"),
         Command::ListRuleConflicts { .. } => Parity::UiOnly("review aid"),
         Command::CheckRule { .. } => Parity::UiOnly("form check while typing"),
+        Command::ListRuleImportSources { .. } | Command::PreviewRuleImport { .. } => {
+            Parity::UiOnly("import is a user flow")
+        }
+        Command::ExportRules { .. } => Parity::UiOnly("user export"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
@@ -290,5 +296,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ListStaleRules { .. } => "ListStaleRules",
         Command::ListRuleConflicts { .. } => "ListRuleConflicts",
         Command::CheckRule { .. } => "CheckRule",
+        Command::ListRuleImportSources { .. } => "ListRuleImportSources",
+        Command::PreviewRuleImport { .. } => "PreviewRuleImport",
+        Command::ImportRules { .. } => "ImportRules",
+        Command::ExportRules { .. } => "ExportRules",
     }
 }

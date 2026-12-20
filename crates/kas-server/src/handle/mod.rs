@@ -18,6 +18,7 @@ mod provider_setup;
 mod resources;
 mod review;
 mod rules;
+mod rules_import;
 mod settings;
 mod shutdown;
 mod storage;

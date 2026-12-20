@@ -151,7 +151,7 @@ impl RulesService {
         })
     }
 
-    async fn store_new(
+    pub(super) async fn store_new(
         &self,
         project: ProjectId,
         author: Sender,
@@ -206,7 +206,7 @@ impl RulesService {
     }
 }
 
-fn new_rule_record(
+pub(super) fn new_rule_record(
     deps: &crate::Deps,
     project: ProjectId,
     author: Sender,

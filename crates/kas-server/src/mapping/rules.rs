@@ -109,7 +109,7 @@ pub(crate) fn rule_pair(pair: &AppPair) -> RulePairIssue {
     }
 }
 
-fn rule_scope_in(scope: RuleScope) -> Result<DomainScope, ApiError> {
+pub(crate) fn rule_scope_in(scope: RuleScope) -> Result<DomainScope, ApiError> {
     match scope {
         RuleScope::Project => Ok(DomainScope::Project),
         RuleScope::Role { value } => RoleName::new(value)
@@ -126,7 +126,7 @@ fn invalid_scope(err: DomainError) -> ApiError {
     api_error(AppError::Domain(err))
 }
 
-fn rule_scope_out(scope: &DomainScope) -> RuleScope {
+pub(crate) fn rule_scope_out(scope: &DomainScope) -> RuleScope {
     match scope {
         DomainScope::Project => RuleScope::Project,
         DomainScope::Role(name) => RuleScope::Role {

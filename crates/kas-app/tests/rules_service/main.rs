@@ -4,6 +4,7 @@
 
 mod events;
 mod hygiene;
+mod import;
 mod pack;
 mod service;
 mod support;

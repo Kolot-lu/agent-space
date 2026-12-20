@@ -66,8 +66,9 @@ pub use resources::{
     ResourceBudget, ResourceView,
 };
 pub use rules::{
-    CheckKind, RuleCheck, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope,
-    RuleSource, RuleView, StaleReason, StaleRule,
+    CheckKind, RuleCheck, RuleExportFile, RuleFileFormat, RuleImportCandidate, RuleImportPreview,
+    RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, RuleSource,
+    RuleView, StaleReason, StaleRule,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

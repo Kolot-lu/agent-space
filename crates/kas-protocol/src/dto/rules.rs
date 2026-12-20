@@ -195,3 +195,63 @@ pub struct RulePairIssue {
     /// Token Jaccard similarity, 0..=1, rounded to two decimals.
     pub similarity: f64,
 }
+
+/// Source format of a rules file the user can import or export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleFileFormat {
+    /// `AGENTS.md` in any folder.
+    AgentsMd,
+    /// `CLAUDE.md` in any folder.
+    ClaudeMd,
+    /// `.cursor/rules/<name>.mdc`.
+    CursorMdc,
+}
+
+/// Tracked rules file the user can import.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RuleImportSource {
+    /// Repo-relative path.
+    pub path: String,
+    /// Detected file format.
+    pub format: RuleFileFormat,
+    /// Line count of the file, or 0 when it could not be read.
+    pub lines: u32,
+}
+
+/// One import candidate with hygiene hits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct RuleImportCandidate {
+    /// One-line rule text.
+    pub title: String,
+    /// Whole item or paragraph text.
+    pub body: String,
+    /// File-level scope.
+    pub scope: RuleScope,
+    /// Heading tag, if any.
+    pub tags: Vec<String>,
+    /// 1-based start line of the item or paragraph.
+    pub line: u32,
+    /// Duplicate and conflict hits against existing rules.
+    pub issues: Vec<RuleIssue>,
+}
+
+/// Preview of one source file split into candidates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct RuleImportPreview {
+    /// Repo-relative path of the source file.
+    pub path: String,
+    /// Detected file format.
+    pub format: RuleFileFormat,
+    /// Candidates in file order.
+    pub candidates: Vec<RuleImportCandidate>,
+}
+
+/// One rendered export file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RuleExportFile {
+    /// Repo-relative path.
+    pub path: String,
+    /// File contents.
+    pub content: String,
+}

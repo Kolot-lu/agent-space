@@ -1,6 +1,7 @@
 //! Project rules: propose, activate, select for a task and keep search chunks current.
 
 mod hygiene;
+mod import;
 mod notify;
 mod query;
 mod service;
@@ -8,7 +9,9 @@ mod types;
 mod write;
 
 pub use service::RulesService;
-pub use types::{RuleFilter, RuleInput, RulePairIssue, RuleView};
+pub use types::{
+    ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleInput, RulePairIssue, RuleView,
+};
 
 /// One user-facing line for a duplicate or conflict hit.
 #[must_use]

@@ -343,4 +343,19 @@ pub enum CommandOutput {
         /// Hits, Conflict first, then similarity descending.
         issues: Vec<dto::RuleIssue>,
     },
+    /// Tracked rule files the user can import.
+    RuleImportSources {
+        /// Sources sorted by path.
+        sources: Vec<dto::RuleImportSource>,
+    },
+    /// Split candidates from one import source.
+    RuleImportPreview {
+        /// Preview of the requested file.
+        preview: dto::RuleImportPreview,
+    },
+    /// Rendered export files. Nothing is written to the repo.
+    RuleExport {
+        /// Files in group order.
+        files: Vec<dto::RuleExportFile>,
+    },
 }

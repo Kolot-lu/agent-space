@@ -24,6 +24,7 @@ import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { RecordStatus } from "./RecordStatus";
 import type { RepoId } from "./RepoId";
+import type { RuleFileFormat } from "./RuleFileFormat";
 import type { RuleInput } from "./RuleInput";
 import type { RuleScope } from "./RuleScope";
 import type { SearchKind } from "./SearchKind";
@@ -788,4 +789,32 @@ input: RuleInput,
 /**
  * Rule to skip (the one being edited).
  */
-exclude?: MemoryRecordId, };
+exclude?: MemoryRecordId, } | { "type": "list_rule_import_sources", 
+/**
+ * Project whose first repo to scan.
+ */
+project_id: ProjectId, } | { "type": "preview_rule_import", 
+/**
+ * Project that owns the file.
+ */
+project_id: ProjectId, 
+/**
+ * Repo-relative path from [`Self::ListRuleImportSources`].
+ */
+path: string, } | { "type": "import_rules", 
+/**
+ * Project that will own the rules.
+ */
+project_id: ProjectId, 
+/**
+ * Rules to store. Between 1 and 200 items.
+ */
+rules: Array<RuleInput>, } | { "type": "export_rules", 
+/**
+ * Project whose active rules to render.
+ */
+project_id: ProjectId, 
+/**
+ * Target file format.
+ */
+format: RuleFileFormat, };
