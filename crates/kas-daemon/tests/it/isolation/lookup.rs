@@ -26,7 +26,17 @@ pub(crate) async fn wait_idle(world: &mut World, project: &ProjectId, agent: &Ag
 pub(crate) async fn seed_b_commands(world: &mut World) {
     let token = world.b.coord_token.clone();
     world
-        .mcp_ok(&token, "set_command_limits", json!({"heavy_cap": 1}))
+        .mcp_ok(
+            &token,
+            "set_command_limits",
+            // Only the cap may hold runs back: busy CI machines must not queue the first run.
+            json!({
+                "heavy_cap": 1,
+                "min_ram_available_percent": 2,
+                "act_ram_percent": 99,
+                "max_cpu_percent": 100,
+            }),
+        )
         .await;
     world.running = run_heavy(world, "sleep 90").await;
     wait_status(world, &world.running.clone(), "running").await;
@@ -53,7 +63,7 @@ async fn run_heavy(world: &World, program: &str) -> String {
 
 async fn wait_status(world: &World, id: &str, needle: &str) {
     let token = world.b.coord_token.clone();
-    for _ in 0..40 {
+    for _ in 0..150 {
         let text = world
             .mcp_ok(&token, "command_status", json!({"id": id}))
             .await;
