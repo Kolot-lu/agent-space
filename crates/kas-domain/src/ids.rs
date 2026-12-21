@@ -118,6 +118,14 @@ define_id!(
     /// Identifies a [`Question`](crate::Question).
     QuestionId
 );
+define_id!(
+    /// Identifies an [`McpServerConfig`](crate::McpServerConfig).
+    McpServerId
+);
+define_id!(
+    /// Identifies a [`Skill`](crate::Skill).
+    SkillId
+);
 
 #[cfg(test)]
 mod tests {

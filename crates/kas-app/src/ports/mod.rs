@@ -41,6 +41,7 @@ mod storage;
 mod summaries;
 mod summarizer;
 mod system;
+mod tooling;
 mod workspace;
 
 pub use account_usage::AccountUsageRepo;
@@ -104,6 +105,7 @@ pub use storage::{ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
 pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
+pub use tooling::ToolingRepo;
 pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
     WorktreeRemoval,

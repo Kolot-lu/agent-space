@@ -35,6 +35,7 @@ mod storage;
 mod task;
 /// Token-count estimate used by context-pack budgeting.
 pub mod tokens;
+mod tooling;
 mod usage;
 
 /// Test-only path helpers shared across workspace crates.
@@ -64,9 +65,9 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId, MessageId,
-    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId, SecretId,
-    SecretUseId, TaskId,
+    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, McpServerId, MemoryRecordId,
+    MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId,
+    SecretId, SecretUseId, SkillId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -124,4 +125,8 @@ pub use storage::{
     classify_worktree, is_cache_dir_name,
 };
 pub use task::{Estimate, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus};
+pub use tooling::{
+    EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,
+    Skill, SkillInput, SkillName, SkillSource, ToolSource,
+};
 pub use usage::TokenUsage;

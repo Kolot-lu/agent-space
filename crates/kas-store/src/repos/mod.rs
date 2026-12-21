@@ -22,6 +22,7 @@ mod secrets;
 mod settings;
 mod storage_marks;
 mod task;
+mod tooling;
 
 pub use account_usage::SqliteAccountUsageRepo;
 pub use agent::SqliteAgentRepo;
@@ -45,6 +46,7 @@ pub use secrets::SqliteSecretRepo;
 pub use settings::SqliteSettingsRepo;
 pub use storage_marks::SqliteStorageMarks;
 pub use task::SqliteTaskRepo;
+pub use tooling::SqliteToolingRepo;
 
 use crate::codec::from_json;
 use crate::db::Db;

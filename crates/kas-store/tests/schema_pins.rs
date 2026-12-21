@@ -18,7 +18,13 @@ fn sha256_abc_hex_is_stable() {
 
 /// Pinned SHA-256 of every shipped `Vn` SQL text. Editing an old migration must fail this test
 /// (add a new version instead).
-fn pinned_migration_hashes() -> &'static [(&'static str, &'static str)] {
+fn pinned_migration_hashes() -> Vec<(&'static str, &'static str)> {
+    let mut hashes = pinned_hashes_v1_to_v12().to_vec();
+    hashes.extend_from_slice(pinned_hashes_v13_to_latest());
+    hashes
+}
+
+fn pinned_hashes_v1_to_v12() -> &'static [(&'static str, &'static str)] {
     &[
         (
             "V1",
@@ -68,6 +74,11 @@ fn pinned_migration_hashes() -> &'static [(&'static str, &'static str)] {
             "V12",
             "cbd4df7ca66be341885369d50d1ce5a39dcedaf6cca6e9c224204e8a5fff55cb",
         ),
+    ]
+}
+
+fn pinned_hashes_v13_to_latest() -> &'static [(&'static str, &'static str)] {
+    &[
         (
             "V13",
             "4b6055c74462c69b49d829678f70f0d4b59c4b06ca833149c2aaf13909a19dc3",
@@ -115,6 +126,10 @@ fn pinned_migration_hashes() -> &'static [(&'static str, &'static str)] {
         (
             "V24",
             "249b1acb51479a61e9d7e6c871049b4981cd8bcf9bec72bc1994bff7eee6da79",
+        ),
+        (
+            "V25",
+            "a19894417e4d5b40d2e411de661c9edd684784712f8624cd7337ed14db602e91",
         ),
     ]
 }

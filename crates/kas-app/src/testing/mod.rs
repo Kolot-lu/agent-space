@@ -67,10 +67,10 @@ pub use provider_setup::ScriptedProviderSetup;
 pub use repo_detector::FakeRepoDetector;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeOnboardingRepo, FakePlanRepo, FakeQuestionRepo,
-    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
-    InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
-    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
-    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
+    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, InMemoryAccountUsageRepo,
+    InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo,
+    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
+    InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use settings_fx::{

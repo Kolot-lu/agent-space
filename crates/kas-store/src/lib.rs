@@ -27,6 +27,7 @@ pub use repos::{
     SqliteModelCatalogRepo, SqliteOnboardingRepo, SqlitePermissionRepo, SqlitePlanRepo,
     SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteRuleRepo, SqliteSearchIndex,
     SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteToolingRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -203,6 +204,12 @@ impl Store {
     #[must_use]
     pub fn questions(&self) -> SqliteQuestionRepo {
         SqliteQuestionRepo::new(self.db.clone())
+    }
+
+    /// MCP server and skill repository sharing this store's connection.
+    #[must_use]
+    pub fn tooling(&self) -> SqliteToolingRepo {
+        SqliteToolingRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

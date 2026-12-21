@@ -109,10 +109,9 @@ fn sample_findings(key: &str, n: u128) -> Vec<(RepoId, RepoFindings)> {
 mod fake_suite {
     use super::{run, run_project_delete};
     use crate::ports::OnboardingRepo;
-    use crate::testing::InMemoryEventLog;
     use crate::testing::repos::{
-        FakeChangesetRepo, FakeOnboardingRepo, InMemoryAgentRepo, InMemoryMessageRepo,
-        InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryTaskRepo,
+        FakeChangesetRepo, FakeOnboardingRepo, FakeToolingRepo, InMemoryProjectDataLinks,
+        InMemoryProjectRepo, InMemoryTaskRepo,
     };
     use std::sync::Arc;
 
@@ -123,14 +122,11 @@ mod fake_suite {
     ) {
         let projects = InMemoryProjectRepo::new();
         let onboarding = Arc::new(FakeOnboardingRepo::new());
-        projects.attach_data(InMemoryProjectDataLinks {
-            agents: Arc::new(InMemoryAgentRepo::new()),
-            tasks: Arc::new(InMemoryTaskRepo::new()),
-            messages: Arc::new(InMemoryMessageRepo::new()),
-            permissions: Arc::new(InMemoryPermissionRepo::new()),
-            event_log: Arc::new(InMemoryEventLog::new()),
-            onboarding: Arc::clone(&onboarding),
-        });
+        projects.attach_data(InMemoryProjectDataLinks::fresh(
+            Arc::new(InMemoryTaskRepo::new()),
+            Arc::clone(&onboarding),
+            Arc::new(FakeToolingRepo::new()),
+        ));
         (projects, FakeChangesetRepo::new(), onboarding)
     }
 

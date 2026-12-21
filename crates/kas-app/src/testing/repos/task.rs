@@ -20,14 +20,20 @@ impl InMemoryTaskRepo {
         Self::default()
     }
 
-    /// Removes every task for `project`.
-    pub fn delete_by_project(&self, project: ProjectId) {
-        let mut table = lock(&self.table);
-        let ids: Vec<TaskId> = table
+    /// Task ids belonging to `project`.
+    #[must_use]
+    pub fn ids_by_project(&self, project: ProjectId) -> Vec<TaskId> {
+        lock(&self.table)
             .values()
             .filter(|task| task.project_id() == project)
             .map(Task::id)
-            .collect();
+            .collect()
+    }
+
+    /// Removes every task for `project`.
+    pub fn delete_by_project(&self, project: ProjectId) {
+        let ids = self.ids_by_project(project);
+        let mut table = lock(&self.table);
         for id in ids {
             table.remove(&id);
         }

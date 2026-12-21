@@ -6,6 +6,7 @@ use super::onboarding::FakeOnboardingRepo;
 use super::permission::InMemoryPermissionRepo;
 use super::table::{Table, not_found};
 use super::task::InMemoryTaskRepo;
+use super::tooling::FakeToolingRepo;
 use crate::AppResult;
 use crate::ports::ProjectRepo;
 use crate::testing::event_log::InMemoryEventLog;
@@ -28,6 +29,28 @@ pub struct InMemoryProjectDataLinks {
     pub event_log: Arc<InMemoryEventLog>,
     /// Onboarding findings rows.
     pub onboarding: Arc<FakeOnboardingRepo>,
+    /// MCP servers, skills and task skill attachments.
+    pub tooling: Arc<FakeToolingRepo>,
+}
+
+impl InMemoryProjectDataLinks {
+    /// Empty sibling stores, optionally sharing task, onboarding and tooling fakes.
+    #[must_use]
+    pub fn fresh(
+        tasks: Arc<InMemoryTaskRepo>,
+        onboarding: Arc<FakeOnboardingRepo>,
+        tooling: Arc<FakeToolingRepo>,
+    ) -> Self {
+        Self {
+            agents: Arc::new(InMemoryAgentRepo::new()),
+            tasks,
+            messages: Arc::new(InMemoryMessageRepo::new()),
+            permissions: Arc::new(InMemoryPermissionRepo::new()),
+            event_log: Arc::new(InMemoryEventLog::new()),
+            onboarding,
+            tooling,
+        }
+    }
 }
 
 /// In-memory [`ProjectRepo`].
@@ -91,9 +114,12 @@ impl ProjectRepo for InMemoryProjectRepo {
             links.event_log.delete_agents(&agent_ids);
             links.permissions.delete_for_agents(&agent_ids);
             links.agents.delete_by_project(id);
+            let task_ids = links.tasks.ids_by_project(id);
             links.tasks.delete_by_project(id);
             links.messages.delete_by_project(id);
             links.onboarding.delete_by_project(id);
+            links.tooling.delete_tasks(&task_ids);
+            links.tooling.delete_by_project(id);
         }
         lock(&self.table)
             .remove(&id)

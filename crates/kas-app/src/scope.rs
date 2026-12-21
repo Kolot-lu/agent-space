@@ -3,8 +3,8 @@
 use crate::services::RuleView;
 use crate::{AppError, AppResult};
 use kas_domain::{
-    Agent, Attachment, Changeset, CommandRun, MemoryRecord, Message, Phase, PlanNode, ProjectId,
-    Question, Repo, Report, Secret, Task,
+    Agent, Attachment, Changeset, CommandRun, McpServerConfig, MemoryRecord, Message, Phase,
+    PlanNode, ProjectId, Question, Repo, Report, Secret, Task,
 };
 
 /// Who is asking, as far as project isolation is concerned.
@@ -96,6 +96,7 @@ scoped!(Secret, "secret", project, id);
 scoped!(Attachment, "attachment", project, id);
 scoped!(MemoryRecord, "memory record", project, id);
 scoped!(Changeset, "changeset", project, id);
+scoped!(McpServerConfig, "mcp server", project, id);
 scoped!(PlanNode, "plan_node", project, id);
 scoped!(Phase, "phase", project, id);
 scoped!(Report, "report", project, id);
