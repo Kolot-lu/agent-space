@@ -1,4 +1,4 @@
-import { Text, View, signal } from "nsh";
+import { Text, View, computed, signal } from "nsh";
 import {
   errorMessage,
   isBusyAgentStatus,
@@ -7,6 +7,7 @@ import {
 } from "../../../api";
 import type {
   Agent,
+  AttachmentId,
   PermissionMode,
   PermissionRequest,
   Project,
@@ -20,12 +21,12 @@ import {
   PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../../permissions";
-import { Composer } from "../../../ui";
 import {
   FeedOnboardEmpty,
   bindFeedOnboardOffer,
 } from "../../changesets";
 import { agentActionFlags } from "../agent-actions";
+import type { PickChatFilesFn } from "../pick-chat-files";
 import { bindProjectAutonomy } from "../../autonomy";
 import {
   AutonomyHeader,
@@ -36,6 +37,7 @@ import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
 import { FeedQuestionStack } from "./feed-question-stack";
 import { FeedQuestionSummary } from "./feed-question-summary";
+import { FeedComposer, FeedDropHost } from "./feed-composer";
 import { FeedStream } from "./feed-stream";
 
 export type FeedScreenProps = {
@@ -53,7 +55,9 @@ export type FeedScreenProps = {
   readonly onSend: (
     text: string,
     permissionMode?: PermissionMode,
+    attachments?: readonly AttachmentId[],
   ) => void | Promise<void>;
+  readonly pickFiles?: PickChatFilesFn;
   readonly onAnswer?: AnswerPermissionFn;
   readonly onSelectAgent?: (agentId: string) => void;
   readonly onOpenTask?: (taskId: TaskId) => void;
@@ -73,6 +77,8 @@ export function FeedScreen(props: FeedScreenProps) {
     project: () => props.project,
   });
   const highlightId = signal<string | null>(null);
+  const coordinatorId = computed(() => props.coordinator?.id ?? null);
+  let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const autonomyOf = bindProjectAutonomy({
     client: () => props.client,
     projectId: () => props.project.id,
@@ -92,9 +98,12 @@ export function FeedScreen(props: FeedScreenProps) {
     void modeChange.apply(props.client, coord, mode);
   }
 
-  async function submit(): Promise<void> {
-    const text = draft().trim();
-    if (text === "") {
+  async function submit(
+    raw: string,
+    attachments: readonly AttachmentId[],
+  ): Promise<void> {
+    const text = raw.trim();
+    if (text === "" && attachments.length === 0) {
       localError.set("Enter a message to send.");
       return;
     }
@@ -105,7 +114,7 @@ export function FeedScreen(props: FeedScreenProps) {
         props.coordinator == null && localMode() !== DEFAULT_PERMISSION_MODE
           ? localMode()
           : undefined;
-      await props.onSend(text, modeForSend);
+      await props.onSend(text, modeForSend, attachments);
       draft.set("");
     } catch (err) {
       localError.set(errorMessage(err));
@@ -161,6 +170,12 @@ export function FeedScreen(props: FeedScreenProps) {
 
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
+      <FeedDropHost
+        enabled={true}
+        onDropPaths={(paths) => {
+          void dropPaths?.(paths);
+        }}
+      >
       <View class="flex-1 min-w-0 min-h-0 flex flex-col">
         <View class="px-5 py-3 border-b border-border flex-none flex-row items-start gap-3">
           <View class="flex-1 min-w-0 gap-0.5">
@@ -223,7 +238,7 @@ export function FeedScreen(props: FeedScreenProps) {
         <If when={showStream()}>
           <FeedStream
             client={props.client}
-            coordinatorId={props.coordinator?.id ?? null}
+            coordinatorId={coordinatorId()}
             pending={props.pending}
             entries={feed.entries()}
             reports={feed.reports()}
@@ -237,41 +252,24 @@ export function FeedScreen(props: FeedScreenProps) {
           />
         </If>
 
-        <If when={isSending()}>
-          <Text
-            testID="feed-sending"
-            class="px-5 pb-2 text-[12px] font-mono text-muted-foreground flex-none"
-          >
-            sending…
-          </Text>
-        </If>
-
-        <If when={errorText() != null && errorText() !== ""}>
-          <Text
-            testID="feed-send-error"
-            class="px-5 pb-2 text-[13px] text-destructive flex-none"
-          >
-            {errorText()}
-          </Text>
-        </If>
-
-        <View class="px-5 py-3 border-t border-border flex-none">
-          <Composer
-            testID="feed-composer"
-            sendTestID="feed-send"
-            stopTestID="feed-composer-stop"
-            value={draft()}
-            onChange={(value) => draft.set(value)}
-            onSend={() => void submit()}
-            placeholder="Tell the coordinator what to change…"
-            accessibilityLabel="Message the coordinator"
-            targetName="coordinator"
-            sending={isSending()}
-            working={coordinatorWorking()}
-            onStop={() => void stopCoordinator()}
-          />
-        </View>
+        <FeedComposer
+          client={props.client}
+          projectId={props.project.id}
+          draft={draft()}
+          onDraft={(value) => draft.set(value)}
+          onSend={(text, attachments) => submit(text, attachments)}
+          sending={isSending()}
+          sendingVisible={isSending()}
+          working={coordinatorWorking()}
+          onStop={() => void stopCoordinator()}
+          pickFiles={props.pickFiles}
+          errorText={errorText()}
+          onBindDrop={(add) => {
+            dropPaths = add;
+          }}
+        />
       </View>
+      </FeedDropHost>
 
       <View
         testID="feed-needs-you"

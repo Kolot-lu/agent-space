@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  effect,
-  resource,
-  signal,
-  untracked,
-} from "nsh";
+import { cleanup, effect, signal, untracked } from "nsh";
 import {
   errorMessage,
   tailAllEvents,
@@ -15,26 +9,56 @@ import { appendLiveEvent, mergeAgentEvents } from "../merge-events";
 
 /**
  * Coordinator chat events for the Feed: paged history plus live appends.
+ * Status-only coordinator updates must not drop the live buffer.
  */
 export function createFeedActivity(options: {
   readonly client: () => DaemonClient;
   readonly coordinatorId: () => AgentId | null;
 }) {
+  const history = signal<AgentEvent[]>([]);
   const live = signal<AgentEvent[]>([]);
-  const history = resource(
-    () => options.coordinatorId(),
-    async (agentId) => {
-      if (agentId == null) {
-        return [] as AgentEvent[];
+  const historyReady = signal(false);
+  const loadError = signal<string | null>(null);
+  let boundId: AgentId | null | undefined = undefined;
+  let loadGen = 0;
+
+  async function loadHistory(
+    client: DaemonClient,
+    agentId: AgentId,
+  ): Promise<void> {
+    const gen = ++loadGen;
+    try {
+      const loaded = await tailAllEvents(client, agentId);
+      if (gen !== loadGen) {
+        return;
       }
-      return tailAllEvents(untracked(() => options.client()), agentId);
-    },
-  );
+      history.set(loaded);
+      historyReady.set(true);
+    } catch (err) {
+      if (gen !== loadGen) {
+        return;
+      }
+      loadError.set(errorMessage(err));
+      historyReady.set(true);
+    }
+  }
 
   effect(() => {
     const agentId = options.coordinatorId();
     const client = untracked(() => options.client());
-    live.set([]);
+    if (agentId !== boundId) {
+      boundId = agentId;
+      loadGen += 1;
+      history.set([]);
+      live.set([]);
+      loadError.set(null);
+      if (agentId == null) {
+        historyReady.set(true);
+      } else {
+        historyReady.set(false);
+        void loadHistory(client, agentId);
+      }
+    }
     if (agentId == null) {
       return;
     }
@@ -51,17 +75,12 @@ export function createFeedActivity(options: {
   });
 
   const events = (): AgentEvent[] =>
-    mergeAgentEvents(history() ?? [], live());
+    mergeAgentEvents(history(), live());
 
   const ready = (): boolean =>
-    options.coordinatorId() == null ||
-    history.state() === "ready" ||
-    history.state() === "errored";
+    options.coordinatorId() == null || historyReady();
 
-  const error = (): string | null => {
-    const err = history.error();
-    return err == null ? null : errorMessage(err);
-  };
+  const error = (): string | null => loadError();
 
   return { events, ready, error };
 }

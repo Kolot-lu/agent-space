@@ -3,6 +3,7 @@ import type { DaemonClient } from "../../api";
 import type {
   Agent,
   AgentId,
+  AttachmentId,
   LimitState,
   Message,
   PermissionMode,
@@ -106,7 +107,11 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           answerError={props.answerError}
           sending={props.busy}
           sendError={props.error}
-          onSend={(text: string, permissionMode?: PermissionMode) =>
+          onSend={(
+            text: string,
+            permissionMode?: PermissionMode,
+            attachments?: readonly AttachmentId[],
+          ) =>
             sendCoordinatorMessage(
               props.client,
               props.project,
@@ -114,6 +119,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
               props.flags,
               text,
               permissionMode,
+              attachments ?? [],
+              props.coordinator?.id,
             )
           }
           onAnswer={(request, optionId) =>

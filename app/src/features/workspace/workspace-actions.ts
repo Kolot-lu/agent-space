@@ -10,6 +10,7 @@ import {
 } from "../../api";
 import type {
   Agent,
+  AgentId,
   AttachmentId,
   PermissionMode,
   PermissionRequest,
@@ -90,9 +91,15 @@ export async function sendCoordinatorMessage(
   flags: WorkspaceBusy,
   text: string,
   permissionMode?: PermissionMode,
+  attachments: readonly AttachmentId[] = [],
+  coordinatorId?: AgentId,
 ): Promise<void> {
   await withBusy(flags, async () => {
-    await sendToCoordinator(client, project.id, text, permissionMode);
+    if (attachments.length > 0 && coordinatorId != null) {
+      await sendInput(client, coordinatorId, text, attachments);
+    } else {
+      await sendToCoordinator(client, project.id, text, permissionMode);
+    }
     await refreshWorkspace(client, project, store);
   });
 }
