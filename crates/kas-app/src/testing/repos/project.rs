@@ -7,6 +7,7 @@ use super::permission::InMemoryPermissionRepo;
 use super::table::{Table, not_found};
 use super::task::InMemoryTaskRepo;
 use super::tooling::FakeToolingRepo;
+use super::usage::FakeUsageRepo;
 use crate::AppResult;
 use crate::ports::ProjectRepo;
 use crate::testing::event_log::InMemoryEventLog;
@@ -31,6 +32,8 @@ pub struct InMemoryProjectDataLinks {
     pub onboarding: Arc<FakeOnboardingRepo>,
     /// MCP servers, skills and task skill attachments.
     pub tooling: Arc<FakeToolingRepo>,
+    /// Token usage ledger and budgets.
+    pub usage: Option<Arc<FakeUsageRepo>>,
 }
 
 impl InMemoryProjectDataLinks {
@@ -49,6 +52,7 @@ impl InMemoryProjectDataLinks {
             event_log: Arc::new(InMemoryEventLog::new()),
             onboarding,
             tooling,
+            usage: None,
         }
     }
 }
@@ -120,6 +124,9 @@ impl ProjectRepo for InMemoryProjectRepo {
             links.onboarding.delete_by_project(id);
             links.tooling.delete_tasks(&task_ids);
             links.tooling.delete_by_project(id);
+            if let Some(usage) = &links.usage {
+                usage.delete_by_project(id);
+            }
         }
         lock(&self.table)
             .remove(&id)

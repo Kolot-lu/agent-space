@@ -1,4 +1,14 @@
-//! Token accounting for agent turns.
+//! Token accounting: per-turn totals, the usage ledger and standing budgets.
+
+mod budget;
+#[cfg(test)]
+mod budget_tests;
+mod ledger;
+
+pub use budget::{
+    BudgetLevel, BudgetPeriod, BudgetScope, BudgetStatus, TokenBudget, token_percent,
+};
+pub use ledger::{DailyTokens, UsageEntry, UsageGroup, UsageRow, UsageWindow};
 
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, AddAssign};

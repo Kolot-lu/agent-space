@@ -40,6 +40,7 @@ pub struct AgentService {
     storage: Mutex<Option<Arc<crate::services::StorageService>>>,
     reports: Mutex<Option<Arc<crate::services::ReportService>>>,
     tooling: Mutex<Option<Arc<crate::services::ToolingService>>>,
+    usage: Mutex<Option<Arc<crate::services::UsageService>>>,
 }
 
 impl AgentService {
@@ -56,7 +57,17 @@ impl AgentService {
             storage: Mutex::new(None),
             reports: Mutex::new(None),
             tooling: Mutex::new(None),
+            usage: Mutex::new(None),
         }
+    }
+
+    /// Binds the usage ledger used after billed turns and before spawn.
+    pub fn bind_usage(&self, usage: Arc<crate::services::UsageService>) {
+        *lock(&self.usage) = Some(usage);
+    }
+
+    pub(crate) fn usage(&self) -> Option<Arc<crate::services::UsageService>> {
+        lock(&self.usage).clone()
     }
 
     /// Binds project MCP servers resolved at agent launch.
@@ -96,6 +107,7 @@ impl AgentService {
             Arc::clone(&self.mailbox),
             Arc::clone(&self.sessions),
             self.reports(),
+            self.usage(),
         ))
     }
 

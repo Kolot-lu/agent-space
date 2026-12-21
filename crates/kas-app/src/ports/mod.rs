@@ -44,6 +44,7 @@ mod summaries;
 mod summarizer;
 mod system;
 mod tooling;
+mod usage;
 mod workspace;
 
 pub use account_usage::AccountUsageRepo;
@@ -110,6 +111,7 @@ pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
 pub use tooling::ToolingRepo;
+pub use usage::{UsageFilter, UsageRepo};
 pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
     WorktreeRemoval,

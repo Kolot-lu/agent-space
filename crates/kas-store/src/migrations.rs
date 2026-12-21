@@ -395,8 +395,11 @@ CREATE INDEX questions_project_fingerprint ON questions (project_id, fingerprint
 /// Schema V25: MCP servers, skills and per-task skill attachments.
 pub(crate) const V25: &str = include_str!("migrations/v25.sql");
 
+/// Schema V26: token usage ledger, standing budgets and announced warning levels.
+pub(crate) const V26: &str = include_str!("migrations/v26.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 25;
+pub const LATEST: u32 = 26;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -430,6 +433,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V23", V23),
         ("V24", V24),
         ("V25", V25),
+        ("V26", V26),
     ]
 }
 
@@ -478,6 +482,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (23, V23),
         (24, V24),
         (25, V25),
+        (26, V26),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -1,6 +1,10 @@
 #![allow(clippy::expect_used)]
 
 use super::*;
+
+fn mapped(event: AppEvent) -> Event {
+    super::event(event).expect("wire event")
+}
 use kas_domain::{self as domain, AgentEvent as DomainAgentEvent, AgentId};
 use kas_protocol::{AgentEventKind, Event};
 use time::OffsetDateTime;
@@ -60,7 +64,7 @@ fn limit_hit_maps_to_wire() {
 #[test]
 fn account_usage_changed_maps_to_wire() {
     let provider = kas_domain::ProviderId::new("claude").expect("provider");
-    let wire = event(AppEvent::AccountUsageChanged { provider });
+    let wire = mapped(AppEvent::AccountUsageChanged { provider });
     assert_eq!(
         wire,
         Event::AccountUsageChanged {
@@ -72,7 +76,7 @@ fn account_usage_changed_maps_to_wire() {
 #[test]
 fn memory_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::MemoryChanged { project });
+    let wire = mapped(AppEvent::MemoryChanged { project });
     assert_eq!(
         wire,
         Event::MemoryChanged {
@@ -84,7 +88,7 @@ fn memory_changed_maps_to_wire() {
 #[test]
 fn memory_index_progress_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::MemoryIndexProgress {
+    let wire = mapped(AppEvent::MemoryIndexProgress {
         project,
         embedded: 3,
         total: 10,
@@ -102,7 +106,7 @@ fn memory_index_progress_maps_to_wire() {
 #[test]
 fn overlaps_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::OverlapsChanged { project });
+    let wire = mapped(AppEvent::OverlapsChanged { project });
     assert_eq!(
         wire,
         Event::OverlapsChanged {
@@ -126,7 +130,7 @@ fn semantic_search_changed_maps_to_wire() {
             disk_free_bytes: 4,
         },
     };
-    let wire = event(AppEvent::SemanticSearchChanged {
+    let wire = mapped(AppEvent::SemanticSearchChanged {
         status: status.clone(),
     });
     match wire {
@@ -141,7 +145,7 @@ fn semantic_search_changed_maps_to_wire() {
 #[test]
 fn plan_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::PlanChanged { project });
+    let wire = mapped(AppEvent::PlanChanged { project });
     assert_eq!(
         wire,
         Event::PlanChanged {
@@ -153,7 +157,7 @@ fn plan_changed_maps_to_wire() {
 #[test]
 fn rules_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::RulesChanged { project });
+    let wire = mapped(AppEvent::RulesChanged { project });
     assert_eq!(
         wire,
         Event::RulesChanged {
@@ -179,7 +183,7 @@ fn report_created_maps_to_wire() {
         OffsetDateTime::UNIX_EPOCH,
     )
     .expect("report");
-    let wire = event(AppEvent::ReportCreated {
+    let wire = mapped(AppEvent::ReportCreated {
         report: report.clone(),
     });
     match wire {
@@ -194,7 +198,7 @@ fn report_created_maps_to_wire() {
 #[test]
 fn storage_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(9));
-    let wire = event(AppEvent::StorageChanged { project });
+    let wire = mapped(AppEvent::StorageChanged { project });
     assert_eq!(
         wire,
         Event::StorageChanged {
@@ -206,7 +210,7 @@ fn storage_changed_maps_to_wire() {
 #[test]
 fn autonomy_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(10));
-    let wire = event(AppEvent::AutonomyChanged { project });
+    let wire = mapped(AppEvent::AutonomyChanged { project });
     assert_eq!(
         wire,
         Event::AutonomyChanged {
@@ -219,7 +223,7 @@ fn autonomy_changed_maps_to_wire() {
 fn question_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(12));
     let question = kas_domain::QuestionId::from_uuid(Uuid::from_u128(13));
-    let wire = event(AppEvent::QuestionChanged { project, question });
+    let wire = mapped(AppEvent::QuestionChanged { project, question });
     assert_eq!(
         wire,
         Event::QuestionChanged {
@@ -232,7 +236,7 @@ fn question_changed_maps_to_wire() {
 #[test]
 fn tooling_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(14));
-    let wire = event(AppEvent::ToolingChanged { project });
+    let wire = mapped(AppEvent::ToolingChanged { project });
     assert_eq!(
         wire,
         Event::ToolingChanged {
@@ -244,7 +248,7 @@ fn tooling_changed_maps_to_wire() {
 #[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
-    let wire = event(AppEvent::SecretsChanged { project });
+    let wire = mapped(AppEvent::SecretsChanged { project });
     assert_eq!(
         wire,
         Event::SecretsChanged {

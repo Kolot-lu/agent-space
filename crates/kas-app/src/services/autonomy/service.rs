@@ -1,8 +1,9 @@
 //! [`AutonomyService`] get/set/pause/resume.
 
-use super::budget::{elapsed_minutes, event_tokens, guidance_line, stored_tokens};
+use super::budget::{elapsed_minutes, guidance_line, stored_tokens};
 use crate::ports::{AutonomyRepo, FeedRepo, MessageDeliverer};
 use crate::services::lock;
+use crate::services::usage::event_tokens;
 use crate::{AppResult, Deps};
 use kas_domain::{AutonomyPolicy, AutonomyState, AutonomyStopReason, ProjectId, TaskId};
 use std::collections::HashMap;

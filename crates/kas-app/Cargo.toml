@@ -233,5 +233,10 @@ name = "skill_delivery"
 path = "tests/skill_delivery.rs"
 required-features = ["testing"]
 
+[[test]]
+name = "usage"
+path = "tests/usage/main.rs"
+required-features = ["testing"]
+
 [lints]
 workspace = true

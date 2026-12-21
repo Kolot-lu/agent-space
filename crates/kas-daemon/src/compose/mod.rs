@@ -165,6 +165,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         settings_repo: Arc::clone(&host.settings_repo),
         governor: Arc::clone(&governor),
         data_dir: &config.data_dir,
+        local_offset,
     })
     .await?;
     startup::spawn_checkpoint_prune(Arc::clone(&graph.checkpoints));

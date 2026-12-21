@@ -21,6 +21,7 @@ mod settings;
 mod table;
 mod task;
 mod tooling;
+mod usage;
 
 pub use account_usage::InMemoryAccountUsageRepo;
 pub use agent::InMemoryAgentRepo;
@@ -42,3 +43,4 @@ pub use secrets::FakeSecretRepo;
 pub use settings::FakeSettingsRepo;
 pub use task::InMemoryTaskRepo;
 pub use tooling::FakeToolingRepo;
+pub use usage::FakeUsageRepo;

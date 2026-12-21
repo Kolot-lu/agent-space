@@ -126,6 +126,10 @@ define_id!(
     /// Identifies a [`Skill`](crate::Skill).
     SkillId
 );
+define_id!(
+    /// Identifies a [`TokenBudget`](crate::TokenBudget).
+    BudgetId
+);
 
 #[cfg(test)]
 mod tests {

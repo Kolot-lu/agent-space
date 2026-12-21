@@ -2,8 +2,8 @@
 
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, ChangesetId, CommandRun, FeedEntry, Message, PermissionRequest,
-    Project, ProjectId, ProviderId, QuestionId, Report, Task, TaskId,
+    Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, CommandRun, FeedEntry, Message,
+    PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -185,6 +185,18 @@ pub enum AppEvent {
     ToolingChanged {
         /// Project whose tooling changed.
         project: ProjectId,
+    },
+    /// Token usage for a project changed. Clients refetch the usage summary.
+    UsageChanged {
+        /// Project whose ledger changed.
+        project: ProjectId,
+    },
+    /// A standing token budget crossed Warning or Exceeded.
+    UsageBudget {
+        /// Project the announcement belongs to.
+        project: ProjectId,
+        /// Budget status at the crossing.
+        status: BudgetStatus,
     },
 }
 

@@ -18,7 +18,7 @@ pub(crate) use agent::agent_event;
 
 /// Maps an application event onto a wire push event.
 #[must_use]
-pub(crate) fn event(event: AppEvent) -> Event {
+pub(crate) fn event(event: AppEvent) -> Option<Event> {
     match event {
         AppEvent::ProjectSaved { project: p } => Event::ProjectSaved {
             project: project(&p),
@@ -85,11 +85,7 @@ pub(crate) fn event(event: AppEvent) -> Event {
             project,
             embedded,
             total,
-        } => Event::MemoryIndexProgress {
-            project: wire::ProjectId::new(project.to_string()),
-            embedded,
-            total,
-        },
+        } => memory_index_progress(project, embedded, total),
         AppEvent::ResourcesChanged { view } => Event::ResourcesChanged {
             view: super::resource_view(&view),
         },
@@ -117,6 +113,16 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::ChangesetChanged { project, changeset } => changeset_changed(project, changeset),
         AppEvent::QuestionChanged { project, question } => question_changed(project, question),
         AppEvent::ToolingChanged { project } => tooling_changed(project),
+        AppEvent::UsageChanged { .. } | AppEvent::UsageBudget { .. } => return None,
+    }
+    .into()
+}
+
+fn memory_index_progress(project: kas_domain::ProjectId, embedded: u64, total: u64) -> Event {
+    Event::MemoryIndexProgress {
+        project: wire::ProjectId::new(project.to_string()),
+        embedded,
+        total,
     }
 }
 

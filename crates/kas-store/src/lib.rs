@@ -27,7 +27,7 @@ pub use repos::{
     SqliteModelCatalogRepo, SqliteOnboardingRepo, SqlitePermissionRepo, SqlitePlanRepo,
     SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteRuleRepo, SqliteSearchIndex,
     SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
-    SqliteToolingRepo,
+    SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -210,6 +210,12 @@ impl Store {
     #[must_use]
     pub fn tooling(&self) -> SqliteToolingRepo {
         SqliteToolingRepo::new(self.db.clone())
+    }
+
+    /// Token usage ledger and standing budgets.
+    #[must_use]
+    pub fn usage(&self) -> SqliteUsageRepo {
+        SqliteUsageRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

@@ -8,12 +8,13 @@ use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
     MailboxNotifier, MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
     ResourceGovernor, ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner,
-    StorageService, TaskService, TimelineService, build_agent_graph,
+    StorageService, TaskService, TimelineService, UsageService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
 use std::path::Path;
 use std::sync::Arc;
+use time::UtcOffset;
 
 /// Services built after the resource governor and before crash recovery.
 pub(super) struct RuntimeGraph {
@@ -38,6 +39,7 @@ pub(super) struct RuntimeInput<'a> {
     pub settings_repo: Arc<dyn SettingsRepo>,
     pub governor: Arc<ResourceGovernor>,
     pub data_dir: &'a Path,
+    pub local_offset: UtcOffset,
 }
 
 /// Builds the agent graph, storage, commands, overlap and task-adjacent services.
@@ -66,6 +68,15 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         Arc::clone(&deliverer),
     );
     reports.bind_autonomy(Arc::clone(&autonomy));
+    let usage = UsageService::new(
+        input.deps.clone(),
+        Arc::new(input.store.usage()),
+        Arc::new(input.store.feed()),
+        input.local_offset,
+    );
+    usage.bind_agents(&agents);
+    agents.bind_usage(Arc::clone(&usage));
+    spawn_usage_backfill(input.deps.clone(), Arc::clone(&usage));
     let storage = wire_storage(
         input.deps,
         input.store,
@@ -113,6 +124,19 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         autonomy,
         data,
     })
+}
+
+fn spawn_usage_backfill(deps: Deps, usage: Arc<UsageService>) {
+    tokio::spawn(async move {
+        let Ok(projects) = deps.projects.list().await else {
+            return;
+        };
+        for project in projects {
+            if let Err(err) = usage.backfill(project.id()).await {
+                tracing::warn!(project = %project.id(), %err, "usage backfill failed");
+            }
+        }
+    });
 }
 
 fn wire_storage(

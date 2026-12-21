@@ -2,10 +2,8 @@
 
 use crate::AppResult;
 use crate::Deps;
-use kas_domain::{AgentEventKind, AutonomyMode, ProjectId};
+use kas_domain::{AutonomyMode, ProjectId};
 use time::OffsetDateTime;
-
-const TAIL_LIMIT: usize = 100_000;
 
 /// Stored agent totals for `project`.
 pub(super) async fn stored_tokens(deps: &Deps, project: ProjectId) -> AppResult<u64> {
@@ -14,28 +12,6 @@ pub(super) async fn stored_tokens(deps: &Deps, project: ProjectId) -> AppResult<
         .iter()
         .map(|agent| agent.token_usage().total())
         .fold(0_u64, u64::saturating_add))
-}
-
-/// Usage events at or after `since`.
-pub(super) async fn event_tokens(
-    deps: &Deps,
-    project: ProjectId,
-    since: OffsetDateTime,
-) -> AppResult<u64> {
-    let agents = deps.agents.list_by_project(project).await?;
-    let mut total = 0_u64;
-    for agent in agents {
-        let events = deps.event_log.tail(agent.id(), 0, TAIL_LIMIT).await?;
-        for event in events {
-            if event.at < since {
-                continue;
-            }
-            if let AgentEventKind::Usage { usage } = event.kind {
-                total = total.saturating_add(usage.total());
-            }
-        }
-    }
-    Ok(total)
 }
 
 /// Whole minutes from `since` to `now`.

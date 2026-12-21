@@ -19,6 +19,7 @@ pub(super) struct AgentEventSink {
     mailbox: Arc<MailboxService>,
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
     reports: Option<Arc<crate::ReportService>>,
+    usage: Option<Arc<crate::UsageService>>,
     turn: TurnClock,
 }
 
@@ -29,6 +30,7 @@ impl AgentEventSink {
         mailbox: Arc<MailboxService>,
         sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
         reports: Option<Arc<crate::ReportService>>,
+        usage: Option<Arc<crate::UsageService>>,
     ) -> Self {
         Self {
             agent_id,
@@ -36,6 +38,7 @@ impl AgentEventSink {
             mailbox,
             sessions,
             reports,
+            usage,
             turn: TurnClock::new(),
         }
     }
@@ -141,7 +144,7 @@ impl EventSink for AgentEventSink {
             | AgentEventKind::ToolResult { .. }
             | AgentEventKind::Plan { .. } => {}
             AgentEventKind::Usage { usage } => {
-                self.record_usage(usage).await;
+                self.record_usage(usage, at).await;
             }
         }
     }
@@ -205,13 +208,20 @@ impl EventSink for AgentEventSink {
 }
 
 impl AgentEventSink {
-    async fn record_usage(&self, usage: TokenUsage) {
+    async fn record_usage(&self, tokens: TokenUsage, at: time::OffsetDateTime) {
         let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
             return;
         };
-        agent.record_usage(usage);
-        if let Err(err) = save_agent(&self.deps, agent).await {
+        agent.record_usage(tokens);
+        if let Err(err) = save_agent(&self.deps, agent.clone()).await {
             tracing::warn!(agent_id = %self.agent_id, %err, "could not store token usage");
+            return;
+        }
+        let Some(ledger) = &self.usage else {
+            return;
+        };
+        if let Err(err) = ledger.record(&agent, tokens, at).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "could not append usage ledger row");
         }
     }
 

@@ -35,6 +35,7 @@ mod storage;
 mod task;
 mod timeline;
 mod tooling;
+mod usage;
 
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
@@ -97,6 +98,7 @@ pub use tooling::{
     CatalogEntry, EnvBindingView, LaunchServers, LaunchSkillRef, McpRequest, McpServerView,
     ParsedServer, SkillView, ToolingService, TransportView, list_catalog, parse_mcp_json,
 };
+pub use usage::{BudgetInput, UsageService, UsageSummary, event_tokens};
 
 /// Locks a mutex, recovering from poison instead of panicking.
 pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

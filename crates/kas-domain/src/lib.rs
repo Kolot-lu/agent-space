@@ -65,9 +65,9 @@ pub use event::{
     ToolKind,
 };
 pub use ids::{
-    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, McpServerId, MemoryRecordId,
-    MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId,
-    SecretId, SecretUseId, SkillId, TaskId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, McpServerId,
+    MemoryRecordId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
+    RepoId, ReportId, SecretId, SecretUseId, SkillId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -129,4 +129,7 @@ pub use tooling::{
     EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,
     Skill, SkillInput, SkillName, SkillSource, ToolSource,
 };
-pub use usage::TokenUsage;
+pub use usage::{
+    BudgetLevel, BudgetPeriod, BudgetScope, BudgetStatus, DailyTokens, TokenBudget, TokenUsage,
+    UsageEntry, UsageGroup, UsageRow, UsageWindow, token_percent,
+};

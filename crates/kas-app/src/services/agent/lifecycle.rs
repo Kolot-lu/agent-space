@@ -37,6 +37,11 @@ impl AgentService {
             return Err(provider_not_supported_yet(&model.provider));
         }
         let project_entity = self.load_project(project).await?;
+        if let Some(usage) = self.usage() {
+            usage
+                .ensure_spawn_allowed(project, role.clone(), None)
+                .await?;
+        }
         let id = AgentId::from_uuid(self.deps.ids.next_uuid());
         let mut agent = Agent::new(id, project, name, role, kind, model, permission_mode);
         let (workspace, cwd) = self

@@ -38,15 +38,15 @@ pub use ports::{
     RestoreOutcome, RunningProcess, ScanSnapshot, ScannedNode, SecretRepo, SecretStore,
     SettingsRepo, SetupProblem, SignInProgress, SignInStart, SkillFiles, SkillText, StorageMarks,
     StorageScanner, StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome,
-    SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, Verify,
-    Workspace, WorktreeRemoval, validate_version,
+    SystemLoad, SystemMonitor, TaskRepo, Timestamp, ToolHealth, Unpack, UrlOpener, UsageFilter,
+    UsageRepo, Verify, Workspace, WorktreeRemoval, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
 pub use services::{
     ATTACHMENT_MAX_BYTES, ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity,
     AgentService, AgentSummarizer, AnswerOutcome, ApproveOutcome, AskResult, AttachmentService,
-    AutonomyService, AutonomySnapshot, BACKOFF_MINUTES, CONTINUE_PROMPT, CatalogEntry,
+    AutonomyService, AutonomySnapshot, BACKOFF_MINUTES, BudgetInput, CONTINUE_PROMPT, CatalogEntry,
     ChangesetBrief, ChangesetService, ChangesetTargets, CheckpointService, CheckpointTarget,
     CommandDeps, CommandFilter, CommandLimits, CommandService, CompleteArgs, ContextService,
     CoordinatorService, DEFAULT_KEEP_DAILY, DataService, Delay, DeliveryPolicy, DiskLevel,
@@ -65,7 +65,8 @@ pub use services::{
     SemanticSearchStatus, SettingsSection, SettingsService, SkillView, StopAllCommands,
     StorageDeps, StorageService, TaskBrief, TaskCheckpoints, TaskPlanInput, TaskReview,
     TaskService, TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService,
-    TokioDelay, ToolingService, TransportView, admit, append_prompt_fallback, background_gate,
-    build_agent_graph, derive_budget, derived_limits, detect_profile, guard_decision, list_catalog,
-    parse_mcp_json, resolve_model, resolve_zone, result_prompt, rule_issue_line,
+    TokioDelay, ToolingService, TransportView, UsageService, UsageSummary, admit,
+    append_prompt_fallback, background_gate, build_agent_graph, derive_budget, derived_limits,
+    detect_profile, event_tokens, guard_decision, list_catalog, parse_mcp_json, resolve_model,
+    resolve_zone, result_prompt, rule_issue_line,
 };
