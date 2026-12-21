@@ -377,6 +377,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .chain(question_samples(&project))
     .chain(changeset_samples(&project))
     .chain(mcp_samples(&project))
+    .chain(skill_samples(&project))
     .collect()
 }
 
@@ -420,6 +421,40 @@ fn mcp_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
         Command::AddMcpServersFromJson {
             project: project.clone(),
             text: r#"{"mcpServers":{}}"#.into(),
+            roles: kas_protocol::RoleFilterDto::All,
+        },
+    ]
+    .into_iter()
+}
+
+fn skill_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let input = kas_protocol::SkillInputDto {
+        name: "planning".into(),
+        source: kas_protocol::SkillSourceDto::Folder {
+            path: "/tmp/planning".into(),
+        },
+        roles: kas_protocol::RoleFilterDto::All,
+    };
+    [
+        Command::ListSkills {
+            project: project.clone(),
+        },
+        Command::AddSkill {
+            project: project.clone(),
+            input,
+            global: false,
+        },
+        Command::RefreshSkill {
+            project: project.clone(),
+            name: "planning".into(),
+        },
+        Command::RemoveSkill {
+            project: project.clone(),
+            name: "planning".into(),
+        },
+        Command::SetSkillRoles {
+            project: project.clone(),
+            name: "planning".into(),
             roles: kas_protocol::RoleFilterDto::All,
         },
     ]

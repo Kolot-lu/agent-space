@@ -42,6 +42,7 @@ import type { SecretId } from "./SecretId";
 import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SensitiveString } from "./SensitiveString";
 import type { SettingsSectionDto } from "./SettingsSectionDto";
+import type { SkillInputDto } from "./SkillInputDto";
 import type { TaskId } from "./TaskId";
 
 /**
@@ -1189,5 +1190,49 @@ project: ProjectId,
 text: string, 
 /**
  * Roles applied to every added server.
+ */
+roles: RoleFilterDto, } | { "type": "list_skills", 
+/**
+ * Project whose skills to list.
+ */
+project: ProjectId, } | { "type": "add_skill", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Name, source and roles.
+ */
+input: SkillInputDto, 
+/**
+ * True to store the skill in the global library.
+ */
+global: boolean, } | { "type": "refresh_skill", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Skill name.
+ */
+name: string, } | { "type": "remove_skill", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Skill name.
+ */
+name: string, } | { "type": "set_skill_roles", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Skill name.
+ */
+name: string, 
+/**
+ * Requested roles.
  */
 roles: RoleFilterDto, };

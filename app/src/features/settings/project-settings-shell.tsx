@@ -4,7 +4,7 @@ import type { Project } from "../../generated";
 import { AutonomySettings } from "../autonomy";
 import { bindPendingChanges, ChangeHistoryScreen } from "../changesets";
 import { StorageSettings } from "../storage";
-import { McpServersScreen } from "../tooling";
+import { McpServersScreen, SkillsScreen } from "../tooling";
 import { ProjectAgentsSettings } from "./project-agents-settings";
 import {
   defaultPickProjectIcon,
@@ -32,6 +32,8 @@ export type ProjectSettingsShellProps = {
   readonly nowMs?: () => number;
   /** Opens the project Secrets screen from MCP rows that need a secret. */
   readonly onOpenSecrets?: () => void;
+  /** Injected for tests; defaults to the native folder dialog. */
+  readonly pickFolder?: (title?: string) => Promise<string | null>;
 };
 
 /**
@@ -109,6 +111,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             client={props.client}
             project={props.project}
             onOpenSecrets={props.onOpenSecrets}
+          />
+        </If>
+        <If when={section() === "skills"}>
+          <SkillsScreen
+            client={props.client}
+            project={props.project}
+            pickFolder={props.pickFolder}
           />
         </If>
         <If when={section() === "storage"}>

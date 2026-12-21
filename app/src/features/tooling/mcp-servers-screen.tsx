@@ -1,7 +1,7 @@
 import { Text, View } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { EmptyState, LoadingIndicator, SegmentedControl } from "../../ui";
+import { SegmentedControl } from "../../ui";
 import { SettingsPage } from "../settings/settings-page";
 import { McpAddCatalog } from "./mcp-add-catalog";
 import { McpAddJson } from "./mcp-add-json";
@@ -10,6 +10,7 @@ import { McpRemoveDialog } from "./mcp-remove-dialog";
 import { McpRequestBanner } from "./mcp-request-banner";
 import { McpServersTable } from "./mcp-servers-table";
 import type { PendingMcpRequest } from "./mcp-copy";
+import { ToolingLoad } from "./tooling-load";
 
 export type McpServersScreenProps = {
   readonly client: DaemonClient;
@@ -28,18 +29,12 @@ export function McpServersScreen(props: McpServersScreenProps) {
       titleTestID="mcp-servers-title"
       subtitle="Tools agents can call. Assign each server to roles."
     >
-      <If when={controller.loading()}>
-        <LoadingIndicator label="Loading MCP servers" />
-      </If>
-      <If when={controller.error()}>
-        {(message) => (
-          <EmptyState
-            title="Could not load MCP servers"
-            description={message()}
-          />
-        )}
-      </If>
-      <If when={!controller.loading() && controller.error() == null}>
+      <ToolingLoad
+        loading={controller.loading}
+        error={controller.error}
+        loadingLabel="Loading MCP servers"
+        errorTitle="Could not load MCP servers"
+      >
         <View class="gap-4">
           <Each
             of={controller.requests()}
@@ -80,7 +75,7 @@ export function McpServersScreen(props: McpServersScreenProps) {
             </If>
           </View>
         </View>
-      </If>
+      </ToolingLoad>
       <McpRemoveDialog controller={controller} />
     </SettingsPage>
   );

@@ -189,3 +189,5 @@ mod timeline;
 mod tooling;
 #[path = "ws_client/tooling_json.rs"]
 mod tooling_json;
+#[path = "ws_client/tooling_skills.rs"]
+mod tooling_skills;

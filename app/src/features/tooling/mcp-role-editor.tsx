@@ -8,20 +8,23 @@ export type McpRoleEditorProps = {
   readonly available: readonly string[];
   readonly editable: boolean;
   readonly onChange: (roles: RoleFilterDto) => void;
+  /** testID prefix. Defaults to `mcp-roles`. */
+  readonly testPrefix?: string;
 };
 
-/** Role chips for one MCP server. Pressing a chip toggles that role. */
+/** Role chips for one MCP server or skill. Pressing a chip toggles that role. */
 export function McpRoleEditor(props: McpRoleEditorProps) {
   const selected = () =>
     props.roles.type === "all" ? props.available : props.roles.roles;
   const allOn = () => props.roles.type === "all";
+  const prefix = () => props.testPrefix ?? "mcp-roles";
 
   return (
-    <View class="flex-row flex-wrap gap-1" testID={`mcp-roles-${props.serverId}`}>
+    <View class="flex-row flex-wrap gap-1" testID={`${prefix()}-${props.serverId}`}>
       <Chip
         label="all"
         selected={allOn()}
-        testID={`mcp-roles-${props.serverId}-all`}
+        testID={`${prefix()}-${props.serverId}-all`}
         onPress={
           props.editable
             ? () => props.onChange({ type: "all" })
@@ -33,7 +36,7 @@ export function McpRoleEditor(props: McpRoleEditorProps) {
           <Chip
             label={role()}
             selected={!allOn() && selected().includes(role())}
-            testID={`mcp-roles-${props.serverId}-${role()}`}
+            testID={`${prefix()}-${props.serverId}-${role()}`}
             onPress={
               props.editable
                 ? () => props.onChange(toggleRole(props.roles, role(), props.available))

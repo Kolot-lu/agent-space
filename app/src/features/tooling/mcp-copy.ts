@@ -59,13 +59,24 @@ export function enabledLabel(row: McpTableRow): string {
 export function pendingMcpRequests(
   sheets: readonly ChangesetDto[],
 ): PendingMcpRequest[] {
+  return pendingAddRequests(sheets, "add_mcp_server");
+}
+
+/** Pending coordinator add items of one changeset kind. */
+export function pendingAddRequests(
+  sheets: readonly ChangesetDto[],
+  kind: "add_mcp_server" | "add_skill",
+): PendingMcpRequest[] {
   const rows: PendingMcpRequest[] = [];
   for (const sheet of sheets) {
     if (sheet.author.type !== "agent") {
       continue;
     }
     for (const item of sheet.items) {
-      if (item.status !== "pending" || item.kind.type !== "add_mcp_server") {
+      if (item.status !== "pending" || item.kind.type !== kind) {
+        continue;
+      }
+      if (item.kind.type !== "add_mcp_server" && item.kind.type !== "add_skill") {
         continue;
       }
       rows.push({

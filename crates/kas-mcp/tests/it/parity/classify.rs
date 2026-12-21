@@ -125,6 +125,9 @@ fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = mcp_settings_ui_only(command) {
         return parity;
     }
+    if let Some(parity) = skill_settings_ui_only(command) {
+        return parity;
+    }
     match command {
         Command::ListProjects | Command::CreateProject { .. } | Command::InspectFolder { .. } => {
             Parity::UiOnly("outside one project's scope; client toolset later")
@@ -232,6 +235,21 @@ fn mcp_settings_ui_only(command: &Command) -> Option<Parity> {
         | Command::SetMcpServerEnabled { .. }
         | Command::AddMcpServersFromJson { .. } => Parity::UiOnly(
             "the user edits project MCP servers; agents propose via request_mcp_server",
+        ),
+        _ => return None,
+    })
+}
+
+fn skill_settings_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::ListSkills { .. } => {
+            Parity::UiOnly("skill settings reads; agents use list_skills")
+        }
+        Command::AddSkill { .. }
+        | Command::RefreshSkill { .. }
+        | Command::RemoveSkill { .. }
+        | Command::SetSkillRoles { .. } => Parity::UiOnly(
+            "the user edits project skills; agents use list_skills, attach_skill and get_skill",
         ),
         _ => return None,
     })
@@ -397,5 +415,10 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ListMcpCatalog => "ListMcpCatalog",
         Command::ParseMcpJson { .. } => "ParseMcpJson",
         Command::AddMcpServersFromJson { .. } => "AddMcpServersFromJson",
+        Command::ListSkills { .. } => "ListSkills",
+        Command::AddSkill { .. } => "AddSkill",
+        Command::RefreshSkill { .. } => "RefreshSkill",
+        Command::RemoveSkill { .. } => "RemoveSkill",
+        Command::SetSkillRoles { .. } => "SetSkillRoles",
     }
 }

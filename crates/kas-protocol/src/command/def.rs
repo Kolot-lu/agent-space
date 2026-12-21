@@ -6,7 +6,7 @@ use crate::dto::{
     IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults, PermissionMode,
     PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto,
     RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
-    SettingsSectionDto,
+    SettingsSectionDto, SkillInputDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -1270,6 +1270,47 @@ pub enum Command {
         /// Pasted JSON text.
         text: String,
         /// Roles applied to every added server.
+        roles: RoleFilterDto,
+    },
+    /// Skills of a project, including the global library.
+    /// Returns [`CommandOutput::Skills`](crate::CommandOutput::Skills).
+    ListSkills {
+        /// Project whose skills to list.
+        project: ProjectId,
+    },
+    /// Imports a skill immediately. `global` writes the user library.
+    /// Returns [`CommandOutput::Skill`](crate::CommandOutput::Skill).
+    AddSkill {
+        /// Owning project.
+        project: ProjectId,
+        /// Name, source and roles.
+        input: SkillInputDto,
+        /// True to store the skill in the global library.
+        global: bool,
+    },
+    /// Re-imports a stored skill from its source.
+    /// Returns [`CommandOutput::Skill`](crate::CommandOutput::Skill).
+    RefreshSkill {
+        /// Owning project.
+        project: ProjectId,
+        /// Skill name.
+        name: String,
+    },
+    /// Removes a stored skill. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RemoveSkill {
+        /// Owning project.
+        project: ProjectId,
+        /// Skill name.
+        name: String,
+    },
+    /// Replaces the role filter of a project skill.
+    /// Returns [`CommandOutput::Skill`](crate::CommandOutput::Skill).
+    SetSkillRoles {
+        /// Owning project.
+        project: ProjectId,
+        /// Skill name.
+        name: String,
+        /// Requested roles.
         roles: RoleFilterDto,
     },
 }

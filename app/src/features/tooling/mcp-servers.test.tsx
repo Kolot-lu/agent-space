@@ -1,6 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import { appTexts } from "../questions/question-test-texts";
 import { MCP_JSON_SECRET } from "./mcp-fixtures";
+import { commandLog } from "./tooling-test-log";
 
 async function openSettings() {
   const app = await open("./mcp-harness-settings.tsx", {
@@ -11,12 +12,6 @@ async function openSettings() {
   await app.waitFor("id:mcp-servers-screen");
   await app.waitFor("id:mcp-row-kas");
   return app;
-}
-
-function commandLog(app: { texts: () => unknown[] }): string {
-  const texts = appTexts(app);
-  const start = texts.findIndex((text) => text.includes("no-command") || text.includes("{"));
-  return texts.slice(Math.max(start, 0)).join("\n");
 }
 
 function productTexts(app: { texts: () => unknown[] }): string {

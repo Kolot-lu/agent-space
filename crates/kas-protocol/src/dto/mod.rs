@@ -114,5 +114,5 @@ pub use timeline::{
 };
 pub use tooling::{
     McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto,
-    McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto,
+    McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto, SkillViewDto,
 };

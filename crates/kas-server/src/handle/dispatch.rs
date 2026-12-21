@@ -453,6 +453,19 @@ impl Handler {
                 text,
                 roles,
             } => self.add_mcp_servers_from_json(project, text, roles).await,
+            Command::ListSkills { project } => self.list_skills(project).await,
+            Command::AddSkill {
+                project,
+                input,
+                global,
+            } => self.add_skill(project, input, global).await,
+            Command::RefreshSkill { project, name } => self.refresh_skill(project, name).await,
+            Command::RemoveSkill { project, name } => self.remove_skill(project, name).await,
+            Command::SetSkillRoles {
+                project,
+                name,
+                roles,
+            } => self.set_skill_roles(project, name, roles).await,
         }
     }
 }

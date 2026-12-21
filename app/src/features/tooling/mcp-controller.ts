@@ -1,7 +1,5 @@
-import { cleanup, signal } from "nsh";
+import { signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
-import { listChangesets, approveChange, rejectChange } from "../../api/changesets";
-import { getModelSettings } from "../../api/settings";
 import {
   addMcpServer,
   addMcpServersFromJson,
@@ -26,8 +24,12 @@ import {
   type McpTableRow,
   type PendingMcpRequest,
 } from "./mcp-copy";
-
-const OPEN_LIMIT = 50;
+import {
+  bindToolingReload,
+  changeActions,
+  loadSettingsAndSheets,
+  loadToolingPage,
+} from "./tooling-reload";
 
 export type McpAddTab = "catalog" | "json";
 
@@ -81,44 +83,29 @@ export function createMcpController(
   let alive = true;
 
   const reload = async (): Promise<void> => {
-    try {
-      const [nextServers, nextCatalog, settings, sheets] = await Promise.all([
-        listMcpServers(client, project),
-        listMcpCatalog(client),
-        getModelSettings(client, project),
-        listChangesets(client, project, true, OPEN_LIMIT),
-      ]);
-      if (!alive) {
-        return;
-      }
-      servers.set(nextServers);
-      catalog.set(nextCatalog);
-      roles.set(settings.roles.map((role) => role.role));
-      requests.set(pendingMcpRequests(sheets));
-      error.set(null);
-    } catch (caught) {
-      if (alive) {
-        error.set(errorMessage(caught));
-      }
-    } finally {
-      if (alive) {
-        loading.set(false);
-      }
-    }
+    await loadToolingPage(
+      () =>
+        Promise.all([
+          listMcpServers(client, project),
+          listMcpCatalog(client),
+          loadSettingsAndSheets(client, project),
+        ]),
+      {
+        alive: () => alive,
+        error,
+        loading,
+        apply: ([nextServers, nextCatalog, [settings, sheets]]) => {
+          servers.set(nextServers);
+          catalog.set(nextCatalog);
+          roles.set(settings.roles.map((role) => role.role));
+          requests.set(pendingMcpRequests(sheets));
+        },
+      },
+    );
   };
 
-  void reload();
-  const unsubscribe = client.subscribe((event) => {
-    if (
-      (event.type === "tooling_changed" || event.type === "changeset_changed") &&
-      event.project === project
-    ) {
-      void reload();
-    }
-  });
-  cleanup(() => {
+  bindToolingReload(client, project, reload, () => {
     alive = false;
-    unsubscribe();
   });
 
   return {
@@ -197,14 +184,7 @@ export function createMcpController(
         jsonError.set(errorMessage(caught));
       }
     },
-    approve: async (changesetId) => {
-      await approveChange(client, project, changesetId);
-      await reload();
-    },
-    reject: async (changesetId) => {
-      await rejectChange(client, project, changesetId);
-      await reload();
-    },
+    ...changeActions(client, project, reload),
     reload,
   };
 }

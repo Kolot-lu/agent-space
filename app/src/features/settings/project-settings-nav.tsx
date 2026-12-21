@@ -6,6 +6,7 @@ export type ProjectSettingsSection =
   | "general"
   | "agents"
   | "mcp"
+  | "skills"
   | "storage"
   | "autonomy"
   | "history";
@@ -25,6 +26,7 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const generalSelected = () => props.section === "general";
   const agentsSelected = () => props.section === "agents";
   const mcpSelected = () => props.section === "mcp";
+  const skillsSelected = () => props.section === "skills";
   const storageSelected = () => props.section === "storage";
   const autonomySelected = () => props.section === "autonomy";
   const historySelected = () => props.section === "history";
@@ -75,6 +77,19 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
         class={[
           "justify-start w-full",
           mcpSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
+      <Button
+        label="Skills"
+        icon="book"
+        size="sm"
+        variant={skillsSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-skills"
+        accessibilityLabel="Skills"
+        onPress={() => props.onSelect("skills")}
+        class={[
+          "justify-start w-full",
+          skillsSelected() ? "bg-accent-soft" : "",
         ].join(" ")}
       />
       <Button

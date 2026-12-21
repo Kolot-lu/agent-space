@@ -5,6 +5,8 @@ import type {
   McpServerWriteDto,
   ProjectId,
   RoleFilterDto,
+  SkillInputDto,
+  SkillViewDto,
 } from "../generated";
 import type { DaemonClient } from "./client";
 import { expectOutput } from "./expect-output";
@@ -134,4 +136,86 @@ export async function addMcpServersFromJson(
   });
   return expectOutput(outcome, "mcp_json_added", "add_mcp_servers_from_json")
     .moved;
+}
+
+/**
+ * Lists project skills, including the global library (`list_skills`).
+ */
+export async function listSkills(
+  client: DaemonClient,
+  project: ProjectId,
+): Promise<SkillViewDto[]> {
+  const outcome = await client.request({
+    type: "list_skills",
+    project,
+  });
+  return expectOutput(outcome, "skills", "list_skills").skills;
+}
+
+/**
+ * Imports a skill. `global` writes the user library (`add_skill`).
+ */
+export async function addSkill(
+  client: DaemonClient,
+  project: ProjectId,
+  input: SkillInputDto,
+  global: boolean,
+): Promise<SkillViewDto> {
+  const outcome = await client.request({
+    type: "add_skill",
+    project,
+    input,
+    global,
+  });
+  return expectOutput(outcome, "skill", "add_skill").skill;
+}
+
+/**
+ * Re-imports a stored skill from its source (`refresh_skill`).
+ */
+export async function refreshSkill(
+  client: DaemonClient,
+  project: ProjectId,
+  name: string,
+): Promise<SkillViewDto> {
+  const outcome = await client.request({
+    type: "refresh_skill",
+    project,
+    name,
+  });
+  return expectOutput(outcome, "skill", "refresh_skill").skill;
+}
+
+/**
+ * Removes a stored skill (`remove_skill`).
+ */
+export async function removeSkill(
+  client: DaemonClient,
+  project: ProjectId,
+  name: string,
+): Promise<void> {
+  const outcome = await client.request({
+    type: "remove_skill",
+    project,
+    name,
+  });
+  expectOutput(outcome, "done", "remove_skill");
+}
+
+/**
+ * Replaces the role filter of a project skill (`set_skill_roles`).
+ */
+export async function setSkillRoles(
+  client: DaemonClient,
+  project: ProjectId,
+  name: string,
+  roles: RoleFilterDto,
+): Promise<SkillViewDto> {
+  const outcome = await client.request({
+    type: "set_skill_roles",
+    project,
+    name,
+    roles,
+  });
+  return expectOutput(outcome, "skill", "set_skill_roles").skill;
 }

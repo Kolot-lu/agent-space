@@ -59,6 +59,7 @@ import type { RulePairIssue } from "./RulePairIssue";
 import type { RuleView } from "./RuleView";
 import type { SecretDto } from "./SecretDto";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
+import type { SkillViewDto } from "./SkillViewDto";
 import type { StaleRule } from "./StaleRule";
 import type { StorageReport } from "./StorageReport";
 import type { SystemLoadSnapshot } from "./SystemLoadSnapshot";
@@ -480,4 +481,12 @@ parsed: McpJsonParseDto, } | { "type": "mcp_json_added",
 /**
  * Env or header names whose values moved into the vault.
  */
-moved: Array<string>, };
+moved: Array<string>, } | { "type": "skills", 
+/**
+ * Skills in list order.
+ */
+skills: Array<SkillViewDto>, } | { "type": "skill", 
+/**
+ * Skill view.
+ */
+skill: SkillViewDto, };

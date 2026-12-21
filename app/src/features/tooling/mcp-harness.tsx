@@ -1,9 +1,8 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
 import { Button } from "../../ui";
-import { ProjectSettingsShell } from "../settings/project-settings-shell";
 import { createMcpFakeClient } from "./mcp-fake-client";
 import { MCP_JSON_SECRET, MCP_PROJECT } from "./mcp-fixtures";
+import { mountToolingWindow, ToolingHarness } from "./tooling-harness";
 
 const CATALOG_SECRET = "figd_catalog_secret_value";
 
@@ -15,66 +14,61 @@ export function mountMcpHarness(mode: McpHarnessMode): void {
     const fake = createMcpFakeClient();
     const secretsOpened = signal(false);
     return (
-      <View class="flex-1 bg-background">
-        <If when={mode !== "shot"}>
-          <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border">
-            <Button
-              label="Reload tooling"
-              size="sm"
-              testID="mcp-harness-reload"
-              onPress={() => {
-                fake.setServers([
-                  ...fake.servers(),
-                  {
-                    id: "added-live",
-                    name: "added-live",
-                    transport: {
-                      type: "stdio",
-                      command: "npx",
-                      args: [],
-                      env: [],
+      <ToolingHarness
+        ready={fake.ready}
+        client={fake.client}
+        project={MCP_PROJECT}
+        initialSection={mode === "nav" ? "general" : "mcp"}
+        onOpenSecrets={() => secretsOpened.set(true)}
+        toolbar={
+          mode === "shot" ? undefined : (
+            <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border">
+              <Button
+                label="Reload tooling"
+                size="sm"
+                testID="mcp-harness-reload"
+                onPress={() => {
+                  fake.setServers([
+                    ...fake.servers(),
+                    {
+                      id: "added-live",
+                      name: "added-live",
+                      transport: {
+                        type: "stdio",
+                        command: "npx",
+                        args: [],
+                        env: [],
+                      },
+                      roles: { type: "all" },
+                      enabled: true,
+                      source: { type: "user" },
+                      missing_secret: false,
+                      missing_secret_name: undefined,
                     },
-                    roles: { type: "all" },
-                    enabled: true,
-                    source: { type: "user" },
-                    missing_secret: false,
-                    missing_secret_name: undefined,
-                  },
-                ]);
-                fake.emit({
-                  type: "tooling_changed",
-                  project: MCP_PROJECT.id,
-                });
-              }}
-            />
-            <Text
-              testID="mcp-harness-log"
-              class="flex-1 text-[11px] text-muted-foreground"
-            >
-              {visibleLog(fake.commandLog())}
-            </Text>
-            <If when={secretsOpened()}>
-              <Text testID="mcp-secrets-opened">Secrets</Text>
-            </If>
-          </View>
-        </If>
-        <If when={fake.ready()}>
-          <ProjectSettingsShell
-            client={fake.client}
-            project={MCP_PROJECT}
-            initialSection={mode === "nav" ? "general" : "mcp"}
-            onOpenSecrets={() => secretsOpened.set(true)}
-          />
-        </If>
-      </View>
+                  ]);
+                  fake.emit({
+                    type: "tooling_changed",
+                    project: MCP_PROJECT.id,
+                  });
+                }}
+              />
+              <Text
+                testID="mcp-harness-log"
+                class="flex-1 text-[11px] text-muted-foreground"
+              >
+                {visibleLog(fake.commandLog())}
+              </Text>
+              <If when={secretsOpened()}>
+                <Text testID="mcp-secrets-opened">Secrets</Text>
+              </If>
+            </View>
+          )
+        }
+      />
     );
   }
 
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountToolingWindow(() => <Harness />);
 }
 
 function visibleLog(log: string): string {

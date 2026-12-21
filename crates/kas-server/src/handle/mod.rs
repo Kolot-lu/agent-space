@@ -30,6 +30,7 @@ mod shutdown;
 mod storage;
 mod timeline;
 mod tooling;
+mod tooling_skills;
 
 use crate::MemoryService;
 use crate::ShutdownHandle;

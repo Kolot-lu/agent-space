@@ -473,4 +473,14 @@ pub enum CommandOutput {
         /// Env or header names whose values moved into the vault.
         moved: Vec<String>,
     },
+    /// Skills of a project, including the global library.
+    Skills {
+        /// Skills in list order.
+        skills: Vec<dto::SkillViewDto>,
+    },
+    /// One skill after add, refresh or a role change.
+    Skill {
+        /// Skill view.
+        skill: dto::SkillViewDto,
+    },
 }

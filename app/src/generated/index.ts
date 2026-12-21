@@ -222,6 +222,7 @@ export * from "./SetupProblem";
 export * from "./SignInProgress";
 export * from "./SkillInputDto";
 export * from "./SkillSourceDto";
+export * from "./SkillViewDto";
 export * from "./SourceRef";
 export * from "./StaleReason";
 export * from "./StaleRule";
