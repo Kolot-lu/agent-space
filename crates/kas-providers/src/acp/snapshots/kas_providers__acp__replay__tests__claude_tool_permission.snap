@@ -5,10 +5,6 @@ expression: summary
 [
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_call",
     "title": "ToolSearch",
     "tool_kind": "other"
@@ -23,10 +19,6 @@ expression: summary
     "kind": "event",
     "type": "tool_result",
     "status": "completed"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "permission",
@@ -53,30 +45,14 @@ expression: summary
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_call",
     "title": "codeagentswarm-tasks: check_active",
     "tool_kind": "other"
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_result",
     "status": "completed"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "event",
@@ -86,33 +62,13 @@ expression: summary
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_result",
     "status": "completed"
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "assistant_text",
     "chunks": 19
-  },
-  {
-    "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "event",
@@ -133,26 +89,14 @@ expression: summary
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_result",
     "status": "completed"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "event",
     "type": "tool_call",
     "title": "Preparing file…",
     "tool_kind": "edit"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "permission",
@@ -179,17 +123,9 @@ expression: summary
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "tool_call",
     "title": "codeagentswarm-tasks: set_terminal_status",
     "tool_kind": "other"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   },
   {
     "kind": "event",
@@ -198,19 +134,7 @@ expression: summary
   },
   {
     "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
     "type": "assistant_text",
     "chunks": 33
-  },
-  {
-    "kind": "event",
-    "type": "usage"
-  },
-  {
-    "kind": "event",
-    "type": "usage"
   }
 ]

@@ -7,7 +7,7 @@
 use agent_client_protocol::v1::schema::{
     ContentBlock, PermissionOptionKind as AcpOptionKind, PlanEntryStatus as AcpPlanStatus,
     RequestPermissionRequest, SessionUpdate, StopReason as AcpStopReason,
-    ToolCallStatus as AcpStatus, ToolKind as AcpToolKind,
+    ToolCallStatus as AcpStatus, ToolKind as AcpToolKind, Usage,
 };
 use kas_app::PermissionPrompt;
 use kas_domain::{
@@ -65,16 +65,19 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
                 })
                 .collect(),
         }],
-        SessionUpdate::UsageUpdate(usage) => vec![AgentEventKind::Usage {
-            // ACP reports context used/size; domain tracks input/output/cache. Map `used` → input.
-            usage: TokenUsage {
-                input: usage.used,
-                output: 0,
-                cache_read: 0,
-                cache_write: 0,
-            },
-        }],
+        // Unmapped updates include `usage_update`: context occupancy, not billed tokens.
         _ => Vec::new(),
+    }
+}
+
+/// Maps billed ACP prompt-turn usage onto domain [`TokenUsage`].
+#[must_use]
+pub(crate) fn map_prompt_usage(usage: &Usage) -> TokenUsage {
+    TokenUsage {
+        input: usage.input_tokens,
+        output: usage.output_tokens,
+        cache_read: usage.cached_read_tokens.unwrap_or(0),
+        cache_write: usage.cached_write_tokens.unwrap_or(0),
     }
 }
 
@@ -215,7 +218,7 @@ fn map_option_kind(kind: AcpOptionKind) -> PermissionOptionKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_client_protocol::v1::schema::{ContentChunk, TextContent};
+    use agent_client_protocol::v1::schema::{ContentChunk, TextContent, UsageUpdate};
 
     #[test]
     fn maps_assistant_text_chunk() {
@@ -236,6 +239,30 @@ mod tests {
             StopReason::Cancelled
         );
         assert_eq!(map_stop_reason(AcpStopReason::EndTurn), StopReason::EndTurn);
+    }
+
+    #[test]
+    fn usage_update_is_not_billed_token_usage() {
+        let events = map_session_update(SessionUpdate::UsageUpdate(UsageUpdate::new(
+            39491, 1_000_000,
+        )));
+        assert_eq!(events, Vec::<AgentEventKind>::new());
+    }
+
+    #[test]
+    fn maps_prompt_usage_fields() {
+        let usage = Usage::new(1540, 1200, 340)
+            .cached_read_tokens(10)
+            .cached_write_tokens(4);
+        assert_eq!(
+            map_prompt_usage(&usage),
+            TokenUsage {
+                input: 1200,
+                output: 340,
+                cache_read: 10,
+                cache_write: 4,
+            }
+        );
     }
 
     #[test]

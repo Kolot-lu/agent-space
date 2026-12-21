@@ -25,6 +25,8 @@ async fn get_storage_returns_cached_report_shape() {
     assert_eq!(report.items[0].bytes, 128);
     assert_eq!(report.free_bytes, 128);
     assert_eq!(report.disk.free_percent, 90);
+    assert_eq!(report.volume_free_bytes, 9);
+    assert_eq!(report.volume_total_bytes, 10);
 }
 
 #[tokio::test]

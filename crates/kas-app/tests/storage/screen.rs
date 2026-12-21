@@ -110,6 +110,38 @@ async fn dismiss_clears_the_flag_and_unknown_id_is_not_found() {
 }
 
 #[tokio::test]
+async fn scan_keeps_probe_volume_bytes_on_the_report() {
+    let fx = fx().await;
+    let free = 48 * GIB;
+    let total = 460 * GIB;
+    fx.scanner.set_snapshot(kas_app::ScanSnapshot {
+        items: Vec::new(),
+        volume_free_bytes: free,
+        volume_total_bytes: total,
+    });
+    fx.scanner.set_volume_space(free, total);
+    let report = fx.storage.scan_now(fx.project.id()).await.unwrap();
+    assert_eq!(report.volume_free_bytes, free);
+    assert_eq!(report.volume_total_bytes, total);
+}
+
+#[tokio::test]
+async fn scan_fills_volume_bytes_when_the_probe_snapshot_omits_them() {
+    let fx = fx().await;
+    let free = 48 * GIB;
+    let total = 460 * GIB;
+    fx.scanner.set_snapshot(kas_app::ScanSnapshot {
+        items: Vec::new(),
+        volume_free_bytes: 0,
+        volume_total_bytes: 0,
+    });
+    fx.scanner.set_volume_space(free, total);
+    let report = fx.storage.scan_now(fx.project.id()).await.unwrap();
+    assert_eq!(report.volume_free_bytes, free);
+    assert_eq!(report.volume_total_bytes, total);
+}
+
+#[tokio::test]
 async fn disk_banner_reflects_warn_and_pause() {
     let fx = fx().await;
     fx.scanner.set_volume_space(30 * GIB, 50 * GIB);

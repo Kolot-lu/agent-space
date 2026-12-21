@@ -3,6 +3,7 @@ import {
   autoHoursLeft,
   classBadgeLabel,
   cleanupToastText,
+  diskFreeOfTotal,
   formatRelativeTime,
   isAbsoluteStoragePath,
   needsTypedConfirm,
@@ -43,6 +44,11 @@ test("typed confirm applies to dirty and unmerged worktrees", () => {
       "worktrees/tests/catalog-fixtures",
     ),
   ).toBe("target/");
+});
+
+test("disk free of total keeps probe gigabytes", () => {
+  const gb = 1024 * 1024 * 1024;
+  expect(diskFreeOfTotal(48 * gb, 460 * gb)).toBe("48 GB free of 460 GB");
 });
 
 test("absolute path check and cleanup toast", () => {

@@ -23,12 +23,12 @@ async fn fake_session_with_usage_emits_token_usage() {
         AgentEventKind::Usage { usage } => Some(*usage),
         _ => None,
     });
-    // ACP `usage_update` carries context `used`/`size`; the mapper stores `used` as input.
+    // Prompt-result usage carries billed input/output/cache counts for the turn.
     assert_eq!(
         usage,
         Some(TokenUsage {
             input: 1200,
-            output: 0,
+            output: 340,
             cache_read: 0,
             cache_write: 0,
         })

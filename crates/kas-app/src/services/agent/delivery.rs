@@ -8,7 +8,7 @@ use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
     AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
-    PermissionRequest, PermissionRequestId,
+    PermissionRequest, PermissionRequestId, TokenUsage,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -139,8 +139,10 @@ impl EventSink for AgentEventSink {
             | AgentEventKind::Thought { .. }
             | AgentEventKind::ToolCall { .. }
             | AgentEventKind::ToolResult { .. }
-            | AgentEventKind::Plan { .. }
-            | AgentEventKind::Usage { .. } => {}
+            | AgentEventKind::Plan { .. } => {}
+            AgentEventKind::Usage { usage } => {
+                self.record_usage(usage).await;
+            }
         }
     }
 
@@ -203,6 +205,16 @@ impl EventSink for AgentEventSink {
 }
 
 impl AgentEventSink {
+    async fn record_usage(&self, usage: TokenUsage) {
+        let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
+            return;
+        };
+        agent.record_usage(usage);
+        if let Err(err) = save_agent(&self.deps, agent).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "could not store token usage");
+        }
+    }
+
     async fn note_agent_failed(&self, error: String, crashed: bool) {
         let Some(reports) = &self.reports else {
             return;

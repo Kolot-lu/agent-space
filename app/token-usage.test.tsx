@@ -28,7 +28,8 @@ test("Feed project total sums agents and updates after agent_saved", async () =>
   const app = await openHarness("./tests/test-token-usage.tsx");
   await app.waitFor("id:feed-project-tokens");
   expect(screenTexts(app)).toContain("Tokens (all agents)");
-  expect(screenTexts(app)).toContain("0");
+  expect(screenTexts(app)).toContain("—");
+  expect(screenTexts(app)).toContain("Agents have not reported token usage yet.");
   await app.press("id:token-usage-load");
   await app.waitUntil(() =>
     screenTexts(app).some((text) => text.includes("2.1M")),

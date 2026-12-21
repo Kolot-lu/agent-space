@@ -33,8 +33,8 @@
 //! `quota/status` and keeps other requests unblocked.
 //!
 //! Optional per-turn `usage: { "input": 1200, "output": 340, "cache_read": 0, "cache_write": 0 }`
-//! emits one ACP `session/update` with `sessionUpdate: "usage_update"`. The client maps `used`
-//! from that update onto token input; `size` is the sum of the script fields (or 1 when 0).
+//! is returned on the prompt result and also emitted as one ACP `usage_update`. The client maps
+//! the prompt-result counts onto billed token usage.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -95,7 +95,7 @@ pub(crate) struct TurnScript {
     pub(crate) usage: Option<UsageScript>,
 }
 
-/// Per-turn token counts for the fake agent's `usage_update`.
+/// Per-turn billed token counts for the fake agent.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct UsageScript {
     pub(crate) input: u64,

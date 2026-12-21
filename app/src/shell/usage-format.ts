@@ -5,6 +5,7 @@ import type {
   UsageMeterKind,
   UsagePoolDto,
 } from "../generated";
+import { visibleProviders } from "../dev-mode";
 import {
   formatLimitClock,
   formatLimitRemaining,
@@ -120,7 +121,7 @@ export function usageButtonVisible(
   if (usage.length > 0) {
     return true;
   }
-  return availableProviders(providers).length > 0;
+  return availableProviders(visibleProviders(providers)).length > 0;
 }
 
 /**
@@ -210,7 +211,7 @@ export function usageProviderBlocks(
     seen.add(snapshot.provider);
     blocks.push(blockFromSnapshot(snapshot, providers, nowMs));
   }
-  for (const provider of availableProviders(providers)) {
+  for (const provider of availableProviders(visibleProviders(providers))) {
     if (seen.has(provider.id)) {
       continue;
     }

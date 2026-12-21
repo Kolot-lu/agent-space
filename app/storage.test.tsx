@@ -23,6 +23,7 @@ test("Storage normal, scanning and empty states render from a fake daemon", asyn
   await normal.waitFor("id:storage-total");
   const texts = joined(normal);
   expect(texts).toContain("In this project’s storage");
+  expect(texts).toContain("Disk: 61 GB free of 460 GB");
   expect(texts).toContain("Free safe space");
   expect(texts).toContain("Needs your decision");
   expect(texts).toContain("worktrees/tests/catalog-fixtures");
@@ -48,6 +49,7 @@ test("Storage normal, scanning and empty states render from a fake daemon", asyn
   });
   await empty.waitFor("id:storage-empty");
   expect(joined(empty)).toContain("Nothing stored yet.");
+  expect(joined(empty)).toContain("Disk: 61 GB free of 460 GB");
 });
 
 test("Free safe space sends all_free and StorageChanged refetches", async () => {

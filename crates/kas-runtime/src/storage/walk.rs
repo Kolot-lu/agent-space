@@ -22,16 +22,22 @@ pub(super) fn scan_zone_fs(
         let device = zone_device(legacy)?;
         items.extend(walk_worktrees(legacy, legacy, device, true)?);
     }
-    let (volume_free_bytes, volume_total_bytes) = if zone.exists() {
-        volume_space(zone)
-    } else {
-        (0, 0)
-    };
+    let (volume_free_bytes, volume_total_bytes) = volume_space(&volume_sample_path(zone));
     Ok(ScanSnapshot {
         items,
         volume_free_bytes,
         volume_total_bytes,
     })
+}
+
+/// Path used to sample the zone volume. A missing zone still sits on the parent's disk.
+fn volume_sample_path(zone: &Path) -> PathBuf {
+    if zone.exists() {
+        return zone.to_path_buf();
+    }
+    zone.parent()
+        .filter(|parent| parent.exists())
+        .map_or_else(|| zone.to_path_buf(), Path::to_path_buf)
 }
 
 fn zone_device(path: &Path) -> Result<u64, RuntimeError> {

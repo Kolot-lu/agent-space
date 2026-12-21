@@ -13,7 +13,7 @@ use agent_client_protocol::v1::schema::{
     AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
     NewSessionRequest, NewSessionResponse, PromptCapabilities, PromptRequest, PromptResponse,
     QuotaStatusRequest, SessionConfigOption, SessionId, SetSessionConfigOptionRequest,
-    SetSessionConfigOptionResponse,
+    SetSessionConfigOptionResponse, Usage,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
@@ -113,8 +113,8 @@ async fn main() -> Result<()> {
                 let state = Arc::clone(&state_prompt);
                 let connection = cx.clone();
                 cx.spawn(async move {
-                    let stop = run_prompt_turn(state, request, connection).await?;
-                    responder.respond(PromptResponse::new(stop))
+                    let (stop, usage) = run_prompt_turn(state, request, connection).await?;
+                    responder.respond(prompt_response(stop, usage.as_ref()))
                 })
             },
             agent_client_protocol::on_receive_request!(),
@@ -128,6 +128,26 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+fn prompt_response(
+    stop: agent_client_protocol::v1::schema::StopReason,
+    usage: Option<&script::UsageScript>,
+) -> PromptResponse {
+    let response = PromptResponse::new(stop);
+    let Some(usage) = usage else {
+        return response;
+    };
+    let total = usage
+        .input
+        .saturating_add(usage.output)
+        .saturating_add(usage.cache_read)
+        .saturating_add(usage.cache_write);
+    response.usage(
+        Usage::new(total, usage.input, usage.output)
+            .cached_read_tokens(usage.cache_read)
+            .cached_write_tokens(usage.cache_write),
+    )
 }
 
 fn agent_capabilities(script: &script::Script) -> AgentCapabilities {

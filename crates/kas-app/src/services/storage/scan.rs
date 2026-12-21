@@ -3,7 +3,7 @@
 use super::StorageService;
 use super::classify::{classify_nodes, sum_classes};
 use crate::AppResult;
-use kas_domain::{ProjectId, StorageReport};
+use kas_domain::{Project, ProjectId, StorageReport};
 
 pub(super) async fn scan_project(
     service: &StorageService,
@@ -22,6 +22,13 @@ pub(super) async fn scan_project(
         .scanner
         .scan(&zone, legacy.as_deref(), default_branch)
         .await?;
+    let (volume_free_bytes, volume_total_bytes) = volume_bytes(
+        service,
+        &project,
+        snapshot.volume_free_bytes,
+        snapshot.volume_total_bytes,
+    )
+    .await;
     let agents = service.deps.agents.list_by_project(project_id).await?;
     let now = service.now();
     let items = classify_nodes(service, &project, snapshot.items, &agents, now).await?;
@@ -35,8 +42,25 @@ pub(super) async fn scan_project(
         keep_bytes,
         items,
         scanned_at: now,
-        volume_free_bytes: snapshot.volume_free_bytes,
-        volume_total_bytes: snapshot.volume_total_bytes,
+        volume_free_bytes,
+        volume_total_bytes,
         scanning: false,
     })
+}
+
+/// Keep snapshot volume bytes when the probe reported them; otherwise sample the disk-check path.
+async fn volume_bytes(
+    service: &StorageService,
+    project: &Project,
+    free: u64,
+    total: u64,
+) -> (u64, u64) {
+    if total > 0 {
+        return (free, total);
+    }
+    service
+        .deps
+        .scanner
+        .volume_space(&super::disk::sample_path(project))
+        .await
 }

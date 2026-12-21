@@ -210,6 +210,12 @@ fn start_prompt(
             .send_request(PromptRequest::new(sid, blocks))
             .block_task()
             .await?;
+        if let Some(usage) = response.usage.as_ref() {
+            sink.emit(kas_domain::AgentEventKind::Usage {
+                usage: map::map_prompt_usage(usage),
+            })
+            .await;
+        }
         sink.emit(kas_domain::AgentEventKind::TurnFinished {
             stop_reason: map::map_stop_reason(response.stop_reason),
         })

@@ -75,3 +75,19 @@ test("button visibility and provider blocks", () => {
   expect(blocks[1]!.empty).toBe("No usage reading yet");
   expect(usageBarPercent(140)).toBe(100);
 });
+
+test("usage popover hides the test-only fake provider", () => {
+  const fake = {
+    id: "fake",
+    display_name: "Fake agent (testing)",
+    supports_mcp: true,
+    availability: "available" as const,
+  };
+  const blocks = usageProviderBlocks(
+    [SAMPLE_ACCOUNT_USAGE_CLAUDE],
+    [...SAMPLE_PROVIDERS, fake],
+    USAGE_NOW_MS,
+  );
+  expect(blocks.map((block) => block.provider)).toEqual(["claude", "cursor"]);
+  expect(blocks.some((block) => block.name.includes("Fake"))).toBe(false);
+});

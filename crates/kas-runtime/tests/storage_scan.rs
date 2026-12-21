@@ -54,6 +54,7 @@ async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
         .unwrap();
     assert!(worktree_item.bytes > 0);
     assert!(snapshot.volume_total_bytes > 0);
+    assert!(snapshot.volume_free_bytes > 0);
     let space = FsStorageScanner::new().volume_space(zone.path()).await;
     assert_eq!(space.1, snapshot.volume_total_bytes);
     assert!(
@@ -71,6 +72,21 @@ async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
             .unwrap();
         assert_eq!(link.bytes, 0);
     }
+}
+
+#[tokio::test]
+async fn scan_reports_volume_bytes_when_the_zone_folder_is_missing() {
+    let root = tempdir().unwrap();
+    let zone = root.path().join(".kas");
+    assert!(!zone.exists());
+    let snapshot = FsStorageScanner::new()
+        .scan(&zone, None, Some("main"))
+        .await
+        .unwrap();
+    let space = FsStorageScanner::new().volume_space(root.path()).await;
+    assert!(snapshot.volume_total_bytes > 0);
+    assert!(snapshot.volume_free_bytes > 0);
+    assert_eq!(snapshot.volume_total_bytes, space.1);
 }
 
 #[tokio::test]

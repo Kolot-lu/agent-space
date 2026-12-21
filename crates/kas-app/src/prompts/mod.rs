@@ -53,6 +53,8 @@ mod tests {
             assert!(lower.contains(tool), "missing {tool}");
         }
         assert!(lower.contains("never ask for secret values"));
+        assert!(lower.contains("do not propose a plan"));
+        assert!(lower.contains("build and record the plan together"));
         assert!(!lower.contains("claude-agent"));
         assert!(!lower.contains("cursor-agent"));
     }

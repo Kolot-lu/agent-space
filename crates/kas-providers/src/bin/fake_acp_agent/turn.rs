@@ -29,7 +29,7 @@ pub(crate) async fn run_prompt_turn(
     state: Arc<AgentState>,
     request: PromptRequest,
     cx: agent_client_protocol::v1::ConnectionTo<Client>,
-) -> Result<StopReason> {
+) -> Result<(StopReason, Option<UsageScript>)> {
     state.cancelled.store(false, Ordering::SeqCst);
     let text = prompt_text(&request);
     let turn = {
@@ -37,7 +37,7 @@ pub(crate) async fn run_prompt_turn(
         match_turn(&state.script.turns, &mut used, &text).cloned()
     };
     let Some(turn) = turn else {
-        return Ok(StopReason::EndTurn);
+        return Ok((StopReason::EndTurn, None));
     };
     let session_id = request.session_id.clone();
     if turn.echo_blocks {
@@ -45,7 +45,7 @@ pub(crate) async fn run_prompt_turn(
     }
     let finished = if let Some(permission) = &turn.permission {
         if state.cancelled.load(Ordering::SeqCst) {
-            return Ok(StopReason::Cancelled);
+            return Ok((StopReason::Cancelled, None));
         }
         let outcome = cx
             .send_request(build_permission_request(session_id.clone(), permission))
@@ -56,10 +56,10 @@ pub(crate) async fn run_prompt_turn(
                 if matches!(response.outcome, RequestPermissionOutcome::Cancelled)
                     || state.cancelled.load(Ordering::SeqCst)
                 {
-                    return Ok(StopReason::Cancelled);
+                    return Ok((StopReason::Cancelled, None));
                 }
             }
-            Err(_) => return Ok(StopReason::Cancelled),
+            Err(_) => return Ok((StopReason::Cancelled, None)),
         }
         emit_updates(
             &cx,
@@ -80,12 +80,12 @@ pub(crate) async fn run_prompt_turn(
         .await?
     };
     if matches!(finished, Some(StopReason::Cancelled)) || state.cancelled.load(Ordering::SeqCst) {
-        return Ok(StopReason::Cancelled);
+        return Ok((StopReason::Cancelled, None));
     }
     if let Some(usage) = &turn.usage {
         notify_usage(&cx, &session_id, usage)?;
     }
-    Ok(finished.unwrap_or(StopReason::EndTurn))
+    Ok((finished.unwrap_or(StopReason::EndTurn), turn.usage.clone()))
 }
 
 fn describe_blocks(blocks: &[ContentBlock]) -> String {
