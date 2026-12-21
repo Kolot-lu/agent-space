@@ -5,6 +5,7 @@
 //! provider protocol logic or SQL.
 
 pub mod archive;
+mod attachment_copy;
 mod attachment_files;
 mod attachment_unpack;
 pub mod commands;

@@ -14,6 +14,7 @@ export const CHANGE_GROUPS = [
   "indexing",
   "autonomy",
   "tooling",
+  "files",
 ] as const;
 
 export type ChangeGroupId = (typeof CHANGE_GROUPS)[number];
@@ -40,6 +41,7 @@ const GROUP_LABEL: Record<ChangeGroupId, string> = {
   indexing: "Indexing",
   autonomy: "Autonomy",
   tooling: "MCP servers and skills",
+  files: "Files",
 };
 
 /**
@@ -84,6 +86,8 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
     case "remove_skill":
     case "attach_skill":
       return "tooling";
+    case "copy_attachment":
+      return "files";
   }
 }
 
@@ -132,6 +136,8 @@ function labelOf(kind: ChangeKindDto): string {
       return `Attach skill ${kind.skill}`;
     case "set_secret_roles":
       return `Allow ${roleFilterLabel(kind.roles)} to use secret ${kind.name}`;
+    case "copy_attachment":
+      return copyAttachmentLabel(kind.name, kind.repo, kind.target, kind.overwrite);
   }
 }
 
@@ -162,6 +168,8 @@ function sourceOf(kind: ChangeKindDto): string {
       return kind.skill;
     case "set_secret_roles":
       return kind.name;
+    case "copy_attachment":
+      return kind.target;
   }
 }
 
@@ -219,6 +227,22 @@ function actionsOf(item: ChangeItemDto): readonly ChangeItemAction[] {
     return ["retry"];
   }
   return [];
+}
+
+function copyAttachmentLabel(
+  name: string,
+  repo: string,
+  target: string,
+  overwrite: boolean,
+): string {
+  let label = `Copy ${name} into ${repo}/${target}`;
+  if (overwrite) {
+    label += " (overwrites files)";
+  }
+  if (target.split(/[/\\]/).some((part) => part.startsWith("."))) {
+    label += " (hidden folder)";
+  }
+  return label;
 }
 
 function roleModelLabel(

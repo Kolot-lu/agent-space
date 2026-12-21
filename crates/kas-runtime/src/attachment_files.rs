@@ -1,15 +1,12 @@
 //! Filesystem [`AttachmentFiles`](kas_app::AttachmentFiles) under `<data>/projects/<id>/attachments/`.
 
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, AttachmentFiles, StoredFile, UnpackSummary};
+use kas_app::{AppError, AppResult, AttachmentFiles, CopySummary, StoredFile, UnpackSummary};
 use kas_domain::{AttachmentId, ProjectId};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-const COPY_BUF: usize = 8 * 1024;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// Attachment files rooted at `{data_dir}/projects/<id>/attachments/`.
 pub struct FsAttachmentFiles {
@@ -104,6 +101,28 @@ impl AttachmentFiles for FsAttachmentFiles {
         .await
         .map_err(|err| AppError::Runtime(format!("unpack attachment join: {err}")))?
     }
+
+    async fn copy_unpacked(
+        &self,
+        project: ProjectId,
+        attachment: AttachmentId,
+        repo_root: &Path,
+        target: &Path,
+        overwrite: bool,
+    ) -> AppResult<CopySummary> {
+        let source = self.unpack_dir(project, attachment);
+        let repo_root = repo_root.to_path_buf();
+        let target = target.to_path_buf();
+        tokio::task::spawn_blocking(move || {
+            crate::attachment_copy::copy_unpacked_blocking(&source, &repo_root, &target, overwrite)
+        })
+        .await
+        .map_err(|err| AppError::Runtime(format!("copy attachment join: {err}")))?
+    }
+
+    fn target_exists(&self, repo_root: &Path, target: &Path) -> bool {
+        crate::attachment_copy::dest_exists_under(repo_root, target)
+    }
 }
 
 fn store_bytes_blocking(dir: &Path, name: &str, bytes: &[u8]) -> AppResult<StoredFile> {
@@ -137,32 +156,32 @@ fn store_copy_blocking(dir: &Path, source: &Path) -> AppResult<StoredFile> {
 }
 
 fn copy_and_hash(source: &Path, temp: &Path) -> AppResult<StoredFile> {
-    let mut input = File::open(source).map_err(|err| map_source_error(source, &err))?;
     let mut output = File::create(temp)
         .map_err(|err| AppError::Runtime(format!("create temp attachment: {err}")))?;
     let mut hasher = Sha256::new();
-    let mut buf = [0_u8; COPY_BUF];
-    let mut size = 0_u64;
-    loop {
-        let n = input
-            .read(&mut buf)
-            .map_err(|err| AppError::Runtime(format!("read attachment source: {err}")))?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
+    let size = crate::attachment_copy::for_each_chunk(source, |chunk| {
+        hasher.update(chunk);
         output
-            .write_all(&buf[..n])
-            .map_err(|err| AppError::Runtime(format!("write temp attachment: {err}")))?;
-        size = size.saturating_add(u64::try_from(n).unwrap_or(0));
-    }
+            .write_all(chunk)
+            .map_err(|err| AppError::Runtime(format!("write temp attachment: {err}")))
+    })
+    .map_err(|err| remap_copy_read(source, err))?;
     output
         .sync_all()
         .map_err(|err| AppError::Runtime(format!("sync temp attachment: {err}")))?;
     Ok(StoredFile {
-        sha256: hex_digest(hasher.finalize().as_slice()),
+        sha256: hex::encode(hasher.finalize()),
         size,
     })
+}
+
+fn remap_copy_read(source: &Path, err: AppError) -> AppError {
+    match err {
+        AppError::Runtime(message) if message.starts_with("read copy source:") => {
+            map_source_error(source, &std::io::Error::other(message))
+        }
+        other => other,
+    }
 }
 
 fn commit_temp(
@@ -205,53 +224,19 @@ fn finish_rename(dir: &Path, name: &str, sha256: &str, temp: &Path) -> AppResult
 }
 
 fn temp_path(dir: &Path) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    dir.join(format!(".tmp-{nanos}"))
+    crate::attachment_copy::store_temp_path(dir)
 }
 
 fn hex_sha256(bytes: &[u8]) -> String {
-    hex_digest(Sha256::digest(bytes).as_slice())
-}
-
-fn hex_digest(bytes: &[u8]) -> String {
-    hex::encode(bytes)
+    hex::encode(Sha256::digest(bytes))
 }
 
 fn validate_file_name(file: &str) -> AppResult<()> {
-    if file.is_empty() {
-        return Err(AppError::Validation("attachment file name is empty".into()));
-    }
-    let path = Path::new(file);
-    if path
-        .components()
-        .any(|component| !matches!(component, Component::Normal(_)))
-        || file.contains('/')
-        || file.contains('\\')
-        || file.contains('\0')
-        || file == "."
-        || file == ".."
-    {
-        return Err(AppError::Validation(
-            "attachment file name must not contain path separators".into(),
-        ));
-    }
-    Ok(())
+    crate::attachment_copy::validate_file_name(file)
 }
 
 fn validate_sha256(sha256: &str) -> AppResult<()> {
-    let valid = sha256.len() == 64
-        && sha256
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase());
-    if valid {
-        Ok(())
-    } else {
-        Err(AppError::Validation(
-            "attachment hash must be 64 lowercase hex characters".into(),
-        ))
-    }
+    crate::attachment_copy::validate_sha256(sha256)
 }
 
 fn regular_file_name(source: &Path) -> AppResult<String> {

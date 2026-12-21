@@ -1,14 +1,16 @@
 //! Apply one [`ChangeKind`] through the owning service and collect undo data.
 
 use super::ChangesetTargets;
+use crate::services::attachment::AttachmentService;
 use crate::services::secrets::{EnvImport, EnvImportItem};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, Deps, ProjectScope};
 use kas_domain::{
     ChangeAuthor, ChangeKind, ProjectId, RuleSource, SecretId, SecretImportItem, Sender, UndoData,
 };
 
 /// Applies `kind` and returns undo data when the change can be reversed.
 pub(super) async fn apply_kind(
+    deps: &Deps,
     targets: &ChangesetTargets,
     project: ProjectId,
     author: &ChangeAuthor,
@@ -68,6 +70,24 @@ pub(super) async fn apply_kind(
         | ChangeKind::RemoveSkill { .. }
         | ChangeKind::AttachSkill { .. } => {
             super::apply_tooling::apply_tooling(targets, project, kind).await
+        }
+        ChangeKind::CopyAttachment {
+            attachment,
+            repo,
+            target,
+            overwrite,
+            ..
+        } => {
+            AttachmentService::new(deps.clone())
+                .copy_unpacked(
+                    ProjectScope::Project(project),
+                    *attachment,
+                    *repo,
+                    target.clone(),
+                    *overwrite,
+                )
+                .await?;
+            Ok(None)
         }
     }
 }

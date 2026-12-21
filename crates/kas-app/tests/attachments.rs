@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "attachments/copy.rs"]
+mod copy;
 #[path = "support/same_missing.rs"]
 mod same_missing;
 #[path = "attachments/scope.rs"]

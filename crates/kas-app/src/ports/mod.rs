@@ -55,7 +55,7 @@ pub use agent::{
     PermissionPrompt, ProcessEnv, PromptAttachment, PromptInput, ProviderAvailability,
     ProviderHealth, ProviderInfo,
 };
-pub use attachment_files::{AttachmentFiles, StoredFile, UnpackSummary};
+pub use attachment_files::{AttachmentFiles, CopySummary, StoredFile, UnpackSummary};
 pub use attachments::AttachmentRepo;
 pub use autonomy::AutonomyRepo;
 pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, RestoreOutcome};

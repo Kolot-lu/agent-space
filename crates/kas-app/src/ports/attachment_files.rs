@@ -13,6 +13,15 @@ pub struct StoredFile {
     pub size: u64,
 }
 
+/// Counts from copying an unpacked attachment into a repo folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopySummary {
+    /// Regular files written.
+    pub files: u32,
+    /// Bytes written for regular files.
+    pub bytes: u64,
+}
+
 /// Counts from unpacking one stored archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnpackSummary {
@@ -81,4 +90,26 @@ pub trait AttachmentFiles: Send + Sync {
         name: &str,
         attachment: AttachmentId,
     ) -> AppResult<UnpackSummary>;
+
+    /// Copies the unpacked tree of `attachment` into `repo_root`/`target`.
+    ///
+    /// Copies regular files and directories only and refuses any symlink.
+    /// When `overwrite` is false and the target already exists, returns
+    /// [`crate::AppError::Validation`] `"Target folder already exists"`.
+    ///
+    /// # Errors
+    /// Validation when the source is missing, a symlink is found, the target
+    /// path goes through a link, a `.git` entry is present, or the target
+    /// exists without overwrite; runtime failures for I/O.
+    async fn copy_unpacked(
+        &self,
+        project: ProjectId,
+        attachment: AttachmentId,
+        repo_root: &Path,
+        target: &Path,
+        overwrite: bool,
+    ) -> AppResult<CopySummary>;
+
+    /// Whether `repo_root`/`target` already exists on disk (or in the fake).
+    fn target_exists(&self, repo_root: &Path, target: &Path) -> bool;
 }

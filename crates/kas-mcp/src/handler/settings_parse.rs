@@ -33,6 +33,7 @@ fn parse_one(index: usize, value: &Value) -> Result<ChangeKind, String> {
     let parsed: ChangeKind = serde_json::from_value(value.clone())
         .map_err(|err| format!("item {index}: invalid {kind}: {err}"))?;
     reject_absolute_import(index, &parsed)?;
+    reject_copy_target(index, &parsed)?;
     Ok(parsed)
 }
 
@@ -45,7 +46,21 @@ fn known_kind(kind: &str) -> bool {
             | "import_secrets"
             | "set_autonomy"
             | "set_secret_roles"
+            | "copy_attachment"
     )
+}
+
+fn reject_copy_target(index: usize, kind: &ChangeKind) -> Result<(), String> {
+    if !matches!(kind, ChangeKind::CopyAttachment { .. }) {
+        return Ok(());
+    }
+    if kind.validate().is_ok() {
+        Ok(())
+    } else {
+        Err(format!(
+            "item {index}: CopyAttachment target must be relative to the repo"
+        ))
+    }
 }
 
 fn reject_absolute_import(index: usize, kind: &ChangeKind) -> Result<(), String> {
@@ -118,5 +133,35 @@ mod tests {
             parsed.as_slice(),
             [ChangeKind::SetSecretRoles { .. }]
         ));
+    }
+
+    #[test]
+    fn parses_copy_attachment() {
+        let parsed = parse_change_items(&[json!({
+            "type": "copy_attachment",
+            "attachment": "00000000-0000-0000-0000-000000000004",
+            "name": "pack.zip",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "target": "design/assets",
+            "overwrite": false
+        })])
+        .expect("parse");
+        assert!(matches!(
+            parsed.as_slice(),
+            [ChangeKind::CopyAttachment {
+                overwrite: false,
+                ..
+            }]
+        ));
+        let bad = parse_change_items(&[json!({
+            "type": "copy_attachment",
+            "attachment": "00000000-0000-0000-0000-000000000004",
+            "name": "pack.zip",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "target": "../x",
+            "overwrite": false
+        })])
+        .expect_err("parent");
+        assert!(bad.contains("relative"), "{bad}");
     }
 }

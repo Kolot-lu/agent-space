@@ -32,6 +32,12 @@ pub(crate) struct ListAttachmentsArgs {
 pub(crate) struct GetAttachmentArgs {
     /// Attachment id in the caller's project.
     pub id: String,
+    /// Repo-relative folder to copy into. Coordinator only; omitted keeps unpack-only.
+    #[serde(default)]
+    pub target: Option<String>,
+    /// Repo id when the project has several repos. Used only with `target`.
+    #[serde(default)]
+    pub repo: Option<String>,
 }
 
 /// `read_inbox` arguments.

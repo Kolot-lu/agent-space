@@ -78,6 +78,30 @@ const KINDS: readonly ChangeKindDto[] = [
     from: { type: "all" },
     roles: { type: "roles", roles: ["core"] },
   },
+  {
+    type: "copy_attachment",
+    attachment: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    name: "pack.zip",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    target: "design/assets",
+    overwrite: false,
+  },
+  {
+    type: "copy_attachment",
+    attachment: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    name: "pack.zip",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    target: "design/assets",
+    overwrite: true,
+  },
+  {
+    type: "copy_attachment",
+    attachment: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    name: "pack.zip",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    target: ".github/hooks",
+    overwrite: false,
+  },
 ];
 
 const STATUSES: readonly ItemStatusDto[] = [
@@ -129,6 +153,15 @@ test("every kind maps to a group, label and source", () => {
   );
   expect(mapChangeItem(item(KINDS[13]!, "pending", false)).label).toBe(
     "Allow core to use secret API_TOKEN",
+  );
+  expect(mapChangeItem(item(KINDS[14]!, "applied", false)).label).toBe(
+    "Copy pack.zip into eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/design/assets",
+  );
+  expect(mapChangeItem(item(KINDS[15]!, "pending", false)).label).toBe(
+    "Copy pack.zip into eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/design/assets (overwrites files)",
+  );
+  expect(mapChangeItem(item(KINDS[16]!, "pending", false)).label).toBe(
+    "Copy pack.zip into eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/.github/hooks (hidden folder)",
   );
   expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
     "Keep secrets out of git",

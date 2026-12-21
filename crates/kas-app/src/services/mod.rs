@@ -45,8 +45,8 @@ pub use agent::{
 };
 pub(crate) use attachment::append_path_fallback;
 pub use attachment::{
-    ATTACHMENT_MAX_BYTES, AttachmentService, UnpackedAttachment, append_prompt_fallback,
-    format_human_size,
+    ATTACHMENT_MAX_BYTES, AttachmentService, CopySummary, UnpackedAttachment,
+    append_prompt_fallback, format_human_size,
 };
 pub use autonomy::{AutonomyService, AutonomySnapshot};
 pub use changeset::{

@@ -1,6 +1,6 @@
 //! Compact text for settings, changesets and onboarding findings.
 
-use super::settings_labels::{class_label, kind_label, status_label};
+use super::settings_labels::{class_label, copy_summary, kind_label, status_label};
 use kas_app::{MySettings, ProjectSettingsView, RoleModelSource, SecretNameView, SettingsSection};
 use kas_domain::{
     ChangeAuthor, ChangeKind, Changeset, ItemStatus, Project, RepoFindings, RepoId, RoleFilter,
@@ -207,6 +207,7 @@ fn kind_summary(kind: &ChangeKind) -> Option<String> {
             roles_phrase(roles),
             name.as_str()
         )),
+        ChangeKind::CopyAttachment { .. } => Some(copy_summary(kind)),
         _ => None,
     }
 }

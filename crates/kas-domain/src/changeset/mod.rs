@@ -4,7 +4,7 @@ mod item;
 mod kind;
 
 pub use item::{ChangeItem, ItemStatus, UndoData};
-pub use kind::{ChangeAuthor, ChangeClass, ChangeKind};
+pub use kind::{ChangeAuthor, ChangeClass, ChangeKind, is_repo_relative_target};
 
 use crate::{AutonomyPolicy, ChangesetId, DomainError, ProjectId};
 use serde::{Deserialize, Serialize};
@@ -62,6 +62,7 @@ impl Changeset {
                 field: "items",
                 reason: "too many",
             })?;
+            kind.validate()?;
             let class = kind.class(current);
             items.push(ChangeItem::new(index, kind, class));
         }
@@ -207,6 +208,9 @@ fn apply_transition(
 mod test_helpers;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "tests_copy.rs"]
+mod tests_copy;
 #[cfg(test)]
 #[path = "tests_flow.rs"]
 mod tests_flow;

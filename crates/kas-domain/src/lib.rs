@@ -57,6 +57,7 @@ pub use autonomy::{
 };
 pub use changeset::{
     ChangeAuthor, ChangeClass, ChangeItem, ChangeKind, Changeset, ItemStatus, UndoData,
+    is_repo_relative_target,
 };
 pub use command::{
     CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,

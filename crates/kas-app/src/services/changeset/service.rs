@@ -72,7 +72,8 @@ impl ChangesetService {
     ) -> AppResult<Changeset> {
         load_project(&self.deps, project).await?;
         let kinds =
-            super::normalize::normalize_kinds(&self.targets, project, &author, kinds).await?;
+            super::normalize::normalize_kinds(&self.deps, &self.targets, project, &author, kinds)
+                .await?;
         let policy = self.targets.autonomy.get(project).await?.policy;
         let mut sheet = Changeset::new(
             ChangesetId::from_uuid(self.deps.ids.next_uuid()),
@@ -236,7 +237,15 @@ impl ChangesetService {
     async fn apply_one(&self, sheet: &mut Changeset, index: u16) -> AppResult<()> {
         let kind = item_at(sheet, index)?.kind().clone();
         let now = self.deps.clock.now();
-        match apply_kind(&self.targets, sheet.project(), sheet.author(), &kind).await {
+        match apply_kind(
+            &self.deps,
+            &self.targets,
+            sheet.project(),
+            sheet.author(),
+            &kind,
+        )
+        .await
+        {
             Ok(undo) => sheet.mark(index, ItemStatus::Applied, undo, now)?,
             Err(err) => sheet.mark(
                 index,

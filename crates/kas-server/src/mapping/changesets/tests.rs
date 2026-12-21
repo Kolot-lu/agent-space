@@ -106,3 +106,19 @@ fn set_secret_roles_round_trips_protocol_and_domain() {
     let back = super::kinds_in(vec![dto]).expect("in");
     assert_eq!(back, vec![kind]);
 }
+
+#[test]
+fn copy_attachment_round_trips_protocol_and_domain() {
+    let kind = ChangeKind::CopyAttachment {
+        attachment: kas_domain::AttachmentId::from_uuid(Uuid::from_u128(4)),
+        name: "pack.zip".into(),
+        repo: kas_domain::RepoId::from_uuid(Uuid::from_u128(7)),
+        target: "design/assets".into(),
+        overwrite: true,
+    };
+    let dto = kind_out(&kind);
+    let json = serde_json::to_string(&dto).expect("json");
+    assert!(json.contains("copy_attachment"), "{json}");
+    let back = super::kinds_in(vec![dto]).expect("in");
+    assert_eq!(back, vec![kind]);
+}

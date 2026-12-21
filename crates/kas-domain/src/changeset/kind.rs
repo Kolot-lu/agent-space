@@ -1,12 +1,12 @@
 //! What a changeset item does, who proposed it, and whether it is safe.
 
 use crate::{
-    AgentId, AutonomyMode, AutonomyPolicy, McpServerInput, McpServerName, ModelChoice, RepoId,
-    RoleFilter, RoleName, RuleInput, SecretEnv, SecretId, SecretImportItem, SecretName, SkillInput,
-    SkillName, TaskId,
+    AgentId, AttachmentId, AutonomyMode, AutonomyPolicy, DomainError, McpServerInput,
+    McpServerName, ModelChoice, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId,
+    SecretImportItem, SecretName, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 /// Who proposed a changeset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +137,20 @@ pub enum ChangeKind {
         /// Requested roles.
         roles: RoleFilter,
     },
+    /// Copy an unpacked attachment into a repo folder. Safe when the folder is new
+    /// and no target component is hidden.
+    CopyAttachment {
+        /// Attachment whose unpacked tree is copied.
+        attachment: AttachmentId,
+        /// Attachment file name, used in labels.
+        name: String,
+        /// Repository that receives the copy.
+        repo: RepoId,
+        /// Destination folder relative to the repo root.
+        target: PathBuf,
+        /// When true, existing files under `target` may be replaced.
+        overwrite: bool,
+    },
 }
 
 impl ChangeKind {
@@ -165,7 +179,85 @@ impl ChangeKind {
             }
             Self::SetMcpServerRoles { from, roles, .. }
             | Self::SetSkillRoles { from, roles, .. } => roles_class(from, roles),
+            Self::CopyAttachment {
+                overwrite, target, ..
+            } => {
+                if *overwrite || target_has_hidden_component(target) {
+                    ChangeClass::Sensitive
+                } else {
+                    ChangeClass::Safe
+                }
+            }
         }
+    }
+
+    /// Rejects kinds whose fields cannot be stored (copy targets that leave the repo).
+    ///
+    /// # Errors
+    /// [`DomainError::Invalid`] when a [`Self::CopyAttachment`] target is empty, absolute,
+    /// has a drive prefix, contains `..`, or has a `.git` component.
+    pub fn validate(&self) -> Result<(), DomainError> {
+        match self {
+            Self::CopyAttachment { target, .. } => validate_copy_target(target),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// True when `target` is a non-empty relative path with no `..`, root or drive prefix.
+///
+/// Checks both `/` and `\` so a Windows path is refused on every OS.
+#[must_use]
+pub fn is_repo_relative_target(target: &Path) -> bool {
+    validate_copy_target(target).is_ok()
+}
+
+fn validate_copy_target(target: &Path) -> Result<(), DomainError> {
+    let text = target.to_string_lossy();
+    if text.is_empty() {
+        return Err(invalid_target("must not be empty"));
+    }
+    if looks_absolute_or_prefixed(&text) {
+        return Err(invalid_target("must be relative to the repo"));
+    }
+    if text.split(['/', '\\']).any(|part| part == "..") {
+        return Err(invalid_target("must not contain `..`"));
+    }
+    if target.components().any(|part| {
+        matches!(
+            part,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    }) {
+        return Err(invalid_target("must be relative to the repo"));
+    }
+    if target_parts(&text).any(|part| part.eq_ignore_ascii_case(".git")) {
+        return Err(invalid_target("must not contain `.git`"));
+    }
+    Ok(())
+}
+
+fn target_has_hidden_component(target: &Path) -> bool {
+    target_parts(&target.to_string_lossy()).any(|part| part.starts_with('.'))
+}
+
+fn target_parts(text: &str) -> impl Iterator<Item = &str> {
+    text.split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != ".")
+}
+
+fn looks_absolute_or_prefixed(text: &str) -> bool {
+    if text.starts_with('/') || text.starts_with('\\') {
+        return true;
+    }
+    let bytes = text.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+fn invalid_target(reason: &'static str) -> DomainError {
+    DomainError::Invalid {
+        field: "target",
+        reason,
     }
 }
 

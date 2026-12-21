@@ -18,7 +18,9 @@ pub use settings::{
 };
 
 use crate::dto::{AutonomyPolicy, EnvImportItemDto, ModelChoice, RuleInput};
-use crate::ids::{AgentId, ChangesetId, ProjectId, RepoId, SecretId, TaskId, UnixMillis};
+use crate::ids::{
+    AgentId, AttachmentId, ChangesetId, ProjectId, RepoId, SecretId, TaskId, UnixMillis,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -146,6 +148,19 @@ pub enum ChangeKindDto {
         from: Option<RoleFilterDto>,
         /// Requested roles.
         roles: RoleFilterDto,
+    },
+    /// Copy an unpacked attachment into a repo folder.
+    CopyAttachment {
+        /// Attachment whose unpacked tree is copied.
+        attachment: AttachmentId,
+        /// Attachment file name, used in labels.
+        name: String,
+        /// Repository that receives the copy.
+        repo: RepoId,
+        /// Destination folder relative to the repo root.
+        target: String,
+        /// When true, existing files under `target` may be replaced.
+        overwrite: bool,
     },
 }
 

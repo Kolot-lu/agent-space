@@ -134,3 +134,109 @@ async fn unpack_attachment_is_listed_and_reports_text() {
         "{refused}"
     );
 }
+
+#[tokio::test]
+async fn unpack_with_target_proposes_copy_and_refuses_workers() {
+    let fx = fixture("kas-mcp-attach-copy").await;
+    let packed = store_text(&fx, fx.project_id, "bundle.zip", b"zip-bytes").await;
+    let worker = call_worker_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":"design"}}"#, packed.id()),
+    )
+    .await;
+    assert!(
+        worker.contains("only the coordinator can copy into a repo"),
+        "{worker}"
+    );
+
+    let safe = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":"design-copy"}}"#, packed.id()),
+    )
+    .await;
+    assert!(
+        safe.contains("unpacked bundle.zip") || safe.contains("already unpacked"),
+        "{safe}"
+    );
+    assert!(safe.contains("proposed copy into"), "{safe}");
+    assert!(safe.contains("design-copy"), "{safe}");
+    assert!(safe.contains("safe: new folder"), "{safe}");
+    assert!(safe.contains("changeset "), "{safe}");
+
+    let repo = project_repo_path(&fx).await;
+    std::fs::create_dir_all(repo.join("overwrite-me")).expect("dest");
+    let sensitive = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":"overwrite-me"}}"#, packed.id()),
+    )
+    .await;
+    assert!(
+        sensitive.contains("needs approval: overwrites files"),
+        "{sensitive}"
+    );
+
+    let hidden = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":".github/hooks"}}"#, packed.id()),
+    )
+    .await;
+    assert!(
+        hidden.contains("needs approval: hidden config folder"),
+        "{hidden}"
+    );
+
+    let bad = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":".git"}}"#, packed.id()),
+    )
+    .await;
+    assert!(bad.contains("target") || bad.contains(".git"), "{bad}");
+}
+
+#[tokio::test]
+async fn unpack_with_target_asks_for_repo_when_several_exist() {
+    let fx = fixture("kas-mcp-attach-two-repos").await;
+    add_second_repo(&fx).await;
+    let packed = store_text(&fx, fx.project_id, "bundle.zip", b"zip-bytes").await;
+    let text = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}","target":"design"}}"#, packed.id()),
+    )
+    .await;
+    assert!(text.contains("several repos"), "{text}");
+    assert!(text.contains("repo"), "{text}");
+}
+
+async fn project_repo_path(fx: &Fixture) -> std::path::PathBuf {
+    let project = fx.app.projects().get(fx.project_id).await.expect("project");
+    project.repos()[0].path().to_path_buf()
+}
+
+async fn add_second_repo(fx: &Fixture) {
+    let mut project = fx.app.projects().get(fx.project_id).await.expect("project");
+    let extra_root = fx.project_root.join("second-repo");
+    std::fs::create_dir_all(&extra_root).expect("dir");
+    kas_app::testing::write_bare_git_dir(&extra_root, "main");
+    let extra_id = "00000000-0000-0000-0000-000000000042".parse().expect("id");
+    let extra_name = kas_domain::RepoName::new("second").expect("name");
+    let extra = kas_domain::Repo::new(
+        extra_id,
+        project.id(),
+        extra_name,
+        extra_root,
+        "main".into(),
+        None,
+        Vec::new(),
+    )
+    .expect("repo");
+    let mut repos = project.repos().to_vec();
+    repos.push(extra);
+    project.set_repos(repos).expect("repos");
+    fx.app.deps().projects.save(&project).await.expect("save");
+}

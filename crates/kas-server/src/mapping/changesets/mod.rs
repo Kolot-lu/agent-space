@@ -1,6 +1,7 @@
 //! Changeset, onboarding findings and project-settings mapping.
 
 mod kind;
+mod kind_import;
 #[cfg(test)]
 mod tests;
 mod tooling;

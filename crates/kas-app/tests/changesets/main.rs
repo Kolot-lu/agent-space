@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod copy;
 mod flow;
 mod roles;
 mod support;

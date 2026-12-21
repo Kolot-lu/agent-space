@@ -3,15 +3,11 @@
 use super::{author_out, item_out};
 use crate::mapping::agent::{model_choice, model_choice_in};
 use crate::mapping::autonomy::policy_in;
-use crate::mapping::ids::parse_repo_id;
 use crate::mapping::rules::{rule_input_in, rule_scope_out};
 use crate::mapping::settings::role_name_in;
 use crate::mapping::time::unix_millis;
-use kas_domain::{self as domain, ChangeKind, Changeset, SecretEnv, SecretImportItem, SecretName};
-use kas_protocol::{
-    self as wire, ApiError, ChangeKindDto, ChangesetDto, EnvImportItemDto, ErrorCode, RuleInput,
-};
-use std::path::{Component, Path, PathBuf};
+use kas_domain::{self as domain, ChangeKind, Changeset, SecretName};
+use kas_protocol::{self as wire, ApiError, ChangeKindDto, ChangesetDto, ErrorCode, RuleInput};
 
 /// Maps a domain changeset onto the wire DTO.
 #[must_use]
@@ -65,7 +61,10 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
             repo: wire::RepoId::new(repo.to_string()),
             relative: relative.to_string_lossy().into_owned(),
             env: env.as_str().to_owned(),
-            items: items.iter().map(import_item_out).collect(),
+            items: items
+                .iter()
+                .map(super::kind_import::import_item_out)
+                .collect(),
             delete_source: *delete_source,
         },
         ChangeKind::SetAutonomy { policy } => ChangeKindDto::SetAutonomy {
@@ -121,6 +120,19 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
                 roles,
             }
         }
+        ChangeKind::CopyAttachment {
+            attachment,
+            name,
+            repo,
+            target,
+            overwrite,
+        } => ChangeKindDto::CopyAttachment {
+            attachment: wire::AttachmentId::new(attachment.to_string()),
+            name: name.clone(),
+            repo: wire::RepoId::new(repo.to_string()),
+            target: target.to_string_lossy().into_owned(),
+            overwrite: *overwrite,
+        },
     }
 }
 
@@ -140,7 +152,7 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             env,
             items,
             delete_source,
-        } => import_in(&repo, relative, env, items, delete_source),
+        } => super::kind_import::import_in(&repo, relative, env, items, delete_source),
         ChangeKindDto::SetAutonomy { policy } => Ok(ChangeKind::SetAutonomy {
             policy: policy_in(&policy)?,
         }),
@@ -189,53 +201,13 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             from: filled_from(from)?,
             roles: super::tooling::roles_in(roles)?,
         }),
-    }
-}
-
-fn import_in(
-    repo: &wire::RepoId,
-    relative: String,
-    env: String,
-    items: Vec<EnvImportItemDto>,
-    delete_source: bool,
-) -> Result<ChangeKind, ApiError> {
-    reject_escape(&relative)?;
-    Ok(ChangeKind::ImportSecrets {
-        repo: parse_repo_id(repo)?,
-        relative: PathBuf::from(relative),
-        env: SecretEnv::new(env).map_err(|err| invalid(&err))?,
-        items: items
-            .into_iter()
-            .map(|item| {
-                Ok(SecretImportItem {
-                    name: SecretName::new(item.name).map_err(|err| invalid(&err))?,
-                    description: item.description,
-                })
-            })
-            .collect::<Result<_, _>>()?,
-        delete_source,
-    })
-}
-
-fn reject_escape(relative: &str) -> Result<(), ApiError> {
-    for part in Path::new(relative).components() {
-        match part {
-            Component::RootDir | Component::Prefix(_) | Component::ParentDir => {
-                return Err(ApiError {
-                    code: ErrorCode::BadRequest,
-                    message: "ImportSecrets path must be relative to the repo".into(),
-                });
-            }
-            Component::CurDir | Component::Normal(_) => {}
-        }
-    }
-    Ok(())
-}
-
-fn import_item_out(item: &SecretImportItem) -> EnvImportItemDto {
-    EnvImportItemDto {
-        name: item.name.as_str().to_owned(),
-        description: item.description.clone(),
+        ChangeKindDto::CopyAttachment {
+            attachment,
+            name,
+            repo,
+            target,
+            overwrite,
+        } => super::kind_import::copy_in(&attachment, name, &repo, target, overwrite),
     }
 }
 
@@ -286,7 +258,7 @@ fn filled_from(
     }
 }
 
-fn invalid(err: &domain::DomainError) -> ApiError {
+pub(super) fn invalid(err: &domain::DomainError) -> ApiError {
     ApiError {
         code: ErrorCode::BadRequest,
         message: err.to_string(),

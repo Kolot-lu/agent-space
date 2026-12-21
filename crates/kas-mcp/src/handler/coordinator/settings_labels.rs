@@ -18,6 +18,7 @@ pub(super) fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::RemoveSkill { .. } => "remove_skill",
         ChangeKind::AttachSkill { .. } => "attach_skill",
         ChangeKind::SetSecretRoles { .. } => "set_secret_roles",
+        ChangeKind::CopyAttachment { .. } => "copy_attachment",
     }
 }
 
@@ -26,6 +27,32 @@ pub(super) fn class_label(class: ChangeClass) -> &'static str {
         ChangeClass::Safe => "safe",
         ChangeClass::Sensitive => "sensitive",
     }
+}
+
+pub(super) fn copy_summary(kind: &ChangeKind) -> String {
+    let ChangeKind::CopyAttachment {
+        name,
+        target,
+        overwrite,
+        ..
+    } = kind
+    else {
+        return String::new();
+    };
+    let hidden = target
+        .to_string_lossy()
+        .split(['/', '\\'])
+        .any(|part| part.starts_with('.'));
+    format!(
+        "Copy {name} into {}{}{}",
+        target.display(),
+        if *overwrite {
+            " (overwrites files)"
+        } else {
+            ""
+        },
+        if hidden { " (hidden folder)" } else { "" }
+    )
 }
 
 pub(super) fn status_label(status: &ItemStatus) -> String {

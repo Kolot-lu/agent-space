@@ -1,6 +1,6 @@
 //! In-memory [`AttachmentFiles`](crate::ports::AttachmentFiles) fake.
 
-use crate::ports::{AttachmentFiles, StoredFile, UnpackSummary};
+use crate::ports::{AttachmentFiles, CopySummary, StoredFile, UnpackSummary};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{AttachmentId, ProjectId};
@@ -134,6 +134,35 @@ impl AttachmentFiles for FakeAttachmentFiles {
             bytes: 1,
             skipped: Vec::new(),
         })
+    }
+
+    async fn copy_unpacked(
+        &self,
+        project: ProjectId,
+        attachment: AttachmentId,
+        repo_root: &Path,
+        target: &Path,
+        overwrite: bool,
+    ) -> AppResult<CopySummary> {
+        if !self.is_unpacked(project, attachment) {
+            return Err(AppError::Validation("Unpack the attachment first".into()));
+        }
+        if !overwrite && self.target_exists(repo_root, target) {
+            return Err(AppError::Validation("Target folder already exists".into()));
+        }
+        let dest = repo_root.join(target);
+        std::fs::create_dir_all(&dest).map_err(|err| {
+            AppError::Runtime(format!("create copy dest {}: {err}", dest.display()))
+        })?;
+        let marker = dest.join("copied.txt");
+        std::fs::write(&marker, b"copied").map_err(|err| {
+            AppError::Runtime(format!("write copy dest {}: {err}", marker.display()))
+        })?;
+        Ok(CopySummary { files: 1, bytes: 6 })
+    }
+
+    fn target_exists(&self, repo_root: &Path, target: &Path) -> bool {
+        repo_root.join(target).exists()
     }
 }
 

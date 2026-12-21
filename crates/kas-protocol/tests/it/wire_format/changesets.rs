@@ -130,6 +130,30 @@ fn sample_findings_json() -> serde_json::Value {
 }
 
 #[test]
+fn copy_attachment_wire_shape() {
+    let kind: ChangeKindDto = serde_json::from_value(json!({
+        "type": "copy_attachment",
+        "attachment": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "name": "pack.zip",
+        "repo": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        "target": "design/assets",
+        "overwrite": false
+    }))
+    .unwrap();
+    assert_wire(
+        &kind,
+        json!({
+            "type": "copy_attachment",
+            "attachment": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "name": "pack.zip",
+            "repo": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            "target": "design/assets",
+            "overwrite": false
+        }),
+    );
+}
+
+#[test]
 fn set_secret_roles_wire_shape() {
     let kind: ChangeKindDto = serde_json::from_value(json!({
         "type": "set_secret_roles",

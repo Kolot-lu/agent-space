@@ -1,13 +1,15 @@
 //! Fill changeset fields that the proposer may omit, before classification.
 
 use super::ChangesetTargets;
-use crate::AppResult;
+use crate::services::attachment::load_attachment;
+use crate::{AppResult, Deps, ProjectScope};
 use kas_domain::{ChangeAuthor, ChangeKind, ProjectId};
 
 /// Fills `SetMcpServerRoles.from` from the stored server. User `AddMcpServer`
 /// values that look secret move into the vault. Other authors may name vault
 /// ids only; secret-looking plain values fail the propose.
 pub(super) async fn normalize_kinds(
+    deps: &Deps,
     targets: &ChangesetTargets,
     project: ProjectId,
     author: &ChangeAuthor,
@@ -15,12 +17,13 @@ pub(super) async fn normalize_kinds(
 ) -> AppResult<Vec<ChangeKind>> {
     let mut out = Vec::with_capacity(kinds.len());
     for kind in kinds {
-        out.push(normalize_one(targets, project, author, kind).await?);
+        out.push(normalize_one(deps, targets, project, author, kind).await?);
     }
     Ok(out)
 }
 
 async fn normalize_one(
+    deps: &Deps,
     targets: &ChangesetTargets,
     project: ProjectId,
     author: &ChangeAuthor,
@@ -66,6 +69,24 @@ async fn normalize_one(
                 input
             };
             Ok(ChangeKind::AddMcpServer { input })
+        }
+        ChangeKind::CopyAttachment {
+            attachment,
+            repo,
+            target,
+            overwrite,
+            ..
+        } => {
+            let stored = load_attachment(deps, ProjectScope::Project(project), attachment).await?;
+            let filled = ChangeKind::CopyAttachment {
+                attachment,
+                name: stored.name().to_owned(),
+                repo,
+                target,
+                overwrite,
+            };
+            filled.validate()?;
+            Ok(filled)
         }
         other => Ok(other),
     }
