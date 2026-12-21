@@ -20,6 +20,7 @@ import type {
   ProviderInfo,
 } from "../generated";
 import { createAccountUsageSession } from "./account-usage-session";
+import { createUsageSession } from "./usage-session";
 import { createLimitsSession } from "./limits-session";
 import { createOutdatedDaemonController } from "./outdated-daemon";
 import { applyProjectSessionEvent } from "./project-session-events";
@@ -63,15 +64,14 @@ export function createAppSession() {
   const commands = createCommandsStore();
   const limits = createLimitsSession();
   const accountUsage = createAccountUsageSession();
+  const usage = createUsageSession();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const projectsState = { projects, projectsError, projectsLoading, currentProjectId };
   const outdatedDaemon = createOutdatedDaemonController({
     reconnect: () => connectSession(),
     getClient: () => clientRef(),
   });
-  /** Workspace reports pending permission count for the top bar. */
   const pendingPermissionCount = signal(0);
-  /** Top bar ⌘K opens the workspace quick switcher. */
   const quickSwitcherOpen = signal(false);
   let openFirstPending: (() => void) | null = null;
   let openWaitingAgent: ((agentId: AgentId) => void) | null = null;
@@ -243,6 +243,7 @@ export function createAppSession() {
         void commands.loadAll(client);
         void limits.load(client);
         void accountUsage.load(client);
+        void usage.load(client);
         if (screen() === "projects" || screen() === "workspace") {
           void loadProjects(projectsState, client);
         }
@@ -270,6 +271,7 @@ export function createAppSession() {
     commands,
     limits,
     accountUsage,
+    usage,
     projects,
     projectsError,
     projectsLoading,

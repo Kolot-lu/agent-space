@@ -293,3 +293,4 @@ export {
   type RuleImportSource,
 } from "./rules-import";
 export { getTaskContext, type TaskContextView } from "./task-context";
+export { getUsageSummary, listBudgets, saveBudget, deleteBudget } from "./usage";

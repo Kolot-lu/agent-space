@@ -3,6 +3,7 @@ import { Button as NshButton, Popover } from "nsh/base";
 import type { AccountUsageDto, ProviderInfo } from "../generated";
 import { Icon, ProgressBar } from "../ui";
 import {
+  formatTokenAmount,
   highestKnownPercent,
   usageButtonA11y,
   usageButtonVisible,
@@ -16,6 +17,7 @@ export type TopBarUsageProps = {
   readonly usage: readonly AccountUsageDto[];
   readonly providers: readonly ProviderInfo[];
   readonly nowMs?: number;
+  readonly todayTokens?: number | null;
   readonly onOpen?: () => void;
 };
 
@@ -56,6 +58,14 @@ export function TopBarUsage(props: TopBarUsageProps) {
           <Text class="text-[13px] font-semibold text-foreground">
             Usage & limits
           </Text>
+          <If when={props.todayTokens != null}>
+            <Text
+              testID="top-bar-usage-today"
+              class="text-[12px] text-muted-foreground tabular-nums"
+            >
+              {`Today ${formatTokenAmount(props.todayTokens ?? 0)}`}
+            </Text>
+          </If>
           <Each
             of={usageProviderBlocks(
               props.usage,
@@ -98,7 +108,8 @@ function UsageTrigger(props: {
   );
 }
 
-function UsageProviderCard(props: {
+/** One provider's windows, shared by the popover and the usage page. */
+export function UsageProviderCard(props: {
   readonly block: () => UsageProviderBlock;
 }) {
   return (

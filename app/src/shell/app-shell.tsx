@@ -92,7 +92,11 @@ export function AppShell(props: { readonly session: AppSession }) {
         usage={session.accountUsage.usage()}
         usageProviders={session.providers() ?? []}
         usageNowMs={session.accountUsage.nowMs()}
-        onUsageOpen={() => void session.accountUsage.refresh()}
+        todayTokens={session.usage.summary()?.today ?? null}
+        onUsageOpen={() => {
+          void session.accountUsage.refresh();
+          void session.usage.refresh();
+        }}
         showQuickSwitcher={session.screen() === "workspace"}
         projectSwitcherOpen={projectSwitcherOpen()}
         onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}

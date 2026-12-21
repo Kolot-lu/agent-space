@@ -10,6 +10,7 @@ import {
   formatLimitClock,
   formatLimitRemaining,
 } from "../features/workspace/limit-copy";
+import { formatTokenCount } from "../features/workspace/token-format";
 import { availableProviders, displayNameOf } from "../ui";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -263,6 +264,13 @@ function poolBlock(
       warn: usageMeterWarns(meter),
     })),
   };
+}
+
+/**
+ * Token total with a unit word: `0 tokens`, `12.4k tokens`, `1.1M tokens`.
+ */
+export function formatTokenAmount(n: number): string {
+  return `${formatTokenCount(n)} tokens`;
 }
 
 function titleCase(value: string): string {

@@ -45,6 +45,7 @@ export type TopBarProps = {
   readonly usage?: readonly AccountUsageDto[];
   readonly usageProviders?: readonly ProviderInfo[];
   readonly usageNowMs?: number;
+  readonly todayTokens?: number | null;
   readonly onUsageOpen?: () => void;
   /** Workspace-only ⌘K control. */
   readonly showQuickSwitcher?: boolean;
@@ -184,6 +185,7 @@ export function TopBar(props: TopBarProps) {
         usage={props.usage ?? []}
         providers={props.usageProviders ?? []}
         nowMs={props.usageNowMs}
+        todayTokens={props.todayTokens}
         onOpen={props.onUsageOpen}
       />
       <TopBarLimits

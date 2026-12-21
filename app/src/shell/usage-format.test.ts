@@ -19,6 +19,7 @@ import {
   usageProviderBlocks,
   usageResetCopy,
   usageUnavailableLine,
+  formatTokenAmount,
 } from "./usage-format";
 
 const FIVE_HOUR = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[0]!.meters[0]!;
@@ -74,6 +75,14 @@ test("button visibility and provider blocks", () => {
   expect(blocks.map((block) => block.provider)).toEqual(["claude", "cursor"]);
   expect(blocks[1]!.empty).toBe("No usage reading yet");
   expect(usageBarPercent(140)).toBe(100);
+});
+
+test("formatTokenAmount covers the compact token table", () => {
+  expect(formatTokenAmount(0)).toBe("0 tokens");
+  expect(formatTokenAmount(999)).toBe("999 tokens");
+  expect(formatTokenAmount(12_400)).toBe("12.4k tokens");
+  expect(formatTokenAmount(1_100_000)).toBe("1.1M tokens");
+  expect(formatTokenAmount(6_400_000)).toBe("6.4M tokens");
 });
 
 test("usage popover hides the test-only fake provider", () => {

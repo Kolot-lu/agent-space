@@ -12,6 +12,7 @@ import {
 } from "./data";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
+import { UsageSettings } from "../usage";
 
 export type AppSettingsShellProps = {
   readonly client: DaemonClient;
@@ -25,13 +26,15 @@ export type AppSettingsShellProps = {
   /** Injected for tests / screenshots. */
   readonly dataController?: DataSettingsController;
   readonly projects?: readonly Project[] | null;
+  /** Injected clock for usage meters in tests / screenshots. */
+  readonly nowMs?: number;
   readonly currentProject?: Project | null;
   readonly onOpenProjectStorage?: (project: Project) => void;
   readonly onOpenProjectMemory?: (project: Project) => void;
 };
 
 /**
- * App Settings: left nav (Models · Resources · Data) and the active page.
+ * App Settings: left nav (Models · Usage & limits · Resources · Data) and the active page.
  */
 export function AppSettingsShell(props: AppSettingsShellProps) {
   return (
@@ -46,6 +49,13 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             client={props.client}
             isReady={props.isReady}
             onSetupProvider={props.onSetupProvider}
+          />
+        </If>
+        <If when={props.section === "usage"}>
+          <UsageSettings
+            client={props.client}
+            projects={props.projects}
+            nowMs={props.nowMs}
           />
         </If>
         <If when={props.section === "resources"}>
