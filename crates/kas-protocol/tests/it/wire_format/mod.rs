@@ -19,5 +19,6 @@ mod questions;
 mod rules;
 mod secrets;
 mod semantic;
+mod stats;
 mod storage;
 mod usage;

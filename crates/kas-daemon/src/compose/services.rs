@@ -8,7 +8,7 @@ use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     CoordinatorService, DataService, Deps, LimitService, MailboxService, ModelCatalogService,
     OnboardingService, OverlapService, PanicService, PlanService, ProviderSetupService,
-    ReportService, ResourceGovernor, ReviewService, SecretsService, SettingsService,
+    ReportService, ResourceGovernor, ReviewService, SecretsService, SettingsService, StatsService,
     StorageService, TimelineService, UsageService,
 };
 use kas_embed::SwitchableEmbedder;
@@ -34,6 +34,7 @@ pub(super) struct AppServices {
     pub(super) reports: Arc<ReportService>,
     pub(super) autonomy: Arc<AutonomyService>,
     pub(super) usage: Arc<UsageService>,
+    pub(super) stats: Arc<StatsService>,
     pub(super) secrets: Arc<SecretsService>,
     pub(super) data: Arc<DataService>,
     pub(super) limits: Arc<LimitService>,
@@ -110,6 +111,7 @@ impl AppServices {
                 onboarding: Arc::clone(&self.onboarding),
                 tooling: Arc::clone(&self.tooling),
                 usage: Arc::clone(&self.usage),
+                stats: Arc::clone(&self.stats),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

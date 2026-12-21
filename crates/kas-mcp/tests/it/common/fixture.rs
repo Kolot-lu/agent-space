@@ -24,8 +24,8 @@ use kas_app::{
     CommandService, EventBus, LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo,
     ModelCatalogService, ModelOption, OnboardingService, PlanService, ProjectService,
     ProviderInstallPorts, ProviderSetupService, QuestionPolicy, QuestionRepo, QuestionService,
-    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService, UsageRepo, UsageService,
+    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StatsService,
+    StorageDeps, StorageMarks, StorageScanner, StorageService, UsageRepo, UsageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -52,6 +52,7 @@ pub(crate) struct Fixture {
     pub worker_id: AgentId,
     pub memory_fakes: MemoryFakes,
     pub detector: Arc<FakeRepoDetector>,
+    pub usage_repo: Arc<dyn UsageRepo>,
     pub _git: tempfile::TempDir,
 }
 
@@ -308,12 +309,16 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         app.tasks().clone(),
     ));
     reports.bind_autonomy(Arc::clone(&autonomy));
+    let usage_repo =
+        Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&report_deps.tasks))) as Arc<dyn UsageRepo>;
     let usage = UsageService::new(
         report_deps.clone(),
-        Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&report_deps.tasks))) as Arc<dyn UsageRepo>,
+        Arc::clone(&usage_repo),
         Arc::clone(&feed),
         UtcOffset::UTC,
     );
+    let stats = StatsService::new(report_deps.clone(), Arc::clone(&usage_repo));
+    stats.bind_settings(&settings);
     usage.bind_agents(&agents);
     agents.bind_usage(Arc::clone(&usage));
     reports.bind_usage(Arc::clone(&usage));
@@ -368,6 +373,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .with_changesets(changesets)
         .with_tooling(tooling)
         .with_usage(usage)
+        .with_stats(stats)
         .with_onboarding(onboarding)
         .with_questions(questions);
     Fixture {
@@ -387,6 +393,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         worker_id: worker.id(),
         memory_fakes,
         detector,
+        usage_repo,
         _git: git,
     }
 }

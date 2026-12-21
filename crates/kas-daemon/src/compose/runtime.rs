@@ -7,8 +7,8 @@ use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
     MailboxNotifier, MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
-    ResourceGovernor, ReviewService, SettingsRepo, StorageDeps, StorageMarks, StorageScanner,
-    StorageService, TaskService, TimelineService, UsageService, build_agent_graph,
+    ResourceGovernor, ReviewService, SettingsRepo, StatsService, StorageDeps, StorageMarks,
+    StorageScanner, StorageService, TaskService, TimelineService, UsageService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -30,6 +30,7 @@ pub(super) struct RuntimeGraph {
     pub reports: Arc<ReportService>,
     pub autonomy: Arc<AutonomyService>,
     pub usage: Arc<UsageService>,
+    pub stats: Arc<StatsService>,
     pub data: Arc<DataService>,
 }
 
@@ -79,6 +80,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     agents.bind_usage(Arc::clone(&usage));
     reports.bind_usage(Arc::clone(&usage));
     spawn_usage_backfill(input.deps.clone(), Arc::clone(&usage));
+    let stats = StatsService::new(input.deps.clone(), Arc::new(input.store.usage()));
     let storage = wire_storage(
         input.deps,
         input.store,
@@ -125,6 +127,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         reports,
         autonomy,
         usage,
+        stats,
         data,
     })
 }

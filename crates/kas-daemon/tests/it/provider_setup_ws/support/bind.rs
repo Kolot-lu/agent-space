@@ -219,6 +219,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             Arc::new(kas_app::testing::InMemoryFeedRepo::new())
                 as Arc<dyn kas_app::ports::FeedRepo>,
         ),
+        stats: kas_server::testing::test_stats_service(&deps, &settings_service),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

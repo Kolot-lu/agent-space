@@ -6,7 +6,8 @@ use crate::dto::{
     Estimate, IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults,
     PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
     RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, UsageGroupDto, UsageWindowDto,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
+    UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -1344,5 +1345,15 @@ pub enum Command {
     DeleteBudget {
         /// Budget to delete.
         id: BudgetId,
+    },
+    /// Model stats for finished tasks. `project: None` is every project. UI-only.
+    /// Returns [`CommandOutput::ModelStats`](crate::CommandOutput::ModelStats).
+    GetModelStats {
+        /// Restrict to one project; omitted is every project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+        /// Time window for `finished_at`.
+        window: StatsWindowDto,
     },
 }

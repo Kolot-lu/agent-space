@@ -30,6 +30,7 @@ import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
+import type { ModelStatsDto } from "./ModelStatsDto";
 import type { NodeDetail } from "./NodeDetail";
 import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
 import type { Overlap } from "./Overlap";
@@ -504,4 +505,8 @@ statuses: Array<BudgetStatusDto>, } | { "type": "budget",
 /**
  * Saved budget.
  */
-budget: TokenBudgetDto, };
+budget: TokenBudgetDto, } | { "type": "model_stats", 
+/**
+ * Rows, hints and unattributed count.
+ */
+stats: ModelStatsDto, };

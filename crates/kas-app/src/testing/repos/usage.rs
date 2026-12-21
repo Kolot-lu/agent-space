@@ -1,10 +1,10 @@
 //! In-memory [`UsageRepo`].
 
 use crate::AppResult;
-use crate::ports::{TaskRepo, UsageFilter, UsageRepo};
+use crate::ports::{TaskModelTokens, TaskRepo, UsageFilter, UsageRepo};
 use crate::testing::util::lock;
 use kas_domain::{
-    BudgetId, BudgetLevel, BudgetScope, DailyTokens, ProjectId, TokenBudget, TokenUsage,
+    BudgetId, BudgetLevel, BudgetScope, DailyTokens, ProjectId, TaskId, TokenBudget, TokenUsage,
     UsageEntry, UsageGroup,
 };
 use std::collections::{BTreeMap, HashMap};
@@ -149,6 +149,40 @@ impl UsageRepo for FakeUsageRepo {
             .filter(|row| matches_filter(row, &filter))
             .map(|entry| entry.tokens().total())
             .fold(0_u64, u64::saturating_add))
+    }
+
+    async fn task_model_totals(&self, filter: UsageFilter) -> AppResult<Vec<TaskModelTokens>> {
+        let mut map: BTreeMap<(TaskId, String, String, String), TaskModelTokens> = BTreeMap::new();
+        for entry in lock(&self.entries)
+            .iter()
+            .filter(|row| matches_filter(row, &filter))
+        {
+            let Some(task) = entry.task() else {
+                continue;
+            };
+            let key = (
+                task,
+                entry.provider().as_str().to_owned(),
+                entry.model().to_owned(),
+                entry.role().as_str().to_owned(),
+            );
+            map.entry(key)
+                .and_modify(|row| {
+                    row.tokens = row.tokens.saturating_add(entry.tokens().total());
+                    if entry.at() >= row.last_at {
+                        row.last_at = entry.at();
+                    }
+                })
+                .or_insert_with(|| TaskModelTokens {
+                    task,
+                    provider: entry.provider().clone(),
+                    model: entry.model().to_owned(),
+                    role: entry.role().clone(),
+                    tokens: entry.tokens().total(),
+                    last_at: entry.at(),
+                });
+        }
+        Ok(map.into_values().collect())
     }
 
     async fn list_budgets(&self, project: Option<ProjectId>) -> AppResult<Vec<TokenBudget>> {

@@ -68,6 +68,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     reports.bind_autonomy(Arc::clone(&autonomy));
     let usage = super::test_usage_service(&deps, &agents, feed);
     reports.bind_usage(Arc::clone(&usage));
+    let stats = super::test_stats_service(&deps, &settings);
     let review = review.with_autonomy(Arc::clone(&autonomy));
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
@@ -200,6 +201,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             onboarding: Arc::clone(&wired.onboarding),
             tooling,
             usage,
+            stats,
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),

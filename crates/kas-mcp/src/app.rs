@@ -7,7 +7,8 @@ use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
     CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
     OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
-    SecretsService, SettingsService, StorageService, TaskService, ToolingService, UsageService,
+    SecretsService, SettingsService, StatsService, StorageService, TaskService, ToolingService,
+    UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -40,6 +41,7 @@ pub struct McpApp {
     changesets: Option<Arc<ChangesetService>>,
     tooling: Option<Arc<ToolingService>>,
     usage: Option<Arc<UsageService>>,
+    stats: Option<Arc<StatsService>>,
     onboarding: Option<Arc<OnboardingService>>,
     questions: Option<Arc<QuestionService>>,
 }
@@ -73,6 +75,7 @@ impl Clone for McpApp {
             changesets: self.changesets.clone(),
             tooling: self.tooling.clone(),
             usage: self.usage.clone(),
+            stats: self.stats.clone(),
             onboarding: self.onboarding.clone(),
             questions: self.questions.clone(),
         }
@@ -133,6 +136,7 @@ impl McpApp {
             changesets: None,
             tooling: None,
             usage: None,
+            stats: None,
             onboarding: None,
             questions: None,
         };
@@ -203,6 +207,13 @@ impl McpApp {
     #[must_use]
     pub fn with_usage(mut self, usage: Arc<UsageService>) -> Self {
         self.usage = Some(usage);
+        self
+    }
+
+    /// Attaches the model stats read model (`get_model_stats`).
+    #[must_use]
+    pub fn with_stats(mut self, stats: Arc<StatsService>) -> Self {
+        self.stats = Some(stats);
         self
     }
 
@@ -368,6 +379,12 @@ impl McpApp {
     #[must_use]
     pub fn usage(&self) -> Option<&UsageService> {
         self.usage.as_deref()
+    }
+
+    /// Model stats read model, when wired.
+    #[must_use]
+    pub fn stats(&self) -> Option<&StatsService> {
+        self.stats.as_deref()
     }
 
     /// Project onboarding, when wired.

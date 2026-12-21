@@ -474,6 +474,9 @@ impl Handler {
             Command::ListBudgets { project } => self.list_budgets(project).await,
             Command::SaveBudget { input } => self.save_budget(input).await,
             Command::DeleteBudget { id } => self.delete_budget(id).await,
+            Command::GetModelStats { project, window } => {
+                self.get_model_stats(project, window).await
+            }
         }
     }
 }

@@ -31,6 +31,7 @@ mod repo;
 mod report;
 mod rule;
 mod secret;
+mod stats;
 mod storage;
 mod task;
 /// Token-count estimate used by context-pack budgeting.
@@ -117,6 +118,10 @@ pub use secret::{
     DotenvParse, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
     SecretUse, SecretValue, env_label_for_file, is_env_file_name, is_example_env_file,
     parse_dotenv,
+};
+pub use stats::{
+    HINT_FIRST_PASS_GAP, HINT_MIN_TASKS, HINT_TOKEN_RATIO, ModelHint, ModelStats, ModelStatsRow,
+    SizeDurations, StatsWindow, TaskSample, aggregate, size_bucket,
 };
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,

@@ -21,6 +21,8 @@ mod questions;
 mod settings;
 mod settings_labels;
 mod settings_text;
+mod stats;
+mod stats_text;
 mod tasks;
 mod tooling;
 mod tooling_text;

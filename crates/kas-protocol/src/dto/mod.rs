@@ -24,6 +24,7 @@ mod resources;
 mod rules;
 mod secrets;
 mod settings;
+mod stats;
 mod storage;
 mod task;
 mod task_timeline;
@@ -100,6 +101,7 @@ pub use secrets::{EnvFindingDto, EnvImportItemDto, EnvKeyDto, SecretDto, SecretS
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };
+pub use stats::{ModelHintDto, ModelStatsDto, ModelStatsRowDto, SizeDurationsDto, StatsWindowDto};
 pub use storage::{
     AutoCleanup, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason, KeptItem,
     StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,

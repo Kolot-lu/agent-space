@@ -9,7 +9,7 @@ use super::view_types::{
     SecretNameView, SettingsSection,
 };
 use crate::AppResult;
-use crate::services::lookup::load_project;
+use crate::services::lookup::{load_project, role_is_coordinator};
 use crate::services::rules::RuleFilter;
 use kas_domain::{
     Agent, AgentId, AgentKind, ModelChoice, Project, ProjectId, RecordStatus, RoleName, RuleTarget,
@@ -199,9 +199,7 @@ impl ChangesetService {
                 source: RoleModelSource::Override,
             };
         }
-        let coordinator = agents
-            .iter()
-            .any(|agent| agent.role() == &role && agent.kind() == AgentKind::Coordinator);
+        let coordinator = role_is_coordinator(agents, &role);
         RoleModelView {
             choice: Some(
                 self.targets

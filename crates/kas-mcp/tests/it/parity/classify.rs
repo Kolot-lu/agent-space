@@ -129,6 +129,9 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
         | Command::DeleteBudget { .. } => Some(Parity::UiOnly(
             "token budgets are user controls; agents use get_usage",
         )),
+        Command::GetModelStats { .. } => Some(Parity::UiOnly(
+            "model stats page is a user view; agents use get_model_stats",
+        )),
         _ => None,
     }
 }
@@ -448,5 +451,6 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ListBudgets { .. } => "ListBudgets",
         Command::SaveBudget { .. } => "SaveBudget",
         Command::DeleteBudget { .. } => "DeleteBudget",
+        Command::GetModelStats { .. } => "GetModelStats",
     }
 }

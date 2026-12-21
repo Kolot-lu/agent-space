@@ -1,7 +1,7 @@
 //! Shared scan of billed `Usage` events in the agent event log.
 
 use crate::{AppResult, Deps};
-use kas_domain::{Agent, AgentEvent, AgentEventKind, ProjectId, TokenUsage};
+use kas_domain::{Agent, AgentEvent, AgentEventKind, AgentId, ProjectId, TokenUsage};
 use time::OffsetDateTime;
 
 const TAIL_LIMIT: usize = 100_000;
@@ -49,6 +49,11 @@ fn collect_hits(
             });
         }
     }
+}
+
+/// Every stored event of `agent`, using the same tail cap as usage backfill.
+pub(crate) async fn agent_events(deps: &Deps, agent: AgentId) -> AppResult<Vec<AgentEvent>> {
+    deps.event_log.tail(agent, 0, TAIL_LIMIT).await
 }
 
 /// Token total of usage events at or after `since`. Used by autonomy and backfill checks.

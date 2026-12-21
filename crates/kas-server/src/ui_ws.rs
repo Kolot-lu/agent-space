@@ -19,8 +19,8 @@ use kas_app::{
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
     ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
     ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
-    RulesService, SecretsService, SettingsService, StorageService, TimelineService, ToolingService,
-    UsageService,
+    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
+    ToolingService, UsageService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -58,6 +58,7 @@ pub(crate) struct UiState {
     pub(crate) onboarding: Arc<OnboardingService>,
     pub(crate) tooling: Arc<ToolingService>,
     pub(crate) usage: Arc<UsageService>,
+    pub(crate) stats: Arc<StatsService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
@@ -120,6 +121,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             onboarding: Arc::clone(&state.onboarding),
             tooling: Arc::clone(&state.tooling),
             usage: Arc::clone(&state.usage),
+            stats: Arc::clone(&state.stats),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
             doctor: Arc::clone(&state.doctor),

@@ -19,6 +19,7 @@ mod reports;
 mod secrets;
 mod settings;
 mod skills;
+mod stats;
 mod storage;
 mod tooling;
 mod usage;

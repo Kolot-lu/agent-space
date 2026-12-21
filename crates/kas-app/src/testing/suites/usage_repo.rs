@@ -23,6 +23,7 @@ pub async fn run(projects: &dyn ProjectRepo, tasks: &dyn TaskRepo, repo: &dyn Us
         assert!(tasks.save(&row).await.is_ok());
     }
     totals_and_filters(repo, project, other, task).await;
+    task_model_totals(repo, project, task).await;
     daily_with_offset(repo, project).await;
     budgets_crud(repo, project, other, task).await;
     warned_per_period(repo, project).await;
@@ -131,6 +132,42 @@ async fn totals_and_filters(
     assert_eq!(unwrap_ok(repo.sum(only_role).await), Some(5));
     assert_eq!(unwrap_ok(repo.sum(filter(Some(project))).await), Some(15));
     assert_eq!(unwrap_ok(repo.has_entries(project).await), Some(true));
+}
+
+async fn task_model_totals(repo: &dyn UsageRepo, project: ProjectId, task: TaskId) {
+    let Some(later) = entry(project, 1, Some(task), "core", "opus", 13, 4) else {
+        return;
+    };
+    let Some(at_sonnet) = at(14) else {
+        return;
+    };
+    let Some(role) = RoleName::new("core").ok() else {
+        return;
+    };
+    let Some(provider) = ProviderId::new("claude").ok() else {
+        return;
+    };
+    let other_model = UsageEntry::new(
+        at_sonnet,
+        project,
+        AgentId::from_uuid(Uuid::from_u128(4)),
+        Some(task),
+        role,
+        (provider, "sonnet".into()),
+        tokens(6),
+    );
+    assert!(repo.append(&later).await.is_ok());
+    assert!(repo.append(&other_model).await.is_ok());
+    let rows = unwrap_ok(repo.task_model_totals(filter(Some(project))).await).unwrap_or_default();
+    assert!(
+        rows.iter()
+            .any(|row| row.task == task && row.model == "opus" && row.tokens >= 14)
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.task == task && row.model == "sonnet" && row.tokens == 6)
+    );
+    assert!(rows.iter().all(|row| row.task == task));
 }
 
 async fn daily_with_offset(repo: &dyn UsageRepo, project: ProjectId) {

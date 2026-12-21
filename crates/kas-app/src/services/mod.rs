@@ -31,6 +31,7 @@ mod review;
 mod rules;
 mod secrets;
 mod settings;
+mod stats;
 mod storage;
 mod task;
 mod timeline;
@@ -91,6 +92,7 @@ pub use secrets::{
     EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, SecretsService,
 };
 pub use settings::{SettingsService, resolve_model};
+pub use stats::StatsService;
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
 pub use timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService};

@@ -32,6 +32,7 @@ mod rules;
 mod rules_import;
 mod secrets;
 mod settings;
+mod stats;
 mod storage;
 mod task;
 mod time;
@@ -92,6 +93,7 @@ pub(crate) use secrets::{
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,
 };
+pub(crate) use stats::{model_stats, stats_window_in};
 pub(crate) use storage::{
     cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in, storage_report,
 };

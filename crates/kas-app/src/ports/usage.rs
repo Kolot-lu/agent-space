@@ -2,8 +2,8 @@
 
 use crate::AppResult;
 use kas_domain::{
-    BudgetId, BudgetLevel, DailyTokens, ProjectId, RoleName, TaskId, TokenBudget, TokenUsage,
-    UsageEntry, UsageGroup,
+    BudgetId, BudgetLevel, DailyTokens, ProjectId, ProviderId, RoleName, TaskId, TokenBudget,
+    TokenUsage, UsageEntry, UsageGroup,
 };
 use time::{OffsetDateTime, UtcOffset};
 
@@ -20,6 +20,23 @@ pub struct UsageFilter {
     pub role: Option<RoleName>,
     /// Local offset used for daily buckets.
     pub offset: UtcOffset,
+}
+
+/// Token totals of one task for one (provider, model, role).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskModelTokens {
+    /// Task the tokens belong to.
+    pub task: TaskId,
+    /// Provider of the launched model.
+    pub provider: ProviderId,
+    /// Model id as launched.
+    pub model: String,
+    /// Role of the agent at launch.
+    pub role: RoleName,
+    /// Sum of token totals for this group.
+    pub tokens: u64,
+    /// Latest ledger timestamp in the group.
+    pub last_at: OffsetDateTime,
 }
 
 /// Persistence for billed usage rows, standing budgets and announced warning levels.
@@ -59,6 +76,12 @@ pub trait UsageRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn sum(&self, filter: UsageFilter) -> AppResult<u64>;
+
+    /// One row per (task, provider, model, role). Ledger rows without a task are skipped.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn task_model_totals(&self, filter: UsageFilter) -> AppResult<Vec<TaskModelTokens>>;
 
     /// Budgets. `None` returns every budget, including all-projects.
     /// `Some(project)` returns all-projects budgets plus that project's budgets.

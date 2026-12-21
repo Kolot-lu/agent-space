@@ -134,7 +134,7 @@ impl UsageService {
     }
 }
 
-pub(super) fn scoped_project(
+pub(crate) fn scoped_project(
     scope: ProjectScope,
     project: Option<ProjectId>,
 ) -> AppResult<Option<ProjectId>> {

@@ -379,6 +379,10 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .chain(mcp_samples(&project))
     .chain(skill_samples(&project))
     .chain(usage_samples(&project))
+    .chain(std::iter::once(Command::GetModelStats {
+        project: Some(project.clone()),
+        window: kas_protocol::StatsWindowDto::Last30Days,
+    }))
     .collect()
 }
 

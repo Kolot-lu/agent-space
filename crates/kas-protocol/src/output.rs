@@ -498,4 +498,9 @@ pub enum CommandOutput {
         /// Saved budget.
         budget: dto::TokenBudgetDto,
     },
+    /// Model stats for finished tasks.
+    ModelStats {
+        /// Rows, hints and unattributed count.
+        stats: dto::ModelStatsDto,
+    },
 }

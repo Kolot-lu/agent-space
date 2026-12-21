@@ -6,12 +6,15 @@ use crate::codec::{enum_text, parse_enum, time_to_nanos, to_json};
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, execute_unit, query_mapped};
-use kas_app::ports::{UsageFilter, UsageRepo};
+use kas_app::ports::{TaskModelTokens, UsageFilter, UsageRepo};
 use kas_app::{AppError, AppResult};
 use kas_domain::{
     BudgetId, BudgetLevel, DailyTokens, ProjectId, TokenBudget, TokenUsage, UsageEntry, UsageGroup,
 };
-use rows::{budget_project, decode_budget, fold_daily, fold_totals, load_filter_rows, token_i64};
+use rows::{
+    budget_project, decode_budget, fold_daily, fold_totals, load_filter_rows,
+    load_task_model_totals, token_i64,
+};
 use rusqlite::{OptionalExtension, params};
 use time::OffsetDateTime;
 
@@ -101,6 +104,10 @@ impl UsageRepo for SqliteUsageRepo {
                 .fold(0_u64, u64::saturating_add))
         })
         .await
+    }
+
+    async fn task_model_totals(&self, filter: UsageFilter) -> AppResult<Vec<TaskModelTokens>> {
+        blocking(&self.db, move |conn| load_task_model_totals(conn, &filter)).await
     }
 
     async fn list_budgets(&self, project: Option<ProjectId>) -> AppResult<Vec<TokenBudget>> {

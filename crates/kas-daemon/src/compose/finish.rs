@@ -53,6 +53,7 @@ pub(super) async fn load_after_recovery(
         host.fallback.clone(),
     )
     .await?;
+    graph.stats.bind_settings(&settings);
     let provider_setup = wiring::build_provider_setup(
         &host.deps,
         Arc::clone(&host.settings_repo),
@@ -141,6 +142,7 @@ pub(super) fn assemble_services(
         reports: graph.reports,
         autonomy: graph.autonomy,
         usage: graph.usage,
+        stats: graph.stats,
         secrets: wired.secrets,
         data: graph.data,
         limits: ready.limits,

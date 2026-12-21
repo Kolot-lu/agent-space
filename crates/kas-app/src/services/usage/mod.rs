@@ -7,7 +7,9 @@ mod hint;
 mod scan;
 mod summary;
 
+pub(crate) use scan::agent_events;
 pub use scan::event_tokens;
+pub(crate) use summary::scoped_project;
 
 use crate::ports::{FeedRepo, UsageRepo};
 use crate::services::AgentService;

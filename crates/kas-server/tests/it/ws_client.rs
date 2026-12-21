@@ -181,6 +181,8 @@ mod rules;
 mod secrets;
 #[path = "ws_client/shutdown.rs"]
 mod shutdown;
+#[path = "ws_client/stats.rs"]
+mod stats;
 #[path = "ws_client/storage.rs"]
 mod storage;
 #[path = "ws_client/timeline.rs"]

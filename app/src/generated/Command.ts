@@ -45,6 +45,7 @@ import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SensitiveString } from "./SensitiveString";
 import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { SkillInputDto } from "./SkillInputDto";
+import type { StatsWindowDto } from "./StatsWindowDto";
 import type { TaskId } from "./TaskId";
 import type { UsageGroupDto } from "./UsageGroupDto";
 import type { UsageWindowDto } from "./UsageWindowDto";
@@ -1263,4 +1264,12 @@ input: BudgetInputDto, } | { "type": "delete_budget",
 /**
  * Budget to delete.
  */
-id: BudgetId, };
+id: BudgetId, } | { "type": "get_model_stats", 
+/**
+ * Restrict to one project; omitted is every project.
+ */
+project?: ProjectId, 
+/**
+ * Time window for `finished_at`.
+ */
+window: StatsWindowDto, };

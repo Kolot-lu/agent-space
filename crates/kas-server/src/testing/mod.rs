@@ -29,8 +29,8 @@ use kas_app::{
     AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, CoordinatorService,
     Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, QuestionRepo,
     QuestionService, ReportService, ResourceGovernor, RulesService, SecretStore, SecretsService,
-    SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
-    TaskService, ToolHealth, UsageRepo, UsageService,
+    SettingsRepo, SettingsService, StatsService, StorageDeps, StorageMarks, StorageScanner,
+    StorageService, TaskService, ToolHealth, UsageRepo, UsageService,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -240,6 +240,15 @@ pub fn test_usage_service(
     usage.bind_agents(agents);
     agents.bind_usage(Arc::clone(&usage));
     usage
+}
+
+/// In-memory [`StatsService`] for UI harnesses.
+#[must_use]
+pub fn test_stats_service(deps: &Deps, settings: &Arc<SettingsService>) -> Arc<StatsService> {
+    let repo = Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&deps.tasks))) as Arc<dyn UsageRepo>;
+    let stats = StatsService::new(deps.clone(), repo);
+    stats.bind_settings(settings);
+    stats
 }
 
 /// Static doctor runner that reports the fake provider as healthy (WS tests).
