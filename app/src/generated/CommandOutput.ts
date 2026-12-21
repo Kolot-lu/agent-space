@@ -52,6 +52,7 @@ import type { RecordVersion } from "./RecordVersion";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
+import type { ReviewerPolicyDto } from "./ReviewerPolicyDto";
 import type { RollbackOutcome } from "./RollbackOutcome";
 import type { RuleExportFile } from "./RuleExportFile";
 import type { RuleImportPreview } from "./RuleImportPreview";
@@ -69,6 +70,7 @@ import type { Task } from "./Task";
 import type { TaskCheckpoints } from "./TaskCheckpoints";
 import type { TaskContextView } from "./TaskContextView";
 import type { TaskReview } from "./TaskReview";
+import type { TaskReviewRecordDto } from "./TaskReviewRecordDto";
 import type { TaskTimeline } from "./TaskTimeline";
 import type { TokenBudgetDto } from "./TokenBudgetDto";
 import type { UnixMillis } from "./UnixMillis";
@@ -509,4 +511,12 @@ budget: TokenBudgetDto, } | { "type": "model_stats",
 /**
  * Rows, hints and unattributed count.
  */
-stats: ModelStatsDto, };
+stats: ModelStatsDto, } | { "type": "reviewer_policy", 
+/**
+ * Stored reviewer settings.
+ */
+policy: ReviewerPolicyDto, } | { "type": "task_reviews", 
+/**
+ * Reviews oldest first.
+ */
+reviews: Array<TaskReviewRecordDto>, };

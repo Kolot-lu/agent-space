@@ -18,6 +18,8 @@ mod overlaps;
 mod permissions;
 mod project;
 mod questions;
+mod reviewer;
+mod reviewer_text;
 mod settings;
 mod settings_labels;
 mod settings_text;

@@ -11,7 +11,7 @@ use crate::{
 use kas_domain::{
     MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const SEND_BACK_COMMENT_MAX: usize = 4000;
 
@@ -22,6 +22,7 @@ pub struct ReviewService {
     checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
     autonomy: Option<Arc<AutonomyService>>,
+    reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
 }
 
 impl ReviewService {
@@ -34,6 +35,7 @@ impl ReviewService {
             checkpoints: None,
             rules: None,
             autonomy: None,
+            reviewer: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -67,7 +69,27 @@ impl ReviewService {
             checkpoints,
             rules,
             autonomy,
+            reviewer: Arc::clone(&self.reviewer),
         })
+    }
+
+    /// Binds the optional reviewer so approve/send-back can gate and cancel reviews.
+    pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
+        *crate::services::lock(&self.reviewer) = Some(reviewer);
+    }
+
+    async fn reviewer_gate(&self, scope: ProjectScope, task: TaskId) -> AppResult<()> {
+        let bound = crate::services::lock(&self.reviewer).clone();
+        let Some(reviewer) = bound else {
+            return Ok(());
+        };
+        if !reviewer.is_open(task).await? {
+            return Ok(());
+        }
+        if matches!(scope, ProjectScope::Project(_)) {
+            return Err(AppError::Validation("review in progress".into()));
+        }
+        reviewer.cancel_open_for_task(task).await
     }
 
     /// Loads the task and a branch review when the assignee has a worktree.
@@ -96,6 +118,7 @@ impl ReviewService {
                 "task must be in review to approve".into(),
             ));
         }
+        self.reviewer_gate(scope, task_id).await?;
         let target = self.resolve_target(&task).await?;
         let merge_commit = match target {
             ReviewTarget::NoAssignee | ReviewTarget::InPlace => None,
@@ -165,6 +188,7 @@ impl ReviewService {
                 "task must be in review to request changes".into(),
             ));
         }
+        self.reviewer_gate(scope, task_id).await?;
         let title = before.title().as_str().to_owned();
         let project = before.project_id();
         let assignee = before.assignee();

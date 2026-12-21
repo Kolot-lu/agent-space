@@ -383,6 +383,18 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         project: Some(project.clone()),
         window: kas_protocol::StatsWindowDto::Last30Days,
     }))
+    .chain(std::iter::once(Command::GetReviewerPolicy {
+        project: project.clone(),
+    }))
+    .chain(std::iter::once(Command::SetReviewerPolicy {
+        project: project.clone(),
+        enabled: true,
+        choice: None,
+    }))
+    .chain(std::iter::once(Command::ListTaskReviews {
+        project: project.clone(),
+        task: kas_protocol::TaskId::new("00000000-0000-0000-0000-000000000003"),
+    }))
     .collect()
 }
 

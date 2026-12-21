@@ -12,10 +12,10 @@ use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
     FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakePlanRepo,
-    FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeRuleRepo, FakeSecretRepo,
-    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeUsageRepo, FakeWorkspace,
-    FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
-    InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeReviewRepo, FakeRuleRepo,
+    FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeUsageRepo,
+    FakeWorkspace, FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo,
+    InMemorySecretStore, InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
     ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
     write_bare_git_dir,
 };
@@ -24,8 +24,9 @@ use kas_app::{
     CommandService, EventBus, LimitService, MailboxService, MessageDeliverer, ModelCatalogRepo,
     ModelCatalogService, ModelOption, OnboardingService, PlanService, ProjectService,
     ProviderInstallPorts, ProviderSetupService, QuestionPolicy, QuestionRepo, QuestionService,
-    ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StatsService,
-    StorageDeps, StorageMarks, StorageScanner, StorageService, UsageRepo, UsageService,
+    ReportService, ReviewRepo, ReviewerService, SecretStore, SecretsService, SettingsRepo,
+    SettingsService, StatsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    UsageRepo, UsageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -291,9 +292,9 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&storage),
         overlap,
         Arc::clone(&settings),
-        catalog,
-        review,
-        checkpoints,
+        catalog.clone(),
+        review.clone(),
+        checkpoints.clone(),
         Arc::clone(&limits),
         Arc::clone(&memory),
         context,
@@ -305,10 +306,26 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         report_deps.clone(),
         Arc::new(InMemoryReportRepo::new()),
         Arc::clone(&feed),
-        report_mailbox,
+        report_mailbox.clone(),
         app.tasks().clone(),
     ));
     reports.bind_autonomy(Arc::clone(&autonomy));
+    let reviewer = ReviewerService::new(
+        report_deps.clone(),
+        Arc::new(FakeReviewRepo::new()) as Arc<dyn ReviewRepo>,
+        Arc::clone(&feed),
+        Arc::clone(&report_mailbox),
+        Arc::clone(&autonomy),
+    );
+    reports.bind_reviewer(Arc::clone(&reviewer));
+    review.bind_reviewer(Arc::clone(&reviewer));
+    reviewer.bind(
+        Arc::clone(&agents),
+        Arc::clone(&review),
+        Arc::clone(&catalog),
+        Arc::clone(&rules),
+        Arc::clone(&checkpoints),
+    );
     let usage_repo =
         Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&report_deps.tasks))) as Arc<dyn UsageRepo>;
     let usage = UsageService::new(
@@ -322,6 +339,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     usage.bind_agents(&agents);
     agents.bind_usage(Arc::clone(&usage));
     reports.bind_usage(Arc::clone(&usage));
+    reviewer.bind_usage(Arc::clone(&usage));
     agents.bind_reports(Arc::clone(&reports));
     let detector = Arc::new(FakeRepoDetector::new());
     let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
@@ -375,7 +393,8 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .with_usage(usage)
         .with_stats(stats)
         .with_onboarding(onboarding)
-        .with_questions(questions);
+        .with_questions(questions)
+        .with_reviewer(reviewer);
     Fixture {
         tokens,
         app,

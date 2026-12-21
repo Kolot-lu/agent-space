@@ -134,15 +134,20 @@ pub(super) fn assemble_services(
         panic: graph.panic,
         // Review is built before crash recovery; attach rules once the memory stack exists
         // so `/ui` and `/mcp` share one rules-aware instance.
-        review: graph
-            .review
-            .with_rules(Arc::clone(&ready.memory_stack.rules)),
+        review: {
+            let review = graph
+                .review
+                .with_rules(Arc::clone(&ready.memory_stack.rules));
+            review.bind_reviewer(Arc::clone(&graph.reviewer));
+            review
+        },
         checkpoints: graph.checkpoints,
         timeline: graph.timeline,
         reports: graph.reports,
         autonomy: graph.autonomy,
         usage: graph.usage,
         stats: graph.stats,
+        reviewer: graph.reviewer,
         secrets: wired.secrets,
         data: graph.data,
         limits: ready.limits,

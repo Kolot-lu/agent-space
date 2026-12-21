@@ -130,6 +130,16 @@ async fn autonomy_repo_suite() {
 }
 
 #[tokio::test]
+async fn review_repo_suite() {
+    suites::review_repo::run(
+        &InMemoryProjectRepo::new(),
+        &kas_app::testing::InMemoryTaskRepo::new(),
+        &kas_app::testing::FakeReviewRepo::new(),
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn onboarding_repo_suite() {
     suites::onboarding_repo::run(
         &InMemoryProjectRepo::new(),

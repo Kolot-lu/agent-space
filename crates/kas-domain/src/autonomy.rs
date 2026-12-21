@@ -1,6 +1,6 @@
 //! Autonomy policy, stop reasons and state transitions.
 
-use crate::{PermissionRequestId, PhaseId, TaskId};
+use crate::{ModelChoice, PermissionRequestId, PhaseId, TaskId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -26,12 +26,50 @@ pub struct Budget {
     pub max_minutes: Option<u32>,
 }
 
+/// Optional reviewer agent for completed tasks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ReviewerPolicy {
+    enabled: bool,
+    choice: Option<ModelChoice>,
+}
+
+impl ReviewerPolicy {
+    /// Reviewer off, no model choice.
+    #[must_use]
+    pub const fn disabled() -> Self {
+        Self {
+            enabled: false,
+            choice: None,
+        }
+    }
+
+    /// Builds a reviewer policy.
+    #[must_use]
+    pub const fn new(enabled: bool, choice: Option<ModelChoice>) -> Self {
+        Self { enabled, choice }
+    }
+
+    /// Whether the reviewer runs on completed tasks.
+    #[must_use]
+    pub const fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// Chosen reviewer model; `None` means suggestion.
+    #[must_use]
+    pub fn choice(&self) -> Option<&ModelChoice> {
+        self.choice.as_ref()
+    }
+}
+
 /// Per-project autonomy settings. Fields are private; constructors validate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutonomyPolicy {
     mode: AutonomyMode,
     max_consecutive_failures: u8,
     budget: Budget,
+    #[serde(default)]
+    reviewer: ReviewerPolicy,
 }
 
 impl AutonomyPolicy {
@@ -42,6 +80,7 @@ impl AutonomyPolicy {
             mode: AutonomyMode::Manual,
             max_consecutive_failures: 3,
             budget: Budget::default(),
+            reviewer: ReviewerPolicy::disabled(),
         }
     }
 
@@ -64,7 +103,21 @@ impl AutonomyPolicy {
             mode,
             max_consecutive_failures,
             budget,
+            reviewer: ReviewerPolicy::disabled(),
         })
+    }
+
+    /// Reviewer agent settings.
+    #[must_use]
+    pub fn reviewer(&self) -> &ReviewerPolicy {
+        &self.reviewer
+    }
+
+    /// Returns this policy with `reviewer` replaced.
+    #[must_use]
+    pub fn with_reviewer(mut self, reviewer: ReviewerPolicy) -> Self {
+        self.reviewer = reviewer;
+        self
     }
 
     /// Selected autonomy mode.

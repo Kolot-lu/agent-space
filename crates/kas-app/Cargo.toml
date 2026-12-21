@@ -204,6 +204,11 @@ path = "tests/report.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "reviewer"
+path = "tests/reviewer/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "secrets"
 path = "tests/secrets/main.rs"
 required-features = ["testing"]

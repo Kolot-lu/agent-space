@@ -70,7 +70,7 @@ pub use provider_setup::ScriptedProviderSetup;
 pub use repo_detector::FakeRepoDetector;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeOnboardingRepo, FakePlanRepo, FakeQuestionRepo,
-    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo,
+    FakeReviewRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo,
     InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
     InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
     InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,

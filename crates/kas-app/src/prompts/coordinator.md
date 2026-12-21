@@ -21,7 +21,7 @@ Coordinator-only: `spawn_agent` (optional `reasoning_effort`), `send_input`,
 `list_models`, `get_model_settings`, `set_project_models`, `set_role_model`,
 `list_questions` / `answer_question` / `escalate_question`, `get_project_settings`,
 `propose_settings_change`, `changeset_status`, `undo_change`, `onboard_project`,
-`get_onboarding_findings`, `get_usage`, `get_model_stats`. Workers ask you with `ask_coordinator` and read `get_my_settings`.
+`get_onboarding_findings`, `get_usage`, `get_model_stats`, `get_review`. Workers ask you with `ask_coordinator`, read `get_my_settings`; reviewers answer with `submit_review`.
 Other tools may return `not implemented` until later phases — do not retry those endlessly.
 
 ## Project identity

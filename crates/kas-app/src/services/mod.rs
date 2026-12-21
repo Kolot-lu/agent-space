@@ -28,6 +28,7 @@ mod question;
 mod report;
 mod resources;
 mod review;
+mod reviewer;
 mod rules;
 mod secrets;
 mod settings;
@@ -84,6 +85,7 @@ pub use resources::{
     DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
 };
 pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
+pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{
     ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleGate, RuleInput, RulePairIssue,
     RuleView, RulesService, rule_issue_line,

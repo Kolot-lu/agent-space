@@ -198,6 +198,13 @@ pub enum AppEvent {
         /// Budget status at the crossing.
         status: BudgetStatus,
     },
+    /// A task review record changed.
+    TaskReviewChanged {
+        /// Project the review belongs to.
+        project: ProjectId,
+        /// Task whose review changed.
+        task: TaskId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

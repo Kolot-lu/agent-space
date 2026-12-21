@@ -22,6 +22,7 @@ mod questions;
 mod report;
 mod resources;
 mod review;
+mod reviewer;
 mod rules;
 mod rules_import;
 mod secrets;
@@ -44,8 +45,9 @@ use kas_app::{
     CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, ModelCatalogService, OnboardingService, OverlapService,
     PanicService, PlanService, ProjectService, ProviderSetupService, QuestionService,
-    ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
-    StatsService, StorageService, TaskService, TimelineService, ToolingService, UsageService,
+    ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    SettingsService, StatsService, StorageService, TaskService, TimelineService, ToolingService,
+    UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -90,6 +92,7 @@ pub(crate) struct Handler {
     tooling: Arc<ToolingService>,
     usage: Arc<UsageService>,
     stats: Arc<StatsService>,
+    reviewer: Arc<ReviewerService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -143,6 +146,7 @@ impl Handler {
             tooling: host.tooling,
             usage: host.usage,
             stats: host.stats,
+            reviewer: host.reviewer,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

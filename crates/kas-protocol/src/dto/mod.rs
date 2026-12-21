@@ -21,6 +21,7 @@ mod provider_setup;
 mod questions;
 mod report;
 mod resources;
+mod reviewer;
 mod rules;
 mod secrets;
 mod settings;
@@ -91,6 +92,10 @@ pub use report::{FeedEntryDto, FeedKind, ReportDto, ReportOutcome};
 pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView,
+};
+pub use reviewer::{
+    FindingSeverityDto, ReviewFindingDto, ReviewStateDto, ReviewVerdictDto, ReviewerPolicyDto,
+    TaskReviewRecordDto,
 };
 pub use rules::{
     CheckKind, RuleCheck, RuleExportFile, RuleFileFormat, RuleImportCandidate, RuleImportPreview,

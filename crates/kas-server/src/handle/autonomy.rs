@@ -38,7 +38,8 @@ impl Handler {
             Err(error) => return Outcome::Failure { error },
         };
         self.autonomy_write(project, move |autonomy, id| async move {
-            autonomy.set_policy(id, policy).await
+            let stored = autonomy.get(id).await?.policy.reviewer().clone();
+            autonomy.set_policy(id, policy.with_reviewer(stored)).await
         })
         .await
     }

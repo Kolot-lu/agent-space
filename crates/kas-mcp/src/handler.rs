@@ -35,6 +35,7 @@ mod secrets;
 mod settings_parse;
 mod storage;
 mod worker;
+mod worker_review;
 
 /// Shared rmcp imports for `#[tool]` handler modules (avoids duplicated use-blocks).
 pub(crate) mod tool_prelude {
@@ -70,6 +71,7 @@ impl McpHandler {
             + Self::memory_write_router()
             + Self::memory_context_router()
             + Self::worker_router()
+            + Self::worker_review_router()
             + Self::commands_router()
             + Self::storage_router()
             + Self::plan_read_router()
@@ -91,7 +93,8 @@ impl McpHandler {
     /// Both toolsets on one router (role checks inside coordinator/worker tools).
     #[must_use]
     pub(crate) fn combined(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tools = Self::coordinator_tool_router() + Self::worker_router();
+        let tools =
+            Self::coordinator_tool_router() + Self::worker_router() + Self::worker_review_router();
         Self::with_router(tokens, app, tools)
     }
 
@@ -115,6 +118,7 @@ impl McpHandler {
             + Self::coord_tooling_router()
             + Self::coord_usage_router()
             + Self::coord_stats_router()
+            + Self::coord_reviewer_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()

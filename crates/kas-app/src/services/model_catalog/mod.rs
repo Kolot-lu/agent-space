@@ -76,6 +76,23 @@ impl ModelCatalogService {
         self.fallback_view(provider)
     }
 
+    /// Catalog of a Ready provider; `None` when setup is not Ready.
+    ///
+    /// Uses the same Ready check as [`Self::refresh`].
+    ///
+    /// # Errors
+    /// Propagates setup status, connector, or storage failures.
+    pub async fn catalog_if_ready(
+        &self,
+        provider: &ProviderId,
+    ) -> AppResult<Option<ModelCatalogView>> {
+        let status = self.setup.status(provider).await?;
+        if status.state != ProviderSetupState::Ready {
+            return Ok(None);
+        }
+        self.catalog(provider).await.map(Some)
+    }
+
     /// Runs discovery when the provider is Ready; saves and emits on success.
     ///
     /// Concurrent calls for the same provider share one discovery process. Discovery runs in a

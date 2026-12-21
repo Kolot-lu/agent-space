@@ -150,6 +150,7 @@ pub(super) fn build_mcp_surface(
     let mcp_app = mcp_app.with_stats(Arc::clone(&services.stats));
     let mcp_app = mcp_app.with_onboarding(Arc::clone(&services.onboarding));
     let mcp_app = mcp_app.with_questions(Arc::clone(&services.questions));
+    let mcp_app = mcp_app.with_reviewer(Arc::clone(&services.reviewer));
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:
     // Claude Code's streamable-HTTP client reports "failed to connect" without it.
     // No SSE keep-alive pings, so finite POST bodies complete.

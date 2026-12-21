@@ -228,6 +228,12 @@ async fn usage_repo_suite() {
 }
 
 #[tokio::test]
+async fn review_repo_suite() {
+    let store = memory_store();
+    suites::review_repo::run(&store.projects(), &store.tasks(), &store.reviews()).await;
+}
+
+#[tokio::test]
 async fn project_delete_removes_questions() {
     let store = memory_store();
     let project = ProjectId::from_uuid(Uuid::from_u128(71));

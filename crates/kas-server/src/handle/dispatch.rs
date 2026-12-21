@@ -477,6 +477,15 @@ impl Handler {
             Command::GetModelStats { project, window } => {
                 self.get_model_stats(project, window).await
             }
+            Command::GetReviewerPolicy { project } => self.get_reviewer_policy(project).await,
+            Command::SetReviewerPolicy {
+                project,
+                enabled,
+                choice,
+            } => self.set_reviewer_policy(project, enabled, choice).await,
+            Command::ListTaskReviews { project, task } => {
+                self.list_task_reviews(project, task).await
+            }
         }
     }
 }

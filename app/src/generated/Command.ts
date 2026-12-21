@@ -1272,4 +1272,28 @@ project?: ProjectId,
 /**
  * Time window for `finished_at`.
  */
-window: StatsWindowDto, };
+window: StatsWindowDto, } | { "type": "get_reviewer_policy", 
+/**
+ * Project id.
+ */
+project: ProjectId, } | { "type": "set_reviewer_policy", 
+/**
+ * Project id.
+ */
+project: ProjectId, 
+/**
+ * Whether the reviewer runs on completed tasks.
+ */
+enabled: boolean, 
+/**
+ * Chosen reviewer model; omitted means suggestion.
+ */
+choice?: ModelChoice, } | { "type": "list_task_reviews", 
+/**
+ * Project id.
+ */
+project: ProjectId, 
+/**
+ * Task id.
+ */
+task: TaskId, };

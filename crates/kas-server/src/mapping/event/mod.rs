@@ -115,6 +115,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::ToolingChanged { project } => tooling_changed(project),
         AppEvent::UsageChanged { project } => usage_changed(project),
         AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
+        AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
     }
     .into()
 }
@@ -168,6 +169,13 @@ fn question_changed(project: kas_domain::ProjectId, question: kas_domain::Questi
 fn usage_changed(project: kas_domain::ProjectId) -> Event {
     Event::UsageChanged {
         project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn task_review_changed(project: kas_domain::ProjectId, task: kas_domain::TaskId) -> Event {
+    Event::TaskReviewChanged {
+        project: wire::ProjectId::new(project.to_string()),
+        task: wire::TaskId::new(task.to_string()),
     }
 }
 

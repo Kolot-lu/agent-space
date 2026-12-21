@@ -28,6 +28,7 @@ mod questions;
 mod report;
 mod resources;
 mod review;
+mod reviewer;
 mod rules;
 mod rules_import;
 mod secrets;
@@ -80,6 +81,7 @@ pub(crate) use questions::{parse_question_id, question, save_as_in};
 pub(crate) use report::{feed_entry, report};
 pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};
+pub(crate) use reviewer::{reviewer_policy, reviewer_policy_in, task_review_record};
 pub(crate) use rules::{
     rule_checks_in, rule_filter_in, rule_history, rule_input_in, rule_issue, rule_pair, rule_view,
     stale_rule,

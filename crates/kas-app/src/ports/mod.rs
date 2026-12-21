@@ -34,6 +34,7 @@ mod repo_files;
 mod reports;
 mod repos;
 mod resources;
+mod reviews;
 mod rules;
 mod search_index;
 mod secrets;
@@ -101,6 +102,7 @@ pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, HostProbe, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView, StoredResources,
 };
+pub use reviews::ReviewRepo;
 pub use rules::RuleRepo;
 pub use search_index::SearchIndex;
 pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};

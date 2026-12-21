@@ -130,6 +130,10 @@ define_id!(
     /// Identifies a [`TokenBudget`](crate::TokenBudget).
     BudgetId
 );
+define_id!(
+    /// Identifies a [`TaskReviewRecord`](crate::TaskReviewRecord).
+    ReviewId
+);
 
 #[cfg(test)]
 mod tests {

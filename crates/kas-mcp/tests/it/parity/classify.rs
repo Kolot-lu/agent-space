@@ -132,6 +132,11 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
         Command::GetModelStats { .. } => Some(Parity::UiOnly(
             "model stats page is a user view; agents use get_model_stats",
         )),
+        Command::GetReviewerPolicy { .. }
+        | Command::SetReviewerPolicy { .. }
+        | Command::ListTaskReviews { .. } => Some(Parity::UiOnly(
+            "reviewer policy and stored findings are user controls; agents use get_review",
+        )),
         _ => None,
     }
 }
@@ -452,5 +457,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SaveBudget { .. } => "SaveBudget",
         Command::DeleteBudget { .. } => "DeleteBudget",
         Command::GetModelStats { .. } => "GetModelStats",
+        Command::GetReviewerPolicy { .. } => "GetReviewerPolicy",
+        Command::SetReviewerPolicy { .. } => "SetReviewerPolicy",
+        Command::ListTaskReviews { .. } => "ListTaskReviews",
     }
 }

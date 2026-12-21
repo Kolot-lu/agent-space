@@ -202,6 +202,11 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             tooling,
             usage,
             stats,
+            reviewer: super::test_reviewer_service(
+                &deps,
+                Arc::clone(&mailbox),
+                Arc::clone(&autonomy),
+            ),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),

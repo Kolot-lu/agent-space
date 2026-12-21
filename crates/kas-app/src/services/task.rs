@@ -17,6 +17,7 @@ pub struct TaskService {
     deps: Deps,
     gate: Option<Arc<dyn CompletionGate>>,
     agents: Arc<Mutex<Option<Arc<AgentService>>>>,
+    reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
 }
 
 impl TaskService {
@@ -27,6 +28,7 @@ impl TaskService {
             deps,
             gate: None,
             agents: Arc::new(Mutex::new(None)),
+            reviewer: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -40,6 +42,11 @@ impl TaskService {
     /// Binds the agent service that recopies skills when a task starts.
     pub fn bind_agents(&self, agents: Arc<AgentService>) {
         *crate::services::lock(&self.agents) = Some(agents);
+    }
+
+    /// Binds the optional reviewer so leaving Review cancels an open record.
+    pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
+        *crate::services::lock(&self.reviewer) = Some(reviewer);
     }
 
     /// Creates a todo task after ensuring the project exists.
@@ -126,8 +133,17 @@ impl TaskService {
         command: TaskCommand,
     ) -> AppResult<Task> {
         let mut task = self.get(scope, id).await?;
+        let was_review = matches!(task.status(), TaskStatus::Review);
         task.apply_at(command, self.deps.clock.now())?;
         let task = self.save_task(task).await?;
+        let reviewer = crate::services::lock(&self.reviewer).clone();
+        if was_review
+            && !matches!(task.status(), TaskStatus::Review)
+            && let Some(reviewer) = reviewer
+            && let Err(err) = reviewer.cancel_open_for_task(task.id()).await
+        {
+            tracing::warn!(%err, "reviewer cancel after leaving Review failed");
+        }
         match command {
             TaskCommand::Start => {
                 maybe_auto_checkpoint(&self.deps, &task, LABEL_BEFORE_START).await;

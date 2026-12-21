@@ -398,8 +398,11 @@ pub(crate) const V25: &str = include_str!("migrations/v25.sql");
 /// Schema V26: token usage ledger, standing budgets and announced warning levels.
 pub(crate) const V26: &str = include_str!("migrations/v26.sql");
 
+/// Schema V27: task reviewer records.
+pub(crate) const V27: &str = include_str!("migrations/v27.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 26;
+pub const LATEST: u32 = 27;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -434,6 +437,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V24", V24),
         ("V25", V25),
         ("V26", V26),
+        ("V27", V27),
     ]
 }
 
@@ -483,6 +487,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (24, V24),
         (25, V25),
         (26, V26),
+        (27, V27),
     ];
     for &(version, sql) in steps {
         if version > target {

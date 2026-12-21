@@ -75,6 +75,7 @@ pub fn memory_deps_with_mcp(
         onboarding: Arc::new(crate::testing::FakeOnboardingRepo::new()),
         tooling: Arc::new(crate::testing::FakeToolingRepo::new()),
         usage: None,
+        reviews: None,
     });
     Deps {
         projects,

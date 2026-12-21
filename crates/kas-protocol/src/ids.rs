@@ -102,6 +102,10 @@ wire_id!(
     /// Opaque standing token-budget id string on the wire.
     BudgetId
 );
+wire_id!(
+    /// Opaque task-review id string on the wire.
+    ReviewId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

@@ -192,4 +192,12 @@ project: ProjectId,
 /**
  * Budget status at the crossing.
  */
-status: BudgetStatusDto, };
+status: BudgetStatusDto, } | { "type": "task_review_changed", 
+/**
+ * Project the review belongs to.
+ */
+project: ProjectId, 
+/**
+ * Task whose review changed.
+ */
+task: TaskId, };

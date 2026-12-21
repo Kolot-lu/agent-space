@@ -25,9 +25,9 @@ pub use repos::{
     SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
     SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
     SqliteModelCatalogRepo, SqliteOnboardingRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteRuleRepo, SqliteSearchIndex,
-    SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
-    SqliteToolingRepo, SqliteUsageRepo,
+    SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo,
+    SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
+    SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -216,6 +216,12 @@ impl Store {
     #[must_use]
     pub fn usage(&self) -> SqliteUsageRepo {
         SqliteUsageRepo::new(self.db.clone())
+    }
+
+    /// Task-review repository sharing this store's connection.
+    #[must_use]
+    pub fn reviews(&self) -> SqliteReviewRepo {
+        SqliteReviewRepo::new(self.db.clone())
     }
 
     /// Permission request repository handle sharing this store's connection.

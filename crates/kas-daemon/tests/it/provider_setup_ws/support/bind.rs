@@ -200,7 +200,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),
-        autonomy: bind_autonomy,
+        autonomy: Arc::clone(&bind_autonomy),
         secrets: bind_secrets,
         questions: kas_server::testing::test_question_service(
             &deps,
@@ -220,6 +220,11 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
                 as Arc<dyn kas_app::ports::FeedRepo>,
         ),
         stats: kas_server::testing::test_stats_service(&deps, &settings_service),
+        reviewer: kas_server::testing::test_reviewer_service(
+            &deps,
+            Arc::clone(&mailbox),
+            Arc::clone(&bind_autonomy),
+        ),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

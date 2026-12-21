@@ -13,6 +13,7 @@ mod changesets;
 mod harness;
 mod harness_flags;
 mod harness_state;
+mod reviewer;
 mod semantic;
 mod ws;
 
@@ -279,6 +280,7 @@ pub fn fake_doctor_runner() -> DoctorRunner {
 pub use changesets::{TestChangesetDeps, TestChangesets, test_changeset_services};
 pub use harness::serve_ui;
 pub use harness_state::UiHarness;
+pub use reviewer::test_reviewer_service;
 
 /// Connects, sends hello, and waits for welcome.
 pub async fn connect_welcomed(url: &str, token: &str, client: &str) -> ws::WsStream {

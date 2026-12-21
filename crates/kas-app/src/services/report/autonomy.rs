@@ -17,6 +17,11 @@ impl ReportService {
         *crate::services::lock(&self.usage) = Some(usage);
     }
 
+    /// Binds the optional reviewer so completed tasks can be queued for review.
+    pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
+        *crate::services::lock(&self.reviewer) = Some(reviewer);
+    }
+
     /// Runs report and budget stop checks after a report is stored.
     pub(super) async fn after_submit(&self, report: &Report) {
         let autonomy = crate::services::lock(&self.autonomy).clone();
@@ -48,6 +53,13 @@ impl ReportService {
                 body.push('\n');
                 body.push_str(&line);
             }
+        }
+        let reviewer = crate::services::lock(&self.reviewer).clone();
+        if let Some(reviewer) = reviewer
+            && let Some(line) = reviewer.reviewer_wait_line(report.project()).await
+        {
+            body.push('\n');
+            body.push_str(line);
         }
         body
     }

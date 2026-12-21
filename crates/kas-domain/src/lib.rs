@@ -29,6 +29,8 @@ mod project;
 mod question;
 mod repo;
 mod report;
+mod review;
+mod review_finding;
 mod rule;
 mod secret;
 mod stats;
@@ -50,8 +52,8 @@ pub use account_usage::{
 pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 pub use attachment::{Attachment, AttachmentKind};
 pub use autonomy::{
-    AutonomyMode, AutonomyPolicy, AutonomyState, Budget, StopReason as AutonomyStopReason,
-    format_token_count,
+    AutonomyMode, AutonomyPolicy, AutonomyState, Budget, ReviewerPolicy,
+    StopReason as AutonomyStopReason, format_token_count,
 };
 pub use changeset::{
     ChangeAuthor, ChangeClass, ChangeItem, ChangeKind, Changeset, ItemStatus, UndoData,
@@ -68,7 +70,7 @@ pub use event::{
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, McpServerId,
     MemoryRecordId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
-    RepoId, ReportId, SecretId, SecretUseId, SkillId, TaskId,
+    RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -107,6 +109,8 @@ pub use question::{
 };
 pub use repo::Repo;
 pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
+pub use review::{ReviewState, ReviewVerdict, TaskReviewRecord};
+pub use review_finding::{FindingSeverity, ReviewFinding, suggest_reviewer};
 pub use rule::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CORRECTION_SIMILARITY, CheckKind,
     DUPLICATE_MIN_SIMILARITY, DaemonCheck, ExportFile, ImportCandidate, RuleCheck, RuleFileFormat,

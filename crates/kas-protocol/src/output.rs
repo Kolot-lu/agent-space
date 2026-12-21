@@ -503,4 +503,14 @@ pub enum CommandOutput {
         /// Rows, hints and unattributed count.
         stats: dto::ModelStatsDto,
     },
+    /// Reviewer policy for a project.
+    ReviewerPolicy {
+        /// Stored reviewer settings.
+        policy: dto::ReviewerPolicyDto,
+    },
+    /// Stored reviewer records for a task.
+    TaskReviews {
+        /// Reviews oldest first.
+        reviews: Vec<dto::TaskReviewRecordDto>,
+    },
 }

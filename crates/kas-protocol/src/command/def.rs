@@ -1356,4 +1356,30 @@ pub enum Command {
         /// Time window for `finished_at`.
         window: StatsWindowDto,
     },
+    /// Reviewer policy for a project. UI-only.
+    /// Returns [`CommandOutput::ReviewerPolicy`](crate::CommandOutput::ReviewerPolicy).
+    GetReviewerPolicy {
+        /// Project id.
+        project: ProjectId,
+    },
+    /// Replaces the reviewer policy. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetReviewerPolicy {
+        /// Project id.
+        project: ProjectId,
+        /// Whether the reviewer runs on completed tasks.
+        enabled: bool,
+        /// Chosen reviewer model; omitted means suggestion.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        choice: Option<ModelChoice>,
+    },
+    /// Stored reviewer records for one task. UI-only.
+    /// Returns [`CommandOutput::TaskReviews`](crate::CommandOutput::TaskReviews).
+    ListTaskReviews {
+        /// Project id.
+        project: ProjectId,
+        /// Task id.
+        task: TaskId,
+    },
 }

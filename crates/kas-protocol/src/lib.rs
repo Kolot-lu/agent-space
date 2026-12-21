@@ -26,8 +26,8 @@ pub use dto::{
     CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Confidence,
     DetectedRepo, DeviceProfile, DiskLevel, DoctorReport, EdgeKind, EmbedderState, EnvBindingDto,
     EnvFindingDto, EnvImportItemDto, EnvKeyDto, Estimate, FeedEntryDto, FeedKind, FileChange,
-    FolderScan, Forecast, HostFacts, IconColor, InstallProgress, InstallStep, IsolationMode,
-    ItemStatusDto, KeepReason, KeptItem, Killer, KindCount, LimitState, LimitsMode,
+    FindingSeverityDto, FolderScan, Forecast, HostFacts, IconColor, InstallProgress, InstallStep,
+    IsolationMode, ItemStatusDto, KeepReason, KeptItem, Killer, KindCount, LimitState, LimitsMode,
     McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto, McpServerInputDto,
     McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportDto, McpTransportWriteDto,
     MemoryHit, MemoryKind, MemoryPolicy, MemoryRecordView, MemorySearchView, MemoryStatus, Message,
@@ -44,7 +44,8 @@ pub use dto::{
     ProviderSetupState, ProviderSetupStatus, QuestionAnswerDto, QuestionDto, QuestionStatusDto,
     QueueReason, Recipient, Reconciliation, RecordStatus, RecordVersion, RepoOnboardingFindingsDto,
     RepoSettingsViewDto, ReportDto, ReportOutcome, ResourceBudget, ResourceView, RestoreOutcome,
-    ResumeStatus, ReviewTarget, RoleFilterDto, RoleModel, RoleModelSourceDto, RoleModelViewDto,
+    ResumeStatus, ReviewFindingDto, ReviewStateDto, ReviewTarget, ReviewVerdictDto,
+    ReviewerPolicyDto, RoleFilterDto, RoleModel, RoleModelSourceDto, RoleModelViewDto,
     RollbackOutcome, RuleCheck, RuleCountsDto, RuleExportFile, RuleFileFormat, RuleImportCandidate,
     RuleImportPreview, RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue,
     RuleScope, RuleSource, RuleView, SaveAsDto, SearchKind, SearchMode, SecretDto,
@@ -53,10 +54,10 @@ pub use dto::{
     SkillInputDto, SkillSourceDto, SkillViewDto, SourceRef, StaleReason, StaleRule, StatsWindowDto,
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
     SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
-    TaskReview, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry, TimelineLane,
-    TimelineRef, TokenBudgetDto, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageGroupDto,
-    UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageRowDto,
-    UsageSource, UsageSummaryDto, UsageWindowDto, WaitMode,
+    TaskReview, TaskReviewRecordDto, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry,
+    TimelineLane, TimelineRef, TokenBudgetDto, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
+    UsageGroupDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
+    UsageRowDto, UsageSource, UsageSummaryDto, UsageWindowDto, WaitMode,
 };
 pub use dto::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
@@ -69,7 +70,7 @@ pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
     MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId,
-    RequestId, SecretId, TaskId, UnixMillis,
+    RequestId, ReviewId, SecretId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 

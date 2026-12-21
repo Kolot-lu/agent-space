@@ -35,6 +35,7 @@ pub struct ReportService {
     tasks: TaskService,
     pub(super) autonomy: Arc<std::sync::Mutex<Option<Arc<AutonomyService>>>>,
     pub(super) usage: Arc<std::sync::Mutex<Option<Arc<UsageService>>>>,
+    pub(super) reviewer: Arc<std::sync::Mutex<Option<Arc<crate::ReviewerService>>>>,
 }
 
 impl ReportService {
@@ -55,6 +56,7 @@ impl ReportService {
             tasks,
             autonomy: Arc::new(std::sync::Mutex::new(None)),
             usage: Arc::new(std::sync::Mutex::new(None)),
+            reviewer: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
@@ -123,6 +125,13 @@ impl ReportService {
             )
             .await?;
         let report = self.submit(draft).await?;
+        let reviewer = crate::services::lock(&self.reviewer).clone();
+        if outcome == ReportOutcome::Completed
+            && let Some(reviewer) = reviewer
+            && let Err(err) = reviewer.on_task_in_review(&task, agent).await
+        {
+            tracing::warn!(%err, "reviewer on_task_in_review failed");
+        }
         Ok((task, report))
     }
 
@@ -139,6 +148,12 @@ impl ReportService {
         crashed: bool,
     ) -> AppResult<Option<Report>> {
         let loaded = self.load_agent(agent).await?;
+        let reviewer = crate::services::lock(&self.reviewer).clone();
+        if let Some(reviewer) = reviewer
+            && let Err(err) = reviewer.on_reviewer_failed(agent).await
+        {
+            tracing::warn!(%err, "reviewer crash requeue failed");
+        }
         let Some(task) = self.in_progress_task(agent, loaded.project_id()).await? else {
             return Ok(None);
         };

@@ -34,6 +34,8 @@ pub struct InMemoryProjectDataLinks {
     pub tooling: Arc<FakeToolingRepo>,
     /// Token usage ledger and budgets.
     pub usage: Option<Arc<FakeUsageRepo>>,
+    /// Task-review rows.
+    pub reviews: Option<Arc<super::FakeReviewRepo>>,
 }
 
 impl InMemoryProjectDataLinks {
@@ -53,6 +55,7 @@ impl InMemoryProjectDataLinks {
             onboarding,
             tooling,
             usage: None,
+            reviews: None,
         }
     }
 }
@@ -126,6 +129,9 @@ impl ProjectRepo for InMemoryProjectRepo {
             links.tooling.delete_by_project(id);
             if let Some(usage) = &links.usage {
                 usage.delete_by_project(id);
+            }
+            if let Some(reviews) = &links.reviews {
+                reviews.delete_by_project(id);
             }
         }
         lock(&self.table)

@@ -7,8 +7,8 @@ use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
     CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
     OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
-    SecretsService, SettingsService, StatsService, StorageService, TaskService, ToolingService,
-    UsageService,
+    ReviewerService, SecretsService, SettingsService, StatsService, StorageService, TaskService,
+    ToolingService, UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -44,6 +44,7 @@ pub struct McpApp {
     stats: Option<Arc<StatsService>>,
     onboarding: Option<Arc<OnboardingService>>,
     questions: Option<Arc<QuestionService>>,
+    reviewer: Option<Arc<ReviewerService>>,
 }
 
 impl Clone for McpApp {
@@ -78,6 +79,7 @@ impl Clone for McpApp {
             stats: self.stats.clone(),
             onboarding: self.onboarding.clone(),
             questions: self.questions.clone(),
+            reviewer: self.reviewer.clone(),
         }
     }
 }
@@ -139,6 +141,7 @@ impl McpApp {
             stats: None,
             onboarding: None,
             questions: None,
+            reviewer: None,
         };
         app.tasks.bind_agents(Arc::clone(&app.agents));
         app
@@ -228,6 +231,15 @@ impl McpApp {
     #[must_use]
     pub fn with_questions(mut self, questions: Arc<QuestionService>) -> Self {
         self.questions = Some(questions);
+        self
+    }
+
+    /// Attaches the optional reviewer agent (`submit_review`, `get_review`).
+    #[must_use]
+    pub fn with_reviewer(mut self, reviewer: Arc<ReviewerService>) -> Self {
+        self.tasks.bind_reviewer(Arc::clone(&reviewer));
+        self.review.bind_reviewer(Arc::clone(&reviewer));
+        self.reviewer = Some(reviewer);
         self
     }
 
@@ -397,6 +409,12 @@ impl McpApp {
     #[must_use]
     pub fn questions(&self) -> Option<&QuestionService> {
         self.questions.as_deref()
+    }
+
+    /// Optional reviewer agent, when wired.
+    #[must_use]
+    pub fn reviewer(&self) -> Option<&ReviewerService> {
+        self.reviewer.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

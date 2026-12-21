@@ -205,4 +205,11 @@ pub enum Event {
         /// Budget status at the crossing.
         status: BudgetStatusDto,
     },
+    /// A task review record changed.
+    TaskReviewChanged {
+        /// Project the review belongs to.
+        project: ProjectId,
+        /// Task whose review changed.
+        task: TaskId,
+    },
 }

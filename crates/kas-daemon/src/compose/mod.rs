@@ -234,6 +234,19 @@ async fn finish_compose(
             tooling,
         },
     );
+    services.reviewer.bind(
+        Arc::clone(&services.agents),
+        Arc::clone(&services.review),
+        Arc::clone(&services.model_catalog),
+        Arc::clone(&services.rules),
+        Arc::clone(&services.checkpoints),
+    );
+    services.reviewer.bind_usage(Arc::clone(&services.usage));
+    services
+        .reviewer
+        .recover_after_crash()
+        .await
+        .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
     Ok(services.into_composed(host.deps, host.mcp_tokens, listener, config.ui_token))
 }

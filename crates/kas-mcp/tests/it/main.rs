@@ -16,6 +16,7 @@ mod questions_scope;
 mod remaining_scope;
 mod remaining_scope_rest;
 mod reports;
+mod reviewer;
 mod secrets;
 mod settings;
 mod skills;

@@ -27,8 +27,8 @@ use kas_app::{
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
     ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
     ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
-    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
-    ToolingService, UsageService,
+    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
+    TimelineService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -105,6 +105,8 @@ pub struct UiHost {
     pub usage: Arc<UsageService>,
     /// Model stats read model, shared with `/mcp`.
     pub stats: Arc<StatsService>,
+    /// Optional reviewer agent for completed tasks.
+    pub reviewer: Arc<ReviewerService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -149,6 +151,7 @@ pub struct UiServer {
     tooling: Arc<ToolingService>,
     usage: Arc<UsageService>,
     stats: Arc<StatsService>,
+    reviewer: Arc<ReviewerService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -206,6 +209,7 @@ impl UiServer {
             tooling: host.tooling,
             usage: host.usage,
             stats: host.stats,
+            reviewer: host.reviewer,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -248,6 +252,7 @@ impl UiServer {
             tooling: self.tooling,
             usage: self.usage,
             stats: self.stats,
+            reviewer: self.reviewer,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

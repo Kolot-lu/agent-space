@@ -7,8 +7,9 @@ use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
     MailboxNotifier, MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
-    ResourceGovernor, ReviewService, SettingsRepo, StatsService, StorageDeps, StorageMarks,
-    StorageScanner, StorageService, TaskService, TimelineService, UsageService, build_agent_graph,
+    ResourceGovernor, ReviewService, ReviewerService, SettingsRepo, StatsService, StorageDeps,
+    StorageMarks, StorageScanner, StorageService, TaskService, TimelineService, UsageService,
+    build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -31,6 +32,7 @@ pub(super) struct RuntimeGraph {
     pub autonomy: Arc<AutonomyService>,
     pub usage: Arc<UsageService>,
     pub stats: Arc<StatsService>,
+    pub reviewer: Arc<ReviewerService>,
     pub data: Arc<DataService>,
 }
 
@@ -53,12 +55,13 @@ pub(super) struct RuntimeInput<'a> {
 /// Returns command-service or data-service wiring failures.
 pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<RuntimeGraph> {
     let (agents, mailbox) = build_agent_graph(input.deps.clone());
+    let tasks = TaskService::new(input.deps.clone());
     let reports = Arc::new(ReportService::new(
         input.deps.clone(),
         Arc::new(input.store.reports()),
         Arc::new(input.store.feed()),
         Arc::clone(&mailbox),
-        TaskService::new(input.deps.clone()),
+        tasks.clone(),
     ));
     agents.bind_reports(Arc::clone(&reports));
     let deliverer: Arc<dyn MessageDeliverer> =
@@ -107,6 +110,16 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let (checkpoints, review) = wire_task_services(input.deps, &agents, &mailbox);
     let review = review.with_autonomy(Arc::clone(&autonomy));
+    let reviewer = ReviewerService::new(
+        input.deps.clone(),
+        Arc::new(input.store.reviews()),
+        Arc::new(input.store.feed()),
+        Arc::clone(&mailbox),
+        Arc::clone(&autonomy),
+    );
+    reports.bind_reviewer(Arc::clone(&reviewer));
+    review.bind_reviewer(Arc::clone(&reviewer));
+    tasks.bind_reviewer(Arc::clone(&reviewer));
     let timeline = TimelineService::new(input.deps.clone(), Arc::clone(&commands));
     let data = data::wire_data_service(
         input.store,
@@ -128,6 +141,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         autonomy,
         usage,
         stats,
+        reviewer,
         data,
     })
 }
