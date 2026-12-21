@@ -140,6 +140,7 @@ async fn command_env_points_tmp_into_the_zone() {
             argv: vec!["printf".into(), "ok".into()],
             agent: None,
             project: fx.project.id(),
+            secrets: kas_app::ResolvedSecrets::empty(),
         })
         .await
         .unwrap();

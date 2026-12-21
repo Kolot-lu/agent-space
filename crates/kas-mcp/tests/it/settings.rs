@@ -123,6 +123,7 @@ async fn project_settings_list_secret_names_without_values() {
                 description: "database".into(),
                 scope: SecretScope::Project,
                 env: SecretEnv::new("dev").expect("env"),
+                roles: None,
             },
             SecretValue::new(SEEDED).expect("value"),
         )

@@ -90,3 +90,19 @@ fn mcp_kinds_map_without_values() {
         ));
     }
 }
+
+#[test]
+fn set_secret_roles_round_trips_protocol_and_domain() {
+    let kind = ChangeKind::SetSecretRoles {
+        secret: SecretId::from_uuid(Uuid::from_u128(9)),
+        name: kas_domain::SecretName::new("API_TOKEN").expect("name"),
+        from: RoleFilter::All,
+        roles: RoleFilter::Roles(vec![kas_domain::RoleName::new("core").expect("role")]),
+    };
+    let dto = kind_out(&kind);
+    let json = serde_json::to_string(&dto).expect("json");
+    assert!(json.contains("set_secret_roles"), "{json}");
+    assert!(!json.contains("s3cr3t"), "{json}");
+    let back = super::kinds_in(vec![dto]).expect("in");
+    assert_eq!(back, vec![kind]);
+}

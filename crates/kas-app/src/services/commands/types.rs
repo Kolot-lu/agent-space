@@ -5,12 +5,13 @@ use crate::ports::{
     AgentRepo, Clock, CommandRunner, IdGen, MessageDeliverer, ProgressParsers, ProjectRepo,
     SettingsRepo, SystemMonitor,
 };
+use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What [`super::CommandService::run`] needs.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RunCommandRequest {
     /// Owning project.
     pub project: ProjectId,
@@ -26,6 +27,27 @@ pub struct RunCommandRequest {
     pub wait: WaitMode,
     /// Extra environment bindings for the process.
     pub env: Vec<(String, String)>,
+    /// Granted secret values injected after `env`. [`Debug`] prints names only.
+    pub secrets: ResolvedSecrets,
+}
+
+impl std::fmt::Debug for RunCommandRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RunCommandRequest")
+            .field("project", &self.project)
+            .field("agent", &self.agent)
+            .field("argv", &self.argv)
+            .field("cwd", &self.cwd)
+            .field("class", &self.class)
+            .field("wait", &self.wait)
+            .field(
+                "env",
+                &self.env.iter().map(|(key, _)| key).collect::<Vec<_>>(),
+            )
+            .field("secrets", &self.secrets)
+            .finish()
+    }
 }
 
 /// Filter for [`super::CommandService::list`].

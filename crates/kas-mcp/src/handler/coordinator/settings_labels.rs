@@ -17,6 +17,7 @@ pub(super) fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::SetSkillRoles { .. } => "set_skill_roles",
         ChangeKind::RemoveSkill { .. } => "remove_skill",
         ChangeKind::AttachSkill { .. } => "attach_skill",
+        ChangeKind::SetSecretRoles { .. } => "set_secret_roles",
     }
 }
 

@@ -116,6 +116,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::UsageChanged { project } => usage_changed(project),
         AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
+        AppEvent::SecretUsed { .. } => return None,
     }
     .into()
 }

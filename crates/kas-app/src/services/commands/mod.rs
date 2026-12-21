@@ -8,6 +8,7 @@ mod notify;
 mod ops;
 mod queue;
 mod run_task;
+mod secrets;
 mod service;
 mod state;
 mod stop;

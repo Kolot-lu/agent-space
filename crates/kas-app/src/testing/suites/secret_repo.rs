@@ -2,7 +2,9 @@
 
 use crate::ports::{ProjectRepo, SecretRepo};
 use crate::testing::suites::helpers::{save_suite_project, unwrap_ok};
-use kas_domain::{ProjectId, Secret, SecretEnv, SecretId, SecretName, SecretScope};
+use kas_domain::{
+    ProjectId, Secret, SecretEnv, SecretId, SecretName, SecretScope, SecretUse, SecretUseId,
+};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -63,6 +65,40 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn SecretRepo) {
     assert!(repo.delete(alpha.id()).await.is_ok());
     assert_eq!(unwrap_ok(repo.get(alpha.id()).await).flatten(), None);
     assert!(repo.delete(alpha.id()).await.is_ok());
+
+    let first = must_use(11, beta.id(), project, OffsetDateTime::UNIX_EPOCH);
+    let second = must_use(
+        12,
+        beta.id(),
+        project,
+        OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(1),
+    );
+    if let (Some(first), Some(second)) = (first, second) {
+        assert!(repo.record_use(&first).await.is_ok());
+        assert!(repo.record_use(&second).await.is_ok());
+        let listed = unwrap_ok(repo.list_uses(project, 1).await).unwrap_or_default();
+        assert_eq!(listed.first().map(SecretUse::id), Some(second.id()));
+        let both = unwrap_ok(repo.list_uses(project, 10).await).unwrap_or_default();
+        assert_eq!(both.len(), 2);
+        assert_eq!(both[0].id(), second.id());
+        assert_eq!(both[1].id(), first.id());
+    }
+}
+
+fn must_use(
+    n: u128,
+    secret: SecretId,
+    project: ProjectId,
+    at: OffsetDateTime,
+) -> Option<SecretUse> {
+    unwrap_ok(SecretUse::new(
+        SecretUseId::from_uuid(Uuid::from_u128(n)),
+        secret,
+        project,
+        None,
+        Some("echo".into()),
+        at,
+    ))
 }
 
 fn must_secret(n: u128, project: ProjectId, name: &str, env: &str) -> Option<Secret> {

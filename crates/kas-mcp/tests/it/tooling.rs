@@ -141,7 +141,8 @@ async fn seed_secret(fx: &super::common::fixture::Fixture) {
             fx.project_id,
             NewSecret {
                 name: SecretName::new("GITHUB_PAT").expect("name"),
-                description: "pat".into(),
+                description: "tooling pat".into(),
+                roles: None,
                 scope: SecretScope::Project,
                 env: SecretEnv::new("default").expect("env"),
             },

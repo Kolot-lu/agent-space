@@ -29,6 +29,15 @@ pub(crate) struct RunCommandArgs {
     /// Extra environment bindings.
     #[serde(default)]
     pub env: Vec<EnvVarArgs>,
+    /// Secret names to inject as environment variables.
+    #[serde(default)]
+    pub secrets: Option<Vec<String>>,
+    /// Environment label for secret lookup.
+    #[serde(default)]
+    pub secret_env: Option<String>,
+    /// Repo id used to prefer a repo-scoped secret.
+    #[serde(default)]
+    pub secret_repo: Option<String>,
 }
 
 /// Command id argument.

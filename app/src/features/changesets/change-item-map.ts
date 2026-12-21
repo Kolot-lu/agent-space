@@ -1,4 +1,9 @@
-import type { ChangeItemDto, ChangeKindDto, ItemStatusDto } from "../../generated";
+import type {
+  ChangeItemDto,
+  ChangeKindDto,
+  ItemStatusDto,
+  RoleFilterDto,
+} from "../../generated";
 import type { StatusKind } from "../../ui";
 
 /** Review groups from the onboarding summary, in display order. */
@@ -64,6 +69,7 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
     case "set_role_model":
       return "roles";
     case "import_secrets":
+    case "set_secret_roles":
       return "secrets";
     case "start_indexing":
       return "indexing";
@@ -124,6 +130,8 @@ function labelOf(kind: ChangeKindDto): string {
       return `Remove skill ${kind.name}`;
     case "attach_skill":
       return `Attach skill ${kind.skill}`;
+    case "set_secret_roles":
+      return `Allow ${roleFilterLabel(kind.roles)} to use secret ${kind.name}`;
   }
 }
 
@@ -152,7 +160,16 @@ function sourceOf(kind: ChangeKindDto): string {
       return kind.name;
     case "attach_skill":
       return kind.skill;
+    case "set_secret_roles":
+      return kind.name;
   }
+}
+
+function roleFilterLabel(roles: RoleFilterDto): string {
+  if (roles.type === "all") {
+    return "all";
+  }
+  return roles.roles.join(", ");
 }
 
 function secretKeysOf(kind: ChangeKindDto): readonly string[] {

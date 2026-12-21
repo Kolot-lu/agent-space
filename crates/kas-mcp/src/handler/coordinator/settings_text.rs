@@ -2,7 +2,9 @@
 
 use super::settings_labels::{class_label, kind_label, status_label};
 use kas_app::{MySettings, ProjectSettingsView, RoleModelSource, SecretNameView, SettingsSection};
-use kas_domain::{ChangeAuthor, ChangeKind, Changeset, ItemStatus, Project, RepoFindings, RepoId};
+use kas_domain::{
+    ChangeAuthor, ChangeKind, Changeset, ItemStatus, Project, RepoFindings, RepoId, RoleFilter,
+};
 use std::fmt::Write;
 
 const FINDINGS_LINE_CAP: usize = 200;
@@ -127,6 +129,9 @@ pub(super) fn format_changeset(sheet: &Changeset) -> String {
             class_label(item.class()),
             status_label(item.status())
         ));
+        if let Some(summary) = kind_summary(item.kind()) {
+            lines.push(summary);
+        }
     }
     lines.join("\n")
 }
@@ -193,6 +198,21 @@ pub(super) fn onboard_counts(sheet: &Changeset) -> (usize, usize) {
         }
     }
     (rules, secrets)
+}
+
+fn kind_summary(kind: &ChangeKind) -> Option<String> {
+    match kind {
+        ChangeKind::SetSecretRoles { name, roles, .. } => Some(format!(
+            "Allow {} to use secret {}",
+            roles_phrase(roles),
+            name.as_str()
+        )),
+        _ => None,
+    }
+}
+
+fn roles_phrase(roles: &RoleFilter) -> String {
+    super::tooling_text::roles_label(roles)
 }
 
 fn format_role(role: &kas_app::RoleModelView) -> String {

@@ -10,4 +10,5 @@ mod misc;
 mod notify;
 mod queue;
 mod scope;
+mod secrets;
 mod support;

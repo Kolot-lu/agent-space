@@ -110,6 +110,16 @@ fn classification_table() {
         .class(&current),
         ChangeClass::Sensitive
     );
+    assert_eq!(
+        ChangeKind::SetSecretRoles {
+            secret: crate::SecretId::from_uuid(uuid::Uuid::from_u128(9)),
+            name: crate::SecretName::new("API_TOKEN").expect("name"),
+            from: RoleFilter::All,
+            roles: RoleFilter::Roles(vec![RoleName::new("core").expect("role")]),
+        }
+        .class(&current),
+        ChangeClass::Sensitive
+    );
 }
 
 fn server_name() -> McpServerName {

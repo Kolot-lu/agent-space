@@ -170,6 +170,7 @@ pub(crate) fn heavy_req_for(
         class: Some(CommandClass::Test),
         wait,
         env: Vec::new(),
+        secrets: kas_app::ResolvedSecrets::empty(),
     }
 }
 
@@ -198,6 +199,7 @@ pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
         class: Some(CommandClass::Other),
         wait: WaitMode::Detached,
         env: Vec::new(),
+        secrets: kas_app::ResolvedSecrets::empty(),
     }
 }
 

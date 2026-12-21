@@ -15,6 +15,7 @@ mod agents_read;
 mod attachments;
 mod commands;
 mod commands_access;
+mod commands_secrets;
 mod common;
 mod coordinator;
 mod memory;

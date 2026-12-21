@@ -4,10 +4,11 @@ use crate::{DomainError, RoleName};
 use serde::{Deserialize, Serialize};
 
 /// Which roles may use a server or a skill.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RoleFilterDe", into = "RoleFilterDe")]
 pub enum RoleFilter {
     /// Every role.
+    #[default]
     All,
     /// An explicit non-empty list of roles.
     Roles(Vec<RoleName>),

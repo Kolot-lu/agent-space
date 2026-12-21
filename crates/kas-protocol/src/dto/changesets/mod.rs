@@ -18,7 +18,7 @@ pub use settings::{
 };
 
 use crate::dto::{AutonomyPolicy, EnvImportItemDto, ModelChoice, RuleInput};
-use crate::ids::{AgentId, ChangesetId, ProjectId, RepoId, TaskId, UnixMillis};
+use crate::ids::{AgentId, ChangesetId, ProjectId, RepoId, SecretId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -133,6 +133,19 @@ pub enum ChangeKindDto {
         task: TaskId,
         /// Skill name.
         skill: String,
+    },
+    /// Change who may use a stored secret. `from` may be omitted; the service fills it.
+    SetSecretRoles {
+        /// Secret whose grant is changed.
+        secret: SecretId,
+        /// Secret name.
+        name: String,
+        /// Roles at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<RoleFilterDto>,
+        /// Requested roles.
+        roles: RoleFilterDto,
     },
 }
 

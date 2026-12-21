@@ -129,6 +129,28 @@ fn sample_findings_json() -> serde_json::Value {
     })
 }
 
+#[test]
+fn set_secret_roles_wire_shape() {
+    let kind: ChangeKindDto = serde_json::from_value(json!({
+        "type": "set_secret_roles",
+        "secret": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "API_TOKEN",
+        "from": { "type": "all" },
+        "roles": { "type": "roles", "roles": ["core"] }
+    }))
+    .unwrap();
+    assert_wire(
+        &kind,
+        json!({
+            "type": "set_secret_roles",
+            "secret": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "name": "API_TOKEN",
+            "from": { "type": "all" },
+            "roles": { "type": "roles", "roles": ["core"] }
+        }),
+    );
+}
+
 fn assert_no_value_key(root: &serde_json::Value) {
     let mut stack = vec![root];
     while let Some(value) = stack.pop() {

@@ -60,6 +60,7 @@ async fn worker_sees_own_run_other_id_not_found() {
             class: Some(CommandClass::Other),
             wait: WaitMode::Detached,
             env: Vec::new(),
+            secrets: kas_app::ResolvedSecrets::empty(),
         })
         .await
         .expect("coord run");

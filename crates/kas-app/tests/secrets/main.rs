@@ -5,5 +5,6 @@
 mod crud;
 mod import;
 mod leaks;
+mod resolve;
 mod scope;
 mod support;

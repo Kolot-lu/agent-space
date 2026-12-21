@@ -174,6 +174,7 @@ async fn run_echo(fx: &Fixture, worker: AgentId) {
             class: Some(CommandClass::Other),
             wait: WaitMode::Detached,
             env: Vec::new(),
+            secrets: kas_app::ResolvedSecrets::empty(),
         })
         .await
         .unwrap();

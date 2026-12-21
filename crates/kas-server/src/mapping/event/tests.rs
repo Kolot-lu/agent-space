@@ -283,6 +283,13 @@ fn usage_changed_maps_to_wire() {
 }
 
 #[test]
+fn secret_used_has_no_wire_event() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
+    let secret = kas_domain::SecretId::from_uuid(Uuid::from_u128(12));
+    assert_eq!(super::event(AppEvent::SecretUsed { project, secret }), None);
+}
+
+#[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let wire = mapped(AppEvent::SecretsChanged { project });

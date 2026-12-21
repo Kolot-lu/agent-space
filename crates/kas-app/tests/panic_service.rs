@@ -95,6 +95,7 @@ async fn run_heavy(
             class: Some(CommandClass::Test),
             wait,
             env: Vec::new(),
+            secrets: kas_app::ResolvedSecrets::empty(),
         })
         .await
         .unwrap()

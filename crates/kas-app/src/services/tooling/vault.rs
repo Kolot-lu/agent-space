@@ -57,6 +57,7 @@ impl ToolingService {
                     description: format!("MCP {server} {env_name}"),
                     scope: SecretScope::Project,
                     env: SecretEnv::default_env(),
+                    roles: None,
                 },
                 secret_value,
             )

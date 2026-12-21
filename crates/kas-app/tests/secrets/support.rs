@@ -82,6 +82,7 @@ pub(crate) fn new_secret(scope: SecretScope, env: &str, secret_name: &str) -> Ne
         description: "db".into(),
         scope,
         env: SecretEnv::new(env).expect("env"),
+        roles: None,
     }
 }
 

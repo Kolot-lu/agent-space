@@ -19,6 +19,7 @@ async fn list_secrets_formats_names_for_coord_and_worker() {
                 description: "token".into(),
                 scope: SecretScope::Project,
                 env: SecretEnv::new("default").expect("env"),
+                roles: None,
             },
             SecretValue::new(SEEDED).expect("value"),
         )

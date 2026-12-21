@@ -3,8 +3,9 @@
 use super::guard::GuardState;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
+use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{
-    CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer, ProjectId,
+    CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer, ProjectId, Redactor,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -36,6 +37,10 @@ pub(super) struct State {
     pub(super) kill_requests: HashMap<CommandId, (Killer, String)>,
     /// Env captured at `run` time (consumed when the process starts).
     pub(super) envs: HashMap<CommandId, Vec<(String, String)>>,
+    /// Resolved secrets held until spawn. Values never enter [`CommandRun`].
+    pub(super) secrets: HashMap<CommandId, ResolvedSecrets>,
+    /// Per-run redactor kept until the process finishes.
+    pub(super) redactors: HashMap<CommandId, Redactor>,
     /// Finished ids in completion order (capped).
     pub(super) finished: VecDeque<CommandId>,
     pub(super) result_notified: HashSet<CommandId>,
@@ -60,6 +65,8 @@ impl State {
             processes: HashMap::new(),
             kill_requests: HashMap::new(),
             envs: HashMap::new(),
+            secrets: HashMap::new(),
+            redactors: HashMap::new(),
             finished: VecDeque::new(),
             result_notified: HashSet::new(),
             kill_notified: HashSet::new(),
@@ -162,13 +169,20 @@ impl State {
         }
     }
 
+    /// Drops the env, secret values and redactor held for a run that will not start.
+    pub(super) fn drop_spawn_inputs(&mut self, id: CommandId) {
+        self.envs.remove(&id);
+        self.secrets.remove(&id);
+        self.redactors.remove(&id);
+    }
+
     /// Removes all per-run maps/sets for an evicted finished id.
     pub(super) fn forget_run(&mut self, id: CommandId) {
         self.runs.remove(&id);
         self.outputs.remove(&id);
         self.processes.remove(&id);
         self.kill_requests.remove(&id);
-        self.envs.remove(&id);
+        self.drop_spawn_inputs(id);
         self.starting.remove(&id);
         self.result_notified.remove(&id);
         self.kill_notified.remove(&id);

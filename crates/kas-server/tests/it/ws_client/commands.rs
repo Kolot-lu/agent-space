@@ -83,6 +83,7 @@ async fn seed_heavy_pair(
                 class: Some(CommandClass::Test),
                 wait: WaitMode::Detached,
                 env: Vec::new(),
+                secrets: kas_app::ResolvedSecrets::empty(),
             })
             .await
             .expect("run");

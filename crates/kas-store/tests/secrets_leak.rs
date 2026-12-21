@@ -47,6 +47,7 @@ async fn sqlite_bytes_omit_created_and_imported_values() {
                 description: "created".into(),
                 scope: SecretScope::Project,
                 env: SecretEnv::default_env(),
+                roles: None,
             },
             SecretValue::new(LEAK).expect("value"),
         )

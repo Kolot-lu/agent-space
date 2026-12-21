@@ -2,7 +2,8 @@
 
 use crate::{
     AgentId, AutonomyMode, AutonomyPolicy, McpServerInput, McpServerName, ModelChoice, RepoId,
-    RoleFilter, RoleName, RuleInput, SecretEnv, SecretImportItem, SkillInput, SkillName, TaskId,
+    RoleFilter, RoleName, RuleInput, SecretEnv, SecretId, SecretImportItem, SecretName, SkillInput,
+    SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -125,6 +126,17 @@ pub enum ChangeKind {
         /// Skill name in the project or global library.
         skill: SkillName,
     },
+    /// Change who may use a stored secret. Sensitive.
+    SetSecretRoles {
+        /// Secret whose grant is changed.
+        secret: SecretId,
+        /// Secret name at propose time.
+        name: SecretName,
+        /// Roles stored when the item was proposed. Filled by the service.
+        from: RoleFilter,
+        /// Requested roles.
+        roles: RoleFilter,
+    },
 }
 
 impl ChangeKind {
@@ -142,7 +154,8 @@ impl ChangeKind {
             Self::ImportSecrets { .. }
             | Self::AddMcpServer { .. }
             | Self::SetMcpServerEnabled { enabled: true, .. }
-            | Self::AddSkill { .. } => ChangeClass::Sensitive,
+            | Self::AddSkill { .. }
+            | Self::SetSecretRoles { .. } => ChangeClass::Sensitive,
             Self::SetAutonomy { policy } => {
                 if raises_autonomy(current, policy) {
                     ChangeClass::Sensitive

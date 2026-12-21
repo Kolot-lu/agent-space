@@ -4,17 +4,17 @@ use super::types::NewSecret;
 use crate::ports::{SecretRepo, SecretStore};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
-    Project, ProjectId, RepoId, Secret, SecretEnv, SecretId, SecretScope, SecretValue,
+    Project, ProjectId, RepoId, RoleFilter, Secret, SecretEnv, SecretId, SecretScope, SecretValue,
 };
 use std::sync::Arc;
 
 /// Lists, stores and deletes project secrets. Values stay in [`SecretStore`].
 #[derive(Clone)]
 pub struct SecretsService {
-    deps: Deps,
+    pub(super) deps: Deps,
     secrets: Arc<dyn SecretRepo>,
     env_files: Arc<dyn crate::ports::EnvFiles>,
-    store: Arc<dyn SecretStore>,
+    pub(super) store: Arc<dyn SecretStore>,
 }
 
 impl SecretsService {
@@ -39,7 +39,7 @@ impl SecretsService {
         self.env_files.as_ref()
     }
 
-    /// Metadata repo used by scan and import.
+    /// Metadata repo used by scan, import and resolve.
     pub(super) fn secrets(&self) -> &dyn SecretRepo {
         self.secrets.as_ref()
     }
@@ -77,18 +77,41 @@ impl SecretsService {
         require_scope(&loaded, new.scope)?;
         self.ensure_unique(project, new.scope, &new.env, &new.name)
             .await?;
-        let secret = Secret::new(
+        let now = self.deps.clock.now();
+        let mut secret = Secret::new(
             SecretId::from_uuid(self.deps.ids.next_uuid()),
             project,
             new.name,
             new.description,
             new.scope,
             new.env,
-            self.deps.clock.now(),
+            now,
         )
         .map_err(AppError::from)?;
+        if let Some(roles) = new.roles {
+            secret.set_roles(roles, now).map_err(AppError::from)?;
+        }
         self.persist_new(&secret, value).await?;
         self.publish(project);
+        Ok(secret)
+    }
+
+    /// Replaces who may use a secret.
+    ///
+    /// # Errors
+    /// Returns not-found, domain, or storage failures.
+    pub async fn set_roles(
+        &self,
+        scope: ProjectScope,
+        id: SecretId,
+        roles: RoleFilter,
+    ) -> AppResult<Secret> {
+        let mut secret = scope.check(self.require_secret(id).await?)?;
+        secret
+            .set_roles(roles, self.deps.clock.now())
+            .map_err(AppError::from)?;
+        self.secrets.save(&secret).await?;
+        self.publish(secret.project());
         Ok(secret)
     }
 

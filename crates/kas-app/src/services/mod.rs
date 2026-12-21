@@ -91,7 +91,8 @@ pub use rules::{
     RuleView, RulesService, rule_issue_line,
 };
 pub use secrets::{
-    EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, SecretsService,
+    EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, ResolvedSecrets,
+    SecretOutcome, SecretRequest, SecretsService,
 };
 pub use settings::{SettingsService, resolve_model};
 pub use stats::StatsService;

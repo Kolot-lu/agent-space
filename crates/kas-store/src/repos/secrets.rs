@@ -5,7 +5,7 @@ use crate::db::Db;
 use crate::error::StoreError;
 use kas_app::ports::SecretRepo;
 use kas_app::{AppError, AppResult};
-use kas_domain::{ProjectId, Secret, SecretId, SecretScope};
+use kas_domain::{ProjectId, Secret, SecretId, SecretScope, SecretUse};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// SQLite-backed secret metadata.
@@ -55,6 +55,37 @@ impl SecretRepo for SqliteSecretRepo {
         let key = id.to_string();
         crate::repos::blocking(&self.db, move |conn| {
             crate::repos::execute_unit(conn, "DELETE FROM secrets WHERE id = ?1", params![key])
+        })
+        .await
+    }
+
+    async fn record_use(&self, used: &SecretUse) -> AppResult<()> {
+        let id = used.id().to_string();
+        let secret_id = used.secret().to_string();
+        let project_id = used.project().to_string();
+        let payload = to_json(used).map_err(AppError::from)?;
+        crate::repos::blocking(&self.db, move |conn| {
+            crate::repos::execute_unit(
+                conn,
+                "INSERT INTO secret_uses (id, secret_id, project_id, payload)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![id, secret_id, project_id, payload],
+            )
+        })
+        .await
+    }
+
+    async fn list_uses(&self, project: ProjectId, limit: usize) -> AppResult<Vec<SecretUse>> {
+        let project = project.to_string();
+        crate::repos::blocking(&self.db, move |conn| {
+            let mut items: Vec<SecretUse> = crate::repos::query_payloads(
+                conn,
+                "SELECT payload FROM secret_uses WHERE project_id = ?1",
+                params![project],
+            )?;
+            items.sort_by_key(|used| std::cmp::Reverse(used.at()));
+            items.truncate(limit);
+            Ok(items)
         })
         .await
     }

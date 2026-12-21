@@ -147,7 +147,7 @@ impl CommandService {
             )?;
             state.queue.retain(|queued| *queued != id);
             state.starting.remove(&id);
-            state.envs.remove(&id);
+            state.drop_spawn_inputs(id);
             let snapshot =
                 state
                     .finish(id, CommandStep::Cancel { by }, now)?

@@ -34,7 +34,7 @@ fn transport_kind(transport: &TransportView) -> &'static str {
     }
 }
 
-fn roles_label(roles: &RoleFilter) -> String {
+pub(super) fn roles_label(roles: &RoleFilter) -> String {
     match roles {
         RoleFilter::All => "all".into(),
         RoleFilter::Roles(names) => names

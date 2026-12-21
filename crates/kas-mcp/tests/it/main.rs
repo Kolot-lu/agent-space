@@ -3,6 +3,7 @@
 mod activity;
 mod autonomy;
 mod commands;
+mod commands_secrets;
 mod common;
 mod gate;
 mod limits;

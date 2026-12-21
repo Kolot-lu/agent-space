@@ -71,6 +71,13 @@ const KINDS: readonly ChangeKindDto[] = [
     task: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     skill: "nsh",
   },
+  {
+    type: "set_secret_roles",
+    secret: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    name: "API_TOKEN",
+    from: { type: "all" },
+    roles: { type: "roles", roles: ["core"] },
+  },
 ];
 
 const STATUSES: readonly ItemStatusDto[] = [
@@ -116,6 +123,12 @@ test("every kind maps to a group, label and source", () => {
   );
   expect(mapChangeItem(item(KINDS[12]!, "applied", true)).label).toBe(
     "Attach skill nsh",
+  );
+  expect(mapChangeItem(item(KINDS[13]!, "pending", false)).group).toBe(
+    "secrets",
+  );
+  expect(mapChangeItem(item(KINDS[13]!, "pending", false)).label).toBe(
+    "Allow core to use secret API_TOKEN",
   );
   expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
     "Keep secrets out of git",

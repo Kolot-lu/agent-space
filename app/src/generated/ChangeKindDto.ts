@@ -6,6 +6,7 @@ import type { ModelChoice } from "./ModelChoice";
 import type { RepoId } from "./RepoId";
 import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleInput } from "./RuleInput";
+import type { SecretId } from "./SecretId";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { TaskId } from "./TaskId";
 
@@ -104,4 +105,20 @@ task: TaskId,
 /**
  * Skill name.
  */
-skill: string, };
+skill: string, } | { "type": "set_secret_roles", 
+/**
+ * Secret whose grant is changed.
+ */
+secret: SecretId, 
+/**
+ * Secret name.
+ */
+name: string, 
+/**
+ * Roles at propose time, when already filled.
+ */
+from?: RoleFilterDto, 
+/**
+ * Requested roles.
+ */
+roles: RoleFilterDto, };

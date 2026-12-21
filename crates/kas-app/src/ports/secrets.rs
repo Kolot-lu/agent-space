@@ -1,7 +1,7 @@
 //! Secret metadata persistence and `.env*` file access.
 
 use crate::AppResult;
-use kas_domain::{ProjectId, Secret, SecretId, SecretValue, parse_dotenv};
+use kas_domain::{ProjectId, Secret, SecretId, SecretUse, SecretValue, parse_dotenv};
 use std::path::{Path, PathBuf};
 
 /// Persists secret metadata. Values live in [`super::SecretStore`].
@@ -30,6 +30,18 @@ pub trait SecretRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures.
     async fn delete(&self, id: SecretId) -> AppResult<()>;
+
+    /// Records one injection audit row.
+    ///
+    /// # Errors
+    /// Returns storage failures.
+    async fn record_use(&self, used: &SecretUse) -> AppResult<()>;
+
+    /// Newest injection rows of `project`, capped at `limit`.
+    ///
+    /// # Errors
+    /// Returns storage failures.
+    async fn list_uses(&self, project: ProjectId, limit: usize) -> AppResult<Vec<SecretUse>>;
 }
 
 /// One `.env*` file discovered in a repository.

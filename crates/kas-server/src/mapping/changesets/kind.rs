@@ -107,6 +107,20 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
             task: wire::TaskId::new(task.to_string()),
             skill: skill.as_str().to_owned(),
         },
+        ChangeKind::SetSecretRoles {
+            secret,
+            name,
+            from,
+            roles,
+        } => {
+            let (from, roles) = role_pair(from, roles);
+            ChangeKindDto::SetSecretRoles {
+                secret: wire::SecretId::new(secret.to_string()),
+                name: name.as_str().to_owned(),
+                from,
+                roles,
+            }
+        }
     }
 }
 
@@ -163,6 +177,17 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
         ChangeKindDto::AttachSkill { task, skill } => Ok(ChangeKind::AttachSkill {
             task: crate::mapping::ids::parse_task_id(&task)?,
             skill: super::tooling::skill_name_in(skill)?,
+        }),
+        ChangeKindDto::SetSecretRoles {
+            secret,
+            name,
+            from,
+            roles,
+        } => Ok(ChangeKind::SetSecretRoles {
+            secret: crate::mapping::ids::parse_secret_id(&secret)?,
+            name: SecretName::new(name).map_err(|err| invalid(&err))?,
+            from: filled_from(from)?,
+            roles: super::tooling::roles_in(roles)?,
         }),
     }
 }

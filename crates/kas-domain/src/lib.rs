@@ -119,7 +119,7 @@ pub use rule::{
     rule_applies, rule_similarity, rule_tokens, scopes_overlap, split_rules,
 };
 pub use secret::{
-    DotenvParse, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
+    DotenvParse, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
     SecretUse, SecretValue, env_label_for_file, is_env_file_name, is_example_env_file,
     parse_dotenv,
 };

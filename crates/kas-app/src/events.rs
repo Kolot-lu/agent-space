@@ -3,7 +3,7 @@
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
     Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, CommandRun, FeedEntry, Message,
-    PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, Task, TaskId,
+    PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, SecretId, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -166,6 +166,13 @@ pub enum AppEvent {
     SecretsChanged {
         /// Project whose secrets changed.
         project: ProjectId,
+    },
+    /// A secret was injected into a command. The event never carries the value.
+    SecretUsed {
+        /// Project that owns the secret.
+        project: ProjectId,
+        /// Secret that was injected.
+        secret: SecretId,
     },
     /// A settings changeset was proposed, approved, rejected, retried or undone.
     ChangesetChanged {

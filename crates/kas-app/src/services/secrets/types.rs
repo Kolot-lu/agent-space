@@ -1,6 +1,6 @@
 //! Request and result types for [`super::SecretsService`].
 
-use kas_domain::{RepoId, SecretEnv, SecretName, SecretScope};
+use kas_domain::{RepoId, RoleFilter, SecretEnv, SecretName, SecretScope};
 use std::path::PathBuf;
 
 /// Fields required to create a secret. The value is passed separately.
@@ -14,6 +14,8 @@ pub struct NewSecret {
     pub scope: SecretScope,
     /// Environment label.
     pub env: SecretEnv,
+    /// Who may use the secret. `None` means every role.
+    pub roles: Option<RoleFilter>,
 }
 
 /// One key found in an `.env*` file. Values are never included.

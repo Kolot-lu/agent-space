@@ -24,6 +24,7 @@ async fn start_heavy(
         agent: None,
         argv: owned,
         project,
+        secrets: kas_app::ResolvedSecrets::empty(),
     };
     harness.commands.run(request).await.expect("run")
 }

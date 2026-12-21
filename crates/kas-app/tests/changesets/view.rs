@@ -57,6 +57,7 @@ async fn put_secret(fx: &super::support::Fx, name: &str, scope: SecretScope, val
                 description: "fixture secret".into(),
                 scope,
                 env: SecretEnv::default_env(),
+                roles: None,
             },
             SecretValue::new(value).expect("value"),
         )

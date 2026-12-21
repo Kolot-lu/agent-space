@@ -24,6 +24,7 @@ fn detached(
         class: Some(class),
         wait: WaitMode::Detached,
         env: Vec::new(),
+        secrets: kas_app::ResolvedSecrets::empty(),
     }
 }
 

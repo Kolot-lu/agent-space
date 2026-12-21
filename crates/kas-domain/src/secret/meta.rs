@@ -2,12 +2,11 @@
 
 use super::SecretKey;
 use super::names::{SecretEnv, SecretName};
-use crate::{AgentId, DomainError, ProjectId, RepoId, SecretId, SecretUseId};
+use crate::{DomainError, ProjectId, RepoId, RoleFilter, SecretId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 const DESCRIPTION_MAX_CHARS: usize = 300;
-const COMMAND_MAX_CHARS: usize = 300;
 
 /// Where a secret applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -31,6 +30,8 @@ pub struct Secret {
     description: String,
     scope: SecretScope,
     env: SecretEnv,
+    #[serde(default)]
+    roles: RoleFilter,
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
 }
@@ -56,9 +57,20 @@ impl Secret {
             description: normalize_description(description)?,
             scope,
             env,
+            roles: RoleFilter::All,
             created_at: at,
             updated_at: at,
         })
+    }
+
+    /// Replaces who may use this secret and bumps `updated_at`.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when `roles` is an empty list.
+    pub fn set_roles(&mut self, roles: RoleFilter, at: OffsetDateTime) -> Result<(), DomainError> {
+        self.roles = RoleFilter::new(roles)?;
+        self.updated_at = at;
+        Ok(())
     }
 
     /// Replaces the description and bumps `updated_at`.
@@ -122,6 +134,12 @@ impl Secret {
         &self.env
     }
 
+    /// Roles allowed to use this secret.
+    #[must_use]
+    pub fn roles(&self) -> &RoleFilter {
+        &self.roles
+    }
+
     /// Creation time.
     #[must_use]
     pub const fn created_at(&self) -> OffsetDateTime {
@@ -132,55 +150,6 @@ impl Secret {
     #[must_use]
     pub const fn updated_at(&self) -> OffsetDateTime {
         self.updated_at
-    }
-}
-
-/// One injection of a secret (written by a later phase).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SecretUse {
-    id: SecretUseId,
-    secret: SecretId,
-    project: ProjectId,
-    agent: Option<AgentId>,
-    command: Option<String>,
-    at: OffsetDateTime,
-}
-
-impl SecretUse {
-    /// Builds an audit row after validating the optional command line.
-    ///
-    /// # Errors
-    /// Returns [`DomainError::Invalid`] when `command` is longer than 300 characters.
-    pub fn new(
-        id: SecretUseId,
-        secret: SecretId,
-        project: ProjectId,
-        agent: Option<AgentId>,
-        command: Option<String>,
-        at: OffsetDateTime,
-    ) -> Result<Self, DomainError> {
-        if let Some(line) = command.as_deref()
-            && line.chars().count() > COMMAND_MAX_CHARS
-        {
-            return Err(DomainError::Invalid {
-                field: "secret use command",
-                reason: "too long",
-            });
-        }
-        Ok(Self {
-            id,
-            secret,
-            project,
-            agent,
-            command,
-            at,
-        })
-    }
-
-    /// Use identifier.
-    #[must_use]
-    pub const fn id(&self) -> SecretUseId {
-        self.id
     }
 }
 
@@ -234,6 +203,15 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn json_without_roles_loads_as_all() {
+        let secret = sample();
+        let mut value = serde_json::to_value(&secret).expect("json");
+        value.as_object_mut().expect("object").remove("roles");
+        let loaded: Secret = serde_json::from_value(value).expect("legacy");
+        assert_eq!(loaded.roles(), &crate::RoleFilter::All);
     }
 
     #[test]

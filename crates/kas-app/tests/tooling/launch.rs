@@ -83,9 +83,10 @@ async fn store_secret(fx: &LaunchFx) -> SecretId {
             fx.project,
             NewSecret {
                 name: SecretName::new("GITHUB_PAT").expect("name"),
-                description: "pat".into(),
+                description: "launch pat".into(),
                 scope: SecretScope::Project,
-                env: SecretEnv::default_env(),
+                env: SecretEnv::new("default").expect("env"),
+                roles: None,
             },
             SecretValue::new(LEAK).expect("value"),
         )

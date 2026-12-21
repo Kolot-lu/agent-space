@@ -182,9 +182,11 @@ impl CommandService {
             req.wait,
             now,
         )?;
+        super::secrets::reject_name_clash(&req.env, &req.secrets)?;
         let created = {
             let mut state = self.lock_state();
             state.envs.insert(id, req.env);
+            state.secrets.insert(id, req.secrets);
             state.runs.insert(id, run.clone());
             state.outputs.insert(id, std::collections::VecDeque::new());
             if class.is_heavy() {

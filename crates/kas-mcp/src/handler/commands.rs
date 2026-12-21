@@ -18,9 +18,8 @@ use crate::tools::args::{
     CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
     SetCommandLimitsArgs,
 };
-use kas_app::{CommandFilter, RunCommandRequest};
+use kas_app::CommandFilter;
 use kas_domain::{CommandRun, CommandStatus, Killer};
-use std::path::PathBuf;
 
 macro_rules! ready_visible {
     ($lookup:expr) => {{
@@ -33,7 +32,7 @@ macro_rules! ready_visible {
 }
 
 const DEFAULT_OUTPUT_TAIL: usize = 200;
-const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
+const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
 const GET_LOAD_DESC: &str =
     "Sample RAM/CPU and the heavy-command queue. Check before starting several run_command calls.";
 const STATUS_DESC: &str =
@@ -70,24 +69,20 @@ impl McpHandler {
         }
         let class = parse_command_class(args.class.as_deref())?;
         let wait = parse_wait_mode(args.wait.as_deref())?;
-        let cwd = args.cwd.map(PathBuf::from);
-        let env = args
-            .env
-            .into_iter()
-            .map(|pair| (pair.key, pair.value))
-            .collect();
+        let secrets = match super::commands_secrets::resolve_run_secrets(self, &caller, &args).await
+        {
+            super::commands_secrets::RunSecrets::Ready(secrets) => secrets,
+            super::commands_secrets::RunSecrets::Message(message) => {
+                return Ok(text_err(message));
+            }
+            super::commands_secrets::RunSecrets::App(err) => return Ok(app_err(&err)),
+        };
         let result = self
             .app
             .commands()
-            .run(RunCommandRequest {
-                project: caller.project_id,
-                agent: Some(caller.agent_id),
-                argv: args.argv,
-                cwd,
-                class,
-                wait,
-                env,
-            })
+            .run(super::commands_secrets::run_request(
+                &caller, args, class, wait, secrets,
+            ))
             .await;
         Ok(map_app_result(result, |run| {
             text_ok(format!(

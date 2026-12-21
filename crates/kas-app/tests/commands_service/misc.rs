@@ -2,7 +2,7 @@
 
 use super::support::{await_status, fixture, other_req, quick_script, run_heavy};
 use kas_app::{AppEvent, CommandFilter, ProjectScope};
-use kas_domain::{CommandClass, CommandStatus, WaitMode};
+use kas_domain::{CommandStatus, WaitMode};
 use std::path::PathBuf;
 
 #[tokio::test]
@@ -20,19 +20,9 @@ async fn cwd_validation_and_events_order() {
         (outside, "inside the project"),
     ];
     for (cwd, needle) in cases {
-        let err = fx
-            .service
-            .run(kas_app::RunCommandRequest {
-                project: fx.project_id,
-                agent: None,
-                argv: vec!["echo".into()],
-                cwd: Some(cwd.clone()),
-                class: Some(CommandClass::Other),
-                wait: WaitMode::Detached,
-                env: Vec::new(),
-            })
-            .await
-            .unwrap_err();
+        let mut req = other_req(&fx, vec!["echo".into()]);
+        req.cwd = Some(cwd.clone());
+        let err = fx.service.run(req).await.unwrap_err();
         assert!(
             err.to_string().contains(needle),
             "cwd={cwd:?} expected {needle:?} in {err}"

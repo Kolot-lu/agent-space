@@ -39,7 +39,12 @@ fn parse_one(index: usize, value: &Value) -> Result<ChangeKind, String> {
 fn known_kind(kind: &str) -> bool {
     matches!(
         kind,
-        "set_role_model" | "propose_rule" | "start_indexing" | "import_secrets" | "set_autonomy"
+        "set_role_model"
+            | "propose_rule"
+            | "start_indexing"
+            | "import_secrets"
+            | "set_autonomy"
+            | "set_secret_roles"
     )
 }
 
@@ -97,5 +102,21 @@ mod tests {
         assert!(parent.contains("relative"), "{parent}");
         let ok = parse_change_items(&[json!({"type": "start_indexing"})]).expect("ok");
         assert!(matches!(ok.as_slice(), [ChangeKind::StartIndexing]));
+    }
+
+    #[test]
+    fn parses_set_secret_roles() {
+        let parsed = parse_change_items(&[json!({
+            "type": "set_secret_roles",
+            "secret": "00000000-0000-0000-0000-000000000009",
+            "name": "API_TOKEN",
+            "from": { "type": "all" },
+            "roles": { "type": "roles", "roles": ["core"] }
+        })])
+        .expect("parse");
+        assert!(matches!(
+            parsed.as_slice(),
+            [ChangeKind::SetSecretRoles { .. }]
+        ));
     }
 }

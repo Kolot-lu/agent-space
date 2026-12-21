@@ -11,7 +11,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
-
 pub(super) fn spawn_run_task(service: Arc<CommandService>, id: CommandId, process: LiveProcess) {
     tokio::spawn(async move {
         let parser = {
@@ -49,6 +48,10 @@ async fn read_output_loop(
             {
                 break;
             }
+            let line = state
+                .redactors
+                .get(&id)
+                .map_or(line.clone(), |redactor| redactor.redact(&line).into_owned());
             state.push_output_line(id, line);
             if let Some(progress) = progress {
                 let now_instant = Instant::now();
@@ -86,6 +89,8 @@ async fn finish_run(service: &CommandService, id: CommandId, exit: AppResult<i32
         let mut state = service.lock_state();
         state.processes.remove(&id);
         state.last_progress_at.remove(&id);
+        state.redactors.remove(&id);
+        state.secrets.remove(&id);
         let kill = state.take_kill_request(id);
         let step = match &kill {
             Some((by, reason)) => CommandStep::Kill {
@@ -121,6 +126,8 @@ pub(super) async fn fail_before_start(service: &CommandService, id: CommandId, m
         state.starting.remove(&id);
         state.queue.retain(|queued| *queued != id);
         state.envs.remove(&id);
+        state.secrets.remove(&id);
+        state.redactors.remove(&id);
         match state.finish(id, CommandStep::Fail { message }, now) {
             Ok(Some(snapshot)) => snapshot,
             Ok(None) => return,
@@ -229,7 +236,7 @@ pub(super) fn plain_fail_message(err: &AppError) -> String {
 }
 
 pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
-    let (argv, cwd, env) = {
+    let (argv, cwd, env, secrets) = {
         let mut state = service.lock_state();
         let Some(run) = state.runs.get(&id) else {
             state.starting.remove(&id);
@@ -238,9 +245,16 @@ pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
         let argv = run.argv().to_vec();
         let cwd = run.cwd().to_path_buf();
         let env = state.envs.remove(&id).unwrap_or_default();
-        (argv, cwd, env)
+        let secrets = state.secrets.remove(&id).unwrap_or_default();
+        (argv, cwd, env, secrets)
     };
-    let env = super::temp::redirect_command_temp(service.as_ref(), id, env).await;
+    let env = match super::secrets::spawn_env(service.as_ref(), id, env, &secrets).await {
+        Ok(merged) => merged,
+        Err(err) => {
+            fail_before_start(&service, id, plain_fail_message(&err)).await;
+            return;
+        }
+    };
     match service.deps.runner.spawn(&argv, &cwd, &env).await {
         Ok(process) => {
             let process: LiveProcess = Arc::from(process);
@@ -280,8 +294,6 @@ pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
                 }
             }
         }
-        Err(err) => {
-            fail_before_start(&service, id, plain_fail_message(&err)).await;
-        }
+        Err(err) => fail_before_start(&service, id, plain_fail_message(&err)).await,
     }
 }

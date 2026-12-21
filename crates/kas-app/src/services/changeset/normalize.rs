@@ -35,6 +35,29 @@ async fn normalize_one(
             let from = targets.tooling.stored_skill_roles(project, &name).await?;
             Ok(ChangeKind::SetSkillRoles { name, from, roles })
         }
+        ChangeKind::SetSecretRoles { secret, roles, .. } => {
+            let meta =
+                targets
+                    .secrets
+                    .secret_meta(secret)
+                    .await?
+                    .ok_or(crate::AppError::NotFound {
+                        entity: "secret",
+                        id: secret.to_string(),
+                    })?;
+            if meta.project() != project {
+                return Err(crate::AppError::NotFound {
+                    entity: "secret",
+                    id: secret.to_string(),
+                });
+            }
+            Ok(ChangeKind::SetSecretRoles {
+                secret,
+                name: meta.name().clone(),
+                from: meta.roles().clone(),
+                roles,
+            })
+        }
         ChangeKind::AddMcpServer { input } => {
             let input = if matches!(author, ChangeAuthor::User) {
                 targets.tooling.sanitize_input(project, input).await?

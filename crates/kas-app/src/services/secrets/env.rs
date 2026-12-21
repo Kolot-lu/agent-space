@@ -137,6 +137,7 @@ impl SecretsService {
                     description: item.description.clone(),
                     scope: SecretScope::Repo { repo },
                     env: request.env.clone(),
+                    roles: None,
                 },
                 value,
             )

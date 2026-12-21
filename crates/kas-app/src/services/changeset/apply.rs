@@ -50,6 +50,15 @@ pub(super) async fn apply_kind(
             targets.autonomy.set_policy(project, policy.clone()).await?;
             Ok(Some(UndoData::Autonomy { previous }))
         }
+        ChangeKind::SetSecretRoles {
+            secret,
+            from,
+            roles,
+            ..
+        } => {
+            apply_secret_roles(targets, project, *secret, from, roles.clone()).await?;
+            Ok(None)
+        }
         ChangeKind::AddMcpServer { .. }
         | ChangeKind::SetMcpServerEnabled { .. }
         | ChangeKind::SetMcpServerRoles { .. }
@@ -97,6 +106,39 @@ fn sender_for(author: &ChangeAuthor) -> Sender {
         ChangeAuthor::User | ChangeAuthor::Client { .. } => Sender::User,
         ChangeAuthor::System => Sender::System,
     }
+}
+
+async fn apply_secret_roles(
+    targets: &ChangesetTargets,
+    project: ProjectId,
+    secret: SecretId,
+    from: &kas_domain::RoleFilter,
+    roles: kas_domain::RoleFilter,
+) -> AppResult<()> {
+    let current = targets
+        .secrets
+        .secret_meta(secret)
+        .await?
+        .ok_or(AppError::NotFound {
+            entity: "secret",
+            id: secret.to_string(),
+        })?;
+    if current.project() != project {
+        return Err(AppError::NotFound {
+            entity: "secret",
+            id: secret.to_string(),
+        });
+    }
+    if current.roles() != from {
+        return Err(AppError::Validation(
+            "stored secret roles no longer match `from`".into(),
+        ));
+    }
+    targets
+        .secrets
+        .set_roles(crate::ProjectScope::Project(project), secret, roles)
+        .await?;
+    Ok(())
 }
 
 async fn import_secrets(
