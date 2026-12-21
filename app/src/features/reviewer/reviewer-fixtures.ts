@@ -53,10 +53,14 @@ export const REVIEWER_TASK_REVIEW: TaskReview = {
   task: REVIEWER_TASK,
   agent: REVIEWER_BACKEND.id,
   target: {
-    type: "worktree",
-    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
-    repo_name: "main",
-    review: BRANCH,
+    type: "worktrees",
+    repos: [
+      {
+        repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        repo_name: "main",
+        review: BRANCH,
+      },
+    ],
   },
 };
 

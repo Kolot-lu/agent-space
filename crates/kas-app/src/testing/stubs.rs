@@ -107,11 +107,16 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
+    async fn target_dirty(&self, _repo: &Path, _target: &str) -> AppResult<Vec<String>> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
     async fn create_checkpoint(
         &self,
         _worktree: &Path,
         _task: &str,
         _label: &str,
+        _number: Option<u32>,
     ) -> AppResult<Checkpoint> {
         Err(AppError::Runtime("stub".into()))
     }

@@ -7,6 +7,22 @@ use kas_app::{AppError, AppResult, MergeOutcome};
 use std::ffi::OsStr;
 use std::path::Path;
 
+/// Dirty paths when `target` is checked out in `repo`; empty otherwise.
+pub(super) async fn target_dirty(repo: &Path, target: &str) -> AppResult<Vec<String>> {
+    target_dirty_inner(repo, target, &[]).await
+}
+
+async fn target_dirty_inner(
+    repo: &Path,
+    target: &str,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<Vec<String>> {
+    if checkout_name(repo, extra_env).await?.as_deref() != Some(target) {
+        return Ok(Vec::new());
+    }
+    porcelain_paths(repo, extra_env).await
+}
+
 /// Merges the worktree's branch into `target` without force/rebase/push/delete.
 pub(super) async fn merge_branch(
     repo: &Path,
@@ -64,7 +80,7 @@ async fn merge_clean(
     extra_env: &[(&str, &OsStr)],
 ) -> AppResult<MergeOutcome> {
     if checkout_name(repo, extra_env).await?.as_deref() == Some(target) {
-        return merge_into_checked_out(repo, branch, message, extra_env).await;
+        return merge_into_checked_out(repo, branch, message, target, extra_env).await;
     }
     let parents = MergeParents {
         target_tip: rev_parse(worktree, target, extra_env).await?,
@@ -91,9 +107,10 @@ async fn merge_into_checked_out(
     repo: &Path,
     branch: &str,
     message: &str,
+    target: &str,
     extra_env: &[(&str, &OsStr)],
 ) -> AppResult<MergeOutcome> {
-    let dirty = porcelain_paths(repo, extra_env).await?;
+    let dirty = target_dirty_inner(repo, target, extra_env).await?;
     if !dirty.is_empty() {
         return Ok(MergeOutcome::TargetDirty { files: dirty });
     }

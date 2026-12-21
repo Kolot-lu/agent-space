@@ -216,3 +216,29 @@ async fn conflict_refusal_leaves_refs_unchanged() {
     assert!(matches!(merge(&fx).await, MergeOutcome::Conflicts { .. }));
     assert_eq!(main_tip(fx.repo_dir.path()), before);
 }
+
+#[tokio::test]
+async fn target_dirty_reports_clean_dirty_and_unchecked() {
+    let fx = open_with_worktree().await;
+    let repo = fx.repo_dir.path();
+    assert_eq!(
+        fx.workspace
+            .target_dirty(repo, "main")
+            .await
+            .expect("clean"),
+        Vec::<String>::new()
+    );
+    write_file(repo, "local.txt", "dirty\n");
+    let dirty = fx
+        .workspace
+        .target_dirty(repo, "main")
+        .await
+        .expect("dirty");
+    assert!(dirty.iter().any(|path| path.contains("local.txt")));
+    let other = fx
+        .workspace
+        .target_dirty(repo, "does-not-exist-branch")
+        .await
+        .expect("unchecked");
+    assert_eq!(other, Vec::<String>::new());
+}

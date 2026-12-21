@@ -12,4 +12,8 @@ backup: Checkpoint,
 /**
  * Whether the assignee was paused for the rollback.
  */
-paused_agent: boolean, };
+paused_agent: boolean, 
+/**
+ * Display names of checkouts that did not have the target number.
+ */
+untouched?: Array<string>, };

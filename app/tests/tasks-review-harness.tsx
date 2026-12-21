@@ -69,16 +69,28 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     if (view === "review-merged") {
       daemon.setApproveOutcome({
         type: "done",
-        merge: "abcdef0123456789deadbeef",
+        merges: [
+          {
+            repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            repo_name: "shop-api",
+            commit: "abcdef0123456789deadbeef",
+          },
+        ],
       });
     }
     if (view === "review-inplace") {
-      daemon.setApproveOutcome({ type: "done" });
+      daemon.setApproveOutcome({ type: "done", merges: [] });
     }
     if (view === "review-dirty") {
       daemon.setApproveOutcome({
         type: "target_dirty",
-        files: ["README.md", "Cargo.lock"],
+        repos: [
+          {
+            repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            repo_name: "shop-api",
+            files: ["README.md", "Cargo.lock"],
+          },
+        ],
       });
     }
     if (
@@ -87,7 +99,13 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     ) {
       daemon.setApproveOutcome({
         type: "conflicts",
-        files: ["app/src/api/tasks.ts"],
+        repos: [
+          {
+            repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            repo_name: "shop-api",
+            files: ["app/src/api/tasks.ts"],
+          },
+        ],
       });
     }
     if (view === "checkpoints-no-pause") {

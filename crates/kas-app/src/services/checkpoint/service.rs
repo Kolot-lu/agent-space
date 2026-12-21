@@ -1,6 +1,9 @@
 //! [`CheckpointService`] use cases.
 
-use super::super::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use super::super::agent_worktree::{
+    CheckoutResolution, require_checkouts, resolve_agent_checkouts,
+};
+use super::multi;
 use super::types::{CheckpointTarget, RollbackOutcome, TaskCheckpoints};
 use crate::{
     AgentService, AppError, AppResult, Checkpoint, Deps, FileChange, MailboxService, ProjectScope,
@@ -39,16 +42,12 @@ impl CheckpointService {
     pub async fn list(&self, scope: ProjectScope, task_id: TaskId) -> AppResult<TaskCheckpoints> {
         let task = self.load_task(scope, task_id).await?;
         let agent = task.assignee();
-        let target = match resolve_agent_worktree(&self.deps, &task).await? {
-            WorktreeResolution::NoAssignee => CheckpointTarget::NoAssignee,
-            WorktreeResolution::InPlace { .. } => CheckpointTarget::InPlace,
-            WorktreeResolution::Worktree(paths) => {
-                let list = self
-                    .deps
-                    .workspace
-                    .list_checkpoints(&paths.worktree, &task_id.to_string())
-                    .await?;
-                CheckpointTarget::Worktree { list }
+        let target = match resolve_agent_checkouts(&self.deps, &task).await? {
+            CheckoutResolution::NoAssignee => CheckpointTarget::NoAssignee,
+            CheckoutResolution::InPlace { .. } => CheckpointTarget::InPlace,
+            CheckoutResolution::Worktrees { checkouts, .. } => {
+                let repos = multi::list_all(&self.deps, &checkouts, &task_id.to_string()).await?;
+                CheckpointTarget::Worktrees { repos }
             }
         };
         Ok(TaskCheckpoints {
@@ -70,14 +69,11 @@ impl CheckpointService {
     ) -> AppResult<Checkpoint> {
         let label = validate_label(&label)?;
         let task = self.load_task(scope, task_id).await?;
-        let paths = require_worktree(&self.deps, &task).await?;
-        self.deps
-            .workspace
-            .create_checkpoint(&paths.worktree, &task_id.to_string(), &label)
-            .await
+        let checkouts = require_checkouts(&self.deps, &task, NEED_WORKTREE).await?;
+        multi::create_on_all(&self.deps, &checkouts, &task_id.to_string(), &label).await
     }
 
-    /// Diff of a checkpoint against the current worktree state.
+    /// Diff of a checkpoint against the current worktree state(s).
     ///
     /// # Errors
     /// Returns validation / not found / runtime failures.
@@ -88,11 +84,20 @@ impl CheckpointService {
         number: u32,
     ) -> AppResult<Vec<FileChange>> {
         let task = self.load_task(scope, task_id).await?;
-        let paths = require_worktree(&self.deps, &task).await?;
-        self.deps
-            .workspace
-            .checkpoint_diff(&paths.worktree, &task_id.to_string(), number)
-            .await
+        let checkouts = require_checkouts(&self.deps, &task, NEED_WORKTREE).await?;
+        let project = crate::services::lookup::not_found(
+            "project",
+            task.project_id().to_string(),
+            self.deps.projects.get(task.project_id()).await?,
+        )?;
+        multi::diff_all(
+            &self.deps,
+            &project,
+            &checkouts,
+            &task_id.to_string(),
+            number,
+        )
+        .await
     }
 
     /// Rolls back to a checkpoint after pausing (when needed) and taking a backup.
@@ -109,39 +114,21 @@ impl CheckpointService {
         if *task.status() == TaskStatus::Done {
             return Err(AppError::Validation(DONE_MESSAGE.into()));
         }
-        let paths = require_worktree(&self.deps, &task).await?;
-        let list = self
-            .deps
-            .workspace
-            .list_checkpoints(&paths.worktree, &task_id.to_string())
-            .await?;
-        let target = list
-            .items
-            .iter()
-            .find(|item| item.number == number)
-            .ok_or_else(|| AppError::NotFound {
-                entity: "checkpoint",
-                id: format!("{task_id}/{number}"),
-            })?;
-        let target_label = target.label.clone();
+        let checkouts = require_checkouts(&self.deps, &task, NEED_WORKTREE).await?;
+        let task_key = task_id.to_string();
+        let target_label = multi::label_of(&self.deps, &checkouts, &task_key, number).await?;
         let paused_agent = self
-            .pause_if_needed(task.project_id(), paths.agent_id)
+            .pause_if_needed(task.project_id(), checkouts[0].agent_id)
             .await?;
         let backup_label = format!("Backup before rolling back to “{target_label}”");
-        let backup = self
-            .deps
-            .workspace
-            .create_checkpoint(&paths.worktree, &task_id.to_string(), &backup_label)
-            .await?;
-        self.deps
-            .workspace
-            .restore_checkpoint(&paths.worktree, &task_id.to_string(), number)
-            .await?;
+        let (backup, untouched) =
+            multi::rollback_all(&self.deps, &checkouts, &task_key, number, &backup_label).await?;
         self.notify_rollback(&task, &target_label, &backup.label)
             .await;
         Ok(RollbackOutcome {
             backup,
             paused_agent,
+            untouched,
         })
     }
 
@@ -268,18 +255,6 @@ impl CheckpointService {
             id.to_string(),
             self.deps.tasks.get(id).await?,
         )?)
-    }
-}
-
-async fn require_worktree(
-    deps: &Deps,
-    task: &Task,
-) -> AppResult<super::super::agent_worktree::ResolvedWorktree> {
-    match resolve_agent_worktree(deps, task).await? {
-        WorktreeResolution::Worktree(paths) => Ok(paths),
-        WorktreeResolution::NoAssignee | WorktreeResolution::InPlace { .. } => {
-            Err(AppError::Validation(NEED_WORKTREE.into()))
-        }
     }
 }
 

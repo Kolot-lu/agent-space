@@ -7,17 +7,23 @@ use super::tree::{checkpoint_identity_env, require_head, write_worktree_tree};
 use kas_app::{AppError, AppResult, Checkpoint};
 use std::path::Path;
 
-/// Snapshots the worktree under the next checkpoint ref for `task`.
+/// Snapshots the worktree under a checkpoint ref for `task`.
+///
+/// `number`: `None` allocates the next number; `Some(n)` creates only at `n`.
 pub(crate) async fn create_checkpoint(
     worktree: &Path,
     task: &str,
     label: &str,
+    number: Option<u32>,
 ) -> AppResult<Checkpoint> {
     validate_task(task)?;
     let head = require_head(worktree).await?;
     let tree = write_worktree_tree(worktree).await?;
     let commit = commit_tree(worktree, &tree, &head, label).await?;
-    let number = allocate_ref(worktree, task, &commit).await?;
+    let number = match number {
+        Some(n) => create_fixed_number(worktree, task, &commit, n).await?,
+        None => allocate_ref(worktree, task, &commit).await?,
+    };
     enforce_cap(worktree, task).await?;
     let (files, added, removed) = stats_vs_previous(worktree, task, number, &head).await?;
     let created_at = committer_unix(worktree, &commit).await?;
@@ -63,6 +69,26 @@ async fn allocate_ref(worktree: &Path, task: &str, commit: &str) -> AppResult<u3
     Err(AppError::Busy(
         "checkpoint ref appeared concurrently; try again".into(),
     ))
+}
+
+async fn create_fixed_number(
+    worktree: &Path,
+    task: &str,
+    commit: &str,
+    number: u32,
+) -> AppResult<u32> {
+    if number == 0 {
+        return Err(AppError::Validation(
+            "checkpoint number must be at least 1".into(),
+        ));
+    }
+    let reference = checkpoint_ref(task, number);
+    if !create_ref_only(worktree, &reference, commit).await? {
+        return Err(AppError::Conflict(format!(
+            "checkpoint `{task}/{number}` already exists"
+        )));
+    }
+    Ok(number)
 }
 
 async fn next_number(worktree: &Path, task: &str) -> AppResult<u32> {

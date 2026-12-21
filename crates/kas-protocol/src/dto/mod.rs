@@ -116,8 +116,8 @@ pub use storage::{
 };
 pub use task::{
     ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange,
-    ResumeStatus, ReviewTarget, RollbackOutcome, Task, TaskCheckpoints, TaskReview, TaskSpec,
-    TaskStatus,
+    RepoCheckpoints, RepoFiles, RepoMerge, RepoReview, ResumeStatus, ReviewTarget, RollbackOutcome,
+    Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
 };
 pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
 pub use timeline::{

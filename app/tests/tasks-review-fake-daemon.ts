@@ -5,6 +5,7 @@ import {
   handleCheckpointCommand,
   type CheckpointHandlerState,
 } from "./tasks-review-checkpoint-handlers";
+import { handleReviewListCommand } from "./tasks-review-fake-lists";
 import { handleReviewerCommand } from "./reviewer-fake-daemon";
 import {
   INITIAL_REVIEW_TASKS,
@@ -37,7 +38,13 @@ export function bindTasksReviewFakeDaemon(args: {
   let lastCommand: string | null = null;
   let approveOutcome: ApproveOutcome = {
     type: "done",
-    merge: "abcdef0123456789deadbeef",
+    merges: [
+      {
+        repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        repo_name: "shop-api",
+        commit: "abcdef0123456789deadbeef",
+      },
+    ],
   };
   const checkpointState: CheckpointHandlerState = {
     lists: new Map(),
@@ -74,70 +81,14 @@ export function bindTasksReviewFakeDaemon(args: {
     const { id, command } = message;
     lastCommand = command.type;
     args.onCommand?.(command.type);
-    if (command.type === "list_agents") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "agents", agents: [...args.agents] },
-        },
-      });
-      return;
-    }
-    if (command.type === "list_tasks") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "tasks", tasks },
-        },
-      });
-      return;
-    }
-    if (command.type === "get_overlaps") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "overlaps", overlaps: [] },
-        },
-      });
-      return;
-    }
-    if (command.type === "list_messages") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "messages", messages: [] },
-        },
-      });
-      return;
-    }
-    if (command.type === "list_pending_permissions") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "permissions", requests: [] },
-        },
-      });
-      return;
-    }
-    if (command.type === "tail_events") {
-      reply({
-        type: "response",
-        id,
-        outcome: {
-          status: "success",
-          output: { type: "agent_events", events: [] },
-        },
-      });
+    if (
+      handleReviewListCommand({
+        message,
+        agents: args.agents,
+        tasks,
+        reply,
+      })
+    ) {
       return;
     }
     if (command.type === "get_task_review") {

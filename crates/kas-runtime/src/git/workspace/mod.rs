@@ -117,13 +117,18 @@ impl Workspace for GitWorkspace {
         super::merge::merge_branch(repo, worktree, target, message).await
     }
 
+    async fn target_dirty(&self, repo: &Path, target: &str) -> AppResult<Vec<String>> {
+        super::merge::target_dirty(repo, target).await
+    }
+
     async fn create_checkpoint(
         &self,
         worktree: &Path,
         task: &str,
         label: &str,
+        number: Option<u32>,
     ) -> AppResult<Checkpoint> {
-        super::checkpoint::create_checkpoint(worktree, task, label).await
+        super::checkpoint::create_checkpoint(worktree, task, label, number).await
     }
 
     async fn list_checkpoints(&self, worktree: &Path, task: &str) -> AppResult<CheckpointList> {

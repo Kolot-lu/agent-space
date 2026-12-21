@@ -56,15 +56,27 @@ pub(crate) async fn assert_approve_done(
     task: TaskId,
     merge: Option<&str>,
 ) {
-    assert_eq!(
-        review
-            .approve(ProjectScope::Owner, task)
-            .await
-            .expect("approve"),
-        ApproveOutcome::Done {
-            merge: merge.map(str::to_owned),
-        }
+    let outcome = review
+        .approve(ProjectScope::Owner, task)
+        .await
+        .expect("approve");
+    assert!(
+        matches!(outcome, ApproveOutcome::Done { .. }),
+        "unexpected approve outcome: {outcome:?}"
     );
+    let ApproveOutcome::Done { merges } = outcome else {
+        return;
+    };
+    match merge {
+        None => assert!(
+            merges.is_empty() || merges.iter().all(|item| item.commit.is_none()),
+            "expected no merge commit, got {merges:?}"
+        ),
+        Some(commit) => {
+            assert_eq!(merges.len(), 1);
+            assert_eq!(merges[0].commit.as_deref(), Some(commit));
+        }
+    }
     assert_eq!(
         *fx.tasks
             .get(ProjectScope::Owner, task)
@@ -246,6 +258,8 @@ mod approve;
 mod corrections;
 #[path = "review_service/get.rs"]
 mod get;
+#[path = "review_service/multi_repo.rs"]
+mod multi_repo;
 #[path = "review_service/scope.rs"]
 mod scope;
 #[path = "review_service/send_back.rs"]

@@ -39,6 +39,9 @@ pub enum AppError {
     /// The agent is already running a turn; retry later or queue the message.
     #[error("{0}")]
     Busy(String),
+    /// A create-only operation hit an existing resource (for example a checkpoint number).
+    #[error("{0}")]
+    Conflict(String),
 }
 
 /// Result alias for application ports and services.

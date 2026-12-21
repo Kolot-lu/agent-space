@@ -2,10 +2,12 @@
 
 use kas_app::{
     Checkpoint as AppCheckpoint, CheckpointList as AppList, CheckpointTarget as AppTarget,
-    RollbackOutcome as AppRollback, TaskCheckpoints as AppTaskCheckpoints,
+    RepoCheckpoints as AppRepoCheckpoints, RollbackOutcome as AppRollback,
+    TaskCheckpoints as AppTaskCheckpoints,
 };
 use kas_protocol::{
-    Checkpoint, CheckpointList, CheckpointTarget, RollbackOutcome, TaskCheckpoints, TaskId,
+    Checkpoint, CheckpointList, CheckpointTarget, RepoCheckpoints, RepoId, RollbackOutcome,
+    TaskCheckpoints, TaskId,
 };
 
 /// Maps application task checkpoints to the wire DTO.
@@ -41,6 +43,7 @@ pub(crate) fn rollback_outcome(value: &AppRollback) -> RollbackOutcome {
     RollbackOutcome {
         backup: checkpoint(&value.backup),
         paused_agent: value.paused_agent,
+        untouched: value.untouched.clone(),
     }
 }
 
@@ -48,9 +51,17 @@ fn checkpoint_target(target: &AppTarget) -> CheckpointTarget {
     match target {
         AppTarget::NoAssignee => CheckpointTarget::NoAssignee,
         AppTarget::InPlace => CheckpointTarget::InPlace,
-        AppTarget::Worktree { list } => CheckpointTarget::Worktree {
-            list: checkpoint_list(list),
+        AppTarget::Worktrees { repos } => CheckpointTarget::Worktrees {
+            repos: repos.iter().map(repo_checkpoints).collect(),
         },
+    }
+}
+
+fn repo_checkpoints(value: &AppRepoCheckpoints) -> RepoCheckpoints {
+    RepoCheckpoints {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        list: checkpoint_list(&value.list),
     }
 }
 

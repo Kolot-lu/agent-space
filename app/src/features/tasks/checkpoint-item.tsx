@@ -13,6 +13,8 @@ export type CheckpointItemProps = {
   readonly canRollback: boolean;
   readonly confirming: boolean;
   readonly agentName: string;
+  /** When greater than 1, confirm copy mentions all repositories. */
+  readonly repoCount?: number;
   readonly diffOpen: boolean;
   readonly diffFiles: readonly FileChange[] | null;
   readonly diffLoading: boolean;
@@ -121,7 +123,7 @@ export function CheckpointItem(props: CheckpointItemProps) {
           }
         >
           <Text class="text-[13px] leading-[18px] text-foreground">
-            {`Roll back to “${cp.label}”? ${props.agentName} pauses; later work is saved as a backup checkpoint, so you can undo this.`}
+            {rollbackConfirmText(cp.label, props.agentName, props.repoCount ?? 1)}
           </Text>
         </Banner>
       </If>
@@ -136,4 +138,16 @@ export function CheckpointItem(props: CheckpointItemProps) {
       </If>
     </View>
   );
+}
+
+function rollbackConfirmText(
+  label: string,
+  agentName: string,
+  repoCount: number,
+): string {
+  const scope =
+    repoCount > 1
+      ? ` across all ${repoCount} repositories`
+      : "";
+  return `Roll back to “${label}”?${scope} ${agentName} pauses; later work is saved as a backup checkpoint, so you can undo this.`;
 }

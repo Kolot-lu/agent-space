@@ -147,6 +147,8 @@ pub(crate) async fn task_in_review(fx: &Fixture) -> Task {
 
 #[path = "checkpoint_service/auto.rs"]
 mod auto;
+#[path = "checkpoint_service/multi_repo.rs"]
+mod multi_repo;
 #[path = "checkpoint_service/prune.rs"]
 mod prune;
 #[path = "checkpoint_service/rollback.rs"]

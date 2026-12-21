@@ -33,6 +33,10 @@ pub(crate) fn api_error(err: AppError) -> ApiError {
             code: ErrorCode::InvalidTransition,
             message,
         },
+        AppError::Conflict(message) => ApiError {
+            code: ErrorCode::AlreadyExists,
+            message,
+        },
     }
 }
 

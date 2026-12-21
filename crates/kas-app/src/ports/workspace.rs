@@ -212,16 +212,30 @@ pub trait Workspace: Send + Sync {
         message: &str,
     ) -> AppResult<MergeOutcome>;
 
+    /// Dirty paths in the user's `repo` checkout when `target` is the checked-out branch.
+    ///
+    /// Empty when `target` is not checked out there, or when the checkout is clean. Same check
+    /// [`Self::merge_branch`] uses before merging into a checked-out target.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn target_dirty(&self, repo: &Path, target: &str) -> AppResult<Vec<String>>;
+
     /// Snapshots the worktree (committed + uncommitted, not ignored) under a hidden checkpoint ref.
+    ///
+    /// `number`: `None` allocates the next number; `Some(n)` creates only at `n` (existing ref →
+    /// [`crate::AppError::Conflict`]).
     ///
     /// # Errors
     /// Returns [`crate::AppError::Validation`] for an invalid task id component or unborn HEAD,
-    /// or [`crate::AppError::Runtime`] when git operations fail.
+    /// [`crate::AppError::Conflict`] when `number` is already taken, or
+    /// [`crate::AppError::Runtime`] when git operations fail.
     async fn create_checkpoint(
         &self,
         worktree: &Path,
         task: &str,
         label: &str,
+        number: Option<u32>,
     ) -> AppResult<Checkpoint>;
 
     /// Lists checkpoints for `task` (newest first) with per-step stats and `current`.

@@ -131,7 +131,10 @@ export function TaskDetail(props: TaskDetailProps) {
       return props.repoName;
     }
     const target = reviewTarget();
-    return target?.type === "worktree" ? target.repo_name : undefined;
+    if (target?.type !== "worktrees" || target.repos.length === 0) {
+      return undefined;
+    }
+    return target.repos[0]?.repo_name;
   };
 
   const agentLabel = (): string => {

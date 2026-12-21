@@ -1,7 +1,11 @@
 import { Text, View } from "nsh";
-import type { ApproveOutcome } from "../../generated";
+import type { ApproveOutcome, RepoFiles, RepoMerge } from "../../generated";
 import { Banner } from "../../ui";
-import { shortSha } from "./review-diff-stats";
+import {
+  dirtyMessage,
+  doneMessage,
+  refusalTitle,
+} from "./review-outcome-text";
 
 export type ReviewOutcomeBannerProps = {
   readonly outcome: ApproveOutcome;
@@ -9,15 +13,11 @@ export type ReviewOutcomeBannerProps = {
 };
 
 /**
- * Result banner after Approve (merged / approved / conflicts / dirty target).
+ * Result banner after Approve (merged / approved / conflicts / dirty / partial).
  */
 export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
   const outcome = props.outcome;
   if (outcome.type === "done") {
-    const message =
-      outcome.merge != null && outcome.merge !== ""
-        ? `Merged into ${props.target} (${shortSha(outcome.merge)}).`
-        : "Approved.";
     return (
       <Banner
         tone="info"
@@ -25,7 +25,9 @@ export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
         testID="review-outcome-done"
         class="rounded-(--radius) border border-border"
       >
-        <Text class="text-[13px] leading-[18px] text-foreground">{message}</Text>
+        <Text class="text-[13px] leading-[18px] text-foreground">
+          {doneMessage(outcome.merges, props.target)}
+        </Text>
       </Banner>
     );
   }
@@ -39,9 +41,9 @@ export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
       >
         <View class="gap-1">
           <Text class="text-[13px] leading-[18px] text-foreground">
-            Conflicts — send it back to the agent to resolve.
+            {refusalTitle("Conflicts", outcome.repos)}
           </Text>
-          <Each of={outcome.files} key={(f) => f}>
+          <Each of={flatFiles(outcome.repos)} key={(f) => f}>
             {(path) => (
               <Text class="font-mono text-[12px] text-foreground">{path()}</Text>
             )}
@@ -50,18 +52,50 @@ export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
       </Banner>
     );
   }
+  if (outcome.type === "target_dirty") {
+    return (
+      <Banner
+        tone="warn"
+        icon="warn"
+        testID="review-outcome-dirty"
+        class="rounded-(--radius) border border-border"
+      >
+        <Text class="text-[13px] leading-[18px] text-foreground">
+          {dirtyMessage(outcome.repos, props.target)}
+        </Text>
+      </Banner>
+    );
+  }
   return (
     <Banner
       tone="warn"
       icon="warn"
-      testID="review-outcome-dirty"
+      testID="review-outcome-partial"
       class="rounded-(--radius) border border-border"
     >
-      <View class="gap-1">
-        <Text class="text-[13px] leading-[18px] text-foreground">
-          {`Your ${props.target} checkout has uncommitted changes: ${outcome.files.join(", ")}. Commit or stash them, then approve again.`}
-        </Text>
-      </View>
+      <Text class="text-[13px] leading-[18px] text-foreground">
+        {partialMessage(outcome.merged, outcome.stopped, outcome.reason)}
+      </Text>
     </Banner>
+  );
+}
+
+function partialMessage(
+  merged: readonly RepoMerge[],
+  stopped: RepoFiles,
+  reason: string,
+): string {
+  const mergedNames = merged.map((item) => item.repo_name).join(", ");
+  const prefix =
+    mergedNames.length > 0 ? `Merged ${mergedNames}; stopped in ` : "Stopped in ";
+  return `${prefix}${stopped.repo_name} (${reason}): ${stopped.files.join(", ")}.`;
+}
+
+function flatFiles(repos: readonly RepoFiles[]): string[] {
+  if (repos.length <= 1) {
+    return repos[0]?.files ?? [];
+  }
+  return repos.flatMap((repo) =>
+    repo.files.map((path) => `${repo.repo_name}:${path}`),
   );
 }

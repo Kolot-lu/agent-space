@@ -1,12 +1,12 @@
 //! [`ReviewService`] approve, send-back and target resolution.
 
-use super::notes::{approve_note, format_send_back_body, merge_message};
-use super::types::{ApproveOutcome, ReviewTarget, TaskReview};
-use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use super::approve;
+use super::notes::format_send_back_body;
+use super::types::{ApproveOutcome, RepoReview, ReviewTarget, TaskReview};
+use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
 use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
 use crate::{
-    AppError, AppResult, AutonomyService, Deps, MailboxService, MergeOutcome, ProjectScope,
-    RulesService,
+    AppError, AppResult, AutonomyService, Deps, MailboxService, ProjectScope, RulesService,
 };
 use kas_domain::{
     MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
@@ -120,43 +120,20 @@ impl ReviewService {
         }
         self.reviewer_gate(scope, task_id).await?;
         let target = self.resolve_target(&task).await?;
-        let merge_commit = match target {
-            ReviewTarget::NoAssignee | ReviewTarget::InPlace => None,
-            ReviewTarget::Worktree { review, .. } => {
-                let message = merge_message(task.title().as_str(), &review.branch);
-                let resolution = resolve_agent_worktree(&self.deps, &task).await?;
-                let WorktreeResolution::Worktree(paths) = resolution else {
-                    return Err(AppError::Validation(
-                        "assignee has no worktree to merge".into(),
-                    ));
-                };
-                match self
-                    .deps
-                    .workspace
-                    .merge_branch(&paths.repo, &paths.worktree, &review.target, &message)
-                    .await?
-                {
-                    MergeOutcome::Merged { commit } => Some((review.target, commit)),
-                    MergeOutcome::NothingToMerge => None,
-                    MergeOutcome::Conflicts { files } => {
-                        return Ok(ApproveOutcome::Conflicts { files });
-                    }
-                    MergeOutcome::TargetDirty { files } => {
-                        return Ok(ApproveOutcome::TargetDirty { files });
-                    }
-                }
+        let branch_target = match &target {
+            ReviewTarget::Worktrees { repos } if repos.len() == 1 => {
+                repos.first().map(|repo| repo.review.target.clone())
             }
+            _ => None,
+        };
+        let outcome = approve::approve_target(&self.deps, &task, target).await?;
+        let ApproveOutcome::Done { merges } = &outcome else {
+            return Ok(outcome);
         };
         let done = self
             .transition(scope, task_id, TaskCommand::Approve)
             .await?;
-        let (merge, note) = match merge_commit {
-            Some((target, commit)) => {
-                let note = approve_note(done.title().as_str(), Some(&target), Some(&commit));
-                (Some(commit), note)
-            }
-            None => (None, approve_note(done.title().as_str(), None, None)),
-        };
+        let note = approve::done_note(done.title().as_str(), merges, branch_target.as_deref());
         self.notify_coordinator(task.project_id(), note).await;
         if let Some(checkpoints) = &self.checkpoints
             && let Err(err) = checkpoints.prune().await
@@ -168,7 +145,7 @@ impl ReviewService {
         {
             tracing::warn!(%err, "autonomy on_task_done failed");
         }
-        Ok(ApproveOutcome::Done { merge })
+        Ok(outcome)
     }
 
     /// Validates the comment, transitions Review → `InProgress`, and notifies assignee + coordinator.
@@ -248,20 +225,24 @@ impl ReviewService {
     }
 
     async fn resolve_target(&self, task: &Task) -> AppResult<ReviewTarget> {
-        match resolve_agent_worktree(&self.deps, task).await? {
-            WorktreeResolution::NoAssignee => Ok(ReviewTarget::NoAssignee),
-            WorktreeResolution::InPlace { .. } => Ok(ReviewTarget::InPlace),
-            WorktreeResolution::Worktree(paths) => {
-                let review = self
-                    .deps
-                    .workspace
-                    .branch_review(&paths.repo, &paths.worktree, &paths.default_branch)
-                    .await?;
-                Ok(ReviewTarget::Worktree {
-                    repo: paths.repo_id,
-                    repo_name: paths.repo_name,
-                    review,
-                })
+        match resolve_agent_checkouts(&self.deps, task).await? {
+            CheckoutResolution::NoAssignee => Ok(ReviewTarget::NoAssignee),
+            CheckoutResolution::InPlace { .. } => Ok(ReviewTarget::InPlace),
+            CheckoutResolution::Worktrees { checkouts, .. } => {
+                let mut repos = Vec::with_capacity(checkouts.len());
+                for paths in checkouts {
+                    let review = self
+                        .deps
+                        .workspace
+                        .branch_review(&paths.repo, &paths.worktree, &paths.default_branch)
+                        .await?;
+                    repos.push(RepoReview {
+                        repo: paths.repo_id,
+                        repo_name: paths.repo_name,
+                        review,
+                    });
+                }
+                Ok(ReviewTarget::Worktrees { repos })
             }
         }
     }

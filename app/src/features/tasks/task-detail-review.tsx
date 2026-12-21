@@ -4,6 +4,7 @@ import type {
   ApproveOutcome,
   BranchReview,
   ProjectId,
+  RepoReview,
   ReviewTarget,
   TaskId,
   TaskStatus,
@@ -12,7 +13,7 @@ import { Button, LoadingIndicator } from "../../ui";
 import { ReviewerBlock, ReviewerDecideNote } from "../reviewer/reviewer-block";
 import { ReviewOutcomeBanner } from "./review-outcome-banner";
 import { ReviewSendBack } from "./review-send-back";
-import { ReviewWorktree } from "./review-worktree";
+import { TaskDetailReviewRepo } from "./task-detail-review-repo";
 
 export type TaskDetailReviewProps = {
   readonly status: TaskStatus;
@@ -102,10 +103,9 @@ function ReviewLoaded(props: LoadedProps) {
   const inReview = () => props.status.type === "review";
   const isDone = () => props.outcome?.type === "done";
   const showActions = () => inReview() && !isDone();
+  const repos = () => worktreeRepos(props.target);
   const conflicts = () =>
-    props.target.type === "worktree"
-      ? props.target.review.conflicts.length > 0
-      : false;
+    repos().some((entry) => entry.review.conflicts.length > 0);
   const approveDisabled = () =>
     !inReview() || conflicts() || props.busy || isDone();
   const approveReason = () =>
@@ -114,6 +114,16 @@ function ReviewLoaded(props: LoadedProps) {
       conflicts: conflicts(),
       done: isDone(),
     });
+  const approveLabel = () => {
+    const list = repos();
+    if (list.length === 0) {
+      return "Approve";
+    }
+    if (list.length === 1) {
+      return `Approve & merge into ${list[0]!.review.target}`;
+    }
+    return "Approve & merge all repositories";
+  };
 
   return (
     <>
@@ -131,15 +141,21 @@ function ReviewLoaded(props: LoadedProps) {
             reviewOpen={props.reviewOpen}
           />
         </If>
-        <If when={props.target.type === "worktree"}>
-          <ReviewWorktree
-            review={(props.target as Extract<ReviewTarget, { type: "worktree" }>).review}
-          >
+        <If when={repos().length > 0}>
+          <View class="gap-3.5">
+            <Each of={repos()} key={(entry: RepoReview) => entry.repo}>
+              {(entry) => (
+                <TaskDetailReviewRepo
+                  entry={entry()}
+                  showHeading={repos().length > 1}
+                />
+              )}
+            </Each>
             <If when={showActions()}>
               <View class="gap-2">
                 <Button
                   testID="review-approve"
-                  label={`Approve & merge into ${(props.target as Extract<ReviewTarget, { type: "worktree" }>).review.target}`}
+                  label={approveLabel()}
                   icon="branch"
                   variant="primary"
                   disabled={approveDisabled()}
@@ -165,7 +181,7 @@ function ReviewLoaded(props: LoadedProps) {
                 <ReviewerDecideNote open={props.reviewOpen} />
               </View>
             </If>
-          </ReviewWorktree>
+          </View>
         </If>
       </If>
     </>
@@ -233,15 +249,29 @@ function inPlaceReviewText(target: ReviewTarget): string | null {
   return null;
 }
 
+function worktreeRepos(target: ReviewTarget): RepoReview[] {
+  return target.type === "worktrees" ? target.repos : [];
+}
+
 function mergeTargetOf(target: ReviewTarget | null): string {
-  return target?.type === "worktree" ? target.review.target : "main";
+  const repos = target != null ? worktreeRepos(target) : [];
+  return repos[0]?.review.target ?? "main";
 }
 
 function branchFacts(target: ReviewTarget): string | null {
-  if (target.type !== "worktree") {
+  const repos = worktreeRepos(target);
+  if (repos.length === 0) {
     return null;
   }
-  const review: BranchReview = target.review;
+  if (repos.length === 1) {
+    return singleBranchFacts(repos[0]!.review);
+  }
+  return repos
+    .map((entry) => `${entry.repo_name}: ${singleBranchFacts(entry.review)}`)
+    .join("; ");
+}
+
+function singleBranchFacts(review: BranchReview): string {
   const parts: string[] = [];
   if (review.commits_ahead > 0) {
     parts.push(
@@ -262,14 +292,7 @@ function approveDisableReason(args: {
   readonly conflicts: boolean;
   readonly done: boolean;
 }): string | null {
-  if (args.done) {
-    return null;
-  }
-  if (!args.inReview) {
-    return "Approve is available when the task is in Review.";
-  }
-  if (args.conflicts) {
-    return "Resolve conflicts before approving.";
-  }
-  return null;
+  if (args.done) return null;
+  if (!args.inReview) return "Approve is available when the task is in Review.";
+  return args.conflicts ? "Resolve conflicts before approving." : null;
 }

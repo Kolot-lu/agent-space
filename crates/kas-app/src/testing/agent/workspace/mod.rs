@@ -22,14 +22,17 @@ pub struct FakeWorkspace {
     pub(super) block_remove: Mutex<Option<oneshot::Receiver<()>>>,
     pub(super) branch_reviews: Mutex<VecDeque<AppResult<BranchReview>>>,
     pub(super) merge_outcomes: Mutex<VecDeque<AppResult<MergeOutcome>>>,
+    pub(super) target_dirty: Mutex<VecDeque<AppResult<Vec<String>>>>,
     pub(super) checkpoints: Mutex<VecDeque<AppResult<Checkpoint>>>,
     pub(super) checkpoint_lists: Mutex<VecDeque<AppResult<CheckpointList>>>,
+    pub(super) last_checkpoint_lists: Mutex<HashMap<PathBuf, CheckpointList>>,
     pub(super) checkpoint_diffs: Mutex<VecDeque<AppResult<Vec<FileChange>>>>,
     pub(super) restores: Mutex<VecDeque<AppResult<()>>>,
     #[allow(clippy::type_complexity)]
     pub(super) checkpoint_task_lists: Mutex<VecDeque<AppResult<Vec<(String, i64)>>>>,
     pub(super) deletes: Mutex<VecDeque<AppResult<u32>>>,
-    pub(super) create_calls: Mutex<Vec<(PathBuf, String, String)>>,
+    #[allow(clippy::type_complexity)]
+    pub(super) create_calls: Mutex<Vec<(PathBuf, String, String, Option<u32>)>>,
     pub(super) restore_calls: Mutex<Vec<(PathBuf, String, u32)>>,
     pub(super) changed: Mutex<HashMap<PathBuf, Vec<String>>>,
     pub(super) fail_changed: Mutex<HashSet<PathBuf>>,
@@ -50,8 +53,10 @@ impl FakeWorkspace {
             block_remove: Mutex::new(None),
             branch_reviews: Mutex::new(VecDeque::new()),
             merge_outcomes: Mutex::new(VecDeque::new()),
+            target_dirty: Mutex::new(VecDeque::new()),
             checkpoints: Mutex::new(VecDeque::new()),
             checkpoint_lists: Mutex::new(VecDeque::new()),
+            last_checkpoint_lists: Mutex::new(HashMap::new()),
             checkpoint_diffs: Mutex::new(VecDeque::new()),
             restores: Mutex::new(VecDeque::new()),
             checkpoint_task_lists: Mutex::new(VecDeque::new()),
@@ -104,6 +109,11 @@ impl FakeWorkspace {
         lock(&self.merge_outcomes).push_back(result);
     }
 
+    /// Queues the next [`crate::ports::Workspace::target_dirty`] result.
+    pub fn push_target_dirty(&self, result: AppResult<Vec<String>>) {
+        lock(&self.target_dirty).push_back(result);
+    }
+
     /// Queues the next [`crate::ports::Workspace::create_checkpoint`] result.
     pub fn push_checkpoint(&self, result: AppResult<Checkpoint>) {
         lock(&self.checkpoints).push_back(result);
@@ -134,9 +144,10 @@ impl FakeWorkspace {
         lock(&self.deletes).push_back(result);
     }
 
-    /// Calls made to [`crate::ports::Workspace::create_checkpoint`]: `(worktree, task, label)`.
+    /// Calls made to [`crate::ports::Workspace::create_checkpoint`]:
+    /// `(worktree, task, label, number)`.
     #[must_use]
-    pub fn create_checkpoint_calls(&self) -> Vec<(PathBuf, String, String)> {
+    pub fn create_checkpoint_calls(&self) -> Vec<(PathBuf, String, String, Option<u32>)> {
         lock(&self.create_calls).clone()
     }
 

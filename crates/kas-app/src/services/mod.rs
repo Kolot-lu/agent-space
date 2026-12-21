@@ -53,7 +53,9 @@ pub use changeset::{
     ChangesetBrief, ChangesetService, ChangesetTargets, MySettings, ProjectSettingsView, RepoView,
     RoleModelSource, RoleModelView, RuleCounts, SecretNameView, SettingsSection,
 };
-pub use checkpoint::{CheckpointService, CheckpointTarget, RollbackOutcome, TaskCheckpoints};
+pub use checkpoint::{
+    CheckpointService, CheckpointTarget, RepoCheckpoints, RollbackOutcome, TaskCheckpoints,
+};
 pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,
     MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,
@@ -87,7 +89,9 @@ pub use report::{CompleteArgs, ReportService};
 pub use resources::{
     DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
 };
-pub use review::{ApproveOutcome, ReviewService, ReviewTarget, TaskReview};
+pub use review::{
+    ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewService, ReviewTarget, TaskReview,
+};
 pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{
     ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleGate, RuleInput, RulePairIssue,

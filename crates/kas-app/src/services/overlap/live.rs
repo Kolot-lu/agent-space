@@ -1,8 +1,8 @@
 //! Live worktree diffs as `(repo, path)` pairs from every assignee checkout.
 
-use crate::services::lookup::{load_project, not_found};
+use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
 use crate::{AppResult, Deps};
-use kas_domain::{AgentWorkspace, RepoId, Task};
+use kas_domain::{RepoId, Task};
 
 /// Changed paths of the assignee across every checkout, tagged with that checkout's repo.
 ///
@@ -12,28 +12,8 @@ pub(super) async fn assignee_live_paths(
     deps: &Deps,
     task: &Task,
 ) -> AppResult<Option<Vec<(RepoId, String)>>> {
-    let Some(agent_id) = task.assignee() else {
-        return Ok(Some(Vec::new()));
-    };
-    let agent = match not_found(
-        "agent",
-        agent_id.to_string(),
-        deps.agents.get(agent_id).await?,
-    ) {
-        Ok(agent) => agent,
-        Err(err) => {
-            tracing::warn!(task = %task.id(), %err, "overlap check skipped task; agent missing");
-            return Ok(None);
-        }
-    };
-    let Some(workspace) = agent.workspace() else {
-        return Ok(Some(Vec::new()));
-    };
-    if matches!(workspace, AgentWorkspace::InPlace { .. }) {
-        return Ok(Some(Vec::new()));
-    }
-    let project = match load_project(deps, task.project_id()).await {
-        Ok(project) => project,
+    let resolution = match resolve_agent_checkouts(deps, task).await {
+        Ok(resolution) => resolution,
         Err(err) => {
             tracing::warn!(
                 task = %task.id(),
@@ -43,26 +23,20 @@ pub(super) async fn assignee_live_paths(
             return Ok(None);
         }
     };
+    let checkouts = match resolution {
+        CheckoutResolution::NoAssignee | CheckoutResolution::InPlace { .. } => {
+            return Ok(Some(Vec::new()));
+        }
+        CheckoutResolution::Worktrees { checkouts, .. } => checkouts,
+    };
     let mut paths = Vec::new();
-    for checkout in workspace.checkouts() {
-        let Some(repo) = project
-            .repos()
-            .iter()
-            .find(|item| item.id() == checkout.repo)
-        else {
-            tracing::warn!(
-                task = %task.id(),
-                repo = %checkout.repo,
-                "overlap check skipped task; checkout repo missing"
-            );
-            return Ok(None);
-        };
+    for resolved in checkouts {
         match deps
             .workspace
-            .changed_paths(&checkout.path, repo.default_branch())
+            .changed_paths(&resolved.worktree, &resolved.default_branch)
             .await
         {
-            Ok(live) => paths.extend(live.into_iter().map(|path| (checkout.repo, path))),
+            Ok(live) => paths.extend(live.into_iter().map(|path| (resolved.repo_id, path))),
             Err(err) => {
                 tracing::warn!(
                     task = %task.id(),

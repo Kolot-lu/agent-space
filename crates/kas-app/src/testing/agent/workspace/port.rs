@@ -97,18 +97,31 @@ impl Workspace for FakeWorkspace {
         Ok(MergeOutcome::NothingToMerge)
     }
 
+    async fn target_dirty(&self, _repo: &Path, _target: &str) -> AppResult<Vec<String>> {
+        if let Some(result) = lock(&self.target_dirty).pop_front() {
+            return result;
+        }
+        Ok(Vec::new())
+    }
+
     async fn create_checkpoint(
         &self,
         worktree: &Path,
         task: &str,
         label: &str,
+        number: Option<u32>,
     ) -> AppResult<Checkpoint> {
-        lock(&self.create_calls).push((worktree.to_path_buf(), task.to_owned(), label.to_owned()));
+        lock(&self.create_calls).push((
+            worktree.to_path_buf(),
+            task.to_owned(),
+            label.to_owned(),
+            number,
+        ));
         if let Some(result) = lock(&self.checkpoints).pop_front() {
             return result;
         }
         Ok(Checkpoint {
-            number: 1,
+            number: number.unwrap_or(1),
             label: label.to_owned(),
             created_at: 0,
             commit: "fake-commit".into(),
@@ -119,9 +132,15 @@ impl Workspace for FakeWorkspace {
         })
     }
 
-    async fn list_checkpoints(&self, _worktree: &Path, _task: &str) -> AppResult<CheckpointList> {
+    async fn list_checkpoints(&self, worktree: &Path, _task: &str) -> AppResult<CheckpointList> {
         if let Some(result) = lock(&self.checkpoint_lists).pop_front() {
+            if let Ok(list) = &result {
+                lock(&self.last_checkpoint_lists).insert(worktree.to_path_buf(), list.clone());
+            }
             return result;
+        }
+        if let Some(list) = lock(&self.last_checkpoint_lists).get(worktree).cloned() {
+            return Ok(list);
         }
         Ok(CheckpointList {
             items: Vec::new(),

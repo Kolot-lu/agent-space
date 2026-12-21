@@ -1,10 +1,14 @@
 //! Review / merge DTOs.
 
 use kas_app::{
-    ApproveOutcome as AppApprove, BranchReview as AppBranch, ReviewTarget as AppTarget,
+    ApproveOutcome as AppApprove, BranchReview as AppBranch, RepoFiles as AppRepoFiles,
+    RepoMerge as AppRepoMerge, RepoReview as AppRepoReview, ReviewTarget as AppTarget,
     TaskReview as AppReview,
 };
-use kas_protocol::{ApproveOutcome, BranchReview, RepoId, ReviewTarget, TaskReview};
+use kas_protocol::{
+    ApproveOutcome, BranchReview, RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget,
+    TaskReview,
+};
 
 use super::files::file_change;
 use super::task;
@@ -25,14 +29,23 @@ pub(crate) fn task_review(review: &AppReview) -> TaskReview {
 #[must_use]
 pub(crate) fn approve_outcome(outcome: &AppApprove) -> ApproveOutcome {
     match outcome {
-        AppApprove::Done { merge } => ApproveOutcome::Done {
-            merge: merge.clone(),
+        AppApprove::Done { merges } => ApproveOutcome::Done {
+            merges: merges.iter().map(repo_merge).collect(),
         },
-        AppApprove::Conflicts { files } => ApproveOutcome::Conflicts {
-            files: files.clone(),
+        AppApprove::Conflicts { repos } => ApproveOutcome::Conflicts {
+            repos: repos.iter().map(repo_files).collect(),
         },
-        AppApprove::TargetDirty { files } => ApproveOutcome::TargetDirty {
-            files: files.clone(),
+        AppApprove::TargetDirty { repos } => ApproveOutcome::TargetDirty {
+            repos: repos.iter().map(repo_files).collect(),
+        },
+        AppApprove::Partial {
+            merged,
+            stopped,
+            reason,
+        } => ApproveOutcome::Partial {
+            merged: merged.iter().map(repo_merge).collect(),
+            stopped: repo_files(stopped),
+            reason: reason.clone(),
         },
     }
 }
@@ -41,15 +54,33 @@ fn review_target(target: &AppTarget) -> ReviewTarget {
     match target {
         AppTarget::NoAssignee => ReviewTarget::NoAssignee,
         AppTarget::InPlace => ReviewTarget::InPlace,
-        AppTarget::Worktree {
-            repo,
-            repo_name,
-            review,
-        } => ReviewTarget::Worktree {
-            repo: RepoId::new(repo.to_string()),
-            repo_name: repo_name.clone(),
-            review: branch_review(review),
+        AppTarget::Worktrees { repos } => ReviewTarget::Worktrees {
+            repos: repos.iter().map(repo_review).collect(),
         },
+    }
+}
+
+fn repo_review(value: &AppRepoReview) -> RepoReview {
+    RepoReview {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        review: branch_review(&value.review),
+    }
+}
+
+fn repo_merge(value: &AppRepoMerge) -> RepoMerge {
+    RepoMerge {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        commit: value.commit.clone(),
+    }
+}
+
+fn repo_files(value: &AppRepoFiles) -> RepoFiles {
+    RepoFiles {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        files: value.files.clone(),
     }
 }
 

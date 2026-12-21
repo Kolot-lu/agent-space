@@ -3,11 +3,12 @@
 use super::RulesService;
 use crate::ports::{CompletionGate, GateFailure};
 use crate::services::CommandService;
-use crate::services::lookup::{load_project, not_found};
+use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
+use crate::services::lookup::load_project;
 use crate::{AppResult, CommandFilter, Deps};
 use kas_domain::{
-    AgentWorkspace, CommandRun, CommandStatus, DaemonCheck, Project, RepoId, RepoPath, RuleCheck,
-    RuleGlob, Task, format_repo_path, glob_parts, parse_repo_path,
+    CommandRun, CommandStatus, DaemonCheck, Project, RepoId, RepoPath, RuleCheck, RuleGlob, Task,
+    format_repo_path, glob_parts, parse_repo_path,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -90,43 +91,28 @@ impl RuleGate {
         if files.is_empty() {
             return Ok(None);
         }
-        let Some(agent_id) = task.assignee() else {
-            return Ok(None);
+        let checkouts = match resolve_agent_checkouts(&self.deps, task).await? {
+            CheckoutResolution::Worktrees { checkouts, .. } => checkouts,
+            CheckoutResolution::NoAssignee | CheckoutResolution::InPlace { .. } => {
+                return Ok(None);
+            }
         };
-        let agent = not_found(
-            "agent",
-            agent_id.to_string(),
-            self.deps.agents.get(agent_id).await?,
-        )?;
-        let Some(workspace) = agent.workspace() else {
-            return Ok(None);
-        };
-        if matches!(workspace, AgentWorkspace::InPlace { .. }) {
-            return Ok(None);
-        }
         let loaded = load_project(&self.deps, task.project_id()).await?;
         let mut outside = Vec::new();
-        for checkout in workspace.checkouts() {
-            let Some(repo) = loaded
-                .repos()
-                .iter()
-                .find(|item| item.id() == checkout.repo)
-            else {
-                continue;
-            };
+        for resolved in &checkouts {
             let changed = self
                 .deps
                 .workspace
-                .changed_paths(&checkout.path, repo.default_branch())
+                .changed_paths(&resolved.worktree, &resolved.default_branch)
                 .await?;
             for path in changed {
-                if path_allowed(&loaded, checkout.repo, &path, files) {
+                if path_allowed(&loaded, resolved.repo_id, &path, files) {
                     continue;
                 }
                 outside.push(format_repo_path(
                     &loaded,
                     &RepoPath {
-                        repo: checkout.repo,
+                        repo: resolved.repo_id,
                         path,
                     },
                 ));

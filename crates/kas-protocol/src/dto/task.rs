@@ -111,6 +111,17 @@ pub struct BranchReview {
     pub conflicts: Vec<String>,
 }
 
+/// One repository's branch review under a multi-checkout assignee.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoReview {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Branch review snapshot for that checkout.
+    pub review: BranchReview,
+}
+
 /// Where a review task's changes live.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -119,14 +130,10 @@ pub enum ReviewTarget {
     NoAssignee,
     /// Assignee works in the project folder.
     InPlace,
-    /// Assignee has a worktree of one project repo.
-    Worktree {
-        /// Repository id.
-        repo: RepoId,
-        /// Repository display name.
-        repo_name: String,
-        /// Branch review snapshot.
-        review: BranchReview,
+    /// Assignee has one or more worktree checkouts (primary first).
+    Worktrees {
+        /// Per-checkout reviews.
+        repos: Vec<RepoReview>,
     },
 }
 
@@ -143,26 +150,57 @@ pub struct TaskReview {
     pub target: ReviewTarget,
 }
 
+/// One repository merge result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoMerge {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Merge commit id, or `None` when there was nothing to merge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub commit: Option<String>,
+}
+
+/// Conflict or dirty paths scoped to one repository.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoFiles {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Paths in that repository.
+    pub files: Vec<String>,
+}
+
 /// Outcome of approving a task in review.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ApproveOutcome {
-    /// Task marked done; optional merge commit id.
+    /// Every checkout merged or had nothing to merge; task marked done.
     Done {
-        /// Full merge commit id when a worktree was merged.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
-        merge: Option<String>,
+        /// Per-checkout merge results (primary first).
+        merges: Vec<RepoMerge>,
     },
-    /// Merge refused due to conflicts; task stays in Review.
+    /// Pre-check found conflicts; nothing merged; task stays in Review.
     Conflicts {
-        /// Conflicted paths.
-        files: Vec<String>,
+        /// Every affected repository.
+        repos: Vec<RepoFiles>,
     },
-    /// User's checkout of the target is dirty; task stays in Review.
+    /// Pre-check found a dirty user target; nothing merged; task stays in Review.
     TargetDirty {
-        /// Dirty paths in the user repository.
-        files: Vec<String>,
+        /// Every affected repository.
+        repos: Vec<RepoFiles>,
+    },
+    /// A merge failed after a clean pre-check; earlier merges stay; task stays in Review.
+    Partial {
+        /// Checkouts that already merged successfully.
+        merged: Vec<RepoMerge>,
+        /// Checkout where merging stopped.
+        stopped: RepoFiles,
+        /// Short reason for the stop.
+        reason: String,
     },
 }
 
@@ -198,6 +236,17 @@ pub struct CheckpointList {
     pub current: Option<u32>,
 }
 
+/// Checkpoints for one checkout under a multi-checkout assignee.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoCheckpoints {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Snapshots newest first for that checkout.
+    pub list: CheckpointList,
+}
+
 /// Where checkpoints live for a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -206,10 +255,10 @@ pub enum CheckpointTarget {
     NoAssignee,
     /// Assignee works in the project folder.
     InPlace,
-    /// Assignee has a worktree.
-    Worktree {
-        /// Snapshots newest first.
-        list: CheckpointList,
+    /// Assignee has one or more worktree checkouts (primary first).
+    Worktrees {
+        /// Per-checkout checkpoint lists.
+        repos: Vec<RepoCheckpoints>,
     },
 }
 
@@ -233,4 +282,7 @@ pub struct RollbackOutcome {
     pub backup: Checkpoint,
     /// Whether the assignee was paused for the rollback.
     pub paused_agent: bool,
+    /// Display names of checkouts that did not have the target number.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub untouched: Vec<String>,
 }

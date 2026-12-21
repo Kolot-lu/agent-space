@@ -53,10 +53,14 @@ const SAMPLE_REVIEW: TaskReview = {
   task: SAMPLE_TASK,
   agent: SAMPLE_AGENTS[0]!.id,
   target: {
-    type: "worktree",
-    repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    repo_name: "shop-api",
-    review: BRANCH,
+    type: "worktrees",
+    repos: [
+      {
+        repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        repo_name: "shop-api",
+        review: BRANCH,
+      },
+    ],
   },
 };
 
@@ -88,7 +92,13 @@ test("approveTask sends approve_task", async () => {
   const { client, socket } = await openedClient();
   const outcome: ApproveOutcome = {
     type: "done",
-    merge: "abcdef0123456789",
+    merges: [
+      {
+        repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        repo_name: "shop-api",
+        commit: "abcdef0123456789",
+      },
+    ],
   };
   const pending = approveTask(client, TASK_ID);
   const command = await exchange(socket, pending, {

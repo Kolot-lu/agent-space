@@ -3,6 +3,17 @@
 use crate::ports::BranchReview;
 use kas_domain::{AgentId, RepoId, Task};
 
+/// One repository's branch review under a multi-checkout assignee.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoReview {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Branch review snapshot for that checkout.
+    pub review: BranchReview,
+}
+
 /// Where a review task's changes live.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewTarget {
@@ -10,14 +21,10 @@ pub enum ReviewTarget {
     NoAssignee,
     /// Assignee works in the project folder (nothing to merge).
     InPlace,
-    /// Assignee has a worktree of one project repo.
-    Worktree {
-        /// Repository id.
-        repo: RepoId,
-        /// Repository display name.
-        repo_name: String,
-        /// Branch review snapshot.
-        review: BranchReview,
+    /// Assignee has one or more worktree checkouts (primary first).
+    Worktrees {
+        /// Per-checkout reviews; empty-repo / nothing-to-merge entries stay listed.
+        repos: Vec<RepoReview>,
     },
 }
 
@@ -32,22 +39,53 @@ pub struct TaskReview {
     pub target: ReviewTarget,
 }
 
+/// One repository merge result under [`ApproveOutcome::Done`] / [`ApproveOutcome::Partial`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoMerge {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Merge commit id, or `None` when there was nothing to merge.
+    pub commit: Option<String>,
+}
+
+/// Conflict or dirty paths scoped to one repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoFiles {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Paths in that repository.
+    pub files: Vec<String>,
+}
+
 /// Outcome of [`super::ReviewService::approve`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApproveOutcome {
-    /// Task marked done; optional merge commit id.
+    /// Every checkout merged or had nothing to merge; task marked done.
     Done {
-        /// Full merge commit id when a worktree was merged.
-        merge: Option<String>,
+        /// Per-checkout merge results (primary first).
+        merges: Vec<RepoMerge>,
     },
-    /// Merge refused due to conflicts; task stays in Review.
+    /// Pre-check found conflicts; nothing merged; task stays in Review.
     Conflicts {
-        /// Conflicted paths.
-        files: Vec<String>,
+        /// Every affected repository.
+        repos: Vec<RepoFiles>,
     },
-    /// User's checkout of the target is dirty; task stays in Review.
+    /// Pre-check found a dirty user target; nothing merged; task stays in Review.
     TargetDirty {
-        /// Dirty paths in the user repository.
-        files: Vec<String>,
+        /// Every affected repository.
+        repos: Vec<RepoFiles>,
+    },
+    /// A merge failed after a clean pre-check; earlier merges stay; task stays in Review.
+    Partial {
+        /// Checkouts that already merged successfully.
+        merged: Vec<RepoMerge>,
+        /// Checkout where merging stopped.
+        stopped: RepoFiles,
+        /// Short reason for the stop.
+        reason: String,
     },
 }

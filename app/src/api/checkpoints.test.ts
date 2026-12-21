@@ -31,8 +31,14 @@ const SAMPLE_LIST: TaskCheckpoints = {
   task: TASK_ID,
   agent: SAMPLE_AGENTS[0]!.id,
   target: {
-    type: "worktree",
-    list: { items: [SAMPLE_CHECKPOINT], current: 2 },
+    type: "worktrees",
+    repos: [
+      {
+        repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        repo_name: "shop-api",
+        list: { items: [SAMPLE_CHECKPOINT], current: 2 },
+      },
+    ],
   },
 };
 

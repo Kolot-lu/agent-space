@@ -10,7 +10,7 @@ import type {
 import {
   SAMPLE_CHECKPOINT_DIFF,
   checkpointsForTask,
-} from "./tasks-review-sample";
+} from "./tasks-review-checkpoints-sample";
 
 type RequestMessage = Extract<ClientMessage, { type: "request" }>;
 
@@ -89,7 +89,7 @@ function handleCreate(
     return;
   }
   const current = args.state.lists.get(task.id) ?? checkpointsForTask(task);
-  if (current.target.type !== "worktree") {
+  if (current.target.type !== "worktrees" || current.target.repos.length === 0) {
     fail(
       args.reply,
       id,
@@ -98,7 +98,8 @@ function handleCreate(
     );
     return;
   }
-  const nextNumber = (current.target.list.items[0]?.number ?? 0) + 1;
+  const primary = current.target.repos[0]!;
+  const nextNumber = (primary.list.items[0]?.number ?? 0) + 1;
   const created: Checkpoint = {
     number: nextNumber,
     label,
@@ -112,11 +113,17 @@ function handleCreate(
   args.state.lists.set(task.id, {
     ...current,
     target: {
-      type: "worktree",
-      list: {
-        items: [created, ...current.target.list.items],
-        current: nextNumber,
-      },
+      type: "worktrees",
+      repos: [
+        {
+          ...primary,
+          list: {
+            items: [created, ...primary.list.items],
+            current: nextNumber,
+          },
+        },
+        ...current.target.repos.slice(1),
+      ],
     },
   });
   args.reply({
@@ -154,7 +161,7 @@ function handleRollback(
     return;
   }
   const current = args.state.lists.get(task.id) ?? checkpointsForTask(task);
-  if (current.target.type !== "worktree") {
+  if (current.target.type !== "worktrees" || current.target.repos.length === 0) {
     fail(
       args.reply,
       id,
@@ -163,12 +170,13 @@ function handleRollback(
     );
     return;
   }
-  const target = current.target.list.items.find((c) => c.number === number);
+  const primary = current.target.repos[0]!;
+  const target = primary.list.items.find((c) => c.number === number);
   if (target == null) {
     fail(args.reply, id, "not_found", "checkpoint not found");
     return;
   }
-  const nextNumber = (current.target.list.items[0]?.number ?? 0) + 1;
+  const nextNumber = (primary.list.items[0]?.number ?? 0) + 1;
   const backup: Checkpoint = {
     number: nextNumber,
     label: `Backup before rolling back to “${target.label}”`,
@@ -182,11 +190,17 @@ function handleRollback(
   args.state.lists.set(task.id, {
     ...current,
     target: {
-      type: "worktree",
-      list: {
-        items: [backup, ...current.target.list.items],
-        current: number,
-      },
+      type: "worktrees",
+      repos: [
+        {
+          ...primary,
+          list: {
+            items: [backup, ...primary.list.items],
+            current: number,
+          },
+        },
+        ...current.target.repos.slice(1),
+      ],
     },
   });
   args.reply({

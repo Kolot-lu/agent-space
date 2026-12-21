@@ -124,7 +124,8 @@ fn error_response(err: &AppError) -> Response {
         AppError::Domain(_)
         | AppError::AlreadyExists { .. }
         | AppError::Validation(_)
-        | AppError::Busy(_) => StatusCode::BAD_REQUEST,
+        | AppError::Busy(_)
+        | AppError::Conflict(_) => StatusCode::BAD_REQUEST,
     };
     (status, Json(json!({ "error": err.to_string() }))).into_response()
 }

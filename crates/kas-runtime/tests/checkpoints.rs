@@ -63,7 +63,7 @@ async fn snapshot_includes_dirty_and_ignores_ignored() {
     let before_status = git_out(&fx.wt, &["status", "--porcelain"]);
     let checkpoint = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "snap")
+        .create_checkpoint(&fx.wt, &fx.task, "snap", None)
         .await
         .expect("create");
     assert_eq!(checkpoint.number, 1);
@@ -87,7 +87,7 @@ async fn numbering_create_only_and_cap() {
         write_file(&fx.wt, "n.txt", &format!("{i}\n"));
         let cp = fx
             .ws
-            .create_checkpoint(&fx.wt, &fx.task, &format!("n{i}"))
+            .create_checkpoint(&fx.wt, &fx.task, &format!("n{i}"), None)
             .await
             .expect("create");
         assert_eq!(cp.number, i);
@@ -108,14 +108,14 @@ async fn list_stats_current_and_diff() {
     write_file(&fx.wt, "a.txt", "one\n");
     let first = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "first")
+        .create_checkpoint(&fx.wt, &fx.task, "first", None)
         .await
         .expect("first");
     write_file(&fx.wt, "a.txt", "one\ntwo\n");
     write_file(&fx.wt, "b.txt", "b\n");
     let second = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "second")
+        .create_checkpoint(&fx.wt, &fx.task, "second", None)
         .await
         .expect("second");
     assert!(second.files >= 1);
@@ -145,7 +145,7 @@ async fn restore_exact_and_undo() {
     write_file(&fx.wt, "build/cache.bin", "x");
     let first = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "v1")
+        .create_checkpoint(&fx.wt, &fx.task, "v1", None)
         .await
         .expect("v1");
     write_file(&fx.wt, "keep.txt", "v2\n");
@@ -153,7 +153,7 @@ async fn restore_exact_and_undo() {
     write_file(&fx.wt, "extra.txt", "later\n");
     let second = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "v2")
+        .create_checkpoint(&fx.wt, &fx.task, "v2", None)
         .await
         .expect("v2");
     fx.ws
@@ -167,7 +167,7 @@ async fn restore_exact_and_undo() {
     assert_ne!(git_out(&fx.wt, &["status", "--porcelain"]), "");
     let backup = fx
         .ws
-        .create_checkpoint(&fx.wt, &fx.task, "backup")
+        .create_checkpoint(&fx.wt, &fx.task, "backup", None)
         .await
         .expect("backup");
     write_file(&fx.wt, "keep.txt", "v3\n");
@@ -193,7 +193,12 @@ async fn missing_identity_does_not_block() {
     let base = tempdir().expect("base");
     let ws = GitWorkspace::new(base.path().to_path_buf()).expect("ws");
     let cp = ws
-        .create_checkpoint(repo.path(), "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "no-id")
+        .create_checkpoint(
+            repo.path(),
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            "no-id",
+            None,
+        )
         .await
         .expect("checkpoint without user identity");
     assert_eq!(cp.number, 1);
@@ -204,7 +209,7 @@ async fn invalid_task_rejected() {
     let fx = cp_fx().await;
     let err = fx
         .ws
-        .create_checkpoint(&fx.wt, "bad/task", "x")
+        .create_checkpoint(&fx.wt, "bad/task", "x", None)
         .await
         .expect_err("invalid");
     assert!(matches!(err, AppError::Validation(_)));
@@ -215,8 +220,8 @@ async fn concurrent_creates_distinct_numbers_and_trees() {
     let fx = cp_fx().await;
     write_file(&fx.wt, "shared.txt", "same\n");
     let (left, right) = tokio::join!(
-        fx.ws.create_checkpoint(&fx.wt, &fx.task, "left"),
-        fx.ws.create_checkpoint(&fx.wt, &fx.task, "right"),
+        fx.ws.create_checkpoint(&fx.wt, &fx.task, "left", None),
+        fx.ws.create_checkpoint(&fx.wt, &fx.task, "right", None),
     );
     let left = left.expect("left");
     let right = right.expect("right");
@@ -240,6 +245,24 @@ async fn concurrent_creates_distinct_numbers_and_trees() {
 }
 
 #[tokio::test]
+async fn create_with_fixed_number_and_conflict() {
+    let fx = cp_fx().await;
+    write_file(&fx.wt, "n.txt", "1\n");
+    let first = fx
+        .ws
+        .create_checkpoint(&fx.wt, &fx.task, "fixed", Some(3))
+        .await
+        .expect("create at 3");
+    assert_eq!(first.number, 3);
+    let err = fx
+        .ws
+        .create_checkpoint(&fx.wt, &fx.task, "again", Some(3))
+        .await
+        .expect_err("conflict");
+    assert!(matches!(err, AppError::Conflict(_)));
+}
+
+#[tokio::test]
 #[ignore = "manual perf; run once and report"]
 async fn snapshot_perf_20000_files() {
     let fx = cp_fx().await;
@@ -253,7 +276,7 @@ async fn snapshot_perf_20000_files() {
     write_file(&fx.wt, "d0/changed.txt", "change\n");
     let start = Instant::now();
     fx.ws
-        .create_checkpoint(&fx.wt, &fx.task, "perf")
+        .create_checkpoint(&fx.wt, &fx.task, "perf", None)
         .await
         .expect("perf");
     let elapsed = start.elapsed();

@@ -5,6 +5,7 @@ use crate::ports::FileChange;
 use crate::services::review::ReviewTarget;
 use crate::{CheckpointTarget, ProjectScope, TaskCheckpoints};
 use kas_domain::{Task, TaskId};
+use std::fmt::Write as _;
 
 const DIFF_CAP: usize = 200_000;
 const TEMPLATE: &str = include_str!("../../prompts/reviewer.md");
@@ -96,12 +97,30 @@ fn format_target(target: &ReviewTarget) -> String {
     match target {
         ReviewTarget::NoAssignee => "no assignee\n".into(),
         ReviewTarget::InPlace => "in-place workspace\n".into(),
-        ReviewTarget::Worktree { review, .. } => {
+        ReviewTarget::Worktrees { repos } if repos.len() <= 1 => {
+            let Some(repo) = repos.first() else {
+                return "(no checkouts)\n".into();
+            };
             let mut out = format!(
                 "{} vs {} ({} commits ahead)\n",
-                review.branch, review.target, review.commits_ahead
+                repo.review.branch, repo.review.target, repo.review.commits_ahead
             );
-            out.push_str(&format_files(&review.files));
+            out.push_str(&format_files(&repo.review.files));
+            out
+        }
+        ReviewTarget::Worktrees { repos } => {
+            let mut out = String::new();
+            for repo in repos {
+                let _ = write!(
+                    out,
+                    "## {}\n{} vs {} ({} commits ahead)\n",
+                    repo.repo_name,
+                    repo.review.branch,
+                    repo.review.target,
+                    repo.review.commits_ahead
+                );
+                out.push_str(&format_files(&repo.review.files));
+            }
             out
         }
     }
@@ -127,7 +146,10 @@ fn format_files(files: &[FileChange]) -> String {
 
 fn newest_checkpoint(list: &TaskCheckpoints) -> Option<u32> {
     match &list.target {
-        CheckpointTarget::Worktree { list } => list.items.first().map(|item| item.number),
+        CheckpointTarget::Worktrees { repos } => repos
+            .iter()
+            .filter_map(|repo| repo.list.items.first().map(|item| item.number))
+            .max(),
         CheckpointTarget::NoAssignee | CheckpointTarget::InPlace => None,
     }
 }

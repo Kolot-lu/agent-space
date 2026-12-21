@@ -17,6 +17,7 @@ mod memory;
 mod overlaps;
 mod plan;
 mod questions;
+mod review_checkpoints;
 mod reviewer;
 mod rules;
 mod secret_uses;
