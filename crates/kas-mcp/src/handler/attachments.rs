@@ -48,8 +48,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<GetAttachmentArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        let id = parse_attachment_id(&args.id)?;
+        let (caller, id) = caller_and_attachment(&ctx, &self.tokens, &args.id)?;
         Ok(map_app_result(
             self.app.attachments().get(project_scope(&caller), id).await,
             |attachment| {
@@ -65,4 +64,33 @@ impl McpHandler {
             },
         ))
     }
+
+    /// Unpacks a zip / tar / tar.gz attachment into its own folder.
+    #[tool(
+        description = "Unpack a zip / tar / tar.gz attachment into its own folder (links and device files are skipped). Read the files from the returned folder."
+    )]
+    async fn unpack_attachment(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<GetAttachmentArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = caller_and_attachment(&ctx, &self.tokens, &args.id)?;
+        Ok(map_app_result(
+            self.app
+                .attachments()
+                .unpack(project_scope(&caller), id)
+                .await,
+            |unpacked| text_ok(crate::format::format_unpacked(&unpacked)),
+        ))
+    }
+}
+
+fn caller_and_attachment(
+    ctx: &RequestContext<RoleServer>,
+    tokens: &crate::TokenRegistry,
+    id: &str,
+) -> Result<(crate::McpCaller, kas_domain::AttachmentId), McpError> {
+    let caller = caller_from_ctx(ctx, tokens)?;
+    let id = parse_attachment_id(id)?;
+    Ok((caller, id))
 }

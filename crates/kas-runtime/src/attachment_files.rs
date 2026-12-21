@@ -1,8 +1,8 @@
 //! Filesystem [`AttachmentFiles`](kas_app::AttachmentFiles) under `<data>/projects/<id>/attachments/`.
 
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, AttachmentFiles, StoredFile};
-use kas_domain::ProjectId;
+use kas_app::{AppError, AppResult, AttachmentFiles, StoredFile, UnpackSummary};
+use kas_domain::{AttachmentId, ProjectId};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -75,6 +75,34 @@ impl AttachmentFiles for FsAttachmentFiles {
 
     fn path(&self, project: ProjectId, sha256: &str, name: &str) -> PathBuf {
         self.attachments_dir(project).join(sha256).join(name)
+    }
+
+    fn unpack_dir(&self, project: ProjectId, attachment: AttachmentId) -> PathBuf {
+        self.attachments_dir(project)
+            .join("unpacked")
+            .join(attachment.to_string())
+    }
+
+    fn is_unpacked(&self, project: ProjectId, attachment: AttachmentId) -> bool {
+        self.unpack_dir(project, attachment).is_dir()
+    }
+
+    async fn unpack(
+        &self,
+        project: ProjectId,
+        sha256: &str,
+        name: &str,
+        attachment: AttachmentId,
+    ) -> AppResult<UnpackSummary> {
+        validate_file_name(name)?;
+        validate_sha256(sha256)?;
+        let archive = self.path(project, sha256, name);
+        let dest = self.unpack_dir(project, attachment);
+        tokio::task::spawn_blocking(move || {
+            crate::attachment_unpack::unpack_blocking(&archive, &dest)
+        })
+        .await
+        .map_err(|err| AppError::Runtime(format!("unpack attachment join: {err}")))?
     }
 }
 

@@ -2,10 +2,14 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "support/same_missing.rs"]
+mod same_missing;
 #[path = "attachments/scope.rs"]
 mod scope;
 #[path = "attachments/support.rs"]
 mod support;
+#[path = "attachments/unpack.rs"]
+mod unpack;
 
 use kas_app::{AppError, AttachmentService, MailboxService, MessageDeliverer, ProjectScope};
 use kas_domain::{AgentEventKind, AttachmentId, MessageKind, Recipient, Sender};

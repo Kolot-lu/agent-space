@@ -1,20 +1,36 @@
 //! In-memory [`AttachmentFiles`](crate::ports::AttachmentFiles) fake.
 
-use crate::ports::{AttachmentFiles, StoredFile};
+use crate::ports::{AttachmentFiles, StoredFile, UnpackSummary};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::ProjectId;
+use kas_domain::{AttachmentId, ProjectId};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 type FileKey = (ProjectId, String, String);
 
+/// One recorded [`AttachmentFiles::unpack`] call.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnpackCall {
+    /// Project that owns the attachment.
+    pub project: ProjectId,
+    /// Content hash of the stored file.
+    pub sha256: String,
+    /// Stored file name.
+    pub name: String,
+    /// Attachment id used as the unpack folder name.
+    pub attachment: AttachmentId,
+}
+
 /// In-memory attachment file store for service tests.
 #[derive(Default)]
 pub struct FakeAttachmentFiles {
     files: Mutex<HashMap<FileKey, Vec<u8>>>,
+    unpacked: Mutex<HashSet<(ProjectId, AttachmentId)>>,
+    unpack_calls: Mutex<Vec<UnpackCall>>,
+    unpack_result: Mutex<Option<AppResult<UnpackSummary>>>,
 }
 
 impl FakeAttachmentFiles {
@@ -22,6 +38,17 @@ impl FakeAttachmentFiles {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Overrides the next unpack results until cleared.
+    pub fn set_unpack_result(&self, result: AppResult<UnpackSummary>) {
+        *lock(&self.unpack_result) = Some(result);
+    }
+
+    /// Recorded unpack calls, oldest first.
+    #[must_use]
+    pub fn unpack_calls(&self) -> Vec<UnpackCall> {
+        lock(&self.unpack_calls).clone()
     }
 }
 
@@ -63,6 +90,68 @@ impl AttachmentFiles for FakeAttachmentFiles {
             .join(sha256)
             .join(name)
     }
+
+    fn unpack_dir(&self, project: ProjectId, attachment: AttachmentId) -> PathBuf {
+        PathBuf::from("projects")
+            .join(project.to_string())
+            .join("attachments")
+            .join("unpacked")
+            .join(attachment.to_string())
+    }
+
+    fn is_unpacked(&self, project: ProjectId, attachment: AttachmentId) -> bool {
+        lock(&self.unpacked).contains(&(project, attachment))
+    }
+
+    async fn unpack(
+        &self,
+        project: ProjectId,
+        sha256: &str,
+        name: &str,
+        attachment: AttachmentId,
+    ) -> AppResult<UnpackSummary> {
+        lock(&self.unpack_calls).push(UnpackCall {
+            project,
+            sha256: sha256.to_owned(),
+            name: name.to_owned(),
+            attachment,
+        });
+        if let Some(result) = lock(&self.unpack_result).clone() {
+            if result.is_ok() {
+                lock(&self.unpacked).insert((project, attachment));
+            }
+            return result;
+        }
+        if !looks_like_archive(name) {
+            return Err(AppError::Validation(
+                "Not an archive (zip, tar or tar.gz)".into(),
+            ));
+        }
+        lock(&self.unpacked).insert((project, attachment));
+        Ok(UnpackSummary {
+            files: 1,
+            dirs: 0,
+            bytes: 1,
+            skipped: Vec::new(),
+        })
+    }
+}
+
+fn looks_like_archive(name: &str) -> bool {
+    let path = Path::new(name);
+    if path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("zip")
+            || ext.eq_ignore_ascii_case("tar")
+            || ext.eq_ignore_ascii_case("tgz")
+    }) {
+        return true;
+    }
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("gz"))
+        && path
+            .file_stem()
+            .and_then(|stem| Path::new(stem).extension())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("tar"))
 }
 
 fn read_regular_file(source: &Path) -> AppResult<(String, Vec<u8>)> {

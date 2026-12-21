@@ -13,7 +13,7 @@ const MIB: u64 = 1024 * 1024;
 
 /// Stores and retrieves files attached to agent chats.
 pub struct AttachmentService {
-    deps: Deps,
+    pub(super) deps: Deps,
 }
 
 impl AttachmentService {

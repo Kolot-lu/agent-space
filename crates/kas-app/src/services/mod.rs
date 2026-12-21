@@ -44,7 +44,10 @@ pub use agent::{
     build_agent_graph,
 };
 pub(crate) use attachment::append_path_fallback;
-pub use attachment::{ATTACHMENT_MAX_BYTES, AttachmentService, append_prompt_fallback};
+pub use attachment::{
+    ATTACHMENT_MAX_BYTES, AttachmentService, UnpackedAttachment, append_prompt_fallback,
+    format_human_size,
+};
 pub use autonomy::{AutonomyService, AutonomySnapshot};
 pub use changeset::{
     ChangesetBrief, ChangesetService, ChangesetTargets, MySettings, ProjectSettingsView, RepoView,

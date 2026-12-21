@@ -8,7 +8,7 @@ const HEADER: &str = "Attached files (open them with your file tools):";
 
 /// Formats a byte count as a short human-readable size.
 #[must_use]
-pub(super) fn format_human_size(size: u64) -> String {
+pub fn format_human_size(size: u64) -> String {
     const KIB: u64 = 1024;
     const MIB: u64 = 1024 * 1024;
     if size < KIB {

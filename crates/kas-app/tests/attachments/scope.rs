@@ -1,13 +1,10 @@
 //! Foreign attachment ids look missing.
 
+use super::same_missing::{hide_pair, other_project};
 use super::{ready_files, store_shot};
 use kas_app::ProjectScope;
 use kas_domain::AttachmentId;
 use uuid::Uuid;
-
-#[path = "../support/same_missing.rs"]
-mod same_missing;
-use same_missing::{hide_pair, other_project};
 
 #[tokio::test]
 async fn get_and_image_content_hide_foreign_attachments_as_missing() {

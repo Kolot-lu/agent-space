@@ -1,7 +1,7 @@
 //! On-disk (or fake) storage for attachment file bytes.
 
 use crate::AppResult;
-use kas_domain::ProjectId;
+use kas_domain::{AttachmentId, ProjectId};
 use std::path::{Path, PathBuf};
 
 /// Result of storing attachment bytes: content hash and size.
@@ -11,6 +11,19 @@ pub struct StoredFile {
     pub sha256: String,
     /// Size in bytes.
     pub size: u64,
+}
+
+/// Counts from unpacking one stored archive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnpackSummary {
+    /// Regular files written.
+    pub files: u32,
+    /// Directories created.
+    pub dirs: u32,
+    /// Bytes written for regular files.
+    pub bytes: u64,
+    /// Skipped entries as `"<path> (<reason>)"`.
+    pub skipped: Vec<String>,
 }
 
 /// Reads and writes attachment files under the app data directory.
@@ -45,4 +58,27 @@ pub trait AttachmentFiles: Send + Sync {
 
     /// Absolute (or fake) path of a stored file. Does not check that the file exists.
     fn path(&self, project: ProjectId, sha256: &str, name: &str) -> PathBuf;
+
+    /// Directory an attachment is unpacked into (`<attachments dir>/unpacked/<attachment id>`).
+    ///
+    /// Does not perform I/O.
+    fn unpack_dir(&self, project: ProjectId, attachment: AttachmentId) -> PathBuf;
+
+    /// Whether [`Self::unpack_dir`] already exists for this attachment.
+    fn is_unpacked(&self, project: ProjectId, attachment: AttachmentId) -> bool;
+
+    /// Unpacks a stored archive into [`Self::unpack_dir`].
+    ///
+    /// # Errors
+    /// [`crate::AppError::Validation`] `"Not an archive (zip, tar or tar.gz)"` when the file
+    /// is not an archive; `"Archive refused: …"` for path escape, size, file count,
+    /// compression ratio or corruption; a retry message if unpack is already running;
+    /// [`crate::AppError::Runtime`] for I/O failures.
+    async fn unpack(
+        &self,
+        project: ProjectId,
+        sha256: &str,
+        name: &str,
+        attachment: AttachmentId,
+    ) -> AppResult<UnpackSummary>;
 }

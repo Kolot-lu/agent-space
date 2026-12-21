@@ -3,8 +3,11 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::support::call_tool;
+use crate::common::LIST_BODY;
 use crate::common::fixture::{Fixture, fixture};
+use crate::common::http::{call_worker_tool, post_ok, router_for, tool_names};
 use kas_domain::Attachment;
+use kas_mcp::ToolsetKind;
 
 async fn store_text(
     fx: &Fixture,
@@ -85,4 +88,49 @@ async fn list_and_get_attachment_text() {
     )
     .await;
     assert!(missing.contains("not found"), "{missing}");
+}
+
+#[tokio::test]
+async fn unpack_attachment_is_listed_and_reports_text() {
+    let fx = fixture("kas-mcp-attach-unpack").await;
+    for (kind, token) in [
+        (ToolsetKind::Coordinator, "tok-coord"),
+        (ToolsetKind::Worker, "tok-worker"),
+    ] {
+        let listed = post_ok(router_for(&fx, kind), token, LIST_BODY).await;
+        let names = tool_names(&listed);
+        assert!(
+            names.iter().any(|name| name == "unpack_attachment"),
+            "{names:?}"
+        );
+    }
+
+    let packed = store_text(&fx, fx.project_id, "bundle.zip", b"zip-bytes").await;
+    let first = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}"}}"#, packed.id()),
+    )
+    .await;
+    assert!(first.contains("unpacked bundle.zip"), "{first}");
+    assert!(first.contains("files="), "{first}");
+    let again = call_worker_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}"}}"#, packed.id()),
+    )
+    .await;
+    assert!(again.contains("already unpacked bundle.zip"), "{again}");
+
+    let text = store_text(&fx, fx.project_id, "notes.txt", b"hello").await;
+    let refused = call_tool(
+        &fx,
+        "unpack_attachment",
+        &format!(r#"{{"id":"{}"}}"#, text.id()),
+    )
+    .await;
+    assert!(
+        refused.contains("Not an archive (zip, tar or tar.gz)"),
+        "{refused}"
+    );
 }

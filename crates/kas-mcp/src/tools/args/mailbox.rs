@@ -27,7 +27,7 @@ pub(crate) struct ListAttachmentsArgs {
     pub limit: Option<u32>,
 }
 
-/// `get_attachment` arguments.
+/// `get_attachment` and `unpack_attachment` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetAttachmentArgs {
     /// Attachment id in the caller's project.

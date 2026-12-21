@@ -8,19 +8,19 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum ArchiveError {
     /// Entry path is absolute, empty, or contains `..`, a root, or a drive prefix.
-    #[error("refusing archive path {path}")]
+    #[error("entry path leaves the folder: {path}")]
     PathEscape {
         /// Offending entry name as stored in the archive.
         path: String,
     },
     /// A symlink or hard link was present and [`super::LinkPolicy::Refuse`] is set.
-    #[error("refusing archive link {path}")]
+    #[error("archive link refused: {path}")]
     LinkRefused {
         /// Entry name of the refused link.
         path: String,
     },
     /// One entry wrote more bytes than `max_entry_bytes`.
-    #[error("archive entry {path} exceeds {limit} bytes")]
+    #[error("archive entry {path} over {}", format_byte_limit(*.limit))]
     EntryTooLarge {
         /// Entry name.
         path: String,
@@ -28,25 +28,25 @@ pub enum ArchiveError {
         limit: u64,
     },
     /// Unpacked bytes exceeded `max_total_bytes`.
-    #[error("unpacked archive exceeds {limit} bytes")]
+    #[error("unpacked size over {}", format_byte_limit(*.limit))]
     TooLarge {
         /// Configured total byte limit.
         limit: u64,
     },
     /// The archive contains more entries than `max_entries`.
-    #[error("archive has more than {limit} entries")]
+    #[error("more than {limit} entries")]
     TooManyEntries {
         /// Configured entry-count limit.
         limit: u32,
     },
     /// Unpacked size divided by the archive file size exceeded `max_ratio`.
-    #[error("archive compression ratio exceeds {limit}")]
+    #[error("compression ratio over {limit}")]
     RatioExceeded {
         /// Configured maximum ratio of written bytes to archive file size.
         limit: u32,
     },
     /// `dest` already exists; unpacking never overwrites it.
-    #[error("unpack destination {} already exists", path.display())]
+    #[error("unpack folder {} already exists", path.display())]
     DestinationExists {
         /// Path that was already present.
         path: PathBuf,
@@ -55,7 +55,7 @@ pub enum ArchiveError {
     #[error("unknown archive format")]
     UnknownFormat,
     /// The archive is truncated, inconsistent, or contains an encrypted zip entry.
-    #[error("{0}")]
+    #[error("corrupt archive: {0}")]
     Corrupt(String),
     /// Filesystem or stream I/O failed.
     #[error("{context}: {source}")]
@@ -82,5 +82,17 @@ impl ArchiveError {
     #[must_use]
     pub(crate) fn corrupt(message: impl Into<String>) -> Self {
         Self::Corrupt(message.into())
+    }
+}
+
+fn format_byte_limit(limit: u64) -> String {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    const MIB: u64 = 1024 * 1024;
+    if limit >= GIB && limit.is_multiple_of(GIB) {
+        format!("{} GiB", limit / GIB)
+    } else if limit >= MIB && limit.is_multiple_of(MIB) {
+        format!("{} MiB", limit / MIB)
+    } else {
+        format!("{limit} bytes")
     }
 }

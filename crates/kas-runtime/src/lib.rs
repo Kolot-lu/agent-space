@@ -6,6 +6,7 @@
 
 pub mod archive;
 mod attachment_files;
+mod attachment_unpack;
 pub mod commands;
 mod env_files;
 mod error;

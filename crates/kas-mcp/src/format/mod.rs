@@ -19,7 +19,7 @@ mod tests;
 
 pub(crate) use activity::format_agent_activity;
 pub(crate) use agent::{format_agent, format_agent_with_limits};
-pub(crate) use attachment::format_attachment;
+pub(crate) use attachment::{format_attachment, format_unpacked};
 pub(crate) use commands::{
     format_command_progress, format_command_run, format_command_status_line, format_system_load,
 };
