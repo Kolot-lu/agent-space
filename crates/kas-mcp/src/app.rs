@@ -7,7 +7,7 @@ use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
     CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
     OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
-    SecretsService, SettingsService, StorageService, TaskService,
+    SecretsService, SettingsService, StorageService, TaskService, ToolingService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -38,6 +38,7 @@ pub struct McpApp {
     autonomy: Option<Arc<AutonomyService>>,
     secrets: Option<Arc<SecretsService>>,
     changesets: Option<Arc<ChangesetService>>,
+    tooling: Option<Arc<ToolingService>>,
     onboarding: Option<Arc<OnboardingService>>,
     questions: Option<Arc<QuestionService>>,
 }
@@ -69,6 +70,7 @@ impl Clone for McpApp {
             autonomy: self.autonomy.clone(),
             secrets: self.secrets.clone(),
             changesets: self.changesets.clone(),
+            tooling: self.tooling.clone(),
             onboarding: self.onboarding.clone(),
             questions: self.questions.clone(),
         }
@@ -127,6 +129,7 @@ impl McpApp {
             autonomy: None,
             secrets: None,
             changesets: None,
+            tooling: None,
             onboarding: None,
             questions: None,
         }
@@ -180,6 +183,13 @@ impl McpApp {
     #[must_use]
     pub fn with_changesets(mut self, changesets: Arc<ChangesetService>) -> Self {
         self.changesets = Some(changesets);
+        self
+    }
+
+    /// Attaches project MCP servers (`list_mcp_servers`, `request_mcp_server`).
+    #[must_use]
+    pub fn with_tooling(mut self, tooling: Arc<ToolingService>) -> Self {
+        self.tooling = Some(tooling);
         self
     }
 
@@ -333,6 +343,12 @@ impl McpApp {
     #[must_use]
     pub fn changesets(&self) -> Option<&ChangesetService> {
         self.changesets.as_deref()
+    }
+
+    /// Project MCP servers, when wired.
+    #[must_use]
+    pub fn tooling(&self) -> Option<&ToolingService> {
+        self.tooling.as_deref()
     }
 
     /// Project onboarding, when wired.

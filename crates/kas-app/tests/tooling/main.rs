@@ -4,5 +4,6 @@
 
 mod cases;
 mod flow;
+mod launch;
 mod secrets;
 mod support;

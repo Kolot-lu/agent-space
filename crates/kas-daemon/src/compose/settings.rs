@@ -20,6 +20,7 @@ pub(super) struct SettingsWire {
     pub questions: Arc<QuestionService>,
     pub changesets: Arc<ChangesetService>,
     pub onboarding: Arc<OnboardingService>,
+    pub tooling: Arc<ToolingService>,
 }
 
 /// Builds the process-wide changeset service over shared owning services.
@@ -30,14 +31,14 @@ pub(super) fn build_changesets(
     memory_stack: &MemoryStack,
     graph: &RuntimeGraph,
     secrets: Arc<SecretsService>,
-) -> Arc<ChangesetService> {
+) -> (Arc<ChangesetService>, Arc<ToolingService>) {
     let tooling = Arc::new(ToolingService::new(
         deps.clone(),
         Arc::new(store.tooling()) as Arc<dyn ToolingRepo>,
         Arc::new(GitRepoFiles::new()) as Arc<dyn RepoFiles>,
         Arc::clone(&secrets),
     ));
-    ChangesetService::new(
+    let changesets = ChangesetService::new(
         deps,
         Arc::new(store.changesets()) as Arc<dyn ChangesetRepo>,
         Arc::new(store.feed()) as Arc<dyn FeedRepo>,
@@ -48,9 +49,10 @@ pub(super) fn build_changesets(
             secrets,
             autonomy: Arc::clone(&graph.autonomy),
             agents: Arc::clone(&graph.agents),
-            tooling,
+            tooling: Arc::clone(&tooling),
         },
-    )
+    );
+    (changesets, tooling)
 }
 
 /// Builds the process-wide onboarding service over the shared changeset service.

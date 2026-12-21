@@ -15,12 +15,11 @@ use crate::profiles::{claude_model_config_value, cursor_model_config_value};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    HttpHeader, InitializeRequest, McpServer, McpServerHttp, NewSessionRequest, PromptCapabilities,
-    QuotaStatusUpdateNotification, RequestPermissionRequest, SessionNotification,
-    SetSessionConfigOptionRequest,
+    InitializeRequest, NewSessionRequest, PromptCapabilities, QuotaStatusUpdateNotification,
+    RequestPermissionRequest, SessionNotification, SetSessionConfigOptionRequest,
 };
 use agent_client_protocol::{Agent, Client};
-use kas_app::{AgentSession, EventSink, LaunchSpec, OWN_MCP_SERVER};
+use kas_app::{AgentSession, EventSink, LaunchSpec};
 use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -55,7 +54,7 @@ pub(super) async fn start_session(
     let pending_for_handlers = Arc::clone(&pending);
     let sink_for_handlers = Arc::clone(&sink);
     let cwd = spec.cwd.clone();
-    let mcp = spec.mcp.clone();
+    let mcp_servers = super::mcp::session_mcp_servers(&spec);
     let model = spec.model.clone();
     let permission_mode = spec.permission_mode;
     let child = Arc::new(Mutex::new(Some(child)));
@@ -65,7 +64,7 @@ pub(super) async fn start_session(
         let run = run_connection(
             transport,
             cwd,
-            mcp,
+            mcp_servers,
             provider_for_task,
             limit_dialect,
             local_offset,
@@ -102,7 +101,7 @@ pub(super) async fn start_session(
 async fn run_connection(
     transport: impl agent_client_protocol::ConnectTo<Client> + 'static,
     cwd: PathBuf,
-    mcp: Option<kas_app::McpEndpoint>,
+    mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
     provider_name: String,
     limit_dialect: LimitDialect,
     local_offset: UtcOffset,
@@ -154,15 +153,8 @@ async fn run_connection(
                 let prompt_caps = init.agent_capabilities.prompt_capabilities;
                 let quota_supported = init.agent_capabilities.quota.is_some();
                 let mut new_session = NewSessionRequest::new(cwd);
-                if let Some(endpoint) = mcp {
-                    let server =
-                        McpServer::Http(McpServerHttp::new(OWN_MCP_SERVER, endpoint.url).headers(
-                            vec![HttpHeader::new(
-                                "Authorization",
-                                format!("Bearer {}", endpoint.bearer_token),
-                            )],
-                        ));
-                    new_session = new_session.mcp_servers(vec![server]);
+                if !mcp_servers.is_empty() {
+                    new_session = new_session.mcp_servers(mcp_servers);
                 }
                 let created = cx.send_request(new_session).block_task().await?;
                 let session_id = match SessionId::new(created.session_id.0.to_string()) {

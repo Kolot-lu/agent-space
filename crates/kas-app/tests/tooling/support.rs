@@ -58,6 +58,10 @@ pub(crate) fn name(value: &str) -> McpServerName {
 }
 
 pub(crate) fn stdio_input(server: &str, env: Vec<EnvBinding>) -> McpServerInput {
+    stdio_roles(server, env, RoleFilter::All)
+}
+
+pub(crate) fn stdio_roles(server: &str, env: Vec<EnvBinding>, roles: RoleFilter) -> McpServerInput {
     McpServerInput::new(
         name(server),
         McpTransport::Stdio {
@@ -65,7 +69,7 @@ pub(crate) fn stdio_input(server: &str, env: Vec<EnvBinding>) -> McpServerInput 
             args: vec!["-y".into()],
             env,
         },
-        RoleFilter::All,
+        roles,
     )
     .expect("input")
 }

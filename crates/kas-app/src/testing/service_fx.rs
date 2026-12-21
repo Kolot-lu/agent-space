@@ -101,6 +101,7 @@ pub async fn service_bundle(
     ));
     let autonomy = autonomy_with_notes(&deps, &feed);
     let (agents, _) = build_agent_graph(deps.clone());
+    agents.bind_tooling(Arc::clone(&tooling));
     let stored = deps.clone();
     let changesets = ChangesetService::new(
         deps,

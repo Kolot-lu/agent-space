@@ -123,6 +123,7 @@ pub(super) fn assemble_services(
     AppServices {
         changesets: wired.changesets,
         onboarding: wired.onboarding,
+        tooling: wired.tooling,
         agents: Arc::clone(&graph.agents),
         mailbox: Arc::clone(&graph.mailbox),
         commands: graph.commands,

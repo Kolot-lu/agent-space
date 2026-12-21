@@ -3,6 +3,7 @@
 mod config;
 mod discover;
 mod map;
+mod mcp;
 mod permission;
 mod quota;
 #[cfg(test)]

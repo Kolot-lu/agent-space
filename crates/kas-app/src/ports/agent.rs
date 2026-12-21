@@ -89,6 +89,8 @@ pub struct LaunchSpec {
     pub binary_override: Option<PathBuf>,
     /// Extra environment for the provider process (API keys, CLI path).
     pub extra_env: ProcessEnv,
+    /// Extra MCP servers besides [`OWN_MCP_SERVER`]. Values are resolved at launch.
+    pub extra_mcp: Vec<crate::ports::LaunchMcpServer>,
 }
 
 /// One attachment delivered with a prompt.

@@ -186,7 +186,7 @@ async fn finish_compose(
         Arc::clone(&ready.memory_stack.memory),
         Arc::clone(&ready.memory_stack.rules),
     );
-    let changesets = settings::build_changesets(
+    let (changesets, tooling) = settings::build_changesets(
         &store,
         host.deps.clone(),
         Arc::clone(&ready.settings),
@@ -194,6 +194,7 @@ async fn finish_compose(
         &graph,
         Arc::clone(&secrets),
     );
+    graph.agents.bind_tooling(Arc::clone(&tooling));
     let onboarding =
         settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
     let services = finish::assemble_services(
@@ -208,6 +209,7 @@ async fn finish_compose(
             questions,
             changesets,
             onboarding,
+            tooling,
         },
     );
     services.coordinator.bind_secrets(secrets);

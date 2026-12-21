@@ -46,6 +46,7 @@ pub(super) struct AppServices {
     pub(super) plan: Arc<PlanService>,
     pub(super) changesets: Arc<ChangesetService>,
     pub(super) onboarding: Arc<OnboardingService>,
+    pub(super) tooling: Arc<kas_app::ToolingService>,
     pub(super) embedder: Arc<SwitchableEmbedder>,
     pub(super) data_dir: PathBuf,
     pub(super) coordinator: Arc<CoordinatorService>,

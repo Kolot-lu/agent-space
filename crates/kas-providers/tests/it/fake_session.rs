@@ -138,6 +138,7 @@ pub(crate) fn launch_spec() -> LaunchSpec {
         mcp: None,
         binary_override: None,
         extra_env: kas_app::ProcessEnv::new(),
+        extra_mcp: Vec::new(),
     }
 }
 
@@ -237,6 +238,8 @@ pub(crate) async fn wait_for_text_and_end_turn(
 mod attachments;
 #[path = "fake_session/instant_answer.rs"]
 mod instant_answer;
+#[path = "fake_session/mcp.rs"]
+mod mcp;
 #[path = "fake_session/mode.rs"]
 mod mode;
 #[path = "fake_session/mode_hang.rs"]

@@ -5,13 +5,15 @@ mod launch;
 mod mutate;
 mod parse;
 mod repo;
+mod request;
 mod resolve;
 mod service;
 mod vault;
 mod view;
 
 pub use catalog::{CatalogEntry, list_catalog};
-pub use launch::{LaunchMcpServer, LaunchServers, LaunchTransport};
+pub use launch::LaunchServers;
 pub use parse::{ParsedServer, parse_mcp_json};
+pub use request::McpRequest;
 pub use service::ToolingService;
 pub use view::{EnvBindingView, McpServerView, TransportView};

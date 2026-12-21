@@ -11,8 +11,6 @@ const COORDINATOR_STUBS: &[&str] = &[
     "get_output",
     "import_plan",
     "reconcile_plan",
-    "list_mcp_servers",
-    "request_mcp_server",
     "list_skills",
     "get_skill",
     "attach_skill",

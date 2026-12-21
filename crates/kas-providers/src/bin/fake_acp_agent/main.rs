@@ -68,6 +68,7 @@ async fn main() -> Result<()> {
                         responder,
                         cx: agent_client_protocol::v1::ConnectionTo<Client>| {
                 *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
+                record_session_mcp(&request);
                 if state_new.script.hang_on_session_new {
                     std::future::pending::<()>().await;
                 }
@@ -183,6 +184,38 @@ fn append_config_log(config_id: &str, value: &str) {
     append_env_bytes("FAKE_ACP_CONFIG_LOG", line.as_bytes());
 }
 
+/// Records `session/new` MCP servers for tests.
+fn record_session_mcp(request: &NewSessionRequest) {
+    let line = match serde_json::to_string(&request.mcp_servers) {
+        Ok(text) => format!("{text}\n"),
+        Err(_) => return,
+    };
+    append_env_bytes("FAKE_ACP_MCP_LOG", line.as_bytes());
+    if let Some(path) = data_dir_mcp_log() {
+        append_path_bytes(&path, line.as_bytes());
+    }
+}
+
+/// Daemon tests keep the fake script next to `kas.db`; write the MCP log there.
+fn data_dir_mcp_log() -> Option<PathBuf> {
+    let script = resolve_script_path().ok()?;
+    let dir = script.parent()?;
+    dir.join("kas.db")
+        .is_file()
+        .then(|| script.with_extension("mcp.jsonl"))
+}
+
+fn append_path_bytes(path: &std::path::Path, bytes: &[u8]) {
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    else {
+        return;
+    };
+    let _ = file.write_all(bytes);
+}
+
 /// When `FAKE_ACP_PROMPT_LOG` is set, appends one line per `session/prompt` (discovery must not).
 fn append_prompt_log() {
     append_env_bytes("FAKE_ACP_PROMPT_LOG", b"prompt\n");
@@ -192,14 +225,7 @@ pub(crate) fn append_env_bytes(env: &str, bytes: &[u8]) {
     let Some(path) = std::env::var_os(env).map(PathBuf::from) else {
         return;
     };
-    let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    else {
-        return;
-    };
-    let _ = file.write_all(bytes);
+    append_path_bytes(&path, bytes);
 }
 
 /// Pulls the `Authorization: Bearer <token>` header out of the first HTTP MCP server entry, if

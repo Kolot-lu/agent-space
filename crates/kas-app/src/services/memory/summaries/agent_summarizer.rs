@@ -96,6 +96,7 @@ impl AgentSummarizer {
             mcp: None,
             binary_override: None,
             extra_env: ProcessEnv::new(),
+            extra_mcp: Vec::new(),
         })
     }
 

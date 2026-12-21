@@ -64,7 +64,7 @@ impl ToolingService {
         Ok(secret.id())
     }
 
-    async fn find_secret(
+    pub(super) async fn find_secret(
         &self,
         project: ProjectId,
         name: &SecretName,

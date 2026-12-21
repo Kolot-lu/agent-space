@@ -8,6 +8,7 @@ mod pause;
 mod permissions;
 mod send_user;
 mod storage;
+mod tooling_launch;
 mod turn_time;
 mod user_message;
 mod workspace_ops;
@@ -38,6 +39,7 @@ pub struct AgentService {
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
     storage: Mutex<Option<Arc<crate::services::StorageService>>>,
     reports: Mutex<Option<Arc<crate::services::ReportService>>>,
+    tooling: Mutex<Option<Arc<crate::services::ToolingService>>>,
 }
 
 impl AgentService {
@@ -53,7 +55,20 @@ impl AgentService {
             sessions: Arc::new(Mutex::new(HashMap::new())),
             storage: Mutex::new(None),
             reports: Mutex::new(None),
+            tooling: Mutex::new(None),
         }
+    }
+
+    /// Binds project MCP servers resolved at agent launch.
+    ///
+    /// [`crate::ports::LaunchPrep`] cannot look up the agent: the row is saved after
+    /// [`crate::ports::LaunchPrep::prepare`], and [`crate::ports::LaunchSpec`] has no role.
+    pub fn bind_tooling(&self, tooling: Arc<crate::services::ToolingService>) {
+        *lock(&self.tooling) = Some(tooling);
+    }
+
+    pub(crate) fn tooling(&self) -> Option<Arc<crate::services::ToolingService>> {
+        lock(&self.tooling).clone()
     }
 
     /// Binds the project storage service used for zone roots and temp redirection.

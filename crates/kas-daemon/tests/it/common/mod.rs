@@ -28,7 +28,7 @@ pub(crate) use mcp::{
     insert_coordinator_token, list_tools, tool_text,
 };
 pub(crate) use onboard::{
-    SECRETS, approve_secrets, assert_note, assert_scan, boot, play_coordinator,
+    Boot, SECRETS, approve_secrets, assert_note, assert_scan, boot, play_coordinator,
 };
 pub(crate) use script::{
     ack_marker_updates, write_coordinator_mcp_script, write_empty_fake_script, write_flow_script,

@@ -309,6 +309,13 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     reports.bind_autonomy(Arc::clone(&autonomy));
     agents.bind_reports(Arc::clone(&reports));
     let detector = Arc::new(FakeRepoDetector::new());
+    let tooling = Arc::new(kas_app::ToolingService::new(
+        changeset_deps.clone(),
+        Arc::new(kas_app::testing::FakeToolingRepo::new()) as Arc<dyn kas_app::ports::ToolingRepo>,
+        Arc::new(kas_app::testing::FakeRepoFiles::new()) as Arc<dyn kas_app::ports::RepoFiles>,
+        Arc::clone(&secrets),
+    ));
+    agents.bind_tooling(Arc::clone(&tooling));
     let changesets = ChangesetService::new(
         changeset_deps.clone(),
         Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,
@@ -320,14 +327,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
             secrets: Arc::clone(&secrets),
             autonomy: Arc::clone(&autonomy),
             agents: Arc::clone(&agents),
-            tooling: Arc::new(kas_app::ToolingService::new(
-                changeset_deps.clone(),
-                Arc::new(kas_app::testing::FakeToolingRepo::new())
-                    as Arc<dyn kas_app::ports::ToolingRepo>,
-                Arc::new(kas_app::testing::FakeRepoFiles::new())
-                    as Arc<dyn kas_app::ports::RepoFiles>,
-                Arc::clone(&secrets),
-            )),
+            tooling: Arc::clone(&tooling),
         },
     );
     let onboarding = OnboardingService::new(
@@ -355,6 +355,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .with_autonomy(autonomy)
         .with_secrets(secrets)
         .with_changesets(changesets)
+        .with_tooling(tooling)
         .with_onboarding(onboarding)
         .with_questions(questions);
     Fixture {

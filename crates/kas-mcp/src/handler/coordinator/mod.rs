@@ -21,5 +21,7 @@ mod questions;
 mod settings;
 mod settings_text;
 mod tasks;
+mod tooling;
+mod tooling_text;
 
 pub(in crate::handler) use settings_text::format_my_settings;
