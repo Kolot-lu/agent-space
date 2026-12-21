@@ -96,6 +96,7 @@ impl MemoryService {
             text: query.clone(),
             kinds: Vec::new(),
             path: None,
+            repo: None,
             limit: COUNT_WINDOW,
         };
         let (all_hits, mode) = self.ranked_hits(project, unfiltered, COUNT_WINDOW).await?;
@@ -107,6 +108,7 @@ impl MemoryService {
                 text: query,
                 kinds,
                 path: None,
+                repo: None,
                 limit: cap,
             };
             self.ranked_hits(project, filtered, cap).await?.0

@@ -81,7 +81,9 @@ impl AgentSummarizer {
     async fn launch_spec(&self, request: &SummaryRequest) -> AppResult<LaunchSpec> {
         let project = load_project(&self.deps, request.project).await?;
         let cwd = project
-            .primary_repo()
+            .repos()
+            .iter()
+            .find(|repo| repo.id() == request.repo)
             .map(|repo| repo.path().to_path_buf())
             .ok_or_else(|| AppError::Provider("project has no repository".into()))?;
         let role = RoleName::new(SUMMARIZER_ROLE).map_err(AppError::Domain)?;

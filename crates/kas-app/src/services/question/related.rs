@@ -27,6 +27,7 @@ impl QuestionService {
                         SearchKind::KnownIssue,
                     ],
                     path: None,
+                    repo: None,
                     limit: RELATED_LIMIT,
                 },
             )

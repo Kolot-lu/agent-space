@@ -183,7 +183,11 @@ async fn v12_fixture_migrates_to_v13_keeping_old_rows() {
         .expect("memory");
     let _ = store
         .summaries()
-        .get(projects[0].id(), "")
+        .get(
+            projects[0].id(),
+            projects[0].primary_repo().expect("repo").id(),
+            "",
+        )
         .await
         .expect("summary");
 }
@@ -221,6 +225,7 @@ fn record_chunk(key: &str, kind: SearchKind, title: &str, text: &str) -> Chunk {
         kind,
         source: ChunkSource::Record(MemoryRecordId::from_uuid(Uuid::from_u128(19))),
         path: Some("notes.md".into()),
+        repo: None,
         title: title.into(),
         text: text.into(),
     }

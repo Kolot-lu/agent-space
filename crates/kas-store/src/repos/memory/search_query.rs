@@ -5,9 +5,10 @@ use crate::error::StoreError;
 use crate::repos::{column, query_mapped};
 use kas_app::ports::EmbedModel;
 use kas_app::{AppError, AppResult};
-use kas_domain::{Chunk, SearchKind};
+use kas_domain::{Chunk, RepoId, SearchKind};
 use rusqlite::{OptionalExtension, params, params_from_iter, types::Value};
 use std::fmt::Write;
+use std::str::FromStr;
 
 pub(super) fn keyword_search(
     conn: &rusqlite::Connection,
@@ -45,7 +46,7 @@ pub(super) fn load_chunks(
     for key in keys {
         let row = conn
             .query_row(
-                "SELECT key, kind, source, path, title, text FROM search_chunks
+                "SELECT key, kind, source, path, repo_id, title, text FROM search_chunks
                  WHERE project_id = ?1 AND key = ?2",
                 params![project, key],
                 |row| {
@@ -54,25 +55,36 @@ pub(super) fn load_chunks(
                         column::<String>(row, 1)?,
                         column::<String>(row, 2)?,
                         column::<Option<String>>(row, 3)?,
-                        column::<String>(row, 4)?,
+                        column::<Option<String>>(row, 4)?,
                         column::<String>(row, 5)?,
+                        column::<String>(row, 6)?,
                     ))
                 },
             )
             .optional()
             .map_err(StoreError::from)?;
-        if let Some((key, kind, source, path, title, text)) = row {
+        if let Some((key, kind, source, path, repo, title, text)) = row {
             out.push(Chunk {
                 key,
                 kind: parse_enum::<SearchKind>(&kind, "search kind")?,
                 source: decode_source(&source)?,
                 path,
+                repo: parse_optional_repo(repo)?,
                 title,
                 text,
             });
         }
     }
     Ok(out)
+}
+
+fn parse_optional_repo(raw: Option<String>) -> AppResult<Option<RepoId>> {
+    let Some(raw) = raw.filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    RepoId::from_str(&raw)
+        .map(Some)
+        .map_err(|err| AppError::Storage(format!("invalid chunk repo `{raw}`: {err}")))
 }
 
 /// Turns user text into a safe FTS5 `MATCH` expression, or `None` when empty.

@@ -120,18 +120,23 @@ impl CodeMapRepo for SqliteCodeMapRepo {
     async fn set_ranks(
         &self,
         project: ProjectId,
-        ranks: &[(String, String, f64)],
+        ranks: &[(RepoId, String, String, f64)],
     ) -> AppResult<()> {
         let project = project.to_string();
-        let ranks = ranks.to_vec();
+        let ranks: Vec<(String, String, String, f64)> = ranks
+            .iter()
+            .map(|(repo, path, qualified, rank)| {
+                (repo.to_string(), path.clone(), qualified.clone(), *rank)
+            })
+            .collect();
         blocking(&self.db, move |conn| {
             let tx = conn.transaction().map_err(StoreError::from)?;
-            for (path, qualified, rank) in ranks {
+            for (repo, path, qualified, rank) in ranks {
                 execute_unit(
                     &tx,
                     "UPDATE code_symbols SET rank = ?1
-                     WHERE project_id = ?2 AND path = ?3 AND qualified = ?4",
-                    params![rank, project, path, qualified],
+                     WHERE project_id = ?2 AND repo_id = ?3 AND path = ?4 AND qualified = ?5",
+                    params![rank, project, repo, path, qualified],
                 )?;
             }
             tx.commit().map_err(StoreError::from)?;
@@ -142,15 +147,17 @@ impl CodeMapRepo for SqliteCodeMapRepo {
 
     async fn symbols(
         &self,
-        project: ProjectId,
-        path_prefix: Option<&str>,
-        limit: usize,
+        project_id: ProjectId,
+        repo_filter: Option<RepoId>,
+        prefix: Option<&str>,
+        max: usize,
     ) -> AppResult<Vec<Symbol>> {
-        let project = project.to_string();
-        let prefix = path_prefix.map(ToOwned::to_owned);
-        let limit = sql_limit(limit);
+        let project = project_id.to_string();
+        let repo = repo_filter.map(|id| id.to_string());
+        let path_prefix = prefix.map(ToOwned::to_owned);
+        let limit = sql_limit(max);
         blocking(&self.db, move |conn| {
-            load_symbols(conn, &project, prefix, limit)
+            load_symbols(conn, &project, repo, path_prefix, limit)
         })
         .await
     }

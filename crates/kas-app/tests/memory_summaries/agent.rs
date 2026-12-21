@@ -139,6 +139,7 @@ async fn summarizer(
     (
         FixtureLike {
             project: fx.project,
+            repo: fx.repo,
         },
         summarizer,
         connector,
@@ -161,11 +162,13 @@ async fn load_settings(fx: &super::support::Fixture, connector: &Arc<Scripted>) 
 
 struct FixtureLike {
     project: kas_domain::ProjectId,
+    repo: kas_domain::RepoId,
 }
 
-fn request(project: kas_domain::ProjectId) -> SummaryRequest {
+fn request(fx: &FixtureLike) -> SummaryRequest {
     SummaryRequest {
-        project,
+        project: fx.project,
+        repo: fx.repo,
         path: "src".into(),
         input: "fn alpha()".into(),
         max_words: 120,
@@ -175,10 +178,7 @@ fn request(project: kas_domain::ProjectId) -> SummaryRequest {
 #[tokio::test]
 async fn collects_assistant_text_until_the_turn_finishes() {
     let (fx, summarizer, connector) = summarizer(Script::Text, Duration::from_secs(2)).await;
-    let text = summarizer
-        .summarize(request(fx.project))
-        .await
-        .expect("text");
+    let text = summarizer.summarize(request(&fx)).await.expect("text");
     assert_eq!(text, "folder summary");
     assert!(connector.last_session().record().closed);
 }
@@ -186,10 +186,7 @@ async fn collects_assistant_text_until_the_turn_finishes() {
 #[tokio::test]
 async fn permission_request_is_refused() {
     let (fx, summarizer, connector) = summarizer(Script::Permission, Duration::from_secs(2)).await;
-    let text = summarizer
-        .summarize(request(fx.project))
-        .await
-        .expect("text");
+    let text = summarizer.summarize(request(&fx)).await.expect("text");
     assert_eq!(text, "no tools");
     assert!(connector.last_session().record().closed);
 }
@@ -198,7 +195,7 @@ async fn permission_request_is_refused() {
 async fn timeout_returns_provider_error_and_closes_the_session() {
     let (fx, summarizer, connector) = summarizer(Script::Hang, Duration::from_millis(40)).await;
     let err = summarizer
-        .summarize(request(fx.project))
+        .summarize(request(&fx))
         .await
         .expect_err("timeout");
     assert!(matches!(err, AppError::Provider(_)), "{err:?}");
@@ -209,9 +206,6 @@ async fn timeout_returns_provider_error_and_closes_the_session() {
 #[tokio::test]
 async fn empty_text_is_an_error() {
     let (fx, summarizer, _) = summarizer(Script::Empty, Duration::from_secs(2)).await;
-    let err = summarizer
-        .summarize(request(fx.project))
-        .await
-        .expect_err("empty");
+    let err = summarizer.summarize(request(&fx)).await.expect_err("empty");
     assert!(matches!(err, AppError::Provider(message) if message == "empty summary"));
 }

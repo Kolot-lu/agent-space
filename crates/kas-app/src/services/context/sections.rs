@@ -1,12 +1,15 @@
 //! Candidate pack sections assembled from the task, memory views and the mailbox.
 
 use super::ContextService;
-use super::text::{pack_item, pack_section, record_line, sender_label, task_card, unique_folders};
-use crate::services::memory::{render_symbol, snippet};
+use super::text::{
+    hit_path, note_keyword_only, pack_item, pack_section, pack_symbol_line, record_line,
+    rule_item_text, sender_label, summary_pack_item, task_card, unique_folders,
+};
+use crate::services::memory::snippet;
 use crate::{AppError, AppResult};
 use kas_domain::{
     ChunkSource, MemoryQuery, MemoryRecordId, PackItem, PackSection, PackSectionKind, PackSource,
-    RuleScope, SearchHit, SearchKind, SearchMode, SummaryView, Task,
+    SearchHit, SearchKind, Task,
 };
 use time::Duration;
 
@@ -19,8 +22,6 @@ const MESSAGE_LIMIT: usize = 5;
 /// Learnings older than this are left out of packs.
 const LEARNING_MAX_AGE: Duration = Duration::days(30);
 const RULES_NOTE: &str = "rules: not available yet";
-const KEYWORD_ONLY_NOTE: &str = "keyword-only search";
-
 /// Sections plus notes collected while reading memory.
 pub(super) struct Candidates {
     /// Candidate sections in any order; `fit_pack` reorders them.
@@ -39,14 +40,22 @@ impl ContextService {
         if self.rules.is_none() {
             notes.push(RULES_NOTE.to_owned());
         }
-        let folders = self.folders_for(task, &mut notes).await;
+        let (project, repos) = self.task_repos(task).await?;
+        let folders = self
+            .folders_for(task, &project, repos.only(), &mut notes)
+            .await;
         let sections = vec![
             self.task_section(task).await?,
             self.overview_section(task).await?,
             self.modules_section(task, &folders).await?,
-            self.code_map_section(task, folders.first().map(String::as_str))
-                .await?,
-            self.records_section(task, &mut notes).await?,
+            self.code_map_section(
+                task,
+                &project,
+                repos.only(),
+                folders.first().map(String::as_str),
+            )
+            .await?,
+            self.records_section(task, repos.only(), &mut notes).await?,
             self.rules_section(task).await?,
             self.messages_section(task).await?,
             self.skills_section(task).await?,
@@ -115,18 +124,24 @@ impl ContextService {
         }
     }
 
-    async fn code_map_section(&self, task: &Task, folder: Option<&str>) -> AppResult<PackSection> {
+    async fn code_map_section(
+        &self,
+        task: &Task,
+        project: &kas_domain::Project,
+        repo: Option<kas_domain::RepoId>,
+        folder: Option<&str>,
+    ) -> AppResult<PackSection> {
         let path = folder.filter(|value| !value.is_empty());
         let slice = self
             .memory
-            .code_map(task.project_id(), path, CODE_MAP_TOKENS)
+            .code_map(task.project_id(), repo, path, CODE_MAP_TOKENS)
             .await?;
         let items = slice
             .symbols
             .iter()
             .map(|symbol| {
                 pack_item(
-                    render_symbol(symbol),
+                    pack_symbol_line(project, symbol),
                     PackSource::Symbol {
                         path: symbol.path.clone(),
                         qualified: symbol.qualified.clone(),
@@ -140,6 +155,7 @@ impl ContextService {
     async fn records_section(
         &self,
         task: &Task,
+        repo: Option<kas_domain::RepoId>,
         notes: &mut Vec<String>,
     ) -> AppResult<PackSection> {
         let query = MemoryQuery {
@@ -152,6 +168,7 @@ impl ContextService {
                 SearchKind::Learning,
             ],
             path: None,
+            repo,
             limit: 10,
         };
         let Some(results) = self.search_or_note(task, query, "records", notes).await else {
@@ -213,14 +230,27 @@ impl ContextService {
         Ok(pack_section(PackSectionKind::Messages, items))
     }
 
-    async fn folders_for(&self, task: &Task, notes: &mut Vec<String>) -> Vec<String> {
+    async fn folders_for(
+        &self,
+        task: &Task,
+        project: &kas_domain::Project,
+        repo: Option<kas_domain::RepoId>,
+        notes: &mut Vec<String>,
+    ) -> Vec<String> {
         if !task.spec().files.is_empty() {
-            return unique_folders(task.spec().files.iter().cloned(), MAX_FOLDERS);
+            return unique_folders(
+                task.spec()
+                    .files
+                    .iter()
+                    .map(|file| super::repos::task_folder(project, file)),
+                MAX_FOLDERS,
+            );
         }
         let query = MemoryQuery {
             text: task.title().as_str().to_owned(),
             kinds: vec![SearchKind::Symbol],
             path: None,
+            repo,
             limit: 10,
         };
         let Some(results) = self.search_or_note(task, query, "modules", notes).await else {
@@ -245,42 +275,5 @@ impl ContextService {
                 None
             }
         }
-    }
-}
-
-fn summary_pack_item(view: SummaryView, path: &str) -> PackItem {
-    let mut text = view.summary.text;
-    if view.stale {
-        text.push_str(" (stale)");
-    }
-    pack_item(
-        text,
-        PackSource::Summary {
-            path: path.to_owned(),
-        },
-    )
-}
-
-fn hit_path(hit: &SearchHit) -> Option<String> {
-    if let Some(path) = &hit.path {
-        return Some(path.clone());
-    }
-    match &hit.source {
-        ChunkSource::Symbol { path, .. } => Some(path.clone()),
-        ChunkSource::Record(_) | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => None,
-    }
-}
-
-fn rule_item_text(title: &str, scope: &RuleScope) -> String {
-    if matches!(scope, RuleScope::Project) {
-        format!("- {title}")
-    } else {
-        format!("- {title} ({scope})")
-    }
-}
-
-fn note_keyword_only(mode: SearchMode, notes: &mut Vec<String>) {
-    if mode == SearchMode::KeywordOnly && !notes.iter().any(|note| note == KEYWORD_ONLY_NOTE) {
-        notes.push(KEYWORD_ONLY_NOTE.to_owned());
     }
 }

@@ -4,7 +4,11 @@ use super::MemoryService;
 use crate::ports::SummaryRequest;
 use crate::services::lookup::{load_project, not_found};
 use crate::{AppError, AppEvent, AppResult};
-use kas_domain::{Chunk, ChunkSource, ModuleSummary, Project, ProjectId, SearchKind, SummaryView};
+use kas_domain::{
+    Chunk, ChunkSource, ModuleSummary, Project, ProjectId, Repo, RepoId, SearchKind, SummaryView,
+    parse_repo_path,
+};
+use std::path::PathBuf;
 
 /// Folder summaries stay within this many words.
 const FOLDER_WORDS: u32 = 120;
@@ -15,10 +19,11 @@ const MAX_DEPTH: usize = 3;
 /// Summarize calls allowed in one [`MemoryService::refresh_summary`].
 const MAX_CALLS: u32 = 30;
 
-/// Shared counters for one refresh walk.
-struct Walk {
-    project: ProjectId,
-    repo: std::path::PathBuf,
+/// Shared counters for one refresh walk of a single repository.
+pub(crate) struct Walk {
+    pub(super) project: ProjectId,
+    pub(super) repo: RepoId,
+    root: PathBuf,
     calls: u32,
 }
 
@@ -26,19 +31,37 @@ impl MemoryService {
     /// Builds or returns the cached summary of `path` (`""` is the project overview).
     ///
     /// A fresh cache hit skips the model. Missing or stale children are built first.
+    /// A plain path walks every repository; `name:path` walks that repository only.
+    /// The returned view is the requested repository, or the primary repository.
     ///
     /// # Errors
     /// [`AppError::NotFound`] when the project or the folder tree is missing, or port /
     /// summarizer failures.
     pub async fn refresh_summary(&self, project: ProjectId, path: &str) -> AppResult<SummaryView> {
         let loaded = load_project(&self.deps, project).await?;
-        let repo = primary_repo_path(&loaded)?;
-        let mut walk = Walk {
-            project,
-            repo: repo.to_path_buf(),
-            calls: 0,
-        };
-        self.build_summary(&mut walk, path, 0).await
+        let (only, folder) = refresh_target(&loaded, path)?;
+        let mut last = None;
+        for repo in loaded.repos() {
+            if only.is_some_and(|wanted| repo.id() != wanted) {
+                continue;
+            }
+            let mut walk = Walk {
+                project,
+                repo: repo.id(),
+                root: repo.path().to_path_buf(),
+                calls: 0,
+            };
+            let view = self.build_summary(&mut walk, &folder, 0).await?;
+            let prefer =
+                only == Some(repo.id()) || loaded.primary_repo().map(Repo::id) == Some(repo.id());
+            if prefer || last.is_none() {
+                last = Some(view);
+            }
+        }
+        last.ok_or(AppError::NotFound {
+            entity: "module summary",
+            id: project.to_string(),
+        })
     }
 
     async fn build_summary(
@@ -48,14 +71,19 @@ impl MemoryService {
         depth: usize,
     ) -> AppResult<SummaryView> {
         let hash = self.current_hash(walk, path).await?;
-        if let Some(view) = self.fresh_cached(walk.project, path, &hash).await? {
+        if let Some(view) = self.fresh_cached(walk, path, &hash).await? {
             return Ok(view);
         }
-        let previous = self.memory.summaries.get(walk.project, path).await?;
+        let previous = self
+            .memory
+            .summaries
+            .get(walk.project, walk.repo, path)
+            .await?;
         let input = self.summary_input(walk, path, depth).await?;
         let text = self.call_summarizer(walk, path, input).await?;
         let summary = ModuleSummary {
             project: walk.project,
+            repo: walk.repo,
             path: path.to_owned(),
             text,
             source_hash: hash,
@@ -69,25 +97,25 @@ impl MemoryService {
     }
 
     async fn summary_input(&self, walk: &mut Walk, path: &str, depth: usize) -> AppResult<String> {
-        let children = self.child_folders(walk.project, path).await?;
+        let children = self.child_folders(walk, path).await?;
         let mut built = Vec::new();
         for child in children {
             let text = self.child_text(walk, &child, depth).await?;
             built.push((child, text));
         }
         if path.is_empty() {
-            self.overview_input(walk.project, &built).await
+            self.overview_input(walk, &built).await
         } else {
-            self.folder_input(walk.project, path, &built).await
+            self.folder_input(walk, path, &built).await
         }
     }
 
     async fn child_text(&self, walk: &mut Walk, child: &str, depth: usize) -> AppResult<String> {
         if depth >= MAX_DEPTH || walk.calls.saturating_add(1) >= MAX_CALLS {
-            return self.child_code_map_lines(walk.project, child).await;
+            return self.child_code_map_lines(walk, child).await;
         }
-        if let Some(hash) = self.memory.files.tree_hash(&walk.repo, child).await?
-            && let Some(view) = self.fresh_cached(walk.project, child, &hash).await?
+        if let Some(hash) = self.memory.files.tree_hash(&walk.root, child).await?
+            && let Some(view) = self.fresh_cached(walk, child, &hash).await?
         {
             return Ok(view.summary.text);
         }
@@ -95,7 +123,7 @@ impl MemoryService {
             Ok(view) => Ok(view.summary.text),
             Err(err) => {
                 tracing::debug!(path = child, error = %err, "child summary skipped");
-                self.child_code_map_lines(walk.project, child).await
+                self.child_code_map_lines(walk, child).await
             }
         }
     }
@@ -119,6 +147,7 @@ impl MemoryService {
             .summarizer
             .summarize(SummaryRequest {
                 project: walk.project,
+                repo: walk.repo,
                 path: path.to_owned(),
                 input,
                 max_words,
@@ -130,17 +159,22 @@ impl MemoryService {
         not_found(
             "module summary",
             path.to_owned(),
-            self.memory.files.tree_hash(&walk.repo, path).await?,
+            self.memory.files.tree_hash(&walk.root, path).await?,
         )
     }
 
     async fn fresh_cached(
         &self,
-        project: ProjectId,
+        walk: &Walk,
         path: &str,
         hash: &str,
     ) -> AppResult<Option<SummaryView>> {
-        let Some(summary) = self.memory.summaries.get(project, path).await? else {
+        let Some(summary) = self
+            .memory
+            .summaries
+            .get(walk.project, walk.repo, path)
+            .await?
+        else {
             return Ok(None);
         };
         if summary.source_hash == hash {
@@ -164,7 +198,10 @@ impl MemoryService {
         {
             self.memory
                 .search
-                .remove_chunks(summary.project, &[summary_key(&old.path, &old.source_hash)])
+                .remove_chunks(
+                    summary.project,
+                    &[summary_key(old.repo, &old.path, &old.source_hash)],
+                )
                 .await?;
         }
         self.memory
@@ -178,18 +215,18 @@ impl MemoryService {
     }
 }
 
-fn primary_repo_path(project: &Project) -> AppResult<&std::path::Path> {
-    project
-        .primary_repo()
-        .map(kas_domain::Repo::path)
-        .ok_or(AppError::NotFound {
-            entity: "module summary",
-            id: project.id().to_string(),
-        })
+fn refresh_target(project: &Project, path: &str) -> AppResult<(Option<RepoId>, String)> {
+    if let Some((prefix, _)) = path.split_once(':')
+        && project.repo_by_name(prefix).is_some()
+    {
+        let parsed = parse_repo_path(project, path).map_err(AppError::Domain)?;
+        return Ok((Some(parsed.repo), parsed.path));
+    }
+    Ok((None, path.to_owned()))
 }
 
-fn summary_key(path: &str, hash: &str) -> String {
-    format!("sum:{path}@{hash}")
+pub(super) fn summary_key(repo: RepoId, path: &str, hash: &str) -> String {
+    format!("sum:{repo}:{path}@{hash}")
 }
 
 fn summary_chunk(summary: &ModuleSummary) -> Chunk {
@@ -199,7 +236,7 @@ fn summary_chunk(summary: &ModuleSummary) -> Chunk {
         summary.path.clone()
     };
     Chunk {
-        key: summary_key(&summary.path, &summary.source_hash),
+        key: summary_key(summary.repo, &summary.path, &summary.source_hash),
         kind: SearchKind::Summary,
         source: ChunkSource::Summary {
             path: summary.path.clone(),
@@ -209,6 +246,7 @@ fn summary_chunk(summary: &ModuleSummary) -> Chunk {
         } else {
             Some(summary.path.clone())
         },
+        repo: Some(summary.repo),
         title,
         text: summary.text.clone(),
     }

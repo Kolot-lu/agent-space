@@ -56,6 +56,7 @@ impl CodeIndexer for TreeSitterIndexer {
         let extracted = extract(language, path, source, &tree, compiled);
         Ok(Some(FileIndex {
             path: path.to_owned(),
+            repo: None,
             blob,
             language,
             symbols: extracted.symbols,
@@ -71,6 +72,7 @@ impl CodeIndexer for TreeSitterIndexer {
 fn empty_index(path: &str, blob: BlobHash, language: Language) -> FileIndex {
     FileIndex {
         path: path.to_owned(),
+        repo: None,
         blob,
         language,
         symbols: Vec::new(),

@@ -218,6 +218,7 @@ fn record_chunk(record: &MemoryRecord) -> Chunk {
         kind: SearchKind::from(record.kind()),
         source: ChunkSource::Record(record.id()),
         path: first_path(record),
+        repo: None,
         title: record.title().to_owned(),
         text: record_text(record),
     }

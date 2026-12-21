@@ -43,7 +43,7 @@ async fn second_refresh_with_same_blobs_is_unchanged() {
     let before = fx
         .fakes
         .code_map
-        .symbols(fx.project, None, 10)
+        .symbols(fx.project, None, None, 10)
         .await
         .expect("symbols");
 
@@ -56,7 +56,7 @@ async fn second_refresh_with_same_blobs_is_unchanged() {
     let after = fx
         .fakes
         .code_map
-        .symbols(fx.project, None, 10)
+        .symbols(fx.project, None, None, 10)
         .await
         .expect("symbols");
     assert_eq!(before.len(), after.len());
@@ -75,7 +75,7 @@ async fn changed_blob_reindexes_and_replaces_chunks() {
         .files
         .set_tracked(vec![("src/alpha.rs".into(), first.clone())]);
     fx.service.refresh_index(fx.project).await.expect("first");
-    let old_key = symbol_key(&first, "alpha");
+    let old_key = symbol_key(fx.repo, &first, "alpha");
     assert_eq!(
         chunk_keys(&fx, std::slice::from_ref(&old_key)).await,
         vec![old_key.clone()]
@@ -90,7 +90,7 @@ async fn changed_blob_reindexes_and_replaces_chunks() {
     assert_eq!(report.files_indexed, 1);
     assert_eq!(report.files_unchanged, 0);
 
-    let new_key = symbol_key(&next, "renamed");
+    let new_key = symbol_key(fx.repo, &next, "renamed");
     assert_eq!(chunk_keys(&fx, &[old_key]).await, Vec::<String>::new());
     assert_eq!(
         chunk_keys(&fx, std::slice::from_ref(&new_key)).await,
@@ -111,7 +111,7 @@ async fn untracked_file_is_removed_with_its_chunks() {
     assert_eq!(report.files_removed, 1);
     assert_eq!(report.files_unchanged, 1);
 
-    let gone = symbol_key(&hash_b, "beta");
+    let gone = symbol_key(fx.repo, &hash_b, "beta");
     assert_eq!(chunk_keys(&fx, &[gone]).await, Vec::<String>::new());
     assert_eq!(keyword_keys(&fx, "betatoken").await, Vec::<String>::new());
     let files = fx.fakes.code_map.files(fx.project).await.expect("files");
@@ -141,7 +141,7 @@ async fn ranks_are_set_after_changes() {
     let symbols = fx
         .fakes
         .code_map
-        .symbols(fx.project, None, 10)
+        .symbols(fx.project, None, None, 10)
         .await
         .expect("symbols");
     assert_eq!(symbols.len(), 2);

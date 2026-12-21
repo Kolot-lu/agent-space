@@ -154,6 +154,7 @@ mod tests {
             kind: SearchKind::Fact,
             source: ChunkSource::Record(MemoryRecordId::from_uuid(Uuid::nil())),
             path: path.map(str::to_owned),
+            repo: None,
             title: key.into(),
             text: key.into(),
         }

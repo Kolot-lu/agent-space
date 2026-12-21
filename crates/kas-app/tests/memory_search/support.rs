@@ -120,6 +120,7 @@ pub(crate) fn query(text: &str) -> MemoryQuery {
 pub(crate) fn sample_file(path: &str, symbols: Vec<Symbol>) -> FileIndex {
     FileIndex {
         path: path.into(),
+        repo: None,
         blob: BlobHash::new("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").expect("blob"),
         language: Language::Rust,
         symbols,
@@ -133,6 +134,7 @@ pub(crate) fn sample_symbol(path: &str, name: &str, rank: f64, signature: &str) 
         qualified: name.into(),
         kind: SymbolKind::Function,
         path: path.into(),
+        repo: None,
         line_start: 1,
         line_end: 2,
         signature: signature.into(),

@@ -9,6 +9,7 @@ mod db;
 mod error;
 mod event_log;
 mod migrations;
+mod orphan_vectors;
 mod repos;
 mod restore;
 mod vec_ext;

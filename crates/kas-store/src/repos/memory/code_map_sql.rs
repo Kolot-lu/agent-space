@@ -3,8 +3,9 @@
 use super::names::{enum_text, parse_enum, parse_json};
 use crate::repos::{column, execute_unit, query_mapped};
 use kas_app::{AppError, AppResult};
-use kas_domain::{BlobHash, FileIndex, Language, Symbol, SymbolKind};
+use kas_domain::{BlobHash, FileIndex, Language, RepoId, Symbol, SymbolKind};
 use rusqlite::{params, params_from_iter, types::Value};
+use std::str::FromStr;
 
 pub(super) struct EncodedSymbol {
     name: String,
@@ -85,9 +86,11 @@ pub(super) fn load_files(conn: &rusqlite::Connection, project: &str) -> AppResul
     )?;
     let mut files = Vec::new();
     for (repo, path, blob, language, refs) in rows {
+        let repo_id = parse_repo_id(&repo)?;
         files.push(FileIndex {
             symbols: symbols_for_file(conn, project, &repo, &path)?,
             path,
+            repo: Some(repo_id),
             blob: BlobHash::new(blob)
                 .map_err(|err| AppError::Storage(format!("code file blob: {err}")))?,
             language: parse_enum::<Language>(&language, "language")?,
@@ -105,7 +108,7 @@ fn symbols_for_file(
 ) -> AppResult<Vec<Symbol>> {
     query_mapped(
         conn,
-        "SELECT name, qualified, kind, path, line_start, line_end, signature, doc, body, rank
+        "SELECT repo_id, name, qualified, kind, path, line_start, line_end, signature, doc, body, rank
          FROM code_symbols
          WHERE project_id = ?1 AND repo_id = ?2 AND path = ?3
          ORDER BY line_start, qualified",
@@ -120,14 +123,19 @@ fn symbols_for_file(
 pub(super) fn load_symbols(
     conn: &rusqlite::Connection,
     project: &str,
+    repo: Option<String>,
     prefix: Option<String>,
     limit: i64,
 ) -> AppResult<Vec<Symbol>> {
     let mut sql = String::from(
-        "SELECT name, qualified, kind, path, line_start, line_end, signature, doc, body, rank
+        "SELECT repo_id, name, qualified, kind, path, line_start, line_end, signature, doc, body, rank
          FROM code_symbols WHERE project_id = ?",
     );
     let mut values = vec![Value::Text(project.to_owned())];
+    if let Some(repo) = repo {
+        sql.push_str(" AND repo_id = ?");
+        values.push(Value::Text(repo));
+    }
     if let Some(prefix) = prefix {
         sql.push_str(" AND path LIKE ? ESCAPE '\\'");
         values.push(Value::Text(format!("{}%", escape_like(&prefix))));
@@ -140,50 +148,57 @@ pub(super) fn load_symbols(
         .collect()
 }
 
-type SymbolRow = (
-    String,
-    String,
-    String,
-    String,
-    i64,
-    i64,
-    String,
-    Option<String>,
-    String,
-    f64,
-);
+struct SymbolRow {
+    repo: String,
+    name: String,
+    qualified: String,
+    kind: String,
+    path: String,
+    line_start: i64,
+    line_end: i64,
+    signature: String,
+    doc: Option<String>,
+    body: String,
+    rank: f64,
+}
 
 fn read_symbol_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SymbolRow> {
-    Ok((
-        column(row, 0)?,
-        column(row, 1)?,
-        column(row, 2)?,
-        column(row, 3)?,
-        column(row, 4)?,
-        column(row, 5)?,
-        column(row, 6)?,
-        column(row, 7)?,
-        column(row, 8)?,
-        column(row, 9)?,
-    ))
+    Ok(SymbolRow {
+        repo: column(row, 0)?,
+        name: column(row, 1)?,
+        qualified: column(row, 2)?,
+        kind: column(row, 3)?,
+        path: column(row, 4)?,
+        line_start: column(row, 5)?,
+        line_end: column(row, 6)?,
+        signature: column(row, 7)?,
+        doc: column(row, 8)?,
+        body: column(row, 9)?,
+        rank: column(row, 10)?,
+    })
 }
 
 fn decode_symbol(raw: SymbolRow) -> AppResult<Symbol> {
-    let (name, qualified, kind, path, line_start, line_end, signature, doc, body, rank) = raw;
     Ok(Symbol {
-        name,
-        qualified,
-        kind: parse_enum::<SymbolKind>(&kind, "symbol kind")?,
-        path,
-        line_start: u32::try_from(line_start)
-            .map_err(|_| AppError::Storage(format!("invalid line_start {line_start}")))?,
-        line_end: u32::try_from(line_end)
-            .map_err(|_| AppError::Storage(format!("invalid line_end {line_end}")))?,
-        signature,
-        doc,
-        body,
-        rank,
+        name: raw.name,
+        qualified: raw.qualified,
+        kind: parse_enum::<SymbolKind>(&raw.kind, "symbol kind")?,
+        path: raw.path,
+        repo: Some(parse_repo_id(&raw.repo)?),
+        line_start: u32::try_from(raw.line_start)
+            .map_err(|_| AppError::Storage(format!("invalid line_start {}", raw.line_start)))?,
+        line_end: u32::try_from(raw.line_end)
+            .map_err(|_| AppError::Storage(format!("invalid line_end {}", raw.line_end)))?,
+        signature: raw.signature,
+        doc: raw.doc,
+        body: raw.body,
+        rank: raw.rank,
     })
+}
+
+fn parse_repo_id(raw: &str) -> AppResult<RepoId> {
+    RepoId::from_str(raw)
+        .map_err(|err| AppError::Storage(format!("invalid repo id `{raw}`: {err}")))
 }
 
 fn escape_like(raw: &str) -> String {

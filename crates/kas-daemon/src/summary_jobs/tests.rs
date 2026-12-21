@@ -62,7 +62,7 @@ async fn paused_gate_does_not_summarize() {
     assert!(
         fx.fakes
             .summaries
-            .get(fx.project, "src")
+            .get(fx.project, fx.repo, "src")
             .await
             .expect("get")
             .is_none()
@@ -111,7 +111,7 @@ async fn wait_until_saved(fx: &SummaryFixture, project: ProjectId) {
         if fx
             .fakes
             .summaries
-            .get(project, "src")
+            .get(project, fx.repo, "src")
             .await
             .expect("get")
             .is_some()

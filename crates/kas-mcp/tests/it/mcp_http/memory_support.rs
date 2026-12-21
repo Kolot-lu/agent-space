@@ -4,21 +4,21 @@
 
 use super::super::common::fixture::Fixture;
 use super::super::common::http::call_coord_tool;
-use kas_domain::{MemoryKind, NewRecord, RepoId, Sender};
-use std::str::FromStr;
+use kas_domain::{MemoryKind, NewRecord, Sender};
 
 pub(crate) async fn seed_memory(fx: &Fixture) {
-    let repo = RepoId::from_str("00000000-0000-0000-0000-000000000007").unwrap();
+    let project = fx.app.projects().get(fx.project_id).await.expect("project");
+    let repo = project.primary_repo().expect("repo").id();
     fx.memory_fakes
         .index_rust_fn(fx.project_id, repo, "src/lib.rs", "fn alpha()")
         .await
         .unwrap();
     fx.memory_fakes
-        .cache_summary(fx.project_id, "", "crate overview", "tree-root")
+        .cache_summary(fx.project_id, repo, "", "crate overview", "tree-root")
         .await
         .unwrap();
     fx.memory_fakes
-        .cache_summary(fx.project_id, "src", "src module", "tree-src")
+        .cache_summary(fx.project_id, repo, "src", "src module", "tree-src")
         .await
         .unwrap();
     fx.app

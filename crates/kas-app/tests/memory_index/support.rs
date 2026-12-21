@@ -16,6 +16,8 @@ pub(crate) struct Fixture {
     pub(crate) fakes: MemoryFakes,
     pub(crate) service: MemoryService,
     pub(crate) project: ProjectId,
+    pub(crate) repo: kas_domain::RepoId,
+    pub(crate) deps: kas_app::Deps,
 }
 
 pub(crate) async fn fixture() -> Fixture {
@@ -35,6 +37,8 @@ pub(crate) async fn fixture() -> Fixture {
         fakes,
         service,
         project: created.id(),
+        repo: created.primary_repo().expect("repo").id(),
+        deps,
     }
 }
 
@@ -45,6 +49,7 @@ pub(crate) fn blob(tag: u8) -> BlobHash {
 fn rust_file(path: &str, hash: BlobHash, qualified: &str, token: &str) -> FileIndex {
     FileIndex {
         path: path.to_owned(),
+        repo: None,
         blob: hash,
         language: Language::Rust,
         symbols: vec![symbol(path, qualified, token)],
@@ -58,6 +63,7 @@ fn symbol(path: &str, qualified: &str, token: &str) -> Symbol {
         qualified: qualified.to_owned(),
         kind: SymbolKind::Function,
         path: path.to_owned(),
+        repo: None,
         line_start: 1,
         line_end: 3,
         signature: format!("fn {qualified}()"),
@@ -120,8 +126,8 @@ pub(crate) async fn coverage(fx: &Fixture) -> (u64, u64) {
         .expect("coverage")
 }
 
-pub(crate) fn symbol_key(hash: &BlobHash, qualified: &str) -> String {
-    format!("sym:{}:{qualified}", hash.as_str())
+pub(crate) fn symbol_key(repo: kas_domain::RepoId, hash: &BlobHash, qualified: &str) -> String {
+    format!("sym:{repo}:{}:{qualified}", hash.as_str())
 }
 
 pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {

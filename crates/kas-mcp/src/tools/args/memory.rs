@@ -6,7 +6,10 @@ use serde::Deserialize;
 /// `get_code_map` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetCodeMapArgs {
-    /// Optional repo-relative path prefix.
+    /// Optional repository name or id.
+    #[serde(default)]
+    pub repo: Option<String>,
+    /// Optional repo-relative path prefix, or `name:path`.
     #[serde(default)]
     pub path: Option<String>,
     /// Token budget for the rendered slice; omitted uses the service default.
@@ -29,9 +32,12 @@ pub(crate) struct SearchMemoryArgs {
     /// Optional kind filter (`decision`, `contract`, `fact`, `known_issue`, `learning`, `rule`, `symbol`, `summary`, `plan`).
     #[serde(default)]
     pub kinds: Option<Vec<String>>,
-    /// Optional repo-relative path prefix.
+    /// Optional repo-relative path prefix, or `name:path`.
     #[serde(default)]
     pub path: Option<String>,
+    /// Optional repository name or id.
+    #[serde(default)]
+    pub repo: Option<String>,
     /// Hit limit; omitted uses the service default of 10.
     #[serde(default)]
     pub limit: Option<u32>,

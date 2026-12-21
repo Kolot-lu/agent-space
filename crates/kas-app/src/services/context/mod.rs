@@ -2,6 +2,7 @@
 
 mod deliver;
 mod plan;
+mod repos;
 mod secrets;
 mod sections;
 mod service;

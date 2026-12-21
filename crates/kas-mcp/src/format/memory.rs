@@ -2,8 +2,9 @@
 
 use super::format_sender;
 use kas_domain::{
-    ChunkSource, CodeMapSlice, MemoryKind, MemoryRecord, PlanRef, RecordLink, RecordStatus,
-    SearchHit, SearchMode, SearchResults, SummaryView, Symbol,
+    ChunkSource, CodeMapSlice, MemoryKind, MemoryRecord, PlanRef, Project, RecordLink,
+    RecordStatus, RepoId, RepoPath, SearchHit, SearchMode, SearchResults, SummaryView, Symbol,
+    format_repo_path,
 };
 
 /// Default overview code-map token budget.
@@ -11,10 +12,10 @@ pub(crate) const OVERVIEW_CODE_MAP_BUDGET: u32 = 400;
 
 /// One code-map line: `path:line kind signature`.
 #[must_use]
-pub(crate) fn format_symbol(symbol: &Symbol) -> String {
+pub(crate) fn format_symbol(project: &Project, symbol: &Symbol) -> String {
     format!(
         "{}:{} {} {}",
-        symbol.path,
+        display_path(project, symbol.repo, &symbol.path),
         symbol.line_start,
         symbol.kind.label(),
         symbol.signature
@@ -23,11 +24,15 @@ pub(crate) fn format_symbol(symbol: &Symbol) -> String {
 
 /// Ranked signatures, plus a truncation mark when the slice was cut.
 #[must_use]
-pub(crate) fn format_code_map(slice: &CodeMapSlice) -> String {
+pub(crate) fn format_code_map(project: &Project, slice: &CodeMapSlice) -> String {
     if slice.symbols.is_empty() && !slice.truncated {
         return "(no symbols)".into();
     }
-    let mut lines: Vec<String> = slice.symbols.iter().map(format_symbol).collect();
+    let mut lines: Vec<String> = slice
+        .symbols
+        .iter()
+        .map(|symbol| format_symbol(project, symbol))
+        .collect();
     if slice.truncated {
         lines.push("… truncated".into());
     }
@@ -58,6 +63,7 @@ pub(crate) fn format_module_summary(view: &SummaryView) -> String {
 /// Project line, optional overview summary, then the top of the code map.
 #[must_use]
 pub(crate) fn format_project_memory_overview(
+    project: &Project,
     project_line: &str,
     overview: Option<&SummaryView>,
     map: &CodeMapSlice,
@@ -66,18 +72,18 @@ pub(crate) fn format_project_memory_overview(
     if let Some(view) = overview {
         parts.push(format_module_summary(view));
     }
-    parts.push(format_code_map(map));
+    parts.push(format_code_map(project, map));
     parts.join("\n")
 }
 
 /// Numbered search hits and the mode line.
 #[must_use]
-pub(crate) fn format_search_results(results: &SearchResults) -> String {
+pub(crate) fn format_search_results(project: &Project, results: &SearchResults) -> String {
     let mut lines: Vec<String> = results
         .hits
         .iter()
         .enumerate()
-        .map(|(index, hit)| format_search_hit(index.saturating_add(1), hit))
+        .map(|(index, hit)| format_search_hit(project, index.saturating_add(1), hit))
         .collect();
     lines.push(format_search_mode(results.mode));
     lines.join("\n")
@@ -115,13 +121,13 @@ pub(crate) fn format_memory_record(record: &MemoryRecord) -> String {
     )
 }
 
-fn format_search_hit(index: usize, hit: &SearchHit) -> String {
+fn format_search_hit(project: &Project, index: usize, hit: &SearchHit) -> String {
     format!(
         "{index}. [{}] {} — {} ({})",
         hit.kind.label(),
         hit.title,
         hit.snippet,
-        format_chunk_source(&hit.source)
+        format_chunk_source(project, hit.repo, &hit.source)
     )
 }
 
@@ -134,13 +140,28 @@ fn format_search_mode(mode: SearchMode) -> String {
     }
 }
 
-fn format_chunk_source(source: &ChunkSource) -> String {
+fn format_chunk_source(project: &Project, repo: Option<RepoId>, source: &ChunkSource) -> String {
     match source {
         ChunkSource::Record(id) => id.to_string(),
-        ChunkSource::Symbol { path, qualified } => format!("{path}:{qualified}"),
+        ChunkSource::Symbol { path, qualified } => {
+            format!("{}:{qualified}", display_path(project, repo, path))
+        }
         ChunkSource::Summary { path } if path.is_empty() => "overview".into(),
-        ChunkSource::Summary { path } => path.clone(),
+        ChunkSource::Summary { path } => display_path(project, repo, path),
         ChunkSource::Plan(plan) => format_plan_ref(*plan),
+    }
+}
+
+fn display_path(project: &Project, repo: Option<RepoId>, path: &str) -> String {
+    match repo {
+        Some(repo) => format_repo_path(
+            project,
+            &RepoPath {
+                repo,
+                path: path.to_owned(),
+            },
+        ),
+        None => path.to_owned(),
     }
 }
 

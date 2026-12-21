@@ -12,6 +12,7 @@ use super::MemoryService;
 use kas_domain::ProjectId;
 
 pub(super) use crate::services::lock;
+pub(super) use build::Walk;
 
 impl MemoryService {
     /// Enqueues a background refresh of `path` (`""` is the project overview).

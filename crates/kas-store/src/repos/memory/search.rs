@@ -216,6 +216,7 @@ struct EncodedChunk {
     kind: String,
     source: String,
     path: Option<String>,
+    repo: Option<String>,
     title: String,
     text: String,
 }
@@ -226,6 +227,7 @@ fn encode_chunk(chunk: &Chunk) -> AppResult<EncodedChunk> {
         kind: enum_text(chunk.kind)?,
         source: encode_source(&chunk.source)?,
         path: chunk.path.clone(),
+        repo: chunk.repo.map(|id| id.to_string()),
         title: chunk.title.clone(),
         text: chunk.text.clone(),
     })
@@ -242,12 +244,13 @@ fn upsert_one(conn: &rusqlite::Connection, project: &str, chunk: &EncodedChunk) 
         .map_err(StoreError::from)?;
     execute_unit(
         conn,
-        "INSERT INTO search_chunks (project_id, key, kind, source, path, title, text)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+        "INSERT INTO search_chunks (project_id, key, kind, source, path, repo_id, title, text)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT(project_id, key) DO UPDATE SET
             kind = excluded.kind,
             source = excluded.source,
             path = excluded.path,
+            repo_id = excluded.repo_id,
             title = excluded.title,
             text = excluded.text",
         params![
@@ -256,6 +259,7 @@ fn upsert_one(conn: &rusqlite::Connection, project: &str, chunk: &EncodedChunk) 
             chunk.kind,
             chunk.source,
             chunk.path,
+            chunk.repo,
             chunk.title,
             chunk.text
         ],

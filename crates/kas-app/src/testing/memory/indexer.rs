@@ -55,6 +55,7 @@ impl CodeIndexer for FakeCodeIndexer {
         };
         Ok(Some(FileIndex {
             path: path.to_owned(),
+            repo: None,
             blob,
             language,
             symbols: Vec::new(),

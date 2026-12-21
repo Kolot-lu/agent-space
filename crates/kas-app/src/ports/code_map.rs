@@ -39,20 +39,27 @@ pub trait CodeMapRepo: Send + Sync {
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn files(&self, project: ProjectId) -> AppResult<Vec<FileIndex>>;
 
-    /// Writes ranks keyed by `(path, qualified)`.
+    /// Writes ranks keyed by `(repo, path, qualified)`.
     ///
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
-    async fn set_ranks(&self, project: ProjectId, ranks: &[(String, String, f64)])
-    -> AppResult<()>;
+    async fn set_ranks(
+        &self,
+        project: ProjectId,
+        ranks: &[(RepoId, String, String, f64)],
+    ) -> AppResult<()>;
 
     /// Symbols ordered by rank descending, then path, then start line.
+    ///
+    /// `repo` limits the result to one repository when set. The path prefix
+    /// applies inside that repository.
     ///
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn symbols(
         &self,
         project: ProjectId,
+        repo: Option<RepoId>,
         path_prefix: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<Symbol>>;

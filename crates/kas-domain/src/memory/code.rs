@@ -1,6 +1,6 @@
 //! Derived code-map types keyed by git blob hashes.
 
-use crate::{DomainError, ProjectId};
+use crate::{DomainError, ProjectId, RepoId};
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 use time::OffsetDateTime;
@@ -133,6 +133,9 @@ pub struct Symbol {
     pub kind: SymbolKind,
     /// Repo-relative path with `/` separators.
     pub path: String,
+    /// Repository that owns this symbol; `None` until the index assigns it.
+    #[serde(default)]
+    pub repo: Option<RepoId>,
     /// First source line (1-based).
     pub line_start: u32,
     /// Last source line (1-based).
@@ -152,6 +155,9 @@ pub struct Symbol {
 pub struct FileIndex {
     /// Repo-relative path with `/` separators.
     pub path: String,
+    /// Repository that owns this file; `None` until the index assigns it.
+    #[serde(default)]
+    pub repo: Option<RepoId>,
     /// Blob hash of the indexed bytes.
     pub blob: BlobHash,
     /// Detected language.
@@ -167,6 +173,8 @@ pub struct FileIndex {
 pub struct ModuleSummary {
     /// Owning project.
     pub project: ProjectId,
+    /// Repository the summary was generated from.
+    pub repo: RepoId,
     /// Repo-relative folder path; `""` is the project overview.
     pub path: String,
     /// Summary text.

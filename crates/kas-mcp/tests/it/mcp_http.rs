@@ -8,6 +8,8 @@ mod attachments;
 mod auth;
 #[path = "mcp_http/memory.rs"]
 mod memory;
+#[path = "mcp_http/memory_repos.rs"]
+mod memory_repos;
 #[path = "mcp_http/memory_support.rs"]
 mod memory_support;
 #[path = "mcp_http/plan.rs"]

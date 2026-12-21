@@ -106,6 +106,7 @@ fn node_chunk(node: &PlanNode) -> Chunk {
         kind: SearchKind::Plan,
         source: ChunkSource::Plan(source),
         path: node.paths().first().map(|path| path.path.clone()),
+        repo: node.paths().first().and_then(|path| path.repo),
         title: node.title().to_owned(),
         text,
     }
@@ -119,6 +120,7 @@ fn phase_chunk(phase: &Phase) -> Chunk {
         kind: SearchKind::Plan,
         source: ChunkSource::Plan(source),
         path: None,
+        repo: None,
         title: format!("Phase {}: {}", phase.number(), phase.name()),
         text,
     }
@@ -132,6 +134,7 @@ fn task_chunk(task: &Task) -> Chunk {
         kind: SearchKind::Plan,
         source: ChunkSource::Plan(source),
         path: task.spec().files.first().cloned(),
+        repo: None,
         title: task.title().as_str().to_owned(),
         text,
     }

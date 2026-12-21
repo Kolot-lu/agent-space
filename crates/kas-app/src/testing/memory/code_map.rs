@@ -23,6 +23,15 @@ impl InMemoryCodeMapRepo {
     }
 }
 
+fn stamp(repo: RepoId, file: &FileIndex) -> FileIndex {
+    let mut stored = file.clone();
+    stored.repo = Some(repo);
+    for symbol in &mut stored.symbols {
+        symbol.repo = Some(repo);
+    }
+    stored
+}
+
 #[async_trait::async_trait]
 impl CodeMapRepo for InMemoryCodeMapRepo {
     async fn file_blobs(
@@ -41,7 +50,7 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
     }
 
     async fn save_file(&self, project: ProjectId, repo: RepoId, file: &FileIndex) -> AppResult<()> {
-        lock(&self.files).insert((project, repo, file.path.clone()), file.clone());
+        lock(&self.files).insert((project, repo, file.path.clone()), stamp(repo, file));
         Ok(())
     }
 
@@ -65,24 +74,30 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
             .filter(|((proj, _, _), _)| *proj == project)
             .map(|(_, file)| file.clone())
             .collect();
-        items.sort_by(|left, right| left.path.cmp(&right.path));
+        items.sort_by(|left, right| {
+            left.path
+                .cmp(&right.path)
+                .then_with(|| left.repo.cmp(&right.repo))
+        });
         Ok(items)
     }
 
     async fn set_ranks(
         &self,
         project: ProjectId,
-        ranks: &[(String, String, f64)],
+        ranks: &[(RepoId, String, String, f64)],
     ) -> AppResult<()> {
         let mut files = lock(&self.files);
-        for ((proj, _, path), file) in files.iter_mut() {
+        for ((proj, repo, path), file) in files.iter_mut() {
             if *proj != project {
                 continue;
             }
             for symbol in &mut file.symbols {
-                if let Some((_, _, rank)) = ranks.iter().find(|(rank_path, qualified, _)| {
-                    rank_path == path && qualified == &symbol.qualified
-                }) {
+                if let Some((_, _, _, rank)) =
+                    ranks.iter().find(|(rank_repo, rank_path, qualified, _)| {
+                        rank_repo == repo && rank_path == path && qualified == &symbol.qualified
+                    })
+                {
                     symbol.rank = *rank;
                 }
             }
@@ -92,16 +107,19 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
 
     async fn symbols(
         &self,
-        project: ProjectId,
-        path_prefix: Option<&str>,
-        limit: usize,
+        project_id: ProjectId,
+        repo_filter: Option<RepoId>,
+        prefix: Option<&str>,
+        max: usize,
     ) -> AppResult<Vec<Symbol>> {
         let files = lock(&self.files);
         let mut symbols: Vec<Symbol> = files
             .iter()
-            .filter(|((proj, _, _), _)| *proj == project)
+            .filter(|((proj, repo_id, _), _)| {
+                *proj == project_id && repo_filter.is_none_or(|wanted| *repo_id == wanted)
+            })
             .flat_map(|(_, file)| file.symbols.iter().cloned())
-            .filter(|symbol| path_prefix.is_none_or(|prefix| symbol.path.starts_with(prefix)))
+            .filter(|symbol| prefix.is_none_or(|value| symbol.path.starts_with(value)))
             .collect();
         symbols.sort_by(|left, right| {
             right
@@ -111,7 +129,7 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
                 .then_with(|| left.path.cmp(&right.path))
                 .then_with(|| left.line_start.cmp(&right.line_start))
         });
-        symbols.truncate(limit);
+        symbols.truncate(max);
         Ok(symbols)
     }
 }

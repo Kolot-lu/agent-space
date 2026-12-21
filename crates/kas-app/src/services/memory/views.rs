@@ -4,7 +4,7 @@ use super::{MemoryService, lookup_project};
 use crate::AppResult;
 use crate::services::lookup::not_found;
 use kas_domain::tokens;
-use kas_domain::{CodeMapSlice, ProjectId, SummaryView, Symbol};
+use kas_domain::{CodeMapSlice, Project, ProjectId, RepoId, SummaryView, Symbol, parse_repo_path};
 
 /// Default `code_map` token budget when the caller passes zero.
 const DEFAULT_CODE_MAP_BUDGET: u32 = 1500;
@@ -22,6 +22,7 @@ impl MemoryService {
     pub async fn code_map(
         &self,
         project: ProjectId,
+        repo: Option<RepoId>,
         path: Option<&str>,
         budget_tokens: u32,
     ) -> AppResult<CodeMapSlice> {
@@ -34,32 +35,44 @@ impl MemoryService {
         let symbols = self
             .memory
             .code_map
-            .symbols(project, path, CODE_MAP_FETCH)
+            .symbols(project, repo, path, CODE_MAP_FETCH)
             .await?;
         Ok(trim_code_map(path, symbols, budget))
     }
 
     /// Cached module summary plus whether the current tree hash still matches.
     ///
+    /// `path` accepts a repo-relative folder or `name:path`. A plain path uses the primary repo.
+    ///
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] for an unknown project or a missing summary
     /// (entity `"module summary"`), or port failures.
     pub async fn module_summary(&self, project: ProjectId, path: &str) -> AppResult<SummaryView> {
         let loaded = lookup_project(&self.deps, project).await?;
+        let (repo, folder) =
+            summary_target(&loaded, path).map_err(|_| crate::AppError::NotFound {
+                entity: "module summary",
+                id: path.to_owned(),
+            })?;
         let summary = not_found(
             "module summary",
             path.to_owned(),
-            self.memory.summaries.get(project, path).await?,
+            self.memory.summaries.get(project, repo, &folder).await?,
         )?;
-        let stale = match loaded.primary_repo() {
+        let stale = match loaded.repos().iter().find(|item| item.id() == repo) {
             None => true,
-            Some(repo) => {
-                let hash = self.memory.files.tree_hash(repo.path(), path).await?;
+            Some(item) => {
+                let hash = self.memory.files.tree_hash(item.path(), &folder).await?;
                 hash.as_deref() != Some(summary.source_hash.as_str())
             }
         };
         Ok(SummaryView { summary, stale })
     }
+}
+
+fn summary_target(project: &Project, path: &str) -> AppResult<(RepoId, String)> {
+    let parsed = parse_repo_path(project, path).map_err(crate::AppError::Domain)?;
+    Ok((parsed.repo, parsed.path))
 }
 
 fn trim_code_map(path: Option<&str>, symbols: Vec<Symbol>, budget: u32) -> CodeMapSlice {

@@ -2,7 +2,10 @@
 
 use crate::services::memory::snippet;
 use kas_domain::tokens;
-use kas_domain::{PackItem, PackSection, PackSectionKind, PackSource, SearchKind, Sender, Task};
+use kas_domain::{
+    ChunkSource, PackItem, PackSection, PackSectionKind, PackSource, Project, RepoPath, RuleScope,
+    SearchHit, SearchKind, SearchMode, Sender, SummaryView, Symbol, Task, format_repo_path,
+};
 
 /// Builds a pack item whose token count is the estimate of `text`.
 pub(super) fn pack_item(text: String, source: PackSource) -> PackItem {
@@ -69,6 +72,69 @@ pub(super) fn unique_folders(paths: impl IntoIterator<Item = String>, max: usize
         }
     }
     folders
+}
+
+/// Code-map line for a pack, with `name:path` when the project has several repos.
+pub(super) fn pack_symbol_line(project: &Project, symbol: &Symbol) -> String {
+    let path = match symbol.repo {
+        Some(repo) => format_repo_path(
+            project,
+            &RepoPath {
+                repo,
+                path: symbol.path.clone(),
+            },
+        ),
+        None => symbol.path.clone(),
+    };
+    format!(
+        "{}:{} {} {}",
+        path,
+        symbol.line_start,
+        symbol.kind.label(),
+        symbol.signature
+    )
+}
+
+/// Summary text, marked stale when the tree hash no longer matches.
+pub(super) fn summary_pack_item(view: SummaryView, path: &str) -> PackItem {
+    let mut text = view.summary.text;
+    if view.stale {
+        text.push_str(" (stale)");
+    }
+    pack_item(
+        text,
+        PackSource::Summary {
+            path: path.to_owned(),
+        },
+    )
+}
+
+/// Path of a search hit, if the hit names a file.
+pub(super) fn hit_path(hit: &SearchHit) -> Option<String> {
+    if let Some(path) = &hit.path {
+        return Some(path.clone());
+    }
+    match &hit.source {
+        ChunkSource::Symbol { path, .. } => Some(path.clone()),
+        ChunkSource::Record(_) | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => None,
+    }
+}
+
+/// Rule line for the pack Rules section.
+pub(super) fn rule_item_text(title: &str, scope: &RuleScope) -> String {
+    if matches!(scope, RuleScope::Project) {
+        format!("- {title}")
+    } else {
+        format!("- {title} ({scope})")
+    }
+}
+
+/// Records the keyword-only search note once.
+pub(super) fn note_keyword_only(mode: SearchMode, notes: &mut Vec<String>) {
+    const KEYWORD_ONLY_NOTE: &str = "keyword-only search";
+    if mode == SearchMode::KeywordOnly && !notes.iter().any(|note| note == KEYWORD_ONLY_NOTE) {
+        notes.push(KEYWORD_ONLY_NOTE.to_owned());
+    }
 }
 
 /// Short sender label used in message pack items.

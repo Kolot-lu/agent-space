@@ -4,4 +4,5 @@
 
 mod embed;
 mod refresh;
+mod repos;
 mod support;

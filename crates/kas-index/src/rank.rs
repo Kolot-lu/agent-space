@@ -192,6 +192,7 @@ mod tests {
             qualified: name.to_owned(),
             kind: SymbolKind::Function,
             path: path.to_owned(),
+            repo: None,
             line_start: 1,
             line_end: 1,
             signature: name.to_owned(),
@@ -204,6 +205,7 @@ mod tests {
     fn file(path: &str, names: &[&str], refs: &[&str]) -> FileIndex {
         FileIndex {
             path: path.to_owned(),
+            repo: None,
             blob: blob(),
             language: Language::Rust,
             symbols: names.iter().map(|name| symbol(path, name)).collect(),

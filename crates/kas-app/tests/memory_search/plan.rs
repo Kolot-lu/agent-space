@@ -78,6 +78,7 @@ async fn node_phase_and_task_become_plan_chunks() {
                 text: "Login form".into(),
                 kinds: vec![SearchKind::Plan],
                 path: None,
+                repo: None,
                 limit: 10,
             },
         )

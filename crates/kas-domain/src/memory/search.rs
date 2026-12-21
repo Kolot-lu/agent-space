@@ -1,6 +1,6 @@
 //! Search chunks, queries and ranked hits.
 
-use crate::{MemoryKind, MemoryRecordId, PhaseId, PlanNodeId, TaskId};
+use crate::{MemoryKind, MemoryRecordId, PhaseId, PlanNodeId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 
 /// Kind filter used by memory search; MCP `kinds` uses these strings.
@@ -150,7 +150,7 @@ pub enum ChunkSource {
 
 /// One searchable unit. `key` is stable so unchanged files are never re-embedded.
 ///
-/// Keys: `rec:<id>` | `sym:<blob>:<qualified>` | `sum:<path>@<source_hash>` |
+/// Keys: `rec:<id>` | `sym:<repo>:<blob>:<qualified>` | `sum:<repo>:<path>@<source_hash>` |
 /// `plan:node|phase|task:<id>@<h>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chunk {
@@ -162,6 +162,9 @@ pub struct Chunk {
     pub source: ChunkSource,
     /// Optional repo-relative path.
     pub path: Option<String>,
+    /// Repository of a symbol or summary; `None` for project-level records and plan items.
+    #[serde(default)]
+    pub repo: Option<RepoId>,
     /// Short title shown in hits.
     pub title: String,
     /// Body text indexed for keyword and vector search.
@@ -177,6 +180,9 @@ pub struct MemoryQuery {
     pub kinds: Vec<SearchKind>,
     /// Optional path prefix boost/filter.
     pub path: Option<String>,
+    /// Optional repository filter; the path prefix applies inside that repo.
+    #[serde(default)]
+    pub repo: Option<RepoId>,
     /// Requested hit limit; use [`Self::clamped_limit`].
     pub limit: usize,
 }
@@ -189,6 +195,7 @@ impl MemoryQuery {
             text: text.into(),
             kinds: Vec::new(),
             path: None,
+            repo: None,
             limit: 10,
         }
     }
@@ -223,6 +230,9 @@ pub struct SearchHit {
     pub snippet: String,
     /// Optional repo-relative path.
     pub path: Option<String>,
+    /// Repository of a symbol or summary hit; `None` for project-level records.
+    #[serde(default)]
+    pub repo: Option<RepoId>,
     /// Fused and boosted score.
     pub score: f64,
 }

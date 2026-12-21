@@ -45,15 +45,15 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
         repo.set_ranks(
             project,
             &[
-                ("src/a.rs".into(), "alpha".into(), 0.2),
-                ("src/b.rs".into(), "beta".into(), 0.8),
+                (repo_id, "src/a.rs".into(), "alpha".into(), 0.2),
+                (repo_id, "src/b.rs".into(), "beta".into(), 0.8),
             ],
         )
         .await
         .is_ok()
     );
 
-    let ranked = repo.symbols(project, None, 10).await.ok();
+    let ranked = repo.symbols(project, None, None, 10).await.ok();
     assert_eq!(
         ranked.as_ref().map(|rows| rows
             .iter()
@@ -62,7 +62,7 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
         Some(vec!["beta", "alpha"])
     );
 
-    let prefixed = repo.symbols(project, Some("src/a"), 10).await.ok();
+    let prefixed = repo.symbols(project, None, Some("src/a"), 10).await.ok();
     assert_eq!(
         prefixed.as_ref().map(|rows| rows
             .iter()
@@ -78,7 +78,7 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
     );
     let after = repo.file_blobs(project, repo_id).await.ok();
     assert_eq!(after.as_ref().map(Vec::len), Some(1));
-    let left = repo.symbols(project, None, 10).await.ok();
+    let left = repo.symbols(project, None, None, 10).await.ok();
     assert_eq!(
         left.as_ref().map(|rows| rows
             .iter()
@@ -86,12 +86,63 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
             .collect::<Vec<_>>()),
         Some(vec!["beta"])
     );
+
+    same_path_in_two_repos(repo, project, repo_id).await;
+}
+
+async fn same_path_in_two_repos(repo: &dyn CodeMapRepo, project: ProjectId, first: RepoId) {
+    let second = RepoId::from_uuid(Uuid::from_u128(33));
+    let Some(file_a) = file("src/lib.rs", BLOB_A, "alpha", 1) else {
+        return;
+    };
+    let Some(file_b) = file("src/lib.rs", BLOB_B, "beta", 1) else {
+        return;
+    };
+    assert!(repo.save_file(project, first, &file_a).await.is_ok());
+    assert!(repo.save_file(project, second, &file_b).await.is_ok());
+    assert!(
+        repo.set_ranks(
+            project,
+            &[
+                (first, "src/lib.rs".into(), "alpha".into(), 0.3),
+                (second, "src/lib.rs".into(), "beta".into(), 0.9),
+            ],
+        )
+        .await
+        .is_ok()
+    );
+    let both = repo
+        .symbols(project, None, Some("src/lib.rs"), 10)
+        .await
+        .ok();
+    assert_eq!(both.as_ref().map(Vec::len), Some(2));
+    assert!(
+        both.as_ref()
+            .is_some_and(|rows| rows.iter().any(|symbol| symbol.repo == Some(first)
+                && symbol.qualified == "alpha"
+                && (symbol.rank - 0.3).abs() < f64::EPSILON))
+    );
+    let only = repo
+        .symbols(project, Some(second), Some("src/lib.rs"), 10)
+        .await
+        .ok();
+    assert_eq!(qualified_names(only.as_deref()), Some(vec!["beta"]));
+}
+
+fn qualified_names(rows: Option<&[Symbol]>) -> Option<Vec<&str>> {
+    rows.map(|symbols| {
+        symbols
+            .iter()
+            .map(|symbol| symbol.qualified.as_str())
+            .collect()
+    })
 }
 
 fn file(path: &str, blob: &str, qualified: &str, line: u32) -> Option<FileIndex> {
     let blob = unwrap_ok(BlobHash::new(blob))?;
     Some(FileIndex {
         path: path.into(),
+        repo: None,
         blob,
         language: Language::Rust,
         symbols: vec![Symbol {
@@ -99,6 +150,7 @@ fn file(path: &str, blob: &str, qualified: &str, line: u32) -> Option<FileIndex>
             qualified: qualified.into(),
             kind: SymbolKind::Function,
             path: path.into(),
+            repo: None,
             line_start: line,
             line_end: line,
             signature: format!("fn {qualified}()"),

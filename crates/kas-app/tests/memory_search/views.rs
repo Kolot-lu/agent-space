@@ -20,7 +20,7 @@ async fn code_map_respects_budget_and_sets_truncated() {
     let budget = tokens::estimate(first_line);
     let slice = fx
         .service
-        .code_map(fx.project, None, budget)
+        .code_map(fx.project, None, None, budget)
         .await
         .expect("code map");
     assert_eq!(slice.symbols.len(), 1);
@@ -39,12 +39,12 @@ async fn code_map_zero_budget_uses_default() {
     save_symbols(&fx, dummy_repo(), &sample_file("src/lib.rs", symbols)).await;
     let tight = fx
         .service
-        .code_map(fx.project, None, 1)
+        .code_map(fx.project, None, None, 1)
         .await
         .expect("tight");
     let defaulted = fx
         .service
-        .code_map(fx.project, None, 0)
+        .code_map(fx.project, None, None, 0)
         .await
         .expect("default");
     assert!(tight.symbols.is_empty(), "{:?}", tight.symbols);
@@ -100,6 +100,16 @@ async fn save_summary(fx: &super::support::Fixture, path: &str, hash: &str) {
         .summaries
         .save(&ModuleSummary {
             project: fx.project,
+            repo: fx
+                .deps
+                .projects
+                .get(fx.project)
+                .await
+                .expect("project")
+                .expect("saved")
+                .primary_repo()
+                .expect("repo")
+                .id(),
             path: path.into(),
             text: "module overview".into(),
             source_hash: hash.into(),

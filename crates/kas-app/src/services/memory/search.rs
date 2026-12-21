@@ -43,6 +43,7 @@ impl MemoryService {
         let (lists, mode) = self.candidate_lists(project, text, &query).await?;
         let mut hits = self.scored_hits(project, &lists).await?;
         filter_live(&mut hits);
+        filter_repo(&mut hits, &query);
         apply_boosts(&mut hits, &query, self.deps.clock.now());
         sort_hits(&mut hits);
         hits.truncate(cap);
@@ -206,8 +207,16 @@ fn to_hit(hit: ScoredChunk) -> SearchHit {
         title: hit.chunk.title,
         snippet: snippet(&hit.chunk.text),
         path: hit.chunk.path,
+        repo: hit.chunk.repo,
         score: hit.score,
     }
+}
+
+fn filter_repo(hits: &mut Vec<super::rank::ScoredChunk>, query: &MemoryQuery) {
+    let Some(repo) = query.repo else {
+        return;
+    };
+    hits.retain(|hit| hit.chunk.repo.is_none() || hit.chunk.repo == Some(repo));
 }
 
 /// Cuts `text` to a search snippet of at most 300 characters.

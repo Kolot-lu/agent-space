@@ -66,6 +66,7 @@ pub(crate) fn memory_query(
         text: query,
         kinds,
         path: path.filter(|value| !value.trim().is_empty()),
+        repo: None,
         limit: limit.map_or(10, |value| usize::try_from(value).unwrap_or(50)),
     }
 }

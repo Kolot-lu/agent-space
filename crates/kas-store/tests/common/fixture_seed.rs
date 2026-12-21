@@ -119,7 +119,7 @@ pub(crate) fn seed_representative_rows(path: &Path, version: u32) {
     .expect("event");
     seed_settings(&conn, version);
     if version >= 13 {
-        seed_memory(&conn, project);
+        super::fixture_memory::seed_memory(&conn, project, version);
     }
     if version >= 18 {
         seed_context_snapshot(&conn);
@@ -281,34 +281,4 @@ fn seed_settings(conn: &Connection, version: u32) {
         )
         .expect("account_usage");
     }
-}
-
-fn seed_memory(conn: &Connection, project: ProjectId) {
-    let record = "88888888-8888-4888-8888-888888888888";
-    conn.execute(
-        "INSERT INTO memory_records
-            (id, project_id, kind, status, title, body, tags, links, author, created_at,
-             supersedes, superseded_by)
-         VALUES (?1, ?2, 'fact', 'active', 'Fixture fact', 'Stored fixture body',
-                 '[\"core\"]', '[{\"type\":\"path\",\"path\":\"crates/kas-store\"}]',
-                 '{\"type\":\"user\"}', 0, NULL, NULL)",
-        rusqlite::params![record, project.to_string()],
-    )
-    .expect("memory record");
-    conn.execute(
-        "INSERT INTO module_summaries (project_id, path, text, source_hash, generated_at)
-         VALUES (?1, '', 'Fixture overview', 'tree', 0)",
-        [project.to_string()],
-    )
-    .expect("summary");
-    conn.execute(
-        "INSERT INTO search_chunks (project_id, key, kind, source, path, title, text)
-         VALUES (?1, ?2, 'fact', ?3, NULL, 'Fixture fact', 'Stored fixture body')",
-        rusqlite::params![
-            project.to_string(),
-            format!("rec:{record}"),
-            format!("{{\"type\":\"record\",\"id\":\"{record}\"}}")
-        ],
-    )
-    .expect("chunk");
 }

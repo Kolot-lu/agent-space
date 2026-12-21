@@ -6,6 +6,7 @@
 #![allow(unused_imports)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod fixture_memory;
 mod fixture_seed;
 mod fixtures;
 mod sample;

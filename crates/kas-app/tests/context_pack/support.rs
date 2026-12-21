@@ -28,7 +28,7 @@ pub(crate) struct PackFx {
 }
 
 pub(crate) async fn pack_fx() -> PackFx {
-    pack_fx_repo(false).await
+    pack_fx_repo(true).await
 }
 
 pub(crate) async fn pack_fx_with_repo() -> PackFx {
@@ -118,11 +118,24 @@ pub(crate) fn spec_with_files(files: &[&str]) -> TaskSpec {
     }
 }
 
+async fn pack_repo(fx: &PackFx) -> RepoId {
+    fx.deps
+        .projects
+        .get(fx.project)
+        .await
+        .expect("project")
+        .expect("saved")
+        .primary_repo()
+        .expect("repo")
+        .id()
+}
+
 pub(crate) async fn save_summary(fx: &PackFx, path: &str, text: &str, hash: &str) {
     fx.fakes
         .summaries
         .save(&ModuleSummary {
             project: fx.project,
+            repo: pack_repo(fx).await,
             path: path.into(),
             text: text.into(),
             source_hash: hash.into(),
@@ -187,6 +200,7 @@ pub(crate) async fn seed_learning(
                 kind: SearchKind::Learning,
                 source: ChunkSource::Record(id),
                 path: None,
+                repo: None,
                 title: title.into(),
                 text: body.into(),
             }],

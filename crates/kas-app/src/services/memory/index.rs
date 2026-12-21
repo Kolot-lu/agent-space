@@ -1,11 +1,14 @@
 //! Incremental code-map refresh from git (`refresh_index`) and symbol chunks.
 
 use super::MemoryService;
+use super::index_chunks::{
+    chunk_keys_for_paths, legacy_symbol_keys, stamp_repo, symbol_chunk_keys, symbol_chunks,
+};
 use super::lookup_project;
 use super::service::IndexReport;
 use crate::ports::CodeIndexer;
 use crate::{AppError, AppEvent, AppResult};
-use kas_domain::{BlobHash, Chunk, ChunkSource, FileIndex, ProjectId, Repo, SearchKind, Symbol};
+use kas_domain::{BlobHash, FileIndex, ProjectId, Repo, RepoId};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -16,21 +19,22 @@ const MAX_INDEX_BYTES: u64 = 512 * 1024;
 struct RepoPass<'a> {
     project: ProjectId,
     repo: &'a Repo,
-    known: &'a HashMap<String, FileIndex>,
+    known: &'a HashMap<(RepoId, String), FileIndex>,
 }
 
 impl MemoryService {
     /// Re-indexes files whose git blob hash changed and drops files that left the tree.
     ///
-    /// Unchanged blobs are skipped. After any add, change or removal the whole project's
-    /// symbols are re-ranked. Completes even when every file is skipped.
+    /// Unchanged blobs are skipped unless their symbol chunks still use the pre-repo key
+    /// form; those chunks are rewritten in place. After any add, change or removal the
+    /// project's symbols are re-ranked per repository.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] for an unknown project, or port and indexer failures.
     pub async fn refresh_index(&self, project: ProjectId) -> AppResult<IndexReport> {
         let started = self.deps.clock.now();
         let loaded = lookup_project(&self.deps, project).await?;
-        let known = files_by_path(self.memory.code_map.files(project).await?);
+        let known = files_by_repo_path(self.memory.code_map.files(project).await?);
         let mut report = IndexReport::default();
         for repo in loaded.repos() {
             let pass = RepoPass {
@@ -94,7 +98,7 @@ impl MemoryService {
             .code_map
             .remove_files(pass.project, pass.repo.id(), &gone)
             .await?;
-        let keys = chunk_keys_for_paths(pass.known, &gone);
+        let keys = chunk_keys_for_paths(pass.known, pass.repo.id(), &gone);
         if !keys.is_empty() {
             self.memory
                 .search
@@ -116,6 +120,7 @@ impl MemoryService {
         report: &mut IndexReport,
     ) -> AppResult<()> {
         if stored.get(&path) == Some(&blob) {
+            self.rewrite_missing_chunks(pass, &path).await?;
             report.files_unchanged = report.files_unchanged.saturating_add(1);
             return Ok(());
         }
@@ -127,12 +132,41 @@ impl MemoryService {
         else {
             return Ok(());
         };
-        let Some(file) =
+        let Some(mut file) =
             index_on_pool(self.memory.indexer.clone(), path.clone(), source, blob).await?
         else {
             return Ok(());
         };
+        stamp_repo(&mut file, pass.repo.id());
         self.save_indexed(pass, file, report).await
+    }
+
+    async fn rewrite_missing_chunks(&self, pass: &RepoPass<'_>, path: &str) -> AppResult<()> {
+        let Some(file) = pass.known.get(&(pass.repo.id(), path.to_owned())) else {
+            return Ok(());
+        };
+        let wanted = symbol_chunk_keys(file);
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let present = self.memory.search.chunks(pass.project, &wanted).await?;
+        if present.len() == wanted.len() {
+            return Ok(());
+        }
+        let mut stale = wanted;
+        stale.extend(legacy_symbol_keys(file));
+        self.memory
+            .search
+            .remove_chunks(pass.project, &stale)
+            .await?;
+        let chunks = symbol_chunks(file);
+        if !chunks.is_empty() {
+            self.memory
+                .search
+                .upsert_chunks(pass.project, &chunks)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn save_indexed(
@@ -145,7 +179,13 @@ impl MemoryService {
             .code_map
             .save_file(pass.project, pass.repo.id(), &file)
             .await?;
-        let stale = pass.known.get(&file.path).map_or_default(symbol_chunk_keys);
+        let mut stale = pass
+            .known
+            .get(&(pass.repo.id(), file.path.clone()))
+            .map_or_else(Vec::new, symbol_chunk_keys);
+        if let Some(previous) = pass.known.get(&(pass.repo.id(), file.path.clone())) {
+            stale.extend(legacy_symbol_keys(previous));
+        }
         if !stale.is_empty() {
             self.memory
                 .search
@@ -168,7 +208,18 @@ impl MemoryService {
 
     async fn rerank(&self, project: ProjectId) -> AppResult<()> {
         let files = self.memory.code_map.files(project).await?;
-        let ranks = self.memory.indexer.rank(&files);
+        let mut by_repo: HashMap<RepoId, Vec<FileIndex>> = HashMap::new();
+        for file in files {
+            if let Some(repo) = file.repo {
+                by_repo.entry(repo).or_default().push(file);
+            }
+        }
+        let mut ranks = Vec::new();
+        for (repo, repo_files) in by_repo {
+            for (path, qualified, rank) in self.memory.indexer.rank(&repo_files) {
+                ranks.push((repo, path, qualified, rank));
+            }
+        }
         self.memory.code_map.set_ranks(project, &ranks).await
     }
 }
@@ -184,59 +235,15 @@ async fn index_on_pool(
         .map_err(|error| AppError::Runtime(error.to_string()))?
 }
 
-fn files_by_path(files: Vec<FileIndex>) -> HashMap<String, FileIndex> {
+fn files_by_repo_path(files: Vec<FileIndex>) -> HashMap<(RepoId, String), FileIndex> {
     files
         .into_iter()
-        .map(|file| (file.path.clone(), file))
+        .filter_map(|file| file.repo.map(|repo| ((repo, file.path.clone()), file)))
         .collect()
 }
 
 fn blob_map(entries: Vec<(String, BlobHash)>) -> HashMap<String, BlobHash> {
     entries.into_iter().collect()
-}
-
-fn symbol_chunks(file: &FileIndex) -> Vec<Chunk> {
-    file.symbols
-        .iter()
-        .map(|symbol| symbol_chunk(&file.blob, symbol))
-        .collect()
-}
-
-fn symbol_chunk(blob: &BlobHash, symbol: &Symbol) -> Chunk {
-    Chunk {
-        key: format!("sym:{}:{}", blob.as_str(), symbol.qualified),
-        kind: SearchKind::Symbol,
-        source: ChunkSource::Symbol {
-            path: symbol.path.clone(),
-            qualified: symbol.qualified.clone(),
-        },
-        path: Some(symbol.path.clone()),
-        title: symbol.qualified.clone(),
-        text: symbol_text(symbol),
-    }
-}
-
-fn symbol_text(symbol: &Symbol) -> String {
-    let mut parts = vec![symbol.signature.as_str()];
-    if let Some(doc) = symbol.doc.as_deref() {
-        parts.push(doc);
-    }
-    parts.push(symbol.body.as_str());
-    parts.join("\n")
-}
-
-fn symbol_chunk_keys(file: &FileIndex) -> Vec<String> {
-    file.symbols
-        .iter()
-        .map(|symbol| format!("sym:{}:{}", file.blob.as_str(), symbol.qualified))
-        .collect()
-}
-
-fn chunk_keys_for_paths(known: &HashMap<String, FileIndex>, paths: &[String]) -> Vec<String> {
-    paths
-        .iter()
-        .flat_map(|path| known.get(path).map_or_default(symbol_chunk_keys))
-        .collect()
 }
 
 fn elapsed_ms(started: OffsetDateTime, ended: OffsetDateTime) -> u64 {

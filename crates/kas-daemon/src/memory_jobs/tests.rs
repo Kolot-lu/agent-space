@@ -150,6 +150,7 @@ fn seed_file(fakes: &MemoryFakes, path: &str, tag: u8, name: &str, tracked: &[(&
 fn sample_file(path: &str, hash: BlobHash, name: &str) -> FileIndex {
     FileIndex {
         path: path.to_owned(),
+        repo: None,
         blob: hash,
         language: Language::Rust,
         symbols: vec![Symbol {
@@ -157,6 +158,7 @@ fn sample_file(path: &str, hash: BlobHash, name: &str) -> FileIndex {
             qualified: name.to_owned(),
             kind: SymbolKind::Function,
             path: path.to_owned(),
+            repo: None,
             line_start: 1,
             line_end: 2,
             signature: format!("fn {name}()"),

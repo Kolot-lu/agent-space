@@ -1,13 +1,15 @@
 //! One-shot module summarizer.
 
 use crate::AppResult;
-use kas_domain::ProjectId;
+use kas_domain::{ProjectId, RepoId};
 
 /// Input for [`Summarizer::summarize`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SummaryRequest {
     /// Owning project.
     pub project: ProjectId,
+    /// Repository whose working tree the summarizer should use.
+    pub repo: RepoId,
     /// Folder path; `""` is the project overview.
     pub path: String,
     /// Text the model should summarise.

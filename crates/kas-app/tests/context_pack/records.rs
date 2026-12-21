@@ -76,6 +76,7 @@ async fn plan_hit_does_not_appear_in_records() {
                 kind: SearchKind::Plan,
                 source: ChunkSource::Plan(kas_domain::PlanRef::Node(plan_id)),
                 path: None,
+                repo: None,
                 title: "pack briefing node".into(),
                 text: "pack briefing plan node body".into(),
             }],

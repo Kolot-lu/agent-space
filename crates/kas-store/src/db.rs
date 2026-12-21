@@ -40,6 +40,11 @@ impl Db {
             backup_before_migration(&conn, data_dir, current)?;
         }
         migrations::to_latest(&mut conn)?;
+        // V28 dropped derived chunk keys; their vectors live in per-model tables that SQL
+        // cannot name, so clean them once when upgrading across it.
+        if (1..crate::orphan_vectors::REPO_KEYS_VERSION).contains(&current) {
+            crate::orphan_vectors::drop_orphan_vec_rows(&conn)?;
+        }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
             data_dir,

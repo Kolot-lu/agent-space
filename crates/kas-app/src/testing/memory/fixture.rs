@@ -81,7 +81,7 @@ impl SummaryFixture {
     /// Returns summary-repo storage failures.
     pub async fn save_summary(&self, path: &str, text: &str, hash: &str) -> AppResult<()> {
         self.fakes
-            .cache_summary(self.project, path, text, hash)
+            .cache_summary(self.project, self.repo, path, text, hash)
             .await
     }
 
@@ -90,7 +90,7 @@ impl SummaryFixture {
     /// # Errors
     /// Returns search-index failures.
     pub async fn summary_chunk(&self, path: &str, hash: &str) -> AppResult<Option<Chunk>> {
-        let key = format!("sum:{path}@{hash}");
+        let key = format!("sum:{}:{path}@{hash}", self.repo);
         Ok(self
             .fakes
             .search
@@ -131,12 +131,13 @@ impl MemoryFakes {
     pub async fn cache_summary(
         &self,
         project: ProjectId,
+        repo: RepoId,
         path: &str,
         text: &str,
         hash: &str,
     ) -> AppResult<()> {
         self.summaries
-            .save(&cached_summary(project, path, text, hash))
+            .save(&cached_summary(project, repo, path, text, hash))
             .await
     }
 }
@@ -156,6 +157,7 @@ fn rust_fn_file(path: &str, signature: &str) -> AppResult<FileIndex> {
     name.clone_into(&mut symbol.qualified);
     symbol.kind = SymbolKind::Function;
     path.clone_into(&mut symbol.path);
+    symbol.repo = None;
     symbol.line_start = 1;
     symbol.line_end = 2;
     signature.clone_into(&mut symbol.signature);
@@ -174,6 +176,7 @@ fn blank_symbol() -> Symbol {
         line_end: 0,
         line_start: 0,
         path: String::new(),
+        repo: None,
         kind: SymbolKind::Other,
         qualified: String::new(),
         name: String::new(),
@@ -186,16 +189,24 @@ fn blank_file(path: &str, blob: BlobHash) -> FileIndex {
         symbols: Vec::new(),
         language: Language::Rust,
         blob,
+        repo: None,
         path: path.to_owned(),
     }
 }
 
-fn cached_summary(project: ProjectId, path: &str, text: &str, hash: &str) -> ModuleSummary {
+fn cached_summary(
+    project: ProjectId,
+    repo: RepoId,
+    path: &str,
+    text: &str,
+    hash: &str,
+) -> ModuleSummary {
     ModuleSummary {
         generated_at: OffsetDateTime::UNIX_EPOCH,
         source_hash: hash.to_owned(),
         text: text.to_owned(),
         path: path.to_owned(),
+        repo,
         project,
     }
 }

@@ -127,6 +127,7 @@ fn chunk(key: &str, kind: SearchKind, title: &str, text: &str) -> Chunk {
             path: "suite".into(),
         },
         path: Some("suite".into()),
+        repo: None,
         title: title.to_owned(),
         text: text.to_owned(),
     }

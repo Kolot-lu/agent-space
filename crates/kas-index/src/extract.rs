@@ -140,6 +140,7 @@ fn build_symbol(
         qualified: qualify(language, path, source, node, name),
         kind,
         path: path.to_owned(),
+        repo: None,
         line_start: u32::try_from(start.row.saturating_add(1)).unwrap_or(u32::MAX),
         line_end: u32::try_from(end.row.saturating_add(1)).unwrap_or(u32::MAX),
         signature: signature_of(source, node, python),

@@ -167,6 +167,7 @@ async fn search_memory_kinds_plan_returns_a_plan_hit_line() {
                 kind: SearchKind::Plan,
                 source: ChunkSource::Plan(PlanRef::Node(node)),
                 path: None,
+                repo: None,
                 title: "Login form".into(),
                 text: "Login form collect credentials".into(),
             }],
