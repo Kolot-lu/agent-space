@@ -29,6 +29,7 @@ mod task;
 mod task_timeline;
 mod timeline;
 mod tooling;
+mod usage;
 
 pub use account_usage::{
     AccountUsageDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
@@ -115,4 +116,8 @@ pub use timeline::{
 pub use tooling::{
     McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto,
     McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto, SkillViewDto,
+};
+pub use usage::{
+    BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
+    DailyTokensDto, TokenBudgetDto, UsageGroupDto, UsageRowDto, UsageSummaryDto, UsageWindowDto,
 };

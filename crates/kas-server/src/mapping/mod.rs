@@ -37,6 +37,7 @@ mod task;
 mod time;
 mod timeline;
 mod tooling;
+mod usage;
 
 pub(crate) use account_usage::account_usage;
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
@@ -99,4 +100,8 @@ pub(crate) use timeline::task_timeline;
 pub(crate) use tooling::{
     catalog_entry, parse_preview, roles_in, roles_only, server_name_in, server_view,
     skill_input_in, skill_name_in, skill_view, write_in,
+};
+pub(crate) use usage::{
+    budget_input_in, budget_status, group_in, parse_budget_id, token_budget, usage_summary,
+    window_in,
 };

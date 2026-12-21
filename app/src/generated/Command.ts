@@ -3,6 +3,8 @@ import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AttachmentId } from "./AttachmentId";
 import type { AutonomyPolicy } from "./AutonomyPolicy";
+import type { BudgetId } from "./BudgetId";
+import type { BudgetInputDto } from "./BudgetInputDto";
 import type { ChangeKindDto } from "./ChangeKindDto";
 import type { ChangesetId } from "./ChangesetId";
 import type { CleanupRequest } from "./CleanupRequest";
@@ -44,6 +46,8 @@ import type { SensitiveString } from "./SensitiveString";
 import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { TaskId } from "./TaskId";
+import type { UsageGroupDto } from "./UsageGroupDto";
+import type { UsageWindowDto } from "./UsageWindowDto";
 
 /**
  * Request body inside a client `request` frame.
@@ -1235,4 +1239,28 @@ name: string,
 /**
  * Requested roles.
  */
-roles: RoleFilterDto, };
+roles: RoleFilterDto, } | { "type": "get_usage_summary", 
+/**
+ * Restrict to one project; omitted is every project.
+ */
+project?: ProjectId, 
+/**
+ * Time window.
+ */
+window: UsageWindowDto, 
+/**
+ * Grouping of the rows.
+ */
+group: UsageGroupDto, } | { "type": "list_budgets", 
+/**
+ * Restrict to one project; omitted lists every budget.
+ */
+project?: ProjectId, } | { "type": "save_budget", 
+/**
+ * Budget fields.
+ */
+input: BudgetInputDto, } | { "type": "delete_budget", 
+/**
+ * Budget to delete.
+ */
+id: BudgetId, };

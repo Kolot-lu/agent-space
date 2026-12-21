@@ -4,6 +4,7 @@ use super::format::feed_digest;
 use crate::ports::{FeedRepo, ReportRepo};
 use crate::{
     AppEvent, AppResult, AutonomyService, Deps, MailboxService, ProjectScope, TaskService,
+    UsageService,
 };
 use kas_domain::{
     AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
@@ -33,6 +34,7 @@ pub struct ReportService {
     mailbox: Arc<MailboxService>,
     tasks: TaskService,
     pub(super) autonomy: Arc<std::sync::Mutex<Option<Arc<AutonomyService>>>>,
+    pub(super) usage: Arc<std::sync::Mutex<Option<Arc<UsageService>>>>,
 }
 
 impl ReportService {
@@ -52,6 +54,7 @@ impl ReportService {
             mailbox,
             tasks,
             autonomy: Arc::new(std::sync::Mutex::new(None)),
+            usage: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 

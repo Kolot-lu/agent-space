@@ -213,6 +213,12 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         changesets: bind_changesets.changesets,
         onboarding: bind_changesets.onboarding,
         tooling: bind_tooling,
+        usage: kas_server::testing::test_usage_service(
+            &deps,
+            &agents,
+            Arc::new(kas_app::testing::InMemoryFeedRepo::new())
+                as Arc<dyn kas_app::ports::FeedRepo>,
+        ),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

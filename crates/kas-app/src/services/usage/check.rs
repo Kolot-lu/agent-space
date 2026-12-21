@@ -58,6 +58,9 @@ impl UsageService {
         }
         let announced = self.repo.warned(budget.id(), status.period_start()).await?;
         if announced.is_some_and(|level| level >= status.level()) {
+            if status.level() == BudgetLevel::Exceeded {
+                self.pause_scope(budget).await?;
+            }
             return Ok(());
         }
         if announced != Some(BudgetLevel::Warning) && status.level() >= BudgetLevel::Warning {
@@ -193,7 +196,7 @@ fn pausable(status: &AgentStatus) -> bool {
     )
 }
 
-fn describe_scope(scope: &BudgetScope) -> String {
+pub(super) fn describe_scope(scope: &BudgetScope) -> String {
     match scope {
         BudgetScope::AllProjects => "all projects".into(),
         BudgetScope::Project(id) => format!("project {id}"),

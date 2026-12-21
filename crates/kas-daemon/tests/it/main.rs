@@ -20,3 +20,4 @@ mod provider_setup_ws;
 mod review_corrections_ws;
 mod skills_e2e;
 mod tooling_e2e;
+mod usage_e2e;

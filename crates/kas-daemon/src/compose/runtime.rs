@@ -29,6 +29,7 @@ pub(super) struct RuntimeGraph {
     pub timeline: Arc<TimelineService>,
     pub reports: Arc<ReportService>,
     pub autonomy: Arc<AutonomyService>,
+    pub usage: Arc<UsageService>,
     pub data: Arc<DataService>,
 }
 
@@ -76,6 +77,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     );
     usage.bind_agents(&agents);
     agents.bind_usage(Arc::clone(&usage));
+    reports.bind_usage(Arc::clone(&usage));
     spawn_usage_backfill(input.deps.clone(), Arc::clone(&usage));
     let storage = wire_storage(
         input.deps,
@@ -122,6 +124,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         timeline,
         reports,
         autonomy,
+        usage,
         data,
     })
 }

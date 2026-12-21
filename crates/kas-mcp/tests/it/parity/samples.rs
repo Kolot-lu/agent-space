@@ -378,7 +378,35 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .chain(changeset_samples(&project))
     .chain(mcp_samples(&project))
     .chain(skill_samples(&project))
+    .chain(usage_samples(&project))
     .collect()
+}
+
+fn usage_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    [
+        Command::GetUsageSummary {
+            project: Some(project.clone()),
+            window: kas_protocol::UsageWindowDto::Today,
+            group: kas_protocol::UsageGroupDto::Role,
+        },
+        Command::ListBudgets {
+            project: Some(project.clone()),
+        },
+        Command::SaveBudget {
+            input: kas_protocol::BudgetInputDto {
+                id: None,
+                scope: kas_protocol::BudgetScopeDto::Project {
+                    project: project.clone(),
+                },
+                period: kas_protocol::BudgetPeriodDto::Day,
+                max_tokens: 100,
+            },
+        },
+        Command::DeleteBudget {
+            id: kas_protocol::BudgetId::new("00000000-0000-0000-0000-00000000000b"),
+        },
+    ]
+    .into_iter()
 }
 
 fn mcp_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {

@@ -466,6 +466,14 @@ impl Handler {
                 name,
                 roles,
             } => self.set_skill_roles(project, name, roles).await,
+            Command::GetUsageSummary {
+                project,
+                window,
+                group,
+            } => self.get_usage_summary(project, window, group).await,
+            Command::ListBudgets { project } => self.list_budgets(project).await,
+            Command::SaveBudget { input } => self.save_budget(input).await,
+            Command::DeleteBudget { id } => self.delete_budget(id).await,
         }
     }
 }

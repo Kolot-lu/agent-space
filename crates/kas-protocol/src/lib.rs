@@ -53,17 +53,22 @@ pub use dto::{
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
     SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
     TaskReview, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry, TimelineLane,
-    TimelineRef, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto, UsageMeterKind,
-    UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
+    TimelineRef, TokenBudgetDto, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageGroupDto,
+    UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageRowDto,
+    UsageSource, UsageSummaryDto, UsageWindowDto, WaitMode,
+};
+pub use dto::{
+    BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
+    DailyTokensDto,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId, MessageId,
-    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId, RequestId,
-    SecretId, TaskId, UnixMillis,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
+    MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, ReportId,
+    RequestId, SecretId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 

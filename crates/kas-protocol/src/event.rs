@@ -1,16 +1,16 @@
 //! Server-pushed events on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, CommandLimits, CommandRun, FeedEntryDto, InstallProgress, Message,
-    PermissionRequest, Project, ProviderSetupStatus, ReportDto, ResourceView, SemanticSearchStatus,
-    SystemLoad, Task,
+    Agent, AgentEvent, BudgetStatusDto, CommandLimits, CommandRun, FeedEntryDto, InstallProgress,
+    Message, PermissionRequest, Project, ProviderSetupStatus, ReportDto, ResourceView,
+    SemanticSearchStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ChangesetId, ProjectId, QuestionId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Push notification delivered to authenticated UI connections.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
     /// A project was created or updated.
@@ -192,5 +192,17 @@ pub enum Event {
     ToolingChanged {
         /// Project whose tooling changed.
         project: ProjectId,
+    },
+    /// Token usage ledger changed. Clients refetch with `GetUsageSummary`.
+    UsageChanged {
+        /// Project whose ledger changed.
+        project: ProjectId,
+    },
+    /// A standing budget crossed Warning or Exceeded.
+    UsageBudget {
+        /// Project the announcement belongs to.
+        project: ProjectId,
+        /// Budget status at the crossing.
+        status: BudgetStatusDto,
     },
 }

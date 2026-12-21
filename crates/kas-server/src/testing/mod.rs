@@ -24,13 +24,13 @@ use kas_app::testing::{
     FakeCommandRunner, FakeEnvFiles, FakeProgressParsers, FakeSecretRepo, FakeSettingsRepo,
     FakeStorageScanner, FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
-use kas_app::testing::{InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
+use kas_app::testing::{FakeUsageRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
     AgentService, AutonomyService, CommandDeps, CommandLimits, CommandService, CoordinatorService,
     Deps, DoctorReport, MailboxService, MessageDeliverer, ProviderHealth, QuestionRepo,
     QuestionService, ReportService, ResourceGovernor, RulesService, SecretStore, SecretsService,
     SettingsRepo, SettingsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
-    TaskService, ToolHealth,
+    TaskService, ToolHealth, UsageRepo, UsageService,
 };
 use kas_domain::{ModelDefaults, ProviderId};
 use std::sync::Arc;
@@ -226,6 +226,20 @@ pub fn test_report_service(deps: &Deps, mailbox: Arc<MailboxService>) -> Arc<Rep
         mailbox,
         TaskService::new(deps.clone()),
     ))
+}
+
+/// In-memory [`UsageService`] for UI harnesses.
+#[must_use]
+pub fn test_usage_service(
+    deps: &Deps,
+    agents: &Arc<AgentService>,
+    feed: Arc<dyn FeedRepo>,
+) -> Arc<UsageService> {
+    let repo = Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&deps.tasks))) as Arc<dyn UsageRepo>;
+    let usage = UsageService::new(deps.clone(), repo, feed, time::UtcOffset::UTC);
+    usage.bind_agents(agents);
+    agents.bind_usage(Arc::clone(&usage));
+    usage
 }
 
 /// Static doctor runner that reports the fake provider as healthy (WS tests).

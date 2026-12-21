@@ -191,3 +191,5 @@ mod tooling;
 mod tooling_json;
 #[path = "ws_client/tooling_skills.rs"]
 mod tooling_skills;
+#[path = "ws_client/usage.rs"]
+mod usage;

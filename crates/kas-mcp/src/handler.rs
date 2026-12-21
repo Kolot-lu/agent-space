@@ -113,6 +113,7 @@ impl McpHandler {
             + Self::coord_autonomy_router()
             + Self::coord_settings_router()
             + Self::coord_tooling_router()
+            + Self::coord_usage_router()
             + Self::project_ops_router()
             + Self::agents_read_router()
             + Self::models_router()

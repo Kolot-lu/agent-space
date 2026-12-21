@@ -483,4 +483,19 @@ pub enum CommandOutput {
         /// Skill view.
         skill: dto::SkillViewDto,
     },
+    /// Token usage summary for a window and grouping.
+    UsageSummary {
+        /// Totals, grouped rows and the last seven daily buckets.
+        summary: dto::UsageSummaryDto,
+    },
+    /// Standing budget statuses.
+    Budgets {
+        /// Status of each visible budget.
+        statuses: Vec<dto::BudgetStatusDto>,
+    },
+    /// One standing budget after save.
+    Budget {
+        /// Saved budget.
+        budget: dto::TokenBudgetDto,
+    },
 }

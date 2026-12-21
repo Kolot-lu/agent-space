@@ -98,6 +98,10 @@ wire_id!(
     /// Opaque question id string on the wire.
     QuestionId
 );
+wire_id!(
+    /// Opaque standing token-budget id string on the wire.
+    BudgetId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

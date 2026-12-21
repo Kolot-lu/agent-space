@@ -164,6 +164,26 @@ async fn autonomy_event_tokens_share_the_usage_scan() {
     assert!(!budget_src.contains("AgentEventKind::Usage"));
 }
 
+#[tokio::test]
+async fn hint_lines_empty_when_all_ok_and_one_per_warning_or_exceeded() {
+    let fx = fixture().await;
+    let agent = spawn_role(&fx, "hand", "core").await;
+    save_project_cap(&fx, BudgetPeriod::Total, 100).await;
+    assert_eq!(
+        fx.usage.hint_lines(fx.project).await.expect("hints"),
+        Vec::<String>::new()
+    );
+    run_turn(&fx, &agent, 80).await;
+    let warning = fx.usage.hint_lines(fx.project).await.expect("warning");
+    assert_eq!(warning.len(), 1);
+    assert!(warning[0].contains("token budget"));
+    assert!(warning[0].contains("prefer smaller models or fewer parallel workers"));
+    run_turn(&fx, &agent, 30).await;
+    let exceeded = fx.usage.hint_lines(fx.project).await.expect("exceeded");
+    assert_eq!(exceeded.len(), 1);
+    assert!(exceeded[0].contains("at 110 %"));
+}
+
 async fn save_project_cap(fx: &fx::Fx, period: BudgetPeriod, max_tokens: u64) {
     save_cap(fx, BudgetScope::Project(fx.project), period, max_tokens).await;
 }

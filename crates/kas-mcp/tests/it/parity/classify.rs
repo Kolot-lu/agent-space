@@ -121,11 +121,49 @@ fn classify_tool(command: &Command) -> Option<Parity> {
     })
 }
 
+fn usage_ui_only(command: &Command) -> Option<Parity> {
+    match command {
+        Command::GetUsageSummary { .. }
+        | Command::ListBudgets { .. }
+        | Command::SaveBudget { .. }
+        | Command::DeleteBudget { .. } => Some(Parity::UiOnly(
+            "token budgets are user controls; agents use get_usage",
+        )),
+        _ => None,
+    }
+}
+
+fn rules_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::AddRule { .. } => Parity::UiOnly("only the user adds active rules"),
+        Command::ApproveRule { .. } | Command::ImportRules { .. } => {
+            Parity::UiOnly("only the user activates rules")
+        }
+        Command::RejectRule { .. } => Parity::UiOnly("user decision on a proposal"),
+        Command::EditRule { .. } => Parity::UiOnly("changing an active rule needs the user"),
+        Command::ConfirmRule { .. } => Parity::UiOnly("user confirmation"),
+        Command::ListRuleConflicts { .. } => Parity::UiOnly("review aid"),
+        Command::CheckRule { .. } => Parity::UiOnly("form check while typing"),
+        Command::ListRuleImportSources { .. } | Command::PreviewRuleImport { .. } => {
+            Parity::UiOnly("import is a user flow")
+        }
+        Command::ExportRules { .. } => Parity::UiOnly("user export"),
+        Command::SetRuleChecks { .. } => Parity::UiOnly("changing enforcement needs the user"),
+        _ => return None,
+    })
+}
+
 fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = mcp_settings_ui_only(command) {
         return parity;
     }
     if let Some(parity) = skill_settings_ui_only(command) {
+        return parity;
+    }
+    if let Some(parity) = usage_ui_only(command) {
+        return parity;
+    }
+    if let Some(parity) = rules_ui_only(command) {
         return parity;
     }
     match command {
@@ -205,20 +243,6 @@ fn classify_ui_only(command: &Command) -> Parity {
             Parity::UiOnly("user declines an agent's cleanup request")
         }
         Command::GetPlanLayout { .. } => Parity::UiOnly("canvas geometry"),
-        Command::AddRule { .. } => Parity::UiOnly("only the user adds active rules"),
-        Command::ApproveRule { .. } | Command::ImportRules { .. } => {
-            Parity::UiOnly("only the user activates rules")
-        }
-        Command::RejectRule { .. } => Parity::UiOnly("user decision on a proposal"),
-        Command::EditRule { .. } => Parity::UiOnly("changing an active rule needs the user"),
-        Command::ConfirmRule { .. } => Parity::UiOnly("user confirmation"),
-        Command::ListRuleConflicts { .. } => Parity::UiOnly("review aid"),
-        Command::CheckRule { .. } => Parity::UiOnly("form check while typing"),
-        Command::ListRuleImportSources { .. } | Command::PreviewRuleImport { .. } => {
-            Parity::UiOnly("import is a user flow")
-        }
-        Command::ExportRules { .. } => Parity::UiOnly("user export"),
-        Command::SetRuleChecks { .. } => Parity::UiOnly("changing enforcement needs the user"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
@@ -420,5 +444,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::RefreshSkill { .. } => "RefreshSkill",
         Command::RemoveSkill { .. } => "RemoveSkill",
         Command::SetSkillRoles { .. } => "SetSkillRoles",
+        Command::GetUsageSummary { .. } => "GetUsageSummary",
+        Command::ListBudgets { .. } => "ListBudgets",
+        Command::SaveBudget { .. } => "SaveBudget",
+        Command::DeleteBudget { .. } => "DeleteBudget",
     }
 }

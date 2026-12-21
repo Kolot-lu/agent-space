@@ -140,6 +140,7 @@ pub(super) fn assemble_services(
         timeline: graph.timeline,
         reports: graph.reports,
         autonomy: graph.autonomy,
+        usage: graph.usage,
         secrets: wired.secrets,
         data: graph.data,
         limits: ready.limits,

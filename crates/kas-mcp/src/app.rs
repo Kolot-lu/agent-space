@@ -7,7 +7,7 @@ use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
     CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
     OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
-    SecretsService, SettingsService, StorageService, TaskService, ToolingService,
+    SecretsService, SettingsService, StorageService, TaskService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -39,6 +39,7 @@ pub struct McpApp {
     secrets: Option<Arc<SecretsService>>,
     changesets: Option<Arc<ChangesetService>>,
     tooling: Option<Arc<ToolingService>>,
+    usage: Option<Arc<UsageService>>,
     onboarding: Option<Arc<OnboardingService>>,
     questions: Option<Arc<QuestionService>>,
 }
@@ -71,6 +72,7 @@ impl Clone for McpApp {
             secrets: self.secrets.clone(),
             changesets: self.changesets.clone(),
             tooling: self.tooling.clone(),
+            usage: self.usage.clone(),
             onboarding: self.onboarding.clone(),
             questions: self.questions.clone(),
         }
@@ -130,6 +132,7 @@ impl McpApp {
             secrets: None,
             changesets: None,
             tooling: None,
+            usage: None,
             onboarding: None,
             questions: None,
         };
@@ -193,6 +196,13 @@ impl McpApp {
     #[must_use]
     pub fn with_tooling(mut self, tooling: Arc<ToolingService>) -> Self {
         self.tooling = Some(tooling);
+        self
+    }
+
+    /// Attaches the token usage ledger (`get_usage`).
+    #[must_use]
+    pub fn with_usage(mut self, usage: Arc<UsageService>) -> Self {
+        self.usage = Some(usage);
         self
     }
 
@@ -352,6 +362,12 @@ impl McpApp {
     #[must_use]
     pub fn tooling(&self) -> Option<&ToolingService> {
         self.tooling.as_deref()
+    }
+
+    /// Token usage ledger, when wired.
+    #[must_use]
+    pub fn usage(&self) -> Option<&UsageService> {
+        self.usage.as_deref()
     }
 
     /// Project onboarding, when wired.

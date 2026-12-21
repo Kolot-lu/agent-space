@@ -2,6 +2,7 @@
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { BudgetStatusDto } from "./BudgetStatusDto";
 import type { ChangesetId } from "./ChangesetId";
 import type { CommandLimits } from "./CommandLimits";
 import type { CommandRun } from "./CommandRun";
@@ -179,4 +180,16 @@ question: QuestionId, } | { "type": "tooling_changed",
 /**
  * Project whose tooling changed.
  */
-project: ProjectId, };
+project: ProjectId, } | { "type": "usage_changed", 
+/**
+ * Project whose ledger changed.
+ */
+project: ProjectId, } | { "type": "usage_budget", 
+/**
+ * Project the announcement belongs to.
+ */
+project: ProjectId, 
+/**
+ * Budget status at the crossing.
+ */
+status: BudgetStatusDto, };

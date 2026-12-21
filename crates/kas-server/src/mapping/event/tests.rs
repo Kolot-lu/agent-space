@@ -246,6 +246,43 @@ fn tooling_changed_maps_to_wire() {
 }
 
 #[test]
+fn usage_budget_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(16));
+    let budget = kas_domain::TokenBudget::new(
+        kas_domain::BudgetId::from_uuid(Uuid::from_u128(17)),
+        kas_domain::BudgetScope::Project(project),
+        kas_domain::BudgetPeriod::Total,
+        40,
+    )
+    .expect("budget");
+    let status = kas_domain::BudgetStatus::new(budget, 50, OffsetDateTime::UNIX_EPOCH);
+    let wire = mapped(AppEvent::UsageBudget { project, status });
+    match wire {
+        Event::UsageBudget {
+            project: pid,
+            status,
+        } => {
+            assert_eq!(pid.as_str(), project.to_string());
+            assert_eq!(status.used, 50);
+            assert_eq!(status.level, kas_protocol::BudgetLevelDto::Exceeded);
+        }
+        other => panic!("expected UsageBudget, got {other:?}"),
+    }
+}
+
+#[test]
+fn usage_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(15));
+    let wire = mapped(AppEvent::UsageChanged { project });
+    assert_eq!(
+        wire,
+        Event::UsageChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let wire = mapped(AppEvent::SecretsChanged { project });

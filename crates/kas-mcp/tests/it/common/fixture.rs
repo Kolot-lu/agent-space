@@ -13,8 +13,8 @@ use kas_app::testing::{
     FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
     FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakePlanRepo,
     FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeRuleRepo, FakeSecretRepo,
-    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeWorkspace, FixedClock,
-    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
+    FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeUsageRepo, FakeWorkspace,
+    FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore,
     InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
     ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
     write_bare_git_dir,
@@ -25,7 +25,7 @@ use kas_app::{
     ModelCatalogService, ModelOption, OnboardingService, PlanService, ProjectService,
     ProviderInstallPorts, ProviderSetupService, QuestionPolicy, QuestionRepo, QuestionService,
     ReportService, SecretStore, SecretsService, SettingsRepo, SettingsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService,
+    StorageMarks, StorageScanner, StorageService, UsageRepo, UsageService,
 };
 use kas_domain::{
     AgentId, AgentKind, AgentName, ModelChoice, ModelDefaults, ModelId, PermissionMode,
@@ -301,13 +301,22 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     .with_plan(plan)
     .with_rules(Arc::clone(&rules));
     let reports = Arc::new(ReportService::new(
-        report_deps,
+        report_deps.clone(),
         Arc::new(InMemoryReportRepo::new()),
         Arc::clone(&feed),
         report_mailbox,
         app.tasks().clone(),
     ));
     reports.bind_autonomy(Arc::clone(&autonomy));
+    let usage = UsageService::new(
+        report_deps.clone(),
+        Arc::new(FakeUsageRepo::with_tasks(Arc::clone(&report_deps.tasks))) as Arc<dyn UsageRepo>,
+        Arc::clone(&feed),
+        UtcOffset::UTC,
+    );
+    usage.bind_agents(&agents);
+    agents.bind_usage(Arc::clone(&usage));
+    reports.bind_usage(Arc::clone(&usage));
     agents.bind_reports(Arc::clone(&reports));
     let detector = Arc::new(FakeRepoDetector::new());
     let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
@@ -358,6 +367,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .with_secrets(secrets)
         .with_changesets(changesets)
         .with_tooling(tooling)
+        .with_usage(usage)
         .with_onboarding(onboarding)
         .with_questions(questions);
     Fixture {

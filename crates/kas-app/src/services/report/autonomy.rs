@@ -2,7 +2,7 @@
 
 use super::format::coordinator_body;
 use super::service::ReportService;
-use crate::AutonomyService;
+use crate::{AutonomyService, UsageService};
 use kas_domain::Report;
 use std::sync::Arc;
 
@@ -10,6 +10,11 @@ impl ReportService {
     /// Binds autonomy hooks for report submit. Shared across clones.
     pub fn bind_autonomy(&self, autonomy: Arc<AutonomyService>) {
         *crate::services::lock(&self.autonomy) = Some(autonomy);
+    }
+
+    /// Binds usage so coordinator handoffs can carry budget hints.
+    pub fn bind_usage(&self, usage: Arc<UsageService>) {
+        *crate::services::lock(&self.usage) = Some(usage);
     }
 
     /// Runs report and budget stop checks after a report is stored.
@@ -34,6 +39,15 @@ impl ReportService {
         {
             body.push('\n');
             body.push_str(line);
+        }
+        let usage = crate::services::lock(&self.usage).clone();
+        if let Some(usage) = usage
+            && let Ok(lines) = usage.hint_lines(report.project()).await
+        {
+            for line in lines {
+                body.push('\n');
+                body.push_str(&line);
+            }
         }
         body
     }

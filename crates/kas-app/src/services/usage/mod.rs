@@ -3,6 +3,7 @@
 mod backfill;
 mod budgets;
 mod check;
+mod hint;
 mod scan;
 mod summary;
 

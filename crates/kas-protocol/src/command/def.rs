@@ -2,14 +2,14 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, AutonomyPolicy, ChangeKindDto, CommandLimits, EnvImportItemDto, Estimate,
-    IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults, PermissionMode,
-    PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto,
-    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
-    SettingsSectionDto, SkillInputDto,
+    AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, EnvImportItemDto,
+    Estimate, IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults,
+    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
+    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
-    AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
     PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, SecretId, TaskId,
 };
 use serde::{Deserialize, Serialize};
@@ -1312,5 +1312,37 @@ pub enum Command {
         name: String,
         /// Requested roles.
         roles: RoleFilterDto,
+    },
+    /// Token usage summary. `project: None` is every project. UI-only.
+    /// Returns [`CommandOutput::UsageSummary`](crate::CommandOutput::UsageSummary).
+    GetUsageSummary {
+        /// Restrict to one project; omitted is every project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+        /// Time window.
+        window: UsageWindowDto,
+        /// Grouping of the rows.
+        group: UsageGroupDto,
+    },
+    /// Standing budget statuses. `project: None` is every budget. UI-only.
+    /// Returns [`CommandOutput::Budgets`](crate::CommandOutput::Budgets).
+    ListBudgets {
+        /// Restrict to one project; omitted lists every budget.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        project: Option<ProjectId>,
+    },
+    /// Creates or replaces a standing budget. UI-only.
+    /// Returns [`CommandOutput::Budget`](crate::CommandOutput::Budget).
+    SaveBudget {
+        /// Budget fields.
+        input: BudgetInputDto,
+    },
+    /// Deletes a standing budget. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    DeleteBudget {
+        /// Budget to delete.
+        id: BudgetId,
     },
 }

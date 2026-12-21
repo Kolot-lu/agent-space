@@ -9,6 +9,7 @@ import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { AutonomyState } from "./AutonomyState";
 import type { BackupInfo } from "./BackupInfo";
 import type { BackupList } from "./BackupList";
+import type { BudgetStatusDto } from "./BudgetStatusDto";
 import type { ChangesetDto } from "./ChangesetDto";
 import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
@@ -68,7 +69,9 @@ import type { TaskCheckpoints } from "./TaskCheckpoints";
 import type { TaskContextView } from "./TaskContextView";
 import type { TaskReview } from "./TaskReview";
 import type { TaskTimeline } from "./TaskTimeline";
+import type { TokenBudgetDto } from "./TokenBudgetDto";
 import type { UnixMillis } from "./UnixMillis";
+import type { UsageSummaryDto } from "./UsageSummaryDto";
 
 /**
  * Successful result body inside a response `outcome`.
@@ -489,4 +492,16 @@ skills: Array<SkillViewDto>, } | { "type": "skill",
 /**
  * Skill view.
  */
-skill: SkillViewDto, };
+skill: SkillViewDto, } | { "type": "usage_summary", 
+/**
+ * Totals, grouped rows and the last seven daily buckets.
+ */
+summary: UsageSummaryDto, } | { "type": "budgets", 
+/**
+ * Status of each visible budget.
+ */
+statuses: Array<BudgetStatusDto>, } | { "type": "budget", 
+/**
+ * Saved budget.
+ */
+budget: TokenBudgetDto, };

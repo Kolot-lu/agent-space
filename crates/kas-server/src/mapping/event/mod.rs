@@ -113,7 +113,8 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::ChangesetChanged { project, changeset } => changeset_changed(project, changeset),
         AppEvent::QuestionChanged { project, question } => question_changed(project, question),
         AppEvent::ToolingChanged { project } => tooling_changed(project),
-        AppEvent::UsageChanged { .. } | AppEvent::UsageBudget { .. } => return None,
+        AppEvent::UsageChanged { project } => usage_changed(project),
+        AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
     }
     .into()
 }
@@ -161,5 +162,18 @@ fn question_changed(project: kas_domain::ProjectId, question: kas_domain::Questi
     Event::QuestionChanged {
         project: wire::ProjectId::new(project.to_string()),
         question: wire::QuestionId::new(question.to_string()),
+    }
+}
+
+fn usage_changed(project: kas_domain::ProjectId) -> Event {
+    Event::UsageChanged {
+        project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn usage_budget(project: kas_domain::ProjectId, status: &kas_domain::BudgetStatus) -> Event {
+    Event::UsageBudget {
+        project: wire::ProjectId::new(project.to_string()),
+        status: super::usage::budget_status(status),
     }
 }

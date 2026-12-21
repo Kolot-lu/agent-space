@@ -146,6 +146,7 @@ pub(super) fn build_mcp_surface(
     let mcp_app = mcp_app.with_secrets(Arc::clone(&services.secrets));
     let mcp_app = mcp_app.with_changesets(Arc::clone(&services.changesets));
     let mcp_app = mcp_app.with_tooling(Arc::clone(&services.tooling));
+    let mcp_app = mcp_app.with_usage(Arc::clone(&services.usage));
     let mcp_app = mcp_app.with_onboarding(Arc::clone(&services.onboarding));
     let mcp_app = mcp_app.with_questions(Arc::clone(&services.questions));
     // Legacy session mode (the rmcp default) so `initialize` issues `Mcp-Session-Id`:

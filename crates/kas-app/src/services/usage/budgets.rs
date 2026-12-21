@@ -20,6 +20,9 @@ impl UsageService {
         if matches!(scope, ProjectScope::Project(_)) && project.is_none() {
             return Err(AppError::Validation("project is required".into()));
         }
+        if let Some(id) = project {
+            crate::services::lookup::load_project(&self.deps, id).await?;
+        }
         let rows = self.repo.list_budgets(project).await?;
         let mut out = Vec::new();
         for budget in rows {
