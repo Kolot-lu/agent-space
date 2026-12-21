@@ -1,7 +1,8 @@
 //! Streaming HTTPS downloads with progress, cancel and verification.
 
-use super::unpack::{extract_tar_gz, extract_zip, place_executable};
+use super::unpack::{place_executable, unpack_archive};
 use crate::RuntimeError;
+use crate::archive::ArchiveFormat;
 use futures_util::StreamExt;
 use kas_app::{
     AppResult, Artifact, ArtifactFetcher, CancelFlag, InstallProgress, InstallStep, Unpack, Verify,
@@ -153,8 +154,8 @@ impl ArtifactFetcher for HttpArtifactFetcher {
             Unpack::Executable => {
                 place_verified_executable(&temp_path, &version_dir.join(&artifact.dest))
             }
-            Unpack::TarGz => extract_tar_gz(&temp_path, version_dir),
-            Unpack::Zip => extract_zip(&temp_path, version_dir),
+            Unpack::TarGz => unpack_archive(&temp_path, ArchiveFormat::TarGz, version_dir),
+            Unpack::Zip => unpack_archive(&temp_path, ArchiveFormat::Zip, version_dir),
         };
         let _ = tokio::fs::remove_file(&temp_path).await;
         unpack_result.map_err(Into::into)

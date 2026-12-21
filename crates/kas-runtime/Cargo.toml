@@ -67,6 +67,8 @@ sha2 = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 zip = { workspace = true }
+tar = { workspace = true }
+flate2 = { workspace = true }
 tokio = { workspace = true, features = [
     "fs",
     "io-util",
@@ -125,6 +127,11 @@ path = "tests/command_runner.rs"
 [[test]]
 name = "artifact_fetch"
 path = "tests/artifact_fetch.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "archive"
+path = "tests/archive.rs"
 required-features = ["testing"]
 
 [[test]]

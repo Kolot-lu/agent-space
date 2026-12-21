@@ -4,6 +4,7 @@
 //! All process spawning and git command execution goes through this crate. It does not own
 //! provider protocol logic or SQL.
 
+pub mod archive;
 mod attachment_files;
 pub mod commands;
 mod env_files;

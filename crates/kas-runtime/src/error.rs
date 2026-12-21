@@ -43,3 +43,12 @@ impl From<RuntimeError> for AppError {
         Self::Runtime(value.to_string())
     }
 }
+
+impl From<crate::archive::ArchiveError> for RuntimeError {
+    fn from(value: crate::archive::ArchiveError) -> Self {
+        match value {
+            crate::archive::ArchiveError::Io { context, source } => Self::io(context, source),
+            other => Self::message(other.to_string()),
+        }
+    }
+}
