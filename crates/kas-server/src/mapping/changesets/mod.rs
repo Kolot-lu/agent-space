@@ -1,6 +1,9 @@
 //! Changeset, onboarding findings and project-settings mapping.
 
 mod kind;
+#[cfg(test)]
+mod tests;
+mod tooling;
 mod view;
 
 pub(crate) use kind::{changeset, kinds_in, parse_changeset_id};

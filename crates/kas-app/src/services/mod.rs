@@ -34,6 +34,7 @@ mod settings;
 mod storage;
 mod task;
 mod timeline;
+mod tooling;
 
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
@@ -92,6 +93,10 @@ pub use settings::{SettingsService, resolve_model};
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
 pub use timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService};
+pub use tooling::{
+    CatalogEntry, EnvBindingView, LaunchMcpServer, LaunchServers, LaunchTransport, McpServerView,
+    ParsedServer, ToolingService, TransportView, list_catalog, parse_mcp_json,
+};
 
 /// Locks a mutex, recovering from poison instead of panicking.
 pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

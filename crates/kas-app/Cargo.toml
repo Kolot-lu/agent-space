@@ -17,6 +17,7 @@ time = { workspace = true }
 tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 
@@ -220,6 +221,11 @@ required-features = ["testing"]
 [[test]]
 name = "questions"
 path = "tests/questions/main.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "tooling"
+path = "tests/tooling/main.rs"
 required-features = ["testing"]
 
 [lints]

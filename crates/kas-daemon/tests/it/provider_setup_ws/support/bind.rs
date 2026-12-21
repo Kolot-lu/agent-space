@@ -174,6 +174,14 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             secrets: Arc::clone(&bind_secrets),
             autonomy: Arc::clone(&bind_autonomy),
             files: Arc::new(kas_app::testing::FakeRepoFiles::new()),
+            tooling: Arc::new(kas_app::ToolingService::new(
+                deps.clone(),
+                Arc::new(kas_app::testing::FakeToolingRepo::new())
+                    as Arc<dyn kas_app::ports::ToolingRepo>,
+                Arc::new(kas_app::testing::FakeRepoFiles::new())
+                    as Arc<dyn kas_app::ports::RepoFiles>,
+                Arc::clone(&bind_secrets),
+            )),
         });
     let host = UiHost {
         commands,

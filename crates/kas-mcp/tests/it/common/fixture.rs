@@ -320,6 +320,14 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
             secrets: Arc::clone(&secrets),
             autonomy: Arc::clone(&autonomy),
             agents: Arc::clone(&agents),
+            tooling: Arc::new(kas_app::ToolingService::new(
+                changeset_deps.clone(),
+                Arc::new(kas_app::testing::FakeToolingRepo::new())
+                    as Arc<dyn kas_app::ports::ToolingRepo>,
+                Arc::new(kas_app::testing::FakeRepoFiles::new())
+                    as Arc<dyn kas_app::ports::RepoFiles>,
+                Arc::clone(&secrets),
+            )),
         },
     );
     let onboarding = OnboardingService::new(

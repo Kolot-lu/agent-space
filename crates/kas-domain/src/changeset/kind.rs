@@ -1,8 +1,8 @@
 //! What a changeset item does, who proposed it, and whether it is safe.
 
 use crate::{
-    AgentId, AutonomyMode, AutonomyPolicy, ModelChoice, RepoId, RoleName, RuleInput, SecretEnv,
-    SecretImportItem,
+    AgentId, AutonomyMode, AutonomyPolicy, McpServerInput, McpServerName, ModelChoice, RepoId,
+    RoleFilter, RoleName, RuleInput, SecretEnv, SecretImportItem,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -73,6 +73,32 @@ pub enum ChangeKind {
         /// Replacement policy.
         policy: AutonomyPolicy,
     },
+    /// Add an MCP server. Sensitive.
+    AddMcpServer {
+        /// Name, transport and roles of the new server.
+        input: McpServerInput,
+    },
+    /// Enable or disable a stored MCP server. Enabling is Sensitive; disabling is Safe.
+    SetMcpServerEnabled {
+        /// Server name in the project.
+        name: McpServerName,
+        /// Target enabled flag.
+        enabled: bool,
+    },
+    /// Change the role filter of a stored MCP server. Safe when `roles` ⊆ `from`.
+    SetMcpServerRoles {
+        /// Server name in the project.
+        name: McpServerName,
+        /// Roles stored when the item was proposed. Filled by the service.
+        from: RoleFilter,
+        /// Requested roles.
+        roles: RoleFilter,
+    },
+    /// Remove a stored MCP server. Safe; undo re-adds it.
+    RemoveMcpServer {
+        /// Server name in the project.
+        name: McpServerName,
+    },
 }
 
 impl ChangeKind {
@@ -80,15 +106,27 @@ impl ChangeKind {
     #[must_use]
     pub fn class(&self, current: &AutonomyPolicy) -> ChangeClass {
         match self {
-            Self::SetRoleModel { .. } | Self::ProposeRule { .. } | Self::StartIndexing => {
-                ChangeClass::Safe
-            }
+            Self::SetRoleModel { .. }
+            | Self::ProposeRule { .. }
+            | Self::StartIndexing
+            | Self::SetMcpServerEnabled { enabled: false, .. }
+            | Self::RemoveMcpServer { .. } => ChangeClass::Safe,
             Self::ImportSecrets { .. } => ChangeClass::Sensitive,
             Self::SetAutonomy { policy } => {
                 if raises_autonomy(current, policy) {
                     ChangeClass::Sensitive
                 } else {
                     ChangeClass::Safe
+                }
+            }
+            Self::AddMcpServer { .. } | Self::SetMcpServerEnabled { enabled: true, .. } => {
+                ChangeClass::Sensitive
+            }
+            Self::SetMcpServerRoles { from, roles, .. } => {
+                if roles.is_subset_of(from) {
+                    ChangeClass::Safe
+                } else {
+                    ChangeClass::Sensitive
                 }
             }
         }

@@ -202,6 +202,20 @@ fn role_filter_matches_all_or_listed() {
 }
 
 #[test]
+fn role_filter_subset_table() {
+    let ui = role("ui");
+    let core = role("core");
+    let only_ui = RoleFilter::Roles(vec![ui.clone()]);
+    let ui_and_core = RoleFilter::Roles(vec![ui, core]);
+    assert!(RoleFilter::All.is_subset_of(&RoleFilter::All));
+    assert!(!RoleFilter::All.is_subset_of(&only_ui));
+    assert!(only_ui.is_subset_of(&RoleFilter::All));
+    assert!(only_ui.is_subset_of(&ui_and_core));
+    assert!(!ui_and_core.is_subset_of(&only_ui));
+    assert!(only_ui.is_subset_of(&only_ui));
+}
+
+#[test]
 fn input_new_rejects_bad_transport() {
     let name = McpServerName::new("github").expect("name");
     assert!(McpServerInput::new(name, http("ftp://x", vec![]), RoleFilter::All).is_err());

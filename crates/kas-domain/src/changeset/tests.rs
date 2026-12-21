@@ -4,7 +4,10 @@ use super::test_helpers::{
     changeset, id, import_secrets, model, policy, project, role, rule_input,
 };
 use super::{ChangeAuthor, ChangeClass, ChangeKind, Changeset, ItemStatus};
-use crate::{AutonomyMode, AutonomyPolicy, DomainError};
+use crate::{
+    AutonomyMode, AutonomyPolicy, DomainError, McpServerInput, McpServerName, McpTransport,
+    RoleFilter, RoleName,
+};
 use time::OffsetDateTime;
 
 #[test]
@@ -62,6 +65,69 @@ fn classification_table() {
         policy: policy(AutonomyMode::Semi, 2, Some(1_000), Some(30)),
     };
     assert_eq!(lower_failures.class(&current), ChangeClass::Safe);
+
+    assert_eq!(add_server().class(&current), ChangeClass::Sensitive);
+    assert_eq!(
+        ChangeKind::SetMcpServerEnabled {
+            name: server_name(),
+            enabled: true,
+        }
+        .class(&current),
+        ChangeClass::Sensitive
+    );
+    assert_eq!(
+        ChangeKind::SetMcpServerEnabled {
+            name: server_name(),
+            enabled: false,
+        }
+        .class(&current),
+        ChangeClass::Safe
+    );
+    assert_eq!(
+        ChangeKind::RemoveMcpServer {
+            name: server_name()
+        }
+        .class(&current),
+        ChangeClass::Safe
+    );
+    let ui = RoleName::new("ui").expect("role");
+    let core = RoleName::new("core").expect("role");
+    assert_eq!(
+        ChangeKind::SetMcpServerRoles {
+            name: server_name(),
+            from: RoleFilter::Roles(vec![ui.clone(), core]),
+            roles: RoleFilter::Roles(vec![ui]),
+        }
+        .class(&current),
+        ChangeClass::Safe
+    );
+    assert_eq!(
+        ChangeKind::SetMcpServerRoles {
+            name: server_name(),
+            from: RoleFilter::Roles(vec![RoleName::new("ui").expect("role")]),
+            roles: RoleFilter::All,
+        }
+        .class(&current),
+        ChangeClass::Sensitive
+    );
+}
+
+fn server_name() -> McpServerName {
+    McpServerName::new("github").expect("name")
+}
+
+fn add_server() -> ChangeKind {
+    let input = McpServerInput::new(
+        server_name(),
+        McpTransport::Stdio {
+            command: "npx".into(),
+            args: Vec::new(),
+            env: Vec::new(),
+        },
+        RoleFilter::All,
+    )
+    .expect("input");
+    ChangeKind::AddMcpServer { input }
 }
 
 #[test]

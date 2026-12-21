@@ -2,10 +2,11 @@
 
 use super::memory::MemoryStack;
 use super::runtime::RuntimeGraph;
+use kas_app::ports::ToolingRepo;
 use kas_app::ports::{ChangesetRepo, FeedRepo, OnboardingRepo, RepoDetector, RepoFiles};
 use kas_app::{
     ChangesetService, ChangesetTargets, Deps, MailboxNotifier, MessageDeliverer, OnboardingService,
-    QuestionService, SecretsService, SettingsService,
+    QuestionService, SecretsService, SettingsService, ToolingService,
 };
 use kas_index::IndexRepoDetector;
 use kas_runtime::GitRepoFiles;
@@ -30,6 +31,12 @@ pub(super) fn build_changesets(
     graph: &RuntimeGraph,
     secrets: Arc<SecretsService>,
 ) -> Arc<ChangesetService> {
+    let tooling = Arc::new(ToolingService::new(
+        deps.clone(),
+        Arc::new(store.tooling()) as Arc<dyn ToolingRepo>,
+        Arc::new(GitRepoFiles::new()) as Arc<dyn RepoFiles>,
+        Arc::clone(&secrets),
+    ));
     ChangesetService::new(
         deps,
         Arc::new(store.changesets()) as Arc<dyn ChangesetRepo>,
@@ -41,6 +48,7 @@ pub(super) fn build_changesets(
             secrets,
             autonomy: Arc::clone(&graph.autonomy),
             agents: Arc::clone(&graph.agents),
+            tooling,
         },
     )
 }

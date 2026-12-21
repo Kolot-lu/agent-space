@@ -7,7 +7,7 @@ use kas_app::testing::{
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, ChangesetTargets, Deps, MailboxNotifier,
     MailboxService, MessageDeliverer, OnboardingService, RulesService, SecretsService,
-    SettingsService, services::MemoryService,
+    SettingsService, ToolingService, services::MemoryService,
 };
 use std::sync::Arc;
 
@@ -41,6 +41,8 @@ pub struct TestChangesetDeps {
     pub autonomy: Arc<AutonomyService>,
     /// Repo files for rule import preview.
     pub files: Arc<FakeRepoFiles>,
+    /// Project MCP servers.
+    pub tooling: Arc<ToolingService>,
 }
 
 /// Builds changeset and onboarding services over the same owning services as `/ui`.
@@ -58,6 +60,7 @@ pub fn test_changeset_services(parts: TestChangesetDeps) -> TestChangesets {
             secrets: parts.secrets,
             autonomy: parts.autonomy,
             agents: parts.agents,
+            tooling: parts.tooling,
         },
     );
     let detector = Arc::new(FakeRepoDetector::new());

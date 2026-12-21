@@ -2,6 +2,9 @@
 
 mod findings;
 mod settings;
+mod tooling;
+
+pub use tooling::{EnvBindingDto, McpServerInputDto, McpTransportDto, RoleFilterDto};
 
 pub use findings::{
     OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto, OnboardingRuleFileDto,
@@ -72,6 +75,34 @@ pub enum ChangeKindDto {
     SetAutonomy {
         /// Replacement policy.
         policy: AutonomyPolicy,
+    },
+    /// Add an MCP server. Bindings carry names or secret ids only.
+    AddMcpServer {
+        /// Name, transport and roles.
+        input: McpServerInputDto,
+    },
+    /// Enable or disable a stored MCP server.
+    SetMcpServerEnabled {
+        /// Server name.
+        name: String,
+        /// Target enabled flag.
+        enabled: bool,
+    },
+    /// Change the role filter of a stored MCP server. `from` may be omitted; the service fills it.
+    SetMcpServerRoles {
+        /// Server name.
+        name: String,
+        /// Roles at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<RoleFilterDto>,
+        /// Requested roles.
+        roles: RoleFilterDto,
+    },
+    /// Remove a stored MCP server.
+    RemoveMcpServer {
+        /// Server name.
+        name: String,
     },
 }
 

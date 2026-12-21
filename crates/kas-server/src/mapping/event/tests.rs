@@ -230,6 +230,18 @@ fn question_changed_maps_to_wire() {
 }
 
 #[test]
+fn tooling_changed_maps_to_wire() {
+    let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(14));
+    let wire = event(AppEvent::ToolingChanged { project });
+    assert_eq!(
+        wire,
+        Event::ToolingChanged {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+}
+
+#[test]
 fn secrets_changed_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let wire = event(AppEvent::SecretsChanged { project });

@@ -175,4 +175,8 @@ project: ProjectId,
 /**
  * Question that changed.
  */
-question: QuestionId, };
+question: QuestionId, } | { "type": "tooling_changed", 
+/**
+ * Project whose tooling changed.
+ */
+project: ProjectId, };

@@ -123,6 +123,13 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         secrets: Arc::clone(&secrets_service),
         autonomy: Arc::clone(&autonomy),
         files: Arc::clone(&memory_fakes.files),
+        tooling: Arc::new(kas_app::ToolingService::new(
+            deps.clone(),
+            Arc::new(kas_app::testing::FakeToolingRepo::new())
+                as Arc<dyn kas_app::ports::ToolingRepo>,
+            Arc::clone(&memory_fakes.files) as Arc<dyn kas_app::ports::RepoFiles>,
+            Arc::clone(&secrets_service),
+        )),
     });
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(

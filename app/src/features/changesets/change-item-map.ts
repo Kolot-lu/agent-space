@@ -8,6 +8,7 @@ export const CHANGE_GROUPS = [
   "secrets",
   "indexing",
   "autonomy",
+  "tooling",
 ] as const;
 
 export type ChangeGroupId = (typeof CHANGE_GROUPS)[number];
@@ -33,6 +34,7 @@ const GROUP_LABEL: Record<ChangeGroupId, string> = {
   secrets: "Secrets",
   indexing: "Indexing",
   autonomy: "Autonomy",
+  tooling: "MCP servers",
 };
 
 /**
@@ -67,6 +69,11 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
       return "indexing";
     case "set_autonomy":
       return "autonomy";
+    case "add_mcp_server":
+    case "set_mcp_server_enabled":
+    case "set_mcp_server_roles":
+    case "remove_mcp_server":
+      return "tooling";
   }
 }
 
@@ -95,6 +102,16 @@ function labelOf(kind: ChangeKindDto): string {
       return `Import ${kind.items.length} keys from ${kind.relative}`;
     case "set_autonomy":
       return `Set autonomy to ${kind.policy.mode}`;
+    case "add_mcp_server":
+      return `Add MCP server ${kind.input.name}`;
+    case "set_mcp_server_enabled":
+      return kind.enabled
+        ? `Enable MCP server ${kind.name}`
+        : `Disable MCP server ${kind.name}`;
+    case "set_mcp_server_roles":
+      return `Set MCP server ${kind.name} roles`;
+    case "remove_mcp_server":
+      return `Remove MCP server ${kind.name}`;
   }
 }
 
@@ -110,6 +127,12 @@ function sourceOf(kind: ChangeKindDto): string {
       return "code map";
     case "set_autonomy":
       return "autonomy policy";
+    case "add_mcp_server":
+      return kind.input.name;
+    case "set_mcp_server_enabled":
+    case "set_mcp_server_roles":
+    case "remove_mcp_server":
+      return kind.name;
   }
 }
 

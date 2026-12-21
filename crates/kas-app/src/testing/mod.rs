@@ -25,6 +25,7 @@ mod provider_setup;
 mod repo_detector;
 mod repos;
 mod secrets;
+mod service_fx;
 mod settings_fx;
 mod storage;
 mod stubs;
@@ -73,9 +74,10 @@ pub use repos::{
     InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
+pub use service_fx::{ServiceBundle, service_bundle};
 pub use settings_fx::{
     allowed_connector, autonomy_service, autonomy_with_notes, deps_with_connector, load_settings,
-    memory_and_rules, secrets_service, two_named_projects,
+    memory_and_rules, secrets_service, tooling_service, two_named_projects,
 };
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};

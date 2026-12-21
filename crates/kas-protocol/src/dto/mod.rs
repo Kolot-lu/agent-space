@@ -40,11 +40,12 @@ pub use attachment::{AttachmentDto, AttachmentKind};
 pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReason, Budget};
 pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
 pub use changesets::{
-    ChangeAuthorDto, ChangeItemDto, ChangeKindDto, ChangesetBriefDto, ChangesetDto, ItemStatusDto,
-    OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto, OnboardingRuleFileDto,
-    OnboardingStackItemDto, OnboardingStackKindDto, ProjectSettingsDto, RepoOnboardingFindingsDto,
-    RepoSettingsViewDto, RoleModelSourceDto, RoleModelViewDto, RuleCountsDto, SecretNameViewDto,
-    SettingsAutonomyDto, SettingsSectionDto,
+    ChangeAuthorDto, ChangeItemDto, ChangeKindDto, ChangesetBriefDto, ChangesetDto, EnvBindingDto,
+    ItemStatusDto, McpServerInputDto, McpTransportDto, OnboardingEnvFileDto, OnboardingFindingsDto,
+    OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingStackItemDto, OnboardingStackKindDto,
+    ProjectSettingsDto, RepoOnboardingFindingsDto, RepoSettingsViewDto, RoleFilterDto,
+    RoleModelSourceDto, RoleModelViewDto, RuleCountsDto, SecretNameViewDto, SettingsAutonomyDto,
+    SettingsSectionDto,
 };
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,

@@ -43,6 +43,21 @@ impl RoleFilter {
             Self::Roles(roles) => roles.iter().any(|item| item == role),
         }
     }
+
+    /// Whether every role allowed by `self` is also allowed by `other`.
+    ///
+    /// [`Self::All`] is a subset of only [`Self::All`]. [`Self::Roles`] is a subset of
+    /// [`Self::All`], and of another [`Self::Roles`] when every listed role is in that list.
+    #[must_use]
+    pub fn is_subset_of(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::All | Self::Roles(_), Self::All) => true,
+            (Self::All, Self::Roles(_)) => false,
+            (Self::Roles(left), Self::Roles(right)) => left
+                .iter()
+                .all(|role| right.iter().any(|item| item == role)),
+        }
+    }
 }
 
 impl TryFrom<RoleFilterDe> for RoleFilter {

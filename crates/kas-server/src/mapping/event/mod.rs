@@ -105,9 +105,7 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::PlanChanged { project } => Event::PlanChanged {
             project: wire::ProjectId::new(project.to_string()),
         },
-        AppEvent::RulesChanged { project } => Event::RulesChanged {
-            project_id: wire::ProjectId::new(project.to_string()),
-        },
+        AppEvent::RulesChanged { project } => rules_changed(project),
         AppEvent::ReportCreated { report: r } => Event::ReportCreated {
             report: super::report::report(&r),
         },
@@ -118,6 +116,13 @@ pub(crate) fn event(event: AppEvent) -> Event {
         AppEvent::SecretsChanged { project } => secrets_changed(project),
         AppEvent::ChangesetChanged { project, changeset } => changeset_changed(project, changeset),
         AppEvent::QuestionChanged { project, question } => question_changed(project, question),
+        AppEvent::ToolingChanged { project } => tooling_changed(project),
+    }
+}
+
+fn rules_changed(project: kas_domain::ProjectId) -> Event {
+    Event::RulesChanged {
+        project_id: wire::ProjectId::new(project.to_string()),
     }
 }
 
@@ -130,6 +135,12 @@ fn autonomy_changed(project: kas_domain::ProjectId) -> Event {
 fn secrets_changed(project: kas_domain::ProjectId) -> Event {
     Event::SecretsChanged {
         project_id: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn tooling_changed(project: kas_domain::ProjectId) -> Event {
+    Event::ToolingChanged {
+        project: wire::ProjectId::new(project.to_string()),
     }
 }
 

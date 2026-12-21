@@ -181,6 +181,11 @@ pub enum AppEvent {
         /// Question that changed.
         question: QuestionId,
     },
+    /// Project MCP servers changed. Clients refetch the server list.
+    ToolingChanged {
+        /// Project whose tooling changed.
+        project: ProjectId,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

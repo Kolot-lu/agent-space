@@ -3,16 +3,18 @@
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
 use crate::ports::{
-    AgentConnector, AutonomyRepo, EnvFiles, FeedRepo, MemoryRepo, RuleRepo, SecretStore,
+    AgentConnector, AutonomyRepo, EnvFiles, FeedRepo, MemoryRepo, RepoFiles, RuleRepo, SecretStore,
+    ToolingRepo,
 };
 use crate::testing::{
-    FakeConnector, FakeEnvFiles, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore, MemoryFakes, RecordingDeliverer,
-    RecordingEventBus, monogram_new_project, rejecting_memory_deps, sample_model,
+    FakeConnector, FakeEnvFiles, FakeRepoFiles, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
+    FakeToolingRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore, MemoryFakes,
+    RecordingDeliverer, RecordingEventBus, monogram_new_project, rejecting_memory_deps,
+    sample_model,
 };
 use crate::{
     AutonomyService, Deps, EventBus, MessageDeliverer, ProjectService, RulesService,
-    SecretsService, SettingsService, services::MemoryService,
+    SecretsService, SettingsService, ToolingService, services::MemoryService,
 };
 use kas_domain::{ModelDefaults, Project};
 use std::path::Path;
@@ -69,6 +71,22 @@ pub fn memory_and_rules(deps: &Deps) -> (Arc<MemoryService>, Arc<RulesService>, 
         )) as Arc<dyn RuleRepo>,
     ));
     (memory, rules, fakes)
+}
+
+/// Tooling service over in-memory servers, scripted repo files and the given secrets service.
+#[must_use]
+pub fn tooling_service(
+    deps: &Deps,
+    secrets: SecretsService,
+    files: &Arc<FakeRepoFiles>,
+    repo: &Arc<FakeToolingRepo>,
+) -> ToolingService {
+    ToolingService::new(
+        deps.clone(),
+        Arc::clone(repo) as Arc<dyn ToolingRepo>,
+        Arc::clone(files) as Arc<dyn RepoFiles>,
+        Arc::new(secrets),
+    )
 }
 
 /// Secrets service over in-memory metadata, env files and vault.

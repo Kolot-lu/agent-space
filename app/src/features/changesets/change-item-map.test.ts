@@ -35,6 +35,22 @@ const KINDS: readonly ChangeKindDto[] = [
     type: "set_autonomy",
     policy: { mode: "auto", max_consecutive_failures: 3, budget: {} },
   },
+  {
+    type: "add_mcp_server",
+    input: {
+      name: "github",
+      transport: { type: "stdio", command: "npx", args: [], env: [] },
+      roles: { type: "all" },
+    },
+  },
+  { type: "set_mcp_server_enabled", name: "github", enabled: false },
+  {
+    type: "set_mcp_server_roles",
+    name: "github",
+    from: { type: "all" },
+    roles: { type: "roles", roles: ["ui"] },
+  },
+  { type: "remove_mcp_server", name: "github" },
 ];
 
 const STATUSES: readonly ItemStatusDto[] = [
@@ -56,6 +72,18 @@ test("every kind maps to a group, label and source", () => {
   );
   expect(mapChangeItem(item(KINDS[4]!, "pending", false)).group).toBe(
     "autonomy",
+  );
+  expect(mapChangeItem(item(KINDS[5]!, "pending", false)).label).toBe(
+    "Add MCP server github",
+  );
+  expect(mapChangeItem(item(KINDS[6]!, "applied", true)).label).toBe(
+    "Disable MCP server github",
+  );
+  expect(mapChangeItem(item(KINDS[7]!, "applied", true)).label).toBe(
+    "Set MCP server github roles",
+  );
+  expect(mapChangeItem(item(KINDS[8]!, "applied", true)).label).toBe(
+    "Remove MCP server github",
   );
   expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
     "Keep secrets out of git",

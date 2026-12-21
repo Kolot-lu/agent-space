@@ -264,6 +264,10 @@ fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::StartIndexing => "start_indexing",
         ChangeKind::ImportSecrets { .. } => "import_secrets",
         ChangeKind::SetAutonomy { .. } => "set_autonomy",
+        ChangeKind::AddMcpServer { .. } => "add_mcp_server",
+        ChangeKind::SetMcpServerEnabled { .. } => "set_mcp_server_enabled",
+        ChangeKind::SetMcpServerRoles { .. } => "set_mcp_server_roles",
+        ChangeKind::RemoveMcpServer { .. } => "remove_mcp_server",
     }
 }
 

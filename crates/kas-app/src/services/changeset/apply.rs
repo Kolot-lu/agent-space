@@ -50,6 +50,54 @@ pub(super) async fn apply_kind(
             targets.autonomy.set_policy(project, policy.clone()).await?;
             Ok(Some(UndoData::Autonomy { previous }))
         }
+        ChangeKind::AddMcpServer { .. }
+        | ChangeKind::SetMcpServerEnabled { .. }
+        | ChangeKind::SetMcpServerRoles { .. }
+        | ChangeKind::RemoveMcpServer { .. } => apply_tooling(targets, project, kind).await,
+    }
+}
+
+async fn apply_tooling(
+    targets: &ChangesetTargets,
+    project: ProjectId,
+    kind: &ChangeKind,
+) -> AppResult<Option<UndoData>> {
+    let scope = crate::ProjectScope::Project(project);
+    match kind {
+        ChangeKind::AddMcpServer { input } => {
+            targets
+                .tooling
+                .add_server(scope, project, input.clone(), kas_domain::ToolSource::User)
+                .await?;
+            Ok(Some(UndoData::McpServerAdded {
+                name: input.name().clone(),
+            }))
+        }
+        ChangeKind::SetMcpServerEnabled { name, enabled } => {
+            let previous = targets
+                .tooling
+                .set_server_enabled(scope, project, name, *enabled)
+                .await?;
+            Ok(Some(UndoData::McpServerEnabled {
+                name: name.clone(),
+                previous: previous.enabled(),
+            }))
+        }
+        ChangeKind::SetMcpServerRoles { name, from, roles } => {
+            let previous = targets
+                .tooling
+                .set_server_roles(scope, project, name, from, roles.clone())
+                .await?;
+            Ok(Some(UndoData::McpServerRoles {
+                name: name.clone(),
+                previous: previous.roles().clone(),
+            }))
+        }
+        ChangeKind::RemoveMcpServer { name } => {
+            let config = targets.tooling.remove_server(scope, project, name).await?;
+            Ok(Some(UndoData::McpServerRemoved { config }))
+        }
+        _ => Err(AppError::Validation("expected an MCP server item".into())),
     }
 }
 
@@ -71,6 +119,45 @@ pub(super) async fn undo_kind(
             targets.autonomy.set_policy(project, previous.clone()).await
         }
         UndoData::DeleteSecrets { secrets } => delete_imported(targets, project, secrets).await,
+        UndoData::McpServerAdded { name } => {
+            targets
+                .tooling
+                .remove_server(crate::ProjectScope::Project(project), project, name)
+                .await?;
+            Ok(())
+        }
+        UndoData::McpServerRemoved { config } => {
+            targets
+                .tooling
+                .restore_server(crate::ProjectScope::Project(project), config.clone())
+                .await
+        }
+        UndoData::McpServerEnabled { name, previous } => {
+            targets
+                .tooling
+                .set_server_enabled(
+                    crate::ProjectScope::Project(project),
+                    project,
+                    name,
+                    *previous,
+                )
+                .await?;
+            Ok(())
+        }
+        UndoData::McpServerRoles { name, previous } => {
+            let current = targets.tooling.stored_roles(project, name).await?;
+            targets
+                .tooling
+                .set_server_roles(
+                    crate::ProjectScope::Project(project),
+                    project,
+                    name,
+                    &current,
+                    previous.clone(),
+                )
+                .await?;
+            Ok(())
+        }
     }
 }
 

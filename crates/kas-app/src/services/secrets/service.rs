@@ -157,6 +157,32 @@ impl SecretsService {
             })
     }
 
+    /// Reads one vault value. The only place services resolve secret ids to values.
+    ///
+    /// # Errors
+    /// Returns storage failures. Missing metadata or a foreign project yields `Ok(None)`.
+    pub(crate) async fn resolve_value(
+        &self,
+        project: ProjectId,
+        id: SecretId,
+    ) -> AppResult<Option<SecretValue>> {
+        let Some(secret) = self.secrets.get(id).await? else {
+            return Ok(None);
+        };
+        if secret.project() != project {
+            return Ok(None);
+        }
+        self.store.get(&secret.key())
+    }
+
+    /// Secret metadata by id, without the vault value.
+    ///
+    /// # Errors
+    /// Returns storage failures.
+    pub(crate) async fn secret_meta(&self, id: SecretId) -> AppResult<Option<Secret>> {
+        self.secrets.get(id).await
+    }
+
     pub(super) async fn require_secret(&self, id: SecretId) -> AppResult<Secret> {
         self.secrets
             .get(id)

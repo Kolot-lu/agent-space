@@ -1,87 +1,65 @@
 //! Fixture wiring for changeset service tests.
 
-use kas_app::ports::{ChangesetRepo, FeedRepo};
-use kas_app::testing::{
-    FakeChangesetRepo, FakeEnvFiles, InMemoryFeedRepo, RecordingEventBus, allowed_connector,
-    autonomy_with_notes, deps_with_connector, load_settings, memory_and_rules, save_named_agent,
-    secrets_service, two_named_projects, write_bare_git_dir,
-};
-use kas_app::{
-    ChangesetService, ChangesetTargets, Deps, RulesService, SecretsService, build_agent_graph,
-};
+use kas_app::ports::FeedRepo;
+use kas_app::testing::{ServiceBundle, service_bundle, write_bare_git_dir};
 use kas_domain::{
-    AgentId, AgentKind, ChangeAuthor, ChangeKind, ProjectId, RoleName, SecretEnv, SecretImportItem,
-    SecretName,
+    AgentId, ChangeAuthor, ChangeKind, ProjectId, RoleName, SecretEnv, SecretImportItem, SecretName,
 };
+use std::ops::Deref;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 const ENV_FILE: &str = "imported.env";
 
 pub(crate) struct Fx {
-    pub bus: Arc<RecordingEventBus>,
-    pub feed: Arc<InMemoryFeedRepo>,
-    pub files: Arc<FakeEnvFiles>,
+    bundle: ServiceBundle,
+    pub bus: Arc<kas_app::testing::RecordingEventBus>,
+    pub feed: Arc<kas_app::testing::InMemoryFeedRepo>,
+    pub files: Arc<kas_app::testing::FakeEnvFiles>,
     pub settings: Arc<kas_app::SettingsService>,
-    pub rules: Arc<RulesService>,
+    pub rules: Arc<kas_app::RulesService>,
     pub autonomy: Arc<kas_app::AutonomyService>,
-    pub secrets: SecretsService,
-    pub service: Arc<ChangesetService>,
-    pub deps: Deps,
+    pub secrets: kas_app::SecretsService,
+    pub service: Arc<kas_app::ChangesetService>,
+    pub deps: kas_app::Deps,
     pub project: ProjectId,
     pub other: ProjectId,
     pub repo: kas_domain::RepoId,
-    pub repo_path: std::path::PathBuf,
+    pub repo_path: PathBuf,
     pub agent: AgentId,
-    pub _git: tempfile::TempDir,
-    pub _other_git: tempfile::TempDir,
+    _git: tempfile::TempDir,
+    _other_git: tempfile::TempDir,
+}
+
+impl Deref for Fx {
+    type Target = ServiceBundle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.bundle
+    }
 }
 
 pub(crate) async fn fixture() -> Fx {
     let git = git_dir();
     let other_git = git_dir();
-    let bus = Arc::new(RecordingEventBus::new());
-    let connector = allowed_connector();
-    let deps = deps_with_connector(&bus, &connector);
-    let (project, other) =
-        two_named_projects(&deps, "ChangeA", "ChangeB", git.path(), other_git.path()).await;
-    let repo = project.repos().first().expect("repo").clone();
-    let agent = save_named_agent(&deps, project.id(), "lead", AgentKind::Coordinator).await;
-    let feed = Arc::new(InMemoryFeedRepo::new());
-    let files = Arc::new(FakeEnvFiles::new());
-    let settings = load_settings(&connector, &bus).await;
-    let (memory, rules, _) = memory_and_rules(&deps);
-    let secrets = secrets_service(&deps, &files);
-    let autonomy = autonomy_with_notes(&deps, &feed);
-    let (agents, _) = build_agent_graph(deps.clone());
-    let stored = deps.clone();
-    let service = ChangesetService::new(
-        deps,
-        Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,
-        Arc::clone(&feed) as Arc<dyn FeedRepo>,
-        ChangesetTargets {
-            settings: Arc::clone(&settings),
-            rules: Arc::clone(&rules),
-            memory,
-            secrets: Arc::new(secrets.clone()),
-            autonomy: Arc::clone(&autonomy),
-            agents,
-        },
-    );
+    let bundle = service_bundle("ChangeA", "ChangeB", git.path(), other_git.path()).await;
+    let (repo, repo_path) = bundle.first_repo();
     Fx {
-        bus,
-        feed,
-        files,
-        settings,
-        rules,
-        autonomy,
-        secrets,
-        service,
-        deps: stored,
-        project: project.id(),
-        other: other.id(),
-        repo: repo.id(),
-        repo_path: repo.path().to_path_buf(),
-        agent,
+        bus: Arc::clone(&bundle.bus),
+        feed: Arc::clone(&bundle.feed),
+        files: Arc::clone(&bundle.env_files),
+        settings: Arc::clone(&bundle.settings),
+        rules: Arc::clone(&bundle.rules),
+        autonomy: Arc::clone(&bundle.autonomy),
+        secrets: bundle.secrets.clone(),
+        service: Arc::clone(&bundle.changesets),
+        deps: bundle.deps.clone(),
+        project: bundle.project_id(),
+        other: bundle.other_id(),
+        repo,
+        repo_path,
+        agent: bundle.agent,
+        bundle,
         _git: git,
         _other_git: other_git,
     }

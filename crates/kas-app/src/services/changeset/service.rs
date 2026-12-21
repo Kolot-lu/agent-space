@@ -8,6 +8,7 @@ use crate::services::feed::append_feed_line;
 use crate::services::lookup::load_project;
 use crate::services::{
     AgentService, AutonomyService, MemoryService, RulesService, SecretsService, SettingsService,
+    ToolingService,
 };
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
@@ -29,6 +30,8 @@ pub struct ChangesetTargets {
     pub autonomy: Arc<AutonomyService>,
     /// Agent lookup for [`super::MySettings`].
     pub agents: Arc<AgentService>,
+    /// Project MCP servers.
+    pub tooling: Arc<ToolingService>,
 }
 
 /// Turns proposed settings batches into applied, pending or undone items.
@@ -68,6 +71,8 @@ impl ChangesetService {
         kinds: Vec<ChangeKind>,
     ) -> AppResult<Changeset> {
         load_project(&self.deps, project).await?;
+        let kinds =
+            super::normalize::normalize_kinds(&self.targets, project, &author, kinds).await?;
         let policy = self.targets.autonomy.get(project).await?.policy;
         let mut sheet = Changeset::new(
             ChangesetId::from_uuid(self.deps.ids.next_uuid()),

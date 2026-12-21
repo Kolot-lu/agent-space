@@ -3,9 +3,9 @@
 use kas_app::ports::{ChangesetRepo, FeedRepo, OnboardingRepo, RepoDetector, RepoFiles};
 use kas_app::testing::{
     FakeChangesetRepo, FakeEnvFiles, FakeOnboardingRepo, FakeRepoDetector, FakeRepoFiles,
-    InMemoryFeedRepo, RecordingDeliverer, RecordingEventBus, allowed_connector, autonomy_service,
-    deps_with_connector, load_settings, memory_and_rules, save_named_agent, secrets_service,
-    two_named_projects, write_bare_git_dir,
+    FakeToolingRepo, InMemoryFeedRepo, RecordingDeliverer, RecordingEventBus, allowed_connector,
+    autonomy_service, deps_with_connector, load_settings, memory_and_rules, save_named_agent,
+    secrets_service, tooling_service, two_named_projects, write_bare_git_dir,
 };
 use kas_app::{
     ChangesetService, ChangesetTargets, Deps, MessageDeliverer, OnboardingService, RulesService,
@@ -57,6 +57,12 @@ pub(crate) async fn fixture() -> Fx {
     let (memory, rules, fakes) = memory_and_rules(&deps);
     let files = Arc::clone(&fakes.files);
     let secrets = secrets_service(&deps, &env_files);
+    let tooling = Arc::new(tooling_service(
+        &deps,
+        secrets.clone(),
+        &files,
+        &Arc::new(FakeToolingRepo::new()),
+    ));
     let autonomy = autonomy_service(
         &deps,
         &feed,
@@ -74,6 +80,7 @@ pub(crate) async fn fixture() -> Fx {
             secrets: Arc::new(secrets),
             autonomy,
             agents,
+            tooling,
         },
     );
     let detector = Arc::new(FakeRepoDetector::new());

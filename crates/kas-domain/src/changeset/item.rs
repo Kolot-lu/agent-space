@@ -1,7 +1,10 @@
 //! One item inside a changeset, its status, and the data needed to undo it.
 
 use super::kind::{ChangeClass, ChangeKind};
-use crate::{AutonomyPolicy, MemoryRecordId, ModelChoice, RoleName, SecretId};
+use crate::{
+    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, RoleFilter,
+    RoleName, SecretId,
+};
 use serde::{Deserialize, Serialize};
 
 /// Lifecycle of one changeset item.
@@ -48,6 +51,30 @@ pub enum UndoData {
     DeleteSecrets {
         /// Secrets created by the import.
         secrets: Vec<SecretId>,
+    },
+    /// Remove the MCP server that this item added.
+    McpServerAdded {
+        /// Server that was added.
+        name: McpServerName,
+    },
+    /// Re-add the MCP server that this item removed.
+    McpServerRemoved {
+        /// Config stored before the remove.
+        config: McpServerConfig,
+    },
+    /// Restore the previous enabled flag.
+    McpServerEnabled {
+        /// Server that was changed.
+        name: McpServerName,
+        /// Enabled flag before the change.
+        previous: bool,
+    },
+    /// Restore the previous role filter.
+    McpServerRoles {
+        /// Server that was changed.
+        name: McpServerName,
+        /// Roles before the change.
+        previous: RoleFilter,
     },
 }
 

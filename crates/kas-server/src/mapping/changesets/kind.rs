@@ -71,6 +71,21 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
         ChangeKind::SetAutonomy { policy } => ChangeKindDto::SetAutonomy {
             policy: policy_out(policy),
         },
+        ChangeKind::AddMcpServer { input } => ChangeKindDto::AddMcpServer {
+            input: super::tooling::input_out(input),
+        },
+        ChangeKind::SetMcpServerEnabled { name, enabled } => ChangeKindDto::SetMcpServerEnabled {
+            name: name.as_str().to_owned(),
+            enabled: *enabled,
+        },
+        ChangeKind::SetMcpServerRoles { name, from, roles } => ChangeKindDto::SetMcpServerRoles {
+            name: name.as_str().to_owned(),
+            from: Some(super::tooling::roles_out(from)),
+            roles: super::tooling::roles_out(roles),
+        },
+        ChangeKind::RemoveMcpServer { name } => ChangeKindDto::RemoveMcpServer {
+            name: name.as_str().to_owned(),
+        },
     }
 }
 
@@ -93,6 +108,28 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
         } => import_in(&repo, relative, env, items, delete_source),
         ChangeKindDto::SetAutonomy { policy } => Ok(ChangeKind::SetAutonomy {
             policy: policy_in(&policy)?,
+        }),
+        ChangeKindDto::AddMcpServer { input } => Ok(ChangeKind::AddMcpServer {
+            input: super::tooling::input_in(input)?,
+        }),
+        ChangeKindDto::SetMcpServerEnabled { name, enabled } => {
+            Ok(ChangeKind::SetMcpServerEnabled {
+                name: super::tooling::server_name_in(name)?,
+                enabled,
+            })
+        }
+        ChangeKindDto::SetMcpServerRoles { name, from, roles } => {
+            Ok(ChangeKind::SetMcpServerRoles {
+                name: super::tooling::server_name_in(name)?,
+                from: match from {
+                    Some(filter) => super::tooling::roles_in(filter)?,
+                    None => kas_domain::RoleFilter::All,
+                },
+                roles: super::tooling::roles_in(roles)?,
+            })
+        }
+        ChangeKindDto::RemoveMcpServer { name } => Ok(ChangeKind::RemoveMcpServer {
+            name: super::tooling::server_name_in(name)?,
         }),
     }
 }
