@@ -1,21 +1,20 @@
 //! Per-provider launch profiles and ACP config helpers.
 //!
-//! Adding a provider means one module here plus fixtures; callers must not `match` on
-//! provider names outside this crate.
+//! Adding a provider: `profiles/<name>/{mod,setup}.rs` (`*_SETUP` + profile builders) and
+//! one arm in [`specs::setup_spec_for`]. Callers must not `match` on provider names in
+//! `setup/**` or `registry/**` — auth/health are function pointers on the setup spec.
 
+mod acp_cli;
 mod claude;
 mod cursor;
 mod health;
+mod opencode;
 mod path_util;
+mod specs;
 
 pub use claude::resolve_claude_acp_binary;
 pub use cursor::resolve_cursor_agent_binary;
 pub use health::LIVE_PROVIDER_CHECK_ENV;
+pub use opencode::resolve_opencode_binary;
 pub(crate) use path_util::{probe_version, resolve_env_override};
-
-pub(crate) use claude::{
-    check_claude, claude_mode_config_value, claude_model_config_value, parse_claude_auth,
-};
-pub(crate) use cursor::{
-    check_cursor, cursor_mode_config_value, cursor_model_config_value, parse_cursor_auth,
-};
+pub(crate) use specs::setup_spec_for;

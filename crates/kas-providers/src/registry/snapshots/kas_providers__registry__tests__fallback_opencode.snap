@@ -1,0 +1,26 @@
+---
+source: crates/kas-providers/src/registry/tests.rs
+assertion_line: 131
+expression: catalog_snapshot(&opencode)
+---
+{
+  "provider": "opencode",
+  "source": "fallback",
+  "models": [
+    {
+      "id": "opencode/big-pickle",
+      "display_name": null,
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/claude-haiku-5-5",
+      "display_name": null,
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode/nemotron-3.5-lightning-free",
+      "display_name": null,
+      "reasoning_efforts": []
+    }
+  ]
+}

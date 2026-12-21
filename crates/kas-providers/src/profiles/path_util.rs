@@ -25,6 +25,12 @@ pub(crate) fn resolve_env_override(override_env: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// Env override when it points at a file, otherwise `binary_name` on `PATH`.
+#[must_use]
+pub(crate) fn resolve_override_or_path(override_env: &str, binary_name: &str) -> Option<PathBuf> {
+    resolve_env_override(override_env).or_else(|| find_on_path(binary_name))
+}
+
 /// Runs `binary --version` and returns the first stdout line when successful.
 #[must_use]
 pub(crate) fn probe_version(binary: &Path) -> Option<String> {

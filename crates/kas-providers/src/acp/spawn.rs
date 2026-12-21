@@ -33,17 +33,41 @@ impl SpawnPlan {
     }
 
     /// Builds a plan from a launch spec (session start).
+    ///
+    /// Rejects permission modes the profile does not advertise, then merges
+    /// [`ProviderProfile::permission_launch_env`] into `extra_env`.
     pub(super) fn from_launch(
         registry: &ProviderRegistry,
         spec: &LaunchSpec,
     ) -> ProviderResult<(Self, String, LimitDialect)> {
         let profile = registry.get(&spec.model.provider)?;
+        if !profile.supports_permission_mode(spec.permission_mode) {
+            let supported = profile.capabilities().permission_modes().map_or_else(
+                || "Manual, AcceptEdits, Auto".to_owned(),
+                |modes| {
+                    modes
+                        .iter()
+                        .map(|mode| format!("{mode:?}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                },
+            );
+            return Err(ProviderError::provider(format!(
+                "provider `{}` does not support permission mode {:?}; supported: [{supported}]",
+                profile.provider(),
+                spec.permission_mode
+            )));
+        }
         let provider_name = profile.provider().as_str().to_owned();
         let dialect = profile.capabilities().limit_dialect();
+        let mut extra_env = spec.extra_env.clone();
+        for (key, value) in profile.permission_launch_env(spec.permission_mode) {
+            extra_env.insert(key, value);
+        }
         let plan = Self::from_profile(
             profile,
             spec.binary_override.clone(),
-            spec.extra_env.clone(),
+            extra_env,
             spec.cwd.clone(),
         );
         Ok((plan, provider_name, dialect))
@@ -112,4 +136,53 @@ pub(super) fn spawn_provider(plan: &SpawnPlan) -> ProviderResult<SpawnedProvider
         stdin,
         stdout,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profile::ProviderCapabilities;
+    use crate::setup::launch::test_launch_spec;
+    use kas_domain::PermissionMode;
+
+    #[test]
+    fn rejects_unsupported_permission_mode() {
+        const AUTO_ONLY: &[PermissionMode] = &[PermissionMode::Auto];
+        let mut registry = ProviderRegistry::new();
+        let profile = ProviderProfile::new(
+            ProviderId::new("restricted").expect("id"),
+            PathBuf::from("bin"),
+            Vec::new(),
+            std::collections::BTreeMap::new(),
+        )
+        .with_capabilities(ProviderCapabilities::none().with_permission_modes(Some(AUTO_ONLY)));
+        registry.insert(profile);
+        let result = SpawnPlan::from_launch(
+            &registry,
+            &test_launch_spec("restricted", PermissionMode::Manual),
+        );
+        let Err(err) = result else {
+            panic!("must reject unsupported permission mode");
+        };
+        let message = err.to_string();
+        assert!(
+            message.contains("does not support permission mode") && message.contains("Manual"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn opencode_injects_permission_env_on_launch() {
+        let registry = ProviderRegistry::with_opencode().expect("opencode");
+        let (plan, name, _) = SpawnPlan::from_launch(
+            &registry,
+            &test_launch_spec("opencode", PermissionMode::Manual),
+        )
+        .expect("plan");
+        assert_eq!(name, "opencode");
+        assert_eq!(
+            plan.extra_env.get("OPENCODE_CONFIG_CONTENT"),
+            Some(r#"{"permission":{"*":"ask"}}"#)
+        );
+    }
 }

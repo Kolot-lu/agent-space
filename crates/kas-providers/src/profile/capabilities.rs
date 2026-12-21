@@ -2,6 +2,7 @@
 
 use crate::limits::LimitDialect;
 use kas_app::EnvDenyStyle;
+use kas_domain::PermissionMode;
 
 /// Which transport a profile prefers for live sessions.
 ///
@@ -36,6 +37,8 @@ pub struct ProviderCapabilities {
     env_deny: Option<EnvDenyStyle>,
     /// Whether the CLI accepts extra working directories besides cwd.
     extra_dirs: bool,
+    /// KAS permission modes this provider can honour. `None` means all three.
+    permission_modes: Option<&'static [PermissionMode]>,
 }
 
 impl ProviderCapabilities {
@@ -51,6 +54,7 @@ impl ProviderCapabilities {
             skills_dir: None,
             env_deny: None,
             extra_dirs: false,
+            permission_modes: None,
         }
     }
 
@@ -110,6 +114,16 @@ impl ProviderCapabilities {
         self
     }
 
+    /// Restricts which KAS [`PermissionMode`] values may be used at spawn.
+    ///
+    /// `None` (default) means [`PermissionMode::Manual`], [`PermissionMode::AcceptEdits`],
+    /// and [`PermissionMode::Auto`] are all supported.
+    #[must_use]
+    pub const fn with_permission_modes(mut self, modes: Option<&'static [PermissionMode]>) -> Self {
+        self.permission_modes = modes;
+        self
+    }
+
     /// Whether MCP servers can be injected on `session/new`.
     #[must_use]
     pub const fn supports_mcp(&self) -> bool {
@@ -156,5 +170,20 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn extra_dirs(&self) -> bool {
         self.extra_dirs
+    }
+
+    /// Supported KAS permission modes, or `None` when all modes are supported.
+    #[must_use]
+    pub const fn permission_modes(&self) -> Option<&'static [PermissionMode]> {
+        self.permission_modes
+    }
+
+    /// Whether `mode` may be used when spawning this provider.
+    #[must_use]
+    pub fn supports_permission_mode(&self, mode: PermissionMode) -> bool {
+        match self.permission_modes {
+            None => true,
+            Some(modes) => modes.contains(&mode),
+        }
     }
 }

@@ -4,14 +4,21 @@ mod capabilities;
 mod check;
 mod extra_dirs;
 mod fake;
+mod session_config;
+mod setup_spec;
+mod wiring;
 
 pub use capabilities::{ProviderCapabilities, TransportKind};
 pub use check::CheckCommand;
 pub use extra_dirs::session_additional_directories;
 pub use fake::FakeProfile;
+pub use session_config::{ModeConfigMap, ModelConfigStyle};
+pub use setup_spec::{
+    AuthParseFn, AuthParseResult, HealthCheckFn, LaunchEnvKind, ProviderSetupSpec,
+};
 
 use crate::catalog::ModelCatalogEntry;
-use kas_domain::ProviderId;
+use kas_domain::{PermissionMode, ProviderId};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -20,7 +27,7 @@ use std::path::PathBuf;
 /// Profiles are data only: no process spawning happens here. Capability quirks and ACP
 /// config mapping live in the crate-private `profiles` module. Capability flags live on
 /// [`ProviderCapabilities`] (not `match`es on provider names elsewhere).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct ProviderProfile {
     provider: ProviderId,
     binary: PathBuf,
@@ -40,6 +47,54 @@ pub struct ProviderProfile {
     capabilities: ProviderCapabilities,
     /// Static model catalog used when discovery / cache has nothing yet.
     fallback_models: Vec<ModelCatalogEntry>,
+    /// ACP `mode` / `model` config mapping; `None` skips `session/set_config_option`.
+    mode_config: Option<ModeConfigMap>,
+    /// ACP `model` config mapping style; paired with [`Self::mode_config`].
+    model_config: Option<ModelConfigStyle>,
+    /// Detect / auth / launch wiring (setup + doctor); `None` for test-only profiles.
+    setup: Option<ProviderSetupSpec>,
+    /// Maps KAS permission mode onto process env for spawn (provider-specific).
+    permission_env: Option<fn(PermissionMode) -> BTreeMap<String, String>>,
+}
+
+impl PartialEq for ProviderProfile {
+    fn eq(&self, other: &Self) -> bool {
+        self.provider == other.provider
+            && self.binary == other.binary
+            && self.args == other.args
+            && self.env == other.env
+            && self.transport == other.transport
+            && self.acp_available == other.acp_available
+            && self.headless_binary == other.headless_binary
+            && self.headless_args == other.headless_args
+            && self.status_check == other.status_check
+            && self.login_fix_hint == other.login_fix_hint
+            && self.capabilities == other.capabilities
+            && self.fallback_models == other.fallback_models
+            && self.mode_config == other.mode_config
+            && self.model_config == other.model_config
+            && self.setup == other.setup
+            && self.permission_env.map(|f| f as usize) == other.permission_env.map(|f| f as usize)
+    }
+}
+
+impl Eq for ProviderProfile {}
+
+impl std::fmt::Debug for ProviderProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderProfile")
+            .field("provider", &self.provider)
+            .field("binary", &self.binary)
+            .field("args", &self.args)
+            .field("transport", &self.transport)
+            .field("acp_available", &self.acp_available)
+            .field("capabilities", &self.capabilities)
+            .field("mode_config", &self.mode_config)
+            .field("model_config", &self.model_config)
+            .field("setup", &self.setup)
+            .field("has_permission_env", &self.permission_env.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl ProviderProfile {
@@ -67,6 +122,10 @@ impl ProviderProfile {
             login_fix_hint: None,
             capabilities: ProviderCapabilities::none(),
             fallback_models: Vec::new(),
+            mode_config: None,
+            model_config: None,
+            setup: None,
+            permission_env: None,
         }
     }
 
@@ -120,41 +179,6 @@ impl ProviderProfile {
     #[must_use]
     pub fn with_capabilities(mut self, capabilities: ProviderCapabilities) -> Self {
         self.capabilities = capabilities;
-        self
-    }
-
-    /// Marks whether MCP servers can be injected on `session/new`.
-    #[must_use]
-    pub fn with_supports_mcp(mut self, supports: bool) -> Self {
-        self.capabilities = self.capabilities.with_mcp(supports);
-        self
-    }
-
-    /// Marks whether ACP `terminal/create` is used (vs the agent's own shell tool).
-    #[must_use]
-    pub fn with_supports_terminal(mut self, supports: bool) -> Self {
-        self.capabilities = self.capabilities.with_terminal(supports);
-        self
-    }
-
-    /// Marks whether ACP `session/load` works for this agent.
-    #[must_use]
-    pub fn with_supports_load(mut self, supports: bool) -> Self {
-        self.capabilities = self.capabilities.with_load(supports);
-        self
-    }
-
-    /// Marks mid-turn steering support (inject input while a prompt runs).
-    #[must_use]
-    pub fn with_supports_steering(mut self, supports: bool) -> Self {
-        self.capabilities = self.capabilities.with_steering(supports);
-        self
-    }
-
-    /// Sets the worktree skills folder (`None` disables native skill copies).
-    #[must_use]
-    pub fn with_skills_dir(mut self, dir: Option<&'static str>) -> Self {
-        self.capabilities = self.capabilities.with_skills_dir(dir);
         self
     }
 
@@ -237,48 +261,9 @@ impl ProviderProfile {
         &self.capabilities
     }
 
-    /// Whether MCP servers can be injected on `session/new`.
-    #[must_use]
-    pub fn supports_mcp(&self) -> bool {
-        self.capabilities.supports_mcp()
-    }
-
-    /// Whether the agent uses ACP `terminal/create`.
-    #[must_use]
-    pub fn supports_terminal(&self) -> bool {
-        self.capabilities.supports_terminal()
-    }
-
-    /// Whether ACP `session/load` works for this agent.
-    #[must_use]
-    pub fn supports_load(&self) -> bool {
-        self.capabilities.supports_load()
-    }
-
-    /// Whether mid-turn steering is supported (always false until wired).
-    #[must_use]
-    pub fn supports_steering(&self) -> bool {
-        self.capabilities.supports_steering()
-    }
-
-    /// Native skills folder inside a worktree, when the provider loads skills from disk.
-    #[must_use]
-    pub fn skills_dir(&self) -> Option<&'static str> {
-        self.capabilities.skills_dir()
-    }
-
     /// Static model catalog used when discovery / cache is empty.
     #[must_use]
     pub fn fallback_models(&self) -> &[ModelCatalogEntry] {
         &self.fallback_models
-    }
-
-    /// Defaults observed for ACP adapters: MCP and session/load on; terminal and steering off.
-    #[cfg(test)]
-    pub(crate) fn assert_mcp_load_capabilities(&self) {
-        assert!(self.supports_mcp());
-        assert!(self.supports_load());
-        assert!(!self.supports_terminal());
-        assert!(!self.supports_steering());
     }
 }

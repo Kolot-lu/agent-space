@@ -1,6 +1,6 @@
 //! Auth-status argv and parsing, shared with the profile login probes.
 
-use crate::profiles::{parse_claude_auth, parse_cursor_auth};
+use crate::profiles::setup_spec_for;
 use kas_app::AccountLabel;
 use kas_domain::ProviderId;
 
@@ -14,32 +14,23 @@ pub(crate) struct ParsedAuth {
 }
 
 pub(crate) fn status_args(provider: &ProviderId) -> &'static [&'static str] {
-    match provider.as_str() {
-        "cursor" => &["status", "--format", "json"],
-        _ => &["auth", "status"],
+    match setup_spec_for(provider.as_str()) {
+        Some(spec) => spec.status_argv,
+        None => &["auth", "status"],
     }
 }
 
 pub(crate) fn status_fix_command(provider: &ProviderId) -> Option<String> {
-    match provider.as_str() {
-        "cursor" => Some("cursor-agent status --format json".to_owned()),
-        "claude" => Some("claude auth status".to_owned()),
-        _ => None,
-    }
+    setup_spec_for(provider.as_str()).map(|spec| spec.status_fix_label.to_owned())
 }
 
 pub(crate) fn parse_provider_auth(provider: &ProviderId, text: &str) -> Option<ParsedAuth> {
-    match provider.as_str() {
-        "cursor" => parse_cursor_auth(text).map(|auth| ParsedAuth {
-            logged_in: auth.logged_in,
-            account: label(auth.email, None),
-        }),
-        "claude" => parse_claude_auth(text).map(|auth| ParsedAuth {
-            logged_in: auth.logged_in,
-            account: label(auth.email, auth.plan),
-        }),
-        _ => None,
-    }
+    let spec = setup_spec_for(provider.as_str())?;
+    let parsed = (spec.auth_parse)(text)?;
+    Some(ParsedAuth {
+        logged_in: parsed.logged_in,
+        account: label(parsed.email, parsed.plan),
+    })
 }
 
 fn label(email: Option<String>, plan: Option<String>) -> Option<AccountLabel> {

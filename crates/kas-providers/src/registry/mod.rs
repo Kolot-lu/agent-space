@@ -3,7 +3,7 @@
 use crate::catalog::{ModelCatalog, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
 use crate::profile::ProviderProfile;
-use crate::profiles::{check_claude, check_cursor};
+use crate::profiles::setup_spec_for;
 use kas_app::ProviderHealth;
 use kas_domain::ProviderId;
 use serde_json::Value;
@@ -74,16 +74,33 @@ impl ProviderRegistry {
         Ok(registry)
     }
 
-    /// Registry with both built-in ACP profiles (`claude` and `cursor`).
+    /// Registry with built-in ACP profiles (`claude`, `cursor`, `opencode`).
     ///
     /// # Errors
-    /// Returns [`ProviderError`] when either profile cannot be built.
+    /// Returns [`ProviderError`] when a profile cannot be built.
     pub fn with_builtins() -> ProviderResult<Self> {
         let mut registry = Self::with_claude()?;
         let cursor = ProviderProfile::cursor().map_err(|err| {
             ProviderError::provider(format!("failed to build cursor profile: {err}"))
         })?;
         registry.insert(cursor);
+        let opencode = ProviderProfile::opencode().map_err(|err| {
+            ProviderError::provider(format!("failed to build opencode profile: {err}"))
+        })?;
+        registry.insert(opencode);
+        Ok(registry)
+    }
+
+    /// Registry with the built-in `opencode` profile.
+    ///
+    /// # Errors
+    /// Returns [`ProviderError`] when the `opencode` profile cannot be built.
+    pub fn with_opencode() -> ProviderResult<Self> {
+        let profile = ProviderProfile::opencode().map_err(|err| {
+            ProviderError::provider(format!("failed to build opencode profile: {err}"))
+        })?;
+        let mut registry = Self::new();
+        registry.insert(profile);
         Ok(registry)
     }
 
@@ -180,20 +197,33 @@ impl ProviderRegistry {
                 problems: Vec::new(),
                 fix_hint: None,
             },
-            Ok(profile) if profile.provider().as_str() == "claude" => {
-                check_claude(provider, profile.binary(), chosen).await
+            Ok(profile) => {
+                let check = profile
+                    .setup()
+                    .and_then(|setup| setup.health_check)
+                    .or_else(|| {
+                        setup_spec_for(profile.provider().as_str())
+                            .and_then(|spec| spec.health_check)
+                    });
+                match check {
+                    Some(check) => {
+                        check(
+                            provider.clone(),
+                            profile.binary().clone(),
+                            chosen.map(std::path::Path::to_path_buf),
+                        )
+                        .await
+                    }
+                    None => ProviderHealth {
+                        provider: provider.clone(),
+                        installed: true,
+                        version: None,
+                        logged_in: None,
+                        problems: Vec::new(),
+                        fix_hint: None,
+                    },
+                }
             }
-            Ok(profile) if profile.provider().as_str() == "cursor" => {
-                check_cursor(provider, profile.binary(), chosen).await
-            }
-            Ok(_) => ProviderHealth {
-                provider: provider.clone(),
-                installed: true,
-                version: None,
-                logged_in: None,
-                problems: Vec::new(),
-                fix_hint: None,
-            },
             Err(_) => ProviderHealth {
                 provider: provider.clone(),
                 installed: false,

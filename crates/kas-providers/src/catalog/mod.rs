@@ -77,6 +77,31 @@ mod tests {
     }
 
     #[test]
+    fn parses_opencode_model_catalog_fixture() {
+        let text =
+            std::fs::read_to_string(fixture_path("opencode/model-catalog.json")).expect("read");
+        let value: Value = serde_json::from_str(&text).expect("json");
+        let models = parse_models_from_session_new(&value);
+        assert!(
+            models
+                .iter()
+                .any(|m| m.id().as_str() == "opencode/big-pickle")
+        );
+        assert!(
+            models
+                .iter()
+                .any(|m| m.id().as_str().starts_with("opencode-go/"))
+        );
+        insta::assert_json_snapshot!(
+            "opencode_discovered_models",
+            catalog_snapshot(&ModelCatalog::discovered(
+                ProviderId::new("opencode").expect("id"),
+                models,
+            ))
+        );
+    }
+
+    #[test]
     fn extracts_bracket_efforts() {
         let efforts = parse::efforts_from_bracket_params_for_test(
             "grok-4.7[context=256k,reasoning_effort=high,fast=true]",

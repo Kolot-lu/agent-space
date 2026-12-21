@@ -1,0 +1,71 @@
+---
+source: crates/kas-providers/src/catalog/mod.rs
+assertion_line: 95
+expression: "catalog_snapshot(&ModelCatalog::discovered(ProviderId::new(\"opencode\").expect(\"id\"),\nmodels,))"
+---
+{
+  "provider": "opencode",
+  "source": "discovered",
+  "models": [
+    {
+      "id": "opencode-go/beam-contributor",
+      "display_name": "OpenCode Go/Beam Contributor",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/claude-haiku-5-5",
+      "display_name": "OpenCode Go/Claude Haiku 5.5",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/deepseek-v4-pro",
+      "display_name": "OpenCode Go/DeepSeek V4 Pro",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/deepseek-v4.1-flash",
+      "display_name": "OpenCode Go/DeepSeek V4.1 Flash 1214",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/deepseek-v4.1-flash-fast",
+      "display_name": "OpenCode Go/DeepSeek V4.1 Flash 1214 Fast",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/gemini-4-argon",
+      "display_name": "OpenCode Go/Gemini 4 Argon",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/glm-5.3",
+      "display_name": "OpenCode Go/GLM-5.3",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode-go/glm-5.3-fast",
+      "display_name": "OpenCode Go/GLM-5.3 Fast",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode/big-pickle",
+      "display_name": "OpenCode/Big Pickle",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode/nemotron-3.5-lightning-free",
+      "display_name": "OpenCode/Nemotron 3.5 Lightning Free",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode/nemotron-3.5-super-vl-free",
+      "display_name": "OpenCode/Nemotron 3.5 Super VL Free",
+      "reasoning_efforts": []
+    },
+    {
+      "id": "opencode/subq-savant-1.4-free",
+      "display_name": "OpenCode/SubQ Savant 1.4 Free",
+      "reasoning_efforts": []
+    }
+  ]
+}

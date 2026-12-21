@@ -182,12 +182,21 @@ pub(crate) async fn start_logged_fake(
         "FAKE_ACP_CONFIG_LOG".to_owned(),
         config_log.path().display().to_string(),
     );
-    let profile = kas_providers::ProviderProfile::new(
+    let mut profile = kas_providers::ProviderProfile::new(
         ProviderId::new(provider).expect("provider id"),
         fake_bin(),
         Vec::new(),
         env,
     );
+    // Carry ACP mode/model mapping data from the real provider profile (not a name match in acp/).
+    if let Some(template) = builtin_session_config(provider) {
+        if let Some(mode) = template.mode_config() {
+            profile = profile.with_mode_config(mode);
+        }
+        if let Some(model_style) = template.model_config() {
+            profile = profile.with_model_config(model_style);
+        }
+    }
     let mut registry = kas_providers::ProviderRegistry::new();
     registry.insert(profile);
     let connector = AcpConnector::new(registry);
@@ -201,6 +210,15 @@ pub(crate) async fn start_logged_fake(
         .await
         .expect("start session");
     (session, sink, config_log)
+}
+
+fn builtin_session_config(provider: &str) -> Option<kas_providers::ProviderProfile> {
+    match provider {
+        "claude" => kas_providers::ProviderProfile::claude().ok(),
+        "cursor" => kas_providers::ProviderProfile::cursor().ok(),
+        "opencode" => kas_providers::ProviderProfile::opencode().ok(),
+        _ => None,
+    }
 }
 
 pub(crate) fn has_assistant_text(events: &[AgentEventKind], expected: &str) -> bool {

@@ -2,6 +2,7 @@
 
 use super::super::config::mode_config_value;
 use crate::limits::LimitDialect;
+use crate::profile::ModeConfigMap;
 use agent_client_protocol::v1::schema::{ContentBlock, PromptCapabilities};
 use kas_app::{AgentSession, AppError, AppResult, PromptInput};
 use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
@@ -50,7 +51,8 @@ pub(in crate::acp) enum SessionCommand {
 
 pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) session_id: SessionId,
-    pub(in crate::acp) provider_name: String,
+    /// ACP mode mapping from the provider profile (`None` = no live mode updates).
+    pub(in crate::acp) mode_map: Option<ModeConfigMap>,
     pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     pub(in crate::acp) child: Arc<Mutex<Option<Child>>>,
@@ -129,7 +131,7 @@ impl AgentSession for AcpSession {
 
     async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
         // Providers without a mode mapping are a no-op: app-level policy still reads the stored mode.
-        if mode_config_value(&self.provider_name, mode).is_none() {
+        if mode_config_value(self.mode_map, mode).is_none() {
             return Ok(());
         }
         self.call("set_permission_mode", |reply| {

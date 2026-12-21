@@ -11,7 +11,7 @@ use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
 use crate::limits::LimitDialect;
-use crate::profiles::{claude_model_config_value, cursor_model_config_value};
+use crate::profile::{ModeConfigMap, ModelConfigStyle};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
@@ -41,6 +41,8 @@ pub(super) async fn start_session(
     }
     let (plan, provider_name, limit_dialect) = SpawnPlan::from_launch(registry, &spec)?;
     let profile = registry.get(&spec.model.provider)?;
+    let mode_map = profile.mode_config();
+    let model_style = profile.model_config();
     let additional_directories =
         crate::profile::session_additional_directories(profile, &spec.extra_dirs);
     let local_offset = registry.local_offset();
@@ -70,6 +72,8 @@ pub(super) async fn start_session(
             mcp_servers,
             additional_directories,
             provider_for_task,
+            mode_map,
+            model_style,
             limit_dialect,
             local_offset,
             model,
@@ -93,7 +97,7 @@ pub(super) async fn start_session(
         .map_err(|_| ProviderError::provider("ACP connection task ended before ready"))??;
     Ok(Arc::new(AcpSession {
         session_id,
-        provider_name,
+        mode_map,
         cmd_tx,
         pending,
         child,
@@ -108,6 +112,8 @@ async fn run_connection(
     mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
     additional_directories: Vec<PathBuf>,
     provider_name: String,
+    mode_map: Option<ModeConfigMap>,
+    model_style: Option<ModelConfigStyle>,
     limit_dialect: LimitDialect,
     local_offset: UtcOffset,
     model: ModelChoice,
@@ -180,28 +186,31 @@ async fn run_connection(
                 let acp_session_id = created.session_id.clone();
                 apply_provider_session_config(
                     &cx,
-                    &provider_name,
+                    mode_map,
+                    model_style,
                     &acp_session_id,
                     &model,
                     permission_mode,
                 )
                 .await?;
+                let mut loop_ctx = SessionLoopCtx::new(
+                    cx,
+                    acp_session_id,
+                    provider_name,
+                    LimitContext {
+                        dialect: limit_dialect,
+                        local_offset,
+                    },
+                    sink,
+                    pending,
+                    quota_supported.then_some(quota_refresh),
+                );
+                loop_ctx.mode_map = mode_map;
                 start_ready_loop(
                     ready_tx,
                     session_id,
                     prompt_caps,
-                    SessionLoopCtx::new(
-                        cx,
-                        acp_session_id,
-                        provider_name,
-                        LimitContext {
-                            dialect: limit_dialect,
-                            local_offset,
-                        },
-                        sink,
-                        pending,
-                        quota_supported.then_some(quota_refresh),
-                    ),
+                    loop_ctx,
                     &mut cmd_rx,
                     quota_supported,
                 )
@@ -235,19 +244,19 @@ async fn start_ready_loop(
 
 async fn apply_provider_session_config(
     cx: &agent_client_protocol::v1::ConnectionTo<Agent>,
-    provider_name: &str,
+    mode_map: Option<ModeConfigMap>,
+    model_style: Option<ModelConfigStyle>,
     session_id: &agent_client_protocol::v1::schema::SessionId,
     model: &ModelChoice,
     permission_mode: PermissionMode,
 ) -> Result<(), agent_client_protocol::Error> {
-    let model_config = match provider_name {
-        "claude" => claude_model_config_value(&model.model),
-        "cursor" => cursor_model_config_value(&model.model),
-        _ => return Ok(()),
-    };
-    let Some(permission_config) = mode_config_value(provider_name, permission_mode) else {
+    let Some(style) = model_style else {
         return Ok(());
     };
+    let Some(permission_config) = mode_config_value(mode_map, permission_mode) else {
+        return Ok(());
+    };
+    let model_config = style.value(&model.model);
     cx.send_request(SetSessionConfigOptionRequest::new(
         session_id.clone(),
         "model",

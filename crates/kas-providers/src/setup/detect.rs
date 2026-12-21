@@ -1,5 +1,6 @@
 //! Finds provider CLIs on PATH, under the home directory and in the desktop bundle.
 
+use crate::profiles::setup_spec_for;
 use kas_app::BinarySource;
 use kas_domain::ProviderId;
 use std::fs;
@@ -51,11 +52,10 @@ pub(super) fn detect_installs(
     provider: &ProviderId,
     roots: &SearchRoots,
 ) -> Vec<(PathBuf, BinarySource)> {
-    match provider.as_str() {
-        "claude" => detect_named(roots, "claude", true),
-        "cursor" => detect_named(roots, "cursor-agent", false),
-        _ => Vec::new(),
-    }
+    let Some(spec) = setup_spec_for(provider.as_str()) else {
+        return Vec::new();
+    };
+    detect_named(roots, spec.detect_cli, spec.detect_desktop_bundle)
 }
 
 /// First candidate, if any. Native CLI is preferred over a desktop bundle.
@@ -189,6 +189,20 @@ mod tests {
         assert_eq!(
             found,
             vec![(path_dir.join("cursor-agent"), BinarySource::UserInstall)]
+        );
+    }
+
+    #[test]
+    fn opencode_detects_cli_from_setup_data() {
+        let root = tempfile::tempdir().expect("temp");
+        let path_dir = root.path().join("path");
+        touch(&path_dir.join("opencode"));
+        let roots = SearchRoots::new(root.path().join("home"), vec![path_dir.clone()]);
+        let opencode = ProviderId::new("opencode").expect("id");
+        let found = detect_installs(&opencode, &roots);
+        assert_eq!(
+            found,
+            vec![(path_dir.join("opencode"), BinarySource::UserInstall)]
         );
     }
 

@@ -25,7 +25,7 @@ fn resolves_cursor_provider_id() {
 }
 
 #[test]
-fn builtins_include_claude_and_cursor() {
+fn builtins_include_claude_cursor_and_opencode() {
     let registry = ProviderRegistry::with_builtins().expect("builtins");
     assert!(
         registry
@@ -35,6 +35,11 @@ fn builtins_include_claude_and_cursor() {
     assert!(
         registry
             .get(&ProviderId::new("cursor").expect("id"))
+            .is_ok()
+    );
+    assert!(
+        registry
+            .get(&ProviderId::new("opencode").expect("id"))
             .is_ok()
     );
 }
@@ -60,6 +65,13 @@ fn builtin_and_fake_expose_expected_capabilities() {
         cursor.capabilities().env_deny(),
         Some(kas_app::EnvDenyStyle::CursorIgnore)
     );
+    let opencode = builtins
+        .get(&ProviderId::new("opencode").expect("id"))
+        .expect("opencode");
+    opencode.assert_mcp_load_capabilities();
+    assert_eq!(opencode.skills_dir(), None);
+    assert_eq!(opencode.capabilities().env_deny(), None);
+    assert!(opencode.capabilities().extra_dirs());
     let fake_reg =
         ProviderRegistry::with_fake(PathBuf::from("fake-acp-agent")).expect("fake registry");
     let fake = fake_reg
@@ -104,14 +116,19 @@ fn list_models_returns_profile_fallbacks() {
     let cursor = registry
         .list_models(&ProviderId::new("cursor").expect("id"))
         .expect("cursor models");
+    let opencode = registry
+        .list_models(&ProviderId::new("opencode").expect("id"))
+        .expect("opencode models");
     let fake_models = fake
         .list_models(&ProviderId::new("fake").expect("id"))
         .expect("fake models");
     assert_eq!(claude.source(), CatalogSource::Fallback);
     assert_eq!(cursor.source(), CatalogSource::Fallback);
+    assert_eq!(opencode.source(), CatalogSource::Fallback);
     assert_eq!(fake_models.source(), CatalogSource::Fallback);
     insta::assert_json_snapshot!("fallback_claude", catalog_snapshot(&claude));
     insta::assert_json_snapshot!("fallback_cursor", catalog_snapshot(&cursor));
+    insta::assert_json_snapshot!("fallback_opencode", catalog_snapshot(&opencode));
     insta::assert_json_snapshot!("fallback_fake", catalog_snapshot(&fake_models));
 }
 

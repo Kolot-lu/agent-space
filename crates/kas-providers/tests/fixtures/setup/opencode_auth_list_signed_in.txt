@@ -1,0 +1,5 @@
+┌  Credentials
+│
+●  OpenCode Go api
+│
+└  1 credentials

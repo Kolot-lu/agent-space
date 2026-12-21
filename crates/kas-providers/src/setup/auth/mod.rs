@@ -1,8 +1,6 @@
 //! Provider CLI login / logout adapters and auth-status parsing.
 
-mod claude;
 mod cli;
-mod cursor;
 mod plan;
 mod status;
 mod url;

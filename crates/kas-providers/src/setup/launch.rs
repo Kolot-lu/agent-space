@@ -2,7 +2,8 @@
 
 use super::detect::{SearchRoots, preferred_install};
 use super::resolve::resolve_chosen_or_existing;
-use crate::profiles::resolve_env_override;
+use crate::profile::LaunchEnvKind;
+use crate::profiles::{resolve_env_override, setup_spec_for};
 use kas_app::{AppResult, LaunchPrep, LaunchSpec, SecretStore, SettingsRepo};
 use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::path::{Path, PathBuf};
@@ -45,8 +46,9 @@ impl LaunchPrep for ProviderLaunchPrep {
 }
 
 fn existing_cli(provider: &ProviderId, roots: &SearchRoots) -> Option<PathBuf> {
-    if provider.as_str() == "cursor"
-        && let Some(path) = resolve_env_override("KAS_CURSOR_AGENT")
+    if let Some(spec) = setup_spec_for(provider.as_str())
+        && let Some(env_name) = spec.path_override_env
+        && let Some(path) = resolve_env_override(env_name)
     {
         return Some(path);
     }
@@ -59,54 +61,72 @@ fn apply_provider_env(
     secret: Option<&SecretValue>,
     spec: &mut LaunchSpec,
 ) {
-    match provider.as_str() {
-        "claude" => {
+    let Some(setup) = setup_spec_for(provider.as_str()) else {
+        return;
+    };
+    match setup.launch {
+        LaunchEnvKind::CliPathEnv {
+            cli_path_env,
+            api_key_env,
+        } => {
             if let Some(path) = cli {
                 spec.extra_env
-                    .insert("CLAUDE_CODE_EXECUTABLE", path.display().to_string());
+                    .insert(cli_path_env, path.display().to_string());
             }
-            if let Some(value) = secret {
-                spec.extra_env.insert("ANTHROPIC_API_KEY", value.expose());
-            }
+            insert_api_key(spec, api_key_env, secret);
         }
-        "cursor" => {
+        LaunchEnvKind::BinaryOverride { api_key_env } => {
             if let Some(path) = cli {
                 spec.binary_override = Some(path.to_path_buf());
             }
-            if let Some(value) = secret {
-                spec.extra_env.insert("CURSOR_API_KEY", value.expose());
-            }
+            insert_api_key(spec, api_key_env, secret);
         }
-        _ => {}
+    }
+}
+
+fn insert_api_key(spec: &mut LaunchSpec, api_key_env: Option<&str>, secret: Option<&SecretValue>) {
+    if let (Some(env_name), Some(value)) = (api_key_env, secret) {
+        spec.extra_env.insert(env_name, value.expose());
+    }
+}
+
+/// Minimal [`LaunchSpec`] for unit tests (shared so spawn/launch don't duplicate the struct literal).
+#[cfg(test)]
+pub(crate) fn test_launch_spec(
+    provider: &str,
+    permission_mode: kas_domain::PermissionMode,
+) -> LaunchSpec {
+    use kas_app::ProcessEnv;
+    use kas_domain::{AgentId, ModelChoice, ModelId};
+    use uuid::Uuid;
+    LaunchSpec {
+        agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
+        model: ModelChoice {
+            provider: ProviderId::new(provider).expect("provider"),
+            model: ModelId::new("model").expect("model"),
+            reasoning_effort: None,
+        },
+        permission_mode,
+        cwd: std::env::temp_dir(),
+        resume_session: None,
+        mcp: None,
+        binary_override: None,
+        extra_env: ProcessEnv::new(),
+        extra_mcp: Vec::new(),
+        extra_dirs: Vec::new(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kas_app::LaunchSpec;
     use kas_app::testing::{FakeSettingsRepo, InMemorySecretStore};
-    use kas_app::{LaunchSpec, ProcessEnv};
-    use kas_domain::{AgentId, ModelChoice, ModelId, PermissionMode, SecretValue};
+    use kas_domain::{PermissionMode, SecretValue};
     use std::fs;
-    use uuid::Uuid;
 
     fn spec_for(provider: &str) -> LaunchSpec {
-        LaunchSpec {
-            agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
-            model: ModelChoice {
-                provider: ProviderId::new(provider).expect("provider"),
-                model: ModelId::new("model").expect("model"),
-                reasoning_effort: None,
-            },
-            permission_mode: PermissionMode::Manual,
-            cwd: std::env::temp_dir(),
-            resume_session: None,
-            mcp: None,
-            binary_override: None,
-            extra_env: ProcessEnv::new(),
-            extra_mcp: Vec::new(),
-            extra_dirs: Vec::new(),
-        }
+        test_launch_spec(provider, PermissionMode::Manual)
     }
 
     async fn prep_with_binary(
@@ -166,5 +186,31 @@ mod tests {
             Some("placeholder-api-key")
         );
         assert!(!format!("{spec:?}").contains("placeholder-api-key"));
+    }
+
+    #[tokio::test]
+    async fn opencode_launch_overrides_binary_without_api_key_env() {
+        let (_root, cli, prep) = prep_with_binary("opencode", "opencode").await;
+        let mut spec = spec_for("opencode");
+        prep.prepare(&mut spec).await.expect("prepare");
+        assert_eq!(spec.binary_override.as_deref(), Some(cli.as_path()));
+        assert!(spec.extra_env.get("CURSOR_API_KEY").is_none());
+        assert!(spec.extra_env.get("ANTHROPIC_API_KEY").is_none());
+    }
+
+    #[test]
+    fn launch_env_kind_is_profile_data() {
+        let cursor = setup_spec_for("cursor").expect("cursor");
+        assert!(matches!(
+            cursor.launch,
+            LaunchEnvKind::BinaryOverride {
+                api_key_env: Some("CURSOR_API_KEY")
+            }
+        ));
+        let opencode = setup_spec_for("opencode").expect("opencode");
+        assert!(matches!(
+            opencode.launch,
+            LaunchEnvKind::BinaryOverride { api_key_env: None }
+        ));
     }
 }

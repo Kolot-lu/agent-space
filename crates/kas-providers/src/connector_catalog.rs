@@ -168,6 +168,13 @@ mod tests {
             .expect("cursor");
         assert_eq!(cursor.skills_dir, None);
         assert_eq!(cursor.env_deny, Some(kas_app::EnvDenyStyle::CursorIgnore));
+        let opencode = providers
+            .iter()
+            .find(|info| info.id.as_str() == "opencode")
+            .expect("opencode");
+        assert_eq!(opencode.skills_dir, None);
+        assert_eq!(opencode.env_deny, None);
+        assert!(opencode.supports_mcp);
     }
 
     #[test]

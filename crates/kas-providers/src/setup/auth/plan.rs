@@ -1,6 +1,6 @@
-//! Per-provider login/logout argv plans.
+//! Per-provider login/logout argv plans from profile setup data.
 
-use super::{claude, cursor};
+use crate::profiles::setup_spec_for;
 use kas_app::{AppError, AppResult};
 use kas_domain::ProviderId;
 use std::path::Path;
@@ -21,31 +21,29 @@ pub(super) fn login_plan(
     binary: &Path,
     default_wait: Duration,
 ) -> AppResult<LoginPlan> {
-    match provider.as_str() {
-        "claude" => Ok(LoginPlan {
-            args: claude::login_args(),
-            env: &[],
-            wait: default_wait.min(claude::URL_WAIT),
-            no_url: Some(claude::no_url_message(binary)),
-        }),
-        "cursor" => Ok(LoginPlan {
-            args: cursor::login_args(),
-            env: cursor::login_env(),
-            wait: default_wait.min(cursor::URL_WAIT),
-            no_url: None,
-        }),
-        other => Err(AppError::Validation(format!(
-            "sign-in is not supported for provider `{other}`"
-        ))),
-    }
+    let spec = setup_spec_for(provider.as_str()).ok_or_else(|| {
+        AppError::Validation(format!(
+            "sign-in is not supported for provider `{}`",
+            provider.as_str()
+        ))
+    })?;
+    let no_url = spec
+        .login_no_url_template
+        .map(|template| template.replace("{binary}", &binary.display().to_string()));
+    Ok(LoginPlan {
+        args: spec.login_argv,
+        env: spec.login_env,
+        wait: default_wait.min(spec.login_url_wait),
+        no_url,
+    })
 }
 
 pub(super) fn logout_args(provider: &ProviderId) -> AppResult<LoginArgs> {
-    match provider.as_str() {
-        "claude" => Ok(claude::logout_args()),
-        "cursor" => Ok(cursor::logout_args()),
-        other => Err(AppError::Validation(format!(
-            "sign-out everywhere is not supported for provider `{other}`"
-        ))),
-    }
+    let spec = setup_spec_for(provider.as_str()).ok_or_else(|| {
+        AppError::Validation(format!(
+            "sign-out everywhere is not supported for provider `{}`",
+            provider.as_str()
+        ))
+    })?;
+    Ok(spec.logout_argv)
 }

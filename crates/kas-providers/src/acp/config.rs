@@ -1,15 +1,15 @@
-//! Provider-specific ACP `session/set_config_option` mappings.
+//! Provider ACP `session/set_config_option` mappings from profile data.
 
-use crate::profiles::{claude_mode_config_value, cursor_mode_config_value};
+use crate::profile::ModeConfigMap;
 use kas_domain::PermissionMode;
 
-/// Maps domain permission mode onto the provider's ACP `session/set_config_option` `mode` value.
+/// Maps domain permission mode using profile-carried [`ModeConfigMap`] data.
 ///
-/// Returns `None` for providers without a mapping (caller treats that as a no-op).
-pub(super) fn mode_config_value(provider: &str, mode: PermissionMode) -> Option<&'static str> {
-    match provider {
-        "claude" => Some(claude_mode_config_value(mode)),
-        "cursor" => Some(cursor_mode_config_value(mode)),
-        _ => None,
-    }
+/// Returns `None` when the provider has no mode mapping (caller treats that as a no-op).
+#[must_use]
+pub(super) fn mode_config_value(
+    mode_map: Option<ModeConfigMap>,
+    mode: PermissionMode,
+) -> Option<&'static str> {
+    mode_map.map(|map| map.value(mode))
 }

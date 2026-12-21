@@ -3,7 +3,7 @@
 mod auth;
 mod detect;
 mod install;
-mod launch;
+pub(crate) mod launch;
 mod port;
 mod probe;
 mod resolve;

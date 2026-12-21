@@ -6,6 +6,7 @@ use super::super::quota;
 use super::acp_error_message;
 use super::handle::{APPLY_LIVE_MODE_TIMEOUT, LimitContext, SessionCommand};
 use crate::limits::{ErrorPayload, event_for_error};
+use crate::profile::ModeConfigMap;
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
     CancelNotification, PromptRequest, SetSessionConfigOptionRequest,
@@ -27,6 +28,7 @@ pub(in crate::acp) struct SessionLoopCtx {
     pub(in crate::acp) cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     pub(in crate::acp) acp_session_id: agent_client_protocol::v1::schema::SessionId,
     pub(in crate::acp) provider_name: String,
+    pub(in crate::acp) mode_map: Option<ModeConfigMap>,
     pub(in crate::acp) limit: LimitContext,
     pub(in crate::acp) sink: Arc<dyn EventSink>,
     pub(in crate::acp) pending: PendingPermissions,
@@ -47,6 +49,7 @@ impl SessionLoopCtx {
             cx,
             acp_session_id,
             provider_name,
+            mode_map: None,
             limit,
             sink,
             pending,
@@ -171,7 +174,7 @@ async fn handle_session_command(
             spawn_apply_live_mode(
                 ctx.cx.clone(),
                 ctx.acp_session_id.clone(),
-                ctx.provider_name.clone(),
+                ctx.mode_map,
                 mode,
             );
             let _ = reply.send(Ok(()));
@@ -250,13 +253,13 @@ async fn deliver_permission_answer(
 fn spawn_apply_live_mode(
     cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     session_id: agent_client_protocol::v1::schema::SessionId,
-    provider_name: String,
+    mode_map: Option<ModeConfigMap>,
     mode: PermissionMode,
 ) {
     tokio::spawn(async move {
         match tokio::time::timeout(
             APPLY_LIVE_MODE_TIMEOUT,
-            apply_live_mode(&cx, &session_id, &provider_name, mode),
+            apply_live_mode(&cx, &session_id, mode_map, mode),
         )
         .await
         {
@@ -277,10 +280,10 @@ fn spawn_apply_live_mode(
 async fn apply_live_mode(
     cx: &agent_client_protocol::v1::ConnectionTo<Agent>,
     session_id: &agent_client_protocol::v1::schema::SessionId,
-    provider_name: &str,
+    mode_map: Option<ModeConfigMap>,
     mode: PermissionMode,
 ) -> AppResult<()> {
-    let Some(value) = mode_config_value(provider_name, mode) else {
+    let Some(value) = mode_config_value(mode_map, mode) else {
         return Ok(());
     };
     cx.send_request(SetSessionConfigOptionRequest::new(

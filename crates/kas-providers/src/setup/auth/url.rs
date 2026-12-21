@@ -1,5 +1,6 @@
 //! Login URL extraction and per-provider host allowlists.
 
+use crate::profiles::setup_spec_for;
 use kas_domain::ProviderId;
 use url::{Host, Url};
 
@@ -45,16 +46,15 @@ pub fn allows_sign_in_url(provider: &ProviderId, url: &str) -> bool {
         return false;
     }
     let domain = domain.to_ascii_lowercase();
-    match provider.as_str() {
-        "claude" => {
-            host_matches(&domain, &["claude.ai", "console.anthropic.com"])
-                || host_is_subdomain(&domain, "anthropic.com")
-        }
-        "cursor" => {
-            host_matches(&domain, &["cursor.com"]) || host_is_subdomain(&domain, "cursor.com")
-        }
-        _ => false,
+    let Some(spec) = setup_spec_for(provider.as_str()) else {
+        return false;
+    };
+    if host_matches(&domain, spec.sign_in_hosts) {
+        return true;
     }
+    spec.sign_in_subdomains
+        .iter()
+        .any(|apex| host_is_subdomain(&domain, apex))
 }
 
 fn host_matches(host: &str, allowed: &[&str]) -> bool {
@@ -140,6 +140,16 @@ mod tests {
         assert!(!allows_sign_in_url(
             &cursor,
             "https://cursor.com.evil.com/x"
+        ));
+        let opencode = provider("opencode");
+        assert!(allows_sign_in_url(&opencode, "https://opencode.ai/auth"));
+        assert!(allows_sign_in_url(
+            &opencode,
+            "https://auth.opencode.ai/login"
+        ));
+        assert!(!allows_sign_in_url(
+            &opencode,
+            "https://opencode.ai.evil.com/x"
         ));
     }
 }

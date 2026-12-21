@@ -33,7 +33,7 @@ pub(crate) const KNOWN_PROVIDERS: &[KnownProvider] = &[
     KnownProvider {
         id: "opencode",
         display_name: "opencode",
-        availability: ProviderAvailability::Planned,
+        availability: ProviderAvailability::Available,
     },
     KnownProvider {
         id: "antigravity",
@@ -143,7 +143,7 @@ mod tests {
                 ("claude", "Claude Code", ProviderAvailability::Available),
                 ("cursor", "Cursor Agent", ProviderAvailability::Available),
                 ("codex", "Codex CLI", ProviderAvailability::Planned),
-                ("opencode", "opencode", ProviderAvailability::Planned),
+                ("opencode", "opencode", ProviderAvailability::Available),
                 (
                     "antigravity",
                     "Antigravity CLI",
