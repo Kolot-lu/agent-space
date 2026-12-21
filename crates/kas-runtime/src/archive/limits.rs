@@ -188,7 +188,10 @@ impl<'a> ExtractState<'a> {
             .map_err(|source| ArchiveError::io(format!("create {}", target.display()), source))?;
         let written = self.copy_limited(display, reader, &mut out)?;
         drop(out);
+        #[cfg(unix)]
         apply_exec_bit(&target, mode)?;
+        #[cfg(not(unix))]
+        let _ = mode;
         self.report.files += 1;
         self.report.bytes += written;
         Ok(())
@@ -273,23 +276,16 @@ fn ratio_exceeded(total: u64, archive_size: u64, max_ratio: u32) -> bool {
     total > u64::from(max_ratio).saturating_mul(archive_size)
 }
 
+#[cfg(unix)]
 fn apply_exec_bit(target: &Path, mode: u32) -> Result<(), ArchiveError> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if mode & 0o111 == 0 {
-            return Ok(());
-        }
-        let mut perms = fs::metadata(target)
-            .map(|meta| meta.permissions())
-            .map_err(|source| ArchiveError::io(format!("stat {}", target.display()), source))?;
-        perms.set_mode(0o755);
-        fs::set_permissions(target, perms)
-            .map_err(|source| ArchiveError::io(format!("chmod {}", target.display()), source))?;
+    use std::os::unix::fs::PermissionsExt;
+    if mode & 0o111 == 0 {
+        return Ok(());
     }
-    #[cfg(not(unix))]
-    {
-        let _ = (target, mode);
-    }
-    Ok(())
+    let mut perms = fs::metadata(target)
+        .map(|meta| meta.permissions())
+        .map_err(|source| ArchiveError::io(format!("stat {}", target.display()), source))?;
+    perms.set_mode(0o755);
+    fs::set_permissions(target, perms)
+        .map_err(|source| ArchiveError::io(format!("chmod {}", target.display()), source))
 }
