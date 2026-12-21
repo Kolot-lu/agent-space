@@ -64,3 +64,37 @@ pub struct McpServerInputDto {
     /// Role filter.
     pub roles: RoleFilterDto,
 }
+
+/// Where a skill's files come from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SkillSourceDto {
+    /// Copied from a local folder.
+    Folder {
+        /// Source folder path.
+        path: String,
+    },
+    /// Cloned from a git URL.
+    Git {
+        /// Repository URL.
+        url: String,
+        /// Optional revision.
+        rev: Option<String>,
+    },
+    /// Read from a folder already in the project repo.
+    Repo {
+        /// Path inside the repo.
+        path: String,
+    },
+}
+
+/// Fields needed to add a skill.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SkillInputDto {
+    /// Skill name.
+    pub name: String,
+    /// Source of the files.
+    pub source: SkillSourceDto,
+    /// Role filter.
+    pub roles: RoleFilterDto,
+}

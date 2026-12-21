@@ -61,6 +61,8 @@ async fn launch_fx() -> LaunchFx {
         Arc::new(FakeToolingRepo::new()) as Arc<dyn kas_app::ports::ToolingRepo>,
         Arc::new(FakeRepoFiles::new()) as Arc<dyn kas_app::ports::RepoFiles>,
         Arc::new(secrets.clone()),
+        Arc::new(kas_app::testing::FakeSkillFiles::new()) as Arc<dyn kas_app::ports::SkillFiles>,
+        git.path().join(".kas-data"),
     ));
     let (agents, mailbox) = build_agent_graph(deps);
     agents.bind_tooling(Arc::clone(&tooling));

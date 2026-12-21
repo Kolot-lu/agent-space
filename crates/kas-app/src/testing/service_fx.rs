@@ -4,7 +4,7 @@
 
 use super::settings_fx::{
     allowed_connector, autonomy_with_notes, deps_with_connector, load_settings, memory_and_rules,
-    secrets_service, tooling_service, two_named_projects,
+    secrets_service, tooling_service_at, two_named_projects,
 };
 use super::{
     FakeChangesetRepo, FakeEnvFiles, FakeRepoFiles, FakeToolingRepo, InMemoryFeedRepo,
@@ -93,11 +93,12 @@ pub async fn service_bundle(
     let settings = load_settings(&connector, &bus).await;
     let (memory, rules, _) = memory_and_rules(&deps);
     let secrets = secrets_service(&deps, &env_files);
-    let tooling = Arc::new(tooling_service(
+    let tooling = Arc::new(tooling_service_at(
         &deps,
         secrets.clone(),
         &repo_files,
         &tooling_repo,
+        root.join(".kas-data"),
     ));
     let autonomy = autonomy_with_notes(&deps, &feed);
     let (agents, _) = build_agent_graph(deps.clone());

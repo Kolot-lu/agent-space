@@ -3,7 +3,7 @@
 use super::kind::{ChangeClass, ChangeKind};
 use crate::{
     AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, RoleFilter,
-    RoleName, SecretId,
+    RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +75,30 @@ pub enum UndoData {
         name: McpServerName,
         /// Roles before the change.
         previous: RoleFilter,
+    },
+    /// Remove the skill that this item added.
+    SkillAdded {
+        /// Skill that was added.
+        name: SkillName,
+    },
+    /// Re-add the skill that this item removed.
+    SkillRemoved {
+        /// Skill stored before the remove.
+        skill: Skill,
+    },
+    /// Restore the previous role filter of a skill.
+    SkillRoles {
+        /// Skill that was changed.
+        name: SkillName,
+        /// Roles before the change.
+        previous: RoleFilter,
+    },
+    /// Restore the previous skill list of a task.
+    SkillAttached {
+        /// Task whose attachments changed.
+        task: TaskId,
+        /// Skill ids before the attach.
+        previous: Vec<SkillId>,
     },
 }
 

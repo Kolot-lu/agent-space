@@ -47,12 +47,13 @@ pub use dto::{
     RuleImportPreview, RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue,
     RuleScope, RuleSource, RuleView, SaveAsDto, SearchKind, SearchMode, SecretDto,
     SecretNameViewDto, SecretScopeDto, SemanticModelInfo, SemanticSearchStatus, Sender,
-    SettingsAutonomyDto, SettingsSectionDto, SetupProblem, SignInProgress, SourceRef, StaleReason,
-    StaleRule, StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
-    SystemLoad, SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind,
-    TaskContextView, TaskReview, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry,
-    TimelineLane, TimelineRef, TokenUsage, ToolCallStatus, ToolCheck, ToolKind, UsageMeterDto,
-    UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState, UsageSource, WaitMode,
+    SettingsAutonomyDto, SettingsSectionDto, SetupProblem, SignInProgress, SkillInputDto,
+    SkillSourceDto, SourceRef, StaleReason, StaleRule, StopReason, StorageClass, StorageDisk,
+    StorageItem, StorageItemKind, StorageReport, SystemLoad, SystemLoadSnapshot, Task, TaskBrief,
+    TaskCheckpoints, TaskContextKind, TaskContextView, TaskReview, TaskSize, TaskSpec, TaskStatus,
+    TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TokenUsage, ToolCallStatus, ToolCheck,
+    ToolKind, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
+    UsageSource, WaitMode,
 };
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};

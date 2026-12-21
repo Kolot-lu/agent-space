@@ -2,7 +2,7 @@
 
 use crate::{
     AgentId, AutonomyMode, AutonomyPolicy, McpServerInput, McpServerName, ModelChoice, RepoId,
-    RoleFilter, RoleName, RuleInput, SecretEnv, SecretImportItem,
+    RoleFilter, RoleName, RuleInput, SecretEnv, SecretImportItem, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -99,6 +99,32 @@ pub enum ChangeKind {
         /// Server name in the project.
         name: McpServerName,
     },
+    /// Add a project skill from a folder, git URL or repo path. Sensitive.
+    AddSkill {
+        /// Name, source and roles of the new skill.
+        input: SkillInput,
+    },
+    /// Change the role filter of a stored skill. Safe when `roles` ⊆ `from`.
+    SetSkillRoles {
+        /// Skill name in the project library.
+        name: SkillName,
+        /// Roles stored when the item was proposed. Filled by the service.
+        from: RoleFilter,
+        /// Requested roles.
+        roles: RoleFilter,
+    },
+    /// Remove a stored project skill. Safe; undo re-adds it.
+    RemoveSkill {
+        /// Skill name in the project library.
+        name: SkillName,
+    },
+    /// Attach an already approved skill to a task. Safe.
+    AttachSkill {
+        /// Task that receives the skill.
+        task: TaskId,
+        /// Skill name in the project or global library.
+        skill: SkillName,
+    },
 }
 
 impl ChangeKind {
@@ -110,8 +136,13 @@ impl ChangeKind {
             | Self::ProposeRule { .. }
             | Self::StartIndexing
             | Self::SetMcpServerEnabled { enabled: false, .. }
-            | Self::RemoveMcpServer { .. } => ChangeClass::Safe,
-            Self::ImportSecrets { .. } => ChangeClass::Sensitive,
+            | Self::RemoveMcpServer { .. }
+            | Self::RemoveSkill { .. }
+            | Self::AttachSkill { .. } => ChangeClass::Safe,
+            Self::ImportSecrets { .. }
+            | Self::AddMcpServer { .. }
+            | Self::SetMcpServerEnabled { enabled: true, .. }
+            | Self::AddSkill { .. } => ChangeClass::Sensitive,
             Self::SetAutonomy { policy } => {
                 if raises_autonomy(current, policy) {
                     ChangeClass::Sensitive
@@ -119,17 +150,17 @@ impl ChangeKind {
                     ChangeClass::Safe
                 }
             }
-            Self::AddMcpServer { .. } | Self::SetMcpServerEnabled { enabled: true, .. } => {
-                ChangeClass::Sensitive
-            }
-            Self::SetMcpServerRoles { from, roles, .. } => {
-                if roles.is_subset_of(from) {
-                    ChangeClass::Safe
-                } else {
-                    ChangeClass::Sensitive
-                }
-            }
+            Self::SetMcpServerRoles { from, roles, .. }
+            | Self::SetSkillRoles { from, roles, .. } => roles_class(from, roles),
         }
+    }
+}
+
+fn roles_class(from: &RoleFilter, roles: &RoleFilter) -> ChangeClass {
+    if roles.is_subset_of(from) {
+        ChangeClass::Safe
+    } else {
+        ChangeClass::Sensitive
     }
 }
 

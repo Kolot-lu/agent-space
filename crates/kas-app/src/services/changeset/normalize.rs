@@ -31,6 +31,10 @@ async fn normalize_one(
             let from = targets.tooling.stored_roles(project, &name).await?;
             Ok(ChangeKind::SetMcpServerRoles { name, from, roles })
         }
+        ChangeKind::SetSkillRoles { name, roles, .. } => {
+            let from = targets.tooling.stored_skill_roles(project, &name).await?;
+            Ok(ChangeKind::SetSkillRoles { name, from, roles })
+        }
         ChangeKind::AddMcpServer { input } => {
             let input = if matches!(author, ChangeAuthor::User) {
                 targets.tooling.sanitize_input(project, input).await?

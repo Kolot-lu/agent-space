@@ -14,6 +14,7 @@ pub mod process;
 mod progress;
 mod project_assets;
 pub mod secrets;
+mod skills;
 mod storage;
 mod url_opener;
 
@@ -30,5 +31,6 @@ pub use process::{ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, Stdi
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;
 pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
+pub use skills::FsSkillFiles;
 pub use storage::FsStorageScanner;
 pub use url_opener::SystemUrlOpener;

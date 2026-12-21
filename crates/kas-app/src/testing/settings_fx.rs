@@ -4,20 +4,20 @@
 
 use crate::ports::{
     AgentConnector, AutonomyRepo, EnvFiles, FeedRepo, MemoryRepo, RepoFiles, RuleRepo, SecretStore,
-    ToolingRepo,
+    SkillFiles, ToolingRepo,
 };
 use crate::testing::{
     FakeConnector, FakeEnvFiles, FakeRepoFiles, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    FakeToolingRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore, MemoryFakes,
-    RecordingDeliverer, RecordingEventBus, monogram_new_project, rejecting_memory_deps,
-    sample_model,
+    FakeSkillFiles, FakeToolingRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore,
+    MemoryFakes, RecordingDeliverer, RecordingEventBus, monogram_new_project,
+    rejecting_memory_deps, sample_model,
 };
 use crate::{
     AutonomyService, Deps, EventBus, MessageDeliverer, ProjectService, RulesService,
     SecretsService, SettingsService, ToolingService, services::MemoryService,
 };
 use kas_domain::{ModelDefaults, Project};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Connector that accepts the sample Claude/opus model.
@@ -81,11 +81,43 @@ pub fn tooling_service(
     files: &Arc<FakeRepoFiles>,
     repo: &Arc<FakeToolingRepo>,
 ) -> ToolingService {
+    tooling_service_at(deps, secrets, files, repo, std::env::temp_dir())
+}
+
+/// Tooling service over the given fakes, fake skill files and a temp data dir.
+#[must_use]
+pub fn tooling_on_fakes(
+    deps: Deps,
+    repo: Arc<dyn ToolingRepo>,
+    files: Arc<dyn RepoFiles>,
+    secrets: Arc<SecretsService>,
+) -> ToolingService {
+    ToolingService::new(
+        deps,
+        repo,
+        files,
+        secrets,
+        Arc::new(FakeSkillFiles::new()) as Arc<dyn SkillFiles>,
+        std::env::temp_dir(),
+    )
+}
+
+/// Tooling service whose global skill library lives under `data_dir`.
+#[must_use]
+pub fn tooling_service_at(
+    deps: &Deps,
+    secrets: SecretsService,
+    files: &Arc<FakeRepoFiles>,
+    repo: &Arc<FakeToolingRepo>,
+    data_dir: PathBuf,
+) -> ToolingService {
     ToolingService::new(
         deps.clone(),
         Arc::clone(repo) as Arc<dyn ToolingRepo>,
         Arc::clone(files) as Arc<dyn RepoFiles>,
         Arc::new(secrets),
+        Arc::new(FakeSkillFiles::new()) as Arc<dyn SkillFiles>,
+        data_dir,
     )
 }
 

@@ -6,4 +6,5 @@ mod cases;
 mod flow;
 mod launch;
 mod secrets;
+mod skills;
 mod support;

@@ -210,3 +210,6 @@ mod tests;
 #[cfg(test)]
 #[path = "tests_flow.rs"]
 mod tests_flow;
+#[cfg(test)]
+#[path = "tests_skills.rs"]
+mod tests_skills;

@@ -16,6 +16,7 @@ pub(crate) struct Fx {
     pub repo: std::sync::Arc<kas_app::testing::FakeToolingRepo>,
     pub project: kas_domain::ProjectId,
     pub other: kas_domain::ProjectId,
+    root: std::path::PathBuf,
     _git: tempfile::TempDir,
     _other_git: tempfile::TempDir,
 }
@@ -37,6 +38,7 @@ pub(crate) async fn fixture() -> Fx {
         repo: std::sync::Arc::clone(&bundle.tooling_repo),
         project: bundle.project_id(),
         other: bundle.other_id(),
+        root: git.path().to_path_buf(),
         bundle,
         _git: git,
         _other_git: other_git,
@@ -47,6 +49,12 @@ fn git_dir() -> tempfile::TempDir {
     let git = tempfile::tempdir().expect("git");
     write_bare_git_dir(git.path(), "main");
     git
+}
+
+impl Fx {
+    pub(crate) fn project_root(&self) -> &std::path::Path {
+        &self.root
+    }
 }
 
 pub(crate) fn owner() -> ProjectScope {

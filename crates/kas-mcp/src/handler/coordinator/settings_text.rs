@@ -1,9 +1,8 @@
 //! Compact text for settings, changesets and onboarding findings.
 
+use super::settings_labels::{class_label, kind_label, status_label};
 use kas_app::{MySettings, ProjectSettingsView, RoleModelSource, SecretNameView, SettingsSection};
-use kas_domain::{
-    ChangeAuthor, ChangeClass, ChangeKind, Changeset, ItemStatus, Project, RepoFindings, RepoId,
-};
+use kas_domain::{ChangeAuthor, ChangeKind, Changeset, ItemStatus, Project, RepoFindings, RepoId};
 use std::fmt::Write;
 
 const FINDINGS_LINE_CAP: usize = 200;
@@ -254,37 +253,6 @@ fn author_label(author: &ChangeAuthor) -> String {
         ChangeAuthor::Agent { agent } => format!("agent {agent}"),
         ChangeAuthor::Client { name } => format!("client {name}"),
         ChangeAuthor::System => "system".into(),
-    }
-}
-
-fn kind_label(kind: &ChangeKind) -> &'static str {
-    match kind {
-        ChangeKind::SetRoleModel { .. } => "set_role_model",
-        ChangeKind::ProposeRule { .. } => "propose_rule",
-        ChangeKind::StartIndexing => "start_indexing",
-        ChangeKind::ImportSecrets { .. } => "import_secrets",
-        ChangeKind::SetAutonomy { .. } => "set_autonomy",
-        ChangeKind::AddMcpServer { .. } => "add_mcp_server",
-        ChangeKind::SetMcpServerEnabled { .. } => "set_mcp_server_enabled",
-        ChangeKind::SetMcpServerRoles { .. } => "set_mcp_server_roles",
-        ChangeKind::RemoveMcpServer { .. } => "remove_mcp_server",
-    }
-}
-
-fn class_label(class: ChangeClass) -> &'static str {
-    match class {
-        ChangeClass::Safe => "safe",
-        ChangeClass::Sensitive => "sensitive",
-    }
-}
-
-fn status_label(status: &ItemStatus) -> String {
-    match status {
-        ItemStatus::Pending => "pending".into(),
-        ItemStatus::Applied => "applied".into(),
-        ItemStatus::Rejected => "rejected".into(),
-        ItemStatus::Failed { error } => format!("failed: {error}"),
-        ItemStatus::Undone => "undone".into(),
     }
 }
 

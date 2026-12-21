@@ -10,6 +10,8 @@ use kas_domain::{
 use kas_protocol::ChangeKindDto;
 use uuid::Uuid;
 
+use kas_domain::TaskId;
+
 const LEAK: &str = "super-secret-mcp-value-xx";
 
 #[test]
@@ -48,6 +50,28 @@ fn mcp_kinds_map_without_values() {
         ChangeKind::RemoveMcpServer {
             name: McpServerName::new("figma").expect("name"),
         },
+        ChangeKind::AddSkill {
+            input: kas_domain::SkillInput::new(
+                kas_domain::SkillName::new("nsh").expect("skill"),
+                kas_domain::SkillSource::Folder {
+                    path: "/skills/nsh".into(),
+                },
+                RoleFilter::All,
+            )
+            .expect("skill input"),
+        },
+        ChangeKind::RemoveSkill {
+            name: kas_domain::SkillName::new("nsh").expect("skill"),
+        },
+        ChangeKind::SetSkillRoles {
+            name: kas_domain::SkillName::new("nsh").expect("skill"),
+            from: RoleFilter::All,
+            roles: RoleFilter::All,
+        },
+        ChangeKind::AttachSkill {
+            task: TaskId::from_uuid(Uuid::from_u128(8)),
+            skill: kas_domain::SkillName::new("nsh").expect("skill"),
+        },
     ];
     for kind in kinds {
         let dto = kind_out(&kind);
@@ -59,6 +83,10 @@ fn mcp_kinds_map_without_values() {
                 | ChangeKindDto::SetMcpServerEnabled { .. }
                 | ChangeKindDto::SetMcpServerRoles { .. }
                 | ChangeKindDto::RemoveMcpServer { .. }
+                | ChangeKindDto::AddSkill { .. }
+                | ChangeKindDto::SetSkillRoles { .. }
+                | ChangeKindDto::RemoveSkill { .. }
+                | ChangeKindDto::AttachSkill { .. }
         ));
     }
 }

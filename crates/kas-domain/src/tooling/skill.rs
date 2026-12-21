@@ -156,4 +156,31 @@ impl Skill {
     pub fn digest(&self) -> &str {
         &self.digest
     }
+
+    /// Copy of this skill with a new role filter.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when roles are empty.
+    pub fn with_roles(&self, roles: RoleFilter) -> Result<Self, DomainError> {
+        let input = SkillInput::new(self.input.name.clone(), self.input.source.clone(), roles)?;
+        Ok(Self {
+            input,
+            ..self.clone()
+        })
+    }
+
+    /// Copy of this skill after a re-import. Roles and the enabled flag stay.
+    #[must_use]
+    pub fn refreshed(&self, description: String, digest: String, source: SkillSource) -> Self {
+        Self {
+            input: SkillInput {
+                name: self.input.name.clone(),
+                source,
+                roles: self.input.roles.clone(),
+            },
+            description,
+            digest,
+            ..self.clone()
+        }
+    }
 }

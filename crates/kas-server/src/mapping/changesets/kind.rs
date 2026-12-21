@@ -78,13 +78,34 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
             name: name.as_str().to_owned(),
             enabled: *enabled,
         },
-        ChangeKind::SetMcpServerRoles { name, from, roles } => ChangeKindDto::SetMcpServerRoles {
-            name: name.as_str().to_owned(),
-            from: Some(super::tooling::roles_out(from)),
-            roles: super::tooling::roles_out(roles),
-        },
+        ChangeKind::SetMcpServerRoles { name, from, roles } => {
+            let (from, roles) = role_pair(from, roles);
+            ChangeKindDto::SetMcpServerRoles {
+                name: name.as_str().to_owned(),
+                from,
+                roles,
+            }
+        }
+        ChangeKind::SetSkillRoles { name, from, roles } => {
+            let (from, roles) = role_pair(from, roles);
+            ChangeKindDto::SetSkillRoles {
+                name: name.as_str().to_owned(),
+                from,
+                roles,
+            }
+        }
         ChangeKind::RemoveMcpServer { name } => ChangeKindDto::RemoveMcpServer {
             name: name.as_str().to_owned(),
+        },
+        ChangeKind::AddSkill { input } => ChangeKindDto::AddSkill {
+            input: super::tooling::skill_input_out(input),
+        },
+        ChangeKind::RemoveSkill { name } => ChangeKindDto::RemoveSkill {
+            name: name.as_str().to_owned(),
+        },
+        ChangeKind::AttachSkill { task, skill } => ChangeKindDto::AttachSkill {
+            task: wire::TaskId::new(task.to_string()),
+            skill: skill.as_str().to_owned(),
         },
     }
 }
@@ -121,15 +142,27 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
         ChangeKindDto::SetMcpServerRoles { name, from, roles } => {
             Ok(ChangeKind::SetMcpServerRoles {
                 name: super::tooling::server_name_in(name)?,
-                from: match from {
-                    Some(filter) => super::tooling::roles_in(filter)?,
-                    None => kas_domain::RoleFilter::All,
-                },
+                from: filled_from(from)?,
                 roles: super::tooling::roles_in(roles)?,
             })
         }
+        ChangeKindDto::SetSkillRoles { name, from, roles } => Ok(ChangeKind::SetSkillRoles {
+            name: super::tooling::skill_name_in(name)?,
+            from: filled_from(from)?,
+            roles: super::tooling::roles_in(roles)?,
+        }),
         ChangeKindDto::RemoveMcpServer { name } => Ok(ChangeKind::RemoveMcpServer {
             name: super::tooling::server_name_in(name)?,
+        }),
+        ChangeKindDto::AddSkill { input } => Ok(ChangeKind::AddSkill {
+            input: super::tooling::skill_input_in(input)?,
+        }),
+        ChangeKindDto::RemoveSkill { name } => Ok(ChangeKind::RemoveSkill {
+            name: super::tooling::skill_name_in(name)?,
+        }),
+        ChangeKindDto::AttachSkill { task, skill } => Ok(ChangeKind::AttachSkill {
+            task: crate::mapping::ids::parse_task_id(&task)?,
+            skill: super::tooling::skill_name_in(skill)?,
         }),
     }
 }
@@ -203,6 +236,28 @@ fn policy_out(policy: &domain::AutonomyPolicy) -> wire::AutonomyPolicy {
             max_tokens: policy.budget().max_tokens,
             max_minutes: policy.budget().max_minutes,
         },
+    }
+}
+
+fn role_pair(
+    from: &kas_domain::RoleFilter,
+    roles: &kas_domain::RoleFilter,
+) -> (
+    Option<kas_protocol::RoleFilterDto>,
+    kas_protocol::RoleFilterDto,
+) {
+    (
+        Some(super::tooling::roles_out(from)),
+        super::tooling::roles_out(roles),
+    )
+}
+
+fn filled_from(
+    from: Option<kas_protocol::RoleFilterDto>,
+) -> Result<kas_domain::RoleFilter, ApiError> {
+    match from {
+        Some(filter) => super::tooling::roles_in(filter),
+        None => Ok(kas_domain::RoleFilter::All),
     }
 }
 

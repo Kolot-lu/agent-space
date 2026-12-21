@@ -19,6 +19,7 @@ mod permissions;
 mod project;
 mod questions;
 mod settings;
+mod settings_labels;
 mod settings_text;
 mod tasks;
 mod tooling;

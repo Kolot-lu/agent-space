@@ -193,6 +193,7 @@ async fn finish_compose(
         &ready.memory_stack,
         &graph,
         Arc::clone(&secrets),
+        config.data_dir.clone(),
     );
     graph.agents.bind_tooling(Arc::clone(&tooling));
     let onboarding =

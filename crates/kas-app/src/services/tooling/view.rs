@@ -1,6 +1,7 @@
 //! Listing views: env names and secret names, never values.
 
-use kas_domain::{McpServerName, McpTransport, RoleFilter, ToolSource};
+use kas_domain::{McpServerName, McpTransport, RoleFilter, SkillName, SkillSource, ToolSource};
+use std::path::PathBuf;
 
 /// One env or header binding as the UI and agents may see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,34 @@ pub enum TransportView {
         /// Header names.
         headers: Vec<EnvBindingView>,
     },
+}
+
+/// One listed skill. Global rows have `global == true`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillView {
+    /// Skill name.
+    pub name: SkillName,
+    /// Short description from `SKILL.md`.
+    pub description: String,
+    /// Role filter.
+    pub roles: RoleFilter,
+    /// Whether launch offers the skill.
+    pub enabled: bool,
+    /// Source the files were imported from.
+    pub source: SkillSource,
+    /// True when the skill lives in the global library.
+    pub global: bool,
+}
+
+/// Skill offered at launch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchSkillRef {
+    /// Skill name.
+    pub name: SkillName,
+    /// Short description.
+    pub description: String,
+    /// Library directory of the copied files.
+    pub dir: PathBuf,
 }
 
 impl TransportView {

@@ -138,6 +138,11 @@ path = "tests/env_files.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "skills"
+path = "tests/skills.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "storage_scan"
 path = "tests/storage_scan.rs"
 required-features = ["testing"]

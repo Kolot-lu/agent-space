@@ -3,11 +3,11 @@
 use crate::mapping::ids::parse_secret_id;
 use kas_domain::{
     self as domain, EnvBinding, EnvValue, McpServerInput, McpServerName, McpTransport, RoleFilter,
-    RoleName,
+    RoleName, SkillInput, SkillName, SkillSource,
 };
 use kas_protocol::{
     self as wire, ApiError, EnvBindingDto, ErrorCode, McpServerInputDto, McpTransportDto,
-    RoleFilterDto,
+    RoleFilterDto, SkillInputDto, SkillSourceDto,
 };
 
 pub(super) fn input_out(input: &McpServerInput) -> McpServerInputDto {
@@ -51,6 +51,46 @@ pub(super) fn roles_in(roles: RoleFilterDto) -> Result<RoleFilter, ApiError> {
 
 pub(super) fn server_name_in(name: String) -> Result<McpServerName, ApiError> {
     McpServerName::new(name).map_err(|err| invalid(&err))
+}
+
+pub(super) fn skill_name_in(name: String) -> Result<SkillName, ApiError> {
+    SkillName::new(name).map_err(|err| invalid(&err))
+}
+
+pub(super) fn skill_input_out(input: &SkillInput) -> SkillInputDto {
+    SkillInputDto {
+        name: input.name().as_str().to_owned(),
+        source: skill_source_out(input.source()),
+        roles: roles_out(input.roles()),
+    }
+}
+
+pub(super) fn skill_input_in(input: SkillInputDto) -> Result<SkillInput, ApiError> {
+    SkillInput::new(
+        skill_name_in(input.name)?,
+        skill_source_in(input.source),
+        roles_in(input.roles)?,
+    )
+    .map_err(|err| invalid(&err))
+}
+
+fn skill_source_out(source: &SkillSource) -> SkillSourceDto {
+    match source {
+        SkillSource::Folder { path } => SkillSourceDto::Folder { path: path.clone() },
+        SkillSource::Git { url, rev } => SkillSourceDto::Git {
+            url: url.clone(),
+            rev: rev.clone(),
+        },
+        SkillSource::Repo { path } => SkillSourceDto::Repo { path: path.clone() },
+    }
+}
+
+fn skill_source_in(source: SkillSourceDto) -> SkillSource {
+    match source {
+        SkillSourceDto::Folder { path } => SkillSource::Folder { path },
+        SkillSourceDto::Git { url, rev } => SkillSource::Git { url, rev },
+        SkillSourceDto::Repo { path } => SkillSource::Repo { path },
+    }
 }
 
 fn transport_out(transport: &McpTransport) -> McpTransportDto {

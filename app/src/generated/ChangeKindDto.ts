@@ -6,6 +6,8 @@ import type { ModelChoice } from "./ModelChoice";
 import type { RepoId } from "./RepoId";
 import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleInput } from "./RuleInput";
+import type { SkillInputDto } from "./SkillInputDto";
+import type { TaskId } from "./TaskId";
 
 /**
  * What one changeset item does. Tagged like the domain `ChangeKind` serde shape.
@@ -74,4 +76,32 @@ roles: RoleFilterDto, } | { "type": "remove_mcp_server",
 /**
  * Server name.
  */
-name: string, };
+name: string, } | { "type": "add_skill", 
+/**
+ * Name, source and roles.
+ */
+input: SkillInputDto, } | { "type": "set_skill_roles", 
+/**
+ * Skill name.
+ */
+name: string, 
+/**
+ * Roles at propose time, when already filled.
+ */
+from?: RoleFilterDto, 
+/**
+ * Requested roles.
+ */
+roles: RoleFilterDto, } | { "type": "remove_skill", 
+/**
+ * Skill name.
+ */
+name: string, } | { "type": "attach_skill", 
+/**
+ * Task that receives the skill.
+ */
+task: TaskId, 
+/**
+ * Skill name.
+ */
+skill: string, };

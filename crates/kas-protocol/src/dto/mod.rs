@@ -45,7 +45,7 @@ pub use changesets::{
     OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingStackItemDto, OnboardingStackKindDto,
     ProjectSettingsDto, RepoOnboardingFindingsDto, RepoSettingsViewDto, RoleFilterDto,
     RoleModelSourceDto, RoleModelViewDto, RuleCountsDto, SecretNameViewDto, SettingsAutonomyDto,
-    SettingsSectionDto,
+    SettingsSectionDto, SkillInputDto, SkillSourceDto,
 };
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,

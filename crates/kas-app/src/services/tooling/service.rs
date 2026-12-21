@@ -5,7 +5,7 @@ use super::launch::LaunchServers;
 use super::parse::{ParsedServer, bindings_of, parse_mcp_json};
 use super::repo::read_repo_servers;
 use super::view::{EnvBindingView, McpServerView, TransportView};
-use crate::ports::{RepoFiles, ToolingRepo};
+use crate::ports::{RepoFiles, SkillFiles, ToolingRepo};
 use crate::services::SecretsService;
 use crate::services::lookup::load_project;
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
@@ -14,6 +14,7 @@ use kas_domain::{
     RoleName, ToolSource,
 };
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Lists, stores and resolves project MCP servers.
@@ -23,22 +24,28 @@ pub struct ToolingService {
     pub(super) repo: Arc<dyn ToolingRepo>,
     pub(super) files: Arc<dyn RepoFiles>,
     pub(super) secrets: Arc<SecretsService>,
+    pub(super) skill_files: Arc<dyn SkillFiles>,
+    pub(super) data_dir: PathBuf,
 }
 
 impl ToolingService {
-    /// Builds the service over shared deps, tooling storage, repo files and secrets.
+    /// Builds the service over shared deps, tooling storage, repo files, secrets and skill files.
     #[must_use]
     pub fn new(
         deps: Deps,
         repo: Arc<dyn ToolingRepo>,
         files: Arc<dyn RepoFiles>,
         secrets: Arc<SecretsService>,
+        skill_files: Arc<dyn SkillFiles>,
+        data_dir: PathBuf,
     ) -> Self {
         Self {
             deps,
             repo,
             files,
             secrets,
+            skill_files,
+            data_dir,
         }
     }
 

@@ -4,7 +4,9 @@ mod findings;
 mod settings;
 mod tooling;
 
-pub use tooling::{EnvBindingDto, McpServerInputDto, McpTransportDto, RoleFilterDto};
+pub use tooling::{
+    EnvBindingDto, McpServerInputDto, McpTransportDto, RoleFilterDto, SkillInputDto, SkillSourceDto,
+};
 
 pub use findings::{
     OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto, OnboardingRuleFileDto,
@@ -16,7 +18,7 @@ pub use settings::{
 };
 
 use crate::dto::{AutonomyPolicy, EnvImportItemDto, ModelChoice, RuleInput};
-use crate::ids::{AgentId, ChangesetId, ProjectId, RepoId, UnixMillis};
+use crate::ids::{AgentId, ChangesetId, ProjectId, RepoId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -103,6 +105,34 @@ pub enum ChangeKindDto {
     RemoveMcpServer {
         /// Server name.
         name: String,
+    },
+    /// Add a project skill.
+    AddSkill {
+        /// Name, source and roles.
+        input: SkillInputDto,
+    },
+    /// Change the role filter of a stored skill. `from` may be omitted; the service fills it.
+    SetSkillRoles {
+        /// Skill name.
+        name: String,
+        /// Roles at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<RoleFilterDto>,
+        /// Requested roles.
+        roles: RoleFilterDto,
+    },
+    /// Remove a stored project skill.
+    RemoveSkill {
+        /// Skill name.
+        name: String,
+    },
+    /// Attach an approved skill to a task.
+    AttachSkill {
+        /// Task that receives the skill.
+        task: TaskId,
+        /// Skill name.
+        skill: String,
     },
 }
 

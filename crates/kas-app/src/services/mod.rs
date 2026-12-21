@@ -94,8 +94,8 @@ pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
 pub use timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService};
 pub use tooling::{
-    CatalogEntry, EnvBindingView, LaunchServers, McpRequest, McpServerView, ParsedServer,
-    ToolingService, TransportView, list_catalog, parse_mcp_json,
+    CatalogEntry, EnvBindingView, LaunchServers, LaunchSkillRef, McpRequest, McpServerView,
+    ParsedServer, SkillView, ToolingService, TransportView, list_catalog, parse_mcp_json,
 };
 
 /// Locks a mutex, recovering from poison instead of panicking.

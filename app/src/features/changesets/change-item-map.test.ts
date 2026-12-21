@@ -51,6 +51,26 @@ const KINDS: readonly ChangeKindDto[] = [
     roles: { type: "roles", roles: ["ui"] },
   },
   { type: "remove_mcp_server", name: "github" },
+  {
+    type: "add_skill",
+    input: {
+      name: "nsh",
+      source: { type: "folder", path: "/skills/nsh" },
+      roles: { type: "all" },
+    },
+  },
+  {
+    type: "set_skill_roles",
+    name: "nsh",
+    from: { type: "all" },
+    roles: { type: "roles", roles: ["ui"] },
+  },
+  { type: "remove_skill", name: "nsh" },
+  {
+    type: "attach_skill",
+    task: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    skill: "nsh",
+  },
 ];
 
 const STATUSES: readonly ItemStatusDto[] = [
@@ -84,6 +104,18 @@ test("every kind maps to a group, label and source", () => {
   );
   expect(mapChangeItem(item(KINDS[8]!, "applied", true)).label).toBe(
     "Remove MCP server github",
+  );
+  expect(mapChangeItem(item(KINDS[9]!, "pending", false)).label).toBe(
+    "Add skill nsh",
+  );
+  expect(mapChangeItem(item(KINDS[10]!, "applied", true)).label).toBe(
+    "Set skill nsh roles",
+  );
+  expect(mapChangeItem(item(KINDS[11]!, "applied", true)).label).toBe(
+    "Remove skill nsh",
+  );
+  expect(mapChangeItem(item(KINDS[12]!, "applied", true)).label).toBe(
+    "Attach skill nsh",
   );
   expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
     "Keep secrets out of git",

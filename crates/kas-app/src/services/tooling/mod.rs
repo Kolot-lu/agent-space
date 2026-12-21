@@ -8,6 +8,9 @@ mod repo;
 mod request;
 mod resolve;
 mod service;
+mod skills;
+mod skills_launch;
+mod skills_mutate;
 mod vault;
 mod view;
 
@@ -16,4 +19,4 @@ pub use launch::LaunchServers;
 pub use parse::{ParsedServer, parse_mcp_json};
 pub use request::McpRequest;
 pub use service::ToolingService;
-pub use view::{EnvBindingView, McpServerView, TransportView};
+pub use view::{EnvBindingView, LaunchSkillRef, McpServerView, SkillView, TransportView};

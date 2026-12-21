@@ -174,12 +174,10 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             secrets: Arc::clone(&bind_secrets),
             autonomy: Arc::clone(&bind_autonomy),
             files: Arc::new(kas_app::testing::FakeRepoFiles::new()),
-            tooling: Arc::new(kas_app::ToolingService::new(
+            tooling: Arc::new(kas_app::testing::tooling_on_fakes(
                 deps.clone(),
-                Arc::new(kas_app::testing::FakeToolingRepo::new())
-                    as Arc<dyn kas_app::ports::ToolingRepo>,
-                Arc::new(kas_app::testing::FakeRepoFiles::new())
-                    as Arc<dyn kas_app::ports::RepoFiles>,
+                Arc::new(kas_app::testing::FakeToolingRepo::new()),
+                Arc::new(kas_app::testing::FakeRepoFiles::new()),
                 Arc::clone(&bind_secrets),
             )),
         });

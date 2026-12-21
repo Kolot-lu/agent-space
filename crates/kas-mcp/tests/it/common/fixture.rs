@@ -309,10 +309,10 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     reports.bind_autonomy(Arc::clone(&autonomy));
     agents.bind_reports(Arc::clone(&reports));
     let detector = Arc::new(FakeRepoDetector::new());
-    let tooling = Arc::new(kas_app::ToolingService::new(
+    let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
         changeset_deps.clone(),
-        Arc::new(kas_app::testing::FakeToolingRepo::new()) as Arc<dyn kas_app::ports::ToolingRepo>,
-        Arc::new(kas_app::testing::FakeRepoFiles::new()) as Arc<dyn kas_app::ports::RepoFiles>,
+        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::new(kas_app::testing::FakeRepoFiles::new()),
         Arc::clone(&secrets),
     ));
     agents.bind_tooling(Arc::clone(&tooling));

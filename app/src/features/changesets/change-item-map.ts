@@ -34,7 +34,7 @@ const GROUP_LABEL: Record<ChangeGroupId, string> = {
   secrets: "Secrets",
   indexing: "Indexing",
   autonomy: "Autonomy",
-  tooling: "MCP servers",
+  tooling: "MCP servers and skills",
 };
 
 /**
@@ -73,6 +73,10 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
     case "set_mcp_server_enabled":
     case "set_mcp_server_roles":
     case "remove_mcp_server":
+    case "add_skill":
+    case "set_skill_roles":
+    case "remove_skill":
+    case "attach_skill":
       return "tooling";
   }
 }
@@ -112,6 +116,14 @@ function labelOf(kind: ChangeKindDto): string {
       return `Set MCP server ${kind.name} roles`;
     case "remove_mcp_server":
       return `Remove MCP server ${kind.name}`;
+    case "add_skill":
+      return `Add skill ${kind.input.name}`;
+    case "set_skill_roles":
+      return `Set skill ${kind.name} roles`;
+    case "remove_skill":
+      return `Remove skill ${kind.name}`;
+    case "attach_skill":
+      return `Attach skill ${kind.skill}`;
   }
 }
 
@@ -133,6 +145,13 @@ function sourceOf(kind: ChangeKindDto): string {
     case "set_mcp_server_roles":
     case "remove_mcp_server":
       return kind.name;
+    case "add_skill":
+      return kind.input.name;
+    case "set_skill_roles":
+    case "remove_skill":
+      return kind.name;
+    case "attach_skill":
+      return kind.skill;
   }
 }
 
