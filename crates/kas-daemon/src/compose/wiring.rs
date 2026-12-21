@@ -230,6 +230,7 @@ pub(super) fn app_deps(
         ids: Arc::new(UuidV7IdGen),
         launch: Arc::new(ProviderLaunchPrep::new(settings, secrets, roots)),
         env_guard: Arc::new(FsEnvGuardFiles::new()) as Arc<dyn EnvGuardFiles>,
+        kas_bin: std::env::current_exe().ok(),
     }
 }
 

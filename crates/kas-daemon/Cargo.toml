@@ -34,12 +34,17 @@ axum = { workspace = true }
 clap = { workspace = true }
 directories = { workspace = true }
 futures-util = { workspace = true, features = ["sink"] }
+reqwest = { workspace = true }
 rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+serde = { workspace = true }
 serde_json = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = [
+    "io-std",
+    "io-util",
     "macros",
     "net",
+    "process",
     "rt-multi-thread",
     "signal",
     "sync",
@@ -61,6 +66,7 @@ http-body-util = "0.1"
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = [
+    "io-util",
     "macros",
     "net",
     "rt-multi-thread",

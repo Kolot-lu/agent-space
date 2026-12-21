@@ -2,6 +2,7 @@
 
 mod deliver;
 mod plan;
+mod secrets;
 mod sections;
 mod service;
 mod skills;

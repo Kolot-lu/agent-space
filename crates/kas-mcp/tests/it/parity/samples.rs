@@ -595,6 +595,7 @@ fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
             scope: SecretScopeDto::Project,
             env: "staging".into(),
             value: SensitiveString::new("fake-parity-secret"),
+            roles: None,
         },
         Command::UpdateSecret {
             secret: secret.clone(),
@@ -615,6 +616,14 @@ fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
             items: Vec::new(),
             overwrite: false,
             delete_source: false,
+        },
+        Command::ListSecretUses {
+            project: project.clone(),
+            limit: 10,
+        },
+        Command::SetSecretRoles {
+            secret: secret.clone(),
+            roles: kas_protocol::RoleFilterDto::All,
         },
     ]
     .into_iter()

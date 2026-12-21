@@ -22,6 +22,7 @@ async fn secret_commands_round_trip_without_leaking_values() {
             scope: SecretScopeDto::Project,
             env: "default".into(),
             value: SensitiveString::new(SEEDED),
+            roles: None,
         },
     )
     .await;

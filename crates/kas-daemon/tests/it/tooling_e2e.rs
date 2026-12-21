@@ -33,6 +33,7 @@ async fn create_github_secret(ui: &mut crate::common::SeenUi, project: &ProjectI
                 scope: SecretScopeDto::Project,
                 env: "default".into(),
                 value: SensitiveString::new(LEAK),
+                roles: None,
             },
         )
         .await

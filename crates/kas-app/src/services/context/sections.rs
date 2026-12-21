@@ -75,6 +75,9 @@ impl ContextService {
     async fn task_section(&self, task: &Task) -> AppResult<PackSection> {
         let mut items = vec![pack_item(task_card(task), PackSource::Task(task.id()))];
         items.extend(self.plan_pack_items(task).await?);
+        if let Some(line) = self.secrets_hint(task).await? {
+            items.push(pack_item(line, PackSource::Task(task.id())));
+        }
         Ok(pack_section(PackSectionKind::Task, items))
     }
 

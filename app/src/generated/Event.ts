@@ -160,7 +160,11 @@ project: ProjectId, } | { "type": "secrets_changed",
 /**
  * Project whose secrets changed.
  */
-project_id: ProjectId, } | { "type": "changeset_changed", 
+project_id: ProjectId, } | { "type": "secret_used", 
+/**
+ * Project that owns the secret.
+ */
+project: ProjectId, } | { "type": "changeset_changed", 
 /**
  * Project that owns the changeset.
  */

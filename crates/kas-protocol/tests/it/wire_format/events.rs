@@ -135,3 +135,21 @@ fn project_includes_repos() {
         }),
     );
 }
+
+#[test]
+fn secret_used_event_shape() {
+    let msg = ServerMessage::Event {
+        event: Event::SecretUsed {
+            project: ProjectId::new("p1"),
+        },
+    };
+    let json = serde_json::to_string(&msg).unwrap();
+    assert!(!json.contains("value"), "{json}");
+    assert_wire(
+        &msg,
+        json!({
+            "type": "event",
+            "event": { "type": "secret_used", "project": "p1" }
+        }),
+    );
+}

@@ -413,6 +413,11 @@ pub enum CommandOutput {
         /// Whether the source file was deleted.
         deleted_source: bool,
     },
+    /// Newest secret injections of a project. Values are never included.
+    SecretUses {
+        /// Audit rows, newest first.
+        uses: Vec<dto::SecretUseDto>,
+    },
     /// Questions of a project, newest first.
     Questions {
         /// Questions in list order.

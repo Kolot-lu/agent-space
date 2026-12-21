@@ -1023,6 +1023,10 @@ pub enum Command {
         env: String,
         /// Vault value. Redacted in `Debug`.
         value: SensitiveString,
+        /// Who may use the secret. Omitted means every role.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        roles: Option<RoleFilterDto>,
     },
     /// Updates description and/or vault value.
     /// Returns [`CommandOutput::Secret`](crate::CommandOutput::Secret).
@@ -1067,6 +1071,22 @@ pub enum Command {
         overwrite: bool,
         /// Delete the source file after every value is stored.
         delete_source: bool,
+    },
+    /// Newest injection rows of a project. Values are never included.
+    /// Returns [`CommandOutput::SecretUses`](crate::CommandOutput::SecretUses).
+    ListSecretUses {
+        /// Project whose audit rows to list.
+        project: ProjectId,
+        /// Maximum number of rows to return.
+        limit: u32,
+    },
+    /// Replaces who may use a secret.
+    /// Returns [`CommandOutput::Secret`](crate::CommandOutput::Secret).
+    SetSecretRoles {
+        /// Secret to update.
+        secret: SecretId,
+        /// New role filter.
+        roles: RoleFilterDto,
     },
     /// Newest questions of a project.
     /// Returns [`CommandOutput::Questions`](crate::CommandOutput::Questions).

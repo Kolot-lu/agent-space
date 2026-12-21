@@ -7,6 +7,7 @@
 mod access;
 mod app;
 mod auth;
+mod exec_secrets;
 mod format;
 mod handler;
 mod resolve;

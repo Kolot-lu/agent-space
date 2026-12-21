@@ -5,6 +5,7 @@ mod autonomy;
 mod commands;
 mod commands_secrets;
 mod common;
+mod exec_resolve;
 mod gate;
 mod limits;
 mod mcp_http;

@@ -2,11 +2,12 @@
 
 use super::ids::{parse_repo_id, parse_secret_id};
 use super::time::unix_millis;
+use super::tooling::roles_out;
 use kas_app::{EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret};
-use kas_domain::{self as domain, SecretEnv, SecretName, SecretValue};
+use kas_domain::{self as domain, SecretEnv, SecretName, SecretUse, SecretValue};
 use kas_protocol::{
-    self as wire, ApiError, EnvFindingDto, EnvImportItemDto, EnvKeyDto, ErrorCode, SecretDto,
-    SecretScopeDto,
+    self as wire, ApiError, EnvFindingDto, EnvImportItemDto, EnvKeyDto, ErrorCode, RoleFilterDto,
+    SecretDto, SecretScopeDto, SecretUseDto,
 };
 use std::path::PathBuf;
 
@@ -20,8 +21,26 @@ pub(crate) fn secret(secret: &domain::Secret) -> SecretDto {
         description: secret.description().to_owned(),
         scope: scope_out(secret.scope()),
         env: secret.env().as_str().to_owned(),
+        roles: roles_out(secret.roles()),
         created_at: unix_millis(secret.created_at()),
         updated_at: unix_millis(secret.updated_at()),
+    }
+}
+
+/// Maps one audit row onto the wire DTO. Names are looked up by the caller.
+#[must_use]
+pub(crate) fn secret_use(
+    used: &SecretUse,
+    secret_name: String,
+    agent_name: Option<String>,
+) -> SecretUseDto {
+    SecretUseDto {
+        secret: wire::SecretId::new(used.secret().to_string()),
+        secret_name,
+        agent: used.agent().map(|id| wire::AgentId::new(id.to_string())),
+        agent_name,
+        command: used.command().map(str::to_owned),
+        at: unix_millis(used.at()),
     }
 }
 
@@ -35,14 +54,19 @@ pub(crate) fn create_in(
     scope: &SecretScopeDto,
     env: &str,
     value: &str,
+    roles: Option<RoleFilterDto>,
 ) -> Result<(NewSecret, SecretValue), ApiError> {
+    let roles = match roles {
+        Some(filter) => Some(super::roles_in(filter)?),
+        None => None,
+    };
     Ok((
         NewSecret {
             name: name_in(name)?,
             description,
             scope: scope_in(scope)?,
             env: env_in(env)?,
-            roles: None,
+            roles,
         },
         value_in(value)?,
     ))

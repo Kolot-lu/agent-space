@@ -106,7 +106,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::UpdateSecret { .. }
         | Command::DeleteSecret { .. }
         | Command::ScanEnvFiles { .. }
-        | Command::ImportEnv { .. } => {
+        | Command::ImportEnv { .. }
+        | Command::ListSecretUses { .. }
+        | Command::SetSecretRoles { .. } => {
             Parity::UiOnly("secret values and .env import are user flows")
         }
         Command::GetQuestion { .. } | Command::CancelQuestion { .. } => {
@@ -424,6 +426,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::DeleteSecret { .. } => "DeleteSecret",
         Command::ScanEnvFiles { .. } => "ScanEnvFiles",
         Command::ImportEnv { .. } => "ImportEnv",
+        Command::ListSecretUses { .. } => "ListSecretUses",
+        Command::SetSecretRoles { .. } => "SetSecretRoles",
         Command::ListQuestions { .. } => "ListQuestions",
         Command::GetQuestion { .. } => "GetQuestion",
         Command::AnswerQuestion { .. } => "AnswerQuestion",

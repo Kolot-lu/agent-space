@@ -252,6 +252,8 @@ pub(crate) async fn seed_agent(
 
 #[path = "agent_service/delivery_limits.rs"]
 mod delivery_limits;
+#[path = "agent_service/exec_env.rs"]
+mod exec_env;
 #[path = "agent_service/lifecycle.rs"]
 mod lifecycle;
 #[path = "agent_service/permission_mode.rs"]

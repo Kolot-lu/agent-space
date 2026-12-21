@@ -54,6 +54,7 @@ fn create_secret_command_shape_and_debug_hides_value() {
         scope: SecretScopeDto::Project,
         env: "default".into(),
         value: SensitiveString::new(FAKE_VALUE),
+        roles: None,
     };
     let debug = format!("{command:?}");
     assert!(!debug.contains(FAKE_VALUE), "{debug}");
@@ -238,6 +239,7 @@ fn sample_secret() -> SecretDto {
             repo: RepoId::new("r1"),
         },
         env: "default".into(),
+        roles: RoleFilterDto::All,
         created_at: UnixMillis(1),
         updated_at: UnixMillis(2),
     }
@@ -251,6 +253,7 @@ fn sample_secret_json() -> serde_json::Value {
         "description": "token",
         "scope": { "kind": "repo", "repo": "r1" },
         "env": "default",
+        "roles": { "type": "all" },
         "created_at": 1,
         "updated_at": 2
     })

@@ -283,10 +283,18 @@ fn usage_changed_maps_to_wire() {
 }
 
 #[test]
-fn secret_used_has_no_wire_event() {
+fn secret_used_maps_to_wire() {
     let project = kas_domain::ProjectId::from_uuid(Uuid::from_u128(11));
     let secret = kas_domain::SecretId::from_uuid(Uuid::from_u128(12));
-    assert_eq!(super::event(AppEvent::SecretUsed { project, secret }), None);
+    let wire = mapped(AppEvent::SecretUsed { project, secret });
+    assert_eq!(
+        wire,
+        Event::SecretUsed {
+            project: kas_protocol::ProjectId::new(project.to_string()),
+        }
+    );
+    let json = serde_json::to_string(&wire).expect("json");
+    assert!(!json.contains("fake"), "{json}");
 }
 
 #[test]

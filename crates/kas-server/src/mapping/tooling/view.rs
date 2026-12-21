@@ -115,7 +115,7 @@ fn source_out(source: &ToolSource) -> McpServerSourceDto {
     }
 }
 
-pub(super) fn roles_out(roles: &RoleFilter) -> RoleFilterDto {
+pub(crate) fn roles_out(roles: &RoleFilter) -> RoleFilterDto {
     let RoleFilter::Roles(names) = roles else {
         return RoleFilterDto::All;
     };

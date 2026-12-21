@@ -99,6 +99,7 @@ pub fn memory_deps_with_mcp(
         ids: Arc::new(SequentialIdGen::new()),
         launch: Arc::new(NoopLaunchPrep),
         env_guard: Arc::new(FakeEnvGuardFiles::new()),
+        kas_bin: None,
     }
 }
 

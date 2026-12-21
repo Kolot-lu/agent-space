@@ -90,7 +90,7 @@ pub(crate) use rules_import::{
     rule_export_file, rule_format_in, rule_import_preview, rule_import_source,
 };
 pub(crate) use secrets::{
-    create_in, finding, import_in, imported, opt_env, secret, secret_id, update_in,
+    create_in, finding, import_in, imported, opt_env, secret, secret_id, secret_use, update_in,
 };
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,

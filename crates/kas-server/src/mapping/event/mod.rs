@@ -98,9 +98,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::OverlapsChanged { project } => Event::OverlapsChanged {
             project_id: wire::ProjectId::new(project.to_string()),
         },
-        AppEvent::PlanChanged { project } => Event::PlanChanged {
-            project: wire::ProjectId::new(project.to_string()),
-        },
+        AppEvent::PlanChanged { project } => plan_changed(project),
         AppEvent::RulesChanged { project } => rules_changed(project),
         AppEvent::ReportCreated { report: r } => Event::ReportCreated {
             report: super::report::report(&r),
@@ -116,7 +114,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::UsageChanged { project } => usage_changed(project),
         AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
-        AppEvent::SecretUsed { .. } => return None,
+        AppEvent::SecretUsed { project, .. } => secret_used(project),
     }
     .into()
 }
@@ -144,6 +142,18 @@ fn autonomy_changed(project: kas_domain::ProjectId) -> Event {
 fn secrets_changed(project: kas_domain::ProjectId) -> Event {
     Event::SecretsChanged {
         project_id: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn secret_used(project: kas_domain::ProjectId) -> Event {
+    Event::SecretUsed {
+        project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn plan_changed(project: kas_domain::ProjectId) -> Event {
+    Event::PlanChanged {
+        project: wire::ProjectId::new(project.to_string()),
     }
 }
 

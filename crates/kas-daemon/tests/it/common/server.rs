@@ -157,6 +157,15 @@ pub(crate) async fn compose_serve_with_deps(
     (deps, spawn_router(listener, app), data)
 }
 
+/// Serves a composed daemon and returns its MCP token registry plus the bound address.
+pub(crate) fn serve_composed(
+    composed: kas_daemon::Composed,
+) -> (Arc<kas_mcp::TokenRegistry>, SocketAddr) {
+    let tokens = Arc::clone(&composed.mcp_tokens);
+    let (router, listener) = composed.into_router_and_listener();
+    (tokens, spawn_router(listener, router))
+}
+
 /// Serves `app` on an already-bound listener and returns the bound address.
 pub(crate) fn spawn_router(listener: tokio::net::TcpListener, app: axum::Router) -> SocketAddr {
     let addr = listener.local_addr().expect("addr");

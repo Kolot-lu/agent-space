@@ -61,6 +61,7 @@ import type { RuleIssue } from "./RuleIssue";
 import type { RulePairIssue } from "./RulePairIssue";
 import type { RuleView } from "./RuleView";
 import type { SecretDto } from "./SecretDto";
+import type { SecretUseDto } from "./SecretUseDto";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SkillViewDto } from "./SkillViewDto";
 import type { StaleRule } from "./StaleRule";
@@ -439,7 +440,11 @@ skipped_existing: Array<string>,
 /**
  * Whether the source file was deleted.
  */
-deleted_source: boolean, } | { "type": "questions", 
+deleted_source: boolean, } | { "type": "secret_uses", 
+/**
+ * Audit rows, newest first.
+ */
+uses: Array<SecretUseDto>, } | { "type": "questions", 
 /**
  * Questions in list order.
  */

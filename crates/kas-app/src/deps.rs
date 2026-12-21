@@ -7,6 +7,7 @@ use crate::ports::{
     MessageRepo, PermissionRepo, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
     Workspace,
 };
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Shared handles to every application port used by services.
@@ -54,4 +55,7 @@ pub struct Deps {
     pub launch: Arc<dyn LaunchPrep>,
     /// Writes provider `.env*` deny rules into agent worktrees.
     pub env_guard: Arc<dyn EnvGuardFiles>,
+    /// Absolute path of the running `kas` binary, injected as `KAS_BIN` on spawn.
+    /// `None` leaves the variable unset. The application layer never calls `current_exe`.
+    pub kas_bin: Option<PathBuf>,
 }

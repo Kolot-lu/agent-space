@@ -217,6 +217,10 @@ async fn finish_compose(
         .memory_stack
         .context
         .bind_tooling(Arc::clone(&tooling));
+    ready
+        .memory_stack
+        .context
+        .bind_secrets(Arc::clone(&secrets));
     let onboarding =
         settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
     let services = finish::assemble_services(

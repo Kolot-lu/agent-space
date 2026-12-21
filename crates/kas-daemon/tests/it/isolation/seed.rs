@@ -126,6 +126,7 @@ async fn seed_secret_and_file(world: &mut World) {
             scope: SecretScopeDto::Project,
             env: "default".into(),
             value: SensitiveString::new("beta-secret-value"),
+            roles: None,
         })
         .await
     {

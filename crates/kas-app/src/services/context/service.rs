@@ -3,7 +3,9 @@
 use super::sections::Candidates;
 use crate::ports::{ContextSnapshotRepo, PlanRepo};
 use crate::services::lookup::not_found;
-use crate::services::{MailboxService, MemoryService, RulesService, ToolingService};
+use crate::services::{
+    MailboxService, MemoryService, RulesService, SecretsService, ToolingService,
+};
 use crate::{AppResult, Deps, ProjectScope};
 use kas_domain::{ContextPack, TaskId, fit_pack};
 use std::sync::{Arc, Mutex};
@@ -24,6 +26,7 @@ pub struct ContextService {
     pub(super) snapshots: Option<Arc<dyn ContextSnapshotRepo>>,
     pub(super) mailbox: Option<Arc<MailboxService>>,
     pub(super) tooling: Mutex<Option<Arc<ToolingService>>>,
+    pub(super) secrets: Mutex<Option<Arc<SecretsService>>>,
 }
 
 impl ContextService {
@@ -38,6 +41,7 @@ impl ContextService {
             snapshots: None,
             mailbox: None,
             tooling: Mutex::new(None),
+            secrets: Mutex::new(None),
         }
     }
 
@@ -48,6 +52,15 @@ impl ContextService {
 
     pub(super) fn tooling(&self) -> Option<Arc<ToolingService>> {
         crate::services::lock(&self.tooling).clone()
+    }
+
+    /// Binds secret metadata so packs can mention `kas exec` when the role may use a secret.
+    pub fn bind_secrets(&self, secrets: Arc<SecretsService>) {
+        *crate::services::lock(&self.secrets) = Some(secrets);
+    }
+
+    pub(super) fn secrets(&self) -> Option<Arc<SecretsService>> {
+        crate::services::lock(&self.secrets).clone()
     }
 
     /// Adds plan context (task nodes and phase goal) to packs built by this service.

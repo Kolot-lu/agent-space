@@ -42,12 +42,25 @@ pub(crate) async fn post_json(
     token: Option<&str>,
     body: &str,
 ) -> (StatusCode, Value) {
+    post_json_at(router, token, body, "/mcp", true).await
+}
+
+pub(crate) async fn post_json_at(
+    router: axum::Router,
+    token: Option<&str>,
+    body: &str,
+    path: &str,
+    accept_stream: bool,
+) -> (StatusCode, Value) {
+    let uri = format!("http://127.0.0.1{path}");
     let mut builder = Request::builder()
         .method("POST")
-        .uri("http://127.0.0.1/mcp")
+        .uri(uri)
         .header(header::HOST, "127.0.0.1")
-        .header(header::CONTENT_TYPE, "application/json")
-        .header(header::ACCEPT, "application/json, text/event-stream");
+        .header(header::CONTENT_TYPE, "application/json");
+    if accept_stream {
+        builder = builder.header(header::ACCEPT, "application/json, text/event-stream");
+    }
     if let Some(token) = token {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
     }

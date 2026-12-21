@@ -38,7 +38,7 @@ pub(crate) use seen::{SeenUi, plant_onboard_fixture, sqlite_omits, text_omits};
 pub(crate) use server::{
     CoordinatorRelay, RelayServer, compose_options, compose_options_with_script,
     compose_serve_with_deps, connect_coordinator_relay, connect_relay, create_project, fake_binary,
-    hello_and_welcome, make_git_dir, relay_agent, spawn_router, start_relay_server,
+    hello_and_welcome, make_git_dir, relay_agent, serve_composed, spawn_router, start_relay_server,
     start_relay_with,
 };
 pub(crate) use ui::{

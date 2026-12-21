@@ -7,6 +7,7 @@ mod coordinator_flow;
 mod coordinator_mcp;
 mod daemon_smoke;
 mod isolation;
+mod kas_exec;
 mod mailbox_delivery;
 mod mcp_streamable_session;
 mod memory_compose;

@@ -1,6 +1,7 @@
 //! Secret metadata and `.env*` scan/import DTOs. Values never appear here.
 
-use crate::ids::{ProjectId, RepoId, SecretId, UnixMillis};
+use crate::dto::RoleFilterDto;
+use crate::ids::{AgentId, ProjectId, RepoId, SecretId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -32,10 +33,29 @@ pub struct SecretDto {
     pub scope: SecretScopeDto,
     /// Environment label.
     pub env: String,
+    /// Who may use the secret.
+    pub roles: RoleFilterDto,
     /// Creation time as Unix milliseconds.
     pub created_at: UnixMillis,
     /// Last metadata or value change as Unix milliseconds.
     pub updated_at: UnixMillis,
+}
+
+/// One recorded injection. Values and secret contents are never included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SecretUseDto {
+    /// Secret that was injected.
+    pub secret: SecretId,
+    /// Secret name at lookup time; empty when the secret was later deleted.
+    pub secret_name: String,
+    /// Agent that requested the injection, if any.
+    pub agent: Option<AgentId>,
+    /// Agent name; omitted when the agent is gone.
+    pub agent_name: Option<String>,
+    /// Truncated command line stored on the audit row.
+    pub command: Option<String>,
+    /// When the injection was recorded, as Unix milliseconds.
+    pub at: UnixMillis,
 }
 
 /// One key found in an `.env*` file. Values are never included.

@@ -102,7 +102,9 @@ pub use rules::{
     RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, RuleSource,
     RuleView, StaleReason, StaleRule,
 };
-pub use secrets::{EnvFindingDto, EnvImportItemDto, EnvKeyDto, SecretDto, SecretScopeDto};
+pub use secrets::{
+    EnvFindingDto, EnvImportItemDto, EnvKeyDto, SecretDto, SecretScopeDto, SecretUseDto,
+};
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,
 };

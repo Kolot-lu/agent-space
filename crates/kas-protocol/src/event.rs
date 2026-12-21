@@ -174,6 +174,11 @@ pub enum Event {
         /// Project whose secrets changed.
         project_id: ProjectId,
     },
+    /// A secret was injected. Clients refetch audit rows; values are never included.
+    SecretUsed {
+        /// Project that owns the secret.
+        project: ProjectId,
+    },
     /// A settings changeset changed. Clients refetch the changeset.
     ChangesetChanged {
         /// Project that owns the changeset.

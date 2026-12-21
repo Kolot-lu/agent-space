@@ -147,6 +147,7 @@ impl AgentService {
             extra_mcp: Vec::new(),
         };
         self.deps.launch.prepare(&mut spec).await?;
+        super::exec_env::add_exec_env(&mut spec, self.deps.kas_bin.as_deref());
         self.fill_extra_mcp(&mut spec, agent).await?;
         self.deliver_launch_skills(&spec, agent).await;
         self.redirect_temp(&mut spec, agent).await?;
@@ -287,9 +288,6 @@ const fn toolset_for(kind: AgentKind) -> McpToolset {
     }
 }
 
-/// Statuses that cannot survive a daemon restart (no live process/session).
-///
-/// [`AgentStatus::WaitingLimit`] is omitted: there is no process to lose while waiting.
 fn needs_crash_recovery(status: &AgentStatus) -> bool {
     matches!(
         status,

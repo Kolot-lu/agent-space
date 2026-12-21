@@ -1,12 +1,13 @@
-//! Parse, resolve and grant-request secrets for `run_command`.
+//! Parse, resolve and grant-request secrets for `run_command` and `kas exec`.
 
 use super::McpHandler;
+use crate::app::McpApp;
 use crate::auth::McpCaller;
 use crate::tools::args::RunCommandArgs;
 use kas_app::{AppError, ResolvedSecrets, RunCommandRequest, SecretOutcome, SecretRequest};
 use kas_domain::{
-    ChangeAuthor, ChangeKind, CommandClass, RepoId, RoleFilter, RoleName, SecretEnv, SecretName,
-    WaitMode,
+    ChangeAuthor, ChangeKind, CommandClass, RepoId, RoleFilter, RoleName, SecretEnv, SecretId,
+    SecretName, WaitMode,
 };
 use std::path::PathBuf;
 
@@ -18,6 +19,14 @@ pub(super) enum RunSecrets {
     Message(String),
     /// Map this application error onto the MCP reply.
     App(AppError),
+}
+
+/// Changeset opened because a role is missing a grant.
+pub(crate) struct GrantAsk {
+    /// Changeset id as a string.
+    pub changeset: String,
+    /// User-facing line naming the secret, role and changeset.
+    pub message: String,
 }
 
 pub(super) fn run_request(
@@ -80,45 +89,24 @@ pub(super) async fn resolve_run_secrets(
     {
         Ok(SecretOutcome::Ready(resolved)) => RunSecrets::Ready(resolved),
         Ok(SecretOutcome::NotGranted { role, secrets }) => {
-            grant_changeset(handler, caller, role, secrets).await
+            grant_or_message(&handler.app, caller, role, secrets).await
         }
         Err(err) => RunSecrets::App(err),
     }
 }
 
-fn parse_names(raw: &[String]) -> Result<Vec<SecretName>, String> {
-    raw.iter()
-        .map(|name| SecretName::new(name).map_err(|err| err.to_string()))
-        .collect()
-}
-
-fn parse_env(raw: Option<&str>) -> Result<Option<SecretEnv>, String> {
-    match raw {
-        Some(value) => SecretEnv::new(value)
-            .map(Some)
-            .map_err(|err| err.to_string()),
-        None => Ok(None),
-    }
-}
-
-fn parse_repo(raw: Option<&str>) -> Result<Option<RepoId>, String> {
-    match raw {
-        Some(value) => value
-            .parse()
-            .map(Some)
-            .map_err(|_| "error: invalid repo id".into()),
-        None => Ok(None),
-    }
-}
-
-async fn grant_changeset(
-    handler: &McpHandler,
+/// Opens a grant changeset for `NotGranted` secrets.
+///
+/// # Errors
+/// Changeset propose failures.
+pub(crate) async fn request_secret_grant(
+    app: &McpApp,
     caller: &McpCaller,
     role: RoleName,
-    secrets: Vec<(kas_domain::SecretId, SecretName, RoleFilter)>,
-) -> RunSecrets {
-    let Some(changesets) = handler.app.changesets() else {
-        return RunSecrets::Message("settings are not available".into());
+    secrets: Vec<(SecretId, SecretName, RoleFilter)>,
+) -> Result<GrantAsk, AppError> {
+    let Some(changesets) = app.changesets() else {
+        return Err(AppError::Validation("settings are not available".into()));
     };
     let kinds = secrets
         .iter()
@@ -130,7 +118,7 @@ async fn grant_changeset(
         })
         .collect();
     let reason = format!("grant secrets to role {}", role.as_str());
-    let sheet = match changesets
+    let sheet = changesets
         .propose(
             caller.project_id,
             ChangeAuthor::Agent {
@@ -139,19 +127,58 @@ async fn grant_changeset(
             reason,
             kinds,
         )
-        .await
-    {
-        Ok(sheet) => sheet,
-        Err(err) => return RunSecrets::App(err),
-    };
+        .await?;
     let name = secrets
         .first()
         .map_or("secret", |(_, name, _)| name.as_str());
-    RunSecrets::Message(format!(
-        "secret {name} is not granted to role {}; asked the user (changeset {}). Retry after it is applied.",
-        role.as_str(),
-        sheet.id()
-    ))
+    Ok(GrantAsk {
+        changeset: sheet.id().to_string(),
+        message: format!(
+            "secret {name} is not granted to role {}; asked the user (changeset {}). Retry after it is applied.",
+            role.as_str(),
+            sheet.id()
+        ),
+    })
+}
+
+async fn grant_or_message(
+    app: &McpApp,
+    caller: &McpCaller,
+    role: RoleName,
+    secrets: Vec<(SecretId, SecretName, RoleFilter)>,
+) -> RunSecrets {
+    if app.changesets().is_none() {
+        return RunSecrets::Message("settings are not available".into());
+    }
+    match request_secret_grant(app, caller, role, secrets).await {
+        Ok(ask) => RunSecrets::Message(ask.message),
+        Err(err) => RunSecrets::App(err),
+    }
+}
+
+pub(crate) fn parse_names(raw: &[String]) -> Result<Vec<SecretName>, String> {
+    raw.iter()
+        .map(|name| SecretName::new(name).map_err(|err| err.to_string()))
+        .collect()
+}
+
+pub(crate) fn parse_env(raw: Option<&str>) -> Result<Option<SecretEnv>, String> {
+    match raw {
+        Some(value) => SecretEnv::new(value)
+            .map(Some)
+            .map_err(|err| err.to_string()),
+        None => Ok(None),
+    }
+}
+
+pub(crate) fn parse_repo(raw: Option<&str>) -> Result<Option<RepoId>, String> {
+    match raw {
+        Some(value) => value
+            .parse()
+            .map(Some)
+            .map_err(|_| "error: invalid repo id".into()),
+        None => Ok(None),
+    }
 }
 
 fn grant_roles(from: &RoleFilter, role: &RoleName) -> RoleFilter {

@@ -227,6 +227,7 @@ export * from "./SecretDto";
 export * from "./SecretId";
 export * from "./SecretNameViewDto";
 export * from "./SecretScopeDto";
+export * from "./SecretUseDto";
 export * from "./SemanticModelInfo";
 export * from "./SemanticSearchStatus";
 export * from "./Sender";

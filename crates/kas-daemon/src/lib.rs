@@ -29,8 +29,8 @@ mod system;
 mod tracing_init;
 
 pub use cli::{
-    BackupCliArgs, PanicCliArgs, run_backup_list, run_backup_restore, run_panic_cli,
-    run_panic_cli_io,
+    BackupCliArgs, ExecArgs, PanicCliArgs, run_backup_list, run_backup_restore, run_exec,
+    run_exec_io, run_panic_cli, run_panic_cli_io,
 };
 pub use compose::{ComposeOptions, Composed, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};

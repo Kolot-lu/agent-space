@@ -361,9 +361,18 @@ impl Handler {
                 scope,
                 env,
                 value,
+                roles,
             } => {
-                self.create_secret(project, name, description, scope, env, value)
-                    .await
+                self.create_secret(super::secrets::CreateSecretCall {
+                    project,
+                    name,
+                    description,
+                    scope,
+                    env,
+                    value,
+                    roles,
+                })
+                .await
             }
             Command::UpdateSecret {
                 secret,
@@ -392,6 +401,10 @@ impl Handler {
                 })
                 .await
             }
+            Command::ListSecretUses { project, limit } => {
+                self.list_secret_uses(project, limit).await
+            }
+            Command::SetSecretRoles { secret, roles } => self.set_secret_roles(secret, roles).await,
             Command::ListQuestions {
                 project,
                 open_only,

@@ -944,7 +944,11 @@ env: string,
 /**
  * Vault value. Redacted in `Debug`.
  */
-value: SensitiveString, } | { "type": "update_secret", 
+value: SensitiveString, 
+/**
+ * Who may use the secret. Omitted means every role.
+ */
+roles?: RoleFilterDto, } | { "type": "update_secret", 
 /**
  * Secret to update.
  */
@@ -992,7 +996,23 @@ overwrite: boolean,
 /**
  * Delete the source file after every value is stored.
  */
-delete_source: boolean, } | { "type": "list_questions", 
+delete_source: boolean, } | { "type": "list_secret_uses", 
+/**
+ * Project whose audit rows to list.
+ */
+project: ProjectId, 
+/**
+ * Maximum number of rows to return.
+ */
+limit: number, } | { "type": "set_secret_roles", 
+/**
+ * Secret to update.
+ */
+secret: SecretId, 
+/**
+ * New role filter.
+ */
+roles: RoleFilterDto, } | { "type": "list_questions", 
 /**
  * Project whose questions to list.
  */

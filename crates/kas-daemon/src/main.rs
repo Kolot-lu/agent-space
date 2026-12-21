@@ -4,9 +4,9 @@
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use kas_daemon::{
-    BackupCliArgs, ComposeOptions, Config, PanicCliArgs, SchemaTooNewError, compose,
+    BackupCliArgs, ComposeOptions, Config, ExecArgs, PanicCliArgs, SchemaTooNewError, compose,
     default_bind_addr, default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list,
-    run_backup_restore, run_doctor_cli, run_panic_cli, version_string,
+    run_backup_restore, run_doctor_cli, run_exec, run_panic_cli, version_string,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -37,6 +37,8 @@ enum Commands {
     Panic(PanicArgs),
     /// List or restore database backups (works offline).
     Backup(BackupArgs),
+    /// Resolve agent secrets and run a program with masked output.
+    Exec(ExecArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -163,6 +165,7 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
                 BackupCommands::Restore { name } => run_backup_restore(cli_args, &name),
             }
         }
+        Commands::Exec(args) => run_exec(args).await,
     }
 }
 

@@ -18,6 +18,7 @@ mod plan;
 mod questions;
 mod reviewer;
 mod rules;
+mod secret_uses;
 mod secrets;
 mod semantic;
 mod stats;

@@ -3,7 +3,7 @@
 use super::{Handler, failure};
 use crate::mapping;
 use kas_protocol::{
-    ApiError, CommandOutput, EnvImportItemDto, Outcome, ProjectId, RepoId, SecretId,
+    ApiError, CommandOutput, EnvImportItemDto, Outcome, ProjectId, RepoId, RoleFilterDto, SecretId,
     SecretScopeDto, SensitiveString,
 };
 
@@ -35,21 +35,19 @@ impl Handler {
         .await
     }
 
-    pub(super) async fn create_secret(
-        &self,
-        project: ProjectId,
-        name: String,
-        description: String,
-        scope: SecretScopeDto,
-        env: String,
-        value: SensitiveString,
-    ) -> Outcome {
-        let (new, secret_value) =
-            match mapping::create_in(&name, description, &scope, &env, value.as_str()) {
-                Ok(parts) => parts,
-                Err(error) => return Outcome::Failure { error },
-            };
-        self.with_project_id(project, |id| async move {
+    pub(super) async fn create_secret(&self, call: CreateSecretCall) -> Outcome {
+        let (new, secret_value) = match mapping::create_in(
+            &call.name,
+            call.description,
+            &call.scope,
+            &call.env,
+            call.value.as_str(),
+            call.roles,
+        ) {
+            Ok(parts) => parts,
+            Err(error) => return Outcome::Failure { error },
+        };
+        self.with_project_id(call.project, |id| async move {
             match self.secrets.create(id, new, secret_value).await {
                 Ok(secret) => secret_ok(&secret),
                 Err(err) => failure(err),
@@ -64,33 +62,31 @@ impl Handler {
         description: Option<String>,
         value: Option<SensitiveString>,
     ) -> Outcome {
-        let id = match parse_secret(&secret) {
-            Ok(id) => id,
-            Err(error) => return Outcome::Failure { error },
-        };
-        let (description, value) = match mapping::update_in(description, value.as_ref()) {
-            Ok(parts) => parts,
-            Err(error) => return Outcome::Failure { error },
-        };
-        match self
-            .secrets
-            .update(kas_app::ProjectScope::Owner, id, description, value)
-            .await
-        {
-            Ok(secret) => secret_ok(&secret),
-            Err(err) => failure(err),
-        }
+        self.with_secret_id(secret, |id| async move {
+            let (description, value) = match mapping::update_in(description, value.as_ref()) {
+                Ok(parts) => parts,
+                Err(error) => return Outcome::Failure { error },
+            };
+            match self
+                .secrets
+                .update(kas_app::ProjectScope::Owner, id, description, value)
+                .await
+            {
+                Ok(secret) => secret_ok(&secret),
+                Err(err) => failure(err),
+            }
+        })
+        .await
     }
 
     pub(super) async fn delete_secret(&self, secret: SecretId) -> Outcome {
-        let id = match parse_secret(&secret) {
-            Ok(id) => id,
-            Err(error) => return Outcome::Failure { error },
-        };
-        super::mapped(
-            self.secrets.delete(kas_app::ProjectScope::Owner, id).await,
-            |()| CommandOutput::Done,
-        )
+        self.with_secret_id(secret, |id| async move {
+            super::mapped(
+                self.secrets.delete(kas_app::ProjectScope::Owner, id).await,
+                |()| CommandOutput::Done,
+            )
+        })
+        .await
     }
 
     pub(super) async fn scan_env_files(&self, project: ProjectId) -> Outcome {
@@ -136,17 +132,79 @@ impl Handler {
         })
         .await
     }
+
+    pub(super) async fn list_secret_uses(&self, project: ProjectId, limit: u32) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self
+                .secrets
+                .list_uses(kas_app::ProjectScope::Project(id), limit as usize)
+                .await
+            {
+                Ok(uses) => match map_uses(self, &uses).await {
+                    Ok(rows) => Outcome::Success {
+                        output: CommandOutput::SecretUses { uses: rows },
+                    },
+                    Err(err) => failure(err),
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    pub(super) async fn set_secret_roles(&self, secret: SecretId, roles: RoleFilterDto) -> Outcome {
+        self.with_secret_id(secret, |id| async move {
+            let roles = match mapping::roles_in(roles) {
+                Ok(roles) => roles,
+                Err(error) => return Outcome::Failure { error },
+            };
+            match self
+                .secrets
+                .set_roles(kas_app::ProjectScope::Owner, id, roles)
+                .await
+            {
+                Ok(secret) => secret_ok(&secret),
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    async fn with_secret_id<F, Fut>(&self, secret: SecretId, f: F) -> Outcome
+    where
+        F: FnOnce(kas_domain::SecretId) -> Fut,
+        Fut: std::future::Future<Output = Outcome>,
+    {
+        match parse_secret(&secret) {
+            Ok(id) => f(id).await,
+            Err(error) => Outcome::Failure { error },
+        }
+    }
 }
 
-/// Wire fields for [`Handler::import_env`].
-pub(super) struct ImportEnvCall {
-    pub(super) project: ProjectId,
-    pub(super) repo: RepoId,
-    pub(super) relative: String,
-    pub(super) env: String,
-    pub(super) items: Vec<EnvImportItemDto>,
-    pub(super) overwrite: bool,
-    pub(super) delete_source: bool,
+async fn map_uses(
+    handler: &Handler,
+    uses: &[kas_domain::SecretUse],
+) -> kas_app::AppResult<Vec<kas_protocol::SecretUseDto>> {
+    let mut rows = Vec::with_capacity(uses.len());
+    for used in uses {
+        let secret_name = handler
+            .secrets
+            .secret_meta(used.secret())
+            .await?
+            .map_or_default(|secret| secret.name().as_str().to_owned());
+        let agent_name = match used.agent() {
+            Some(agent) => handler
+                .deps
+                .agents
+                .get(agent)
+                .await?
+                .map(|item| item.name().as_str().to_owned()),
+            None => None,
+        };
+        rows.push(mapping::secret_use(used, secret_name, agent_name));
+    }
+    Ok(rows)
 }
 
 fn parse_secret(secret: &SecretId) -> Result<kas_domain::SecretId, ApiError> {
@@ -159,4 +217,26 @@ fn secret_ok(secret: &kas_domain::Secret) -> Outcome {
             secret: mapping::secret(secret),
         },
     }
+}
+
+/// Wire fields for [`Handler::create_secret`].
+pub(super) struct CreateSecretCall {
+    pub(super) project: ProjectId,
+    pub(super) name: String,
+    pub(super) description: String,
+    pub(super) scope: SecretScopeDto,
+    pub(super) env: String,
+    pub(super) value: SensitiveString,
+    pub(super) roles: Option<RoleFilterDto>,
+}
+
+/// Wire fields for [`Handler::import_env`].
+pub(super) struct ImportEnvCall {
+    pub(super) project: ProjectId,
+    pub(super) repo: RepoId,
+    pub(super) relative: String,
+    pub(super) env: String,
+    pub(super) items: Vec<EnvImportItemDto>,
+    pub(super) overwrite: bool,
+    pub(super) delete_source: bool,
 }

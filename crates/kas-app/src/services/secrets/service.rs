@@ -4,7 +4,8 @@ use super::types::NewSecret;
 use crate::ports::{SecretRepo, SecretStore};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
-    Project, ProjectId, RepoId, RoleFilter, Secret, SecretEnv, SecretId, SecretScope, SecretValue,
+    Project, ProjectId, RepoId, RoleFilter, RoleName, Secret, SecretEnv, SecretId, SecretScope,
+    SecretValue,
 };
 use std::sync::Arc;
 
@@ -42,6 +43,15 @@ impl SecretsService {
     /// Metadata repo used by scan, import and resolve.
     pub(super) fn secrets(&self) -> &dyn SecretRepo {
         self.secrets.as_ref()
+    }
+
+    /// Whether `role` may use at least one secret of `project`.
+    ///
+    /// # Errors
+    /// Missing project or storage failures.
+    pub async fn role_may_use_any(&self, project: ProjectId, role: &RoleName) -> AppResult<bool> {
+        let items = self.list(project, None, None).await?;
+        Ok(items.iter().any(|secret| secret.roles().matches(role)))
     }
 
     /// Lists secrets. A repo filter includes that repo's secrets and project-scoped ones.
@@ -202,7 +212,7 @@ impl SecretsService {
     ///
     /// # Errors
     /// Returns storage failures.
-    pub(crate) async fn secret_meta(&self, id: SecretId) -> AppResult<Option<Secret>> {
+    pub async fn secret_meta(&self, id: SecretId) -> AppResult<Option<Secret>> {
         self.secrets.get(id).await
     }
 
