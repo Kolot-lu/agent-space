@@ -1,10 +1,11 @@
 //! Copy a library skill into a worktree and keep `.git/info/exclude` in sync.
 
 use super::copy::{copy_tree, dir_skill_name, reject_name, runtime};
+use crate::git::exclude::add_exclude;
 use kas_app::{AppError, AppResult};
 use kas_domain::SkillName;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 
 /// Copies `skill_dir` into the worktree and drops stale copies.
 pub(super) fn materialize_skill(
@@ -18,7 +19,7 @@ pub(super) fn materialize_skill(
     let dest_root = worktree.join(provider_dir);
     fs::create_dir_all(&dest_root).map_err(|err| runtime("create provider skills dir", &err))?;
     copy_tree(skill_dir, &dest_root.join(name.as_str()))?;
-    add_exclude(worktree, provider_dir, name.as_str())?;
+    add_exclude(worktree, &format!("{provider_dir}/{name}"))?;
     drop_stale(&dest_root, keep, name.as_str())
 }
 
@@ -43,49 +44,6 @@ fn drop_stale(dest_root: &Path, keep: &[SkillName], current: &str) -> AppResult<
         }
     }
     Ok(())
-}
-
-fn add_exclude(worktree: &Path, provider_dir: &str, name: &str) -> AppResult<()> {
-    let exclude = exclude_path(worktree)?;
-    if let Some(parent) = exclude.parent() {
-        fs::create_dir_all(parent).map_err(|err| runtime("create git info", &err))?;
-    }
-    let line = format!("{provider_dir}/{name}");
-    let existing = fs::read_to_string(&exclude).unwrap_or_default();
-    if existing.lines().any(|item| item.trim() == line) {
-        return Ok(());
-    }
-    let mut next = existing;
-    if !next.is_empty() && !next.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str(&line);
-    next.push('\n');
-    fs::write(&exclude, next).map_err(|err| runtime("write git exclude", &err))
-}
-
-fn exclude_path(worktree: &Path) -> AppResult<PathBuf> {
-    let git = worktree.join(".git");
-    if git.is_dir() {
-        return Ok(git.join("info").join("exclude"));
-    }
-    if git.is_file() {
-        let text =
-            fs::read_to_string(&git).map_err(|err| runtime("read worktree git file", &err))?;
-        let gitdir = text
-            .lines()
-            .find_map(|line| line.strip_prefix("gitdir:"))
-            .map(str::trim)
-            .ok_or_else(|| AppError::Validation("worktree .git file has no gitdir".into()))?;
-        let gitdir = Path::new(gitdir);
-        let gitdir = if gitdir.is_absolute() {
-            gitdir.to_path_buf()
-        } else {
-            worktree.join(gitdir)
-        };
-        return Ok(gitdir.join("info").join("exclude"));
-    }
-    Err(AppError::Validation("worktree has no .git".into()))
 }
 
 fn reject_provider_dir(provider_dir: &str) -> AppResult<()> {

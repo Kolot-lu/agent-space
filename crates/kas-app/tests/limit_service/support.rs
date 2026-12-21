@@ -43,6 +43,7 @@ pub(super) async fn fixture() -> LimitFx {
         supports_mcp: true,
         availability: ProviderAvailability::Available,
         skills_dir: None,
+        env_deny: None,
     });
     let mut deps = rejecting_memory_deps(Arc::clone(&bus));
     deps.connector = Arc::clone(&connector) as Arc<dyn AgentConnector>;

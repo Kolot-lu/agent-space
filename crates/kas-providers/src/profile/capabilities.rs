@@ -1,6 +1,7 @@
 //! Feature flags for a provider, stored as profile data (not `match`es on provider names).
 
 use crate::limits::LimitDialect;
+use kas_app::EnvDenyStyle;
 
 /// Which transport a profile prefers for live sessions.
 ///
@@ -31,6 +32,8 @@ pub struct ProviderCapabilities {
     limit_dialect: LimitDialect,
     /// Native skills folder inside a worktree, when the provider loads skills from disk.
     skills_dir: Option<&'static str>,
+    /// Worktree `.env*` deny style, or `None` when the provider cannot enforce it.
+    env_deny: Option<EnvDenyStyle>,
 }
 
 impl ProviderCapabilities {
@@ -44,6 +47,7 @@ impl ProviderCapabilities {
             supports_steering: false,
             limit_dialect: LimitDialect::Generic,
             skills_dir: None,
+            env_deny: None,
         }
     }
 
@@ -89,6 +93,13 @@ impl ProviderCapabilities {
         self
     }
 
+    /// Sets how this provider denies `.env*` reads in a worktree.
+    #[must_use]
+    pub const fn with_env_deny(mut self, style: Option<EnvDenyStyle>) -> Self {
+        self.env_deny = style;
+        self
+    }
+
     /// Whether MCP servers can be injected on `session/new`.
     #[must_use]
     pub const fn supports_mcp(&self) -> bool {
@@ -123,5 +134,11 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn skills_dir(&self) -> Option<&'static str> {
         self.skills_dir
+    }
+
+    /// Worktree `.env*` deny style, or `None` when the provider cannot enforce it.
+    #[must_use]
+    pub const fn env_deny(&self) -> Option<EnvDenyStyle> {
+        self.env_deny
     }
 }

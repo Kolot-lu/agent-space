@@ -37,6 +37,7 @@ impl AgentService {
 
     /// Copies chosen skills into the worktree, or skips when the provider has no folder.
     pub(super) async fn deliver_launch_skills(&self, spec: &LaunchSpec, agent: &Agent) {
+        self.apply_env_guard(spec, agent).await;
         if let Err(err) = self.try_deliver_launch_skills(&spec.cwd, agent).await {
             tracing::warn!(%err, "skipped skill materialize at launch");
         }
@@ -64,12 +65,24 @@ impl AgentService {
         let Some(dir) = self.skills_dir_of(agent) else {
             return Ok(());
         };
-        let project = self.load_project(agent.project_id()).await?;
-        if cwd == project.root() {
+        if !self.is_agent_worktree(cwd, agent).await? {
             return Ok(());
         }
         let chosen = self.launch_skills(agent).await?;
         write_skills(tooling.skill_files().as_ref(), cwd, &dir, &chosen).await
+    }
+
+    pub(super) async fn is_agent_worktree(&self, cwd: &Path, agent: &Agent) -> AppResult<bool> {
+        let project = self.load_project(agent.project_id()).await?;
+        Ok(cwd != project.root())
+    }
+
+    pub(super) fn provider_info(&self, agent: &Agent) -> Option<crate::ports::ProviderInfo> {
+        self.deps
+            .connector
+            .providers()
+            .into_iter()
+            .find(|info| info.id == agent.model().provider)
     }
 
     fn skills_dest(cwd: &Path, dir: &str) -> AppResult<PathBuf> {
@@ -96,12 +109,7 @@ impl AgentService {
     }
 
     fn skills_dir_of(&self, agent: &Agent) -> Option<String> {
-        self.deps
-            .connector
-            .providers()
-            .into_iter()
-            .find(|info| info.id == agent.model().provider)
-            .and_then(|info| info.skills_dir)
+        self.provider_info(agent).and_then(|info| info.skills_dir)
     }
 
     async fn launch_skills(&self, agent: &Agent) -> AppResult<Vec<LaunchSkillRef>> {

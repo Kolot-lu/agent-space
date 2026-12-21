@@ -2,6 +2,7 @@
 
 mod activity;
 mod delivery;
+mod env_guard;
 mod lifecycle;
 mod limit_resume;
 mod pause;

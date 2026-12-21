@@ -6,8 +6,8 @@ use crate::config::Config;
 use crate::fake_binary::resolve_fake_binary;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
-    Deps, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
-    SettingsService,
+    Deps, EnvGuardFiles, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
+    SecretStore, SettingsRepo, SettingsService,
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
@@ -16,8 +16,8 @@ use kas_providers::{
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
 use kas_runtime::{
-    FileVaultSecretStore, FsAttachmentFiles, FsProjectAssets, GitFolderScanner, GitWorkspace,
-    HttpArtifactFetcher, KeyringSecretStore, SecretStoreChain, SystemUrlOpener,
+    FileVaultSecretStore, FsAttachmentFiles, FsEnvGuardFiles, FsProjectAssets, GitFolderScanner,
+    GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SecretStoreChain, SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -229,6 +229,7 @@ pub(super) fn app_deps(
         clock: Arc::new(WallClock),
         ids: Arc::new(UuidV7IdGen),
         launch: Arc::new(ProviderLaunchPrep::new(settings, secrets, roots)),
+        env_guard: Arc::new(FsEnvGuardFiles::new()) as Arc<dyn EnvGuardFiles>,
     }
 }
 

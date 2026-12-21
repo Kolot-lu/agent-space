@@ -5,10 +5,10 @@
 use super::stubs::{RejectingConnector, RejectingWorkspace};
 use crate::ports::{AgentConnector, McpAccess, NoopLaunchPrep, Workspace};
 use crate::testing::{
-    FakeAttachmentFiles, FakeFolderScanner, FakeMcpAccess, FakeProjectAssets, FixedClock,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryEventLog,
-    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
+    FakeAttachmentFiles, FakeEnvGuardFiles, FakeFolderScanner, FakeMcpAccess, FakeProjectAssets,
+    FixedClock, InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo,
+    InMemoryEventLog, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectRepo, InMemoryTaskRepo, SequentialIdGen,
 };
 use crate::{Deps, EventBus, NewProject};
 use kas_domain::{
@@ -98,6 +98,7 @@ pub fn memory_deps_with_mcp(
         clock: Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH)),
         ids: Arc::new(SequentialIdGen::new()),
         launch: Arc::new(NoopLaunchPrep),
+        env_guard: Arc::new(FakeEnvGuardFiles::new()),
     }
 }
 

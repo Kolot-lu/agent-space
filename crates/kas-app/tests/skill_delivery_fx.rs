@@ -2,13 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
-use kas_app::ports::{RepoFiles, SkillFiles, ToolingRepo};
+use kas_app::ports::{EnvGuardFiles, RepoFiles, SkillFiles, ToolingRepo};
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::testing::{
-    FakeConnector, FakeEnvFiles, FakeMcpAccess, FakeRepoFiles, FakeSkillFiles, FakeToolingRepo,
-    FakeWorkspace, MemoryFakes, RecordingDeliverer, RecordingEventBus, mark_bare_git_committed,
-    memory_deps_with_mcp, monogram_new_project, sample_model, secrets_service, write_bare_git_dir,
-    write_skill_folder,
+    FakeConnector, FakeEnvFiles, FakeEnvGuardFiles, FakeMcpAccess, FakeRepoFiles, FakeSkillFiles,
+    FakeToolingRepo, FakeWorkspace, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    mark_bare_git_committed, memory_deps_with_mcp, monogram_new_project, sample_model,
+    secrets_service, write_bare_git_dir, write_skill_folder,
 };
 use kas_app::{
     AgentService, MailboxService, ProjectScope, ProjectService, TaskService, ToolingService,
@@ -26,6 +26,8 @@ pub(crate) struct Fx {
     pub(crate) tooling: Arc<ToolingService>,
     pub(crate) context: ContextService,
     pub(crate) skill_files: Arc<FakeSkillFiles>,
+    pub(crate) connector: Arc<FakeConnector>,
+    pub(crate) guard: Arc<FakeEnvGuardFiles>,
     pub(crate) project: Project,
     _git: tempfile::TempDir,
     _data: tempfile::TempDir,
@@ -60,12 +62,14 @@ async fn base_fx(git: tempfile::TempDir, skills_dir: bool) -> Fx {
         std::env::temp_dir().join(format!("kas-skill-delivery-{}", uuid_leaf())),
     ));
     let mcp: Arc<dyn kas_app::McpAccess> = Arc::new(FakeMcpAccess::new());
-    let deps = memory_deps_with_mcp(
+    let mut deps = memory_deps_with_mcp(
         events,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         tree,
         mcp,
     );
+    let guard = Arc::new(FakeEnvGuardFiles::new());
+    deps.env_guard = Arc::clone(&guard) as Arc<dyn EnvGuardFiles>;
     let mailbox = Arc::new(MailboxService::new(
         deps.clone(),
         Arc::new(RecordingDeliverer::new()) as Arc<dyn kas_app::MessageDeliverer>,
@@ -101,6 +105,8 @@ async fn base_fx(git: tempfile::TempDir, skills_dir: bool) -> Fx {
         tooling,
         context,
         skill_files,
+        connector,
+        guard,
         project,
         _git: git,
         _data: data,

@@ -2,8 +2,8 @@
 
 use super::session::{FakeSession, FakeSessionRecord};
 use crate::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, ModelOption, ProviderAvailability,
-    ProviderHealth, ProviderInfo,
+    AgentConnector, AgentSession, EnvDenyStyle, EventSink, LaunchSpec, ModelOption,
+    ProviderAvailability, ProviderHealth, ProviderInfo,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult, provider_not_supported_yet};
@@ -82,18 +82,28 @@ impl FakeConnector {
             supports_mcp: false,
             availability: ProviderAvailability::Planned,
             skills_dir: None,
+            env_deny: None,
         });
         Ok(())
     }
 
     /// Sets the native skills folder for a registered provider.
     pub fn with_skills_dir(&self, provider: ProviderId, dir: Option<String>) {
+        self.update_info(provider, |info| info.skills_dir = dir);
+    }
+
+    /// Sets the `.env*` deny style for a registered provider.
+    pub fn with_env_deny(&self, provider: ProviderId, style: Option<EnvDenyStyle>) {
+        self.update_info(provider, |info| info.env_deny = style);
+    }
+
+    fn update_info(&self, provider: ProviderId, update: impl FnOnce(&mut ProviderInfo)) {
         let supports_mcp = !lock(&self.no_mcp).contains(&provider);
         let mut providers = lock(&self.providers);
         let info = providers
             .entry(provider.clone())
             .or_insert_with(|| listed_provider(provider, supports_mcp));
-        info.skills_dir = dir;
+        update(info);
     }
 
     /// Sets the model catalog for a registered provider (creates the provider with MCP if missing).
@@ -246,5 +256,6 @@ fn listed_provider(id: ProviderId, supports_mcp: bool) -> ProviderInfo {
         supports_mcp,
         availability: ProviderAvailability::Available,
         skills_dir: None,
+        env_deny: None,
     }
 }

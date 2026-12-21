@@ -3,6 +3,7 @@
 mod changed;
 mod checkpoint;
 pub(crate) mod cmd;
+pub(crate) mod exclude;
 mod folder_scan;
 pub(crate) mod helpers;
 mod merge;

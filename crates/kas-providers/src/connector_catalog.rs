@@ -62,20 +62,21 @@ pub(crate) fn provider_infos(registry: &ProviderRegistry) -> Vec<ProviderInfo> {
     let mut infos: Vec<ProviderInfo> = KNOWN_PROVIDERS
         .iter()
         .filter_map(|known| {
-            let (supports_mcp, skills_dir) = match known.availability {
-                ProviderAvailability::Planned => (false, None),
+            let (supports_mcp, skills_dir, env_deny) = match known.availability {
+                ProviderAvailability::Planned => (false, None, None),
                 ProviderAvailability::Available => {
                     let id = ProviderId::new(known.id).ok()?;
                     match registry.get(&id) {
                         Ok(profile) => (
                             profile.supports_mcp(),
                             profile.skills_dir().map(str::to_owned),
+                            profile.capabilities().env_deny(),
                         ),
-                        Err(_) => (false, None),
+                        Err(_) => (false, None, None),
                     }
                 }
             };
-            known::info(known, supports_mcp, skills_dir)
+            known::info(known, supports_mcp, skills_dir, env_deny)
         })
         .collect();
     if let Some(fake) = fake_info(registry) {
@@ -91,6 +92,7 @@ fn fake_info(registry: &ProviderRegistry) -> Option<ProviderInfo> {
         &FAKE_PROVIDER,
         profile.supports_mcp(),
         profile.skills_dir().map(str::to_owned),
+        profile.capabilities().env_deny(),
     )
 }
 
@@ -153,16 +155,19 @@ mod tests {
         assert_eq!(fake.availability, FAKE_PROVIDER.availability);
         assert!(fake.supports_mcp);
         assert_eq!(fake.skills_dir, None);
+        assert_eq!(fake.env_deny, None);
         let claude = providers
             .iter()
             .find(|info| info.id.as_str() == "claude")
             .expect("claude");
         assert_eq!(claude.skills_dir.as_deref(), Some(".claude/skills"));
+        assert_eq!(claude.env_deny, Some(kas_app::EnvDenyStyle::ClaudeSettings));
         let cursor = providers
             .iter()
             .find(|info| info.id.as_str() == "cursor")
             .expect("cursor");
         assert_eq!(cursor.skills_dir, None);
+        assert_eq!(cursor.env_deny, Some(kas_app::EnvDenyStyle::CursorIgnore));
     }
 
     #[test]

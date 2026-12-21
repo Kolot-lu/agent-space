@@ -2,7 +2,7 @@
 //!
 //! Launch profiles stay in [`crate::profile`]; a planned provider has no profile.
 
-use kas_app::{ProviderAvailability, ProviderHealth, ProviderInfo};
+use kas_app::{EnvDenyStyle, ProviderAvailability, ProviderHealth, ProviderInfo};
 use kas_domain::ProviderId;
 
 /// One row of the known-provider catalog.
@@ -110,6 +110,7 @@ pub(crate) fn info(
     known: &KnownProvider,
     supports_mcp: bool,
     skills_dir: Option<String>,
+    env_deny: Option<EnvDenyStyle>,
 ) -> Option<ProviderInfo> {
     let id = ProviderId::new(known.id).ok()?;
     Some(ProviderInfo {
@@ -118,6 +119,7 @@ pub(crate) fn info(
         supports_mcp,
         availability: known.availability,
         skills_dir,
+        env_deny,
     })
 }
 

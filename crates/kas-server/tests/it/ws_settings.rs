@@ -61,6 +61,7 @@ pub(crate) fn catalog_connector() -> Arc<FakeConnector> {
             supports_mcp,
             availability: ProviderAvailability::Available,
             skills_dir: None,
+            env_deny: None,
         });
     }
     connector

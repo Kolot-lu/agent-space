@@ -2,9 +2,10 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AccountUsageRepo, AgentConnector, AgentRepo, AttachmentFiles, AttachmentRepo, Clock, EventLog,
-    FolderScanner, IdGen, LaunchPrep, LimitTimerRepo, McpAccess, MessageRepo, PermissionRepo,
-    ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo, Workspace,
+    AccountUsageRepo, AgentConnector, AgentRepo, AttachmentFiles, AttachmentRepo, Clock,
+    EnvGuardFiles, EventLog, FolderScanner, IdGen, LaunchPrep, LimitTimerRepo, McpAccess,
+    MessageRepo, PermissionRepo, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
+    Workspace,
 };
 use std::sync::Arc;
 
@@ -51,4 +52,6 @@ pub struct Deps {
     pub ids: Arc<dyn IdGen>,
     /// Resolves provider binaries and injects secrets before a session starts.
     pub launch: Arc<dyn LaunchPrep>,
+    /// Writes provider `.env*` deny rules into agent worktrees.
+    pub env_guard: Arc<dyn EnvGuardFiles>,
 }

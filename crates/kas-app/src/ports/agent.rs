@@ -178,6 +178,8 @@ pub struct ProviderInfo {
     pub availability: ProviderAvailability,
     /// Native skills folder inside a worktree, when the provider loads skills from disk.
     pub skills_dir: Option<String>,
+    /// Worktree `.env*` deny style, or `None` when the provider cannot enforce it.
+    pub env_deny: Option<super::env_guard::EnvDenyStyle>,
 }
 
 /// One selectable model of a provider.

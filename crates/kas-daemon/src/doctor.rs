@@ -25,7 +25,6 @@ pub(crate) async fn collect_report(connector: &dyn AgentConnector) -> DoctorRepo
 }
 
 /// Like [`collect_report`], filling `logged_in` / `version` from [`ProviderSetupService`] when given.
-///
 /// Compose should pass the shared setup service (no second probe beyond `status`).
 pub(crate) async fn collect_report_with_setup(
     connector: &dyn AgentConnector,
@@ -123,6 +122,7 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
     let connector = doctor_connector(fake_binary, stored_provider_binaries())?;
     let report = collect_report(&connector).await;
     let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));
+    lines.extend(crate::doctor_env::env_deny_lines(&connector.providers()));
     if let Some(line) = data_safety_line() {
         lines.push(line);
     }

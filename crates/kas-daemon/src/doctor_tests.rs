@@ -12,9 +12,7 @@ use kas_app::{
     ToolHealth,
 };
 use kas_domain::ProviderId;
-use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 struct ScriptedConnector {
     inner: FakeConnector,
@@ -97,6 +95,7 @@ fn listed_with(
         supports_mcp,
         availability,
         skills_dir: None,
+        env_deny: None,
     }
 }
 

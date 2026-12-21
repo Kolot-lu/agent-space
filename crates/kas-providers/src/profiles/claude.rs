@@ -31,6 +31,7 @@ use crate::profiles::health::{
 use crate::profiles::path_util::{
     find_on_path, probe_version, resolve_binary, resolve_env_override,
 };
+use kas_app::EnvDenyStyle;
 use kas_domain::{DomainError, ModelId, PermissionMode, ProviderId};
 use std::collections::BTreeMap;
 use std::env;
@@ -78,7 +79,8 @@ impl ProviderProfile {
                         .with_mcp(true)
                         .with_load(true)
                         .with_limit_dialect(LimitDialect::Claude)
-                        .with_skills_dir(Some(".claude/skills")),
+                        .with_skills_dir(Some(".claude/skills"))
+                        .with_env_deny(Some(EnvDenyStyle::ClaudeSettings)),
                 )
                 .with_fallback_models(claude_fallback_models()?),
         )
@@ -285,12 +287,12 @@ mod tests {
 
     #[test]
     fn profile_capabilities_match_recordings() {
-        ProviderProfile::claude()
-            .expect("claude")
-            .assert_mcp_load_capabilities();
+        let profile = ProviderProfile::claude().expect("claude");
+        profile.assert_mcp_load_capabilities();
+        assert_eq!(profile.skills_dir(), Some(".claude/skills"));
         assert_eq!(
-            ProviderProfile::claude().expect("claude").skills_dir(),
-            Some(".claude/skills")
+            profile.capabilities().env_deny(),
+            Some(EnvDenyStyle::ClaudeSettings)
         );
     }
 }

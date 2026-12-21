@@ -9,6 +9,7 @@ mod context;
 mod delivery;
 mod deps;
 mod env_files;
+mod env_guard;
 mod event_log;
 mod folder_scan;
 mod gate;
@@ -50,6 +51,7 @@ pub use deps::{
     rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
 };
 pub use env_files::FakeEnvFiles;
+pub use env_guard::FakeEnvGuardFiles;
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
 pub use gate::FakeCompletionGate;

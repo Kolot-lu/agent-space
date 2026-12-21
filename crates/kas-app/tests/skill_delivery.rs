@@ -6,6 +6,7 @@
 mod skill_delivery_fx;
 
 use kas_app::ProjectScope;
+use kas_app::ports::EnvDenyStyle;
 use kas_domain::{
     AgentKind, AgentName, PackSectionKind, PermissionMode, RoleFilter, RoleName, SkillName,
 };
@@ -156,4 +157,48 @@ async fn relaunch_prunes_removed_skill_on_same_worktree() {
         .expect("remove");
     fx.agents.restart(agent.id()).await.expect("restart");
     assert!(!cwd.join(".claude/skills/nsh").exists());
+}
+
+#[tokio::test]
+async fn worktree_claude_provider_applies_claude_settings() {
+    let fx = worktree_fx(false).await;
+    fx.connector
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+    let agent = spawn_worker(&fx).await;
+    let cwd = agent.workspace().expect("cwd").cwd().to_path_buf();
+    let calls = fx.guard.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, cwd);
+    assert_eq!(calls[0].1, EnvDenyStyle::ClaudeSettings);
+}
+
+#[tokio::test]
+async fn in_place_agent_does_not_apply_env_guard() {
+    let fx = inplace_fx(false).await;
+    fx.connector
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+    spawn_worker(&fx).await;
+    assert_eq!(fx.guard.calls(), []);
+}
+
+#[tokio::test]
+async fn provider_without_env_deny_does_not_apply() {
+    let fx = worktree_fx(false).await;
+    spawn_worker(&fx).await;
+    assert_eq!(fx.guard.calls(), []);
+}
+
+#[tokio::test]
+async fn apply_error_does_not_fail_launch() {
+    let fx = worktree_fx(false).await;
+    fx.connector
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+    fx.guard.fail_apply();
+    let agent = spawn_worker(&fx).await;
+    assert_eq!(agent.status(), &kas_domain::AgentStatus::Idle);
+    assert_eq!(fx.guard.calls().len(), 1);
+}
+
+fn sample_provider() -> kas_domain::ProviderId {
+    kas_app::testing::sample_model().provider
 }

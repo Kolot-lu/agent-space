@@ -25,6 +25,7 @@ use super::path_util::{find_on_path, probe_version, resolve_binary, resolve_env_
 use crate::catalog::ModelCatalogEntry;
 use crate::limits::LimitDialect;
 use crate::profile::{CheckCommand, ProviderCapabilities, ProviderProfile};
+use kas_app::EnvDenyStyle;
 use kas_domain::{DomainError, ModelId, PermissionMode, ProviderId, ReasoningEffort};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -62,7 +63,8 @@ impl ProviderProfile {
             ProviderCapabilities::none()
                 .with_mcp(true)
                 .with_load(true)
-                .with_limit_dialect(LimitDialect::Cursor),
+                .with_limit_dialect(LimitDialect::Cursor)
+                .with_env_deny(Some(EnvDenyStyle::CursorIgnore)),
         )
         .with_fallback_models(cursor_fallback_models()?))
     }
@@ -285,5 +287,9 @@ mod tests {
         );
         profile.assert_mcp_load_capabilities();
         assert_eq!(profile.skills_dir(), None);
+        assert_eq!(
+            profile.capabilities().env_deny(),
+            Some(kas_app::EnvDenyStyle::CursorIgnore)
+        );
     }
 }
