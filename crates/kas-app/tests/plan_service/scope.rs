@@ -5,9 +5,7 @@ use kas_domain::{MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, PlanNodeKi
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-#[path = "../support/same_missing.rs"]
-mod same_missing;
-use same_missing::{hide_pair, other_project};
+use super::same_missing::{hide_pair, other_project};
 
 #[tokio::test]
 async fn upsert_hides_foreign_repo_and_decision_as_missing() {

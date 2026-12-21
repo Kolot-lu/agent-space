@@ -1,5 +1,6 @@
 //! Overlap detection across active tasks in a project.
 
+mod live;
 mod note;
 mod service;
 

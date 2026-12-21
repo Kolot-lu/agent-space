@@ -70,7 +70,7 @@ async fn import_sources_reads_the_flagged_primary_repo() {
     );
     let sources = rules.import_sources(fx.project).await.expect("sources");
     let paths: Vec<&str> = sources.iter().map(|row| row.path.as_str()).collect();
-    assert_eq!(paths, vec!["AGENTS.md"]);
+    assert_eq!(paths, vec!["rules-root:AGENTS.md"]);
 }
 
 fn abs_other() -> std::path::PathBuf {

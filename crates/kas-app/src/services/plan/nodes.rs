@@ -15,6 +15,8 @@ pub(super) async fn upsert_node(
     input: NodeInput,
 ) -> AppResult<PlanNode> {
     let project_entity = crate::services::lookup::load_project(&service.deps, project).await?;
+    let mut input = input;
+    super::paths::resolve_node_paths(&project_entity, &mut input)?;
     require_node_refs(service, &project_entity, &input).await?;
     let mut nodes = service.plans.nodes(project).await?;
     ensure_root_for_upsert(service, project, &project_entity, &mut nodes, id, &input).await?;

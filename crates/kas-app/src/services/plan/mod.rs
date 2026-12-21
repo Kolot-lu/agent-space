@@ -4,6 +4,7 @@ mod cycles;
 mod forecast;
 mod listen;
 mod nodes;
+mod paths;
 mod phases;
 mod reads;
 mod service;

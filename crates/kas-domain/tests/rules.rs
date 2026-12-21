@@ -2,10 +2,12 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use kas_domain::test_support::abs_path;
 use kas_domain::{
     CheckKind, DomainError, MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, PlanNodeId,
-    ProjectId, RecordLink, RecordStatus, RoleName, RuleCheck, RuleGlob, RuleMeta, RuleScope,
-    RuleSource, RuleTarget, Sender, rule_applies,
+    Project, ProjectId, ProjectName, RecordLink, RecordStatus, Repo, RepoId, RepoName, RoleName,
+    RuleCheck, RuleGlob, RuleMeta, RuleScope, RuleSource, RuleTarget, Sender, rule_applies,
+    rule_applies_in,
 };
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -116,6 +118,57 @@ fn rule_applies_table() {
         files: Vec::new(),
     };
     assert!(!rule_applies(&RuleScope::Role(role("core")), &no_role));
+}
+
+#[test]
+fn named_glob_stays_in_its_repo_and_plain_glob_matches_every_repo() {
+    let project = two_repos();
+    let backend = RuleTarget {
+        role: None,
+        nodes: Vec::new(),
+        files: vec!["backend:src/lib.rs".into()],
+    };
+    let frontend = RuleTarget {
+        role: None,
+        nodes: Vec::new(),
+        files: vec!["frontend:src/app.ts".into()],
+    };
+    let named = RuleScope::Glob(RuleGlob::new("backend:src/**").expect("glob"));
+    let plain = RuleScope::Glob(RuleGlob::new("src/**").expect("glob"));
+    assert!(rule_applies_in(&project, &named, &backend));
+    assert!(!rule_applies_in(&project, &named, &frontend));
+    assert!(rule_applies_in(&project, &plain, &backend));
+    assert!(rule_applies_in(&project, &plain, &frontend));
+}
+
+fn two_repos() -> Project {
+    let id = ProjectId::from_uuid(Uuid::from_u128(10));
+    let mut project = Project::new(
+        id,
+        ProjectName::new("Demo").unwrap(),
+        OffsetDateTime::UNIX_EPOCH,
+    );
+    project.set_root(abs_path("demo")).unwrap();
+    project
+        .set_repos(vec![
+            named_repo(id, 1, "backend", "back"),
+            named_repo(id, 2, "frontend", "front"),
+        ])
+        .unwrap();
+    project
+}
+
+fn named_repo(project: ProjectId, n: u128, name: &str, folder: &str) -> Repo {
+    Repo::new(
+        RepoId::from_uuid(Uuid::from_u128(n)),
+        project,
+        RepoName::new(name).unwrap(),
+        abs_path(folder),
+        "main".into(),
+        None,
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 #[test]

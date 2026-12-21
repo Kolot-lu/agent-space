@@ -10,7 +10,7 @@ impl RulesService {
     /// Replaces the checks of an Active or Proposed rule.
     ///
     /// Duplicate references are dropped. Every file-backed path must be a tracked
-    /// file of the project's primary repo.
+    /// file of a project repo (`name:path` limits the lookup to that repo).
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the rule is not Active or Proposed, a
@@ -46,18 +46,12 @@ impl RulesService {
         project: ProjectId,
         checks: &[RuleCheck],
     ) -> AppResult<()> {
-        let tracked = self
-            .first_repo_files(project)
-            .await?
-            .map(|files| files.tracked);
+        let (loaded, repos) = self.all_repo_files(project).await?;
         for check in checks {
             let Some(path) = check.path() else {
                 continue;
             };
-            let found = tracked
-                .as_ref()
-                .is_some_and(|files| files.iter().any(|(seen, _)| seen == path));
-            if !found {
+            if !super::files::tracked_has(&loaded, &repos, path) {
                 return Err(AppError::Validation(format!("no tracked file {path}")));
             }
         }

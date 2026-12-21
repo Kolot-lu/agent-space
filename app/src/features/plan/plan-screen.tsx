@@ -204,6 +204,7 @@ export function PlanScreen(props: PlanScreenProps) {
               detail={controller.detail()}
               nowMs={controller.nowMs()}
               onClose={() => controller.closePanel()}
+              repos={props.project.repos}
             />
           </If>
         </View>

@@ -9,6 +9,7 @@ mod hygiene;
 mod import;
 mod import_primary;
 mod pack;
+mod repos;
 mod service;
 mod support;
 mod wire;

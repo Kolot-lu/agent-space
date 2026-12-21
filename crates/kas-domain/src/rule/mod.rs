@@ -6,6 +6,7 @@ mod hygiene;
 mod import;
 mod input;
 mod meta;
+mod qualify;
 mod scope;
 
 use crate::{PlanNodeId, RoleName};
@@ -22,6 +23,7 @@ pub use import::{
 };
 pub use input::RuleInput;
 pub use meta::{RuleMeta, RuleSource};
+pub use qualify::{glob_parts, rule_applies_in, rule_glob_matches};
 pub use scope::RuleScope;
 
 /// Role, plan nodes and files a rule is tested against.

@@ -1,12 +1,15 @@
 //! [`OverlapService`]: compute overlapping task pairs and warn the coordinator.
 
+use super::live::assignee_live_paths;
 use super::note::overlap_note;
-use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
 use crate::services::coordinator_note::note_coordinator;
 use crate::services::lock;
 use crate::services::lookup::load_project;
 use crate::{AppEvent, AppResult, Deps, MessageDeliverer};
-use kas_domain::{ProjectId, Task, TaskId, TaskStatus, overlapping_paths};
+use kas_domain::{
+    Project, ProjectId, RepoPath, Task, TaskId, TaskStatus, format_repo_path,
+    overlapping_repo_paths, parse_repo_path,
+};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -28,7 +31,7 @@ pub struct Overlap {
 struct ActivePaths {
     id: TaskId,
     title: String,
-    paths: Vec<String>,
+    paths: Vec<(kas_domain::RepoId, String)>,
 }
 
 type PairKey = (TaskId, TaskId);
@@ -78,10 +81,11 @@ impl OverlapService {
     }
 
     async fn compute(&self, project: ProjectId) -> AppResult<Vec<Overlap>> {
+        let loaded = load_project(&self.deps, project).await?;
         let tasks = self.deps.tasks.list_by_project(project).await?;
         let mut active = Vec::new();
         for task in tasks {
-            if let Some(paths) = self.task_paths(&task).await {
+            if let Some(paths) = self.task_paths(&loaded, &task).await {
                 active.push(ActivePaths {
                     id: task.id(),
                     title: task.title().as_str().to_owned(),
@@ -89,43 +93,22 @@ impl OverlapService {
                 });
             }
         }
-        Ok(pairs(&active))
+        Ok(pairs(&loaded, &active))
     }
 
-    async fn task_paths(&self, task: &Task) -> Option<Vec<String>> {
+    async fn task_paths(
+        &self,
+        project: &Project,
+        task: &Task,
+    ) -> Option<Vec<(kas_domain::RepoId, String)>> {
         if !is_active(task) {
             return None;
         }
         task.assignee()?;
-        let mut paths: Vec<String> = task.spec().files.clone();
-        match resolve_agent_worktree(&self.deps, task).await {
-            Ok(WorktreeResolution::Worktree(resolved)) => {
-                match self
-                    .deps
-                    .workspace
-                    .changed_paths(&resolved.worktree, &resolved.default_branch)
-                    .await
-                {
-                    Ok(live) => paths.extend(live),
-                    Err(err) => {
-                        tracing::warn!(
-                            task = %task.id(),
-                            %err,
-                            "overlap check skipped task after git failure"
-                        );
-                        return None;
-                    }
-                }
-            }
-            Ok(WorktreeResolution::InPlace { .. } | WorktreeResolution::NoAssignee) => {}
-            Err(err) => {
-                tracing::warn!(
-                    task = %task.id(),
-                    %err,
-                    "overlap check skipped task; worktree resolve failed"
-                );
-                return None;
-            }
+        let mut paths = spec_repo_paths(project, &task.spec().files);
+        match assignee_live_paths(&self.deps, task).await {
+            Ok(Some(live)) => paths.extend(live),
+            Ok(None) | Err(_) => return None,
         }
         Some(paths)
     }
@@ -166,15 +149,26 @@ impl OverlapService {
     }
 }
 
+fn spec_repo_paths(project: &Project, files: &[String]) -> Vec<(kas_domain::RepoId, String)> {
+    files
+        .iter()
+        .filter_map(|file| {
+            parse_repo_path(project, file)
+                .ok()
+                .map(|parsed| (parsed.repo, parsed.path))
+        })
+        .collect()
+}
+
 fn is_active(task: &Task) -> bool {
     matches!(task.status(), TaskStatus::InProgress | TaskStatus::Review)
 }
 
-fn pairs(active: &[ActivePaths]) -> Vec<Overlap> {
+fn pairs(project: &Project, active: &[ActivePaths]) -> Vec<Overlap> {
     let mut overlaps = Vec::new();
     for (index, left) in active.iter().enumerate() {
         for right in active.iter().skip(index + 1) {
-            if let Some(overlap) = pair(left, right) {
+            if let Some(overlap) = pair(project, left, right) {
                 overlaps.push(overlap);
             }
         }
@@ -187,11 +181,15 @@ fn pairs(active: &[ActivePaths]) -> Vec<Overlap> {
     overlaps
 }
 
-fn pair(left: &ActivePaths, right: &ActivePaths) -> Option<Overlap> {
-    let paths = overlapping_paths(&left.paths, &right.paths);
-    if paths.is_empty() {
+fn pair(project: &Project, left: &ActivePaths, right: &ActivePaths) -> Option<Overlap> {
+    let hits = overlapping_repo_paths(&left.paths, &right.paths);
+    if hits.is_empty() {
         return None;
     }
+    let paths = hits
+        .into_iter()
+        .map(|(repo, path)| format_repo_path(project, &RepoPath { repo, path }))
+        .collect();
     let (first, second) = if left.id < right.id {
         (left, right)
     } else {

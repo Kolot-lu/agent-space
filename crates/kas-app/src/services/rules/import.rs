@@ -1,6 +1,7 @@
 //! Import candidates from tracked rule files and export active rules.
 
 use super::RulesService;
+use super::files::{listed_path, source_location};
 use super::types::{ImportPreview, ImportPreviewItem, ImportSource, RuleInput, RuleView};
 use super::write::new_rule_record;
 use crate::services::lookup::load_project;
@@ -18,33 +19,33 @@ const IMPORT_BATCH_MIN: usize = 1;
 const IMPORT_BATCH_MAX: usize = 200;
 
 impl RulesService {
-    /// Tracked files of the primary repo whose path [`RuleFileFormat::detect`]s, sorted by path.
+    /// Tracked files of every repo whose path [`RuleFileFormat::detect`]s, sorted by listed path.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] for an unknown project, or port failures.
     pub async fn import_sources(&self, project: ProjectId) -> AppResult<Vec<ImportSource>> {
-        let Some(files) = self.first_repo_files(project).await? else {
-            return Ok(Vec::new());
-        };
+        let (loaded, repos) = self.all_repo_files(project).await?;
         let mut sources = Vec::new();
-        for (path, _) in files.tracked {
-            let Some(format) = RuleFileFormat::detect(&path) else {
-                continue;
-            };
-            let lines = match self
-                .memory
-                .files
-                .read(&files.root, &path, IMPORT_FILE_MAX_BYTES)
-                .await?
-            {
-                Some(text) => u32::try_from(text.lines().count()).unwrap_or(u32::MAX),
-                None => 0,
-            };
-            sources.push(ImportSource {
-                path,
-                format,
-                lines,
-            });
+        for repo in &repos {
+            for (path, _) in &repo.tracked {
+                let Some(format) = RuleFileFormat::detect(path) else {
+                    continue;
+                };
+                let lines = match self
+                    .memory
+                    .files
+                    .read(&repo.root, path, IMPORT_FILE_MAX_BYTES)
+                    .await?
+                {
+                    Some(text) => u32::try_from(text.lines().count()).unwrap_or(u32::MAX),
+                    None => 0,
+                };
+                sources.push(ImportSource {
+                    path: listed_path(&loaded, repo.repo, path),
+                    format,
+                    lines,
+                });
+            }
         }
         sources.sort_by(|left, right| left.path.cmp(&right.path));
         Ok(sources)
@@ -61,14 +62,13 @@ impl RulesService {
             .into_iter()
             .find(|row| row.path == path)
             .ok_or_else(|| AppError::Validation("path is not an import source".into()))?;
-        let files = self
-            .first_repo_files(project)
-            .await?
+        let (loaded, repos) = self.all_repo_files(project).await?;
+        let (root, relative) = source_location(&loaded, &repos, path)
             .ok_or_else(|| AppError::Validation("path is not an import source".into()))?;
         let text = self
             .memory
             .files
-            .read(&files.root, path, IMPORT_FILE_MAX_BYTES)
+            .read(root, &relative, IMPORT_FILE_MAX_BYTES)
             .await?
             .ok_or_else(|| AppError::Validation("file is binary, missing or too large".into()))?;
         let mut items = Vec::new();

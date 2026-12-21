@@ -4,11 +4,15 @@
 
 mod events;
 mod forecast;
+mod paths;
 mod rules;
 mod scope;
 mod task_plan;
 mod tracking;
 mod views;
+
+#[path = "../support/same_missing.rs"]
+mod same_missing;
 
 use kas_app::ports::PlanRepo;
 use kas_app::testing::{

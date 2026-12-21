@@ -3,9 +3,12 @@
 use super::RulesService;
 use crate::ports::{CompletionGate, GateFailure};
 use crate::services::CommandService;
-use crate::services::agent_worktree::{WorktreeResolution, resolve_agent_worktree};
+use crate::services::lookup::{load_project, not_found};
 use crate::{AppResult, CommandFilter, Deps};
-use kas_domain::{CommandRun, CommandStatus, DaemonCheck, RuleCheck, RuleGlob, Task};
+use kas_domain::{
+    AgentWorkspace, CommandRun, CommandStatus, DaemonCheck, Project, RepoId, RepoPath, RuleCheck,
+    RuleGlob, Task, format_repo_path, glob_parts, parse_repo_path,
+};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -87,20 +90,48 @@ impl RuleGate {
         if files.is_empty() {
             return Ok(None);
         }
-        let WorktreeResolution::Worktree(resolved) =
-            resolve_agent_worktree(&self.deps, task).await?
-        else {
+        let Some(agent_id) = task.assignee() else {
             return Ok(None);
         };
-        let changed = self
-            .deps
-            .workspace
-            .changed_paths(&resolved.worktree, &resolved.default_branch)
-            .await?;
-        let outside: Vec<String> = changed
-            .into_iter()
-            .filter(|path| !path_allowed(path, files))
-            .collect();
+        let agent = not_found(
+            "agent",
+            agent_id.to_string(),
+            self.deps.agents.get(agent_id).await?,
+        )?;
+        let Some(workspace) = agent.workspace() else {
+            return Ok(None);
+        };
+        if matches!(workspace, AgentWorkspace::InPlace { .. }) {
+            return Ok(None);
+        }
+        let loaded = load_project(&self.deps, task.project_id()).await?;
+        let mut outside = Vec::new();
+        for checkout in workspace.checkouts() {
+            let Some(repo) = loaded
+                .repos()
+                .iter()
+                .find(|item| item.id() == checkout.repo)
+            else {
+                continue;
+            };
+            let changed = self
+                .deps
+                .workspace
+                .changed_paths(&checkout.path, repo.default_branch())
+                .await?;
+            for path in changed {
+                if path_allowed(&loaded, checkout.repo, &path, files) {
+                    continue;
+                }
+                outside.push(format_repo_path(
+                    &loaded,
+                    &RepoPath {
+                        repo: checkout.repo,
+                        path,
+                    },
+                ));
+            }
+        }
         if outside.is_empty() {
             return Ok(None);
         }
@@ -137,18 +168,30 @@ impl RuleGate {
     }
 }
 
-fn path_allowed(path: &str, files: &[String]) -> bool {
-    files.iter().any(|entry| spec_covers(entry, path))
+fn path_allowed(project: &Project, repo: RepoId, path: &str, files: &[String]) -> bool {
+    files
+        .iter()
+        .any(|entry| spec_covers(project, repo, entry, path))
 }
 
-fn spec_covers(entry: &str, path: &str) -> bool {
+fn spec_covers(project: &Project, repo: RepoId, entry: &str, path: &str) -> bool {
     if entry.contains('*') || entry.contains('?') {
-        return RuleGlob::new(entry).is_ok_and(|glob| glob.matches(path));
+        let (limit, pattern) = glob_parts(project, entry);
+        if limit.is_some_and(|id| id != repo) {
+            return false;
+        }
+        return RuleGlob::new(pattern).is_ok_and(|glob| glob.matches(path));
     }
-    if let Some(folder) = entry.strip_suffix('/') {
-        return path == folder || path.starts_with(entry);
+    let Ok(parsed) = parse_repo_path(project, entry) else {
+        return false;
+    };
+    if parsed.repo != repo {
+        return false;
     }
-    path == entry
+    if let Some(folder) = parsed.path.strip_suffix('/') {
+        return path == folder || path.starts_with(&parsed.path);
+    }
+    path == parsed.path
 }
 
 fn outside_detail(paths: &[String]) -> String {

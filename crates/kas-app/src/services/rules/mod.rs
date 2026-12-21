@@ -2,6 +2,7 @@
 
 mod checks;
 mod corrections;
+mod files;
 mod gate;
 mod hygiene;
 mod import;

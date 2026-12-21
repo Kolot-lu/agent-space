@@ -1,11 +1,12 @@
 //! Duplicate/conflict check and staleness listing for project rules.
 
 use super::RulesService;
+use super::files::{RepoTracked, glob_hits_tracked, tracked_has};
 use super::types::{RuleInput, RulePairIssue, RuleView};
 use crate::AppResult;
 use crate::services::lookup::load_project;
 use kas_domain::{
-    BlobHash, CHECK_ISSUE_CAP, MemoryRecordId, PlanNodeId, ProjectId, RecordStatus, RuleIssue,
+    CHECK_ISSUE_CAP, MemoryRecordId, PlanNodeId, Project, ProjectId, RecordStatus, RuleIssue,
     RuleIssueKind, RuleScope, STALE_WEEKS, StaleReason, StaleRule, classify_pair,
 };
 use std::collections::HashSet;
@@ -62,13 +63,10 @@ impl RulesService {
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] for an unknown project, or port failures.
     pub async fn stale(&self, project: ProjectId) -> AppResult<Vec<StaleRule>> {
-        load_project(&self.deps, project).await?;
         let now = self.deps.clock.now();
         let views = self.views_for(project, &[RecordStatus::Active]).await?;
-        let tracked = self
-            .first_repo_files(project)
-            .await?
-            .map(|files| files.tracked);
+        let (loaded, repos) = self.all_repo_files(project).await?;
+        let tracked = (!repos.is_empty()).then_some(repos.as_slice());
         let nodes = match self.plans.as_deref() {
             Some(plans) => Some(
                 plans
@@ -82,7 +80,7 @@ impl RulesService {
         };
         let mut rows = Vec::new();
         for view in views {
-            let reasons = stale_reasons(&view, now, tracked.as_deref(), nodes.as_ref());
+            let reasons = stale_reasons(&view, now, &loaded, tracked, nodes.as_ref());
             if reasons.is_empty() {
                 continue;
             }
@@ -155,7 +153,8 @@ fn hygiene_order(
 fn stale_reasons(
     view: &super::types::RuleView,
     now: OffsetDateTime,
-    tracked: Option<&[(String, BlobHash)]>,
+    project: &Project,
+    tracked: Option<&[RepoTracked]>,
     nodes: Option<&HashSet<PlanNodeId>>,
 ) -> Vec<StaleReason> {
     let mut reasons = Vec::new();
@@ -168,7 +167,7 @@ fn stale_reasons(
     }
     if let RuleScope::Glob(glob) = view.meta.scope()
         && let Some(files) = tracked
-        && !files.iter().any(|(path, _)| glob.matches(path))
+        && !glob_hits_tracked(project, glob, files)
     {
         reasons.push(StaleReason::DeadGlob(glob.as_str().to_owned()));
     }
@@ -181,7 +180,7 @@ fn stale_reasons(
     if let Some(files) = tracked {
         for check in view.meta.enforced_by() {
             if let Some(path) = check.path()
-                && !files.iter().any(|(seen, _)| seen == path)
+                && !tracked_has(project, files, path)
             {
                 reasons.push(StaleReason::DeadCheck(check.reference.clone()));
             }

@@ -1,6 +1,6 @@
 import type { JSX } from "nsh";
 import { Scroll, Text, View } from "nsh";
-import type { NodeDetail } from "../../generated";
+import type { NodeDetail, PlanPath, ProjectRepo } from "../../generated";
 import { Chip, IconButton, StatusPill } from "../../ui";
 import { formatRelativeTime } from "../storage/format";
 import { planStatusKind, planStatusLabel } from "./plan-status";
@@ -9,7 +9,25 @@ export type NodePanelProps = {
   readonly detail: NodeDetail | null;
   readonly nowMs: number;
   readonly onClose: () => void;
+  readonly repos?: readonly ProjectRepo[];
 };
+
+/**
+ * Path label matching `format_repo_path`: prefix only when the project has 2+ repos.
+ */
+export function formatNodePath(
+  item: PlanPath,
+  repos: readonly ProjectRepo[],
+): string {
+  if (repos.length <= 1 || item.repo == null) {
+    return item.path;
+  }
+  const repo = repos.find((entry) => entry.id === item.repo);
+  if (repo == null) {
+    return item.path;
+  }
+  return `${repo.name}:${item.path}`;
+}
 
 /**
  * Right-hand inspector for the selected plan node.
@@ -107,7 +125,7 @@ export function NodePanel(props: NodePanelProps) {
                 <Each of={detail()!.view.node.paths}>
                   {(item) => (
                     <Text class="font-mono text-[12px] text-foreground">
-                      {item().path}
+                      {formatNodePath(item(), props.repos ?? [])}
                     </Text>
                   )}
                 </Each>

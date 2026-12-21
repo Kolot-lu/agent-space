@@ -4,7 +4,7 @@ use super::RulesService;
 use super::types::{RuleFilter, RuleView};
 use crate::AppResult;
 use crate::services::lookup::load_project;
-use kas_domain::{MemoryRecordId, ProjectId, RecordStatus, RuleScope, RuleTarget, rule_applies};
+use kas_domain::{MemoryRecordId, ProjectId, RecordStatus, RuleScope, RuleTarget, rule_applies_in};
 
 impl RulesService {
     /// Lists rules of `project`. Empty `filter.statuses` keeps Active rules only.
@@ -44,9 +44,9 @@ impl RulesService {
         project: ProjectId,
         target: &RuleTarget,
     ) -> AppResult<Vec<RuleView>> {
-        load_project(&self.deps, project).await?;
+        let loaded = load_project(&self.deps, project).await?;
         let mut views = self.views_for(project, &[RecordStatus::Active]).await?;
-        views.retain(|view| rule_applies(view.meta.scope(), target));
+        views.retain(|view| rule_applies_in(&loaded, view.meta.scope(), target));
         views.sort_by(rule_order);
         let now = self.deps.clock.now();
         for view in &mut views {

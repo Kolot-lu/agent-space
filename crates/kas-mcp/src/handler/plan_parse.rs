@@ -102,7 +102,7 @@ pub(crate) fn node_input(
     if let Some(paths) = &args.paths {
         for path in paths {
             parsed_paths.push(PlanPath {
-                repo,
+                repo: None,
                 path: path.clone(),
             });
         }

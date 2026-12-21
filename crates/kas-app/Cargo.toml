@@ -175,7 +175,7 @@ required-features = ["testing"]
 
 [[test]]
 name = "overlap_service"
-path = "tests/overlap_service.rs"
+path = "tests/overlap_service/main.rs"
 required-features = ["testing"]
 
 [[test]]

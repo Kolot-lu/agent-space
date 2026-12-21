@@ -45,7 +45,7 @@ pub(crate) struct UpsertPlanNodeArgs {
     /// Optional stack labels.
     #[serde(default)]
     pub stack: Option<Vec<String>>,
-    /// Optional repo-relative paths.
+    /// Optional paths. A `name:path` prefix selects that repo; otherwise the node repo, else primary.
     #[serde(default)]
     pub paths: Option<Vec<String>>,
     /// Optional decision record ids.

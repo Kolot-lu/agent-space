@@ -94,7 +94,7 @@ pub use onboarding::{
     CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
     RuleFileFound, SkillFound, StackItem, StackKind,
 };
-pub use overlap::overlapping_paths;
+pub use overlap::{overlapping_paths, overlapping_repo_paths};
 pub use paths::plain_path;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
@@ -113,7 +113,7 @@ pub use question::{
     AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionStatus, question_fingerprint,
 };
 pub use repo::Repo;
-pub use repo_path::{RepoPath, format_repo_path, parse_repo_path};
+pub use repo_path::{RepoPath, format_repo_path, parse_repo_path, repo_prefix};
 pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
 pub use review::{ReviewState, ReviewVerdict, TaskReviewRecord};
 pub use review_finding::{FindingSeverity, ReviewFinding, suggest_reviewer};
@@ -121,8 +121,9 @@ pub use rule::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CORRECTION_SIMILARITY, CheckKind,
     DUPLICATE_MIN_SIMILARITY, DaemonCheck, ExportFile, ImportCandidate, RuleCheck, RuleFileFormat,
     RuleGlob, RuleInput, RuleIssue, RuleIssueKind, RuleMeta, RuleScope, RuleSource, RuleTarget,
-    STALE_WEEKS, StaleReason, StaleRule, classify_pair, has_negation, make_title, render_rules,
-    rule_applies, rule_similarity, rule_tokens, scopes_overlap, split_rules,
+    STALE_WEEKS, StaleReason, StaleRule, classify_pair, glob_parts, has_negation, make_title,
+    render_rules, rule_applies, rule_applies_in, rule_glob_matches, rule_similarity, rule_tokens,
+    scopes_overlap, split_rules,
 };
 pub use secret::{
     DotenvParse, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
