@@ -14,6 +14,18 @@ fn write_zone_ignore(zone: &Path) {
     fs::write(zone.join(".gitignore"), "*\n").unwrap();
 }
 
+async fn checkout_into(
+    workspace: &GitWorkspace,
+    zone: &Path,
+    agent: &AgentName,
+    repo: &Path,
+) -> std::path::PathBuf {
+    workspace
+        .create_worktree(zone, agent, repo)
+        .await
+        .expect("worktree")
+}
+
 fn legacy_workspace() -> (tempfile::TempDir, GitWorkspace) {
     let legacy = tempdir().unwrap();
     let workspace = GitWorkspace::new(legacy.path().to_path_buf()).unwrap();
@@ -44,7 +56,14 @@ async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
     std::os::unix::fs::symlink(outside.path().join("secret"), zone.path().join("link")).unwrap();
 
     let snapshot = FsStorageScanner::new()
-        .scan(zone.path(), None, Some("main"))
+        .scan(
+            zone.path(),
+            None,
+            &[kas_app::RepoDefaultBranch {
+                repo_path: repo.path().to_path_buf(),
+                default_branch: "main".into(),
+            }],
+        )
         .await
         .unwrap();
     let worktree_item = snapshot
@@ -80,7 +99,7 @@ async fn scan_reports_volume_bytes_when_the_zone_folder_is_missing() {
     let zone = root.path().join(".kas");
     assert!(!zone.exists());
     let snapshot = FsStorageScanner::new()
-        .scan(&zone, None, Some("main"))
+        .scan(&zone, None, &[])
         .await
         .unwrap();
     let space = FsStorageScanner::new().volume_space(root.path()).await;
@@ -131,4 +150,54 @@ async fn remove_under_refuses_outside_and_does_not_follow_symlinks() {
         assert!(!link.exists());
         assert!(secret.exists());
     }
+}
+
+#[tokio::test]
+async fn unmerged_uses_each_repo_default_branch() {
+    let backend = tempdir().unwrap();
+    init_git_repo(backend.path());
+    let frontend = tempdir().unwrap();
+    init_git_repo(frontend.path());
+    kas_runtime::testing::run_in(frontend.path(), &["git", "branch", "-m", "develop"]);
+    let zone = tempdir().unwrap();
+    fs::write(zone.path().join(".gitignore"), "*\n").unwrap();
+    let (_legacy, workspace) = legacy_workspace();
+    let agent = AgentName::new("qa-multi").expect("agent");
+    let backend_wt = checkout_into(&workspace, zone.path(), &agent, backend.path()).await;
+    let frontend_wt = checkout_into(&workspace, zone.path(), &agent, frontend.path()).await;
+    fs::write(backend_wt.join("extra.txt"), "ahead\n").unwrap();
+    kas_runtime::testing::run_in(&backend_wt, &["git", "add", "extra.txt"]);
+    kas_runtime::testing::run_in(&backend_wt, &["git", "commit", "-m", "ahead"]);
+    let snapshot = FsStorageScanner::new()
+        .scan(
+            zone.path(),
+            None,
+            &[
+                kas_app::RepoDefaultBranch {
+                    repo_path: backend.path().to_path_buf(),
+                    default_branch: "main".into(),
+                },
+                kas_app::RepoDefaultBranch {
+                    repo_path: frontend.path().to_path_buf(),
+                    default_branch: "develop".into(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    let backend_item = snapshot
+        .items
+        .iter()
+        .find(|item| item.abs_path == backend_wt)
+        .expect("backend worktree");
+    let frontend_item = snapshot
+        .items
+        .iter()
+        .find(|item| item.abs_path == frontend_wt)
+        .expect("frontend worktree");
+    assert!(backend_item.unmerged, "backend commit is ahead of main");
+    assert!(
+        !frontend_item.unmerged,
+        "frontend checkout still matches develop"
+    );
 }

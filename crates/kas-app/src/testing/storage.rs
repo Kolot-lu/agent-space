@@ -183,7 +183,7 @@ impl StorageScanner for FakeStorageScanner {
         &self,
         _zone: &Path,
         _legacy: Option<&Path>,
-        _default_branch: Option<&str>,
+        _branches: &[crate::ports::RepoDefaultBranch],
     ) -> AppResult<ScanSnapshot> {
         self.scans.fetch_add(1, Ordering::SeqCst);
         self.wait_if_held().await;

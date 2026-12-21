@@ -81,6 +81,7 @@ pub(crate) async fn fx() -> Fx {
         AgentWorkspace::Worktree {
             cwd: worktree.clone(),
             repo: repo_id(&deps, project).await,
+            others: Vec::new(),
         },
     )
     .await;

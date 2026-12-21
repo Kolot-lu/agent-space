@@ -121,13 +121,14 @@ async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, proj
     worktree.set_workspace(AgentWorkspace::Worktree {
         cwd: PathBuf::from("/tmp/wt"),
         repo: RepoId::from_uuid(Uuid::from_u128(42)),
+        others: Vec::new(),
     });
     let Some(loaded) = save_and_load(repo, &worktree, id_worktree).await else {
         return;
     };
     assert!(matches!(
         loaded.workspace(),
-        Some(AgentWorkspace::Worktree { cwd, repo })
+        Some(AgentWorkspace::Worktree { cwd, repo, .. })
             if cwd == PathBuf::from("/tmp/wt").as_path()
                 && *repo == RepoId::from_uuid(Uuid::from_u128(42))
     ));

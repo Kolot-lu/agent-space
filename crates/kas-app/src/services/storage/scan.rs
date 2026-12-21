@@ -13,11 +13,11 @@ pub(super) async fn scan_project(
     let zone = super::resolve_zone(&project);
     let legacy = service.legacy_dir(project_id);
     let legacy = legacy.exists().then_some(legacy);
-    let default_branch = project.primary_repo().map(kas_domain::Repo::default_branch);
+    let branches = repo_branches(&project);
     let snapshot = service
         .deps
         .scanner
-        .scan(&zone, legacy.as_deref(), default_branch)
+        .scan(&zone, legacy.as_deref(), &branches)
         .await?;
     let (volume_free_bytes, volume_total_bytes) = volume_bytes(
         service,
@@ -43,6 +43,17 @@ pub(super) async fn scan_project(
         volume_total_bytes,
         scanning: false,
     })
+}
+
+fn repo_branches(project: &Project) -> Vec<crate::ports::RepoDefaultBranch> {
+    project
+        .repos()
+        .iter()
+        .map(|repo| crate::ports::RepoDefaultBranch {
+            repo_path: repo.path().to_path_buf(),
+            default_branch: repo.default_branch().to_owned(),
+        })
+        .collect()
 }
 
 /// Keep snapshot volume bytes when the probe reported them; otherwise sample the disk-check path.

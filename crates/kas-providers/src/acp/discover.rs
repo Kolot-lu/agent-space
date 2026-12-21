@@ -235,5 +235,6 @@ fn discovery_launch_spec(provider: &ProviderId, cwd: PathBuf) -> Result<LaunchSp
         binary_override: None,
         extra_env: ProcessEnv::new(),
         extra_mcp: Vec::new(),
+        extra_dirs: Vec::new(),
     })
 }

@@ -39,6 +39,7 @@ pub use headless::{
 pub use limits::{ErrorPayload, LimitDialect, classify_error, event_for_error};
 pub use profile::{
     CheckCommand, FakeProfile, ProviderCapabilities, ProviderProfile, TransportKind,
+    session_additional_directories,
 };
 pub use profiles::{
     LIVE_PROVIDER_CHECK_ENV, resolve_claude_acp_binary, resolve_cursor_agent_binary,

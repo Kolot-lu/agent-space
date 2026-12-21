@@ -40,7 +40,9 @@ pub(crate) use commands::{
     SetCommandLimitsArgs,
 };
 
-pub(crate) use storage::{CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceArgs};
+pub(crate) use storage::{
+    CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceArgs, WorkspaceRepoArgs,
+};
 
 pub(crate) use memory::{
     GetCodeMapArgs, GetMemoryRecordArgs, GetModuleSummaryArgs, GetTaskContextArgs, RememberArgs,

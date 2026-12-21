@@ -4,21 +4,27 @@ mod activity;
 mod delivery;
 mod env_guard;
 mod exec_env;
+mod launch;
 mod lifecycle;
 mod limit_resume;
 mod pause;
 mod permissions;
+mod repos_line;
 mod send_user;
+mod spawn_workspace;
 mod storage;
 mod tooling_launch;
 mod turn_time;
 mod user_message;
 mod workspace_ops;
+mod workspace_pick;
+
+pub use workspace_ops::{ReleasedCheckout, RepoSyncOutcome};
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
 use crate::{AppError, AppEvent, AppResult, Deps, MailboxService, ProjectScope};
 use kas_domain::{Agent, AgentId, ProjectId};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 pub use activity::{ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity};
@@ -44,6 +50,8 @@ pub struct AgentService {
     tooling: Mutex<Option<Arc<crate::services::ToolingService>>>,
     usage: Mutex<Option<Arc<crate::services::UsageService>>>,
     redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
+    spawn_warnings: Mutex<HashMap<AgentId, String>>,
+    first_prompts: Mutex<HashSet<AgentId>>,
 }
 
 impl AgentService {
@@ -62,6 +70,8 @@ impl AgentService {
             tooling: Mutex::new(None),
             usage: Mutex::new(None),
             redaction: Mutex::new(None),
+            spawn_warnings: Mutex::new(HashMap::new()),
+            first_prompts: Mutex::new(HashSet::new()),
         }
     }
 

@@ -23,10 +23,18 @@ pub(crate) struct CleanupStorageArgs {
 /// `request_workspace` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct RequestWorkspaceArgs {
-    /// Repository id; defaults to the project's primary repo.
+    /// Repository id; defaults to the agent's primary repo.
     #[serde(default)]
     pub repo: Option<String>,
     /// Branch to check out or create; defaults to today's naming.
     #[serde(default)]
     pub branch: Option<String>,
+}
+
+/// `release_workspace` / `sync_workspace` arguments.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub(crate) struct WorkspaceRepoArgs {
+    /// Repository id; omit to act on every checkout.
+    #[serde(default)]
+    pub repo: Option<String>,
 }

@@ -243,6 +243,7 @@ impl<'de> Deserialize<'de> for Agent {
                     worktree_path.flatten().map(|cwd| AgentWorkspace::Worktree {
                         cwd,
                         repo: RepoId::from_uuid(uuid::Uuid::nil()),
+                        others: Vec::new(),
                     })
                 });
                 Ok(Agent {

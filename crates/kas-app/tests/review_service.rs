@@ -211,6 +211,7 @@ pub(crate) async fn seed_worktree_worker(fx: &Fixture) -> Agent {
         Some(AgentWorkspace::Worktree {
             cwd: PathBuf::from("/wt"),
             repo: RepoId::from_uuid(Uuid::from_u128(2)),
+            others: Vec::new(),
         }),
     )
     .await

@@ -97,6 +97,8 @@ async fn spawn_worktrees_uses_committed_repo() {
         .join("worker")
         .join(project.root().file_name().unwrap());
     assert_eq!(agent.workspace().unwrap().cwd(), expected);
+    let launch = fx.connector.launches().into_iter().next().unwrap();
+    assert_eq!(launch.extra_dirs, Vec::<std::path::PathBuf>::new());
 }
 
 #[tokio::test]

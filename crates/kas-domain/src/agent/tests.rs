@@ -43,6 +43,7 @@ fn deserializes_legacy_worktree_path() {
     agent.set_workspace(AgentWorkspace::Worktree {
         cwd: PathBuf::from("/old"),
         repo: RepoId::from_uuid(Uuid::from_u128(1)),
+        others: Vec::new(),
     });
     let mut value = serde_json::to_value(&agent).unwrap();
     let obj = value.as_object_mut().unwrap();

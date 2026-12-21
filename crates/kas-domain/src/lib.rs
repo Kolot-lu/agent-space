@@ -51,7 +51,9 @@ pub use account_usage::{
     AccountUsage, UsageMeter, UsageMeterKind, UsageMeterStatus, UsagePool, UsagePoolState,
     UsageSource,
 };
-pub use agent::{Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
+pub use agent::{
+    Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode, RepoCheckout,
+};
 pub use attachment::{Attachment, AttachmentKind};
 pub use autonomy::{
     AutonomyMode, AutonomyPolicy, AutonomyState, Budget, ReviewerPolicy,

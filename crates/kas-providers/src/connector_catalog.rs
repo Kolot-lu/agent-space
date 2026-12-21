@@ -241,6 +241,7 @@ mod tests {
             binary_override: None,
             extra_env: kas_app::ProcessEnv::new(),
             extra_mcp: Vec::new(),
+            extra_dirs: Vec::new(),
         };
         let Err(err) = connector.start(spec, Arc::new(NoopSink)).await else {
             panic!("planned provider must not start");

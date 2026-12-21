@@ -83,8 +83,16 @@ fn agent_workspace(workspace: &domain::AgentWorkspace) -> AgentWorkspace {
         domain::AgentWorkspace::InPlace { cwd } => AgentWorkspace::InPlace {
             cwd: cwd.to_string_lossy().into_owned(),
         },
-        domain::AgentWorkspace::Worktree { cwd, .. } => AgentWorkspace::Worktree {
+        domain::AgentWorkspace::Worktree { cwd, repo, others } => AgentWorkspace::Worktree {
             cwd: cwd.to_string_lossy().into_owned(),
+            repo: repo.to_string(),
+            others: others
+                .iter()
+                .map(|checkout| wire::RepoCheckout {
+                    repo: checkout.repo.to_string(),
+                    path: checkout.path.to_string_lossy().into_owned(),
+                })
+                .collect(),
         },
     }
 }

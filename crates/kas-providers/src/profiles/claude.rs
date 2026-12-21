@@ -80,7 +80,8 @@ impl ProviderProfile {
                         .with_load(true)
                         .with_limit_dialect(LimitDialect::Claude)
                         .with_skills_dir(Some(".claude/skills"))
-                        .with_env_deny(Some(EnvDenyStyle::ClaudeSettings)),
+                        .with_env_deny(Some(EnvDenyStyle::ClaudeSettings))
+                        .with_extra_dirs(true),
                 )
                 .with_fallback_models(claude_fallback_models()?),
         )
@@ -294,5 +295,6 @@ mod tests {
             profile.capabilities().env_deny(),
             Some(EnvDenyStyle::ClaudeSettings)
         );
+        assert!(profile.capabilities().extra_dirs());
     }
 }

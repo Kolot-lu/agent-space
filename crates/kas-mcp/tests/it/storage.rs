@@ -68,9 +68,9 @@ async fn release_and_sync_workspace() {
     let requested = call_worker_tool(&fx, "request_workspace", "{}").await;
     assert!(requested.contains("work in this path"), "{requested}");
     let synced = call_worker_tool(&fx, "sync_workspace", "{}").await;
-    assert_eq!(synced, "up_to_date");
+    assert!(synced.contains(": up_to_date"), "{synced}");
     let released = call_worker_tool(&fx, "release_workspace", "{}").await;
-    assert_eq!(released, "workspace released");
+    assert!(released.starts_with("released "), "{released}");
 }
 
 fn plant_free(fx: &crate::common::fixture::Fixture, bytes: u64) {

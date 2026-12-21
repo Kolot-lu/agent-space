@@ -7,7 +7,7 @@ mod volume;
 mod walk;
 
 use crate::RuntimeError;
-use kas_app::{AppError, AppResult, ScanSnapshot, ScannedNode, StorageScanner};
+use kas_app::{AppError, AppResult, RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageScanner};
 use kas_domain::StorageItemKind;
 use std::path::Path;
 
@@ -29,16 +29,17 @@ impl StorageScanner for FsStorageScanner {
         &self,
         zone: &Path,
         legacy: Option<&Path>,
-        default_branch: Option<&str>,
+        branches: &[RepoDefaultBranch],
     ) -> AppResult<ScanSnapshot> {
         let zone = zone.to_path_buf();
         let legacy = legacy.map(Path::to_path_buf);
+        let branches = branches.to_vec();
         let mut snapshot =
             tokio::task::spawn_blocking(move || walk::scan_zone_fs(&zone, legacy.as_deref()))
                 .await
                 .map_err(|err| AppError::Runtime(format!("storage scan task: {err}")))?
                 .map_err(AppError::from)?;
-        fill_worktree_facts(&mut snapshot.items, default_branch).await;
+        fill_worktree_facts(&mut snapshot.items, &branches).await;
         Ok(snapshot)
     }
 
@@ -71,13 +72,21 @@ impl StorageScanner for FsStorageScanner {
     }
 }
 
-async fn fill_worktree_facts(items: &mut [ScannedNode], default_branch: Option<&str>) {
+async fn fill_worktree_facts(items: &mut [ScannedNode], branches: &[RepoDefaultBranch]) {
     for item in items {
         if item.kind != StorageItemKind::Worktree {
             continue;
         }
-        let (dirty, unmerged) = facts::worktree_facts(&item.abs_path, default_branch).await;
+        let branch = branch_for_worktree(&item.abs_path, branches);
+        let (dirty, unmerged) = facts::worktree_facts(&item.abs_path, branch).await;
         item.dirty = dirty;
         item.unmerged = unmerged;
     }
+}
+
+fn branch_for_worktree<'a>(worktree: &Path, branches: &'a [RepoDefaultBranch]) -> Option<&'a str> {
+    let dir = worktree.file_name()?;
+    branches.iter().find_map(|item| {
+        (item.repo_path.file_name() == Some(dir)).then_some(item.default_branch.as_str())
+    })
 }

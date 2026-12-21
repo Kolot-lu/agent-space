@@ -56,6 +56,29 @@ pub(crate) fn format_sync_outcome(outcome: SyncOutcome) -> String {
     }
 }
 
+/// One line per repo sync outcome: `backend: up_to_date`.
+#[must_use]
+pub(crate) fn format_repo_sync(outcomes: &[kas_app::RepoSyncOutcome]) -> String {
+    outcomes
+        .iter()
+        .map(|item| format!("{}: {}", item.name, format_sync_outcome(item.outcome)))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// One line per released checkout: `released backend /path`.
+#[must_use]
+pub(crate) fn format_released(items: &[kas_app::ReleasedCheckout]) -> String {
+    if items.is_empty() {
+        return "workspace released".into();
+    }
+    items
+        .iter()
+        .map(|item| format!("released {} {}", item.name, item.path.display()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn format_item(item: &StorageItem, now: OffsetDateTime) -> String {
     let mut line = format!(
         "{} {} {} {} age={}",

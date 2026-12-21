@@ -66,6 +66,7 @@ pub(crate) async fn bind_worktree(fx: &Fixture, agent: &mut Agent) {
     agent.set_workspace(AgentWorkspace::Worktree {
         cwd: PathBuf::from("/wt"),
         repo,
+        others: Vec::new(),
     });
     fx.deps.agents.save(agent).await.expect("save");
 }

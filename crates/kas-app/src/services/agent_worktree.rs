@@ -51,7 +51,7 @@ pub(crate) async fn resolve_agent_worktree(
     )?;
     match agent.workspace() {
         None | Some(AgentWorkspace::InPlace { .. }) => Ok(WorktreeResolution::InPlace { agent_id }),
-        Some(AgentWorkspace::Worktree { cwd, repo }) => {
+        Some(AgentWorkspace::Worktree { cwd, repo, .. }) => {
             let meta = repo_meta(deps, task.project_id(), *repo).await?;
             Ok(WorktreeResolution::Worktree(ResolvedWorktree {
                 agent_id,

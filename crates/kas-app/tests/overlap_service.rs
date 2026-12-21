@@ -94,6 +94,7 @@ async fn seed_worker(fx: &Fixture, name: &str, cwd: &str) -> Agent {
         Some(AgentWorkspace::Worktree {
             cwd: PathBuf::from(cwd),
             repo,
+            others: Vec::new(),
         }),
     );
     fx.deps.agents.save(&agent).await.expect("save worker");

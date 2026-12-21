@@ -9,12 +9,12 @@ use std::sync::Arc;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-struct StorageFx {
-    storage: Arc<StorageService>,
-    scanner: Arc<FakeStorageScanner>,
+pub(super) struct StorageFx {
+    pub(super) storage: Arc<StorageService>,
+    pub(super) scanner: Arc<FakeStorageScanner>,
 }
 
-fn bind_storage(fx: &Fixture, service: &AgentService) -> StorageFx {
+pub(super) fn bind_storage(fx: &Fixture, service: &AgentService) -> StorageFx {
     let scanner = Arc::new(FakeStorageScanner::new());
     let clock = Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH));
     let marks = Arc::new(InMemoryStorageMarks::new());
@@ -103,19 +103,20 @@ async fn request_workspace_is_idempotent() {
 }
 
 #[tokio::test]
-async fn request_second_repo_requires_release() {
+async fn request_another_repo_adds_checkout() {
     let fx = fixture();
     let (_git, project, service, agent) = spawn_in_place(&fx).await;
-    service
+    let first = service
         .request_workspace(agent.id(), None, None)
         .await
         .unwrap();
     let other = tempfile::tempdir().unwrap();
+    let other_id = RepoId::from_uuid(Uuid::from_u128(99));
     let mut stored = fx.deps.projects.get(project.id()).await.unwrap().unwrap();
     let mut repos = stored.repos().to_vec();
     repos.push(
         Repo::new(
-            RepoId::from_uuid(Uuid::from_u128(99)),
+            other_id,
             stored.id(),
             RepoName::new("other").unwrap(),
             other.path().to_path_buf(),
@@ -127,17 +128,16 @@ async fn request_second_repo_requires_release() {
     );
     stored.set_repos(repos).unwrap();
     fx.deps.projects.save(&stored).await.unwrap();
-    let err = service
-        .request_workspace(
-            agent.id(),
-            Some(RepoId::from_uuid(Uuid::from_u128(99))),
-            None,
-        )
+    let second = service
+        .request_workspace(agent.id(), Some(other_id), None)
         .await
-        .unwrap_err();
-    assert!(
-        matches!(err, kas_app::AppError::Validation(msg) if msg == "release the current workspace first")
-    );
+        .unwrap();
+    assert_ne!(first, second);
+    let saved = agent_row(&service, agent.id()).await;
+    let workspace = saved.workspace().unwrap();
+    assert_eq!(workspace.cwd(), first.as_path());
+    assert_eq!(workspace.checkout_of(other_id), Some(second.as_path()));
+    assert_eq!(workspace.checkouts().len(), 2);
 }
 
 #[tokio::test]
@@ -164,7 +164,7 @@ async fn release_returns_in_place_and_keeps_files() {
         .await
         .unwrap();
     assert!(path.exists());
-    service.release_workspace(agent.id()).await.unwrap();
+    service.release_workspace(agent.id(), None).await.unwrap();
     let saved = agent_row(&service, agent.id()).await;
     assert!(matches!(
         saved.workspace(),
@@ -182,7 +182,7 @@ async fn released_clean_worktree_classifies_auto() {
         .request_workspace(agent.id(), None, None)
         .await
         .unwrap();
-    service.release_workspace(agent.id()).await.unwrap();
+    service.release_workspace(agent.id(), None).await.unwrap();
     let rel = format!(
         "worktrees/worker/{}",
         path.file_name().unwrap().to_string_lossy()
@@ -208,7 +208,7 @@ async fn released_clean_worktree_classifies_auto() {
 async fn release_in_place_is_noop() {
     let fx = fixture();
     let (_git, project, service, agent) = spawn_in_place(&fx).await;
-    service.release_workspace(agent.id()).await.unwrap();
+    service.release_workspace(agent.id(), None).await.unwrap();
     let saved = agent_row(&service, agent.id()).await;
     assert_eq!(saved.workspace().unwrap().cwd(), project.root());
     assert_eq!(fx.workspace.removed().len(), 0);

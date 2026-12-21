@@ -250,6 +250,10 @@ pub(crate) async fn seed_agent(
     agent
 }
 
+#[path = "agent_service/checkouts.rs"]
+mod checkouts;
+#[path = "agent_service/checkouts_ops.rs"]
+mod checkouts_ops;
 #[path = "agent_service/delivery_limits.rs"]
 mod delivery_limits;
 #[path = "agent_service/exec_env.rs"]

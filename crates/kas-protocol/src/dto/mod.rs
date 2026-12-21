@@ -38,7 +38,8 @@ pub use account_usage::{
     UsageSource,
 };
 pub use agent::{
-    Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, TokenUsage,
+    Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, RepoCheckout,
+    TokenUsage,
 };
 pub use attachment::{AttachmentDto, AttachmentKind};
 pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReason, Budget};

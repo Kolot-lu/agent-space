@@ -105,6 +105,7 @@ mod tests {
             binary_override: None,
             extra_env: ProcessEnv::new(),
             extra_mcp: Vec::new(),
+            extra_dirs: Vec::new(),
         }
     }
 

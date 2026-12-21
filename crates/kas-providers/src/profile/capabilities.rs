@@ -34,6 +34,8 @@ pub struct ProviderCapabilities {
     skills_dir: Option<&'static str>,
     /// Worktree `.env*` deny style, or `None` when the provider cannot enforce it.
     env_deny: Option<EnvDenyStyle>,
+    /// Whether the CLI accepts extra working directories besides cwd.
+    extra_dirs: bool,
 }
 
 impl ProviderCapabilities {
@@ -48,6 +50,7 @@ impl ProviderCapabilities {
             limit_dialect: LimitDialect::Generic,
             skills_dir: None,
             env_deny: None,
+            extra_dirs: false,
         }
     }
 
@@ -100,6 +103,13 @@ impl ProviderCapabilities {
         self
     }
 
+    /// Sets whether this provider's CLI accepts extra directories besides cwd.
+    #[must_use]
+    pub const fn with_extra_dirs(mut self, extra_dirs: bool) -> Self {
+        self.extra_dirs = extra_dirs;
+        self
+    }
+
     /// Whether MCP servers can be injected on `session/new`.
     #[must_use]
     pub const fn supports_mcp(&self) -> bool {
@@ -140,5 +150,11 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn env_deny(&self) -> Option<EnvDenyStyle> {
         self.env_deny
+    }
+
+    /// Whether the CLI accepts extra working directories besides cwd.
+    #[must_use]
+    pub const fn extra_dirs(&self) -> bool {
+        self.extra_dirs
     }
 }

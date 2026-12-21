@@ -1,13 +1,12 @@
 //! Spawn, restart, send-input, stop and crash recovery.
 
 use super::AgentService;
-use crate::ports::{LaunchSpec, McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
+use crate::ports::{McpToolset, MessageDeliverer, PromptInput, ProviderAvailability};
 use crate::{AppError, AppResult, ProjectScope, provider_not_supported_yet};
 use kas_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus,
-    AgentWorkspace, IsolationMode, ModelChoice, PermissionMode, Project, ProjectId, RoleName,
+    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, ModelChoice,
+    PermissionMode, ProjectId, RoleName,
 };
-use std::path::PathBuf;
 
 impl AgentService {
     /// Creates an agent, workspace and live session, ending in [`AgentStatus::Idle`].
@@ -44,12 +43,13 @@ impl AgentService {
         }
         let id = AgentId::from_uuid(self.deps.ids.next_uuid());
         let mut agent = Agent::new(id, project, name, role, kind, model, permission_mode);
-        let (workspace, cwd) = self
-            .resolve_spawn_workspace(&project_entity, agent.name())
+        let (workspace, cwd, warning) = self
+            .resolve_spawn_workspace(&project_entity, agent.name(), agent.role())
             .await?;
         agent.set_workspace(workspace);
         agent.apply(AgentCommand::Start)?;
         self.attach_live_session(&mut agent, cwd, None).await?;
+        self.remember_spawn_warning(agent.id(), warning);
         self.save_agent(agent).await
     }
 
@@ -82,81 +82,6 @@ impl AgentService {
         self.attach_live_session(&mut agent, cwd, Some(session_id))
             .await?;
         self.save_agent(agent).await
-    }
-
-    async fn resolve_spawn_workspace(
-        &self,
-        project: &Project,
-        agent_name: &AgentName,
-    ) -> AppResult<(AgentWorkspace, PathBuf)> {
-        match project.isolation() {
-            IsolationMode::InPlace => {
-                let cwd = project.root().to_path_buf();
-                Ok((AgentWorkspace::InPlace { cwd: cwd.clone() }, cwd))
-            }
-            IsolationMode::Worktrees => {
-                let scan = self.deps.folder_scanner.scan(project.root()).await?;
-                let has = |repo: &kas_domain::Repo| {
-                    scan.repos.iter().any(|detected| {
-                        detected.path.as_path() == repo.path() && detected.has_commits
-                    })
-                };
-                let repo = project
-                    .primary_repo()
-                    .filter(|repo| has(repo))
-                    .or_else(|| project.repos().iter().find(|repo| has(repo)))
-                    .ok_or_else(|| AppError::Validation("repository has no commits yet".into()))?;
-                self.refuse_if_disk_paused(project)?;
-                let zone = self.zone_for(project).await?;
-                let cwd = self
-                    .deps
-                    .workspace
-                    .create_worktree(&zone, agent_name, repo.path())
-                    .await?;
-                Ok((
-                    AgentWorkspace::Worktree {
-                        cwd: cwd.clone(),
-                        repo: repo.id(),
-                    },
-                    cwd,
-                ))
-            }
-        }
-    }
-
-    async fn attach_live_session(
-        &self,
-        agent: &mut Agent,
-        cwd: std::path::PathBuf,
-        resume_session: Option<kas_domain::SessionId>,
-    ) -> AppResult<()> {
-        let id = agent.id();
-        let endpoint = self
-            .deps
-            .mcp
-            .issue(id, agent.project_id(), toolset_for(agent.kind()))?;
-        let sink = self.make_sink(id);
-        let mut spec = LaunchSpec {
-            agent_id: id,
-            model: agent.model().clone(),
-            permission_mode: agent.permission_mode(),
-            cwd,
-            resume_session,
-            mcp: Some(endpoint),
-            binary_override: None,
-            extra_env: crate::ports::ProcessEnv::new(),
-            extra_mcp: Vec::new(),
-        };
-        self.deps.launch.prepare(&mut spec).await?;
-        super::exec_env::add_exec_env(&mut spec, self.deps.kas_bin.as_deref());
-        self.fill_extra_mcp(&mut spec, agent).await?;
-        self.deliver_launch_skills(&spec, agent).await;
-        self.redirect_temp(&mut spec, agent).await?;
-        let session = self.deps.connector.start(spec, sink).await?;
-        agent.set_session(session.session_id());
-        agent.apply(AgentCommand::SessionReady)?;
-        self.insert_session(id, session);
-        Ok(())
     }
 
     /// Loads an agent by id.
@@ -195,9 +120,35 @@ impl AgentService {
         let session = self.require_session(id)?;
         if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Starting) {
             agent.apply(AgentCommand::TurnStarted)?;
-            self.save_agent(agent).await?;
+            agent = self.save_agent(agent).await?;
         }
+        let input = self.with_first_repos_line(&agent, input).await?;
         session.prompt(input).await
+    }
+
+    async fn with_first_repos_line(
+        &self,
+        agent: &Agent,
+        mut input: PromptInput,
+    ) -> AppResult<PromptInput> {
+        if !self.mark_first_prompt(agent.id()) {
+            return Ok(input);
+        }
+        let Some(workspace) = agent.workspace() else {
+            return Ok(input);
+        };
+        let project = self.load_project(agent.project_id()).await?;
+        input.text = super::repos_line::with_repos_line(
+            super::repos_line::repos_line(&project, workspace),
+            input.text,
+        );
+        Ok(input)
+    }
+
+    fn mark_first_prompt(&self, agent: AgentId) -> bool {
+        self.first_prompts
+            .lock()
+            .is_ok_and(|mut seen| seen.insert(agent))
     }
 
     /// Closes the live session, stops the agent and removes it from the live map.
@@ -213,6 +164,7 @@ impl AgentService {
         }
         self.deps.mcp.revoke(id)?;
         agent.apply(AgentCommand::Stop)?;
+        self.clear_spawn_warning(id);
         let saved = self.save_agent(agent).await?;
         if let Some(storage) = self.storage() {
             storage.schedule_scan(saved.project_id());
@@ -282,7 +234,7 @@ impl MessageDeliverer for AgentService {
 }
 
 /// Maps an agent's role in the project onto its MCP toolset.
-const fn toolset_for(kind: AgentKind) -> McpToolset {
+pub(super) const fn toolset_for(kind: AgentKind) -> McpToolset {
     match kind {
         AgentKind::Coordinator => McpToolset::Coordinator,
         AgentKind::Worker => McpToolset::Worker,

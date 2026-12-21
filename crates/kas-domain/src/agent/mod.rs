@@ -11,4 +11,4 @@ mod tests;
 pub use aggregate::Agent;
 pub use kinds::{AgentKind, PermissionMode};
 pub use status::{AgentCommand, AgentStatus};
-pub use workspace::AgentWorkspace;
+pub use workspace::{AgentWorkspace, RepoCheckout};

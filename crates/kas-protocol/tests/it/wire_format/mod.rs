@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod account_usage;
+mod agent;
 mod attachments;
 mod autonomy;
 mod changesets;

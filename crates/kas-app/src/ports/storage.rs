@@ -37,10 +37,22 @@ pub struct ScanSnapshot {
     pub volume_total_bytes: u64,
 }
 
+/// Default branch of one repository, keyed by the repository root path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoDefaultBranch {
+    /// Absolute repository root.
+    pub repo_path: PathBuf,
+    /// Default branch of that repository.
+    pub default_branch: String,
+}
+
 /// Walks a project zone, reports git facts for worktrees, and removes non-worktree paths.
 #[async_trait::async_trait]
 pub trait StorageScanner: Send + Sync {
     /// Walks `zone` and optional `legacy` worktree folder. Never follows symlinks.
+    ///
+    /// `branches` maps each repository root to its default branch. A worktree uses the
+    /// branch of the repository whose folder name matches the worktree directory name.
     ///
     /// # Errors
     /// Runtime failures while reading the disk or running git.
@@ -48,7 +60,7 @@ pub trait StorageScanner: Send + Sync {
         &self,
         zone: &Path,
         legacy: Option<&Path>,
-        default_branch: Option<&str>,
+        branches: &[RepoDefaultBranch],
     ) -> AppResult<ScanSnapshot>;
 
     /// Removes `target` if it is strictly under `zone`. Does not follow symlinks.

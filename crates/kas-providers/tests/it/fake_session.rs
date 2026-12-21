@@ -139,6 +139,7 @@ pub(crate) fn launch_spec() -> LaunchSpec {
         binary_override: None,
         extra_env: kas_app::ProcessEnv::new(),
         extra_mcp: Vec::new(),
+        extra_dirs: Vec::new(),
     }
 }
 

@@ -40,6 +40,9 @@ pub(super) async fn start_session(
         ));
     }
     let (plan, provider_name, limit_dialect) = SpawnPlan::from_launch(registry, &spec)?;
+    let profile = registry.get(&spec.model.provider)?;
+    let additional_directories =
+        crate::profile::session_additional_directories(profile, &spec.extra_dirs);
     let local_offset = registry.local_offset();
     let spawned = spawn_provider(&plan)?;
     let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
@@ -65,6 +68,7 @@ pub(super) async fn start_session(
             transport,
             cwd,
             mcp_servers,
+            additional_directories,
             provider_for_task,
             limit_dialect,
             local_offset,
@@ -102,6 +106,7 @@ async fn run_connection(
     transport: impl agent_client_protocol::ConnectTo<Client> + 'static,
     cwd: PathBuf,
     mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
+    additional_directories: Vec<PathBuf>,
     provider_name: String,
     limit_dialect: LimitDialect,
     local_offset: UtcOffset,
@@ -155,6 +160,9 @@ async fn run_connection(
                 let mut new_session = NewSessionRequest::new(cwd);
                 if !mcp_servers.is_empty() {
                     new_session = new_session.mcp_servers(mcp_servers);
+                }
+                if !additional_directories.is_empty() {
+                    new_session = new_session.additional_directories(additional_directories);
                 }
                 let created = cx.send_request(new_session).block_task().await?;
                 let session_id = match SessionId::new(created.session_id.0.to_string()) {

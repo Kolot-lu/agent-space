@@ -41,7 +41,7 @@ mod usage;
 
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
-    build_agent_graph,
+    ReleasedCheckout, RepoSyncOutcome, build_agent_graph,
 };
 pub(crate) use attachment::append_path_fallback;
 pub use attachment::{

@@ -184,6 +184,7 @@ export * from "./Recipient";
 export * from "./Reconciliation";
 export * from "./RecordStatus";
 export * from "./RecordVersion";
+export * from "./RepoCheckout";
 export * from "./RepoId";
 export * from "./RepoOnboardingFindingsDto";
 export * from "./RepoSettingsViewDto";

@@ -2,10 +2,12 @@
 
 mod capabilities;
 mod check;
+mod extra_dirs;
 mod fake;
 
 pub use capabilities::{ProviderCapabilities, TransportKind};
 pub use check::CheckCommand;
+pub use extra_dirs::session_additional_directories;
 pub use fake::FakeProfile;
 
 use crate::catalog::ModelCatalogEntry;

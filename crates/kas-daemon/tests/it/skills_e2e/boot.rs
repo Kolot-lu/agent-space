@@ -224,6 +224,6 @@ pub(super) async fn worker_token(boot: &mut Boot, worker: &kas_protocol::Agent) 
 pub(super) fn workspace_cwd(agent: &kas_protocol::Agent) -> PathBuf {
     match agent.workspace.as_ref().expect("workspace") {
         kas_protocol::AgentWorkspace::InPlace { cwd }
-        | kas_protocol::AgentWorkspace::Worktree { cwd } => PathBuf::from(cwd),
+        | kas_protocol::AgentWorkspace::Worktree { cwd, .. } => PathBuf::from(cwd),
     }
 }

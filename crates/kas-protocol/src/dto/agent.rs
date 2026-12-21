@@ -119,7 +119,16 @@ pub struct Agent {
     pub token_usage: TokenUsage,
 }
 
-/// Where an agent's working directory lives (wire form; no repo id).
+/// One extra repository checkout of an agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoCheckout {
+    /// Repo id.
+    pub repo: String,
+    /// Absolute worktree path.
+    pub path: String,
+}
+
+/// Where an agent's working directory lives (wire form).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AgentWorkspace {
@@ -132,5 +141,11 @@ pub enum AgentWorkspace {
     Worktree {
         /// Worktree path.
         cwd: String,
+        /// Repo of the cwd checkout. Missing on older payloads and loaded empty.
+        #[serde(default)]
+        repo: String,
+        /// Additional checkouts besides the cwd repo. Missing on older payloads and loaded empty.
+        #[serde(default)]
+        others: Vec<RepoCheckout>,
     },
 }

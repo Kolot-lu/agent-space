@@ -83,21 +83,29 @@ fn hint_for(node: &ScannedNode, agents: &[Agent], now: OffsetDateTime) -> ClassH
 
 fn worktree_attached(path: &Path, agents: &[Agent]) -> bool {
     agents.iter().any(|agent| {
-        matches!(
-            agent.workspace(),
-            Some(AgentWorkspace::Worktree { cwd, .. }) if cwd == path
-        )
+        agent
+            .workspace()
+            .is_some_and(|workspace| checkout_matches(workspace, path))
     })
 }
 
 fn cache_in_use(path: &Path, agents: &[Agent]) -> bool {
     agents.iter().any(|agent| {
         agent_running(agent.status())
-            && matches!(
-                agent.workspace(),
-                Some(AgentWorkspace::Worktree { cwd, .. }) if path.starts_with(cwd)
-            )
+            && agent.workspace().is_some_and(|workspace| {
+                workspace
+                    .checkouts()
+                    .iter()
+                    .any(|checkout| path.starts_with(&checkout.path))
+            })
     })
+}
+
+fn checkout_matches(workspace: &AgentWorkspace, path: &Path) -> bool {
+    workspace
+        .checkouts()
+        .iter()
+        .any(|checkout| checkout.path == path)
 }
 
 fn temp_in_use(rel_path: &str, agents: &[Agent]) -> bool {
@@ -127,7 +135,7 @@ fn owner_agent(path: &Path, agents: &[Agent]) -> Option<kas_domain::AgentId> {
     agents.iter().find_map(|agent| {
         agent
             .workspace()
-            .filter(|workspace| workspace.cwd() == path)
+            .filter(|workspace| checkout_matches(workspace, path))
             .map(|_| agent.id())
     })
 }

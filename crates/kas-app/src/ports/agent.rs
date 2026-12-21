@@ -92,6 +92,8 @@ pub struct LaunchSpec {
     pub extra_env: ProcessEnv,
     /// Extra MCP servers besides [`OWN_MCP_SERVER`]. Values are resolved at launch.
     pub extra_mcp: Vec<crate::ports::LaunchMcpServer>,
+    /// Checkouts other than [`Self::cwd`], passed to providers that support extra directories.
+    pub extra_dirs: Vec<PathBuf>,
 }
 
 /// One attachment delivered with a prompt.

@@ -112,7 +112,7 @@ pub use search_index::SearchIndex;
 pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use skill_files::{ImportedSkill, SkillFiles, SkillText};
-pub use storage::{ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
+pub use storage::{RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
 pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};

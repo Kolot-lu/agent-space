@@ -34,6 +34,7 @@ pub struct FakeWorkspace {
     pub(super) changed: Mutex<HashMap<PathBuf, Vec<String>>>,
     pub(super) fail_changed: Mutex<HashSet<PathBuf>>,
     pub(super) changed_calls: AtomicUsize,
+    pub(super) synced: Mutex<Vec<(PathBuf, String)>>,
 }
 
 impl FakeWorkspace {
@@ -60,6 +61,7 @@ impl FakeWorkspace {
             changed: Mutex::new(HashMap::new()),
             fail_changed: Mutex::new(HashSet::new()),
             changed_calls: AtomicUsize::new(0),
+            synced: Mutex::new(Vec::new()),
         }
     }
 
@@ -158,5 +160,11 @@ impl FakeWorkspace {
     #[must_use]
     pub fn changed_path_calls(&self) -> usize {
         self.changed_calls.load(Ordering::SeqCst)
+    }
+
+    /// Calls made to [`crate::ports::Workspace::sync_worktree`]: `(worktree, target)`.
+    #[must_use]
+    pub fn synced(&self) -> Vec<(PathBuf, String)> {
+        lock(&self.synced).clone()
     }
 }

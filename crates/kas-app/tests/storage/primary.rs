@@ -1,14 +1,14 @@
-//! Storage scan uses the flagged primary repo default branch.
+//! Storage scan passes every repo's default branch to the scanner.
 
 use super::fx::fx;
-use kas_app::{ScanSnapshot, StorageDeps, StorageService};
+use kas_app::{RepoDefaultBranch, ScanSnapshot, StorageDeps, StorageService};
 use kas_domain::{Repo, RepoId, RepoName};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
 struct BranchScanner {
-    seen: Mutex<Option<String>>,
+    seen: Mutex<Vec<RepoDefaultBranch>>,
 }
 
 #[async_trait::async_trait]
@@ -17,9 +17,9 @@ impl kas_app::StorageScanner for BranchScanner {
         &self,
         _zone: &Path,
         _legacy: Option<&Path>,
-        default_branch: Option<&str>,
+        branches: &[RepoDefaultBranch],
     ) -> kas_app::AppResult<ScanSnapshot> {
-        *self.seen.lock().unwrap() = default_branch.map(str::to_owned);
+        *self.seen.lock().unwrap() = branches.to_vec();
         Ok(ScanSnapshot {
             items: Vec::new(),
             volume_free_bytes: 1,
@@ -49,7 +49,7 @@ impl kas_app::StorageScanner for BranchScanner {
 }
 
 #[tokio::test]
-async fn scan_uses_the_flagged_primary_default_branch() {
+async fn scan_uses_each_repo_default_branch() {
     let fx = fx().await;
     let mut stored = fx
         .deps
@@ -59,23 +59,24 @@ async fn scan_uses_the_flagged_primary_default_branch() {
         .unwrap()
         .unwrap();
     let flagged = RepoId::from_uuid(Uuid::from_u128(88));
+    let extra_path = PathBuf::from(stored.root()).join("scan-root");
     let extra = Repo::new(
         flagged,
         stored.id(),
         RepoName::new("scan-root").unwrap(),
-        PathBuf::from(stored.root()).join("scan-root"),
-        "develop".into(),
+        extra_path.clone(),
+        "develop".to_owned(),
         None,
         Vec::new(),
     )
-    .expect("repo");
-    let mut repos = stored.repos().to_vec();
+    .unwrap();
+    let mut repos = Vec::from(stored.repos());
     repos.push(extra);
-    stored.set_repos(repos).unwrap();
+    stored.set_repos(repos).expect("repos");
     stored.set_primary_repo(flagged).unwrap();
-    fx.deps.projects.save(&stored).await.unwrap();
+    fx.deps.projects.save(&stored).await.expect("save");
     let scanner = Arc::new(BranchScanner {
-        seen: Mutex::new(None),
+        seen: Mutex::new(Vec::new()),
     });
     let data_dir = fx.project.root().join("data-primary");
     let storage = StorageService::new(StorageDeps {
@@ -91,5 +92,14 @@ async fn scan_uses_the_flagged_primary_default_branch() {
         deliverer: Arc::clone(&fx.deliverer) as Arc<dyn kas_app::MessageDeliverer>,
     });
     storage.scan_now(fx.project.id()).await.unwrap();
-    assert_eq!(scanner.seen.lock().unwrap().as_deref(), Some("develop"));
+    let seen = scanner.seen.lock().unwrap().clone();
+    assert!(
+        seen.iter()
+            .any(|item| item.repo_path == extra_path && item.default_branch == "develop"),
+        "{seen:?}"
+    );
+    assert!(
+        seen.iter().any(|item| item.default_branch == "main"),
+        "{seen:?}"
+    );
 }

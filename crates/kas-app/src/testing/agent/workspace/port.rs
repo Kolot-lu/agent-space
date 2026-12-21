@@ -39,7 +39,8 @@ impl Workspace for FakeWorkspace {
         Ok(path)
     }
 
-    async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
+    async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome> {
+        lock(&self.synced).push((worktree.to_path_buf(), target.to_owned()));
         Ok(SyncOutcome::UpToDate)
     }
 

@@ -1,14 +1,17 @@
 //! Storage and workspace MCP tools for coordinator and worker.
 
 use crate::format::{
-    app_err, format_cleanup_outcome, format_storage_report, format_sync_outcome, map_app_result,
-    text_err, text_ok,
+    app_err, format_cleanup_outcome, format_released, format_repo_sync, format_storage_report,
+    map_app_result, text_err, text_ok,
 };
 use crate::handler::McpHandler;
+use crate::handler::commands_secrets::parse_repo;
 use crate::handler::tool_prelude::*;
 use crate::resolve::caller_from_ctx;
-use crate::tools::args::{CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceArgs};
-use kas_domain::{Actor, CleanupOutcome, CleanupRequest, RepoId, StorageItemId};
+use crate::tools::args::{
+    CleanupItemsArg, CleanupStorageArgs, RequestWorkspaceArgs, WorkspaceRepoArgs,
+};
+use kas_domain::{Actor, CleanupOutcome, CleanupRequest, StorageItemId};
 
 const GET_STORAGE_DESC: &str = "Show this project's storage totals and the largest items. Keep items are never deleted by an agent.";
 const CLEANUP_DESC: &str = "Remove free or auto storage items. Keep items are never deleted by an agent; they are sent for user approval.";
@@ -59,26 +62,19 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<RequestWorkspaceArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        let repo = match args.repo.as_deref() {
-            Some(raw) => match raw.parse::<RepoId>() {
-                Ok(id) => Some(id),
-                Err(_) => return Ok(text_err("error: invalid repo id")),
-            },
-            None => None,
-        };
-        Ok(map_app_result(
+        workspace_text(self, &ctx, args.repo.as_deref(), |agent, repo| async move {
             self.app
                 .agents()
-                .request_workspace(caller.agent_id, repo, args.branch)
-                .await,
-            |path| {
-                text_ok(format!(
-                    "{}\nwork in this path; your session was not restarted",
-                    path.display()
-                ))
-            },
-        ))
+                .request_workspace(agent, repo, args.branch)
+                .await
+                .map(|path| {
+                    format!(
+                        "{}\nwork in this path; your session was not restarted",
+                        path.display()
+                    )
+                })
+        })
+        .await
     }
 
     /// Detaches the caller's worktree.
@@ -86,12 +82,21 @@ impl McpHandler {
     async fn release_workspace(
         &self,
         ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<WorkspaceRepoArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        Ok(map_app_result(
-            self.app.agents().release_workspace(caller.agent_id).await,
-            |()| text_ok("workspace released"),
-        ))
+        let repo = match parse_repo(args.repo.as_deref()) {
+            Ok(id) => id,
+            Err(message) => return Ok(text_err(message)),
+        };
+        let released = self
+            .app
+            .agents()
+            .release_workspace(caller.agent_id, repo)
+            .await;
+        Ok(map_app_result(released, |items| {
+            text_ok(format_released(&items))
+        }))
     }
 
     /// Fast-forwards the caller's worktree.
@@ -99,13 +104,40 @@ impl McpHandler {
     async fn sync_workspace(
         &self,
         ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<WorkspaceRepoArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = caller_from_ctx(&ctx, &self.tokens)?;
+        let selected = parse_repo(args.repo.as_deref());
+        let repo = match selected {
+            Ok(id) => id,
+            Err(message) => return Ok(text_err(message)),
+        };
         Ok(map_app_result(
-            self.app.agents().sync_workspace(caller.agent_id).await,
-            |outcome| text_ok(format_sync_outcome(outcome)),
+            self.app
+                .agents()
+                .sync_workspace(caller.agent_id, repo)
+                .await,
+            |outcomes| text_ok(format_repo_sync(&outcomes)),
         ))
     }
+}
+
+async fn workspace_text<F, Fut>(
+    handler: &McpHandler,
+    ctx: &RequestContext<RoleServer>,
+    repo: Option<&str>,
+    run: F,
+) -> Result<CallToolResult, McpError>
+where
+    F: FnOnce(kas_domain::AgentId, Option<kas_domain::RepoId>) -> Fut,
+    Fut: std::future::Future<Output = kas_app::AppResult<String>>,
+{
+    let caller = caller_from_ctx(ctx, &handler.tokens)?;
+    let repo = match parse_repo(repo) {
+        Ok(id) => id,
+        Err(message) => return Ok(text_err(message)),
+    };
+    Ok(map_app_result(run(caller.agent_id, repo).await, text_ok))
 }
 
 async fn cleanup_as_agent(

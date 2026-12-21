@@ -124,7 +124,11 @@ pub(crate) async fn seed_worker(fx: &Fixture, project: kas_domain::ProjectId, na
         PermissionMode::Manual,
     );
     let cwd = fx.root.path().to_path_buf();
-    agent.set_workspace(AgentWorkspace::Worktree { cwd, repo });
+    agent.set_workspace(AgentWorkspace::Worktree {
+        cwd,
+        repo,
+        others: Vec::new(),
+    });
     fx.deps.agents.save(&agent).await.expect("save");
     agent
 }
