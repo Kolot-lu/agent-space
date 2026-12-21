@@ -169,10 +169,13 @@ pub(super) fn looks_secret(name: &str, value: &EnvValue) -> bool {
     let EnvValue::Plain { value } = value else {
         return false;
     };
+    looks_secret_name(name) || value.len() >= 20
+}
+
+pub(super) fn looks_secret_name(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
     upper.contains("KEY")
         || upper.contains("TOKEN")
         || upper.contains("SECRET")
         || upper.contains("PASSWORD")
-        || value.len() >= 20
 }

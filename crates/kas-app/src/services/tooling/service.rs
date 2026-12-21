@@ -95,7 +95,26 @@ impl ToolingService {
             }
         }
         views.sort_by(|left, right| left.name.cmp(&right.name));
+        self.fill_missing_secrets(project, &mut views).await?;
         Ok(views)
+    }
+
+    async fn fill_missing_secrets(
+        &self,
+        project: ProjectId,
+        views: &mut [McpServerView],
+    ) -> AppResult<()> {
+        let vault_names = self
+            .secrets
+            .list(project, None, None)
+            .await?
+            .into_iter()
+            .map(|secret| secret.name().as_str().to_owned())
+            .collect::<Vec<_>>();
+        for view in views {
+            view.missing_secret_name = super::vault::listed_missing_secret(view, &vault_names)?;
+        }
+        Ok(())
     }
 
     /// Enabled servers whose roles match, with secrets resolved. Missing secrets skip the server.
@@ -158,6 +177,7 @@ impl ToolingService {
             roles: server.roles().clone(),
             enabled: server.enabled(),
             source: server.source().clone(),
+            missing_secret_name: None,
         })
     }
 
@@ -207,6 +227,7 @@ fn view_of_parsed(parsed: &ParsedServer, source: ToolSource) -> McpServerView {
         roles: parsed.input.roles().clone(),
         enabled: true,
         source,
+        missing_secret_name: None,
     }
 }
 

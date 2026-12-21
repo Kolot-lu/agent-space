@@ -99,7 +99,7 @@ async fn request_from_catalog_is_pending_and_errors_name_secrets() {
     )
     .await;
     assert!(
-        missing.contains("GITHUB_GITHUB_PERSONAL_ACCESS_TOKEN"),
+        missing.contains("GITHUB_PERSONAL_ACCESS_TOKEN"),
         "{missing}"
     );
 }

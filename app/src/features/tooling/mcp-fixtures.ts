@@ -80,7 +80,7 @@ export function storedGithubMissing(): McpServerViewDto {
     enabled: false,
     source: { type: "catalog", entry: "github" },
     missing_secret: true,
-    missing_secret_name: "GITHUB_GITHUB_PERSONAL_ACCESS_TOKEN",
+    missing_secret_name: "GITHUB_PERSONAL_ACCESS_TOKEN",
   };
 }
 

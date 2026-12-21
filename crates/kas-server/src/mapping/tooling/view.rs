@@ -17,11 +17,9 @@ pub(crate) fn server_name_in(name: String) -> Result<McpServerName, ApiError> {
 
 /// Maps a service view onto the wire DTO.
 #[must_use]
-pub(crate) fn server_view(
-    view: &McpServerView,
-    missing_secret_name: Option<String>,
-) -> McpServerViewDto {
+pub(crate) fn server_view(view: &McpServerView) -> McpServerViewDto {
     let name = view.name.as_str().to_owned();
+    let missing_secret_name = view.missing_secret_name.clone();
     McpServerViewDto {
         id: name.clone(),
         name,
@@ -32,25 +30,6 @@ pub(crate) fn server_view(
         missing_secret: missing_secret_name.is_some(),
         missing_secret_name,
     }
-}
-
-/// Vault name of the first stored secret binding that can no longer be resolved.
-#[must_use]
-pub(crate) fn missing_secret_name(view: &McpServerView, vault_names: &[String]) -> Option<String> {
-    if matches!(view.source, ToolSource::Repo { .. }) {
-        return None;
-    }
-    bindings_of(&view.transport).iter().find_map(|binding| {
-        if binding.secret_name.is_some() || !looks_secret_name(&binding.name) {
-            return None;
-        }
-        let name = vault_name(&view.name, &binding.name);
-        if vault_names.iter().any(|stored| stored == &name) {
-            None
-        } else {
-            Some(name)
-        }
-    })
 }
 
 /// Parse preview without values.
@@ -126,13 +105,6 @@ fn named_binding(name: &str) -> EnvBindingDto {
     }
 }
 
-fn bindings_of(transport: &TransportView) -> &[EnvBindingView] {
-    match transport {
-        TransportView::Stdio { env, .. } => env,
-        TransportView::Http { headers, .. } => headers,
-    }
-}
-
 fn source_out(source: &ToolSource) -> McpServerSourceDto {
     match source {
         ToolSource::User => McpServerSourceDto::User,
@@ -154,21 +126,6 @@ pub(super) fn roles_out(roles: &RoleFilter) -> RoleFilterDto {
             .map(str::to_owned)
             .collect(),
     }
-}
-
-fn looks_secret_name(name: &str) -> bool {
-    let upper = name.to_ascii_uppercase();
-    upper.contains("KEY")
-        || upper.contains("TOKEN")
-        || upper.contains("SECRET")
-        || upper.contains("PASSWORD")
-}
-
-fn vault_name(server: &McpServerName, env_name: &str) -> String {
-    let mut name = server.as_str().to_ascii_uppercase();
-    name.push('_');
-    name.push_str(&env_name.to_ascii_uppercase());
-    name.replace('-', "_")
 }
 
 pub(super) fn invalid(message: &str) -> ApiError {

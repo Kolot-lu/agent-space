@@ -189,23 +189,7 @@ impl Handler {
             .tooling
             .list_servers(ProjectScope::Owner, project)
             .await?;
-        let vault_names = self.vault_names(project).await?;
-        Ok(views
-            .iter()
-            .map(|view| {
-                mapping::server_view(view, mapping::missing_secret_name(view, &vault_names))
-            })
-            .collect())
-    }
-
-    async fn vault_names(&self, project: ProjectId) -> kas_app::AppResult<Vec<String>> {
-        Ok(self
-            .secrets
-            .list(project, None, None)
-            .await?
-            .into_iter()
-            .map(|secret| secret.name().as_str().to_owned())
-            .collect())
+        Ok(views.iter().map(mapping::server_view).collect())
     }
 
     async fn server_named(&self, project: ProjectId, name: &kas_domain::McpServerName) -> Outcome {

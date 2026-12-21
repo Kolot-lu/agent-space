@@ -97,6 +97,6 @@ pub(crate) use storage::{
 pub(crate) use task::task;
 pub(crate) use timeline::task_timeline;
 pub(crate) use tooling::{
-    catalog_entry, missing_secret_name, parse_preview, roles_in, roles_only, server_name_in,
-    server_view, skill_input_in, skill_name_in, skill_view, write_in,
+    catalog_entry, parse_preview, roles_in, roles_only, server_name_in, server_view,
+    skill_input_in, skill_name_in, skill_view, write_in,
 };

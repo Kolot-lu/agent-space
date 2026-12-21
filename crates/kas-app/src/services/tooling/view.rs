@@ -25,6 +25,8 @@ pub struct McpServerView {
     pub enabled: bool,
     /// Stored source, or the repo path.
     pub source: ToolSource,
+    /// Expected vault name when a stored secret binding cannot be resolved.
+    pub missing_secret_name: Option<String>,
 }
 
 /// Transport fields without secret values.
@@ -77,6 +79,15 @@ pub struct LaunchSkillRef {
 }
 
 impl TransportView {
+    /// Env or header bindings of this transport.
+    #[must_use]
+    pub fn bindings(&self) -> &[EnvBindingView] {
+        match self {
+            Self::Stdio { env, .. } => env,
+            Self::Http { headers, .. } => headers,
+        }
+    }
+
     /// Builds a view from a domain transport and resolved secret names.
     #[must_use]
     pub fn from_transport(transport: &McpTransport, names: &[EnvBindingView]) -> Self {

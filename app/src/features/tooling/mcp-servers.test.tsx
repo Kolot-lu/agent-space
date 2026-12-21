@@ -35,7 +35,7 @@ test("table renders built-in, stored and repo rows", async () => {
   expect(app.shows("id:mcp-row-github-missing-secret")).toBe(true);
   expect(
     appTexts(app).some((text) =>
-      text.includes("GITHUB_GITHUB_PERSONAL_ACCESS_TOKEN"),
+      text.includes("GITHUB_PERSONAL_ACCESS_TOKEN"),
     ),
   ).toBe(true);
 });

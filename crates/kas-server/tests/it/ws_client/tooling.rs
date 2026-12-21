@@ -23,6 +23,31 @@ async fn mcp_catalog_add_and_list_omit_secret_values() {
 }
 
 #[tokio::test]
+async fn github_missing_secret_keeps_the_catalog_env_name() {
+    let (mut ws, _harness, git, agent) = connect_with_idle_agent("mcp-missing").await;
+    let project = agent.project_id.clone();
+    add_github(&mut ws, project.clone()).await;
+    delete_github_secret(&mut ws, project.clone()).await;
+    send_request(&mut ws, RequestId(320), Command::ListMcpServers { project }).await;
+    let Outcome::Success {
+        output: CommandOutput::McpServers { servers },
+    } = expect_success(&mut ws, RequestId(320)).await
+    else {
+        panic!("expected McpServers");
+    };
+    let github = servers
+        .iter()
+        .find(|row| row.name == "github")
+        .expect("github");
+    assert!(github.missing_secret);
+    assert_eq!(
+        github.missing_secret_name.as_deref(),
+        Some("GITHUB_PERSONAL_ACCESS_TOKEN")
+    );
+    let _ = git;
+}
+
+#[tokio::test]
 async fn mcp_enable_roles_and_remove_round_trip() {
     let (mut ws, _harness, git, agent) = connect_with_idle_agent("mcp-mutate").await;
     let project = agent.project_id.clone();
@@ -183,4 +208,39 @@ fn assert_no_seeded(outcome: &Outcome) {
 fn assert_no_seeded_server(server: &kas_protocol::McpServerViewDto) {
     let encoded = serde_json::to_string(server).expect("json");
     assert!(!encoded.contains(SEEDED), "secret value leaked: {encoded}");
+}
+
+async fn delete_github_secret(
+    ws: &mut kas_server::testing::WsStream,
+    project: kas_protocol::ProjectId,
+) {
+    send_request(
+        ws,
+        RequestId(321),
+        Command::ListSecrets {
+            project,
+            repo: None,
+            env: None,
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::Secrets { secrets },
+    } = expect_success(ws, RequestId(321)).await
+    else {
+        panic!("expected Secrets");
+    };
+    let secret = secrets
+        .iter()
+        .find(|item| item.name == "GITHUB_PERSONAL_ACCESS_TOKEN")
+        .expect("vaulted github token");
+    send_request(
+        ws,
+        RequestId(322),
+        Command::DeleteSecret {
+            secret: secret.id.clone(),
+        },
+    )
+    .await;
+    expect_success(ws, RequestId(322)).await;
 }

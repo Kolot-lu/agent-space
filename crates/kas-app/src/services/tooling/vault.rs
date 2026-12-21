@@ -89,13 +89,44 @@ pub(super) fn reject_own(name: &McpServerName) -> AppResult<()> {
     }
 }
 
-fn vault_name(server: &McpServerName, env_name: &str) -> AppResult<SecretName> {
-    let raw = format!(
-        "{}_{}",
-        server.as_str().to_ascii_uppercase().replace('-', "_"),
-        env_name.to_ascii_uppercase().replace('-', "_")
-    );
-    SecretName::new(raw).map_err(AppError::from)
+/// Vault secret name for a binding: `<SERVER>_<ENV>`, unless `<ENV>` already
+/// equals `<SERVER>` or starts with `<SERVER>_`.
+pub(super) fn vault_name(server: &McpServerName, env_name: &str) -> AppResult<SecretName> {
+    SecretName::new(vault_label(server, env_name)).map_err(AppError::from)
+}
+
+/// Expected vault name of the first unresolved secret-looking binding.
+pub(super) fn listed_missing_secret(
+    view: &super::view::McpServerView,
+    vault_names: &[String],
+) -> AppResult<Option<String>> {
+    if matches!(view.source, kas_domain::ToolSource::Repo { .. }) {
+        return Ok(None);
+    }
+    for binding in view.transport.bindings() {
+        if binding.secret_name.is_some() || !super::parse::looks_secret_name(&binding.name) {
+            continue;
+        }
+        let name = vault_name(&view.name, &binding.name)?;
+        if !vault_names.iter().any(|stored| stored == name.as_str()) {
+            return Ok(Some(name.as_str().to_owned()));
+        }
+    }
+    Ok(None)
+}
+
+fn vault_label(server: &McpServerName, env_name: &str) -> String {
+    let server = env_token(server.as_str());
+    let env = env_token(env_name);
+    if env == server || env.starts_with(&format!("{server}_")) {
+        env
+    } else {
+        format!("{server}_{env}")
+    }
+}
+
+fn env_token(name: &str) -> String {
+    name.to_ascii_uppercase().replace('-', "_")
 }
 
 fn binding_value(transport: &McpTransport, name: &str) -> AppResult<EnvValue> {
@@ -104,4 +135,27 @@ fn binding_value(transport: &McpTransport, name: &str) -> AppResult<EnvValue> {
         .find(|binding| binding.name() == name)
         .map(|binding| binding.value().clone())
         .ok_or_else(|| AppError::Validation(format!("missing MCP binding `{name}`")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::vault_name;
+    use kas_domain::McpServerName;
+
+    fn named(server: &str, env: &str) -> String {
+        let server = McpServerName::new(server).expect("server");
+        vault_name(&server, env).expect("vault").as_str().to_owned()
+    }
+
+    #[test]
+    fn vault_name_skips_a_doubled_server_prefix() {
+        assert_eq!(
+            named("github", "GITHUB_PERSONAL_ACCESS_TOKEN"),
+            "GITHUB_PERSONAL_ACCESS_TOKEN"
+        );
+        assert_eq!(named("sentry", "AUTH_TOKEN"), "SENTRY_AUTH_TOKEN");
+        assert_eq!(named("my-db", "MY_DB"), "MY_DB");
+        assert_eq!(named("my-db", "PASSWORD"), "MY_DB_PASSWORD");
+        assert_eq!(named("git", "GITHUB_TOKEN"), "GIT_GITHUB_TOKEN");
+    }
 }

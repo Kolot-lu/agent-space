@@ -3,7 +3,7 @@
 use super::catalog::list_catalog;
 use super::parse::{bindings_of, parse_mcp_json, secret_keys};
 use super::service::{ToolingService, rebuild_input, replace_binding};
-use super::vault::reject_own;
+use super::vault::{reject_own, vault_name};
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     EnvBinding, EnvValue, McpServerInput, McpServerName, McpTransport, ProjectId, RoleFilter,
@@ -138,24 +138,17 @@ fn require_mapped(
     required: &[String],
     secrets: &BTreeMap<String, String>,
 ) -> AppResult<()> {
-    let missing: Vec<String> = required
-        .iter()
-        .filter(|name| !secrets.contains_key(name.as_str()))
-        .map(|name| suggested_secret(server, name))
-        .collect();
+    let mut missing = Vec::new();
+    for name in required {
+        if !secrets.contains_key(name.as_str()) {
+            missing.push(vault_name(server, name)?.as_str().to_owned());
+        }
+    }
     if missing.is_empty() {
         Ok(())
     } else {
         Err(create_secrets_err(&missing))
     }
-}
-
-fn suggested_secret(server: &McpServerName, env_name: &str) -> String {
-    format!(
-        "{}_{}",
-        server.as_str().to_ascii_uppercase().replace('-', "_"),
-        env_name.to_ascii_uppercase().replace('-', "_")
-    )
 }
 
 fn create_secrets_err(names: &[String]) -> AppError {
