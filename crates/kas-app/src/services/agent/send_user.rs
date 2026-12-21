@@ -28,11 +28,16 @@ impl AgentService {
             .await?;
         self.record_user_message_with(id, &text, attachments)
             .await?;
+        let redactor = match self.redaction() {
+            Some(redaction) => redaction.ensure(agent.project_id()).await.ok(),
+            None => None,
+        };
         self.prompt_session(
             id,
             PromptInput {
                 text,
                 attachments: loaded,
+                redactor,
             },
         )
         .await

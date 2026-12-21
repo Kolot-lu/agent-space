@@ -25,14 +25,14 @@ pub(crate) use flow_finish::{
 pub(crate) use lists::{agent_named, list_agents, list_pending_permissions, list_tasks};
 pub(crate) use mcp::{
     await_event, call_tool, call_tool_ok, field_after, initialize_session,
-    insert_coordinator_token, list_tools, tool_text,
+    insert_coordinator_token, insert_mcp_token, list_tools, tool_text,
 };
 pub(crate) use onboard::{
     Boot, SECRETS, approve_secrets, assert_note, assert_scan, boot, play_coordinator,
 };
 pub(crate) use script::{
-    ack_marker_updates, write_coordinator_mcp_script, write_empty_fake_script, write_flow_script,
-    write_script,
+    ack_marker_updates, echo_mcp_token_updates, write_coordinator_mcp_script,
+    write_empty_fake_script, write_flow_script, write_script,
 };
 pub(crate) use seen::{SeenUi, plant_onboard_fixture, sqlite_omits, text_omits};
 pub(crate) use server::{

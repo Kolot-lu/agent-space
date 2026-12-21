@@ -33,7 +33,13 @@ impl MemoryService {
             self.deps.clock.now(),
         )?;
         self.require_links(project, record.links()).await?;
-        persist_indexed(&*self.memory.records, &*self.memory.search, &record).await?;
+        let record = persist_indexed(
+            &self.deps,
+            &*self.memory.records,
+            &*self.memory.search,
+            record,
+        )
+        .await?;
         self.publish_changed(project);
         Ok(record)
     }
@@ -60,7 +66,13 @@ impl MemoryService {
             author,
             self.deps.clock.now(),
         )?;
-        persist_indexed(&*self.memory.records, &*self.memory.search, &successor).await?;
+        let successor = persist_indexed(
+            &self.deps,
+            &*self.memory.records,
+            &*self.memory.search,
+            successor,
+        )
+        .await?;
         old.mark_superseded(successor.id())?;
         self.memory.records.save(&old).await?;
         self.publish_changed(project);
@@ -187,14 +199,17 @@ impl MemoryService {
 
 /// Saves `record` and refreshes its search chunk on the shared memory path.
 pub(crate) async fn persist_indexed(
+    deps: &crate::Deps,
     records: &dyn crate::ports::MemoryRepo,
     search: &dyn crate::ports::SearchIndex,
-    record: &MemoryRecord,
-) -> AppResult<()> {
-    records.save(record).await?;
+    record: MemoryRecord,
+) -> AppResult<MemoryRecord> {
+    let record = crate::services::secrets::mask_record(deps, record).await;
+    records.save(&record).await?;
     search
-        .upsert_chunks(record.project(), &[record_chunk(record)])
-        .await
+        .upsert_chunks(record.project(), &[record_chunk(&record)])
+        .await?;
+    Ok(record)
 }
 
 fn record_chunk(record: &MemoryRecord) -> Chunk {

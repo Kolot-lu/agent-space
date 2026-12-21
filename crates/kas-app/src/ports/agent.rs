@@ -1,5 +1,6 @@
 //! Agent provider connector and live session ports.
 
+use super::prompt_input::PromptInput;
 use crate::AppResult;
 use kas_domain::{
     AccountUsage, AgentEventKind, AgentId, AttachmentId, AttachmentKind, ModelChoice, ModelId,
@@ -108,26 +109,6 @@ pub struct PromptAttachment {
     pub size: u64,
     /// Absolute path of the stored file.
     pub path: PathBuf,
-}
-
-/// User or system text delivered as a new prompt.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PromptInput {
-    /// Prompt text body.
-    pub text: String,
-    /// Files attached to this prompt.
-    pub attachments: Vec<PromptAttachment>,
-}
-
-impl PromptInput {
-    /// Prompt with `text` and no attachments.
-    #[must_use]
-    pub fn text(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            attachments: Vec::new(),
-        }
-    }
 }
 
 /// Permission prompt raised by a running agent.

@@ -22,6 +22,7 @@ pub(crate) async fn append_feed_line(
         author,
         text,
     )?;
+    let entry = mask_feed_entry(deps, entry).await;
     feed.append(&entry).await?;
     if publish {
         deps.bus.publish(AppEvent::FeedAppended {
@@ -29,4 +30,16 @@ pub(crate) async fn append_feed_line(
         });
     }
     Ok(entry)
+}
+
+async fn mask_feed_entry(deps: &Deps, entry: FeedEntry) -> FeedEntry {
+    let Some(redaction) = deps.redaction.get() else {
+        return entry;
+    };
+    match redaction.ensure(entry.project()).await {
+        Ok(redactor) => {
+            entry.map_text(|text| crate::services::secrets::mask_owned(&redactor, text))
+        }
+        Err(_) => entry,
+    }
 }

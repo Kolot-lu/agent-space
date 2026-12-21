@@ -22,6 +22,7 @@ pub struct CommandService {
     pub(super) governor: Arc<ResourceGovernor>,
     state: Mutex<State>,
     self_weak: Weak<Self>,
+    pub(super) redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
 }
 
 impl CommandService {
@@ -34,6 +35,7 @@ impl CommandService {
             governor,
             state: Mutex::new(State::new(limits)),
             self_weak: weak.clone(),
+            redaction: Mutex::new(None),
         })
     }
 

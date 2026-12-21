@@ -85,7 +85,14 @@ impl RulesService {
     }
 
     pub(super) async fn persist_record(&self, record: &MemoryRecord) -> AppResult<()> {
-        persist_indexed(&*self.memory.records, &*self.memory.search, record).await
+        persist_indexed(
+            &self.deps,
+            &*self.memory.records,
+            &*self.memory.search,
+            record.clone(),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// Tracked files of the project's first repo, or `None` when the project has no repo.

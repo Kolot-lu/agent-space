@@ -58,8 +58,8 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     let tasks = TaskService::new(input.deps.clone());
     let reports = Arc::new(ReportService::new(
         input.deps.clone(),
-        Arc::new(input.store.reports()),
-        Arc::new(input.store.feed()),
+        super::redaction::reports(input.store, input.deps),
+        super::redaction::feed(input.store, input.deps),
         Arc::clone(&mailbox),
         tasks.clone(),
     ));
@@ -69,14 +69,14 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     let autonomy = AutonomyService::new(
         input.deps.clone(),
         Arc::new(input.store.autonomy()),
-        Arc::new(input.store.feed()),
+        super::redaction::feed(input.store, input.deps),
         Arc::clone(&deliverer),
     );
     reports.bind_autonomy(Arc::clone(&autonomy));
     let usage = UsageService::new(
         input.deps.clone(),
         Arc::new(input.store.usage()),
-        Arc::new(input.store.feed()),
+        super::redaction::feed(input.store, input.deps),
         input.local_offset,
     );
     usage.bind_agents(&agents);
@@ -100,6 +100,10 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         Arc::clone(&input.governor),
     )
     .await?;
+    if let Some(redaction) = super::redaction::bound(input.deps) {
+        commands.bind_redaction(Arc::clone(&redaction));
+        agents.bind_redaction(redaction);
+    }
     let overlap = wire_overlap(input.deps, deliverer, &input.governor);
     spawn_storage_jobs(Arc::clone(&storage));
     tracing::info!(
@@ -113,7 +117,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     let reviewer = ReviewerService::new(
         input.deps.clone(),
         Arc::new(input.store.reviews()),
-        Arc::new(input.store.feed()),
+        super::redaction::feed(input.store, input.deps),
         Arc::clone(&mailbox),
         Arc::clone(&autonomy),
     );

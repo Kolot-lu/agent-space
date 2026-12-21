@@ -14,6 +14,7 @@ mod changeset;
 pub mod command;
 mod error;
 mod event;
+mod event_map;
 mod ids;
 mod memory;
 mod message;

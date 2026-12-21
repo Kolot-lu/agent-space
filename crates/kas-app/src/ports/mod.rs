@@ -27,6 +27,7 @@ mod model_catalog;
 mod onboarding;
 mod plan;
 mod project_assets;
+mod prompt_input;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
@@ -52,8 +53,8 @@ mod workspace;
 pub use account_usage::AccountUsageRepo;
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
-    PermissionPrompt, ProcessEnv, PromptAttachment, PromptInput, ProviderAvailability,
-    ProviderHealth, ProviderInfo,
+    PermissionPrompt, ProcessEnv, PromptAttachment, ProviderAvailability, ProviderHealth,
+    ProviderInfo,
 };
 pub use attachment_files::{AttachmentFiles, CopySummary, StoredFile, UnpackSummary};
 pub use attachments::AttachmentRepo;
@@ -85,6 +86,7 @@ pub use model_catalog::{
 pub use onboarding::{OnboardingRepo, RepoDetector};
 pub use plan::PlanRepo;
 pub use project_assets::ProjectAssets;
+pub use prompt_input::PromptInput;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
 pub use provider_install::{
     Artifact, ArtifactFetcher, CancelFlag, InstallPlan, InstallPlanner, Unpack, Verify,

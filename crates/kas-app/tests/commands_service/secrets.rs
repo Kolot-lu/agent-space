@@ -4,8 +4,8 @@ use super::support::{await_status, fixture, quick_script};
 use kas_app::ports::{EnvFiles, SecretStore};
 use kas_app::testing::{FakeEnvFiles, FakeSecretRepo, InMemorySecretStore};
 use kas_app::{
-    AppError, NewSecret, ProjectScope, RunCommandRequest, SecretOutcome, SecretRequest,
-    SecretsService,
+    AppError, NewSecret, ProjectScope, RunCommandRequest, SecretOutcome, SecretRedaction,
+    SecretRequest, SecretsService,
 };
 use kas_domain::{
     CommandClass, CommandStatus, RoleFilter, SecretEnv, SecretName, SecretScope, SecretValue,
@@ -15,6 +15,33 @@ use std::sync::Arc;
 
 const VALUE: &str = "s3cr3t-value-for-tests";
 
+fn planted_token() -> NewSecret {
+    NewSecret {
+        name: SecretName::new("API_TOKEN").expect("token name"),
+        description: "command fixture".into(),
+        scope: SecretScope::Project,
+        env: SecretEnv::new("default").expect("env"),
+        roles: Some(RoleFilter::All),
+    }
+}
+
+async fn plant(secrets: &SecretsService, project: kas_domain::ProjectId) {
+    secrets
+        .create(
+            project,
+            planted_token(),
+            SecretValue::new(VALUE).expect("value"),
+        )
+        .await
+        .expect("create");
+}
+
+fn assert_masked(output: &[String]) {
+    let text = output.join("\n");
+    assert!(text.contains("‹secret:API_TOKEN›"), "{output:?}");
+    assert!(!text.contains(VALUE), "{output:?}");
+}
+
 async fn resolved(fx: &super::support::Fixture) -> kas_app::ResolvedSecrets {
     let store = Arc::new(InMemorySecretStore::new());
     let secrets = SecretsService::new(
@@ -23,21 +50,7 @@ async fn resolved(fx: &super::support::Fixture) -> kas_app::ResolvedSecrets {
         Arc::new(FakeEnvFiles::new()) as Arc<dyn EnvFiles>,
         Arc::clone(&store) as Arc<dyn SecretStore>,
     );
-    let planted = NewSecret {
-        name: SecretName::new("API_TOKEN").expect("token name"),
-        description: "run injection".into(),
-        scope: SecretScope::Project,
-        env: SecretEnv::new("default").expect("env"),
-        roles: Some(RoleFilter::All),
-    };
-    secrets
-        .create(
-            fx.project_id,
-            planted,
-            SecretValue::new(VALUE).expect("value"),
-        )
-        .await
-        .expect("create");
+    plant(&secrets, fx.project_id).await;
     let outcome = secrets
         .resolve(SecretRequest {
             project: fx.project_id,
@@ -105,20 +118,46 @@ async fn child_sees_secret_and_output_is_masked() {
         .service
         .output(ProjectScope::Owner, run.id(), 20)
         .expect("output");
-    assert!(
-        output
-            .iter()
-            .any(|line| line.contains("‹secret:API_TOKEN›")),
-        "{output:?}"
-    );
-    assert!(
-        output.iter().all(|line| !line.contains(VALUE)),
-        "{output:?}"
-    );
+    assert_masked(&output);
     let debug_run = format!("{finished:?}");
     let json_run = serde_json::to_string(&finished).expect("json");
     assert!(!debug_run.contains(VALUE), "{debug_run}");
     assert!(!json_run.contains(VALUE), "{json_run}");
+}
+
+#[tokio::test]
+async fn project_secret_is_masked_without_injection() {
+    let fx = fixture().await;
+    let store = Arc::new(InMemorySecretStore::new());
+    let repo = Arc::new(FakeSecretRepo::new());
+    let secrets = SecretsService::new(
+        fx.deps.clone(),
+        Arc::clone(&repo) as Arc<dyn kas_app::SecretRepo>,
+        Arc::new(FakeEnvFiles::new()) as Arc<dyn EnvFiles>,
+        Arc::clone(&store) as Arc<dyn SecretStore>,
+    );
+    plant(&secrets, fx.project_id).await;
+    fx.service.bind_redaction(SecretRedaction::new(
+        repo as Arc<dyn kas_app::SecretRepo>,
+        Arc::clone(&store) as Arc<dyn SecretStore>,
+        Arc::clone(&fx.deps.agents),
+    ));
+    fx.runner.push_script(quick_script(vec![VALUE, "plain"], 0));
+    let run = fx
+        .service
+        .run(secret_req(
+            &fx,
+            kas_app::ResolvedSecrets::empty(),
+            Vec::new(),
+        ))
+        .await
+        .expect("run");
+    await_status(&fx.service, run.id(), CommandStatus::is_finished).await;
+    let output = fx
+        .service
+        .output(ProjectScope::Owner, run.id(), 20)
+        .expect("output");
+    assert_masked(&output);
 }
 
 #[tokio::test]

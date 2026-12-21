@@ -7,7 +7,7 @@ use kas_app::testing::{
 };
 use kas_app::{
     CoordinatorService, Deps, EnvImport, EnvImportItem, MailboxService, NewSecret, ProjectService,
-    SecretsService, SettingsService,
+    SecretRedaction, SecretsService, SettingsService,
 };
 use kas_domain::{
     ModelChoice, ModelDefaults, ModelId, Project, ProjectId, ProviderId, SecretEnv, SecretName,
@@ -21,6 +21,7 @@ pub(crate) struct Fx {
     pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) files: Arc<FakeEnvFiles>,
     pub(crate) store: Arc<InMemorySecretStore>,
+    pub(crate) secrets: Arc<FakeSecretRepo>,
     pub(crate) service: SecretsService,
     pub(crate) deps: Deps,
     pub(crate) project: ProjectId,
@@ -49,9 +50,10 @@ pub(crate) async fn fixture() -> Fx {
     let repo = project.repos().first().expect("repo").clone();
     let files = Arc::new(FakeEnvFiles::new());
     let store = Arc::new(InMemorySecretStore::new());
+    let secrets = Arc::new(FakeSecretRepo::new());
     let service = SecretsService::new(
         deps.clone(),
-        Arc::new(FakeSecretRepo::new()),
+        Arc::clone(&secrets) as Arc<dyn kas_app::SecretRepo>,
         Arc::clone(&files) as Arc<dyn kas_app::ports::EnvFiles>,
         Arc::clone(&store) as Arc<dyn SecretStore>,
     );
@@ -59,6 +61,7 @@ pub(crate) async fn fixture() -> Fx {
         bus,
         files,
         store,
+        secrets,
         service,
         deps,
         project: project.id(),
@@ -187,6 +190,16 @@ pub(crate) async fn remove_fixture() -> RemoveFx {
         secrets,
         _git: git,
     }
+}
+
+pub(crate) fn bind_redaction(fx: &Fx) -> Arc<SecretRedaction> {
+    let redaction = SecretRedaction::new(
+        Arc::clone(&fx.secrets) as Arc<dyn kas_app::SecretRepo>,
+        Arc::clone(&fx.store) as Arc<dyn SecretStore>,
+        Arc::clone(&fx.deps.agents),
+    );
+    let _ = fx.deps.redaction.set(Arc::clone(&redaction));
+    redaction
 }
 
 fn model() -> ModelChoice {

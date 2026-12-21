@@ -18,6 +18,7 @@ mod pending_restore;
 mod plan_compose;
 mod project_identity_ws;
 mod provider_setup_ws;
+mod redaction_e2e;
 mod review_corrections_ws;
 mod reviewer_e2e;
 mod skills_e2e;

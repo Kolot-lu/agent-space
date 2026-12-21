@@ -68,14 +68,13 @@ impl ReportService {
     }
 
     /// Validates, saves, feeds and delivers a report to the coordinator.
-    ///
     /// Missing coordinator: the report and feed line are still stored.
-    ///
     /// # Errors
     /// Domain validation, storage, or mailbox failures.
     pub async fn submit(&self, input: NewReport) -> AppResult<Report> {
         let id = ReportId::from_uuid(self.deps.ids.next_uuid());
-        let report = Report::new(input, id, self.deps.clock.now())?;
+        let built = Report::new(input, id, self.deps.clock.now())?;
+        let report = crate::services::secrets::mask_report(&self.deps, built).await;
         self.reports.save(&report).await?;
         self.deps.bus.publish(AppEvent::ReportCreated {
             report: report.clone(),
@@ -90,7 +89,6 @@ impl ReportService {
     }
 
     /// Completes the agent's assigned task, then submits a Completed or Blocked report.
-    ///
     /// # Errors
     /// [`crate::AppError::NotFound`] when the agent has no assigned task; invalid report input;
     /// gate or domain failures from [`TaskService::complete`].
@@ -116,12 +114,15 @@ impl ReportService {
             blockers: args.blockers,
         };
         draft.validate()?;
+        let project = assigned.project_id();
+        let summary =
+            crate::services::secrets::mask_project_text(&self.deps, project, args.summary).await;
         let task = self
             .tasks
             .complete(
                 crate::ProjectScope::Project(assigned.project_id()),
                 assigned.id(),
-                args.summary,
+                summary,
             )
             .await?;
         let report = self.submit(draft).await?;

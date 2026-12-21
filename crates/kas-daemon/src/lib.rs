@@ -10,6 +10,7 @@ mod compose;
 mod config;
 mod doctor;
 mod doctor_env;
+mod doctor_secrets;
 mod doctor_storage;
 #[cfg(test)]
 mod doctor_tests;

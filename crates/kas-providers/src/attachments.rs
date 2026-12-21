@@ -26,11 +26,12 @@ pub(crate) async fn prompt_blocks(
     text: &str,
     attachments: &[PromptAttachment],
     caps: &PromptCapabilities,
+    redactor: Option<&kas_domain::Redactor>,
 ) -> Vec<ContentBlock> {
     let mut extra = Vec::new();
     let mut fallback_flags = Vec::new();
     for attachment in attachments {
-        match map_attachment(attachment, caps).await {
+        match map_attachment(attachment, caps, redactor).await {
             MappedAttachment::Block(block) => extra.push(*block),
             MappedAttachment::Fallback { missing } => fallback_flags.push((attachment, missing)),
         }
@@ -61,12 +62,13 @@ pub(crate) async fn headless_prompt_text(text: &str, attachments: &[PromptAttach
 async fn map_attachment(
     attachment: &PromptAttachment,
     caps: &PromptCapabilities,
+    redactor: Option<&kas_domain::Redactor>,
 ) -> MappedAttachment {
     if wants_image(attachment, caps) {
         return map_image(attachment).await;
     }
     if wants_text(attachment, caps) {
-        return map_text(attachment).await;
+        return map_text(attachment, redactor).await;
     }
     fallback_after_stat(attachment).await
 }
@@ -94,10 +96,17 @@ async fn map_image(attachment: &PromptAttachment) -> MappedAttachment {
     }
 }
 
-async fn map_text(attachment: &PromptAttachment) -> MappedAttachment {
+async fn map_text(
+    attachment: &PromptAttachment,
+    redactor: Option<&kas_domain::Redactor>,
+) -> MappedAttachment {
     match tokio::fs::read(&attachment.path).await {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) if bytes_len(text.len()) <= TEXT_MAX_BYTES => {
+                let text = match redactor {
+                    Some(redactor) => redactor.redact(&text).into_owned(),
+                    None => text,
+                };
                 MappedAttachment::Block(Box::new(ContentBlock::Resource(EmbeddedResource::new(
                     EmbeddedResourceResource::TextResourceContents(
                         TextResourceContents::new(text, file_uri(&attachment.path))

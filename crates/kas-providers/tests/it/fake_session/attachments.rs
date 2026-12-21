@@ -24,6 +24,7 @@ async fn prompt_png(
         .prompt(PromptInput {
             text: "look at shot".into(),
             attachments: vec![png_attachment(path)],
+            redactor: None,
         })
         .await
         .expect("prompt");

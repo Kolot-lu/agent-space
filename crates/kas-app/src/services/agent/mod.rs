@@ -43,6 +43,7 @@ pub struct AgentService {
     reports: Mutex<Option<Arc<crate::services::ReportService>>>,
     tooling: Mutex<Option<Arc<crate::services::ToolingService>>>,
     usage: Mutex<Option<Arc<crate::services::UsageService>>>,
+    redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
 }
 
 impl AgentService {
@@ -60,7 +61,17 @@ impl AgentService {
             reports: Mutex::new(None),
             tooling: Mutex::new(None),
             usage: Mutex::new(None),
+            redaction: Mutex::new(None),
         }
+    }
+
+    /// Binds the project redactor applied to text attachments.
+    pub fn bind_redaction(&self, redaction: Arc<crate::services::secrets::SecretRedaction>) {
+        *lock(&self.redaction) = Some(redaction);
+    }
+
+    pub(crate) fn redaction(&self) -> Option<Arc<crate::services::secrets::SecretRedaction>> {
+        lock(&self.redaction).clone()
     }
 
     /// Binds the usage ledger used after billed turns and before spawn.

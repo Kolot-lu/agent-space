@@ -179,7 +179,8 @@ async fn emit_updates(
             UpdateScript::AssistantText { delay_ms, .. }
             | UpdateScript::Thought { delay_ms, .. }
             | UpdateScript::EchoMcpToken { delay_ms }
-            | UpdateScript::TurnFinished { delay_ms, .. } => *delay_ms,
+            | UpdateScript::TurnFinished { delay_ms, .. }
+            | UpdateScript::ToolResult { delay_ms, .. } => *delay_ms,
         };
         if delay_ms > 0 {
             tokio::time::sleep(Duration::from_millis(delay_ms)).await;
@@ -201,6 +202,9 @@ async fn emit_updates(
             UpdateScript::TurnFinished { stop_reason, .. } => {
                 return Ok(Some(parse_stop_reason(stop_reason)));
             }
+            UpdateScript::ToolResult { text, .. } => {
+                notify_tool_result(cx, session_id, text)?;
+            }
         }
     }
     Ok(None)
@@ -221,6 +225,27 @@ fn notify_text_chunk(
         SessionUpdate::AgentThoughtChunk(chunk)
     };
     cx.send_notification(SessionNotification::new(session_id.clone(), update))
+}
+
+fn notify_tool_result(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+    text: &str,
+) -> Result<()> {
+    let call = ToolCallUpdate::new(
+        "fake-tool-echo",
+        ToolCallUpdateFields::new()
+            .title(Some("echo".into()))
+            .kind(Some(ToolKind::Other))
+            .status(Some(
+                agent_client_protocol::v1::schema::ToolCallStatus::Completed,
+            ))
+            .raw_output(Some(serde_json::Value::String(text.to_owned()))),
+    );
+    cx.send_notification(SessionNotification::new(
+        session_id.clone(),
+        SessionUpdate::ToolCallUpdate(call),
+    ))
 }
 
 fn notify_usage(

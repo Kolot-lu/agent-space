@@ -157,6 +157,16 @@ impl Report {
     pub const fn created_at(&self) -> OffsetDateTime {
         self.created_at
     }
+
+    /// Maps summary, files, learnings and blockers through `f`. Ids stay unchanged.
+    #[must_use]
+    pub fn map_text(mut self, mut f: impl FnMut(String) -> String) -> Self {
+        self.summary = f(self.summary);
+        self.files_changed = self.files_changed.into_iter().map(&mut f).collect();
+        self.learnings = self.learnings.into_iter().map(&mut f).collect();
+        self.blockers = self.blockers.map(&mut f);
+        self
+    }
 }
 
 fn validate_summary(summary: &str) -> Result<String, DomainError> {

@@ -100,6 +100,7 @@ pub fn memory_deps_with_mcp(
         launch: Arc::new(NoopLaunchPrep),
         env_guard: Arc::new(FakeEnvGuardFiles::new()),
         kas_bin: None,
+        redaction: Arc::new(std::sync::OnceLock::new()),
     }
 }
 

@@ -16,8 +16,8 @@ use kas_providers::{
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
 };
 use kas_runtime::{
-    FileVaultSecretStore, FsAttachmentFiles, FsEnvGuardFiles, FsProjectAssets, GitFolderScanner,
-    GitWorkspace, HttpArtifactFetcher, KeyringSecretStore, SecretStoreChain, SystemUrlOpener,
+    FsAttachmentFiles, FsEnvGuardFiles, FsProjectAssets, GitFolderScanner, GitWorkspace,
+    HttpArtifactFetcher, SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -36,16 +36,6 @@ pub(super) struct Host {
     pub deps: Deps,
 }
 
-/// Keychain first; encrypted file vault under `<data dir>/secrets` when the OS has no keychain.
-fn secret_store_chain(
-    data_dir: &Path,
-) -> SecretStoreChain<KeyringSecretStore, FileVaultSecretStore> {
-    let dir = data_dir.join("secrets");
-    SecretStoreChain::lazy(KeyringSecretStore::new("agent-space"), move || {
-        FileVaultSecretStore::open(&dir)
-    })
-}
-
 /// Builds secrets, the provider registry, MCP access and application [`Deps`].
 ///
 /// # Errors
@@ -59,7 +49,7 @@ pub(super) fn prepare_host(
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
     let secrets: Arc<dyn SecretStore> = match opts.secrets {
         Some(store) => store,
-        None => Arc::new(secret_store_chain(&config.data_dir)),
+        None => Arc::new(super::vault_chain(&config.data_dir)),
     };
     let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())
@@ -83,7 +73,7 @@ pub(super) fn prepare_host(
         .map_err(|err| anyhow::anyhow!("project assets: {err}"))?;
     let attachment_files = FsAttachmentFiles::new(&config.data_dir)
         .map_err(|err| anyhow::anyhow!("attachment files: {err}"))?;
-    let deps = app_deps(
+    let mut deps = app_deps(
         store,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         mcp,
@@ -94,6 +84,7 @@ pub(super) fn prepare_host(
         Arc::clone(&secrets),
         roots.clone(),
     );
+    super::redaction::install(&mut deps, store, Arc::clone(&secrets));
     Ok(Host {
         settings_repo,
         secrets,
@@ -231,6 +222,7 @@ pub(super) fn app_deps(
         launch: Arc::new(ProviderLaunchPrep::new(settings, secrets, roots)),
         env_guard: Arc::new(FsEnvGuardFiles::new()) as Arc<dyn EnvGuardFiles>,
         kas_bin: std::env::current_exe().ok(),
+        redaction: Arc::new(std::sync::OnceLock::new()),
     }
 }
 

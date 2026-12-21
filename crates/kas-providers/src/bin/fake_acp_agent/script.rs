@@ -149,6 +149,12 @@ pub(crate) enum UpdateScript {
         #[serde(default)]
         delay_ms: u64,
     },
+    /// Emits a completed tool call whose result text is `text`.
+    ToolResult {
+        text: String,
+        #[serde(default)]
+        delay_ms: u64,
+    },
 }
 
 pub(crate) fn resolve_script_path() -> Result<PathBuf, String> {

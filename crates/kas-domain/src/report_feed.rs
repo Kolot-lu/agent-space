@@ -96,6 +96,13 @@ impl FeedEntry {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// Maps the feed text through `f`. Ids and timestamps stay unchanged.
+    #[must_use]
+    pub fn map_text(mut self, f: impl FnOnce(String) -> String) -> Self {
+        self.text = f(self.text);
+        self
+    }
 }
 
 fn validate_feed_text(text: &str) -> Result<String, DomainError> {

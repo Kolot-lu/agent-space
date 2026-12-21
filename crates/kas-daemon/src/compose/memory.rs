@@ -47,7 +47,7 @@ pub(crate) fn build_memory(
     let plans = Arc::new(store.plans());
     let plan_repo = Arc::clone(&plans) as Arc<dyn kas_app::ports::PlanRepo>;
     let memory_ports = MemoryDeps {
-        records: Arc::new(store.memory()),
+        records: super::redaction::memory(store, deps),
         code_map: Arc::new(store.code_map()),
         summaries: Arc::new(store.summaries()),
         search: Arc::new(store.search_index()),

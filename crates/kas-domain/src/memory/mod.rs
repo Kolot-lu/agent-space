@@ -4,6 +4,7 @@ mod budget;
 mod code;
 mod pack;
 mod record;
+mod record_text;
 mod search;
 mod validate;
 

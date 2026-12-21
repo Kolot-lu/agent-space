@@ -115,7 +115,6 @@ pub fn format_report(
 }
 
 /// CLI: formatted lines plus overall success, using the same connector for MCP capability.
-///
 /// # Errors
 /// Returns an error when the connector cannot be built.
 pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
@@ -123,6 +122,7 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
     let report = collect_report(&connector).await;
     let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));
     lines.extend(crate::doctor_env::env_deny_lines(&connector.providers()));
+    lines.extend(crate::doctor_secrets::redaction_lines().await);
     if let Some(line) = data_safety_line() {
         lines.push(line);
     }

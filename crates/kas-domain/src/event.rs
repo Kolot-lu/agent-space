@@ -191,6 +191,16 @@ pub enum AgentEventKind {
     },
 }
 
+impl AgentEventKind {
+    /// Maps every text field through `f`. Non-text fields are unchanged.
+    ///
+    /// The match is exhaustive so a new variant must decide whether it carries text.
+    #[must_use]
+    pub fn map_text(self, f: impl FnMut(String) -> String) -> Self {
+        crate::event_map::map_kind_text(self, f)
+    }
+}
+
 /// Ordered event in an agent's timeline.
 ///
 /// `seq` is assigned by the store and is monotonic per agent.
@@ -241,6 +251,26 @@ mod tests {
         assert_eq!(LimitKind::Weekly.name(), "weekly");
         assert_eq!(LimitKind::RateLimit.name(), "rate_limit");
         assert_eq!(LimitKind::Unknown.name(), "unknown");
+    }
+
+    #[test]
+    fn map_text_masks_text_fields_and_keeps_ids() {
+        let kind = AgentEventKind::ToolResult {
+            call_id: "c1".into(),
+            status: ToolCallStatus::Completed,
+            output: Some("token fake-map".into()),
+        };
+        let mapped = kind.map_text(|text| text.replace("fake-map", "‹secret:TOKEN›"));
+        assert_eq!(
+            mapped,
+            AgentEventKind::ToolResult {
+                call_id: "c1".into(),
+                status: ToolCallStatus::Completed,
+                output: Some("token ‹secret:TOKEN›".into()),
+            }
+        );
+        let started = AgentEventKind::Started.map_text(|_| "nope".into());
+        assert_eq!(started, AgentEventKind::Started);
     }
 
     #[test]

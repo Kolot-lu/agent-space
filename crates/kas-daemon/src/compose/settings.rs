@@ -3,9 +3,7 @@
 use super::memory::MemoryStack;
 use super::runtime::RuntimeGraph;
 use kas_app::ports::ToolingRepo;
-use kas_app::ports::{
-    ChangesetRepo, FeedRepo, OnboardingRepo, RepoDetector, RepoFiles, SkillFiles,
-};
+use kas_app::ports::{ChangesetRepo, OnboardingRepo, RepoDetector, RepoFiles, SkillFiles};
 use kas_app::{
     ChangesetService, ChangesetTargets, Deps, MailboxNotifier, MessageDeliverer, OnboardingService,
     QuestionService, SecretsService, SettingsService, ToolingService,
@@ -44,10 +42,11 @@ pub(super) fn build_changesets(
         Arc::new(FsSkillFiles::new()) as Arc<dyn SkillFiles>,
         data_dir,
     ));
+    let feed = super::redaction::feed(store, &deps);
     let changesets = ChangesetService::new(
         deps,
         Arc::new(store.changesets()) as Arc<dyn ChangesetRepo>,
-        Arc::new(store.feed()) as Arc<dyn FeedRepo>,
+        feed,
         ChangesetTargets {
             settings,
             rules: Arc::clone(&memory_stack.rules),

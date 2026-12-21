@@ -10,6 +10,14 @@ fn caps(image: bool, embedded_context: bool) -> PromptCapabilities {
         .embedded_context(embedded_context)
 }
 
+async fn plain_blocks(
+    text: &str,
+    attachments: &[PromptAttachment],
+    caps: &PromptCapabilities,
+) -> Vec<ContentBlock> {
+    prompt_blocks(text, attachments, caps, None).await
+}
+
 fn attachment(
     dir: &Path,
     name: &str,
@@ -104,7 +112,7 @@ async fn prompt_blocks_table() {
         Some(b"%PDF"),
     );
 
-    let image_ok = prompt_blocks("look", std::slice::from_ref(&image), &caps(true, false)).await;
+    let image_ok = plain_blocks("look", std::slice::from_ref(&image), &caps(true, false)).await;
     assert_eq!(kinds(&image_ok), ["text", "image"]);
     assert_eq!(text_of(&image_ok), "look");
     assert!(
@@ -112,15 +120,15 @@ async fn prompt_blocks_table() {
         "expected image/png block"
     );
 
-    let image_big = prompt_blocks("look", std::slice::from_ref(&big), &caps(true, false)).await;
+    let image_big = plain_blocks("look", std::slice::from_ref(&big), &caps(true, false)).await;
     assert_eq!(kinds(&image_big), ["text"]);
     assert!(text_of(&image_big).contains("big.png"));
 
-    let image_nocap = prompt_blocks("look", std::slice::from_ref(&image), &caps(false, true)).await;
+    let image_nocap = plain_blocks("look", std::slice::from_ref(&image), &caps(false, true)).await;
     assert_eq!(kinds(&image_nocap), ["text"]);
     assert!(text_of(&image_nocap).contains(&image.path.display().to_string()));
 
-    let text_ok = prompt_blocks("read", std::slice::from_ref(&notes), &caps(false, true)).await;
+    let text_ok = plain_blocks("read", std::slice::from_ref(&notes), &caps(false, true)).await;
     assert_eq!(kinds(&text_ok), ["text", "resource"]);
     assert_eq!(text_of(&text_ok), "read");
     assert!(
@@ -136,19 +144,19 @@ async fn prompt_blocks_table() {
         "expected embedded text/plain resource"
     );
 
-    let text_big = prompt_blocks("read", std::slice::from_ref(&long), &caps(false, true)).await;
+    let text_big = plain_blocks("read", std::slice::from_ref(&long), &caps(false, true)).await;
     assert_eq!(kinds(&text_big), ["text"]);
     assert!(text_of(&text_big).contains("long.txt"));
 
-    let text_raw = prompt_blocks("read", std::slice::from_ref(&raw), &caps(false, true)).await;
+    let text_raw = plain_blocks("read", std::slice::from_ref(&raw), &caps(false, true)).await;
     assert_eq!(kinds(&text_raw), ["text"]);
     assert!(text_of(&text_raw).contains("raw.txt"));
 
-    let other = prompt_blocks("read", std::slice::from_ref(&pdf), &caps(true, true)).await;
+    let other = plain_blocks("read", std::slice::from_ref(&pdf), &caps(true, true)).await;
     assert_eq!(kinds(&other), ["text"]);
     assert!(text_of(&other).contains("doc.pdf"));
 
-    let mixed = prompt_blocks(
+    let mixed = plain_blocks(
         "see",
         &[image.clone(), pdf.clone(), notes.clone()],
         &caps(true, true),
@@ -158,7 +166,7 @@ async fn prompt_blocks_table() {
     assert!(text_of(&mixed).contains("doc.pdf"));
     assert!(!text_of(&mixed).contains("shot.png"));
 
-    let none = prompt_blocks("hello", &[], &caps(true, true)).await;
+    let none = plain_blocks("hello", &[], &caps(true, true)).await;
     assert_eq!(none.len(), 1);
     assert_eq!(text_of(&none), "hello");
 }
@@ -174,7 +182,7 @@ async fn missing_image_falls_back_with_mark() {
         3,
         None,
     );
-    let blocks = prompt_blocks("look", std::slice::from_ref(&gone), &caps(true, false)).await;
+    let blocks = plain_blocks("look", std::slice::from_ref(&gone), &caps(true, false)).await;
     assert_eq!(kinds(&blocks), ["text"]);
     assert!(text_of(&blocks).contains("(file missing)"));
 }
@@ -194,4 +202,39 @@ async fn headless_prompt_lists_every_attachment() {
     assert!(text.starts_with("see\n\nAttached files (open them with your file tools):"));
     assert!(text.contains(&file.path.display().to_string()));
     assert!(text.contains("512 B"));
+}
+
+#[tokio::test]
+async fn text_attachment_is_masked_before_embed() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let notes = attachment(
+        dir.path(),
+        "notes.txt",
+        "text/plain",
+        AttachmentKind::Text,
+        24,
+        Some(b"token fake-attach-secret"),
+    );
+    let name = kas_domain::SecretName::new("TOKEN").expect("name");
+    let value = kas_domain::SecretValue::new("fake-attach-secret").expect("value");
+    let redactor = kas_domain::Redactor::new([(&name, &value)]);
+    let blocks = prompt_blocks(
+        "read",
+        std::slice::from_ref(&notes),
+        &caps(false, true),
+        Some(&redactor),
+    )
+    .await;
+    assert!(
+        matches!(
+            &blocks[1],
+            ContentBlock::Resource(resource)
+                if matches!(
+                    &resource.resource,
+                    EmbeddedResourceResource::TextResourceContents(text)
+                        if text.text == "token ‹secret:TOKEN›"
+                )
+        ),
+        "embedded text should be masked"
+    );
 }

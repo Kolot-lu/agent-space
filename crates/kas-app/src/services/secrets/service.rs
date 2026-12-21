@@ -256,6 +256,9 @@ impl SecretsService {
     }
 
     pub(super) fn publish(&self, project: ProjectId) {
+        if let Some(redaction) = self.deps.redaction.get() {
+            redaction.mark_stale(project);
+        }
         self.deps.bus.publish(AppEvent::SecretsChanged { project });
     }
 }

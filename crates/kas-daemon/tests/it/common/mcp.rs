@@ -195,12 +195,13 @@ pub(crate) async fn call_tool_ok(
     tool_text(&response)
 }
 
-/// Registers a coordinator MCP bearer for `project_id` under `token`.
-pub(crate) fn insert_coordinator_token(
+/// Registers an MCP bearer for `project_id` under `token`.
+pub(crate) fn insert_mcp_token(
     relay: &RelayServer,
     token: &str,
     project_id: &kas_protocol::ProjectId,
     agent_id: &str,
+    toolset: ToolsetKind,
 ) {
     let domain_project = ProjectId::from_str(project_id.as_str()).expect("project id");
     relay
@@ -210,10 +211,20 @@ pub(crate) fn insert_coordinator_token(
             McpCaller {
                 agent_id: AgentId::from_str(agent_id).expect("agent id"),
                 project_id: domain_project,
-                toolset: ToolsetKind::Coordinator,
+                toolset,
             },
         )
         .expect("insert mcp token");
+}
+
+/// Registers a coordinator MCP bearer for `project_id` under `token`.
+pub(crate) fn insert_coordinator_token(
+    relay: &RelayServer,
+    token: &str,
+    project_id: &kas_protocol::ProjectId,
+    agent_id: &str,
+) {
+    insert_mcp_token(relay, token, project_id, agent_id, ToolsetKind::Coordinator);
 }
 
 /// Polls `/ui` until `predicate` matches an event, or `timeout` elapses.

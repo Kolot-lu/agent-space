@@ -39,6 +39,7 @@ async fn read_output_loop(
             break;
         };
         let progress = parser.as_mut().and_then(|p| p.feed(&line));
+        let line = super::secrets::mask_run_line(service, id, line).await;
         let publish = {
             let mut state = service.lock_state();
             if state
@@ -48,10 +49,6 @@ async fn read_output_loop(
             {
                 break;
             }
-            let line = state
-                .redactors
-                .get(&id)
-                .map_or(line.clone(), |redactor| redactor.redact(&line).into_owned());
             state.push_output_line(id, line);
             if let Some(progress) = progress {
                 let now_instant = Instant::now();

@@ -58,4 +58,6 @@ pub struct Deps {
     /// Absolute path of the running `kas` binary, injected as `KAS_BIN` on spawn.
     /// `None` leaves the variable unset. The application layer never calls `current_exe`.
     pub kas_bin: Option<PathBuf>,
+    /// Project redaction cache, filled by compose after the vault is known.
+    pub redaction: Arc<std::sync::OnceLock<Arc<crate::SecretRedaction>>>,
 }

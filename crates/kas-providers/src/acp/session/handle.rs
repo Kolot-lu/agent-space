@@ -82,9 +82,13 @@ impl AgentSession for AcpSession {
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
-        let blocks =
-            crate::attachments::prompt_blocks(&input.text, &input.attachments, &self.prompt_caps)
-                .await;
+        let blocks = crate::attachments::prompt_blocks(
+            &input.text,
+            &input.attachments,
+            &self.prompt_caps,
+            input.redactor.as_deref(),
+        )
+        .await;
         self.call("prompt", |reply| SessionCommand::Prompt { blocks, reply })
             .await
     }

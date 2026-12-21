@@ -6,12 +6,15 @@ mod finish;
 mod limits;
 mod memory;
 mod plan;
+mod redaction;
 mod registry;
 mod runtime;
 mod services;
 mod settings;
 mod startup;
 mod wiring;
+
+pub(crate) use redaction::vault_chain;
 
 use crate::config::Config;
 use kas_app::services::{ContextService, MemoryService};
@@ -198,7 +201,7 @@ async fn finish_compose(
     let questions = kas_app::QuestionService::new(
         host.deps.clone(),
         Arc::new(store.questions()),
-        Arc::new(store.feed()),
+        redaction::feed(&store, &host.deps),
         Arc::clone(&graph.mailbox),
         Arc::clone(&ready.memory_stack.memory),
         Arc::clone(&ready.memory_stack.rules),
