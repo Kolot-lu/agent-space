@@ -10,7 +10,10 @@ pub(crate) async fn snapshot(world: &mut World) -> String {
     let agents = format!("{:?}", world.ui(list_agents(&world.b.project)).await);
     let tasks = format!("{:?}", world.ui(list_tasks(&world.b.project)).await);
     let messages = format!("{:?}", world.ui(list_messages(&world.b.project)).await);
-    let commands = format!("{:?}", world.ui(list_commands(&world.b.project)).await);
+    let commands = without_sampled_rss(&format!(
+        "{:?}",
+        world.ui(list_commands(&world.b.project)).await
+    ));
     let question = format!("{:?}", world.ui(get_question(&world.question)).await);
     let plan = format!("{:?}", world.ui(plan_overview(&world.b.project)).await);
     let rules = format!("{:?}", world.ui(list_rules(&world.b.project)).await);
@@ -19,6 +22,18 @@ pub(crate) async fn snapshot(world: &mut World) -> String {
     format!(
         "{agents}\n{tasks}\n{messages}\n{commands}\n{question}\n{plan}\n{rules}\n{sheet}\n{perms}"
     )
+}
+
+/// Drops the resource sampler's peak RSS: it changes while a command runs, whoever calls.
+fn without_sampled_rss(text: &str) -> String {
+    const KEY: &str = "peak_rss_bytes: ";
+    let mut parts = text.split(KEY);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = part.find([',', ' ']).unwrap_or(part.len());
+        out.push_str(&part[end..]);
+    }
+    out
 }
 
 fn list_agents(project: &kas_protocol::ProjectId) -> Command {
