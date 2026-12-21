@@ -163,6 +163,12 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         &deps,
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()),
     );
+    let bind_tooling = Arc::new(kas_app::testing::tooling_on_fakes(
+        deps.clone(),
+        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::new(kas_app::testing::FakeRepoFiles::new()),
+        Arc::clone(&bind_secrets),
+    ));
     let bind_changesets =
         kas_server::testing::test_changeset_services(kas_server::testing::TestChangesetDeps {
             deps: deps.clone(),
@@ -174,12 +180,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             secrets: Arc::clone(&bind_secrets),
             autonomy: Arc::clone(&bind_autonomy),
             files: Arc::new(kas_app::testing::FakeRepoFiles::new()),
-            tooling: Arc::new(kas_app::testing::tooling_on_fakes(
-                deps.clone(),
-                Arc::new(kas_app::testing::FakeToolingRepo::new()),
-                Arc::new(kas_app::testing::FakeRepoFiles::new()),
-                Arc::clone(&bind_secrets),
-            )),
+            tooling: Arc::clone(&bind_tooling),
         });
     let host = UiHost {
         commands,
@@ -211,6 +212,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         ),
         changesets: bind_changesets.changesets,
         onboarding: bind_changesets.onboarding,
+        tooling: bind_tooling,
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

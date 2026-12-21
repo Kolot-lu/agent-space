@@ -19,6 +19,9 @@ import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { LimitState } from "./LimitState";
+import type { McpCatalogEntryDto } from "./McpCatalogEntryDto";
+import type { McpJsonParseDto } from "./McpJsonParseDto";
+import type { McpServerViewDto } from "./McpServerViewDto";
 import type { MemoryRecordView } from "./MemoryRecordView";
 import type { MemorySearchView } from "./MemorySearchView";
 import type { MemoryStatus } from "./MemoryStatus";
@@ -457,4 +460,24 @@ findings: OnboardingFindingsDto, } | { "type": "project_settings",
 /**
  * Settings read model.
  */
-settings: ProjectSettingsDto, };
+settings: ProjectSettingsDto, } | { "type": "mcp_servers", 
+/**
+ * Servers in list order, repo files included.
+ */
+servers: Array<McpServerViewDto>, } | { "type": "mcp_server", 
+/**
+ * Server view.
+ */
+server: McpServerViewDto, } | { "type": "mcp_catalog", 
+/**
+ * Catalog entries in catalog order.
+ */
+entries: Array<McpCatalogEntryDto>, } | { "type": "mcp_json_parsed", 
+/**
+ * Parsed servers and vault key names.
+ */
+parsed: McpJsonParseDto, } | { "type": "mcp_json_added", 
+/**
+ * Env or header names whose values moved into the vault.
+ */
+moved: Array<string>, };

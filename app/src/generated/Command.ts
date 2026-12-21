@@ -13,6 +13,7 @@ import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
 import type { FeedEntryId } from "./FeedEntryId";
 import type { IsolationMode } from "./IsolationMode";
+import type { McpServerWriteDto } from "./McpServerWriteDto";
 import type { MemoryKind } from "./MemoryKind";
 import type { MemoryRecordId } from "./MemoryRecordId";
 import type { ModelChoice } from "./ModelChoice";
@@ -30,6 +31,7 @@ import type { ProjectId } from "./ProjectId";
 import type { QuestionId } from "./QuestionId";
 import type { RecordStatus } from "./RecordStatus";
 import type { RepoId } from "./RepoId";
+import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleCheck } from "./RuleCheck";
 import type { RuleFileFormat } from "./RuleFileFormat";
 import type { RuleInput } from "./RuleInput";
@@ -1124,4 +1126,68 @@ project: ProjectId,
 /**
  * Section to fill; omitted means every section.
  */
-section?: SettingsSectionDto, };
+section?: SettingsSectionDto, } | { "type": "list_mcp_servers", 
+/**
+ * Project whose servers to list.
+ */
+project: ProjectId, } | { "type": "add_mcp_server", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Name, transport and roles. Bindings may carry plain values.
+ */
+input: McpServerWriteDto, } | { "type": "update_mcp_server", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Server name (unique per project).
+ */
+id: string, 
+/**
+ * Replacement roles, and transport when bindings carry values.
+ */
+input: McpServerWriteDto, } | { "type": "remove_mcp_server", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Server name.
+ */
+id: string, } | { "type": "set_mcp_server_enabled", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Server name.
+ */
+id: string, 
+/**
+ * Target enabled flag.
+ */
+enabled: boolean, } | { "type": "list_mcp_catalog" } | { "type": "parse_mcp_json", 
+/**
+ * Project that would receive the servers.
+ */
+project: ProjectId, 
+/**
+ * Pasted JSON text.
+ */
+text: string, } | { "type": "add_mcp_servers_from_json", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Pasted JSON text.
+ */
+text: string, 
+/**
+ * Roles applied to every added server.
+ */
+roles: RoleFilterDto, };

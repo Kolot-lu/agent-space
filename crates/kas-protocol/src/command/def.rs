@@ -3,9 +3,10 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, AutonomyPolicy, ChangeKindDto, CommandLimits, EnvImportItemDto, Estimate,
-    IsolationMode, MemoryKind, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
-    PlanPhaseInput, ProjectIconInput, RecordStatus, RuleCheck, RuleFileFormat, RuleInput,
-    RuleScope, SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto,
+    IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults, PermissionMode,
+    PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto,
+    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
+    SettingsSectionDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -1207,5 +1208,68 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         section: Option<SettingsSectionDto>,
+    },
+    /// MCP servers of a project, including repo-file servers. Values are never included.
+    /// Returns [`CommandOutput::McpServers`](crate::CommandOutput::McpServers).
+    ListMcpServers {
+        /// Project whose servers to list.
+        project: ProjectId,
+    },
+    /// Adds an MCP server immediately. Secret-looking plain values move into the vault.
+    /// Returns [`CommandOutput::McpServer`](crate::CommandOutput::McpServer).
+    AddMcpServer {
+        /// Owning project.
+        project: ProjectId,
+        /// Name, transport and roles. Bindings may carry plain values.
+        input: McpServerWriteDto,
+    },
+    /// Replaces roles of a stored MCP server. Transport in `input` is kept when bindings have no values.
+    /// Returns [`CommandOutput::McpServer`](crate::CommandOutput::McpServer).
+    UpdateMcpServer {
+        /// Owning project.
+        project: ProjectId,
+        /// Server name (unique per project).
+        id: String,
+        /// Replacement roles, and transport when bindings carry values.
+        input: McpServerWriteDto,
+    },
+    /// Removes a stored MCP server.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RemoveMcpServer {
+        /// Owning project.
+        project: ProjectId,
+        /// Server name.
+        id: String,
+    },
+    /// Enables or disables a stored MCP server.
+    /// Returns [`CommandOutput::McpServer`](crate::CommandOutput::McpServer).
+    SetMcpServerEnabled {
+        /// Owning project.
+        project: ProjectId,
+        /// Server name.
+        id: String,
+        /// Target enabled flag.
+        enabled: bool,
+    },
+    /// Built-in MCP catalog. Required env names only.
+    /// Returns [`CommandOutput::McpCatalog`](crate::CommandOutput::McpCatalog).
+    ListMcpCatalog,
+    /// Parses pasted MCP JSON without writing. Names of keys that would move to the vault.
+    /// Returns [`CommandOutput::McpJsonParsed`](crate::CommandOutput::McpJsonParsed).
+    ParseMcpJson {
+        /// Project that would receive the servers.
+        project: ProjectId,
+        /// Pasted JSON text.
+        text: String,
+    },
+    /// Parses pasted JSON, moves secret-looking values into the vault, and adds each server.
+    /// Returns [`CommandOutput::McpJsonAdded`](crate::CommandOutput::McpJsonAdded).
+    AddMcpServersFromJson {
+        /// Owning project.
+        project: ProjectId,
+        /// Pasted JSON text.
+        text: String,
+        /// Roles applied to every added server.
+        roles: RoleFilterDto,
     },
 }

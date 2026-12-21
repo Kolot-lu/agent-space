@@ -122,6 +122,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
 }
 
 fn classify_ui_only(command: &Command) -> Parity {
+    if let Some(parity) = mcp_settings_ui_only(command) {
+        return parity;
+    }
     match command {
         Command::ListProjects | Command::CreateProject { .. } | Command::InspectFolder { .. } => {
             Parity::UiOnly("outside one project's scope; client toolset later")
@@ -216,6 +219,22 @@ fn classify_ui_only(command: &Command) -> Parity {
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
+}
+
+fn mcp_settings_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::ListMcpServers { .. } | Command::ListMcpCatalog | Command::ParseMcpJson { .. } => {
+            Parity::UiOnly("MCP settings reads; agents use list_mcp_servers")
+        }
+        Command::AddMcpServer { .. }
+        | Command::UpdateMcpServer { .. }
+        | Command::RemoveMcpServer { .. }
+        | Command::SetMcpServerEnabled { .. }
+        | Command::AddMcpServersFromJson { .. } => Parity::UiOnly(
+            "the user edits project MCP servers; agents propose via request_mcp_server",
+        ),
+        _ => return None,
+    })
 }
 
 #[allow(clippy::too_many_lines)]
@@ -370,5 +389,13 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::OnboardProject { .. } => "OnboardProject",
         Command::GetOnboardingFindings { .. } => "GetOnboardingFindings",
         Command::GetProjectSettings { .. } => "GetProjectSettings",
+        Command::ListMcpServers { .. } => "ListMcpServers",
+        Command::AddMcpServer { .. } => "AddMcpServer",
+        Command::UpdateMcpServer { .. } => "UpdateMcpServer",
+        Command::RemoveMcpServer { .. } => "RemoveMcpServer",
+        Command::SetMcpServerEnabled { .. } => "SetMcpServerEnabled",
+        Command::ListMcpCatalog => "ListMcpCatalog",
+        Command::ParseMcpJson { .. } => "ParseMcpJson",
+        Command::AddMcpServersFromJson { .. } => "AddMcpServersFromJson",
     }
 }

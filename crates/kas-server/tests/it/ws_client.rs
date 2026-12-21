@@ -185,3 +185,7 @@ mod shutdown;
 mod storage;
 #[path = "ws_client/timeline.rs"]
 mod timeline;
+#[path = "ws_client/tooling.rs"]
+mod tooling;
+#[path = "ws_client/tooling_json.rs"]
+mod tooling_json;

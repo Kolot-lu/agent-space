@@ -113,6 +113,12 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::clone(&rules),
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()) as Arc<dyn kas_app::ports::FeedRepo>,
     );
+    let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
+        deps.clone(),
+        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::clone(&memory_fakes.files) as Arc<dyn kas_app::ports::RepoFiles>,
+        Arc::clone(&secrets_service),
+    ));
     let wired = super::test_changeset_services(super::TestChangesetDeps {
         deps: deps.clone(),
         agents: Arc::clone(&agents),
@@ -123,12 +129,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         secrets: Arc::clone(&secrets_service),
         autonomy: Arc::clone(&autonomy),
         files: Arc::clone(&memory_fakes.files),
-        tooling: Arc::new(kas_app::testing::tooling_on_fakes(
-            deps.clone(),
-            Arc::new(kas_app::testing::FakeToolingRepo::new()),
-            Arc::clone(&memory_fakes.files) as Arc<dyn kas_app::ports::RepoFiles>,
-            Arc::clone(&secrets_service),
-        )),
+        tooling: Arc::clone(&tooling),
     });
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
@@ -195,6 +196,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             questions: Arc::clone(&questions),
             changesets: Arc::clone(&wired.changesets),
             onboarding: Arc::clone(&wired.onboarding),
+            tooling,
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),

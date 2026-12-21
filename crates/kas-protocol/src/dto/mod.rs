@@ -28,6 +28,7 @@ mod storage;
 mod task;
 mod task_timeline;
 mod timeline;
+mod tooling;
 
 pub use account_usage::{
     AccountUsageDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto, UsagePoolState,
@@ -110,4 +111,8 @@ pub use task::{
 pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
+};
+pub use tooling::{
+    McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto,
+    McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto,
 };

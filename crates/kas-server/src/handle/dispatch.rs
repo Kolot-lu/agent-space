@@ -435,6 +435,24 @@ impl Handler {
             Command::GetProjectSettings { project, section } => {
                 self.get_project_settings(project, section).await
             }
+            Command::ListMcpServers { project } => self.list_mcp_servers(project).await,
+            Command::AddMcpServer { project, input } => self.add_mcp_server(project, input).await,
+            Command::UpdateMcpServer { project, id, input } => {
+                self.update_mcp_server(project, id, input).await
+            }
+            Command::RemoveMcpServer { project, id } => self.remove_mcp_server(project, id).await,
+            Command::SetMcpServerEnabled {
+                project,
+                id,
+                enabled,
+            } => self.set_mcp_server_enabled(project, id, enabled).await,
+            Command::ListMcpCatalog => self.list_mcp_catalog(),
+            Command::ParseMcpJson { project, text } => self.parse_mcp_json(project, text).await,
+            Command::AddMcpServersFromJson {
+                project,
+                text,
+                roles,
+            } => self.add_mcp_servers_from_json(project, text, roles).await,
         }
     }
 }

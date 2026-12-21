@@ -29,6 +29,7 @@ mod settings;
 mod shutdown;
 mod storage;
 mod timeline;
+mod tooling;
 
 use crate::MemoryService;
 use crate::ShutdownHandle;
@@ -41,7 +42,7 @@ use kas_app::{
     LimitService, MailboxService, ModelCatalogService, OnboardingService, OverlapService,
     PanicService, PlanService, ProjectService, ProviderSetupService, QuestionService,
     ReportService, ResourceGovernor, ReviewService, RulesService, SecretsService, SettingsService,
-    StorageService, TaskService, TimelineService,
+    StorageService, TaskService, TimelineService, ToolingService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -83,6 +84,7 @@ pub(crate) struct Handler {
     questions: Arc<QuestionService>,
     changesets: Arc<ChangesetService>,
     onboarding: Arc<OnboardingService>,
+    tooling: Arc<ToolingService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -131,6 +133,7 @@ impl Handler {
             questions: host.questions,
             changesets: host.changesets,
             onboarding: host.onboarding,
+            tooling: host.tooling,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

@@ -5,6 +5,7 @@ import { Badge, Button } from "../../ui";
 export type ProjectSettingsSection =
   | "general"
   | "agents"
+  | "mcp"
   | "storage"
   | "autonomy"
   | "history";
@@ -23,6 +24,7 @@ export type ProjectSettingsNavProps = {
 export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const generalSelected = () => props.section === "general";
   const agentsSelected = () => props.section === "agents";
+  const mcpSelected = () => props.section === "mcp";
   const storageSelected = () => props.section === "storage";
   const autonomySelected = () => props.section === "autonomy";
   const historySelected = () => props.section === "history";
@@ -60,6 +62,19 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
         class={[
           "justify-start w-full",
           agentsSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
+      <Button
+        label="MCP servers"
+        icon="wrench"
+        size="sm"
+        variant={mcpSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-mcp"
+        accessibilityLabel="MCP servers"
+        onPress={() => props.onSelect("mcp")}
+        class={[
+          "justify-start w-full",
+          mcpSelected() ? "bg-accent-soft" : "",
         ].join(" ")}
       />
       <Button

@@ -448,4 +448,29 @@ pub enum CommandOutput {
         /// Settings read model.
         settings: dto::ProjectSettingsDto,
     },
+    /// MCP servers of a project. Values are never included.
+    McpServers {
+        /// Servers in list order, repo files included.
+        servers: Vec<dto::McpServerViewDto>,
+    },
+    /// One MCP server after add, update or enable. Values are never included.
+    McpServer {
+        /// Server view.
+        server: dto::McpServerViewDto,
+    },
+    /// Built-in MCP catalog.
+    McpCatalog {
+        /// Catalog entries in catalog order.
+        entries: Vec<dto::McpCatalogEntryDto>,
+    },
+    /// Parse preview of pasted MCP JSON. Values are never included.
+    McpJsonParsed {
+        /// Parsed servers and vault key names.
+        parsed: dto::McpJsonParseDto,
+    },
+    /// Outcome of adding servers from pasted JSON.
+    McpJsonAdded {
+        /// Env or header names whose values moved into the vault.
+        moved: Vec<String>,
+    },
 }

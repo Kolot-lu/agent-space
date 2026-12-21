@@ -376,7 +376,54 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     .chain(secret_samples(&project))
     .chain(question_samples(&project))
     .chain(changeset_samples(&project))
+    .chain(mcp_samples(&project))
     .collect()
+}
+
+fn mcp_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let input = kas_protocol::McpServerWriteDto {
+        name: "github".into(),
+        transport: kas_protocol::McpTransportWriteDto::Stdio {
+            command: "npx".into(),
+            args: vec!["-y".into(), "mcp-github".into()],
+            env: Vec::new(),
+        },
+        roles: kas_protocol::RoleFilterDto::All,
+    };
+    [
+        Command::ListMcpServers {
+            project: project.clone(),
+        },
+        Command::AddMcpServer {
+            project: project.clone(),
+            input: input.clone(),
+        },
+        Command::UpdateMcpServer {
+            project: project.clone(),
+            id: "github".into(),
+            input,
+        },
+        Command::RemoveMcpServer {
+            project: project.clone(),
+            id: "github".into(),
+        },
+        Command::SetMcpServerEnabled {
+            project: project.clone(),
+            id: "github".into(),
+            enabled: false,
+        },
+        Command::ListMcpCatalog,
+        Command::ParseMcpJson {
+            project: project.clone(),
+            text: r#"{"mcpServers":{}}"#.into(),
+        },
+        Command::AddMcpServersFromJson {
+            project: project.clone(),
+            text: r#"{"mcpServers":{}}"#.into(),
+            roles: kas_protocol::RoleFilterDto::All,
+        },
+    ]
+    .into_iter()
 }
 
 fn changeset_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {

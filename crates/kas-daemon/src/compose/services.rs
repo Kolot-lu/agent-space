@@ -107,6 +107,7 @@ impl AppServices {
                 questions: Arc::clone(&self.questions),
                 changesets: Arc::clone(&self.changesets),
                 onboarding: Arc::clone(&self.onboarding),
+                tooling: Arc::clone(&self.tooling),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

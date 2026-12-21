@@ -36,6 +36,7 @@ mod storage;
 mod task;
 mod time;
 mod timeline;
+mod tooling;
 
 pub(crate) use account_usage::account_usage;
 pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
@@ -95,3 +96,7 @@ pub(crate) use storage::{
 };
 pub(crate) use task::task;
 pub(crate) use timeline::task_timeline;
+pub(crate) use tooling::{
+    catalog_entry, missing_secret_name, parse_preview, roles_in, roles_only, server_name_in,
+    server_view, write_in,
+};
