@@ -245,6 +245,9 @@ export function TaskDetail(props: TaskDetailProps) {
             busy={busy()}
             sendError={sendError()}
             actionError={actionError()}
+            client={props.client}
+            project={props.task.project_id}
+            task={props.task.id}
           />
         </If>
         <If when={tab() === "checkpoints"}>

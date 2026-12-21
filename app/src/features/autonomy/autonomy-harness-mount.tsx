@@ -234,6 +234,14 @@ function createAutonomyFake(options: AutonomyHarnessOptions): AutonomyFake {
       emit({ type: "autonomy_changed", project: command.project });
       return;
     }
+    if (command.type === "get_reviewer_policy") {
+      succeed(id, { type: "reviewer_policy", policy: { enabled: false } });
+      return;
+    }
+    if (command.type === "list_providers") {
+      succeed(id, { type: "providers", providers: [] });
+      return;
+    }
     succeed(id, { type: "done" });
   }
 

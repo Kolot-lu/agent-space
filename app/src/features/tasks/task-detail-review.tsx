@@ -1,11 +1,15 @@
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
+import type { DaemonClient } from "../../api";
 import type {
   ApproveOutcome,
   BranchReview,
+  ProjectId,
   ReviewTarget,
+  TaskId,
   TaskStatus,
 } from "../../generated";
 import { Button, LoadingIndicator } from "../../ui";
+import { ReviewerBlock, ReviewerDecideNote } from "../reviewer/reviewer-block";
 import { ReviewOutcomeBanner } from "./review-outcome-banner";
 import { ReviewSendBack } from "./review-send-back";
 import { ReviewWorktree } from "./review-worktree";
@@ -23,18 +27,32 @@ export type TaskDetailReviewProps = {
   readonly busy: boolean;
   readonly sendError: string | null;
   readonly actionError: string | null;
+  readonly client?: DaemonClient;
+  readonly project?: ProjectId;
+  readonly task?: TaskId;
 };
 
 /**
  * Review tab: worktree merge UI, in-place / no-assignee, or waiting copy.
  */
 export function TaskDetailReview(props: TaskDetailReviewProps) {
+  const reviewOpen = signal(false);
   return (
     <Scroll
       testID="task-detail-review"
       class="flex-1 min-h-0"
       contentClass="gap-3.5 pb-4"
     >
+      <If when={reviewHost(props)}>
+        {(host) => (
+          <ReviewerBlock
+            client={host().client}
+            project={host().project}
+            task={host().task}
+            onOpenChange={(open) => reviewOpen.set(open)}
+          />
+        )}
+      </If>
       <If when={props.loading}>
         <LoadingIndicator label="Loading review" testID="review-loading" />
       </If>
@@ -60,6 +78,7 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
           onSendBack={props.onSendBack}
           busy={props.busy}
           sendError={props.sendError}
+          reviewOpen={reviewOpen()}
         />
       </If>
       <If when={props.actionError != null}>
@@ -76,6 +95,7 @@ type LoadedProps = Omit<
   "loading" | "error" | "actionError" | "target"
 > & {
   readonly target: ReviewTarget;
+  readonly reviewOpen: boolean;
 };
 
 function ReviewLoaded(props: LoadedProps) {
@@ -108,6 +128,7 @@ function ReviewLoaded(props: LoadedProps) {
             disabled={approveDisabled()}
             busy={props.busy}
             onApprove={props.onApprove}
+            reviewOpen={props.reviewOpen}
           />
         </If>
         <If when={props.target.type === "worktree"}>
@@ -141,6 +162,7 @@ function ReviewLoaded(props: LoadedProps) {
                   busy={props.busy}
                   error={props.sendError}
                 />
+                <ReviewerDecideNote open={props.reviewOpen} />
               </View>
             </If>
           </ReviewWorktree>
@@ -169,6 +191,7 @@ function InPlaceBlock(props: {
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly onApprove: () => void;
+  readonly reviewOpen: boolean;
 }) {
   return (
     <View testID="review-inplace" class="gap-3">
@@ -183,9 +206,21 @@ function InPlaceBlock(props: {
           onPress={props.onApprove}
           class="self-start"
         />
+        <ReviewerDecideNote open={props.reviewOpen} />
       </If>
     </View>
   );
+}
+
+function reviewHost(props: TaskDetailReviewProps): {
+  readonly client: DaemonClient;
+  readonly project: ProjectId;
+  readonly task: TaskId;
+} | null {
+  if (props.client == null || props.project == null || props.task == null) {
+    return null;
+  }
+  return { client: props.client, project: props.project, task: props.task };
 }
 
 function inPlaceReviewText(target: ReviewTarget): string | null {

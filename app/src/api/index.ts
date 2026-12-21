@@ -295,3 +295,4 @@ export {
 export { getTaskContext, type TaskContextView } from "./task-context";
 export { getUsageSummary, listBudgets, saveBudget, deleteBudget } from "./usage";
 export { getModelStats, type ModelStatsQuery } from "./stats";
+export { getReviewerPolicy, setReviewerPolicy, listTaskReviews, onTaskReviewChanged } from "./reviewer";

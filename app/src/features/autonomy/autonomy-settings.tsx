@@ -13,6 +13,7 @@ import {
 } from "../../ui";
 import { bindProjectAutonomy } from "./autonomy-bind";
 import { AutonomyStoppedBanner } from "./autonomy-banner";
+import { ReviewerCard } from "../reviewer/reviewer-card";
 import {
   AUTONOMY_MODES,
   autonomyModeDescription,
@@ -26,7 +27,6 @@ import {
   validateAutonomyDraft,
   type AutonomyDraft,
 } from "./autonomy-validation";
-
 export type AutonomySettingsProps = {
   readonly client: DaemonClient;
   readonly project: Project;
@@ -239,6 +239,7 @@ export function AutonomySettings(props: AutonomySettingsProps) {
         </View>
         <AutonomyStatus store={storeOf()} client={props.client} />
       </If>
+      <ReviewerCard client={props.client} project={props.project} />
     </Scroll>
   );
 }

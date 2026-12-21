@@ -1,16 +1,11 @@
 import { PROTOCOL_VERSION } from "../src/api/constants";
 import type { FakeWebSocket } from "../src/api/fake-socket";
-import type {
-  ApproveOutcome,
-  ClientMessage,
-  Event,
-  ServerMessage,
-  Task,
-} from "../src/generated";
+import type { ApproveOutcome, ClientMessage, Event, ServerMessage, Task } from "../src/generated";
 import {
   handleCheckpointCommand,
   type CheckpointHandlerState,
 } from "./tasks-review-checkpoint-handlers";
+import { handleReviewerCommand } from "./reviewer-fake-daemon";
 import {
   INITIAL_REVIEW_TASKS,
   REVIEW_TASK_CLEAN,
@@ -271,6 +266,9 @@ export function bindTasksReviewFakeDaemon(args: {
           },
         },
       });
+      return;
+    }
+    if (handleReviewerCommand({ message, reply })) {
       return;
     }
     reply({
