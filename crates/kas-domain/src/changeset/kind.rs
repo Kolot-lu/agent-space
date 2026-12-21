@@ -1,12 +1,15 @@
 //! What a changeset item does, who proposed it, and whether it is safe.
 
+use super::copy_target::{target_has_hidden_component, validate_copy_target};
 use crate::{
     AgentId, AttachmentId, AutonomyMode, AutonomyPolicy, DomainError, McpServerInput,
     McpServerName, ModelChoice, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId,
     SecretImportItem, SecretName, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
+
+pub use super::copy_target::is_repo_relative_target;
 
 /// Who proposed a changeset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +154,30 @@ pub enum ChangeKind {
         /// When true, existing files under `target` may be replaced.
         overwrite: bool,
     },
+    /// Change the roles assigned to a repository. Safe when `roles` ⊆ `from`.
+    SetRepoRoles {
+        /// Repository whose roles change.
+        repo: RepoId,
+        /// Repo name at propose time, used in labels.
+        #[serde(default)]
+        name: String,
+        /// Roles stored when the item was proposed. Filled by the service.
+        #[serde(default)]
+        from: Vec<RoleName>,
+        /// Requested roles.
+        roles: Vec<RoleName>,
+    },
+    /// Choose the project's primary repository. Sensitive.
+    SetPrimaryRepo {
+        /// Repository that becomes primary.
+        repo: RepoId,
+        /// Repo name at propose time, used in labels.
+        #[serde(default)]
+        name: String,
+        /// Primary repo id when the item was proposed. Filled by the service.
+        #[serde(default)]
+        from: Option<RepoId>,
+    },
 }
 
 impl ChangeKind {
@@ -169,7 +196,8 @@ impl ChangeKind {
             | Self::AddMcpServer { .. }
             | Self::SetMcpServerEnabled { enabled: true, .. }
             | Self::AddSkill { .. }
-            | Self::SetSecretRoles { .. } => ChangeClass::Sensitive,
+            | Self::SetSecretRoles { .. }
+            | Self::SetPrimaryRepo { .. } => ChangeClass::Sensitive,
             Self::SetAutonomy { policy } => {
                 if raises_autonomy(current, policy) {
                     ChangeClass::Sensitive
@@ -179,6 +207,7 @@ impl ChangeKind {
             }
             Self::SetMcpServerRoles { from, roles, .. }
             | Self::SetSkillRoles { from, roles, .. } => roles_class(from, roles),
+            Self::SetRepoRoles { from, roles, .. } => repo_roles_class(from, roles),
             Self::CopyAttachment {
                 overwrite, target, ..
             } => {
@@ -204,69 +233,25 @@ impl ChangeKind {
     }
 }
 
-/// True when `target` is a non-empty relative path with no `..`, root or drive prefix.
-///
-/// Checks both `/` and `\` so a Windows path is refused on every OS.
-#[must_use]
-pub fn is_repo_relative_target(target: &Path) -> bool {
-    validate_copy_target(target).is_ok()
-}
-
-fn validate_copy_target(target: &Path) -> Result<(), DomainError> {
-    let text = target.to_string_lossy();
-    if text.is_empty() {
-        return Err(invalid_target("must not be empty"));
-    }
-    if looks_absolute_or_prefixed(&text) {
-        return Err(invalid_target("must be relative to the repo"));
-    }
-    if text.split(['/', '\\']).any(|part| part == "..") {
-        return Err(invalid_target("must not contain `..`"));
-    }
-    if target.components().any(|part| {
-        matches!(
-            part,
-            Component::ParentDir | Component::RootDir | Component::Prefix(_)
-        )
-    }) {
-        return Err(invalid_target("must be relative to the repo"));
-    }
-    if target_parts(&text).any(|part| part.eq_ignore_ascii_case(".git")) {
-        return Err(invalid_target("must not contain `.git`"));
-    }
-    Ok(())
-}
-
-fn target_has_hidden_component(target: &Path) -> bool {
-    target_parts(&target.to_string_lossy()).any(|part| part.starts_with('.'))
-}
-
-fn target_parts(text: &str) -> impl Iterator<Item = &str> {
-    text.split(['/', '\\'])
-        .filter(|part| !part.is_empty() && *part != ".")
-}
-
-fn looks_absolute_or_prefixed(text: &str) -> bool {
-    if text.starts_with('/') || text.starts_with('\\') {
-        return true;
-    }
-    let bytes = text.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
-}
-
-fn invalid_target(reason: &'static str) -> DomainError {
-    DomainError::Invalid {
-        field: "target",
-        reason,
-    }
-}
-
 fn roles_class(from: &RoleFilter, roles: &RoleFilter) -> ChangeClass {
     if roles.is_subset_of(from) {
         ChangeClass::Safe
     } else {
         ChangeClass::Sensitive
     }
+}
+
+fn repo_roles_class(from: &[RoleName], roles: &[RoleName]) -> ChangeClass {
+    if roles.is_empty() {
+        return ChangeClass::Safe;
+    }
+    if from.is_empty() {
+        return ChangeClass::Sensitive;
+    }
+    roles_class(
+        &RoleFilter::Roles(from.to_vec()),
+        &RoleFilter::Roles(roles.to_vec()),
+    )
 }
 
 fn raises_autonomy(current: &AutonomyPolicy, next: &AutonomyPolicy) -> bool {

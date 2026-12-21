@@ -62,6 +62,8 @@ pub(crate) fn project_service_with_root() -> (
 
 #[path = "services/project.rs"]
 mod project;
+#[path = "services/project_repos.rs"]
+mod project_repos;
 #[path = "support/same_missing.rs"]
 mod same_missing;
 #[path = "services/task.rs"]

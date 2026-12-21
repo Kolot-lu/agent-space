@@ -20,6 +20,15 @@ pub(super) fn section_repos(project: &Project, section: SettingsSection) -> Opti
                 id: repo.id(),
                 name: repo.name().as_str().to_owned(),
                 path: repo.path().to_path_buf(),
+                roles: repo
+                    .roles()
+                    .iter()
+                    .map(|role| role.as_str().to_owned())
+                    .collect(),
+                primary: project
+                    .primary_repo()
+                    .is_some_and(|primary| primary.id() == repo.id()),
+                remote: repo.remote().map(str::to_owned),
             })
             .collect()
     })
@@ -46,7 +55,7 @@ pub(super) fn agent_repo(agent: &Agent, project: &Project) -> Option<RepoId> {
         .repos()
         .iter()
         .find(|repo| repo.roles().iter().any(|role| role == agent.role()))
-        .or_else(|| project.repos().first())
+        .or_else(|| project.primary_repo())
         .map(Repo::id)
 }
 

@@ -5,5 +5,6 @@
 mod cleanup;
 mod disk;
 mod fx;
+mod primary;
 mod screen;
 mod zone;

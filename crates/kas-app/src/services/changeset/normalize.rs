@@ -2,8 +2,9 @@
 
 use super::ChangesetTargets;
 use crate::services::attachment::load_attachment;
+use crate::services::lookup::load_project;
 use crate::{AppResult, Deps, ProjectScope};
-use kas_domain::{ChangeAuthor, ChangeKind, ProjectId};
+use kas_domain::{ChangeAuthor, ChangeKind, Project, ProjectId, RepoId};
 
 /// Fills `SetMcpServerRoles.from` from the stored server. User `AddMcpServer`
 /// values that look secret move into the vault. Other authors may name vault
@@ -70,6 +71,25 @@ async fn normalize_one(
             };
             Ok(ChangeKind::AddMcpServer { input })
         }
+        ChangeKind::SetRepoRoles { repo, roles, .. } => {
+            let loaded = load_project(deps, project).await?;
+            let found = find_repo(&loaded, repo)?;
+            Ok(ChangeKind::SetRepoRoles {
+                repo,
+                name: found.name().as_str().to_owned(),
+                from: found.roles().to_vec(),
+                roles,
+            })
+        }
+        ChangeKind::SetPrimaryRepo { repo, .. } => {
+            let loaded = load_project(deps, project).await?;
+            let found = find_repo(&loaded, repo)?;
+            Ok(ChangeKind::SetPrimaryRepo {
+                repo,
+                name: found.name().as_str().to_owned(),
+                from: loaded.primary_repo().map(kas_domain::Repo::id),
+            })
+        }
         ChangeKind::CopyAttachment {
             attachment,
             repo,
@@ -90,4 +110,14 @@ async fn normalize_one(
         }
         other => Ok(other),
     }
+}
+
+pub(super) fn find_repo(project: &Project, repo: RepoId) -> AppResult<&kas_domain::Repo> {
+    let Some(found) = project.repos().iter().find(|item| item.id() == repo) else {
+        return Err(crate::AppError::NotFound {
+            entity: "repo",
+            id: repo.to_string(),
+        });
+    };
+    Ok(found)
 }

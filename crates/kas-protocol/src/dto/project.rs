@@ -15,6 +15,20 @@ pub struct ProjectRepo {
     pub path: String,
     /// Default branch.
     pub default_branch: String,
+    /// Roles assigned to this repository.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub roles: Vec<String>,
+    /// Whether this is the project's primary repository.
+    #[serde(default)]
+    #[ts(as = "Option<bool>")]
+    #[ts(optional)]
+    pub primary: bool,
+    /// Optional remote URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub remote: Option<String>,
 }
 
 /// Palette key for emoji project icons.
@@ -139,7 +153,7 @@ pub struct Project {
     pub isolation: IsolationMode,
     /// Whether the coordinator may edit name, description and icon.
     pub coordinator_can_edit_identity: bool,
-    /// Repositories attached to the project (the first one is the primary).
+    /// Repositories attached to the project. The primary repo is the one with `primary`.
     pub repos: Vec<ProjectRepo>,
     /// Absolute storage-zone override; omitted when the zone is `<root>/.kas`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

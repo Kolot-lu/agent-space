@@ -51,7 +51,7 @@ impl MemoryService {
             path.to_owned(),
             self.memory.summaries.get(project, path).await?,
         )?;
-        let stale = match loaded.repos().first() {
+        let stale = match loaded.primary_repo() {
             None => true,
             Some(repo) => {
                 let hash = self.memory.files.tree_hash(repo.path(), path).await?;

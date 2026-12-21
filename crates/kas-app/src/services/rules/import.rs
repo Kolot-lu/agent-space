@@ -18,7 +18,7 @@ const IMPORT_BATCH_MIN: usize = 1;
 const IMPORT_BATCH_MAX: usize = 200;
 
 impl RulesService {
-    /// Tracked files of the first repo whose path [`RuleFileFormat::detect`]s, sorted by path.
+    /// Tracked files of the primary repo whose path [`RuleFileFormat::detect`]s, sorted by path.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] for an unknown project, or port failures.

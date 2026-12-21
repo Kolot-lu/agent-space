@@ -29,6 +29,7 @@ mod plan;
 mod project;
 mod question;
 mod repo;
+mod repo_path;
 mod report;
 mod review;
 mod review_finding;
@@ -110,6 +111,7 @@ pub use question::{
     AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionStatus, question_fingerprint,
 };
 pub use repo::Repo;
+pub use repo_path::{RepoPath, format_repo_path, parse_repo_path};
 pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
 pub use review::{ReviewState, ReviewVerdict, TaskReviewRecord};
 pub use review_finding::{FindingSeverity, ReviewFinding, suggest_reviewer};

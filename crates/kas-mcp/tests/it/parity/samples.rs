@@ -43,6 +43,15 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             id: project.clone(),
             repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
         },
+        Command::SetRepoRoles {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
+            roles: vec!["core".into()],
+        },
+        Command::SetPrimaryRepo {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
+        },
         Command::UpdateProject {
             id: project.clone(),
             name: None,

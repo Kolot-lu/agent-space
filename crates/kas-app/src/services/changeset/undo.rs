@@ -32,7 +32,7 @@ impl ChangesetService {
         let Some(undo) = item_at(sheet, index)?.undo().cloned() else {
             return Ok(());
         };
-        undo_kind(&self.targets, sheet.project(), &undo).await?;
+        undo_kind(&self.deps, &self.targets, sheet.project(), &undo).await?;
         sheet.mark(index, ItemStatus::Undone, None, self.deps.clock.now())?;
         Ok(())
     }

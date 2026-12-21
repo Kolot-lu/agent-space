@@ -95,6 +95,26 @@ id: ProjectId,
 /**
  * Repository to commit.
  */
+repo: RepoId, } | { "type": "set_repo_roles", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository whose roles change.
+ */
+repo: RepoId, 
+/**
+ * Requested roles.
+ */
+roles: Array<string>, } | { "type": "set_primary_repo", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository that becomes primary.
+ */
 repo: RepoId, } | { "type": "update_project", 
 /**
  * Project to update.
@@ -814,7 +834,7 @@ input: RuleInput,
  */
 exclude?: MemoryRecordId, } | { "type": "list_rule_import_sources", 
 /**
- * Project whose first repo to scan.
+ * Project whose primary repo to scan.
  */
 project_id: ProjectId, } | { "type": "preview_rule_import", 
 /**

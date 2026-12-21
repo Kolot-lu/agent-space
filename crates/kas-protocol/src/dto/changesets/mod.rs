@@ -162,6 +162,36 @@ pub enum ChangeKindDto {
         /// When true, existing files under `target` may be replaced.
         overwrite: bool,
     },
+    /// Change the roles assigned to a repository. `from` may be omitted; the service fills it.
+    SetRepoRoles {
+        /// Repository whose roles change.
+        repo: RepoId,
+        /// Repo name, when already filled.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        #[ts(as = "Option<String>")]
+        #[ts(optional)]
+        name: String,
+        /// Roles at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<Vec<String>>,
+        /// Requested roles.
+        roles: Vec<String>,
+    },
+    /// Choose the project's primary repository. `from` may be omitted; the service fills it.
+    SetPrimaryRepo {
+        /// Repository that becomes primary.
+        repo: RepoId,
+        /// Repo name, when already filled.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        #[ts(as = "Option<String>")]
+        #[ts(optional)]
+        name: String,
+        /// Primary repo at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<RepoId>,
+    },
 }
 
 /// Lifecycle of one changeset item.

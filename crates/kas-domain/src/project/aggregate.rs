@@ -128,6 +128,10 @@ impl Project {
         &self.repos
     }
 
+    pub(super) fn repos_mut(&mut self) -> &mut [Repo] {
+        &mut self.repos
+    }
+
     /// Replaces the project name.
     pub fn rename(&mut self, name: ProjectName) {
         self.name = name;

@@ -69,6 +69,8 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
     case "propose_rule":
       return "rules";
     case "set_role_model":
+    case "set_repo_roles":
+    case "set_primary_repo":
       return "roles";
     case "import_secrets":
     case "set_secret_roles":
@@ -138,6 +140,10 @@ function labelOf(kind: ChangeKindDto): string {
       return `Allow ${roleFilterLabel(kind.roles)} to use secret ${kind.name}`;
     case "copy_attachment":
       return copyAttachmentLabel(kind.name, kind.repo, kind.target, kind.overwrite);
+    case "set_repo_roles":
+      return `Set repo ${kind.name || kind.repo} roles`;
+    case "set_primary_repo":
+      return `Set primary repo ${kind.name || kind.repo}`;
   }
 }
 
@@ -170,6 +176,9 @@ function sourceOf(kind: ChangeKindDto): string {
       return kind.name;
     case "copy_attachment":
       return kind.target;
+    case "set_repo_roles":
+    case "set_primary_repo":
+      return kind.name || kind.repo;
   }
 }
 

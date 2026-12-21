@@ -42,7 +42,7 @@ isolation: IsolationMode,
  */
 coordinator_can_edit_identity: boolean, 
 /**
- * Repositories attached to the project (the first one is the primary).
+ * Repositories attached to the project. The primary repo is the one with `primary`.
  */
 repos: Array<ProjectRepo>, 
 /**

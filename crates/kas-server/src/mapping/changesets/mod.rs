@@ -2,12 +2,14 @@
 
 mod kind;
 mod kind_import;
+mod kind_in;
 #[cfg(test)]
 mod tests;
 mod tooling;
 mod view;
 
-pub(crate) use kind::{changeset, kinds_in, parse_changeset_id};
+pub(crate) use kind::{changeset, parse_changeset_id};
+pub(crate) use kind_in::kinds_in;
 pub(crate) use view::{findings, section_in, settings_view};
 
 use kas_domain::{self as domain, ChangeAuthor, ItemStatus};

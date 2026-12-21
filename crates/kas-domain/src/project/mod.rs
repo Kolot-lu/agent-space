@@ -3,9 +3,12 @@
 mod aggregate;
 mod identity;
 mod patch;
+mod repos;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_repos;
 
 pub use aggregate::Project;
 pub use identity::{

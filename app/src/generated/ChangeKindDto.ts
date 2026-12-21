@@ -142,4 +142,32 @@ target: string,
 /**
  * When true, existing files under `target` may be replaced.
  */
-overwrite: boolean, };
+overwrite: boolean, } | { "type": "set_repo_roles", 
+/**
+ * Repository whose roles change.
+ */
+repo: RepoId, 
+/**
+ * Repo name, when already filled.
+ */
+name?: string, 
+/**
+ * Roles at propose time, when already filled.
+ */
+from?: Array<string>, 
+/**
+ * Requested roles.
+ */
+roles: Array<string>, } | { "type": "set_primary_repo", 
+/**
+ * Repository that becomes primary.
+ */
+repo: RepoId, 
+/**
+ * Repo name, when already filled.
+ */
+name?: string, 
+/**
+ * Primary repo at propose time, when already filled.
+ */
+from?: RepoId, };

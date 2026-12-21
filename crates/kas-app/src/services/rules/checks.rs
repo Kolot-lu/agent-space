@@ -10,7 +10,7 @@ impl RulesService {
     /// Replaces the checks of an Active or Proposed rule.
     ///
     /// Duplicate references are dropped. Every file-backed path must be a tracked
-    /// file of the project's first repo.
+    /// file of the project's primary repo.
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the rule is not Active or Proposed, a

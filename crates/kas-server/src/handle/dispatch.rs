@@ -7,39 +7,26 @@ impl Handler {
     /// Runs one command and returns a success or failure outcome.
     #[allow(clippy::too_many_lines)]
     pub(crate) async fn handle(&self, command: Command) -> Outcome {
+        if let Some(outcome) = self.handle_project_command(&command).await {
+            return outcome;
+        }
         match command {
-            Command::ListProjects => self.list_projects().await,
-            Command::CreateProject {
-                name,
-                path,
-                description,
-                icon,
-            } => self.create_project(name, path, description, icon).await,
-            Command::InspectFolder { path } => self.inspect_folder(path).await,
-            Command::RescanProject { id } => self.rescan_project(id).await,
-            Command::SetProjectIsolation { id, isolation } => {
-                self.set_project_isolation(id, isolation).await
+            Command::ListProjects
+            | Command::CreateProject { .. }
+            | Command::InspectFolder { .. }
+            | Command::RescanProject { .. }
+            | Command::SetProjectIsolation { .. }
+            | Command::CreateFirstCommit { .. }
+            | Command::SetRepoRoles { .. }
+            | Command::SetPrimaryRepo { .. }
+            | Command::UpdateProject { .. }
+            | Command::SetProjectIconImage { .. }
+            | Command::GetProjectIcon { .. }
+            | Command::UndoProjectIdentity { .. }
+            | Command::SetProjectCoordinatorEdits { .. }
+            | Command::DeleteProject { .. } => {
+                unreachable!("project commands are handled above")
             }
-            Command::CreateFirstCommit { id, repo } => self.create_first_commit(id, repo).await,
-            Command::UpdateProject {
-                id,
-                name,
-                description,
-                icon,
-                storage_path,
-            } => {
-                self.update_project(id, name, description, icon, storage_path)
-                    .await
-            }
-            Command::SetProjectIconImage { id, path } => {
-                self.set_project_icon_image(id, path).await
-            }
-            Command::GetProjectIcon { id } => self.get_project_icon(id).await,
-            Command::UndoProjectIdentity { id } => self.undo_project_identity(id).await,
-            Command::SetProjectCoordinatorEdits { id, enabled } => {
-                self.set_project_coordinator_edits(id, enabled).await
-            }
-            Command::DeleteProject { project } => self.delete_project(project).await,
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
             Command::GetTaskReview { task } => self.get_task_review(task).await,

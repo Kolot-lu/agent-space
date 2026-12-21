@@ -26,6 +26,46 @@ fn list_commands_and_get_load_shapes() {
             }
         }),
     );
+    let roles = ClientMessage::Request {
+        id: RequestId(5),
+        command: Command::SetRepoRoles {
+            project: ProjectId::new("p1"),
+            repo: RepoId::new("r1"),
+            roles: vec!["core".into()],
+        },
+    };
+    assert_wire(
+        &roles,
+        json!({
+            "type": "request",
+            "id": 5,
+            "command": {
+                "type": "set_repo_roles",
+                "project": "p1",
+                "repo": "r1",
+                "roles": ["core"]
+            }
+        }),
+    );
+    let primary = ClientMessage::Request {
+        id: RequestId(6),
+        command: Command::SetPrimaryRepo {
+            project: ProjectId::new("p1"),
+            repo: RepoId::new("r1"),
+        },
+    };
+    assert_wire(
+        &primary,
+        json!({
+            "type": "request",
+            "id": 6,
+            "command": {
+                "type": "set_primary_repo",
+                "project": "p1",
+                "repo": "r1"
+            }
+        }),
+    );
     let load = ClientMessage::Request {
         id: RequestId(4),
         command: Command::GetSystemLoad,

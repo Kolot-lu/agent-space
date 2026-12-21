@@ -1,6 +1,7 @@
 //! Changeset use cases: propose, approve, reject, retry, undo and settings reads.
 
 mod apply;
+mod apply_repo;
 mod apply_tooling;
 mod normalize;
 mod pick;

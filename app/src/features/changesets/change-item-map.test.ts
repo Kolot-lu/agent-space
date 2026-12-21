@@ -102,6 +102,17 @@ const KINDS: readonly ChangeKindDto[] = [
     target: ".github/hooks",
     overwrite: false,
   },
+  {
+    type: "set_repo_roles",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    name: "backend",
+    roles: ["core"],
+  },
+  {
+    type: "set_primary_repo",
+    repo: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    name: "frontend",
+  },
 ];
 
 const STATUSES: readonly ItemStatusDto[] = [
@@ -162,6 +173,12 @@ test("every kind maps to a group, label and source", () => {
   );
   expect(mapChangeItem(item(KINDS[16]!, "pending", false)).label).toBe(
     "Copy pack.zip into eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/.github/hooks (hidden folder)",
+  );
+  expect(mapChangeItem(item(KINDS[17]!, "applied", true)).label).toBe(
+    "Set repo backend roles",
+  );
+  expect(mapChangeItem(item(KINDS[18]!, "pending", false)).label).toBe(
+    "Set primary repo frontend",
   );
   expect(mapChangeItem(item(KINDS[0]!, "applied", true)).label).toBe(
     "Keep secrets out of git",

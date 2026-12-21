@@ -1,5 +1,6 @@
 //! Batches of settings changes: classified items, status transitions and undo data.
 
+mod copy_target;
 mod item;
 mod kind;
 
@@ -214,6 +215,9 @@ mod tests_copy;
 #[cfg(test)]
 #[path = "tests_flow.rs"]
 mod tests_flow;
+#[cfg(test)]
+#[path = "tests_repos.rs"]
+mod tests_repos;
 #[cfg(test)]
 #[path = "tests_skills.rs"]
 mod tests_skills;

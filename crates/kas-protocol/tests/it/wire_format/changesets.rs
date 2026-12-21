@@ -154,6 +154,28 @@ fn copy_attachment_wire_shape() {
 }
 
 #[test]
+fn repo_settings_view_wire_shape() {
+    let view = RepoSettingsViewDto {
+        id: RepoId::new("r1"),
+        name: "backend".into(),
+        path: "/tmp/backend".into(),
+        roles: vec!["core".into()],
+        primary: true,
+        remote: None,
+    };
+    assert_wire(
+        &view,
+        json!({
+            "id": "r1",
+            "name": "backend",
+            "path": "/tmp/backend",
+            "roles": ["core"],
+            "primary": true
+        }),
+    );
+}
+
+#[test]
 fn set_secret_roles_wire_shape() {
     let kind: ChangeKindDto = serde_json::from_value(json!({
         "type": "set_secret_roles",

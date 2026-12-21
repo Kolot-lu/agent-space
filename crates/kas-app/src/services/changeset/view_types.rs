@@ -75,6 +75,12 @@ pub struct RepoView {
     pub name: String,
     /// Working-copy path.
     pub path: PathBuf,
+    /// Roles assigned to this repository.
+    pub roles: Vec<String>,
+    /// Whether this is the project's primary repository.
+    pub primary: bool,
+    /// Optional remote URL.
+    pub remote: Option<String>,
 }
 
 /// Open changeset summary for the settings screen.

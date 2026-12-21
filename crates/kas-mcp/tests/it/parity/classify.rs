@@ -193,6 +193,9 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::CreateFirstCommit { .. } => {
             Parity::UiOnly("writes a commit in the user's repo; user consent")
         }
+        Command::SetRepoRoles { .. } | Command::SetPrimaryRepo { .. } => {
+            Parity::UiOnly("the user assigns repo roles and the primary repo")
+        }
         Command::SendToCoordinator { .. } => {
             Parity::UiOnly("the user's own channel to the coordinator")
         }
@@ -298,6 +301,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::RescanProject { .. } => "RescanProject",
         Command::SetProjectIsolation { .. } => "SetProjectIsolation",
         Command::CreateFirstCommit { .. } => "CreateFirstCommit",
+        Command::SetRepoRoles { .. } => "SetRepoRoles",
+        Command::SetPrimaryRepo { .. } => "SetPrimaryRepo",
         Command::UpdateProject { .. } => "UpdateProject",
         Command::SetProjectIconImage { .. } => "SetProjectIconImage",
         Command::GetProjectIcon { .. } => "GetProjectIcon",

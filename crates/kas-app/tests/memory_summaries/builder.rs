@@ -2,6 +2,77 @@
 
 use super::support::{fixture, save_file, save_summary, set_hash, summary_chunk};
 
+struct RootHash {
+    primary: std::path::PathBuf,
+}
+
+#[async_trait::async_trait]
+impl kas_app::ports::RepoFiles for RootHash {
+    async fn tracked(
+        &self,
+        _root: &std::path::Path,
+    ) -> kas_app::AppResult<Vec<(String, kas_domain::BlobHash)>> {
+        Ok(Vec::new())
+    }
+
+    async fn read(
+        &self,
+        _root: &std::path::Path,
+        _path: &str,
+        _max_bytes: u64,
+    ) -> kas_app::AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    async fn tree_hash(
+        &self,
+        root: &std::path::Path,
+        _dir: &str,
+    ) -> kas_app::AppResult<Option<String>> {
+        if root == self.primary {
+            Ok(Some("primary-hash".into()))
+        } else {
+            Ok(Some("other-hash".into()))
+        }
+    }
+}
+
+#[tokio::test]
+async fn summary_hash_comes_from_the_flagged_primary_repo() {
+    let fx = fixture().await;
+    let other = kas_domain::test_support::abs_path("summary-primary-other");
+    let mut stored = fx.deps.projects.get(fx.project).await.unwrap().unwrap();
+    let first_path = stored.primary_repo().unwrap().path().to_path_buf();
+    let other_id = kas_domain::RepoId::from_uuid(uuid::Uuid::from_u128(66));
+    let sidecar = kas_domain::Repo::new(
+        other_id,
+        stored.id(),
+        kas_domain::RepoName::new("sidecar").unwrap(),
+        other.clone(),
+        String::from("trunk"),
+        None,
+        Vec::new(),
+    )
+    .unwrap();
+    let mut repos = stored.repos().to_vec();
+    repos.insert(0, sidecar);
+    stored.set_repos(repos).unwrap();
+    stored.set_primary_repo(other_id).unwrap();
+    fx.deps.projects.save(&stored).await.unwrap();
+    let fakes = kas_app::testing::MemoryFakes::new();
+    let mut memory = fakes.deps();
+    memory.files = std::sync::Arc::new(RootHash {
+        primary: other.clone(),
+    });
+    let service = kas_app::services::MemoryService::new(fx.deps.clone(), memory);
+    let view = service
+        .refresh_summary(fx.project, "src")
+        .await
+        .expect("refresh");
+    assert_eq!(view.summary.source_hash, "primary-hash");
+    assert_ne!(first_path, other);
+}
+
 #[tokio::test]
 async fn fresh_summary_skips_the_summarizer() {
     let fx = fixture().await;

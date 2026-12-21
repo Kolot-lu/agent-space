@@ -20,4 +20,16 @@ path: string,
 /**
  * Default branch.
  */
-default_branch: string, };
+default_branch: string, 
+/**
+ * Roles assigned to this repository.
+ */
+roles?: Array<string>, 
+/**
+ * Whether this is the project's primary repository.
+ */
+primary?: boolean, 
+/**
+ * Optional remote URL.
+ */
+remote?: string, };

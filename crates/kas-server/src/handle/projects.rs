@@ -7,6 +7,10 @@ use kas_domain::{ProjectDescription, ProjectName, ProjectPatch};
 use kas_protocol::{CommandOutput, Outcome};
 use std::path::PathBuf;
 
+fn parsed_repo(repo: &kas_protocol::RepoId) -> Result<kas_domain::RepoId, kas_protocol::ApiError> {
+    mapping::parse_repo_id(repo)
+}
+
 impl Handler {
     pub(super) async fn list_projects(&self) -> Outcome {
         match self.projects.list().await {
@@ -89,12 +93,51 @@ impl Handler {
         project: kas_protocol::ProjectId,
         repo: kas_protocol::RepoId,
     ) -> Outcome {
-        let repo_id = match mapping::parse_repo_id(&repo) {
+        let repo_id = match parsed_repo(&repo) {
             Ok(id) => id,
             Err(error) => return Outcome::Failure { error },
         };
         self.with_project_id(project, |id| async move {
             map_project(self.projects.create_first_commit(id, repo_id).await)
+        })
+        .await
+    }
+
+    pub(super) async fn set_repo_roles(
+        &self,
+        project: kas_protocol::ProjectId,
+        repo: kas_protocol::RepoId,
+        roles: Vec<String>,
+    ) -> Outcome {
+        let repo_id = match parsed_repo(&repo) {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
+        let roles = match roles
+            .into_iter()
+            .map(kas_domain::RoleName::new)
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(roles) => roles,
+            Err(err) => return domain_failure(err),
+        };
+        self.with_project_id(project, |id| async move {
+            map_project(self.projects.set_repo_roles(id, repo_id, roles).await)
+        })
+        .await
+    }
+
+    pub(super) async fn set_primary_repo(
+        &self,
+        project: kas_protocol::ProjectId,
+        repo: kas_protocol::RepoId,
+    ) -> Outcome {
+        let repo_id = match parsed_repo(&repo) {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
+        self.with_project_id(project, |id| async move {
+            map_project(self.projects.set_primary_repo(id, repo_id).await)
         })
         .await
     }

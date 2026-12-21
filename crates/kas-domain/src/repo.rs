@@ -14,6 +14,9 @@ pub struct Repo {
     default_branch: String,
     remote: Option<String>,
     roles: Vec<RoleName>,
+    /// Old JSON rows omit this field and load as not primary.
+    #[serde(default)]
+    primary: bool,
 }
 
 impl Repo {
@@ -42,6 +45,7 @@ impl Repo {
             default_branch,
             remote,
             roles: dedupe_roles(roles),
+            primary: false,
         })
     }
 
@@ -90,6 +94,17 @@ impl Repo {
     /// Replaces roles, deduplicating while keeping first-seen order.
     pub fn set_roles(&mut self, roles: Vec<RoleName>) {
         self.roles = dedupe_roles(roles);
+    }
+
+    /// Whether this repository is the project's primary repo.
+    #[must_use]
+    pub fn is_primary(&self) -> bool {
+        self.primary
+    }
+
+    /// Sets or clears the primary flag. [`crate::Project::set_primary_repo`] keeps exactly one.
+    pub fn set_primary(&mut self, primary: bool) {
+        self.primary = primary;
     }
 
     /// Sets or clears the remote URL.
@@ -240,5 +255,16 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn old_json_without_primary_loads() {
+        let (id, project_id) = sample_ids();
+        let json = format!(
+            r#"{{"id":"{id}","project_id":"{project_id}","name":"main","path":"/tmp/repo","default_branch":"main","remote":null,"roles":[]}}"#
+        );
+        let repo: Repo = serde_json::from_str(&json).unwrap();
+        assert!(!repo.is_primary());
+        assert_eq!(repo.name().as_str(), "main");
     }
 }

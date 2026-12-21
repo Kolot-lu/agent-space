@@ -48,6 +48,40 @@ async fn spawn_in_place(
 }
 
 #[tokio::test]
+async fn request_workspace_defaults_to_flagged_primary() {
+    let fx = fixture();
+    let (_git, project, service, agent) = spawn_in_place(&fx).await;
+    let other = tempfile::tempdir().unwrap();
+    let mut stored = fx.deps.projects.get(project.id()).await.unwrap().unwrap();
+    let flagged = RepoId::from_uuid(Uuid::from_u128(77));
+    let extra = Repo::new(
+        flagged,
+        stored.id(),
+        RepoName::new("flagged").unwrap(),
+        other.path().to_path_buf(),
+        String::from("trunk"),
+        None,
+        Vec::new(),
+    )
+    .expect("repo");
+    let mut repos = stored.repos().to_vec();
+    repos.insert(0, extra);
+    stored.set_repos(repos).unwrap();
+    stored.set_primary_repo(flagged).unwrap();
+    fx.deps.projects.save(&stored).await.unwrap();
+    service
+        .request_workspace(agent.id(), None, None)
+        .await
+        .unwrap();
+    let created = fx.workspace.created();
+    assert_eq!(created.len(), 1);
+    assert_eq!(
+        created[0].2.file_name().and_then(|name| name.to_str()),
+        other.path().file_name().and_then(|name| name.to_str())
+    );
+}
+
+#[tokio::test]
 async fn request_workspace_is_idempotent() {
     let fx = fixture();
     let (_git, _project, service, agent) = spawn_in_place(&fx).await;

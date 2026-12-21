@@ -28,6 +28,17 @@ async fn get_and_update_project_identity() {
         text.contains("coordinator_can_edit_identity=true"),
         "{text}"
     );
+    assert!(text.contains("roles="), "{text}");
+    assert!(text.contains("(primary)"), "{text}");
+    let settings = post_ok(
+        router.clone(),
+        "tok-coord",
+        r#"{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"get_project_settings","arguments":{"section":"repos"}}}"#,
+    )
+    .await;
+    let settings_text = tool_text(&settings);
+    assert!(settings_text.contains("roles="), "{settings_text}");
+    assert!(settings_text.contains("(primary)"), "{settings_text}");
     let updated = post_ok(
         router.clone(),
         "tok-coord",

@@ -1,0 +1,107 @@
+//! Applying `SetRepoRoles` and `SetPrimaryRepo`, and failing a stale `from`.
+
+use super::support::{agent_author, fixture, propose};
+use kas_domain::{ChangeAuthor, ChangeClass, ChangeKind, ItemStatus, RoleName};
+
+fn core() -> RoleName {
+    RoleName::new("core").expect("role")
+}
+
+fn roles_kind(repo: kas_domain::RepoId, roles: Vec<RoleName>) -> ChangeKind {
+    ChangeKind::SetRepoRoles {
+        repo,
+        name: String::new(),
+        from: Vec::new(),
+        roles,
+    }
+}
+
+async fn stored_roles(fx: &super::support::Fx) -> Vec<RoleName> {
+    fx.deps
+        .projects
+        .get(fx.project)
+        .await
+        .expect("get")
+        .expect("project")
+        .repos()
+        .iter()
+        .find(|repo| repo.id() == fx.repo)
+        .expect("repo")
+        .roles()
+        .to_vec()
+}
+
+#[tokio::test]
+async fn user_apply_updates_repo_roles_and_primary() {
+    let fx = fixture().await;
+    let sheet = propose(
+        &fx,
+        ChangeAuthor::User,
+        "assign core",
+        vec![roles_kind(fx.repo, vec![core()])],
+    )
+    .await;
+    assert!(matches!(sheet.items()[0].status(), ItemStatus::Applied));
+    assert_eq!(sheet.items()[0].class(), ChangeClass::Sensitive);
+    assert_eq!(stored_roles(&fx).await, vec![core()]);
+    let primary = propose(
+        &fx,
+        ChangeAuthor::User,
+        "keep primary",
+        vec![ChangeKind::SetPrimaryRepo {
+            repo: fx.repo,
+            name: String::new(),
+            from: None,
+        }],
+    )
+    .await;
+    assert!(matches!(primary.items()[0].status(), ItemStatus::Applied));
+    assert_eq!(primary.items()[0].class(), ChangeClass::Sensitive);
+}
+
+#[tokio::test]
+async fn narrowing_repo_roles_is_safe_and_stale_from_fails() {
+    let fx = fixture().await;
+    kas_app::ProjectService::new(fx.deps.clone())
+        .set_repo_roles(
+            fx.project,
+            fx.repo,
+            vec![core(), RoleName::new("ui").unwrap()],
+        )
+        .await
+        .expect("seed roles");
+    let sheet = propose(
+        &fx,
+        agent_author(&fx),
+        "narrow roles",
+        vec![roles_kind(fx.repo, vec![core()])],
+    )
+    .await;
+    assert_eq!(sheet.items()[0].class(), ChangeClass::Safe);
+    assert!(matches!(sheet.items()[0].status(), ItemStatus::Applied));
+    let pending = propose(
+        &fx,
+        agent_author(&fx),
+        "expand roles",
+        vec![roles_kind(
+            fx.repo,
+            vec![core(), RoleName::new("docs").unwrap()],
+        )],
+    )
+    .await;
+    assert_eq!(pending.items()[0].class(), ChangeClass::Sensitive);
+    assert!(matches!(pending.items()[0].status(), ItemStatus::Pending));
+    kas_app::ProjectService::new(fx.deps.clone())
+        .set_repo_roles(fx.project, fx.repo, vec![RoleName::new("ui").unwrap()])
+        .await
+        .expect("mutate");
+    let decided = fx
+        .service
+        .approve(fx.project, pending.id(), None)
+        .await
+        .expect("approve");
+    match decided.items()[0].status() {
+        ItemStatus::Failed { error } => assert!(error.contains("from"), "{error}"),
+        other => panic!("expected Failed, got {other:?}"),
+    }
+}

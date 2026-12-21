@@ -7,7 +7,8 @@ export function folderBaseName(path: string): string {
 }
 
 export function primaryRepoPath(project: Project): string | undefined {
-  const path = project.repos[0]?.path;
+  const flagged = project.repos.find((repo) => repo.primary === true);
+  const path = (flagged ?? project.repos.find(() => true))?.path;
   if (path == null || path === "") {
     return undefined;
   }

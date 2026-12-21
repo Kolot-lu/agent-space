@@ -125,7 +125,7 @@ fn resolve_repo(project: &Project, repo: Option<RepoId>) -> AppResult<&Repo> {
                 entity: "repo",
                 id: id.to_string(),
             }),
-        None => project.repos().first().ok_or_else(|| {
+        None => project.primary_repo().ok_or_else(|| {
             AppError::Validation("project has no repository for a workspace".into())
         }),
     }

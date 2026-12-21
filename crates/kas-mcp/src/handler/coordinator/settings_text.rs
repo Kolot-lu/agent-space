@@ -53,7 +53,7 @@ pub(super) fn format_settings(view: &ProjectSettingsView, project: &Project) -> 
     }
     if let Some(repos) = &view.repos {
         for repo in repos {
-            lines.push(format!("repo {}: {}", repo.name, repo.path.display()));
+            lines.push(format_repo_settings(repo));
         }
     }
     if let Some(sheets) = &view.open_changesets {
@@ -214,6 +214,16 @@ fn kind_summary(kind: &ChangeKind) -> Option<String> {
 
 fn roles_phrase(roles: &RoleFilter) -> String {
     super::tooling_text::roles_label(roles)
+}
+
+fn format_repo_settings(repo: &kas_app::RepoView) -> String {
+    let roles = repo.roles.join(",");
+    let primary = if repo.primary { " (primary)" } else { "" };
+    format!(
+        "repo {}: {} roles={roles}{primary}",
+        repo.name,
+        repo.path.display()
+    )
 }
 
 fn format_role(role: &kas_app::RoleModelView) -> String {

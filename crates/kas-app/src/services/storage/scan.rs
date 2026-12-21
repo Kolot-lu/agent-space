@@ -13,10 +13,7 @@ pub(super) async fn scan_project(
     let zone = super::resolve_zone(&project);
     let legacy = service.legacy_dir(project_id);
     let legacy = legacy.exists().then_some(legacy);
-    let default_branch = project
-        .repos()
-        .first()
-        .map(kas_domain::Repo::default_branch);
+    let default_branch = project.primary_repo().map(kas_domain::Repo::default_branch);
     let snapshot = service
         .deps
         .scanner

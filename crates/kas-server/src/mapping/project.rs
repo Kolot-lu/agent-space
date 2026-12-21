@@ -20,7 +20,14 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         icon: project_icon(project.id(), project.icon()),
         isolation: isolation_mode_out(project.isolation()),
         coordinator_can_edit_identity: project.coordinator_can_edit_identity(),
-        repos: project.repos().iter().map(project_repo).collect(),
+        repos: {
+            let primary = project.primary_repo().map(domain::Repo::id);
+            project
+                .repos()
+                .iter()
+                .map(|repo| project_repo(repo, primary))
+                .collect()
+        },
         storage_path: project
             .storage_path()
             .map(|path| path.to_string_lossy().into_owned()),
@@ -112,12 +119,19 @@ fn icon_color_in(color: IconColor) -> domain::IconColor {
         .unwrap_or(domain::IconColor::Gray)
 }
 
-fn project_repo(repo: &domain::Repo) -> ProjectRepo {
+fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>) -> ProjectRepo {
     ProjectRepo {
         id: wire::RepoId::new(repo.id().to_string()),
         name: repo.name().as_str().to_owned(),
         path: repo.path().to_string_lossy().into_owned(),
         default_branch: repo.default_branch().to_owned(),
+        roles: repo
+            .roles()
+            .iter()
+            .map(|role| role.as_str().to_owned())
+            .collect(),
+        primary: primary == Some(repo.id()),
+        remote: repo.remote().map(str::to_owned),
     }
 }
 

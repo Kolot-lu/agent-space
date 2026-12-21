@@ -10,6 +10,7 @@ mod checkpoint;
 mod commands;
 mod context;
 mod dispatch;
+mod dispatch_projects;
 mod limits;
 mod mailbox;
 mod memory;

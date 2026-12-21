@@ -1,16 +1,18 @@
 //! Project create/list/get/delete/inspect/rescan/update use cases.
 
+mod build;
 mod identity;
 mod naming;
+mod repos;
 
 use crate::ports::FolderScan;
 use crate::{AppError, AppEvent, AppResult, Deps};
+use build::KeptRepo;
 use kas_domain::{
-    IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName, Repo, RepoId,
+    IsolationMode, Project, ProjectDescription, ProjectIcon, ProjectId, ProjectName, RepoId,
     plain_path,
 };
-use naming::{RepoNameSeed, unique_repo_name};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Who initiated a project identity edit.
@@ -94,10 +96,19 @@ impl ProjectService {
         let mut project = self.get(id).await?;
         let scan = self.deps.folder_scanner.scan(project.root()).await?;
         project.set_root(scan.root.clone())?;
-        let keep: HashMap<PathBuf, RepoId> = project
+        let keep: HashMap<PathBuf, KeptRepo> = project
             .repos()
             .iter()
-            .map(|repo| (plain_path(repo.path()), repo.id()))
+            .map(|repo| {
+                (
+                    plain_path(repo.path()),
+                    KeptRepo {
+                        id: repo.id(),
+                        roles: repo.roles().to_vec(),
+                        primary: repo.is_primary(),
+                    },
+                )
+            })
             .collect();
         let repos = self.build_repos(id, &scan, Some(&keep))?;
         project.set_repos(repos)?;
@@ -153,7 +164,7 @@ impl ProjectService {
             .find(|project| plain_path(project.root()) == root))
     }
 
-    async fn save_and_publish(&self, project: Project) -> AppResult<Project> {
+    pub(super) async fn save_and_publish(&self, project: Project) -> AppResult<Project> {
         self.deps.projects.save(&project).await?;
         self.deps.bus.publish(AppEvent::ProjectSaved {
             project: project.clone(),
@@ -179,51 +190,5 @@ impl ProjectService {
             })?;
         self.deps.workspace.create_first_commit(&path).await?;
         self.rescan(id).await
-    }
-
-    fn build_repos(
-        &self,
-        project_id: ProjectId,
-        scan: &FolderScan,
-        keep: Option<&HashMap<PathBuf, RepoId>>,
-    ) -> AppResult<Vec<Repo>> {
-        let root_name = scan
-            .root
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("project");
-        let mut used_names = HashSet::new();
-        let mut repos = Vec::with_capacity(scan.repos.len());
-        for detected in &scan.repos {
-            let seed = if detected.path == scan.root {
-                RepoNameSeed::Folder(root_name)
-            } else {
-                let folder = detected
-                    .path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("repo");
-                RepoNameSeed::Folder(folder)
-            };
-            let name = unique_repo_name(&seed, &mut used_names)?;
-            let id = keep
-                .and_then(|map| map.get(&plain_path(&detected.path)).copied())
-                .unwrap_or_else(|| RepoId::from_uuid(self.deps.ids.next_uuid()));
-            let branch = detected
-                .default_branch
-                .clone()
-                .unwrap_or_else(|| "main".into());
-            let repo = Repo::new(
-                id,
-                project_id,
-                name,
-                detected.path.clone(),
-                branch,
-                detected.remote.clone(),
-                Vec::new(),
-            )?;
-            repos.push(repo);
-        }
-        Ok(repos)
     }
 }

@@ -131,10 +131,15 @@ export async function runCreateSequence(
 function unbornRepoId(scan: FolderScan, project: Project): RepoId | null {
   const unborn = scan.repos.find((repo) => !repo.has_commits);
   if (unborn == null) {
-    return project.repos[0]?.id ?? null;
+    return primaryRepoId(project);
   }
   const match = project.repos.find((repo) => repo.path === unborn.path);
-  return match?.id ?? project.repos[0]?.id ?? null;
+  return match?.id ?? primaryRepoId(project);
+}
+
+function primaryRepoId(project: Project): RepoId | null {
+  const flagged = project.repos.find((repo) => repo.primary === true);
+  return (flagged ?? project.repos.find(() => true))?.id ?? null;
 }
 
 function errorText(err: unknown): string {

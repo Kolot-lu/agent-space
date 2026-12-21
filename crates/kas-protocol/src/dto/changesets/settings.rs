@@ -78,6 +78,20 @@ pub struct RepoSettingsViewDto {
     pub name: String,
     /// Working-copy path.
     pub path: String,
+    /// Roles assigned to this repository.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub roles: Vec<String>,
+    /// Whether this is the project's primary repository.
+    #[serde(default)]
+    #[ts(as = "Option<bool>")]
+    #[ts(optional)]
+    pub primary: bool,
+    /// Optional remote URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub remote: Option<String>,
 }
 
 /// Open changeset summary for the settings screen.

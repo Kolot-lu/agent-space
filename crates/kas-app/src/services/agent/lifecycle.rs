@@ -96,14 +96,15 @@ impl AgentService {
             }
             IsolationMode::Worktrees => {
                 let scan = self.deps.folder_scanner.scan(project.root()).await?;
-                let repo = project
-                    .repos()
-                    .iter()
-                    .find(|repo| {
-                        scan.repos.iter().any(|detected| {
-                            detected.path.as_path() == repo.path() && detected.has_commits
-                        })
+                let has = |repo: &kas_domain::Repo| {
+                    scan.repos.iter().any(|detected| {
+                        detected.path.as_path() == repo.path() && detected.has_commits
                     })
+                };
+                let repo = project
+                    .primary_repo()
+                    .filter(|repo| has(repo))
+                    .or_else(|| project.repos().iter().find(|repo| has(repo)))
                     .ok_or_else(|| AppError::Validation("repository has no commits yet".into()))?;
                 self.refuse_if_disk_paused(project)?;
                 let zone = self.zone_for(project).await?;

@@ -47,6 +47,8 @@ fn known_kind(kind: &str) -> bool {
             | "set_autonomy"
             | "set_secret_roles"
             | "copy_attachment"
+            | "set_repo_roles"
+            | "set_primary_repo"
     )
 }
 
@@ -117,6 +119,25 @@ mod tests {
         assert!(parent.contains("relative"), "{parent}");
         let ok = parse_change_items(&[json!({"type": "start_indexing"})]).expect("ok");
         assert!(matches!(ok.as_slice(), [ChangeKind::StartIndexing]));
+        let repo_roles = parse_change_items(&[json!({
+            "type": "set_repo_roles",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "roles": ["core"]
+        })])
+        .expect("repo roles");
+        assert!(matches!(
+            repo_roles.as_slice(),
+            [ChangeKind::SetRepoRoles { .. }]
+        ));
+        let primary = parse_change_items(&[json!({
+            "type": "set_primary_repo",
+            "repo": "00000000-0000-0000-0000-000000000007"
+        })])
+        .expect("primary");
+        assert!(matches!(
+            primary.as_slice(),
+            [ChangeKind::SetPrimaryRepo { .. }]
+        ));
     }
 
     #[test]

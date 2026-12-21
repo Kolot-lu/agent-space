@@ -32,7 +32,7 @@ impl MemoryService {
     /// summarizer failures.
     pub async fn refresh_summary(&self, project: ProjectId, path: &str) -> AppResult<SummaryView> {
         let loaded = load_project(&self.deps, project).await?;
-        let repo = first_repo(&loaded)?;
+        let repo = primary_repo_path(&loaded)?;
         let mut walk = Walk {
             project,
             repo: repo.to_path_buf(),
@@ -178,10 +178,9 @@ impl MemoryService {
     }
 }
 
-fn first_repo(project: &Project) -> AppResult<&std::path::Path> {
+fn primary_repo_path(project: &Project) -> AppResult<&std::path::Path> {
     project
-        .repos()
-        .first()
+        .primary_repo()
         .map(kas_domain::Repo::path)
         .ok_or(AppError::NotFound {
             entity: "module summary",

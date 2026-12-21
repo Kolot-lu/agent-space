@@ -68,6 +68,24 @@ pub enum Command {
         /// Repository to commit.
         repo: RepoId,
     },
+    /// Replaces the roles of a project repository.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetRepoRoles {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository whose roles change.
+        repo: RepoId,
+        /// Requested roles.
+        roles: Vec<String>,
+    },
+    /// Makes a repository the project's primary repo.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetPrimaryRepo {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository that becomes primary.
+        repo: RepoId,
+    },
     /// Updates project name, description, icon and/or storage-zone path.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
     /// `description: null` clears the description; `storage_path: null` clears the override.
@@ -893,7 +911,7 @@ pub enum Command {
     /// Lists tracked rule files the user can import.
     /// Returns [`CommandOutput::RuleImportSources`](crate::CommandOutput::RuleImportSources).
     ListRuleImportSources {
-        /// Project whose first repo to scan.
+        /// Project whose primary repo to scan.
         project_id: ProjectId,
     },
     /// Splits one import source into candidates with hygiene hits.

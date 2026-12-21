@@ -172,6 +172,9 @@ fn repo_view(view: &RepoView) -> RepoSettingsViewDto {
         id: wire::RepoId::new(view.id.to_string()),
         name: view.name.clone(),
         path: view.path.to_string_lossy().into_owned(),
+        roles: view.roles.clone(),
+        primary: view.primary,
+        remote: view.remote.clone(),
     }
 }
 

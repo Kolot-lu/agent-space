@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// First-repo path and tracked files used by staleness and import.
+/// Primary-repo path and tracked files used by staleness and import.
 pub(super) struct FirstRepoFiles {
     pub root: PathBuf,
     pub tracked: Vec<(String, BlobHash)>,
@@ -95,13 +95,13 @@ impl RulesService {
         .map(|_| ())
     }
 
-    /// Tracked files of the project's first repo, or `None` when the project has no repo.
+    /// Tracked files of the project's primary repo, or `None` when the project has no repo.
     pub(super) async fn first_repo_files(
         &self,
         project: ProjectId,
     ) -> AppResult<Option<FirstRepoFiles>> {
         let loaded = crate::services::lookup::load_project(&self.deps, project).await?;
-        let Some(repo) = loaded.repos().first() else {
+        let Some(repo) = loaded.primary_repo() else {
             return Ok(None);
         };
         let tracked = self.memory.files.tracked(repo.path()).await?;

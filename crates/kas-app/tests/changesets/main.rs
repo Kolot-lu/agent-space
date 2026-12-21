@@ -4,6 +4,7 @@
 
 mod copy;
 mod flow;
+mod repos;
 mod roles;
 mod support;
 mod system;

@@ -113,6 +113,9 @@ fn project_includes_repos() {
             name: "main".into(),
             path: "/tmp/demo".into(),
             default_branch: "main".into(),
+            roles: vec!["core".into()],
+            primary: true,
+            remote: Some("https://example.test/demo.git".into()),
         }],
         storage_path: None,
     };
@@ -130,7 +133,10 @@ fn project_includes_repos() {
                 "id": "r1",
                 "name": "main",
                 "path": "/tmp/demo",
-                "default_branch": "main"
+                "default_branch": "main",
+                "roles": ["core"],
+                "primary": true,
+                "remote": "https://example.test/demo.git"
             }]
         }),
     );

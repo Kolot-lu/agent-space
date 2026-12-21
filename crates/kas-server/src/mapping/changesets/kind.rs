@@ -1,12 +1,10 @@
 //! Change kind and changeset DTO mapping.
 
 use super::{author_out, item_out};
-use crate::mapping::agent::{model_choice, model_choice_in};
-use crate::mapping::autonomy::policy_in;
-use crate::mapping::rules::{rule_input_in, rule_scope_out};
-use crate::mapping::settings::role_name_in;
+use crate::mapping::agent::model_choice;
+use crate::mapping::rules::rule_scope_out;
 use crate::mapping::time::unix_millis;
-use kas_domain::{self as domain, ChangeKind, Changeset, SecretName};
+use kas_domain::{self as domain, ChangeKind, Changeset};
 use kas_protocol::{self as wire, ApiError, ChangeKindDto, ChangesetDto, ErrorCode, RuleInput};
 
 /// Maps a domain changeset onto the wire DTO.
@@ -31,14 +29,6 @@ pub(crate) fn parse_changeset_id(id: &wire::ChangesetId) -> Result<domain::Chang
         code: ErrorCode::BadRequest,
         message: format!("invalid changeset id `{}`", id.as_str()),
     })
-}
-
-/// Maps wire propose items onto domain kinds.
-///
-/// # Errors
-/// Returns [`ErrorCode::BadRequest`] when a field is invalid or an import path escapes the repo.
-pub(crate) fn kinds_in(items: Vec<ChangeKindDto>) -> Result<Vec<ChangeKind>, ApiError> {
-    items.into_iter().map(kind_in).collect()
 }
 
 pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
@@ -133,81 +123,32 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
             target: target.to_string_lossy().into_owned(),
             overwrite: *overwrite,
         },
+        ChangeKind::SetRepoRoles { .. } | ChangeKind::SetPrimaryRepo { .. } => repo_kind_out(kind),
     }
 }
 
-fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
-    match kind {
-        ChangeKindDto::SetRoleModel { role, choice } => Ok(ChangeKind::SetRoleModel {
-            role: role_name_in(role)?,
-            choice: choice.as_ref().map(model_choice_in).transpose()?,
-        }),
-        ChangeKindDto::ProposeRule { input } => Ok(ChangeKind::ProposeRule {
-            input: rule_input_in(input)?,
-        }),
-        ChangeKindDto::StartIndexing => Ok(ChangeKind::StartIndexing),
-        ChangeKindDto::ImportSecrets {
-            repo,
-            relative,
-            env,
-            items,
-            delete_source,
-        } => super::kind_import::import_in(&repo, relative, env, items, delete_source),
-        ChangeKindDto::SetAutonomy { policy } => Ok(ChangeKind::SetAutonomy {
-            policy: policy_in(&policy)?,
-        }),
-        ChangeKindDto::AddMcpServer { input } => Ok(ChangeKind::AddMcpServer {
-            input: super::tooling::input_in(input)?,
-        }),
-        ChangeKindDto::SetMcpServerEnabled { name, enabled } => {
-            Ok(ChangeKind::SetMcpServerEnabled {
-                name: super::tooling::server_name_in(name)?,
-                enabled,
-            })
-        }
-        ChangeKindDto::SetMcpServerRoles { name, from, roles } => {
-            Ok(ChangeKind::SetMcpServerRoles {
-                name: super::tooling::server_name_in(name)?,
-                from: filled_from(from)?,
-                roles: super::tooling::roles_in(roles)?,
-            })
-        }
-        ChangeKindDto::SetSkillRoles { name, from, roles } => Ok(ChangeKind::SetSkillRoles {
-            name: super::tooling::skill_name_in(name)?,
-            from: filled_from(from)?,
-            roles: super::tooling::roles_in(roles)?,
-        }),
-        ChangeKindDto::RemoveMcpServer { name } => Ok(ChangeKind::RemoveMcpServer {
-            name: super::tooling::server_name_in(name)?,
-        }),
-        ChangeKindDto::AddSkill { input } => Ok(ChangeKind::AddSkill {
-            input: super::tooling::skill_input_in(input)?,
-        }),
-        ChangeKindDto::RemoveSkill { name } => Ok(ChangeKind::RemoveSkill {
-            name: super::tooling::skill_name_in(name)?,
-        }),
-        ChangeKindDto::AttachSkill { task, skill } => Ok(ChangeKind::AttachSkill {
-            task: crate::mapping::ids::parse_task_id(&task)?,
-            skill: super::tooling::skill_name_in(skill)?,
-        }),
-        ChangeKindDto::SetSecretRoles {
-            secret,
-            name,
-            from,
-            roles,
-        } => Ok(ChangeKind::SetSecretRoles {
-            secret: crate::mapping::ids::parse_secret_id(&secret)?,
-            name: SecretName::new(name).map_err(|err| invalid(&err))?,
-            from: filled_from(from)?,
-            roles: super::tooling::roles_in(roles)?,
-        }),
-        ChangeKindDto::CopyAttachment {
-            attachment,
-            name,
-            repo,
-            target,
-            overwrite,
-        } => super::kind_import::copy_in(&attachment, name, &repo, target, overwrite),
+fn repo_kind_out(kind: &ChangeKind) -> ChangeKindDto {
+    if let ChangeKind::SetRepoRoles {
+        repo,
+        name,
+        from,
+        roles,
+    } = kind
+    {
+        return ChangeKindDto::SetRepoRoles {
+            repo: wire::RepoId::new(repo.to_string()),
+            name: name.clone(),
+            from: Some(from.iter().map(|role| role.as_str().to_owned()).collect()),
+            roles: roles.iter().map(|role| role.as_str().to_owned()).collect(),
+        };
+    }
+    let ChangeKind::SetPrimaryRepo { repo, name, from } = kind else {
+        return kind_out(kind);
+    };
+    ChangeKindDto::SetPrimaryRepo {
+        repo: wire::RepoId::new(repo.to_string()),
+        name: name.clone(),
+        from: from.map(|id| wire::RepoId::new(id.to_string())),
     }
 }
 
@@ -247,15 +188,6 @@ fn role_pair(
         Some(super::tooling::roles_out(from)),
         super::tooling::roles_out(roles),
     )
-}
-
-fn filled_from(
-    from: Option<kas_protocol::RoleFilterDto>,
-) -> Result<kas_domain::RoleFilter, ApiError> {
-    match from {
-        Some(filter) => super::tooling::roles_in(filter),
-        None => Ok(kas_domain::RoleFilter::All),
-    }
 }
 
 pub(super) fn invalid(err: &domain::DomainError) -> ApiError {

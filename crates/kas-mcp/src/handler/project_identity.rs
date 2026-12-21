@@ -101,11 +101,7 @@ pub(super) fn format_project_detail(project: &Project, scan: Option<&FolderScan>
                         .map(|detected| detected.has_commits)
                 })
                 .unwrap_or(false);
-            format!(
-                "{} path={} has_commits={has_commits}",
-                repo.name(),
-                repo.path().display()
-            )
+            format_repo_line(project, repo, has_commits)
         })
         .collect::<Vec<_>>()
         .join("; ");
@@ -118,5 +114,27 @@ pub(super) fn format_project_detail(project: &Project, scan: Option<&FolderScan>
         repos,
         isolation,
         project.coordinator_can_edit_identity()
+    )
+}
+
+fn format_repo_line(project: &Project, repo: &kas_domain::Repo, has_commits: bool) -> String {
+    let roles = repo
+        .roles()
+        .iter()
+        .map(kas_domain::RoleName::as_str)
+        .collect::<Vec<_>>()
+        .join(",");
+    let primary = if project
+        .primary_repo()
+        .is_some_and(|item| item.id() == repo.id())
+    {
+        " (primary)"
+    } else {
+        ""
+    };
+    format!(
+        "{} path={} has_commits={has_commits} roles={roles}{primary}",
+        repo.name(),
+        repo.path().display()
     )
 }

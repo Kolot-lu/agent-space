@@ -89,15 +89,22 @@ pub(super) async fn apply_kind(
                 .await?;
             Ok(None)
         }
+        ChangeKind::SetRepoRoles { .. } | ChangeKind::SetPrimaryRepo { .. } => {
+            super::apply_repo::apply_repo(deps, project, kind).await
+        }
     }
 }
 
 /// Reverses one applied item using its stored undo payload.
 pub(super) async fn undo_kind(
+    deps: &Deps,
     targets: &ChangesetTargets,
     project: ProjectId,
     undo: &UndoData,
 ) -> AppResult<()> {
+    if super::apply_repo::undo_repo(deps, project, undo).await? {
+        return Ok(());
+    }
     match undo {
         UndoData::RoleModel { role, previous } => {
             targets
