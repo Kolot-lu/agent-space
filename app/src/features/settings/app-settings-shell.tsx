@@ -12,6 +12,7 @@ import {
 } from "./data";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
+import { StatsSettings } from "../stats";
 import { UsageSettings } from "../usage";
 
 export type AppSettingsShellProps = {
@@ -34,7 +35,7 @@ export type AppSettingsShellProps = {
 };
 
 /**
- * App Settings: left nav (Models · Usage & limits · Resources · Data) and the active page.
+ * App Settings: left nav (Models · Model stats · Usage & limits · Resources · Data) and the active page.
  */
 export function AppSettingsShell(props: AppSettingsShellProps) {
   return (
@@ -49,6 +50,12 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             client={props.client}
             isReady={props.isReady}
             onSetupProvider={props.onSetupProvider}
+          />
+        </If>
+        <If when={props.section === "stats"}>
+          <StatsSettings
+            client={props.client}
+            projects={props.projects}
           />
         </If>
         <If when={props.section === "usage"}>
