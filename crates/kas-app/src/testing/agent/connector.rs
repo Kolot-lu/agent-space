@@ -81,8 +81,19 @@ impl FakeConnector {
             display_name: display_name.to_owned(),
             supports_mcp: false,
             availability: ProviderAvailability::Planned,
+            skills_dir: None,
         });
         Ok(())
+    }
+
+    /// Sets the native skills folder for a registered provider.
+    pub fn with_skills_dir(&self, provider: ProviderId, dir: Option<String>) {
+        let supports_mcp = !lock(&self.no_mcp).contains(&provider);
+        let mut providers = lock(&self.providers);
+        let info = providers
+            .entry(provider.clone())
+            .or_insert_with(|| listed_provider(provider, supports_mcp));
+        info.skills_dir = dir;
     }
 
     /// Sets the model catalog for a registered provider (creates the provider with MCP if missing).
@@ -234,5 +245,6 @@ fn listed_provider(id: ProviderId, supports_mcp: bool) -> ProviderInfo {
         id,
         supports_mcp,
         availability: ProviderAvailability::Available,
+        skills_dir: None,
     }
 }

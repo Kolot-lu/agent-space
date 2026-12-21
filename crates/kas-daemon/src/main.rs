@@ -188,6 +188,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         fake_script: None,
         secrets: None,
         local_offset,
+        fake_skills_dir: false,
     })
     .await?;
     let shutdown = composed.shutdown.clone();

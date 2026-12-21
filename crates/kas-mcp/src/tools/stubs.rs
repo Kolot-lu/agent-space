@@ -7,16 +7,9 @@ use rmcp::{
     model::{CallToolResult, ContentBlock, Tool},
 };
 
-const COORDINATOR_STUBS: &[&str] = &[
-    "get_output",
-    "import_plan",
-    "reconcile_plan",
-    "list_skills",
-    "get_skill",
-    "attach_skill",
-];
+const COORDINATOR_STUBS: &[&str] = &["get_output", "import_plan", "reconcile_plan"];
 
-const WORKER_STUBS: &[&str] = &["get_skill"];
+const WORKER_STUBS: &[&str] = &[];
 
 /// Stub tool router for the coordinator toolset.
 #[must_use]

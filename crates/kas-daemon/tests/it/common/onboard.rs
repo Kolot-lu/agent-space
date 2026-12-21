@@ -69,32 +69,9 @@ pub(crate) async fn boot() -> Boot {
     let relay =
         crate::common::start_relay_server(data.path().to_path_buf(), UI_TOKEN, script_path).await;
     let mut ui = crate::common::SeenUi::connect(relay.addr, UI_TOKEN).await;
-    let project = match ui
-        .request(
-            1,
-            Command::CreateProject {
-                name: "Demo".into(),
-                path: git.path().to_string_lossy().into_owned(),
-                description: None,
-                icon: None,
-            },
-        )
-        .await
-    {
-        CommandOutput::Project { project } => project.id,
-        other => panic!("expected Project, got {other:?}"),
-    };
-    let _ = ui
-        .request(
-            2,
-            Command::SendToCoordinator {
-                project: project.clone(),
-                text: USER_MARKER.into(),
-                permission_mode: None,
-            },
-        )
+    let (project, token) = ui
+        .open_demo_project(&git.path().to_string_lossy(), USER_MARKER)
         .await;
-    let token = ui.capture_assistant_text().await;
     Boot {
         data,
         _git: git,

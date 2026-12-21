@@ -77,7 +77,8 @@ impl ProviderProfile {
                     ProviderCapabilities::none()
                         .with_mcp(true)
                         .with_load(true)
-                        .with_limit_dialect(LimitDialect::Claude),
+                        .with_limit_dialect(LimitDialect::Claude)
+                        .with_skills_dir(Some(".claude/skills")),
                 )
                 .with_fallback_models(claude_fallback_models()?),
         )
@@ -287,5 +288,9 @@ mod tests {
         ProviderProfile::claude()
             .expect("claude")
             .assert_mcp_load_capabilities();
+        assert_eq!(
+            ProviderProfile::claude().expect("claude").skills_dir(),
+            Some(".claude/skills")
+        );
     }
 }

@@ -143,6 +143,7 @@ impl AgentService {
         };
         self.deps.launch.prepare(&mut spec).await?;
         self.fill_extra_mcp(&mut spec, agent).await?;
+        self.deliver_launch_skills(&spec, agent).await;
         self.redirect_temp(&mut spec, agent).await?;
         let session = self.deps.connector.start(spec, sink).await?;
         agent.set_session(session.session_id());

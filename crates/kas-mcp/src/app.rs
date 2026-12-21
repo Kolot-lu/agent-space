@@ -104,7 +104,7 @@ impl McpApp {
         context: Arc<ContextService>,
         local_offset: UtcOffset,
     ) -> Self {
-        Self {
+        let app = Self {
             review,
             checkpoints,
             limits,
@@ -132,7 +132,9 @@ impl McpApp {
             tooling: None,
             onboarding: None,
             questions: None,
-        }
+        };
+        app.tasks.bind_agents(Arc::clone(&app.agents));
+        app
     }
 
     /// Attaches the process-wide plan service used by plan MCP tools.
@@ -154,6 +156,7 @@ impl McpApp {
             Arc::clone(&self.commands),
         ));
         self.tasks = TaskService::new(self.deps.clone()).with_gate(gate);
+        self.tasks.bind_agents(Arc::clone(&self.agents));
         self.rules = Some(rules);
         self
     }

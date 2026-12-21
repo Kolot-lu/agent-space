@@ -149,6 +149,13 @@ impl ProviderProfile {
         self
     }
 
+    /// Sets the worktree skills folder (`None` disables native skill copies).
+    #[must_use]
+    pub fn with_skills_dir(mut self, dir: Option<&'static str>) -> Self {
+        self.capabilities = self.capabilities.with_skills_dir(dir);
+        self
+    }
+
     /// Replaces the static model catalog fallback list.
     #[must_use]
     pub fn with_fallback_models(mut self, models: Vec<ModelCatalogEntry>) -> Self {
@@ -250,6 +257,12 @@ impl ProviderProfile {
     #[must_use]
     pub fn supports_steering(&self) -> bool {
         self.capabilities.supports_steering()
+    }
+
+    /// Native skills folder inside a worktree, when the provider loads skills from disk.
+    #[must_use]
+    pub fn skills_dir(&self) -> Option<&'static str> {
+        self.capabilities.skills_dir()
     }
 
     /// Static model catalog used when discovery / cache is empty.

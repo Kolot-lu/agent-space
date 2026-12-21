@@ -28,6 +28,7 @@ mod secrets;
 mod service_fx;
 mod settings_fx;
 mod skill_files;
+mod skill_folder;
 mod storage;
 mod stubs;
 pub mod suites;
@@ -82,6 +83,7 @@ pub use settings_fx::{
     two_named_projects,
 };
 pub use skill_files::FakeSkillFiles;
+pub use skill_folder::write_skill_folder;
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};

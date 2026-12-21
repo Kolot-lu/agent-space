@@ -49,6 +49,7 @@ impl ContextService {
             self.records_section(task, &mut notes).await?,
             self.rules_section(task).await?,
             self.messages_section(task).await?,
+            self.skills_section(task).await?,
         ];
         Ok(Candidates { sections, notes })
     }

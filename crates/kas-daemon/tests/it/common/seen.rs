@@ -1,8 +1,8 @@
 //! Recorded `/ui` session helpers for leak scans in daemon integration tests.
 
 use kas_protocol::{
-    AgentEventKind, ClientMessage, Command, CommandOutput, Event, PROTOCOL_VERSION, RequestId,
-    ServerMessage,
+    AgentEventKind, ClientMessage, Command, CommandOutput, Event, PROTOCOL_VERSION, ProjectId,
+    RequestId, ServerMessage,
 };
 use kas_server::testing::{connect, recv_server, recv_server_timeout, send_client};
 use std::collections::VecDeque;
@@ -40,6 +40,59 @@ impl SeenUi {
             if matches!(message, ServerMessage::Welcome { .. }) {
                 return ui;
             }
+        }
+    }
+
+    /// Creates `Demo` at `git_path` and returns the project id plus the coordinator MCP token.
+    pub(crate) async fn open_demo_project(
+        &mut self,
+        git_path: &str,
+        marker: &str,
+    ) -> (ProjectId, String) {
+        let project = self.create_project(1, "Demo", git_path).await;
+        let token = self.coordinator_token(2, project.clone(), marker).await;
+        (project, token)
+    }
+
+    /// Creates a project at `path` and returns its id.
+    pub(crate) async fn create_project(&mut self, id: u32, name: &str, path: &str) -> ProjectId {
+        match self
+            .request(
+                id,
+                Command::CreateProject {
+                    name: name.to_owned(),
+                    path: path.to_owned(),
+                    description: None,
+                    icon: None,
+                },
+            )
+            .await
+        {
+            CommandOutput::Project { project } => project.id,
+            other => panic!("expected Project, got {other:?}"),
+        }
+    }
+
+    /// Sends `text` to the project coordinator and returns the echoed assistant token.
+    pub(crate) async fn coordinator_token(
+        &mut self,
+        id: u32,
+        project: ProjectId,
+        text: &str,
+    ) -> String {
+        match self
+            .request(
+                id,
+                Command::SendToCoordinator {
+                    project,
+                    text: text.to_owned(),
+                    permission_mode: None,
+                },
+            )
+            .await
+        {
+            CommandOutput::Done => self.capture_assistant_text().await,
+            other => panic!("expected Done, got {other:?}"),
         }
     }
 

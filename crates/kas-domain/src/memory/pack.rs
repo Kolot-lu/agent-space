@@ -24,6 +24,8 @@ pub enum PackSectionKind {
     Rules,
     /// Unread messages.
     Messages,
+    /// Assigned skills listed when they were not copied into a worktree.
+    Skills,
 }
 
 impl PackSectionKind {
@@ -36,6 +38,7 @@ impl PackSectionKind {
             Self::Records => "Records",
             Self::Rules => "Rules",
             Self::Messages => "Messages",
+            Self::Skills => "Skills",
         }
     }
 }

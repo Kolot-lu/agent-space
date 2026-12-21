@@ -1,7 +1,7 @@
 //! Compact text for MCP server listings. Secret values are never included.
 
-use kas_app::{EnvBindingView, McpServerView, TransportView};
-use kas_domain::{RoleFilter, ToolSource};
+use kas_app::{EnvBindingView, McpServerView, SkillView, TransportView};
+use kas_domain::{RoleFilter, SkillSource, ToolSource};
 
 /// One line per listed server: name, transport, roles, enabled, source, binding names.
 pub(super) fn format_servers(servers: &[McpServerView]) -> String {
@@ -75,4 +75,36 @@ fn binding_part(binding: &EnvBindingView) -> String {
 /// Changeset id and that the item waits for the user.
 pub(super) fn format_request(id: kas_domain::ChangesetId) -> String {
     format!("changeset {id}\nwaiting for the user's approval")
+}
+
+/// One line per skill: name, description, roles, enabled, source kind, library.
+pub(super) fn format_skills(skills: &[SkillView]) -> String {
+    if skills.is_empty() {
+        return "(no skills)".into();
+    }
+    skills
+        .iter()
+        .map(format_skill)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn format_skill(skill: &SkillView) -> String {
+    format!(
+        "{} — {} roles={} enabled={} source={} {}",
+        skill.name.as_str(),
+        skill.description,
+        roles_label(&skill.roles),
+        skill.enabled,
+        skill_source_kind(&skill.source),
+        if skill.global { "global" } else { "project" }
+    )
+}
+
+fn skill_source_kind(source: &SkillSource) -> &'static str {
+    match source {
+        SkillSource::Folder { .. } => "folder",
+        SkillSource::Git { .. } => "git",
+        SkillSource::Repo { .. } => "repo",
+    }
 }

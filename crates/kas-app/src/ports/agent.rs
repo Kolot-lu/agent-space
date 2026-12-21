@@ -176,6 +176,8 @@ pub struct ProviderInfo {
     pub supports_mcp: bool,
     /// Whether this provider can be used yet.
     pub availability: ProviderAvailability,
+    /// Native skills folder inside a worktree, when the provider loads skills from disk.
+    pub skills_dir: Option<String>,
 }
 
 /// One selectable model of a provider.

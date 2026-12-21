@@ -4,6 +4,7 @@ mod deliver;
 mod plan;
 mod sections;
 mod service;
+mod skills;
 mod text;
 
 pub use service::ContextService;

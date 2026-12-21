@@ -103,9 +103,11 @@ impl Handler {
         settings: Arc<SettingsService>,
         host: UiHost,
     ) -> Self {
+        let tasks = TaskService::new(deps.clone());
+        tasks.bind_agents(Arc::clone(&agents));
         Self {
             projects: ProjectService::new(deps.clone()),
-            tasks: TaskService::new(deps.clone()),
+            tasks,
             attachments: AttachmentService::new(deps.clone()),
             deps,
             agents,

@@ -62,13 +62,20 @@ pub(crate) fn provider_infos(registry: &ProviderRegistry) -> Vec<ProviderInfo> {
     let mut infos: Vec<ProviderInfo> = KNOWN_PROVIDERS
         .iter()
         .filter_map(|known| {
-            let supports_mcp = match known.availability {
-                ProviderAvailability::Planned => false,
-                ProviderAvailability::Available => registry
-                    .get(&ProviderId::new(known.id).ok()?)
-                    .is_ok_and(ProviderProfile::supports_mcp),
+            let (supports_mcp, skills_dir) = match known.availability {
+                ProviderAvailability::Planned => (false, None),
+                ProviderAvailability::Available => {
+                    let id = ProviderId::new(known.id).ok()?;
+                    match registry.get(&id) {
+                        Ok(profile) => (
+                            profile.supports_mcp(),
+                            profile.skills_dir().map(str::to_owned),
+                        ),
+                        Err(_) => (false, None),
+                    }
+                }
             };
-            known::info(known, supports_mcp)
+            known::info(known, supports_mcp, skills_dir)
         })
         .collect();
     if let Some(fake) = fake_info(registry) {
@@ -80,7 +87,11 @@ pub(crate) fn provider_infos(registry: &ProviderRegistry) -> Vec<ProviderInfo> {
 fn fake_info(registry: &ProviderRegistry) -> Option<ProviderInfo> {
     let id = ProviderId::new(FAKE_PROVIDER.id).ok()?;
     let profile = registry.get(&id).ok()?;
-    known::info(&FAKE_PROVIDER, profile.supports_mcp())
+    known::info(
+        &FAKE_PROVIDER,
+        profile.supports_mcp(),
+        profile.skills_dir().map(str::to_owned),
+    )
 }
 
 /// Maps a registry model catalog onto port [`ModelOption`]s.
@@ -141,6 +152,17 @@ mod tests {
         assert_eq!(fake.display_name, FAKE_PROVIDER.display_name);
         assert_eq!(fake.availability, FAKE_PROVIDER.availability);
         assert!(fake.supports_mcp);
+        assert_eq!(fake.skills_dir, None);
+        let claude = providers
+            .iter()
+            .find(|info| info.id.as_str() == "claude")
+            .expect("claude");
+        assert_eq!(claude.skills_dir.as_deref(), Some(".claude/skills"));
+        let cursor = providers
+            .iter()
+            .find(|info| info.id.as_str() == "cursor")
+            .expect("cursor");
+        assert_eq!(cursor.skills_dir, None);
     }
 
     #[test]

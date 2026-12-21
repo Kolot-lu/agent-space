@@ -56,6 +56,27 @@ async fn wait_frame<T>(
     panic!("timed out waiting for {what}");
 }
 
+/// Asks `agent` to echo its MCP token and returns that echo.
+pub(crate) async fn echo_mcp_token(
+    ws: &mut kas_server::testing::WsStream,
+    request_id: RequestId,
+    agent: &kas_protocol::AgentId,
+    backlog: &mut VecDeque<ServerMessage>,
+) -> String {
+    send_and_capture_echo(
+        ws,
+        request_id,
+        Command::SendInput {
+            agent: agent.clone(),
+            text: "echo-mcp-token".into(),
+            attachments: Vec::new(),
+        },
+        Some(agent),
+        backlog,
+    )
+    .await
+}
+
 /// Sends `command`, waiting for `Done` while capturing the first matching `AssistantText`.
 ///
 /// Unrelated frames go onto `backlog`. `expect_agent` is `None` only for a bootstrap turn

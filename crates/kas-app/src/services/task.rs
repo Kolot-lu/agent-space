@@ -1,5 +1,6 @@
 //! Task create/assign/apply/complete use cases.
 
+use super::AgentService;
 use super::checkpoint::{
     LABEL_BEFORE_START, LABEL_SENT_BACK, LABEL_SUBMITTED, maybe_auto_checkpoint,
 };
@@ -8,20 +9,25 @@ use crate::{AppError, AppResult, Deps, ProjectScope};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Creates and advances tasks within a project.
 #[derive(Clone)]
 pub struct TaskService {
     deps: Deps,
     gate: Option<Arc<dyn CompletionGate>>,
+    agents: Arc<Mutex<Option<Arc<AgentService>>>>,
 }
 
 impl TaskService {
     /// Builds a service over the shared dependency bundle.
     #[must_use]
     pub fn new(deps: Deps) -> Self {
-        Self { deps, gate: None }
+        Self {
+            deps,
+            gate: None,
+            agents: Arc::new(Mutex::new(None)),
+        }
     }
 
     /// Runs `gate` at the start of [`Self::complete`].
@@ -29,6 +35,11 @@ impl TaskService {
     pub fn with_gate(mut self, gate: Arc<dyn CompletionGate>) -> Self {
         self.gate = Some(gate);
         self
+    }
+
+    /// Binds the agent service that recopies skills when a task starts.
+    pub fn bind_agents(&self, agents: Arc<AgentService>) {
+        *crate::services::lock(&self.agents) = Some(agents);
     }
 
     /// Creates a todo task after ensuring the project exists.
@@ -79,7 +90,9 @@ impl TaskService {
             self.require_assignee(scope, &task, agent_id).await?;
         }
         task.assign(assignee);
-        self.save_task(task).await
+        let task = self.save_task(task).await?;
+        self.refresh_started_skills(&task).await;
+        Ok(task)
     }
 
     async fn require_assignee(
@@ -118,6 +131,7 @@ impl TaskService {
         match command {
             TaskCommand::Start => {
                 maybe_auto_checkpoint(&self.deps, &task, LABEL_BEFORE_START).await;
+                self.refresh_started_skills(&task).await;
             }
             TaskCommand::SubmitForReview => {
                 maybe_auto_checkpoint(&self.deps, &task, LABEL_SUBMITTED).await;
@@ -169,6 +183,19 @@ impl TaskService {
             maybe_auto_checkpoint(&self.deps, &task, label).await;
         }
         Ok(task)
+    }
+
+    async fn refresh_started_skills(&self, task: &Task) {
+        if !matches!(task.status(), TaskStatus::InProgress) {
+            return;
+        }
+        let Some(assignee) = task.assignee() else {
+            return;
+        };
+        let Some(agents) = crate::services::lock(&self.agents).clone() else {
+            return;
+        };
+        agents.refresh_launch_skills(assignee).await;
     }
 
     async fn reject_if_gated(&self, task: &Task) -> AppResult<()> {

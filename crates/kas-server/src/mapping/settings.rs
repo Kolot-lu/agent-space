@@ -23,6 +23,7 @@ pub(crate) fn provider_info(info: &AppProviderInfo) -> ProviderInfo {
         display_name: info.display_name.clone(),
         supports_mcp: info.supports_mcp,
         availability: provider_availability(info.availability),
+        skills_dir: info.skills_dir.clone(),
     }
 }
 

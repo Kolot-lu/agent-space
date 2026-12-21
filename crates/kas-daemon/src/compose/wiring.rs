@@ -1,7 +1,9 @@
 //! Adapter wiring helpers used by [`super::compose`].
 
+use super::HostOpts;
+use super::registry::build_registry;
 use crate::config::Config;
-use crate::fake_binary::{fake_binary_available, resolve_fake_binary};
+use crate::fake_binary::resolve_fake_binary;
 use crate::system::{UuidV7IdGen, WallClock, shared_bus};
 use kas_app::{
     Deps, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService, SecretStore, SettingsRepo,
@@ -22,7 +24,6 @@ use rmcp::transport::StreamableHttpServerConfig;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use time::UtcOffset;
 
 /// Host adapters, connector and [`Deps`] built after the store opens.
 pub(super) struct Host {
@@ -53,22 +54,24 @@ pub(super) fn prepare_host(
     config: &Config,
     store: &Store,
     bound_addr: SocketAddr,
-    fake_binary: Option<PathBuf>,
-    fake_script: Option<PathBuf>,
-    secrets_override: Option<Arc<dyn SecretStore>>,
-    local_offset: UtcOffset,
+    opts: HostOpts,
 ) -> anyhow::Result<Host> {
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
-    let secrets: Arc<dyn SecretStore> = match secrets_override {
+    let secrets: Arc<dyn SecretStore> = match opts.secrets {
         Some(store) => store,
         None => Arc::new(secret_store_chain(&config.data_dir)),
     };
     let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
-    let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
-    let script = resolve_fake_script(&config.data_dir, fake_script)?;
-    let registry = build_registry(fake_bin, Some(script), local_offset)?;
+    let fake_bin = opts.fake_binary.unwrap_or_else(resolve_fake_binary);
+    let script = resolve_fake_script(&config.data_dir, opts.fake_script)?;
+    let registry = build_registry(
+        fake_bin,
+        Some(script),
+        opts.local_offset,
+        opts.fake_skills_dir,
+    )?;
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
     let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
@@ -275,36 +278,4 @@ pub(super) fn resolve_fake_script(
         })?;
     }
     Ok(path)
-}
-
-pub(super) fn build_registry(
-    fake_bin: PathBuf,
-    fake_script: Option<PathBuf>,
-    local_offset: UtcOffset,
-) -> anyhow::Result<ProviderRegistry> {
-    let mut registry = ProviderRegistry::with_builtins()
-        .map_err(|err| anyhow::anyhow!("provider registry: {err}"))?
-        .with_local_offset(local_offset);
-    if fake_binary_available(&fake_bin) {
-        let mut profile = kas_providers::ProviderProfile::fake(fake_bin)
-            .map_err(|err| anyhow::anyhow!("fake provider profile: {err}"))?;
-        if let Some(script) = fake_script {
-            profile = profile.with_script(script);
-        }
-        registry.insert(profile);
-    }
-    Ok(registry)
-}
-
-/// Builds a connector registry for [`crate::run_doctor`] (same profiles as serve).
-pub(crate) fn doctor_connector(
-    fake_binary: Option<PathBuf>,
-    settings: Option<Arc<dyn SettingsRepo>>,
-) -> anyhow::Result<AcpConnector> {
-    let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
-    let mut connector = AcpConnector::new(build_registry(fake_bin, None, UtcOffset::UTC)?);
-    if let Some(settings) = settings {
-        connector = connector.with_settings(settings);
-    }
-    Ok(connector)
 }

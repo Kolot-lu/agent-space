@@ -1,7 +1,7 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    format_agent_with_limits, format_message, map_app_list, map_app_result, text_ok,
+    format_agent_with_limits, format_message, map_app_list, map_app_result, text_err, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -9,7 +9,9 @@ use crate::resolve::{
     caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient, project_scope,
 };
 use crate::tools::args::{ReadInboxArgs, SendMessageArgs};
-use kas_domain::Sender;
+use kas_domain::{Sender, SkillName};
+use schemars::JsonSchema;
+use serde::Deserialize;
 
 #[tool_router(router = common_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -117,4 +119,39 @@ impl McpHandler {
             caller.toolset.as_str()
         )))
     }
+
+    /// Returns the body of a skill assigned to the caller's role or current task.
+    #[tool(description = "Load an assigned skill by name (body and file list)")]
+    async fn get_skill(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<GetSkillArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = caller_from_ctx(&ctx, &self.tokens)?;
+        let Some(tooling) = self.app.tooling() else {
+            return Ok(text_err("skills are not available"));
+        };
+        let name = SkillName::new(args.name.trim())
+            .map_err(|err| McpError::invalid_params(err.to_string(), None))?;
+        Ok(map_app_result(
+            tooling
+                .get_skill(project_scope(&caller), caller.agent_id, &name)
+                .await,
+            |text| text_ok(format_skill_text(&text)),
+        ))
+    }
+}
+
+/// `get_skill` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct GetSkillArgs {
+    /// Skill name.
+    pub name: String,
+}
+
+fn format_skill_text(text: &kas_app::ports::SkillText) -> String {
+    if text.files.is_empty() {
+        return text.body.clone();
+    }
+    format!("{}\nfiles: {}", text.body, text.files.join(", "))
 }

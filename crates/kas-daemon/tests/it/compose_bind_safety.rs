@@ -31,6 +31,7 @@ async fn compose_bind_failure_leaves_pending_restore_untouched() {
         fake_script: None,
         secrets: Some(Arc::new(kas_app::testing::InMemorySecretStore::new())),
         local_offset: time::UtcOffset::UTC,
+        fake_skills_dir: false,
     };
     let result = compose(options).await;
     let Err(err) = result else {

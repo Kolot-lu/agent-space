@@ -68,13 +68,8 @@ impl ToolingService {
         task: TaskId,
     ) -> AppResult<Vec<LaunchSkillRef>> {
         let loaded = crate::services::lookup::load_project(&self.deps, project).await?;
-        let mut chosen = Vec::new();
-        let mut seen = HashSet::new();
-        for skill in self.visible_skills(project).await? {
-            if skill.enabled() && skill.roles().matches(role) && seen.insert(skill.id()) {
-                chosen.push(skill);
-            }
-        }
+        let mut chosen = self.role_skills(project, role).await?;
+        let mut seen: HashSet<_> = chosen.iter().map(Skill::id).collect();
         for skill in self
             .skills_by_ids(project, &self.repo.task_skills(task).await?)
             .await?
@@ -83,14 +78,35 @@ impl ToolingService {
                 chosen.push(skill);
             }
         }
-        Ok(chosen
-            .into_iter()
-            .map(|skill| LaunchSkillRef {
-                dir: self.skill_dir(&loaded, &skill),
-                name: skill.name().clone(),
-                description: skill.description().to_owned(),
-            })
-            .collect())
+        Ok(refs_of(&loaded, self, chosen))
+    }
+
+    /// Enabled skills whose role filter matches `role`.
+    ///
+    /// # Errors
+    /// Missing project or storage failures.
+    pub async fn skills_for_role(
+        &self,
+        project: ProjectId,
+        role: &RoleName,
+    ) -> AppResult<Vec<LaunchSkillRef>> {
+        let loaded = crate::services::lookup::load_project(&self.deps, project).await?;
+        Ok(refs_of(
+            &loaded,
+            self,
+            self.role_skills(project, role).await?,
+        ))
+    }
+
+    async fn role_skills(&self, project: ProjectId, role: &RoleName) -> AppResult<Vec<Skill>> {
+        let mut chosen = Vec::new();
+        let mut seen = HashSet::new();
+        for skill in self.visible_skills(project).await? {
+            if skill.enabled() && skill.roles().matches(role) && seen.insert(skill.id()) {
+                chosen.push(skill);
+            }
+        }
+        Ok(chosen)
     }
 
     /// Skill text for a skill assigned to the agent's role or current task.
@@ -165,4 +181,19 @@ fn missing(name: &SkillName) -> AppError {
         entity: "skill",
         id: name.to_string(),
     }
+}
+
+fn refs_of(
+    project: &kas_domain::Project,
+    service: &ToolingService,
+    chosen: Vec<Skill>,
+) -> Vec<LaunchSkillRef> {
+    chosen
+        .into_iter()
+        .map(|skill| LaunchSkillRef {
+            dir: service.skill_dir(project, &skill),
+            name: skill.name().clone(),
+            description: skill.description().to_owned(),
+        })
+        .collect()
 }

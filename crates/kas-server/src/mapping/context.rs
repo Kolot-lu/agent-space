@@ -63,6 +63,7 @@ fn section_kind(kind: DomainSection) -> PackSectionKind {
         DomainSection::Records => PackSectionKind::Records,
         DomainSection::Rules => PackSectionKind::Rules,
         DomainSection::Messages => PackSectionKind::Messages,
+        DomainSection::Skills => PackSectionKind::Skills,
     }
 }
 

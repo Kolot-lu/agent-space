@@ -3,4 +3,4 @@
 /**
  * Pack section kinds in display order.
  */
-export type PackSectionKind = "task" | "overview" | "modules" | "code_map" | "records" | "rules" | "messages";
+export type PackSectionKind = "task" | "overview" | "modules" | "code_map" | "records" | "rules" | "messages" | "skills";

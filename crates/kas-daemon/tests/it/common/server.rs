@@ -58,6 +58,7 @@ pub(crate) fn compose_options_with_script(
         fake_script,
         secrets: Some(Arc::new(InMemorySecretStore::new())),
         local_offset: time::UtcOffset::UTC,
+        fake_skills_dir: false,
     }
 }
 
@@ -87,7 +88,15 @@ pub(crate) async fn start_relay_server(
     token: &str,
     script_path: PathBuf,
 ) -> RelayServer {
-    let options = compose_options_with_script(data_dir, token, Some(script_path));
+    start_relay_with(compose_options_with_script(
+        data_dir,
+        token,
+        Some(script_path),
+    ))
+    .await
+}
+
+pub(crate) async fn start_relay_with(options: ComposeOptions) -> RelayServer {
     let composed = compose(options).await.expect("compose");
     let mcp_tokens = Arc::clone(&composed.mcp_tokens);
     let (router, listener) = composed.into_router_and_listener();

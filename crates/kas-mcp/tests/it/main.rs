@@ -18,5 +18,6 @@ mod remaining_scope_rest;
 mod reports;
 mod secrets;
 mod settings;
+mod skills;
 mod storage;
 mod tooling;

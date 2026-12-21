@@ -41,6 +41,13 @@ pub fn fit_pack(
         share(budget, MESSAGES_SHARE_PCT),
         remaining,
     );
+    remaining = fill_capped(
+        &mut filled,
+        take_kind(&mut candidates, PackSectionKind::Skills),
+        PackSectionKind::Skills,
+        remaining,
+        remaining,
+    );
     for kind in [
         PackSectionKind::Records,
         PackSectionKind::Overview,
@@ -87,6 +94,7 @@ fn display_order(kind: PackSectionKind) -> u8 {
         PackSectionKind::Records => 4,
         PackSectionKind::Rules => 5,
         PackSectionKind::Messages => 6,
+        PackSectionKind::Skills => 7,
     }
 }
 

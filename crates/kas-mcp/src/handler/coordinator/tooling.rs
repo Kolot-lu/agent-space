@@ -1,17 +1,19 @@
 //! Coordinator MCP tools for listing and requesting project MCP servers.
 
-use super::tooling_text::{format_request, format_servers};
+use super::settings_text::format_item_results;
+use super::tooling_text::{format_request, format_servers, format_skills};
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{project_scope, require_coord_caller};
+use crate::resolve::{parse_task_id, project_scope, require_coord_caller};
 use kas_app::McpRequest;
-use kas_domain::{ChangeAuthor, ChangeKind, RoleFilter, RoleName};
+use kas_domain::{ChangeAuthor, ChangeKind, RoleFilter, RoleName, SkillName};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
 const TOOLING_UNAVAILABLE: &str = "MCP servers are not available";
+const SKILLS_UNAVAILABLE: &str = "skills are not available";
 const SETTINGS_UNAVAILABLE: &str = "settings are not available";
 
 /// `request_mcp_server` arguments. Exactly one of `catalog` or `json`.
@@ -71,6 +73,47 @@ impl McpHandler {
         self.propose_mcp_request(caller.project_id, caller.agent_id, args)
             .await
     }
+
+    /// Lists global and project skills visible in this project.
+    #[tool(
+        description = "List skills for this project (name, description, roles, enabled, source kind, global or project)"
+    )]
+    async fn list_skills(
+        &self,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let Some(tooling) = self.app.tooling() else {
+            return Ok(text_err(SKILLS_UNAVAILABLE));
+        };
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let listed = tooling
+            .list_skills(project_scope(&caller), caller.project_id)
+            .await;
+        Ok(map_app_result(listed, |skills| {
+            text_ok(format_skills(&skills))
+        }))
+    }
+
+    /// Attaches a skill to a task. Safe: applied immediately.
+    #[tool(description = "Attach a skill to a task (Safe; applied immediately)")]
+    async fn attach_skill(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<AttachSkillArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        self.propose_attach(caller.project_id, caller.agent_id, args)
+            .await
+    }
+}
+
+/// `attach_skill` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct AttachSkillArgs {
+    /// Task id.
+    pub task: String,
+    /// Skill name.
+    pub skill: String,
 }
 
 impl McpHandler {
@@ -117,6 +160,36 @@ impl McpHandler {
             .await
         {
             Ok(sheet) => Ok(text_ok(format_request(sheet.id()))),
+            Err(err) => Ok(app_err(&err)),
+        }
+    }
+
+    async fn propose_attach(
+        &self,
+        project: kas_domain::ProjectId,
+        agent: kas_domain::AgentId,
+        args: AttachSkillArgs,
+    ) -> Result<CallToolResult, McpError> {
+        let Some(changesets) = self.app.changesets() else {
+            return Ok(text_err(SETTINGS_UNAVAILABLE));
+        };
+        let task = parse_task_id(&args.task)?;
+        let skill = SkillName::new(args.skill.trim())
+            .map_err(|err| McpError::invalid_params(err.to_string(), None))?;
+        match changesets
+            .propose(
+                project,
+                ChangeAuthor::Agent { agent },
+                format!("attach skill {}", skill.as_str()),
+                vec![ChangeKind::AttachSkill { task, skill }],
+            )
+            .await
+        {
+            Ok(sheet) => Ok(text_ok(format!(
+                "changeset {}\n{}",
+                sheet.id(),
+                format_item_results(&sheet)
+            ))),
             Err(err) => Ok(app_err(&err)),
         }
     }

@@ -3,10 +3,10 @@
 use super::sections::Candidates;
 use crate::ports::{ContextSnapshotRepo, PlanRepo};
 use crate::services::lookup::not_found;
-use crate::services::{MailboxService, MemoryService, RulesService};
+use crate::services::{MailboxService, MemoryService, RulesService, ToolingService};
 use crate::{AppResult, Deps, ProjectScope};
 use kas_domain::{ContextPack, TaskId, fit_pack};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Default token budget when the caller passes [`None`].
 const DEFAULT_BUDGET: u32 = 4000;
@@ -23,6 +23,7 @@ pub struct ContextService {
     pub(super) rules: Option<Arc<RulesService>>,
     pub(super) snapshots: Option<Arc<dyn ContextSnapshotRepo>>,
     pub(super) mailbox: Option<Arc<MailboxService>>,
+    pub(super) tooling: Mutex<Option<Arc<ToolingService>>>,
 }
 
 impl ContextService {
@@ -36,7 +37,17 @@ impl ContextService {
             rules: None,
             snapshots: None,
             mailbox: None,
+            tooling: Mutex::new(None),
         }
+    }
+
+    /// Binds skill listings for packs built after this call.
+    pub fn bind_tooling(&self, tooling: Arc<ToolingService>) {
+        *crate::services::lock(&self.tooling) = Some(tooling);
+    }
+
+    pub(super) fn tooling(&self) -> Option<Arc<ToolingService>> {
+        crate::services::lock(&self.tooling).clone()
     }
 
     /// Adds plan context (task nodes and phase goal) to packs built by this service.

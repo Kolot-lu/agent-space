@@ -106,13 +106,18 @@ pub(crate) fn planned_health(provider: &ProviderId) -> ProviderHealth {
 
 /// Builds a catalog [`ProviderInfo`] for `known`, using `supports_mcp` from a profile when present.
 #[must_use]
-pub(crate) fn info(known: &KnownProvider, supports_mcp: bool) -> Option<ProviderInfo> {
+pub(crate) fn info(
+    known: &KnownProvider,
+    supports_mcp: bool,
+    skills_dir: Option<String>,
+) -> Option<ProviderInfo> {
     let id = ProviderId::new(known.id).ok()?;
     Some(ProviderInfo {
         id,
         display_name: known.display_name.to_owned(),
         supports_mcp,
         availability: known.availability,
+        skills_dir,
     })
 }
 

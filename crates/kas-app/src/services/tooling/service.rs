@@ -49,6 +49,12 @@ impl ToolingService {
         }
     }
 
+    /// Skill file store used to copy, read and materialize skill folders.
+    #[must_use]
+    pub fn skill_files(&self) -> Arc<dyn SkillFiles> {
+        Arc::clone(&self.skill_files)
+    }
+
     /// Built-in catalog.
     #[must_use]
     pub fn list_catalog(&self) -> &'static [CatalogEntry] {

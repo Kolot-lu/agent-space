@@ -39,9 +39,10 @@ pub(crate) use server::{
     CoordinatorRelay, RelayServer, compose_options, compose_options_with_script,
     compose_serve_with_deps, connect_coordinator_relay, connect_relay, create_project, fake_binary,
     hello_and_welcome, make_git_dir, relay_agent, spawn_router, start_relay_server,
+    start_relay_with,
 };
 pub(crate) use ui::{
-    assert_marker_absent, assert_marker_delivered, await_response, await_response_seen, is_pending,
-    request_output, request_output_seen, send_and_capture_echo, send_input_done,
-    wait_permission_saved,
+    assert_marker_absent, assert_marker_delivered, await_response, await_response_seen,
+    echo_mcp_token, is_pending, request_output, request_output_seen, send_and_capture_echo,
+    send_input_done, wait_permission_saved,
 };

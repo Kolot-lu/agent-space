@@ -96,6 +96,7 @@ fn listed_with(
         display_name: provider.to_owned(),
         supports_mcp,
         availability,
+        skills_dir: None,
     }
 }
 

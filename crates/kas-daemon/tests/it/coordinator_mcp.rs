@@ -147,18 +147,8 @@ async fn send_to_coordinator_starts_it_and_its_token_is_coordinator_only() {
         other => panic!("expected SpawnAgent response, got {other:?}"),
     };
 
-    let worker_token = crate::common::send_and_capture_echo(
-        &mut ws,
-        RequestId(5),
-        Command::SendInput {
-            agent: worker.id.clone(),
-            text: "echo-mcp-token".into(),
-            attachments: Vec::new(),
-        },
-        Some(&worker.id),
-        &mut backlog,
-    )
-    .await;
+    let worker_token =
+        crate::common::echo_mcp_token(&mut ws, RequestId(5), &worker.id, &mut backlog).await;
 
     let (status, ok) = crate::common::call_tool(
         relay.mcp_router.clone(),

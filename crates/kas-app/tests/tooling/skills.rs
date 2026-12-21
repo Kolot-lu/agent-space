@@ -2,7 +2,7 @@
 
 use super::support::{agent_author, fixture, owner, role};
 use kas_app::ports::ToolingRepo;
-use kas_app::testing::create_titled_task;
+use kas_app::testing::{create_titled_task, write_skill_folder};
 use kas_app::{AppError, ProjectScope, TaskService};
 use kas_domain::{ChangeKind, ItemStatus, RoleFilter, SkillInput, SkillName, SkillSource};
 use std::fs;
@@ -266,13 +266,7 @@ fn skill_input(skill: &str, folder: String) -> SkillInput {
 }
 
 fn skill_folder(root: &Path, name: &str, description: &str, note: &str) -> String {
-    let dir = root.join("src").join(name);
-    fs::create_dir_all(&dir).expect("mkdir");
-    fs::write(
-        dir.join("SKILL.md"),
-        format!("---\nname: {name}\ndescription: {description}\n---\nbody\n"),
-    )
-    .expect("md");
+    let dir = write_skill_folder(root, name, description);
     fs::write(dir.join("note.txt"), note).expect("note");
     dir.to_string_lossy().into_owned()
 }

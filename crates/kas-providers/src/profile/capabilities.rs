@@ -29,6 +29,8 @@ pub struct ProviderCapabilities {
     supports_steering: bool,
     /// Which limit-message dialect [`crate::limits::classify_error`] should try first.
     limit_dialect: LimitDialect,
+    /// Native skills folder inside a worktree, when the provider loads skills from disk.
+    skills_dir: Option<&'static str>,
 }
 
 impl ProviderCapabilities {
@@ -41,6 +43,7 @@ impl ProviderCapabilities {
             supports_load: false,
             supports_steering: false,
             limit_dialect: LimitDialect::Generic,
+            skills_dir: None,
         }
     }
 
@@ -79,6 +82,13 @@ impl ProviderCapabilities {
         self
     }
 
+    /// Sets the worktree folder this provider reads skills from.
+    #[must_use]
+    pub const fn with_skills_dir(mut self, dir: Option<&'static str>) -> Self {
+        self.skills_dir = dir;
+        self
+    }
+
     /// Whether MCP servers can be injected on `session/new`.
     #[must_use]
     pub const fn supports_mcp(&self) -> bool {
@@ -107,5 +117,11 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn limit_dialect(&self) -> LimitDialect {
         self.limit_dialect
+    }
+
+    /// Native skills folder, or `None` when the provider has none.
+    #[must_use]
+    pub const fn skills_dir(&self) -> Option<&'static str> {
+        self.skills_dir
     }
 }

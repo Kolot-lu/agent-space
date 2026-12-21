@@ -46,16 +46,19 @@ fn builtin_and_fake_expose_expected_capabilities() {
         .get(&ProviderId::new("claude").expect("id"))
         .expect("claude");
     claude.assert_mcp_load_capabilities();
+    assert_eq!(claude.skills_dir(), Some(".claude/skills"));
     let cursor = builtins
         .get(&ProviderId::new("cursor").expect("id"))
         .expect("cursor");
     cursor.assert_mcp_load_capabilities();
+    assert_eq!(cursor.skills_dir(), None);
     let fake_reg =
         ProviderRegistry::with_fake(PathBuf::from("fake-acp-agent")).expect("fake registry");
     let fake = fake_reg
         .get(&ProviderId::new("fake").expect("id"))
         .expect("fake");
     fake.assert_mcp_load_capabilities();
+    assert_eq!(fake.skills_dir(), None);
 }
 
 /// Adding a provider is insert-only: no edits outside profiles/registry.

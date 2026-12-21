@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 type Tree = Vec<(String, Vec<u8>)>;
 
@@ -16,6 +17,7 @@ type Tree = Vec<(String, Vec<u8>)>;
 #[derive(Default)]
 pub struct FakeSkillFiles {
     trees: Mutex<HashMap<PathBuf, Tree>>,
+    fail_materialize: AtomicBool,
 }
 
 impl FakeSkillFiles {
@@ -23,6 +25,11 @@ impl FakeSkillFiles {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Makes later [`SkillFiles::materialize`] calls fail.
+    pub fn fail_materialize(&self) {
+        self.fail_materialize.store(true, Ordering::SeqCst);
     }
 }
 
@@ -73,6 +80,9 @@ impl SkillFiles for FakeSkillFiles {
         slot: &str,
         kept: &[SkillName],
     ) -> AppResult<()> {
+        if self.fail_materialize.load(Ordering::SeqCst) {
+            return Err(AppError::Runtime("skill materialize failed".into()));
+        }
         let name = from
             .file_name()
             .and_then(|part| part.to_str())
@@ -87,7 +97,10 @@ impl SkillFiles for FakeSkillFiles {
     }
 
     async fn remove(&self, dir: &Path) -> AppResult<()> {
-        lock(&self.trees).remove(dir);
+        lock(&self.trees).retain(|path, _| path != dir && !path.starts_with(dir));
+        if dir.exists() {
+            fs::remove_dir_all(dir).map_err(|err| AppError::Runtime(err.to_string()))?;
+        }
         Ok(())
     }
 }

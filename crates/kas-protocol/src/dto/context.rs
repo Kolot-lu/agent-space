@@ -51,6 +51,8 @@ pub enum PackSectionKind {
     Rules,
     /// Unread messages.
     Messages,
+    /// Assigned skills listed when they were not copied into a worktree.
+    Skills,
 }
 
 /// One pack section after budgeting.

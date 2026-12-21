@@ -6,6 +6,7 @@ mod finish;
 mod limits;
 mod memory;
 mod plan;
+mod registry;
 mod runtime;
 mod services;
 mod settings;
@@ -30,7 +31,7 @@ use wiring::Host;
 
 pub(crate) use commands::load_resource_governor;
 pub use data::SchemaTooNewError;
-pub(crate) use wiring::doctor_connector;
+pub(crate) use registry::doctor_connector;
 
 /// Inputs for wiring the daemon stack (tests pass a temp `data_dir`).
 #[derive(Clone)]
@@ -47,6 +48,17 @@ pub struct ComposeOptions {
     pub secrets: Option<Arc<dyn SecretStore>>,
     /// Host local UTC offset for provider limit-reset clock phrases (default UTC).
     pub local_offset: UtcOffset,
+    /// When true, the fake provider materializes skills into `.claude/skills`.
+    pub fake_skills_dir: bool,
+}
+
+/// Optional compose inputs used while building the host adapters.
+pub(crate) struct HostOpts {
+    pub fake_binary: Option<PathBuf>,
+    pub fake_script: Option<PathBuf>,
+    pub secrets: Option<Arc<dyn SecretStore>>,
+    pub local_offset: UtcOffset,
+    pub fake_skills_dir: bool,
 }
 
 /// Wired dependency bundle and services, ready to mount and serve.
@@ -127,16 +139,20 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         fake_script,
         secrets: secrets_override,
         local_offset,
+        fake_skills_dir,
     } = options;
     let opened = startup::bind_and_open_store(&config).await?;
     let host = wiring::prepare_host(
         &config,
         &opened.store,
         opened.bound_addr,
-        fake_binary,
-        fake_script,
-        secrets_override,
-        local_offset,
+        HostOpts {
+            fake_binary,
+            fake_script,
+            secrets: secrets_override,
+            local_offset,
+            fake_skills_dir,
+        },
     )?;
     let governor = commands::build_resource_governor(
         Arc::clone(&host.deps.bus),
@@ -196,6 +212,10 @@ async fn finish_compose(
         config.data_dir.clone(),
     );
     graph.agents.bind_tooling(Arc::clone(&tooling));
+    ready
+        .memory_stack
+        .context
+        .bind_tooling(Arc::clone(&tooling));
     let onboarding =
         settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
     let services = finish::assemble_services(

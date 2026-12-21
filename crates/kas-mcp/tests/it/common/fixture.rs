@@ -280,6 +280,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
     let question_memory = Arc::clone(&memory);
     let question_rules = Arc::clone(&rules);
     let question_feed: Arc<dyn FeedRepo> = Arc::clone(&feed);
+    let context_bind = Arc::clone(&context);
     let app = McpApp::new(
         deps,
         Arc::clone(&agents),
@@ -316,6 +317,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         Arc::clone(&secrets),
     ));
     agents.bind_tooling(Arc::clone(&tooling));
+    context_bind.bind_tooling(Arc::clone(&tooling));
     let changesets = ChangesetService::new(
         changeset_deps.clone(),
         Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,

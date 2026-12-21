@@ -284,5 +284,6 @@ mod tests {
             ]
         );
         profile.assert_mcp_load_capabilities();
+        assert_eq!(profile.skills_dir(), None);
     }
 }

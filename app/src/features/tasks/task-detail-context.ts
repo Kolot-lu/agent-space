@@ -17,6 +17,7 @@ const SECTION_TITLES: Record<PackSectionKind, string> = {
   records: "Records",
   rules: "Rules",
   messages: "Messages",
+  skills: "Skills",
 };
 
 /**

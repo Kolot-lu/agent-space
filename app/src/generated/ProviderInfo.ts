@@ -20,4 +20,8 @@ supports_mcp: boolean,
 /**
  * Whether this provider can be used yet.
  */
-availability: ProviderAvailability, };
+availability: ProviderAvailability, 
+/**
+ * Native skills folder inside a worktree, when the provider loads skills from disk.
+ */
+skills_dir?: string, };

@@ -124,31 +124,11 @@ pub(crate) async fn plan_spawn_and_capture_tokens(
     let backend = agent_named(&agents, "backend");
     let frontend = agent_named(&agents, "frontend");
     *req += 1;
-    let backend_token = send_and_capture_echo(
-        ws,
-        RequestId(*req),
-        Command::SendInput {
-            agent: backend.id.clone(),
-            text: "echo-mcp-token".into(),
-            attachments: Vec::new(),
-        },
-        Some(&backend.id),
-        backlog,
-    )
-    .await;
+    let backend_token =
+        crate::common::echo_mcp_token(ws, RequestId(*req), &backend.id, backlog).await;
     *req += 1;
-    let frontend_token = send_and_capture_echo(
-        ws,
-        RequestId(*req),
-        Command::SendInput {
-            agent: frontend.id.clone(),
-            text: "echo-mcp-token".into(),
-            attachments: Vec::new(),
-        },
-        Some(&frontend.id),
-        backlog,
-    )
-    .await;
+    let frontend_token =
+        crate::common::echo_mcp_token(ws, RequestId(*req), &frontend.id, backlog).await;
     FlowIds {
         backend_task_id,
         frontend_task_id,
