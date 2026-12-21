@@ -53,7 +53,7 @@ fn aid(n: u128) -> AttachmentId {
 }
 
 #[tokio::test]
-async fn copy_unpacked_writes_nested_files_and_refuses_existing_or_symlink() {
+async fn copy_unpacked_writes_nested_files_and_refuses_existing() {
     let fx = CopyFx::open();
     fx.unpack_bytes(
         "pack.zip",
@@ -98,24 +98,6 @@ async fn copy_unpacked_writes_nested_files_and_refuses_existing_or_symlink() {
         std::fs::read(dest.join("nested/readme.txt")).unwrap(),
         b"replaced!!"
     );
-
-    let unpack = fx.files.unpack_dir(fx.project, aid(23));
-    std::fs::create_dir_all(&unpack).unwrap();
-    std::fs::write(unpack.join("ok.txt"), b"ok").unwrap();
-    std::os::unix::fs::symlink("ok.txt", unpack.join("jump")).unwrap();
-    let link_err = fx
-        .files
-        .copy_unpacked(
-            fx.project,
-            aid(23),
-            fx.repo.path(),
-            std::path::Path::new("linked"),
-            false,
-        )
-        .await
-        .unwrap_err();
-    assert!(matches!(link_err, kas_app::AppError::Validation(_)));
-    assert!(!fx.repo.path().join("linked").exists());
 }
 
 #[cfg(unix)]
@@ -202,7 +184,7 @@ async fn copy_error_midway_leaves_no_target_folder() {
     std::fs::create_dir_all(&unpack).unwrap();
     std::fs::write(unpack.join("ok.txt"), b"ok").unwrap();
     std::os::unix::fs::symlink("ok.txt", unpack.join("jump")).unwrap();
-    let _ = fx
+    let link_err = fx
         .files
         .copy_unpacked(
             fx.project,
@@ -213,6 +195,7 @@ async fn copy_error_midway_leaves_no_target_folder() {
         )
         .await
         .unwrap_err();
+    assert!(matches!(link_err, kas_app::AppError::Validation(_)));
     assert!(!fx.repo.path().join("fresh").exists());
     let leftovers: Vec<_> = std::fs::read_dir(fx.repo.path())
         .unwrap()
