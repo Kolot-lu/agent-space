@@ -71,6 +71,12 @@ impl RemoteAccessService {
         }
     }
 
+    /// Whether a pairing code is open right now (unexpired and not yet used).
+    #[must_use]
+    pub fn pairing_open(&self) -> bool {
+        lock(&self.codes).any_open(self.clock.now())
+    }
+
     /// Redeems a pairing code for a new paired client.
     ///
     /// # Errors

@@ -10,6 +10,7 @@ use kas_daemon::{
     run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
     run_import, run_pair, run_panic_cli, shutdown_signal, version_string,
 };
+use kas_remote::IrohSettings;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
@@ -57,7 +58,7 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
         Err(err) => err.exit(),
     };
     match cli.command {
-        Commands::Serve(args) => match serve(args, local_offset).await {
+        Commands::Serve(args) => match Box::pin(serve(args, local_offset)).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 if let Some(schema) = err.downcast_ref::<SchemaTooNewError>() {
@@ -158,8 +159,13 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     if ephemeral {
         println!("UI token (ephemeral): {ui_token}");
     }
+    let iroh = args
+        .iroh
+        .then(|| IrohSettings::new(args.iroh_relay.as_deref(), args.iroh_no_default_relays))
+        .transpose()?;
     let config = Config::new(data_dir, ui_token, args.bind, args.provider)
-        .with_allow_remote(args.allow_remote);
+        .with_allow_remote(args.allow_remote)
+        .with_iroh(iroh);
     let composed = compose(ComposeOptions {
         config,
         fake_binary: None,
@@ -172,6 +178,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     let shutdown = composed.shutdown.clone();
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);
+    let iroh = composed.iroh.clone();
     let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
@@ -190,6 +197,9 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         }
     })
     .await?;
+    if let Some(iroh) = iroh {
+        iroh.shutdown().await;
+    }
     forge.shutdown();
     commands.shutdown().await;
     Ok(())

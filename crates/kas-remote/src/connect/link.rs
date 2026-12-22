@@ -139,7 +139,7 @@ async fn attempt(
     endpoint: &watch::Sender<Option<Endpoint>>,
     backoff: &mut Backoff,
 ) -> LinkError {
-    let opened = match ctx.opener.open(&record.transport).await {
+    let mut opened = match ctx.opener.open(&record.transport).await {
         Ok(opened) => opened,
         Err(err) => return LinkError::Transport(err.0),
     };
@@ -163,7 +163,11 @@ async fn attempt(
             }
             Err(err) => return err,
         }
-        tokio::time::sleep(ctx.ping_interval).await;
+        // A path change is reported at once instead of at the next scheduled ping.
+        tokio::select! {
+            () = tokio::time::sleep(ctx.ping_interval) => {}
+            () = opened.path_changed() => {}
+        }
     }
 }
 

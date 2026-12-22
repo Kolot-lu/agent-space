@@ -7,7 +7,7 @@ use kas_store::Store;
 use std::sync::Arc;
 
 /// File name of the daemon identity inside the data dir.
-const DEVICE_KEY_FILE: &str = "device.key";
+pub(super) const DEVICE_KEY_FILE: &str = "device.key";
 
 /// Loads or creates the daemon identity, builds the service and prunes old audit rows.
 ///

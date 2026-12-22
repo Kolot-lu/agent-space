@@ -136,6 +136,16 @@ pub struct ServeArgs {
     /// and `/mcp` stay loopback-only.
     #[arg(long)]
     pub allow_remote: bool,
+    /// Accept paired devices over iroh (QUIC with NAT traversal). Opens no TCP port; the device
+    /// handshake still runs inside. Default off.
+    #[arg(long, env = "KAS_IROH")]
+    pub iroh: bool,
+    /// Self-hosted iroh relay (`https://…`); used next to the default n0 relays.
+    #[arg(long, requires = "iroh")]
+    pub iroh_relay: Option<String>,
+    /// Do not use the n0 public relays or the n0 address lookup.
+    #[arg(long, requires = "iroh")]
+    pub iroh_no_default_relays: bool,
 }
 
 /// How a client subcommand finds the running daemon.

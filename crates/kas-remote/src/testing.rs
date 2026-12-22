@@ -8,7 +8,9 @@
     clippy::unwrap_used
 )]
 
-use crate::{DirectOpener, Sidecar, SidecarOptions};
+pub mod lab;
+
+use crate::{DirectOpener, Sidecar, SidecarOptions, TransportOpener};
 use futures_util::{SinkExt, StreamExt};
 use kas_protocol::{
     ClientMessage, ControlClientMessage, ControlEvent, ControlOutcome, ControlOutput,
@@ -46,16 +48,44 @@ impl Rig {
     pub async fn start() -> Self {
         let temp = tempfile::tempdir().expect("dir");
         let dir = temp.path().to_path_buf();
-        Self::launch(&dir, Duration::from_millis(50), Some(temp)).await
+        Self::launch(
+            &dir,
+            Duration::from_millis(50),
+            Some(temp),
+            Arc::new(DirectOpener),
+        )
+        .await
+    }
+
+    /// Like [`Self::start`] with another transport opener; it gets the sidecar's data dir.
+    pub async fn start_with(make: impl FnOnce(&Path) -> Arc<dyn TransportOpener>) -> Self {
+        let temp = tempfile::tempdir().expect("dir");
+        let dir = temp.path().to_path_buf();
+        let opener = make(&dir);
+        Self::launch(&dir, Duration::from_millis(50), Some(temp), opener).await
     }
 
     /// Starts a sidecar in `dir` (which may already hold a `devices.json`).
     pub async fn start_in(dir: &Path, ping: Duration) -> Self {
-        Self::launch(dir, ping, None).await
+        Self::launch(dir, ping, None, Arc::new(DirectOpener)).await
     }
 
-    async fn launch(dir: &Path, ping: Duration, temp: Option<tempfile::TempDir>) -> Self {
-        let mut options = SidecarOptions::new(dir.to_path_buf(), Arc::new(DirectOpener));
+    /// Like [`Self::start_in`] with another transport opener.
+    pub async fn start_in_with(
+        dir: &Path,
+        make: impl FnOnce(&Path) -> Arc<dyn TransportOpener>,
+    ) -> Self {
+        let opener = make(dir);
+        Self::launch(dir, Duration::from_millis(50), None, opener).await
+    }
+
+    async fn launch(
+        dir: &Path,
+        ping: Duration,
+        temp: Option<tempfile::TempDir>,
+        opener: Arc<dyn TransportOpener>,
+    ) -> Self {
+        let mut options = SidecarOptions::new(dir.to_path_buf(), opener);
         options.listen = SocketAddr::from(([127, 0, 0, 1], 0));
         options.ping_interval = ping;
         let sidecar = Sidecar::bind(options).await.expect("bind");
@@ -186,9 +216,20 @@ impl Control {
 
     /// `AddDevice` over a direct transport.
     pub async fn add(&mut self, name: &str, url: &str, code: &str) -> ControlOutcome {
+        let transport = kas_protocol::Transport::Direct { url: url.into() };
+        self.add_over(name, transport, code).await
+    }
+
+    /// `AddDevice` over any transport.
+    pub async fn add_over(
+        &mut self,
+        name: &str,
+        transport: kas_protocol::Transport,
+        code: &str,
+    ) -> ControlOutcome {
         self.call(ControlRequest::AddDevice {
             name: name.into(),
-            transport: kas_protocol::Transport::Direct { url: url.into() },
+            transport,
             pair_code: kas_protocol::SensitiveString::new(code),
         })
         .await

@@ -2,7 +2,7 @@
 
 use super::panic_cmd::resolve_data_dir;
 use super::ssh_opener::SshOpener;
-use kas_remote::{DEFAULT_LISTEN, Sidecar, SidecarOptions};
+use kas_remote::{DEFAULT_LISTEN, IrohOpener, Sidecar, SidecarOptions};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -39,7 +39,9 @@ pub async fn run_connect(args: ConnectCliArgs) -> ExitCode {
 
 async fn run(args: ConnectCliArgs) -> Result<(), String> {
     let data_dir = resolve_data_dir(args.data_dir)?;
-    let mut options = SidecarOptions::new(data_dir, Arc::new(SshOpener::default()));
+    let opener = IrohOpener::for_data_dir(&data_dir, Arc::new(SshOpener::default()))
+        .map_err(|err| err.to_string())?;
+    let mut options = SidecarOptions::new(data_dir, Arc::new(opener));
     options.listen = args.listen;
     let sidecar = Sidecar::bind(options)
         .await

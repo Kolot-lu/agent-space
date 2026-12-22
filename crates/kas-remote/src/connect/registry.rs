@@ -1,12 +1,11 @@
 //! The device registry: stored records, their links and the `/control` request handlers.
 
-use super::direct::ui_url;
 use super::error::{ConnectError, LinkError};
 use super::link::{Link, LinkContext};
 use super::session;
 use super::status::{StatusBoard, now_millis};
 use super::store::DeviceStore;
-use super::transport::TransportError;
+use super::transport::{TransportError, check_transport as check};
 use crate::{DeviceId, DeviceKeys};
 use kas_domain::ClientKey;
 use kas_protocol::{
@@ -55,10 +54,7 @@ fn clean_name(name: &str) -> Result<String, ApiError> {
 }
 
 fn check_transport(transport: &Transport) -> Result<(), ApiError> {
-    if let Transport::Direct { url } = transport {
-        ui_url(url).map_err(|err| failure(ErrorCode::BadRequest, err.0))?;
-    }
-    Ok(())
+    check(transport).map_err(|err| failure(ErrorCode::BadRequest, err.0))
 }
 
 impl Registry {

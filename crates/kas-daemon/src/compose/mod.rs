@@ -3,6 +3,7 @@
 mod commands;
 mod data;
 mod finish;
+mod iroh;
 mod limits;
 mod memory;
 mod plan;
@@ -106,6 +107,8 @@ pub struct Composed {
     pub forge: Arc<ForgeService>,
     /// Cloneable signal for UI-triggered graceful shutdown; await [`ShutdownHandle::wait`].
     pub shutdown: ShutdownHandle,
+    /// The iroh endpoint when the daemon runs with `--iroh`; `None` means none was opened.
+    pub iroh: Option<kas_remote::IrohAcceptor>,
     pub(super) server: UiServer,
     pub(super) mcp: McpSurface,
 }
@@ -203,6 +206,9 @@ async fn finish_compose(
     store: kas_store::Store,
 ) -> anyhow::Result<Composed> {
     let remote = remote::build_remote(&config, &store, &host.deps)?;
+    let iroh_settings = config.iroh.clone();
+    let data_dir = config.data_dir.clone();
+    let pairing = Arc::clone(&remote);
     let ready =
         finish::load_after_recovery(&config, local_offset, &host, &governor, &graph, &store)
             .await?;
@@ -267,11 +273,20 @@ async fn finish_compose(
         .await
         .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
-    Ok(services.into_composed(
+    let mut composed = services.into_composed(
         host.deps,
         host.mcp_tokens,
         listener,
         config.ui_token,
         remote,
+    );
+    composed.iroh = Box::pin(iroh::start(
+        iroh_settings.as_ref(),
+        &data_dir,
+        &store,
+        &composed.server,
+        pairing,
     ))
+    .await?;
+    Ok(composed)
 }

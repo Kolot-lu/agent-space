@@ -10,38 +10,47 @@ use kas_protocol::{
     Command, CommandOutput, ControlOutcome, ControlOutput, ControlRequest, DevicePermission,
     ErrorCode, Outcome, RequestId, ServerMessage,
 };
-use kas_remote::DeviceKeys;
 use kas_remote::testing::{Control, Rig, Ws, device_of, recv_text, send_text};
+use kas_remote::{DeviceKeys, IrohAcceptor, IrohSettings};
 use kas_server::testing::{WsStream, connect, recv_server, send_request};
 use std::collections::VecDeque;
 use std::net::SocketAddr;
 
 const UI_TOKEN: &str = "ui-token";
 
-struct Daemon {
-    addr: SocketAddr,
-    data: tempfile::TempDir,
+pub(crate) struct Daemon {
+    pub(crate) addr: SocketAddr,
+    pub(crate) data: tempfile::TempDir,
 }
 
 async fn start_daemon() -> Daemon {
-    let data = tempfile::tempdir().expect("data");
-    let composed = compose(compose_options(&data, UI_TOKEN))
-        .await
-        .expect("compose");
-    let (router, listener) = composed.into_router_and_listener();
-    Daemon {
-        addr: spawn_router(listener, router),
-        data,
-    }
+    start_daemon_with(None).await.0
 }
 
-async fn local_session(daemon: &Daemon) -> WsStream {
+/// A composed daemon, optionally with iroh on; returns its endpoint when it has one.
+pub(crate) async fn start_daemon_with(
+    iroh: Option<IrohSettings>,
+) -> (Daemon, Option<IrohAcceptor>) {
+    let data = tempfile::tempdir().expect("data");
+    let mut options = compose_options(&data, UI_TOKEN);
+    options.config.iroh = iroh;
+    let composed = compose(options).await.expect("compose");
+    let acceptor = composed.iroh.clone();
+    let (router, listener) = composed.into_router_and_listener();
+    let daemon = Daemon {
+        addr: spawn_router(listener, router),
+        data,
+    };
+    (daemon, acceptor)
+}
+
+pub(crate) async fn local_session(daemon: &Daemon) -> WsStream {
     let mut ws = connect(&format!("ws://{}/ui", daemon.addr)).await;
     hello_and_welcome(&mut ws, UI_TOKEN).await;
     ws
 }
 
-async fn pairing_code(daemon: &Daemon, permission: DevicePermission) -> String {
+pub(crate) async fn pairing_code(daemon: &Daemon, permission: DevicePermission) -> String {
     let mut ws = local_session(daemon).await;
     let command = Command::CreatePairingCode {
         permission,
@@ -68,7 +77,7 @@ async fn pair(daemon: &Daemon, rig: &Rig, permission: DevicePermission) -> (Cont
 }
 
 /// Response frame for `id` as a JSON value, skipping other frames.
-async fn proxy_response(app: &mut Ws, id: RequestId) -> serde_json::Value {
+pub(crate) async fn proxy_response(app: &mut Ws, id: RequestId) -> serde_json::Value {
     loop {
         let text = recv_text(app).await.expect("frame");
         let value: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -78,7 +87,7 @@ async fn proxy_response(app: &mut Ws, id: RequestId) -> serde_json::Value {
     }
 }
 
-async fn local_response(ws: &mut WsStream) -> serde_json::Value {
+pub(crate) async fn local_response(ws: &mut WsStream) -> serde_json::Value {
     loop {
         if let response @ ServerMessage::Response { .. } = recv_server(ws).await {
             return serde_json::to_value(response).unwrap();
@@ -131,16 +140,21 @@ async fn a_view_only_pairing_cannot_mutate_through_the_proxy() {
             ..
         }
     ));
+    assert_mutation_forbidden(&mut app).await;
+    rig.stop().await;
+}
+
+/// A non-read command on a view-only session is answered with `Forbidden`.
+pub(crate) async fn assert_mutation_forbidden(app: &mut Ws) {
     let request = serde_json::json!({"type": "request", "id": 3, "command": {
         "type": "create_project", "name": "x", "path": "/nonexistent-view-only"}});
-    send_text(&mut app, request.to_string()).await;
-    let response = proxy_response(&mut app, RequestId(3)).await;
+    send_text(app, request.to_string()).await;
+    let response = proxy_response(app, RequestId(3)).await;
     let outcome: Outcome = serde_json::from_value(response["outcome"].clone()).unwrap();
     let Outcome::Failure { error } = outcome else {
         panic!("must be refused");
     };
     assert_eq!(error.code, ErrorCode::Forbidden);
-    rig.stop().await;
 }
 
 #[tokio::test]

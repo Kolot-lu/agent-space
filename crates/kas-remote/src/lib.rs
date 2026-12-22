@@ -7,16 +7,20 @@
 mod connect;
 mod crypto;
 mod device_id;
+mod endpoint;
 mod handshake;
 mod keys;
 #[cfg(feature = "testing")]
 pub mod testing;
 
 pub use connect::{
-    ConnectError, DEFAULT_LISTEN, DirectOpener, LinkError, OpenedTransport, Sidecar,
+    ConnectError, DEFAULT_LISTEN, DirectOpener, IrohOpener, LinkError, OpenedTransport, Sidecar,
     SidecarOptions, TransportError, TransportOpener,
 };
 pub use crypto::Ed25519DeviceCrypto;
 pub use device_id::{DeviceId, fingerprint};
+pub use endpoint::{
+    ALPN, IrohAcceptor, IrohError, IrohHints, IrohSettings, PairingWindow, PeerGate, RepoGate,
+};
 pub use handshake::{ClientHandshake, HandshakeError};
 pub use keys::{DeviceKeys, KeyError};

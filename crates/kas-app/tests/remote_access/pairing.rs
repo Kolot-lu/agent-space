@@ -124,3 +124,24 @@ async fn assert_pair_rejected(fx: &Fx, key: ClientKey, code: &str) {
     let result = fx.service.pair(code, key, "laptop").await;
     assert!(matches!(result, Err(PairError::Unauthorized)));
 }
+
+#[tokio::test]
+async fn pairing_is_open_only_while_an_unused_unexpired_code_exists() {
+    let fx = fx();
+    assert!(!fx.service.pairing_open());
+    let (_, key) = client(1);
+    let created = fx.service.create_code(DevicePermission::Full, None);
+    assert!(fx.service.pairing_open());
+    fx.service
+        .pair(&created.code, key, "laptop")
+        .await
+        .expect("pair");
+    assert!(!fx.service.pairing_open(), "a used code closes the window");
+    fx.service.create_code(DevicePermission::Full, None);
+    assert!(fx.service.pairing_open());
+    fx.clock.advance(Duration::from_secs(10 * 60 + 1));
+    assert!(
+        !fx.service.pairing_open(),
+        "an expired code closes the window"
+    );
+}

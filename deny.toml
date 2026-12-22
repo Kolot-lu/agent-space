@@ -1,5 +1,15 @@
 # cargo-deny 0.22 configuration for the Kolot Agent Space workspace.
 
+# Only the desktop targets we ship; wasm-only dependencies are never built.
+[graph]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+
 [advisories]
 # Vulnerabilities always fail the check in cargo-deny 0.22 (no lint-level key).
 yanked = "deny"
@@ -19,9 +29,10 @@ allow = [
     "CC0-1.0",
 ]
 confidence-threshold = 0.8
-# Permissive licenses accepted only for these crates (pulled in by fastembed).
+# Permissive licenses accepted only for these crates (CA root data and hashing deps).
 exceptions = [
     { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" },
     { allow = ["BSL-1.0"], crate = "xxhash-rust" },
 ]
 

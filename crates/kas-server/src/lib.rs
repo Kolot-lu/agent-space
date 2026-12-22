@@ -128,6 +128,7 @@ pub struct UiHost {
 }
 
 /// Axum UI WebSocket server bound by the caller.
+#[derive(Clone)]
 pub struct UiServer {
     deps: Deps,
     agents: Arc<AgentService>,
@@ -235,7 +236,17 @@ impl UiServer {
 
     /// Axum router with `GET /ui` websocket upgrade. Bind address chosen by caller.
     pub fn router(self) -> axum::Router {
-        ui_ws::router(UiState {
+        ui_ws::router(self.state())
+    }
+
+    /// A `/ui`-only router for bridged remote peers (iroh): the connection looks local to the
+    /// socket layer, so it is treated as remote here and the token `Hello` is refused.
+    pub fn bridge_router(&self) -> axum::Router {
+        ui_ws::bridge_router(self.clone().state())
+    }
+
+    fn state(self) -> UiState {
+        UiState {
             deps: self.deps,
             agents: self.agents,
             mailbox: self.mailbox,
@@ -276,6 +287,6 @@ impl UiServer {
             identity: self.identity,
             shutdown: self.shutdown,
             token: self.token,
-        })
+        }
     }
 }

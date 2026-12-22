@@ -155,7 +155,7 @@ impl Sidecar {
     }
 }
 
-fn create_private_dir(dir: &std::path::Path) -> Result<(), ConnectError> {
+pub(super) fn create_private_dir(dir: &std::path::Path) -> Result<(), ConnectError> {
     let io = |source| ConnectError::io("create the data dir", source);
     if dir.exists() {
         return Ok(());

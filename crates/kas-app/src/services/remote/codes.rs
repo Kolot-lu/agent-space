@@ -86,6 +86,12 @@ impl Codes {
         None
     }
 
+    /// Whether any unexpired, unused code is open.
+    pub(super) fn any_open(&mut self, now: OffsetDateTime) -> bool {
+        self.expire(now);
+        !self.open.is_empty()
+    }
+
     fn expire(&mut self, now: OffsetDateTime) {
         self.open.retain(|open| open.expires_at > now);
         let window_start = now - Duration::hours(1);

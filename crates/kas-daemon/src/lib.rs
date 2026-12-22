@@ -18,6 +18,7 @@ mod doctor_tests;
 mod embed_jobs;
 mod fake_binary;
 mod identity;
+mod iroh_info;
 mod memory_jobs;
 mod memory_settings;
 mod migrate;

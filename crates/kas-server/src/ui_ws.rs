@@ -85,6 +85,21 @@ pub(crate) fn router(state: UiState) -> Router {
         .with_state(state)
 }
 
+/// Marks a connection as arriving through a bridge (iroh) that only looks like loopback.
+#[derive(Clone, Copy)]
+struct Bridged;
+
+/// Like [`router`], but every connection counts as remote: the local token `Hello` is refused
+/// and only the device handshake works.
+pub(crate) fn bridge_router(state: UiState) -> Router {
+    router(state).layer(axum::middleware::map_request(
+        |mut request: axum::extract::Request| async move {
+            request.extensions_mut().insert(Bridged);
+            request
+        },
+    ))
+}
+
 async fn upgrade_ui(
     ws: WebSocketUpgrade,
     extensions: Extensions,
@@ -96,6 +111,9 @@ async fn upgrade_ui(
 }
 
 fn peer_is_loopback(extensions: &Extensions) -> bool {
+    if extensions.get::<Bridged>().is_some() {
+        return false;
+    }
     extensions
         .get::<ConnectInfo<SocketAddr>>()
         .is_some_and(|ConnectInfo(addr)| addr.ip().is_loopback())

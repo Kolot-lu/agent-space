@@ -1,5 +1,6 @@
 //! Process configuration loaded once at startup.
 
+use kas_remote::IrohSettings;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -42,6 +43,8 @@ pub struct Config {
     pub provider_default: String,
     /// Whether the daemon may listen on a non-loopback address (`--allow-remote`).
     pub allow_remote: bool,
+    /// Accept paired devices over iroh when set (`--iroh`); no TCP port is opened for it.
+    pub iroh: Option<IrohSettings>,
 }
 
 impl Config {
@@ -59,6 +62,7 @@ impl Config {
             bind_addr,
             provider_default,
             allow_remote: false,
+            iroh: None,
         }
     }
 
@@ -66,6 +70,13 @@ impl Config {
     #[must_use]
     pub fn with_allow_remote(mut self, allow_remote: bool) -> Self {
         self.allow_remote = allow_remote;
+        self
+    }
+
+    /// Returns the config with the iroh endpoint on (`Some`) or off (`None`).
+    #[must_use]
+    pub fn with_iroh(mut self, iroh: Option<IrohSettings>) -> Self {
+        self.iroh = iroh;
         self
     }
 

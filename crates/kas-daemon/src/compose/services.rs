@@ -150,6 +150,7 @@ impl AppServices {
             mcp_tokens,
             listener,
             shutdown,
+            iroh: None,
             server,
             mcp,
         }

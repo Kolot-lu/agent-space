@@ -1,7 +1,10 @@
 //! How the sidecar reaches a daemon: a small port implemented per transport.
 
+use super::direct::ui_url;
+use super::iroh_target::IrohTarget;
 use kas_protocol::{ConnectPath, Transport};
 use std::any::Any;
+use tokio::sync::watch;
 
 /// Failure to open a transport. The text is safe to show.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -13,8 +16,15 @@ pub struct TransportError(pub String);
 /// Dropping it tears the path down (kills an ssh forward, for example).
 pub struct OpenedTransport {
     url: String,
-    path: ConnectPath,
+    path: PathSource,
     _guard: Box<dyn Any + Send + Sync>,
+}
+
+/// A path that never changes, or one that follows the transport (iroh moves between relay and
+/// direct while a link is up).
+enum PathSource {
+    Fixed(ConnectPath),
+    Live(watch::Receiver<ConnectPath>),
 }
 
 impl OpenedTransport {
@@ -22,7 +32,20 @@ impl OpenedTransport {
     pub fn new(url: String, path: ConnectPath, guard: impl Any + Send + Sync) -> Self {
         Self {
             url,
-            path,
+            path: PathSource::Fixed(path),
+            _guard: Box::new(guard),
+        }
+    }
+
+    /// Like [`Self::new`] for a path that can change; the link reports every change.
+    pub fn live(
+        url: String,
+        path: watch::Receiver<ConnectPath>,
+        guard: impl Any + Send + Sync,
+    ) -> Self {
+        Self {
+            url,
+            path: PathSource::Live(path),
             _guard: Box::new(guard),
         }
     }
@@ -35,8 +58,33 @@ impl OpenedTransport {
 
     /// The path kind for status reports.
     #[must_use]
-    pub const fn path(&self) -> ConnectPath {
-        self.path
+    pub fn path(&self) -> ConnectPath {
+        match &self.path {
+            PathSource::Fixed(path) => *path,
+            PathSource::Live(path) => *path.borrow(),
+        }
+    }
+
+    /// Completes when the path changes; never for a fixed path or once the transport is gone.
+    pub(crate) async fn path_changed(&mut self) {
+        if let PathSource::Live(path) = &mut self.path
+            && path.changed().await.is_ok()
+        {
+            return;
+        }
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Checks a transport the user typed before anything is opened.
+///
+/// # Errors
+/// [`TransportError`] with the reason, safe to show.
+pub(crate) fn check_transport(transport: &Transport) -> Result<(), TransportError> {
+    match transport {
+        Transport::Direct { url } => ui_url(url).map(drop),
+        Transport::Iroh { .. } => IrohTarget::parse(transport).map(drop),
+        Transport::Ssh { .. } => Ok(()),
     }
 }
 

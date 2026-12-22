@@ -69,6 +69,11 @@ impl DeviceKeys {
         ClientKey::from_bytes(self.signing.verifying_key().to_bytes())
     }
 
+    /// The iroh endpoint secret of this identity, so the endpoint id equals [`Self::public_key`].
+    pub(crate) fn endpoint_secret(&self) -> iroh::SecretKey {
+        iroh::SecretKey::from_bytes(&self.signing.to_bytes())
+    }
+
     /// Signs `message`.
     #[must_use]
     pub fn sign(&self, message: &[u8]) -> [u8; 64] {
@@ -129,6 +134,13 @@ mod tests {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("chmod");
         DeviceKeys::load_or_create(&path).expect("load");
         assert_eq!(mode(&path), 0o600);
+    }
+
+    #[test]
+    fn the_iroh_endpoint_id_is_the_device_public_key() {
+        let keys = DeviceKeys::from_seed(&[7; 32]);
+        let id = keys.endpoint_secret().public();
+        assert_eq!(id.as_bytes(), keys.public_key().as_bytes());
     }
 
     #[test]
