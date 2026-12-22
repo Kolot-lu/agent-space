@@ -2,10 +2,10 @@
 
 use kas_protocol::{
     AgentId as WireAgentId, AgentKind as WireAgentKind, ChangeKindDto, ChangesetId, Command,
-    CommandId, CommandLimits, IsolationMode, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
-    PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
-    ProjectId as WireProjectId, QuestionId, RepoId, SecretId, SecretScopeDto, SensitiveString,
-    TaskId,
+    CommandId, CommandLimits, IsolationMode, MergeCheckDto, MergeEntryId, ModelChoice,
+    ModelDefaults as WireDefaults, NewAgent, PermissionMode as WirePermissionMode,
+    PermissionRequestId, ProjectIconInput, ProjectId as WireProjectId, QuestionId, RepoId,
+    SecretId, SecretScopeDto, SensitiveString, TaskId,
 };
 
 #[allow(clippy::too_many_lines)]
@@ -123,6 +123,23 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         },
         Command::GetOverlaps {
             project_id: project.clone(),
+        },
+        Command::GetMergeQueue {
+            project: project.clone(),
+        },
+        Command::CancelMerge {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
+        Command::RetryMerge {
+            entry: MergeEntryId::new("00000000-0000-0000-0000-000000000011"),
+        },
+        Command::SetMergeChecks {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000012"),
+            checks: vec![MergeCheckDto {
+                name: "fmt".into(),
+                argv: vec!["true".into()],
+            }],
         },
         Command::GetTaskReview {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),

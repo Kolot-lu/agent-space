@@ -18,6 +18,8 @@ import type { IsolationMode } from "./IsolationMode";
 import type { McpServerWriteDto } from "./McpServerWriteDto";
 import type { MemoryKind } from "./MemoryKind";
 import type { MemoryRecordId } from "./MemoryRecordId";
+import type { MergeCheckDto } from "./MergeCheckDto";
+import type { MergeEntryId } from "./MergeEntryId";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelDefaults } from "./ModelDefaults";
 import type { NewAgent } from "./NewAgent";
@@ -240,7 +242,31 @@ project: ProjectId, } | { "type": "get_overlaps",
 /**
  * Project whose overlaps to list.
  */
-project_id: ProjectId, } | { "type": "get_task_review", 
+project_id: ProjectId, } | { "type": "get_merge_queue", 
+/**
+ * Project whose queue to list.
+ */
+project: ProjectId, } | { "type": "cancel_merge", 
+/**
+ * Task whose queue entries to cancel.
+ */
+task: TaskId, } | { "type": "retry_merge", 
+/**
+ * Entry to retry.
+ */
+entry: MergeEntryId, } | { "type": "set_merge_checks", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository whose checks change.
+ */
+repo: RepoId, 
+/**
+ * Replacement check list.
+ */
+checks: Array<MergeCheckDto>, } | { "type": "get_task_review", 
 /**
  * Task to review.
  */

@@ -1,6 +1,7 @@
 import type {
   Agent,
   ClientMessage,
+  Overlap,
   ServerMessage,
   Task,
 } from "../src/generated";
@@ -15,6 +16,7 @@ export function handleReviewListCommand(args: {
   readonly message: RequestMessage;
   readonly agents: readonly Agent[];
   readonly tasks: Task[];
+  readonly overlaps?: readonly Overlap[];
   readonly reply: (message: ServerMessage) => void;
 }): boolean {
   const { command, id } = args.message;
@@ -46,7 +48,7 @@ export function handleReviewListCommand(args: {
       id,
       outcome: {
         status: "success",
-        output: { type: "overlaps", overlaps: [] },
+        output: { type: "overlaps", overlaps: [...(args.overlaps ?? [])] },
       },
     });
     return true;

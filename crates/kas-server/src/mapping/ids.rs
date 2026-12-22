@@ -45,6 +45,16 @@ pub(crate) fn parse_command_id(id: &wire::CommandId) -> Result<domain::CommandId
     parse_uuid_id(id.as_str(), "command")
 }
 
+/// Parses a wire merge-entry id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_merge_entry_id(
+    id: &wire::MergeEntryId,
+) -> Result<domain::MergeEntryId, ApiError> {
+    parse_uuid_id(id.as_str(), "merge entry")
+}
+
 /// Parses a wire task id into a domain id.
 ///
 /// # Errors

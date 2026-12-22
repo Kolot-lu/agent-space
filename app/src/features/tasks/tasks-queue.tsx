@@ -1,0 +1,142 @@
+import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
+import { onMergeQueueChanged, type DaemonClient } from "../../api";
+import type {
+  Agent,
+  MergeEntryDto,
+  Overlap,
+  Project,
+  ProjectRepo,
+  Task,
+  TaskId,
+} from "../../generated";
+import { EmptyState, LoadingIndicator } from "../../ui";
+import {
+  cancelQueueTask,
+  reloadTasksQueue,
+  retryQueueEntry,
+  upsertQueueEntry,
+} from "./tasks-queue-data";
+import { TasksQueueSection } from "./tasks-queue-section";
+import {
+  QUEUE_INTRO,
+  queueCount,
+  queueSections,
+  visibleQueue,
+  type QueueSection,
+} from "./tasks-queue-text";
+import { waitingReviewTasks } from "./tasks-queue-wait";
+
+export type TasksQueueProps = {
+  readonly client: DaemonClient;
+  readonly project: Project;
+  readonly tasks: readonly Task[] | null;
+  readonly agents: readonly Agent[];
+  readonly overlaps: readonly Overlap[];
+  readonly selectedId: TaskId | null;
+  readonly onSelect: (taskId: TaskId) => void;
+};
+
+/**
+ * Per-repository merge queue for the Tasks → Merge queue view.
+ */
+export function TasksQueue(props: TasksQueueProps) {
+  const entries = signal<MergeEntryDto[]>([]);
+  const repos = signal<ProjectRepo[]>(props.project.repos);
+  const loading = signal(true);
+  const busy = signal(false);
+  const error = signal<string | null>(null);
+  const sections = () => queueSections(repos(), entries());
+  const empty = () =>
+    !loading() &&
+    queueCount(entries()) === 0 &&
+    waitingCount(repos(), props.tasks, props.agents, entries()) === 0 &&
+    sections().every((section) => section.optedIn);
+
+  effect(() => {
+    const client = props.client;
+    const project = props.project;
+    loading.set(true);
+    void reloadTasksQueue(client, project, entries, repos, error).finally(() =>
+      loading.set(false),
+    );
+    const stop = onMergeQueueChanged(client, (changedProject, entry) => {
+      if (changedProject !== project.id) {
+        return;
+      }
+      entries.update((list) => upsertQueueEntry(list, entry));
+    });
+    cleanup(stop);
+  });
+
+  return (
+    <Scroll
+      testID="tasks-queue"
+      class="flex-1 min-h-0"
+      contentClass="px-5 pb-5 gap-3"
+    >
+      <Text class="text-[13px] leading-[18px] text-muted-foreground">
+        {QUEUE_INTRO}
+      </Text>
+      <If when={loading()}>
+        <LoadingIndicator testID="tasks-queue-loading" label="Loading merge queue" />
+      </If>
+      <If when={error() != null}>
+        <Text testID="tasks-queue-error" class="text-[13px] text-destructive">
+          {error()}
+        </Text>
+      </If>
+      <If when={empty()}>
+        <EmptyState
+          testID="tasks-queue-empty"
+          title="Merge queue is empty"
+          description="Approved tasks wait here while their repository checks run."
+        />
+      </If>
+      <If when={!loading() && !empty()}>
+        <Each of={sections()} key={(section: QueueSection) => section.repo.id}>
+          {(section) => (
+            <TasksQueueSection
+              client={props.client}
+              section={section()}
+              repos={repos()}
+              entries={visibleQueue(entries())}
+              tasks={props.tasks}
+              agents={props.agents}
+              overlaps={props.overlaps}
+              selectedId={props.selectedId}
+              busy={busy()}
+              onSelect={props.onSelect}
+              onRetry={(id) =>
+                void retryQueueEntry(props.client, id, busy, error, entries)
+              }
+              onCancel={(task) =>
+                void cancelQueueTask(
+                  props.client,
+                  task,
+                  props.project,
+                  busy,
+                  error,
+                  entries,
+                  repos,
+                )
+              }
+            />
+          )}
+        </Each>
+      </If>
+    </Scroll>
+  );
+}
+
+function waitingCount(
+  repos: readonly ProjectRepo[],
+  tasks: readonly Task[] | null,
+  agents: readonly Agent[],
+  entries: readonly MergeEntryDto[],
+): number {
+  return repos.reduce(
+    (sum, repo) =>
+      sum + waitingReviewTasks(repo, repos, tasks, agents, entries).length,
+    0,
+  );
+}

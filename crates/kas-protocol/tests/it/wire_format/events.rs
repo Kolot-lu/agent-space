@@ -116,6 +116,7 @@ fn project_includes_repos() {
             roles: vec!["core".into()],
             primary: true,
             remote: Some("https://example.test/demo.git".into()),
+            merge_checks: Vec::new(),
         }],
         storage_path: None,
     };
@@ -136,7 +137,8 @@ fn project_includes_repos() {
                 "default_branch": "main",
                 "roles": ["core"],
                 "primary": true,
-                "remote": "https://example.test/demo.git"
+                "remote": "https://example.test/demo.git",
+                "merge_checks": []
             }]
         }),
     );

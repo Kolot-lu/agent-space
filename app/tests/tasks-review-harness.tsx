@@ -9,11 +9,13 @@ import {
 } from "../src/features/workspace";
 import { Button } from "../src/ui";
 import { TopBar } from "../src/shell/top-bar";
+import type { MergeEntryDto } from "../src/generated";
 import {
   bindTasksReviewFakeDaemon,
   type TasksReviewDaemon,
 } from "./tasks-review-fake-daemon";
 import {
+  REVIEW_PROJECT,
   REVIEW_TASK_CHECKPOINTS,
   REVIEW_TASK_CLEAN,
   REVIEW_TASK_CONFLICTS,
@@ -33,6 +35,9 @@ export type TasksReviewHarnessView =
   | "review-merged"
   | "review-dirty"
   | "review-queued"
+  | "review-merge-checking"
+  | "review-merge-blocked"
+  | "review-merge-queued"
   | "review-approve-conflicts"
   | "review-inplace"
   | "review-empty"
@@ -54,6 +59,7 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
   function Harness() {
     const ready = signal(false);
     const lastCmd = signal("none");
+    const cmdLog = signal("none");
     const socket = new FakeWebSocket({ autoOpen: true });
     const client = createDaemonClient({
       token: "test-token",
@@ -63,8 +69,14 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     const daemon: TasksReviewDaemon = bindTasksReviewFakeDaemon({
       socket,
       agents: SAMPLE_AGENTS,
+      project: SAMPLE_WORKSPACE_PROJECT,
       onReady: () => ready.set(true),
-      onCommand: (type) => lastCmd.set(type),
+      onCommand: (type) => {
+        lastCmd.set(type);
+        cmdLog.update((prev) =>
+          `${prev} ${type}`.trim().split(" ").slice(-8).join(" "),
+        );
+      },
     });
 
     if (view === "review-merged") {
@@ -81,6 +93,35 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     }
     if (view === "review-inplace") {
       daemon.setApproveOutcome({ type: "done", merges: [] });
+    }
+    if (view === "review-merge-queued") {
+      daemon.setMergeQueue([
+        queueEntry(REVIEW_TASK_CLEAN, "app", { type: "queued" }),
+      ]);
+    }
+    if (view === "review-merge-checking") {
+      daemon.setMergeQueue([
+        queueEntry(REVIEW_TASK_CLEAN, "app", {
+          type: "checking",
+          done: 2,
+          total: 3,
+        }),
+      ]);
+    }
+    if (view === "review-merge-blocked") {
+      daemon.setMergeQueue([
+        queueEntry(REVIEW_TASK_CLEAN, "app", {
+          type: "checking",
+          done: 2,
+          total: 3,
+        }),
+        queueEntry(
+          REVIEW_TASK_CLEAN,
+          "api",
+          { type: "blocked", reason: { type: "target_moving" } },
+          "22222222-2222-4222-8222-222222222202",
+        ),
+      ]);
     }
     if (view === "review-queued") {
       daemon.setApproveOutcome({
@@ -175,6 +216,12 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
         >
           {lastCmd()}
         </Text>
+        <Text
+          testID="tasks-review-cmd-log"
+          class="absolute left-0 top-0 w-px h-px opacity-0"
+        >
+          {cmdLog()}
+        </Text>
         <Button
           label="Bump review"
           size="sm"
@@ -232,12 +279,21 @@ export function seedTaskId(view: TasksReviewHarnessView): string {
       return REVIEW_TASK_CHECKPOINTS;
     case "timeline-empty":
       return REVIEW_TASK_TODO;
-    case "review-clean":
-    case "review-merged":
-    case "review-dirty":
-    case "review-queued":
-    case "review-approve-conflicts":
     default:
       return REVIEW_TASK_CLEAN;
   }
+}
+
+function queueEntry(
+  task: string,
+  repoName: string,
+  step: MergeEntryDto["step"],
+  id = "22222222-2222-4222-8222-222222222201",
+): MergeEntryDto {
+  const api = repoName === "api";
+  return {
+    id, project: REVIEW_PROJECT, task, repo_name: repoName, step,
+    repo: api ? "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    branch: "kas/shop/backend", target: "main", attempts: 0, queued_at: 1, updated_at: 1,
+  };
 }

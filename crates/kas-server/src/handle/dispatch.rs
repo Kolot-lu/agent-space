@@ -29,6 +29,14 @@ impl Handler {
             }
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
+            Command::GetMergeQueue { project } => self.get_merge_queue(project).await,
+            Command::CancelMerge { task } => self.cancel_merge(task).await,
+            Command::RetryMerge { entry } => self.retry_merge(entry).await,
+            Command::SetMergeChecks {
+                project,
+                repo,
+                checks,
+            } => self.set_merge_checks(project, repo, checks).await,
             Command::GetTaskReview { task } => self.get_task_review(task).await,
             Command::ApproveTask { task } => self.approve_task(task).await,
             Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,

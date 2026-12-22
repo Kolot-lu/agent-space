@@ -2,8 +2,8 @@
 
 use crate::dto::{
     Agent, AgentEvent, BudgetStatusDto, CommandLimits, CommandRun, FeedEntryDto, InstallProgress,
-    Message, PermissionRequest, Project, ProviderSetupStatus, ReportDto, ResourceView,
-    SemanticSearchStatus, SystemLoad, Task,
+    MergeEntryDto, Message, PermissionRequest, Project, ProviderSetupStatus, ReportDto,
+    ResourceView, SemanticSearchStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ChangesetId, ProjectId, QuestionId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -216,5 +216,12 @@ pub enum Event {
         project: ProjectId,
         /// Task whose review changed.
         task: TaskId,
+    },
+    /// A merge-queue entry changed. Clients update the Review tab from `entry`.
+    MergeQueueChanged {
+        /// Project the entry belongs to.
+        project: ProjectId,
+        /// Entry after the step change.
+        entry: MergeEntryDto,
     },
 }

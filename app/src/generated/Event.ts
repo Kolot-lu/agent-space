@@ -8,6 +8,7 @@ import type { CommandLimits } from "./CommandLimits";
 import type { CommandRun } from "./CommandRun";
 import type { FeedEntryDto } from "./FeedEntryDto";
 import type { InstallProgress } from "./InstallProgress";
+import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
@@ -204,4 +205,12 @@ project: ProjectId,
 /**
  * Task whose review changed.
  */
-task: TaskId, };
+task: TaskId, } | { "type": "merge_queue_changed", 
+/**
+ * Project the entry belongs to.
+ */
+project: ProjectId, 
+/**
+ * Entry after the step change.
+ */
+entry: MergeEntryDto, };

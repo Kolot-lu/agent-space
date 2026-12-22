@@ -119,6 +119,7 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.settings),
         Arc::clone(&services.model_catalog),
         Arc::clone(&services.review),
+        Arc::clone(&services.merge_queue),
         Arc::clone(&services.checkpoints),
         Arc::clone(&services.limits),
         Arc::clone(&services.memory),

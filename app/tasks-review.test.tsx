@@ -123,6 +123,28 @@ test("send back validates empty and sends comment", async () => {
   );
 });
 
+test("queued review hides Approve and keeps Send back", async () => {
+  const app = await openTasksBoard("./tests/test-tasks-review-merge-queued.tsx");
+  await pressTaskCard(app, REVIEW_TASK_CLEAN);
+  await app.waitFor("id:review-merge-queue-queued");
+  expect(app.shows("id:review-approve")).toBe(false);
+  expect(app.shows("id:review-send-back-button")).toBe(true);
+  expect(app.shows("id:review-merge-cancel")).toBe(true);
+});
+
+test("send back while queued only sends send_back_task", async () => {
+  const app = await openTasksBoard("./tests/test-tasks-review-merge-queued.tsx");
+  await pressTaskCard(app, REVIEW_TASK_CLEAN);
+  await app.waitFor("id:review-send-back-input");
+  await app.type("id:review-send-back-input", "Please add tests");
+  await app.press("id:review-send-back-button");
+  await app.waitUntil(
+    () => app.accessibility("id:task-detail-status")?.label === "In progress",
+  );
+  expect(app.texts().join("\n")).toContain("send_back_task");
+  expect(app.texts().join("\n")).not.toContain("cancel_merge");
+});
+
 test("queued approve result stays in review", async () => {
   const app = await openTasksBoard("./tests/test-tasks-review-queued.tsx");
   await pressTaskCard(app, REVIEW_TASK_CLEAN);

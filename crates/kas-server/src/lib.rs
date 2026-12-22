@@ -25,10 +25,10 @@ pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
-    ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
-    ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
-    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TimelineService, ToolingService, UsageService,
+    MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
+    PlanService, ProviderSetupService, QuestionService, ReportService, ResourceGovernor,
+    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
+    StorageService, TimelineService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -87,6 +87,8 @@ pub struct UiHost {
     pub storage: Arc<StorageService>,
     /// Overlap detection across active tasks.
     pub overlap: Arc<OverlapService>,
+    /// Per-repo merge queue.
+    pub merge_queue: Arc<MergeQueueService>,
     /// Work reports and the project feed, shared with `/mcp`.
     pub reports: Arc<ReportService>,
     /// Per-project autonomy policy, stop conditions and resume.
@@ -142,6 +144,7 @@ pub struct UiServer {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    merge_queue: Arc<MergeQueueService>,
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
@@ -200,6 +203,7 @@ impl UiServer {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            merge_queue: host.merge_queue,
             reports: host.reports,
             autonomy: host.autonomy,
             secrets: host.secrets,
@@ -243,6 +247,7 @@ impl UiServer {
             governor: self.governor,
             storage: self.storage,
             overlap: self.overlap,
+            merge_queue: self.merge_queue,
             reports: self.reports,
             autonomy: self.autonomy,
             secrets: self.secrets,

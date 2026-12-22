@@ -132,6 +132,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       </If>
       <If when={props.selection.type === "tasks"}>
         <TasksScreen
+          project={props.project}
           tasks={props.tasks}
           agents={props.agents}
           client={props.client}

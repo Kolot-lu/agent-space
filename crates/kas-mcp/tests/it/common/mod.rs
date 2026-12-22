@@ -6,6 +6,8 @@ pub(crate) mod commands;
 pub(crate) mod fixture;
 pub(crate) mod hide;
 pub(crate) mod http;
+pub(crate) mod mcp_storage;
+pub(crate) mod merge_queue;
 pub(crate) mod permissions;
 pub(crate) mod questions;
 

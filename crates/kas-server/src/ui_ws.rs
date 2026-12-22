@@ -17,10 +17,10 @@ use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
-    ModelCatalogService, OnboardingService, OverlapService, PanicService, PlanService,
-    ProviderSetupService, QuestionService, ReportService, ResourceGovernor, ReviewService,
-    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TimelineService, ToolingService, UsageService,
+    MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
+    PlanService, ProviderSetupService, QuestionService, ReportService, ResourceGovernor,
+    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
+    StorageService, TimelineService, ToolingService, UsageService,
 };
 use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use std::sync::Arc;
@@ -50,6 +50,7 @@ pub(crate) struct UiState {
     pub(crate) governor: Arc<ResourceGovernor>,
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
+    pub(crate) merge_queue: Arc<MergeQueueService>,
     pub(crate) reports: Arc<ReportService>,
     pub(crate) autonomy: Arc<AutonomyService>,
     pub(crate) secrets: Arc<SecretsService>,
@@ -114,6 +115,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             governor: Arc::clone(&state.governor),
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),
+            merge_queue: Arc::clone(&state.merge_queue),
             reports: Arc::clone(&state.reports),
             autonomy: Arc::clone(&state.autonomy),
             secrets: Arc::clone(&state.secrets),
@@ -289,11 +291,9 @@ async fn send_json(
     sender: &mut SplitSink<WebSocket, Message>,
     message: &ServerMessage,
 ) -> Result<(), ()> {
-    let Ok(payload) = serde_json::to_string(message) else {
-        return Err(());
-    };
-    if sender.send(Message::Text(payload.into())).await.is_err() {
-        return Err(());
-    }
-    Ok(())
+    let payload = serde_json::to_string(message).map_err(|_| ())?;
+    sender
+        .send(Message::Text(payload.into()))
+        .await
+        .map_err(|_| ())
 }

@@ -10,6 +10,7 @@ mod exec_resolve;
 mod gate;
 mod limits;
 mod mcp_http;
+mod merge_queue;
 mod overlaps;
 mod parity;
 mod project_scope;

@@ -104,6 +104,7 @@ impl MergeQueueService {
                 now,
             })?;
             self.entries.insert(&entry).await?;
+            self.publish(&entry);
             let position = self.position_of(&entry).await?;
             queued.push(QueuedRepo {
                 repo: review.repo,

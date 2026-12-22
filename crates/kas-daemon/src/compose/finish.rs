@@ -143,6 +143,7 @@ pub(super) fn assemble_services(
             graph.merge_queue.bind_review(Arc::clone(&review));
             review
         },
+        merge_queue: Arc::clone(&graph.merge_queue),
         checkpoints: graph.checkpoints,
         timeline: graph.timeline,
         reports: graph.reports,

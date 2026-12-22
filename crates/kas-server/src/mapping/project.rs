@@ -119,7 +119,7 @@ fn icon_color_in(color: IconColor) -> domain::IconColor {
         .unwrap_or(domain::IconColor::Gray)
 }
 
-fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>) -> ProjectRepo {
+pub(crate) fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>) -> ProjectRepo {
     ProjectRepo {
         id: wire::RepoId::new(repo.id().to_string()),
         name: repo.name().as_str().to_owned(),
@@ -132,6 +132,14 @@ fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>) -> Project
             .collect(),
         primary: primary == Some(repo.id()),
         remote: repo.remote().map(str::to_owned),
+        merge_checks: repo
+            .merge_checks()
+            .iter()
+            .map(|check| kas_protocol::MergeCheckDto {
+                name: check.name().to_owned(),
+                argv: check.argv().to_vec(),
+            })
+            .collect(),
     }
 }
 

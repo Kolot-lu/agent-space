@@ -7,7 +7,17 @@ use kas_domain::{MergeEntry, MergeStep};
 impl MergeQueueService {
     /// Single write point for step changes.
     pub(super) async fn save_step(&self, entry: &MergeEntry) -> AppResult<()> {
-        self.entries.update(entry).await
+        self.entries.update(entry).await?;
+        self.publish(entry);
+        Ok(())
+    }
+
+    /// Publishes one queue-entry change.
+    pub(super) fn publish(&self, entry: &MergeEntry) {
+        self.deps.bus.publish(crate::AppEvent::MergeQueueChanged {
+            project: entry.project(),
+            entry: entry.clone(),
+        });
     }
 }
 

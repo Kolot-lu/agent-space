@@ -29,6 +29,11 @@ pub struct ProjectRepo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub remote: Option<String>,
+    /// Merge checks that opt this repository into the merge queue.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<crate::dto::MergeCheckDto>>")]
+    #[ts(optional)]
+    pub merge_checks: Vec<crate::dto::MergeCheckDto>,
 }
 
 /// Palette key for emoji project icons.

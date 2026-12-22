@@ -2,8 +2,9 @@
 
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, CommandRun, FeedEntry, Message,
-    PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, SecretId, Task, TaskId,
+    Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, CommandRun, FeedEntry, MergeEntry,
+    Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, SecretId, Task,
+    TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -211,6 +212,13 @@ pub enum AppEvent {
         project: ProjectId,
         /// Task whose review changed.
         task: TaskId,
+    },
+    /// A merge-queue entry changed.
+    MergeQueueChanged {
+        /// Project the entry belongs to.
+        project: ProjectId,
+        /// Entry after the step change.
+        entry: MergeEntry,
     },
 }
 

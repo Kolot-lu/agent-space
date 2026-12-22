@@ -18,6 +18,7 @@ mod ids;
 mod limit;
 mod memory;
 mod memory_records;
+mod merge_queue;
 mod message;
 mod overlap;
 mod permission;
@@ -59,14 +60,15 @@ pub(crate) use event::{agent_event, event};
 pub(crate) use files::file_changes;
 pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_feed_entry_id,
-    parse_memory_record_id, parse_permission_request_id, parse_project_id, parse_repo_id,
-    parse_task_id, project_id_out,
+    parse_memory_record_id, parse_merge_entry_id, parse_permission_request_id, parse_project_id,
+    parse_repo_id, parse_task_id, project_id_out,
 };
 pub(crate) use limit::limit_state;
 pub(crate) use memory::{memory_status, semantic_search_status};
 pub(crate) use memory_records::{
     memory_kind_in, memory_record_view, memory_search, search_kind_in,
 };
+pub(crate) use merge_queue::{merge_check_in, merge_entry};
 pub(crate) use message::message;
 pub(crate) use overlap::overlap;
 pub(crate) use permission::permission_request;
@@ -75,7 +77,7 @@ pub(crate) use plan::{
     plan_deleted, plan_edge_in, plan_layout, plan_node, plan_overview, plan_phase, progress_report,
     task_plan_in,
 };
-pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in};
+pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in, project_repo};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use questions::{parse_question_id, question, save_as_in};
 pub(crate) use report::{feed_entry, report};

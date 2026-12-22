@@ -14,6 +14,8 @@ mod autonomy;
 mod checkpoints;
 mod feed;
 mod helpers;
+mod merge_queue;
+mod merge_queue_text;
 mod overlaps;
 mod permissions;
 mod project;

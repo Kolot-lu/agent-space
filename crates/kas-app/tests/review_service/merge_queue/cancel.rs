@@ -29,6 +29,27 @@ async fn target_dirty_blocks_and_retry_requeues() {
 }
 
 #[tokio::test]
+async fn send_back_cancels_queue_and_kills_check() {
+    let fx = armed().await;
+    push_ready(&fx, FakeProcessScript::hanging(4));
+    let task = queued_task(&fx).await;
+    approve(&fx, &task).await;
+    wait_checking(&fx, task.id()).await;
+    fx.review_fx
+        .review
+        .send_back(
+            kas_app::ProjectScope::Owner,
+            task.id(),
+            "please fix tests".into(),
+        )
+        .await
+        .expect("send_back");
+    wait_cancelled(&fx, task.id()).await;
+    assert!(fx.runner.spawned().iter().any(|p| p.was_killed()));
+    assert_eq!(task_status(&fx, &task).await, TaskStatus::InProgress);
+}
+
+#[tokio::test]
 async fn cancel_kills_running_check() {
     let fx = armed().await;
     push_ready(&fx, FakeProcessScript::hanging(3));

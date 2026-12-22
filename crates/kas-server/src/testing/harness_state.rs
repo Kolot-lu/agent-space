@@ -70,4 +70,6 @@ pub struct UiHarness {
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.
     pub shutdown: crate::ShutdownHandle,
+    /// In-memory merge-queue rows tests may seed.
+    pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
 }

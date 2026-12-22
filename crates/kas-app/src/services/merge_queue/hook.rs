@@ -33,6 +33,14 @@ impl ReviewService {
         }))
     }
 
+    /// Cancels active queue entries when send-back runs and the queue is bound.
+    pub(crate) async fn cancel_queued_task(&self, task: TaskId) -> AppResult<()> {
+        let Some(queue) = crate::services::lock(&self.merge_queue).clone() else {
+            return Ok(());
+        };
+        queue.cancel_task(task).await.map(|_| ())
+    }
+
     /// Marks a task done after every merge-queue entry merged.
     pub(crate) async fn complete_queued(
         &self,

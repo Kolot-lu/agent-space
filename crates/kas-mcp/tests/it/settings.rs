@@ -26,7 +26,10 @@ async fn coordinator_and_worker_tool_names_omit_approve_reject_retry() {
         for name in &names {
             let lower = name.to_ascii_lowercase();
             assert!(
-                !lower.contains("approve") && !lower.contains("reject") && !lower.contains("retry"),
+                name == "retry_merge"
+                    || (!lower.contains("approve")
+                        && !lower.contains("reject")
+                        && !lower.contains("retry")),
                 "tool name `{name}` looks like an approval path"
             );
         }

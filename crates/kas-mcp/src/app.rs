@@ -5,10 +5,10 @@ use kas_app::ports::CompletionGate;
 use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
-    CommandService, Deps, LimitService, MailboxService, ModelCatalogService, OnboardingService,
-    OverlapService, PlanService, ProjectService, ReportService, ResourceGovernor, ReviewService,
-    ReviewerService, SecretsService, SettingsService, StatsService, StorageService, TaskService,
-    ToolingService, UsageService,
+    CommandService, Deps, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
+    OnboardingService, OverlapService, PlanService, ProjectService, ReportService,
+    ResourceGovernor, ReviewService, ReviewerService, SecretsService, SettingsService,
+    StatsService, StorageService, TaskService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -16,6 +16,7 @@ use time::UtcOffset;
 /// Services MCP tools call into. Construct once at the composition root.
 pub struct McpApp {
     review: Arc<ReviewService>,
+    merge_queue: Arc<MergeQueueService>,
     checkpoints: Arc<CheckpointService>,
     limits: Arc<LimitService>,
     local_offset: UtcOffset,
@@ -51,6 +52,7 @@ impl Clone for McpApp {
     fn clone(&self) -> Self {
         Self {
             review: Arc::clone(&self.review),
+            merge_queue: Arc::clone(&self.merge_queue),
             checkpoints: Arc::clone(&self.checkpoints),
             limits: Arc::clone(&self.limits),
             local_offset: self.local_offset,
@@ -105,6 +107,7 @@ impl McpApp {
         settings: Arc<SettingsService>,
         model_catalog: Arc<ModelCatalogService>,
         review: Arc<ReviewService>,
+        merge_queue: Arc<MergeQueueService>,
         checkpoints: Arc<CheckpointService>,
         limits: Arc<LimitService>,
         memory: Arc<MemoryService>,
@@ -113,6 +116,7 @@ impl McpApp {
     ) -> Self {
         let app = Self {
             review,
+            merge_queue,
             checkpoints,
             limits,
             local_offset,
@@ -295,6 +299,12 @@ impl McpApp {
     #[must_use]
     pub fn review(&self) -> &ReviewService {
         &self.review
+    }
+
+    /// Per-repo merge queue (same instance as the UI server).
+    #[must_use]
+    pub fn merge_queue(&self) -> &MergeQueueService {
+        &self.merge_queue
     }
 
     /// Task worktree checkpoints / rollback (same instance as the UI server).

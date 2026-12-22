@@ -70,6 +70,12 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
     reports.bind_usage(Arc::clone(&usage));
     let stats = super::test_stats_service(&deps, &settings);
     let review = review.with_autonomy(Arc::clone(&autonomy));
+    let (merge_queue, merge_entries) = super::merge_queue::test_merge_queue(
+        &deps,
+        Arc::clone(&commands),
+        Arc::clone(&mailbox),
+        &review,
+    );
     let setup_probe = Arc::new(ScriptedProviderSetup::new());
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let data = DataService::new(
@@ -193,6 +199,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
+            merge_queue,
             reports: Arc::clone(&reports),
             autonomy: Arc::clone(&autonomy),
             secrets: Arc::clone(&secrets_service),
@@ -257,5 +264,6 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         secret_files,
         semantic_settings,
         shutdown,
+        merge_entries,
     }
 }

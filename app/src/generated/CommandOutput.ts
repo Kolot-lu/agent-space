@@ -26,6 +26,7 @@ import type { McpServerViewDto } from "./McpServerViewDto";
 import type { MemoryRecordView } from "./MemoryRecordView";
 import type { MemorySearchView } from "./MemorySearchView";
 import type { MemoryStatus } from "./MemoryStatus";
+import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
@@ -44,6 +45,7 @@ import type { PlanPhase } from "./PlanPhase";
 import type { ProgressReport } from "./ProgressReport";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
+import type { ProjectRepo } from "./ProjectRepo";
 import type { ProjectSettingsDto } from "./ProjectSettingsDto";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
@@ -120,7 +122,19 @@ tasks: Array<Task>, } | { "type": "overlaps",
 /**
  * Pairs sorted with `task_a` before `task_b`.
  */
-overlaps: Array<Overlap>, } | { "type": "task", 
+overlaps: Array<Overlap>, } | { "type": "merge_queue", 
+/**
+ * Entries oldest first.
+ */
+entries: Array<MergeEntryDto>, } | { "type": "merge_entry", 
+/**
+ * Entry after the mutation.
+ */
+entry: MergeEntryDto, } | { "type": "repo", 
+/**
+ * Repository snapshot including merge checks.
+ */
+repo: ProjectRepo, } | { "type": "task", 
 /**
  * Task.
  */

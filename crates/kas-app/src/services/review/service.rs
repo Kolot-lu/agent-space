@@ -156,6 +156,7 @@ impl ReviewService {
             ));
         }
         self.reviewer_gate(scope, task_id).await?;
+        self.cancel_queued_task(task_id).await?;
         let title = before.title().as_str().to_owned();
         let project = before.project_id();
         let assignee = before.assignee();

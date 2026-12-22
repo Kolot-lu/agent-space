@@ -106,6 +106,10 @@ wire_id!(
     /// Opaque task-review id string on the wire.
     ReviewId
 );
+wire_id!(
+    /// Opaque merge-queue entry id string on the wire.
+    MergeEntryId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

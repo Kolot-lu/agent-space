@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import { Button, Tooltip } from "nsh/base";
 import { Icon, type IconColorToken, type IconName } from "./icons";
 
-export type ChipTone = "default" | "warning";
+export type ChipTone = "default" | "warning" | "fail";
 
 export type ChipProps = {
   readonly label: string;
@@ -20,7 +20,7 @@ export type ChipProps = {
   readonly wrap?: boolean;
   /** Cut a long label with an ellipsis instead of overflowing. */
   readonly truncate?: boolean;
-  /** Warning uses the waiting-status color and warn icon unless `icon` is set. */
+  /** Warning uses wait tokens; fail uses fail tokens. Default icon unless `icon` is set. */
   readonly tone?: ChipTone;
 };
 
@@ -101,7 +101,13 @@ function chipIcon(icon: IconName | undefined, tone: ChipTone): IconName | undefi
   if (icon != null) {
     return icon;
   }
-  return tone === "warning" ? "warn" : undefined;
+  if (tone === "warning") {
+    return "warn";
+  }
+  if (tone === "fail") {
+    return "x-circle";
+  }
+  return undefined;
 }
 
 function ChipBody(props: {
@@ -172,6 +178,9 @@ function chipTextClass(props: {
   if (props.tone === "warning") {
     return "text-[11px] leading-[14px] text-s-wait";
   }
+  if (props.tone === "fail") {
+    return "text-[11px] leading-[14px] text-s-fail";
+  }
   return "text-[11px] text-muted-foreground";
 }
 
@@ -181,6 +190,9 @@ function chipIconColor(selected: boolean, tone: ChipTone): IconColorToken {
   }
   if (tone === "warning") {
     return "s-wait";
+  }
+  if (tone === "fail") {
+    return "s-fail";
   }
   return "muted-foreground";
 }

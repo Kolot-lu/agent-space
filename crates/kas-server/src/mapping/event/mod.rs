@@ -114,6 +114,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::UsageChanged { project } => usage_changed(project),
         AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
+        AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
     }
     .into()
@@ -180,6 +181,13 @@ fn question_changed(project: kas_domain::ProjectId, question: kas_domain::Questi
 fn usage_changed(project: kas_domain::ProjectId) -> Event {
     Event::UsageChanged {
         project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn merge_queue_changed(project: kas_domain::ProjectId, entry: &kas_domain::MergeEntry) -> Event {
+    Event::MergeQueueChanged {
+        project: wire::ProjectId::new(project.to_string()),
+        entry: super::merge_entry(entry),
     }
 }
 

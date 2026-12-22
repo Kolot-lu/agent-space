@@ -3,15 +3,16 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, EnvImportItemDto,
-    Estimate, IsolationMode, McpServerWriteDto, MemoryKind, ModelChoice, ModelDefaults,
-    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
+    Estimate, IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice,
+    ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
+    RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto,
+    SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
     UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
-    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId, SecretId, TaskId,
+    MergeEntryId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId,
+    SecretId, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -232,6 +233,34 @@ pub enum Command {
     GetOverlaps {
         /// Project whose overlaps to list.
         project_id: ProjectId,
+    },
+    /// Lists merge-queue entries for a project.
+    /// Returns [`CommandOutput::MergeQueue`](crate::CommandOutput::MergeQueue).
+    GetMergeQueue {
+        /// Project whose queue to list.
+        project: ProjectId,
+    },
+    /// Cancels active and blocked merge-queue entries of a task.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    CancelMerge {
+        /// Task whose queue entries to cancel.
+        task: TaskId,
+    },
+    /// Retries a blocked merge-queue entry.
+    /// Returns [`CommandOutput::MergeEntry`](crate::CommandOutput::MergeEntry).
+    RetryMerge {
+        /// Entry to retry.
+        entry: MergeEntryId,
+    },
+    /// Replaces a repository's merge checks.
+    /// Returns [`CommandOutput::Repo`](crate::CommandOutput::Repo).
+    SetMergeChecks {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository whose checks change.
+        repo: RepoId,
+        /// Replacement check list.
+        checks: Vec<MergeCheckDto>,
     },
     /// Branch review snapshot for a task in Review.
     /// Returns [`CommandOutput::TaskReview`](crate::CommandOutput::TaskReview).

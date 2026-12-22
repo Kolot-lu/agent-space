@@ -62,6 +62,21 @@ pub enum CommandOutput {
         /// Pairs sorted with `task_a` before `task_b`.
         overlaps: Vec<dto::Overlap>,
     },
+    /// Merge-queue entries for a project.
+    MergeQueue {
+        /// Entries oldest first.
+        entries: Vec<dto::MergeEntryDto>,
+    },
+    /// One merge-queue entry after retry.
+    MergeEntry {
+        /// Entry after the mutation.
+        entry: dto::MergeEntryDto,
+    },
+    /// One project repository after merge checks change.
+    Repo {
+        /// Repository snapshot including merge checks.
+        repo: dto::ProjectRepo,
+    },
     /// A single task.
     Task {
         /// Task.

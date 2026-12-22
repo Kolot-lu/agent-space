@@ -1,10 +1,12 @@
-import { Text } from "nsh";
+import { Text, View } from "nsh";
 import { Toggle, ToggleGroup, Tooltip } from "nsh/base";
+import { Icon, type IconName } from "./icons";
 
 export type SegmentedOption<T extends string> = {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
+  readonly icon?: IconName;
 };
 
 export type SegmentedControlProps<T extends string> = {
@@ -73,14 +75,30 @@ export function SegmentedControl<T extends string>(
               "disabled:opacity-50",
             ].join(" ")}
           >
-            <Text
-              class={[
-                "text-[12px] leading-[16px] text-muted-foreground",
-                "group-aria-pressed:text-foreground group-aria-pressed:font-medium",
-              ].join(" ")}
-            >
-              {option().label}
-            </Text>
+            <View class="flex-row items-center gap-1">
+              <If when={option().icon}>
+                {(name) => (
+                  <Icon
+                    name={name()}
+                    size={12}
+                    color={
+                      props.value === option().value
+                        ? "foreground"
+                        : "muted-foreground"
+                    }
+                    decorative
+                  />
+                )}
+              </If>
+              <Text
+                class={[
+                  "text-[12px] leading-[16px] text-muted-foreground",
+                  "group-aria-pressed:text-foreground group-aria-pressed:font-medium",
+                ].join(" ")}
+              >
+                {option().label}
+              </Text>
+            </View>
           </Toggle>
         )}
       </Each>

@@ -133,6 +133,12 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
     let review = kas_app::ReviewService::new(deps.clone(), Arc::clone(&mailbox))
         .with_checkpoints(Arc::clone(&checkpoints));
+    let (merge_queue, _) = kas_server::testing::test_merge_queue(
+        &deps,
+        Arc::clone(&commands),
+        Arc::clone(&mailbox),
+        &review,
+    );
     let timeline = kas_app::TimelineService::new(deps.clone(), Arc::clone(&commands));
     let model_catalog = Arc::new(kas_app::ModelCatalogService::new(
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
@@ -199,6 +205,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         governor: Arc::clone(&governor),
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
+        merge_queue,
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),
         autonomy: Arc::clone(&bind_autonomy),
         secrets: bind_secrets,

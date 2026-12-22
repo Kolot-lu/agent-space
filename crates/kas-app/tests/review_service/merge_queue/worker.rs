@@ -18,6 +18,12 @@ async fn failed_check_sends_back_with_digest() {
     let task = queued_task(&fx).await;
     approve(&fx, &task).await;
     wait_sent_back(&fx, task.id()).await;
+    let listed = fx.queue.list(fx.review_fx.project).await.expect("list");
+    assert!(
+        listed
+            .iter()
+            .any(|entry| matches!(entry.step(), MergeStep::SentBack { .. }))
+    );
     assert_eq!(task_status(&fx, &task).await, TaskStatus::InProgress);
 }
 
@@ -138,4 +144,49 @@ async fn two_repos_run_independently() {
             .any(|e| { e.task() == task_a.id() && matches!(e.step(), MergeStep::Checking { .. }) })
     );
     fx.queue.cancel_task(task_a.id()).await.expect("cancel");
+}
+
+#[tokio::test]
+async fn failed_check_keeps_sent_back_and_cancels_sibling() {
+    let fx = queue_fx().await;
+    let app = app_repo();
+    let web = RepoId::from_uuid(Uuid::from_u128(3));
+    add_web_repo(&fx, web).await;
+    enable_checks(&fx, app).await;
+    enable_checks(&fx, web).await;
+    let _coord = seed_coord(&fx.review_fx).await;
+    let worker = seed_agent(
+        &fx.review_fx,
+        "multi",
+        AgentKind::Worker,
+        Some(AgentWorkspace::Worktree {
+            cwd: std::path::PathBuf::from("/wt/app"),
+            repo: app,
+            others: vec![RepoCheckout {
+                repo: web,
+                path: std::path::PathBuf::from("/wt/web"),
+            }],
+        }),
+    )
+    .await;
+    fx.review_fx
+        .workspace
+        .push_branch_review(Ok(branch_review("kas/app")));
+    fx.review_fx
+        .workspace
+        .push_branch_review(Ok(branch_review("kas/web")));
+    let task = task_in_review(&fx.review_fx, Some(worker.id())).await;
+    fx.review_fx.workspace.push_candidate_outcome(Ok(ready()));
+    fx.runner.push_script(fail_script());
+    fx.review_fx.workspace.push_candidate_outcome(Ok(ready()));
+    fx.runner.push_script(FakeProcessScript::hanging(41));
+    approve(&fx, &task).await;
+    wait_sent_back(&fx, task.id()).await;
+    wait_until(&fx, task.id(), |entries| {
+        entries.len() == 2
+            && any_step(entries, |step| matches!(step, MergeStep::SentBack { .. }))
+            && any_step(entries, |step| matches!(step, MergeStep::Cancelled))
+    })
+    .await;
+    assert_eq!(task_status(&fx, &task).await, TaskStatus::InProgress);
 }

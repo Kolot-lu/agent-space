@@ -4,6 +4,7 @@ mod agents;
 mod commands;
 mod mailbox;
 mod memory;
+mod merge_queue;
 mod models;
 mod plan;
 mod project;
@@ -20,6 +21,8 @@ pub(crate) use mailbox::{
 pub(crate) use agents::{
     AgentRefArgs, GetAgentOutputArgs, SendInputArgs, SetPermissionModeArgs, SpawnAgentArgs,
 };
+
+pub(crate) use merge_queue::{CancelMergeArgs, MergeCheckArg, RetryMergeArgs, SetMergeChecksArgs};
 
 pub(crate) use tasks::{
     AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs, CheckpointTaskArgs,

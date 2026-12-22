@@ -163,6 +163,8 @@ mod handshake;
 mod limits;
 #[path = "ws_client/memory.rs"]
 mod memory;
+#[path = "ws_client/merge_queue.rs"]
+mod merge_queue;
 #[path = "ws_client/messages.rs"]
 mod messages;
 #[path = "ws_client/overlaps.rs"]

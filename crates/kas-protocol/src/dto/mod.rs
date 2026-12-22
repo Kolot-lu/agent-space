@@ -12,6 +12,7 @@ mod doctor;
 mod limit;
 mod memory;
 mod memory_records;
+mod merge_queue;
 mod message;
 mod overlap;
 mod permission;
@@ -68,6 +69,7 @@ pub use memory_records::{
     KindCount, MemoryHit, MemoryKind, MemoryRecordView, MemorySearchView, RecordStatus,
     RecordVersion, SearchKind, SearchMode,
 };
+pub use merge_queue::{MergeCheckDto, MergeEntryDto, MergeFailureDto, MergeStepDto};
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use overlap::Overlap;
 pub use permission::{

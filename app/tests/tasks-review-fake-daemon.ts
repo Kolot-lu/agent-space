@@ -1,6 +1,16 @@
 import { PROTOCOL_VERSION } from "../src/api/constants";
 import type { FakeWebSocket } from "../src/api/fake-socket";
-import type { ApproveOutcome, ClientMessage, Event, ServerMessage, Task } from "../src/generated";
+import type {
+  ApproveOutcome,
+  ClientMessage,
+  Event,
+  MergeEntryDto,
+  Project,
+  ServerMessage,
+  Task,
+} from "../src/generated";
+import { SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspace";
+import { applyQueueChange, handleMergeQueueCommand } from "./tasks-queue-fake";
 import {
   handleCheckpointCommand,
   type CheckpointHandlerState,
@@ -19,6 +29,9 @@ export type TasksReviewDaemon = {
   readonly setTasks: (tasks: Task[]) => void;
   readonly lastCommand: () => string | null;
   readonly setApproveOutcome: (outcome: ApproveOutcome) => void;
+  readonly setMergeQueue: (entries: MergeEntryDto[]) => void;
+  readonly setProject: (project: Project) => void;
+  readonly pushMergeQueueChanged: (entry: MergeEntryDto) => void;
   readonly setRollbackPaused: (paused: boolean) => void;
   readonly setTimelineTruncated: (truncated: boolean) => void;
   readonly setTimelineFailOnce: (fail: boolean) => void;
@@ -33,6 +46,8 @@ export function bindTasksReviewFakeDaemon(args: {
   readonly agents: readonly import("../src/generated").Agent[];
   readonly onReady: () => void;
   readonly onCommand?: (type: string) => void;
+  readonly project?: Project;
+  readonly overlaps?: readonly import("../src/generated").Overlap[];
 }): TasksReviewDaemon {
   let tasks = [...INITIAL_REVIEW_TASKS];
   let lastCommand: string | null = null;
@@ -52,12 +67,17 @@ export function bindTasksReviewFakeDaemon(args: {
   };
   let timelineTruncated = false;
   let timelineFailOnce = false;
+  const queueState = {
+    entries: [] as MergeEntryDto[],
+    project: args.project ?? SAMPLE_WORKSPACE_PROJECT,
+  };
 
   const originalSend = args.socket.send.bind(args.socket);
   args.socket.send = (data: string) => {
     originalSend(data);
     void handle(data);
   };
+
 
   async function handle(raw: string): Promise<void> {
     let message: ClientMessage;
@@ -67,11 +87,7 @@ export function bindTasksReviewFakeDaemon(args: {
       return;
     }
     if (message.type === "hello") {
-      reply({
-        type: "welcome",
-        protocol_version: PROTOCOL_VERSION,
-        daemon_version: "0.0.0-test",
-      });
+      reply({ type: "welcome", protocol_version: PROTOCOL_VERSION, daemon_version: "0.0.0-test" });
       queueMicrotask(() => args.onReady());
       return;
     }
@@ -81,14 +97,10 @@ export function bindTasksReviewFakeDaemon(args: {
     const { id, command } = message;
     lastCommand = command.type;
     args.onCommand?.(command.type);
-    if (
-      handleReviewListCommand({
-        message,
-        agents: args.agents,
-        tasks,
-        reply,
-      })
-    ) {
+    if (handleReviewListCommand({ message, agents: args.agents, tasks, overlaps: args.overlaps, reply })) {
+      return;
+    }
+    if (handleMergeQueueCommand({ message, state: queueState, reply })) {
       return;
     }
     if (command.type === "get_task_review") {
@@ -160,6 +172,14 @@ export function bindTasksReviewFakeDaemon(args: {
       }
       const updated: Task = { ...task, status: { type: "in_progress" } };
       tasks = tasks.map((t) => (t.id === updated.id ? updated : t));
+      queueState.entries = queueState.entries.map((entry) =>
+        entry.task === command.task &&
+        entry.step.type !== "merged" &&
+        entry.step.type !== "sent_back" &&
+        entry.step.type !== "cancelled"
+          ? { ...entry, step: { type: "cancelled" } }
+          : entry,
+      );
       reply({
         type: "response",
         id,
@@ -171,14 +191,7 @@ export function bindTasksReviewFakeDaemon(args: {
       pushEvent({ type: "task_saved", task: updated });
       return;
     }
-    if (
-      handleCheckpointCommand({
-        message,
-        tasks,
-        state: checkpointState,
-        reply,
-      })
-    ) {
+    if (handleCheckpointCommand({ message, tasks, state: checkpointState, reply })) {
       return;
     }
     if (command.type === "get_task_timeline") {
@@ -222,17 +235,11 @@ export function bindTasksReviewFakeDaemon(args: {
     if (handleReviewerCommand({ message, reply })) {
       return;
     }
-    reply({
-      type: "response",
-      id,
-      outcome: { status: "success", output: { type: "done" } },
-    });
+    reply({ type: "response", id, outcome: { status: "success", output: { type: "done" } } });
   }
 
   function reply(message: ServerMessage): void {
-    queueMicrotask(() =>
-      args.socket.simulateMessage(JSON.stringify(message)),
-    );
+    queueMicrotask(() => args.socket.simulateMessage(JSON.stringify(message)));
   }
 
   function pushEvent(event: Event): void {
@@ -247,6 +254,16 @@ export function bindTasksReviewFakeDaemon(args: {
     lastCommand: () => lastCommand,
     setApproveOutcome: (outcome) => {
       approveOutcome = outcome;
+    },
+    setMergeQueue: (entries) => {
+      queueState.entries = entries;
+    },
+    setProject: (project) => {
+      queueState.project = project;
+    },
+    pushMergeQueueChanged: (entry) => {
+      queueState.entries = applyQueueChange(queueState.entries, entry);
+      pushEvent({ type: "merge_queue_changed", project: entry.project, entry });
     },
     setRollbackPaused: (paused) => {
       checkpointState.rollbackPaused = paused;
