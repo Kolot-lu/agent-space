@@ -1,6 +1,7 @@
 //! Candidate pack sections assembled from the task, memory views and the mailbox.
 
 use super::ContextService;
+use super::budget_hint::BUDGET_LINE;
 use super::text::{
     hit_path, note_keyword_only, pack_item, pack_section, pack_symbol_line, record_line,
     rule_item_text, sender_label, summary_pack_item, task_card, unique_folders,
@@ -83,6 +84,8 @@ impl ContextService {
 
     async fn task_section(&self, task: &Task) -> AppResult<PackSection> {
         let mut items = vec![pack_item(task_card(task), PackSource::Task(task.id()))];
+        let source = PackSource::Task(task.id());
+        items.push(pack_item(BUDGET_LINE.to_owned(), source));
         items.extend(self.plan_pack_items(task).await?);
         if let Some(line) = self.secrets_hint(task).await? {
             items.push(pack_item(line, PackSource::Task(task.id())));

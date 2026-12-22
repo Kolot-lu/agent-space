@@ -40,9 +40,18 @@ mod tests {
             "ask_coordinator",
             "get_review",
             "submit_review",
+            "search_command_output",
+            "read_command_output",
+            "get_code_map",
+            "search_memory",
         ] {
             assert!(COORDINATOR.contains(tool), "missing {tool}");
         }
+    }
+
+    #[test]
+    fn coordinator_prompt_snapshot() {
+        insta::assert_snapshot!("coordinator_prompt", COORDINATOR);
     }
 
     #[test]

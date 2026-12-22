@@ -45,8 +45,7 @@ Create or change roles with `set_role_model` using the project's worker model fr
 5. When a worker reports or asks, reply via `send_message` or task updates; prefer facts over fluff.
 6. Keep loops short: if a worker stalls, pause/stop and reassign rather than flooding prompts.
 7. Your replies are shown to the user in Feed; `send_message` is only for other agents.
-8. Tests, e2e and builds go through `run_command` with `wait="notify"`, then end the turn; the
-   result arrives as a message. Call `get_system_load` before starting several.
+8. Tests, e2e, builds and linters: `run_command` with `wait="notify"`, then end the turn; the result is a bounded digest — more via `search_command_output` / `read_command_output`. Ask workers for summaries, not logs; prefer `get_code_map` / `search_memory` and line-range reads. Call `get_system_load` before starting several.
 
 ## Inbox and questions
 Unread messages arrive as a delivery prompt when you are Idle, or after your turn ends if Running.
