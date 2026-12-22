@@ -60,7 +60,12 @@ export function buildTranscriptItems(
       index += 1;
       continue;
     }
-    if (kind.type === "tool_result" || kind.type === "usage" || kind.type === "turn_finished") {
+    if (
+      kind.type === "tool_result" ||
+      kind.type === "usage" ||
+      kind.type === "turn_finished" ||
+      kind.type === "compacted"
+    ) {
       index += 1;
       continue;
     }

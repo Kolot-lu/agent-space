@@ -144,3 +144,12 @@ test("groups user_message between assistant messages", () => {
     at: 2,
   });
 });
+
+test("a compaction signal adds no transcript row", () => {
+  const items = buildTranscriptItems([
+    kindEvent(1, { type: "assistant_text", text: "Before" }),
+    kindEvent(2, { type: "compacted" }),
+    kindEvent(3, { type: "assistant_text", text: "After" }),
+  ]);
+  expect(items.map((i) => i.type)).toEqual(["message", "message"]);
+});
