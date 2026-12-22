@@ -1,10 +1,17 @@
 //! Device-wide backups, restore staging and project archives (`DataService`).
 
+mod choices;
 mod export;
+mod import;
+mod import_repos;
 mod inspect;
 mod types;
 mod upgrade;
 
+pub use choices::{
+    ImportChoice, ImportMode, ImportReport, ImportRequest, ProjectImportReport, ProjectOutcome,
+    RepoChoice, RepoOutcome, RepoReport, RepoSelection,
+};
 pub use types::{
     ArchiveDeps, ArchivePreview, ExportReport, ExportRequest, ExportSelection, FormatUpgrade,
     ProjectExport, ProjectPreview, RepoPreview,

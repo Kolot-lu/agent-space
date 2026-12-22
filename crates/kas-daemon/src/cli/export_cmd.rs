@@ -35,11 +35,11 @@ pub async fn run_import_dry_run(data_dir: Option<PathBuf>, file: PathBuf) -> Exi
     finish(run_inspect_io(data_dir, file, &mut io::stdout(), &mut io::stderr()).await)
 }
 
-fn finish(result: Result<(), u8>) -> ExitCode {
+pub(super) fn finish(result: Result<(), u8>) -> ExitCode {
     result.map_or_else(ExitCode::from, |()| ExitCode::SUCCESS)
 }
 
-fn service(
+pub(super) fn service(
     data_dir: Option<PathBuf>,
     err: &mut dyn Write,
 ) -> Result<std::sync::Arc<DataService>, u8> {
@@ -50,7 +50,7 @@ fn service(
     offline_data_service(&dir).map_err(|e| fail(err, &e))
 }
 
-fn fail(err: &mut dyn Write, message: &dyn std::fmt::Display) -> u8 {
+pub(super) fn fail(err: &mut dyn Write, message: &dyn std::fmt::Display) -> u8 {
     let _ = writeln!(err, "error: {message}");
     2
 }
@@ -137,7 +137,7 @@ pub async fn run_inspect_io(
     Ok(())
 }
 
-fn print_preview(preview: &ArchivePreview, out: &mut dyn Write) {
+pub(super) fn print_preview(preview: &ArchivePreview, out: &mut dyn Write) {
     let _ = writeln!(
         out,
         "Archive v{} from {} ({}), exported {}",

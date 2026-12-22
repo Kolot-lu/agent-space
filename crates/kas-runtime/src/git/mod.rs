@@ -2,6 +2,7 @@
 
 mod changed;
 mod checkpoint;
+mod clone;
 pub(crate) mod cmd;
 pub(crate) mod exclude;
 mod folder_scan;
@@ -15,6 +16,7 @@ mod repo_status;
 mod review;
 mod workspace;
 
+pub use clone::GitRepoCloner;
 pub use folder_scan::GitFolderScanner;
 pub use repo_files::GitRepoFiles;
 pub(crate) use repo_files::resolve_under;

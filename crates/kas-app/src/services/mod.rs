@@ -67,8 +67,10 @@ pub use context::ContextService;
 pub use coordinator::CoordinatorService;
 pub use data::{
     ArchiveDeps, ArchivePreview, DEFAULT_KEEP_DAILY, DataService, ENTITY_VERSION, ExportReport,
-    ExportRequest, ExportSelection, FormatUpgrade, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport,
-    ProjectPreview, RepoPreview, UpgradeStep, run_chain, steps_for, upgrade_row,
+    ExportRequest, ExportSelection, FormatUpgrade, ImportChoice, ImportMode, ImportReport,
+    ImportRequest, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport, ProjectImportReport,
+    ProjectOutcome, ProjectPreview, RepoChoice, RepoOutcome, RepoPreview, RepoReport,
+    RepoSelection, UpgradeStep, run_chain, steps_for, upgrade_row,
 };
 pub use forge::{ForgeClients, ForgeService, next_wait};
 pub use limit::{
@@ -124,6 +126,7 @@ pub use timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, Timel
 pub use tooling::{
     CatalogEntry, EnvBindingView, LaunchServers, LaunchSkillRef, McpRequest, McpServerView,
     ParsedServer, SkillView, ToolingService, TransportView, list_catalog, parse_mcp_json,
+    project_skills_root,
 };
 pub use usage::{BudgetInput, UsageService, UsageSummary, event_tokens};
 

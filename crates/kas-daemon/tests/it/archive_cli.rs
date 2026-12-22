@@ -8,34 +8,52 @@ use kas_daemon::{ExportCliArgs, run_export_io, run_inspect_io};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     EnvBinding, EnvValue, McpServerConfig, McpServerId, McpServerInput, McpServerName,
-    McpTransport, Project, ProjectId, ProjectName, RoleFilter, RoleName, Task, TaskId, TaskSpec,
-    TaskTitle, ToolSource,
+    McpTransport, Project, ProjectId, ProjectName, Repo, RoleFilter, RoleName, Task, TaskId,
+    TaskSpec, TaskTitle, ToolSource,
 };
 use kas_store::Store;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 const PROJECT: u128 = 9001;
 
-async fn seed(data: &Path) -> ProjectId {
-    let store = Store::open(&data.join("kas.db")).expect("store");
-    let project = ProjectId::from_uuid(Uuid::from_u128(PROJECT));
+/// Saves a project with the given id, name, root and repos.
+pub(crate) async fn save_project(
+    store: &Store,
+    id: u128,
+    name: &str,
+    root: PathBuf,
+    repos: Vec<Repo>,
+) -> ProjectId {
+    let project = ProjectId::from_uuid(Uuid::from_u128(id));
     let mut entity = Project::new(
         project,
-        ProjectName::new("Cli Demo").expect("name"),
+        ProjectName::new(name).expect("name"),
         OffsetDateTime::UNIX_EPOCH,
     );
-    entity.set_root(abs_path("cli-demo")).expect("root");
+    entity.set_root(root).expect("root");
+    entity.set_repos(repos).expect("repos");
     store.projects().save(&entity).await.expect("project");
+    project
+}
+
+/// Saves one task of the `core` role.
+pub(crate) async fn save_task(store: &Store, project: ProjectId, id: u128, title: &str) {
     let task = Task::new(
-        TaskId::from_uuid(Uuid::from_u128(9002)),
+        TaskId::from_uuid(Uuid::from_u128(id)),
         project,
-        TaskTitle::new("Ship it").expect("title"),
+        TaskTitle::new(title).expect("title"),
         TaskSpec::default(),
         RoleName::new("core").expect("role"),
     );
     store.tasks().save(&task).await.expect("task");
+}
+
+async fn seed(data: &Path) -> ProjectId {
+    let store = Store::open(&data.join("kas.db")).expect("store");
+    let project = save_project(&store, PROJECT, "Cli Demo", abs_path("cli-demo"), vec![]).await;
+    save_task(&store, project, 9002, "Ship it").await;
     let plain = EnvValue::Plain {
         value: "fake-cli-check-value".into(),
     };

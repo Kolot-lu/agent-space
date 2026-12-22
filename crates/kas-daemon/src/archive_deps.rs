@@ -1,18 +1,29 @@
 //! Wiring of the project-archive adapters, shared by `serve` and the offline CLI.
 
+use kas_app::ports::{FolderScanner, IdGen, RepoCloner};
 use kas_app::{
-    AgentRepo, ArchiveDeps, ArchiveOrigin, DataService, ProjectRepo, SecretRedaction, SecretRepo,
-    SecretStore, SettingsRepo,
+    AgentRepo, ArchiveDeps, ArchiveOrigin, DataService, EventBus, ProjectRepo, SecretRedaction,
+    SecretRepo, SecretStore, SettingsRepo,
 };
-use kas_runtime::FsArchiveUnpacker;
+use kas_runtime::{FsArchiveUnpacker, GitFolderScanner, GitRepoCloner};
 use kas_store::{ArchiveReader, SCHEMA_VERSION, Store};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-/// Adapters for export and inspect over `store`. `redaction` masks seeded secret values.
-pub(crate) fn archive_deps(store: &Store, redaction: Option<Arc<SecretRedaction>>) -> ArchiveDeps {
+/// Adapters for export, inspect and import over `store`. `redaction` masks seeded secret
+/// values; `bus` announces imported projects when a daemon is running.
+pub(crate) fn archive_deps(
+    store: &Store,
+    redaction: Option<Arc<SecretRedaction>>,
+    bus: Option<Arc<dyn EventBus>>,
+) -> ArchiveDeps {
+    let ids: Arc<dyn IdGen> = Arc::new(crate::system::UuidV7IdGen);
     ArchiveDeps {
+        importer: Arc::new(store.archive_importer(ids)),
+        cloner: Arc::new(GitRepoCloner::new()) as Arc<dyn RepoCloner>,
+        scanner: Arc::new(GitFolderScanner::new()) as Arc<dyn FolderScanner>,
+        bus,
         sink: Arc::new(store.archive_writer()),
         source: Arc::new(ArchiveReader::new()),
         unpacker: Arc::new(FsArchiveUnpacker::in_system_temp()),
@@ -52,7 +63,7 @@ pub(crate) fn offline_data_service(data_dir: &Path) -> anyhow::Result<Arc<DataSe
         agents,
         SCHEMA_VERSION,
     );
-    data.attach_archive(archive_deps(&store, Some(redaction)));
+    data.attach_archive(archive_deps(&store, Some(redaction), None));
     Ok(data)
 }
 

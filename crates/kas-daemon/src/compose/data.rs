@@ -56,6 +56,7 @@ pub(super) fn wire_data_service(
     projects: Arc<dyn ProjectRepo>,
     agents: Arc<dyn AgentRepo>,
     redaction: Option<Arc<SecretRedaction>>,
+    bus: Arc<dyn kas_app::EventBus>,
 ) -> anyhow::Result<Arc<DataService>> {
     let backup_store: Arc<dyn BackupStore> = Arc::new(
         store
@@ -69,7 +70,11 @@ pub(super) fn wire_data_service(
         agents,
         SCHEMA_VERSION,
     );
-    data.attach_archive(crate::archive_deps::archive_deps(store, redaction));
+    data.attach_archive(crate::archive_deps::archive_deps(
+        store,
+        redaction,
+        Some(bus),
+    ));
     let daily = Arc::clone(&data);
     tokio::spawn(async move {
         spawn_daily_backup_loop(daily).await;

@@ -1,5 +1,4 @@
 //! Seed data and helpers shared by the archive tests.
-
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::ports::{SecretStore, ToolingRepo};
@@ -235,6 +234,7 @@ pub(crate) fn plan(seeded: &Seeded, path: &Path, options: ArchiveOptions) -> Arc
             id: ProjectId::from_uuid(Uuid::from_u128(PROJECT)),
             name: "Archive Demo".into(),
             redactor: None,
+            skills_root: None,
         }],
         options,
         app_version: "0.0.0".into(),

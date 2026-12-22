@@ -38,7 +38,7 @@ pub use env_files::FsEnvFiles;
 pub use env_guard::FsEnvGuardFiles;
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
-pub use git::{GitFolderScanner, GitRepoFiles, GitWorkspace};
+pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace};
 pub use process::{
     ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, SshForward, SshForwardSpec,
     StdioKind, kill_tree,

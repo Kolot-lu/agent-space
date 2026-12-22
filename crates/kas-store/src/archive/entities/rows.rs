@@ -3,7 +3,7 @@
 use super::{Shape, Spec};
 use crate::error::StoreError;
 use rusqlite::Connection;
-use rusqlite::types::ValueRef;
+use rusqlite::types::{FromSql, ValueRef};
 use serde_json::{Map, Number, Value};
 
 /// Calls `emit` with the `data` value of every row of `spec` for `project`.
@@ -72,4 +72,15 @@ fn strip_keys(value: &mut Value, keys: &[&str]) {
             object.remove(*key);
         }
     }
+}
+
+/// Two-column rows of a query bound to one project id.
+pub(in crate::archive) fn pairs<A: FromSql, B: FromSql>(
+    conn: &Connection,
+    sql: &str,
+    project: &str,
+) -> Result<Vec<(A, B)>, StoreError> {
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map([project], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }

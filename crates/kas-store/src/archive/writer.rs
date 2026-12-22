@@ -1,27 +1,23 @@
 //! [`ArchiveWriter`]: streams projects from SQLite into a zip file.
 
-use super::entities::{project_row, specs_for, stream_rows};
+use super::entities::{project_row, specs_for, stream_rows, stream_vectors};
 use super::manifest;
 use super::scrub::Scrub;
+use super::zipout::{Entry, entry_options, write_blobs, write_skills};
 use crate::db::Db;
 use crate::error::StoreError;
 use kas_app::{
     ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, AppResult, ArchiveManifest, ArchivePlan,
-    ArchiveProject, ArchiveSink, EntityEntry, ExportProgress, MANIFEST_FILE, ManifestProject,
-    ProgressFn,
+    ArchiveProject, ArchiveSink, ExportProgress, MANIFEST_FILE, ManifestProject, ProgressFn,
 };
-use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{BufWriter, Read, Seek, Write};
-use std::path::{Path, PathBuf};
+use std::io::{BufWriter, Seek, Write};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::ZipWriter;
 
 const PROGRESS_EVERY: u64 = 200;
-const COPY_BUF: usize = 64 * 1024;
+const VECTORS_FILE: &str = "index/vectors.jsonl";
 
 /// Writes `.agentspace` files from the shared store connection.
 #[derive(Clone)]
@@ -132,6 +128,17 @@ fn write_project<W: Write + Seek>(
         entities.insert(spec.file.to_owned(), entry.finish(rows));
         progress(spec.file, rows);
     }
+    if plan.options.include_index {
+        let mut entry = Entry::begin(zip, &format!("{dir}{VECTORS_FILE}"))?;
+        let conn = db.lock()?;
+        let rows = stream_vectors(&conn, &id, &mut |data| entry.line(&data))?;
+        drop(conn);
+        entities.insert(VECTORS_FILE.to_owned(), entry.finish(rows));
+        progress(VECTORS_FILE, rows);
+    }
+    if let Some(root) = &project.skills_root {
+        write_skills(db, zip, &id, &dir, root, &mut entities)?;
+    }
     if plan.options.include_attachments {
         write_blobs(db, zip, &id, &dir, &mut entities)?;
     }
@@ -148,99 +155,6 @@ fn secret_names(db: &Db, project: &str) -> Result<BTreeMap<String, String>, Stor
     let mut stmt = conn.prepare("SELECT id, name FROM secrets WHERE project_id = ?1")?;
     let rows = stmt.query_map([project], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
-}
-
-/// Copies attachment bytes as `attachments/<sha256>`; missing files are skipped.
-fn write_blobs<W: Write + Seek>(
-    db: &Db,
-    zip: &mut ZipWriter<W>,
-    project: &str,
-    dir: &str,
-    entities: &mut BTreeMap<String, EntityEntry>,
-) -> Result<(), StoreError> {
-    let Some(data_dir) = db.data_dir() else {
-        return Ok(());
-    };
-    let files: Vec<(String, String)> = {
-        let conn = db.lock()?;
-        let mut stmt = conn.prepare(
-            "SELECT DISTINCT sha256, name FROM attachments WHERE project_id = ?1 ORDER BY sha256",
-        )?;
-        let rows = stmt.query_map([project], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        rows.collect::<Result<_, _>>()?
-    };
-    for (sha, name) in files {
-        let source = blob_path(data_dir, project, &sha, &name);
-        let key = format!("attachments/{sha}");
-        if entities.contains_key(&key) {
-            continue;
-        }
-        let Ok(mut input) = File::open(&source) else {
-            continue;
-        };
-        let mut entry = Entry::begin(zip, &format!("{dir}{key}"))?;
-        let mut buf = vec![0_u8; COPY_BUF];
-        loop {
-            let read = input.read(&mut buf)?;
-            if read == 0 {
-                break;
-            }
-            entry.raw(&buf[..read])?;
-        }
-        entities.insert(key, entry.finish(1));
-    }
-    Ok(())
-}
-
-fn blob_path(data_dir: &Path, project: &str, sha: &str, name: &str) -> PathBuf {
-    data_dir
-        .join("projects")
-        .join(project)
-        .join("attachments")
-        .join(sha)
-        .join(name)
-}
-
-fn entry_options() -> SimpleFileOptions {
-    SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .large_file(true)
-}
-
-/// One open zip entry whose bytes are hashed while they are written.
-struct Entry<'a, W: Write + Seek> {
-    zip: &'a mut ZipWriter<W>,
-    hasher: Sha256,
-}
-
-impl<'a, W: Write + Seek> Entry<'a, W> {
-    fn begin(zip: &'a mut ZipWriter<W>, name: &str) -> Result<Self, StoreError> {
-        zip.start_file(name, entry_options())?;
-        Ok(Self {
-            zip,
-            hasher: Sha256::new(),
-        })
-    }
-
-    fn raw(&mut self, bytes: &[u8]) -> Result<(), StoreError> {
-        self.hasher.update(bytes);
-        self.zip.write_all(bytes)?;
-        Ok(())
-    }
-
-    fn line(&mut self, data: &Value) -> Result<(), StoreError> {
-        let mut bytes = br#"{"v":1,"data":"#.to_vec();
-        serde_json::to_writer(&mut bytes, data)?;
-        bytes.extend_from_slice(b"}\n");
-        self.raw(&bytes)
-    }
-
-    fn finish(self, rows: u64) -> EntityEntry {
-        EntityEntry {
-            rows,
-            sha256: hex::encode(self.hasher.finalize()),
-        }
-    }
 }
 
 impl From<zip::result::ZipError> for StoreError {

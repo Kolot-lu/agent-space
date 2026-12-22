@@ -3,6 +3,7 @@
 use super::DataService;
 use super::types::{ArchiveDeps, ExportReport, ExportRequest, ExportSelection, ProjectExport};
 use crate::ports::{ArchivePlan, ArchiveProject, ProgressFn};
+use crate::services::tooling::project_skills_root;
 use crate::{AppError, AppResult};
 use kas_domain::{Project, ProjectId};
 use std::path::{Path, PathBuf};
@@ -133,6 +134,7 @@ async fn archive_projects(
             id: project.id(),
             name: project.name().as_str().to_owned(),
             redactor,
+            skills_root: Some(project_skills_root(project.root())),
         });
     }
     Ok(out)

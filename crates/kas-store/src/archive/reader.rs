@@ -85,7 +85,11 @@ fn is_plain_relative(name: &str) -> bool {
             .all(|part| matches!(part, Component::Normal(_)))
 }
 
-fn entity_path(root: &Path, project: &ManifestProject, file: &str) -> AppResult<PathBuf> {
+pub(super) fn entity_path(
+    root: &Path,
+    project: &ManifestProject,
+    file: &str,
+) -> AppResult<PathBuf> {
     if !is_plain_relative(&project.dir) || !is_plain_relative(file) {
         return Err(AppError::Validation(format!(
             "archive names an unsafe path: {}{file}",
@@ -135,19 +139,23 @@ fn scan(root: &Path, project: &ManifestProject) -> AppResult<ProjectScan> {
                 out.project = data.clone();
             }
         }
-        out.versions.insert(file.clone(), version);
+        if version > 0 {
+            out.versions.insert(file.clone(), version);
+        }
     }
     Ok(out)
 }
 
 fn is_line_file(file: &str) -> bool {
-    file == "project.json"
-        || Path::new(file)
-            .extension()
-            .is_some_and(|ext| ext == "jsonl")
+    let carried = file.starts_with("skills/") || file.starts_with("attachments/");
+    !carried
+        && (file == "project.json"
+            || Path::new(file)
+                .extension()
+                .is_some_and(|ext| ext == "jsonl"))
 }
 
-fn collect_secrets(value: &Value, names: &mut BTreeSet<String>) {
+pub(super) fn collect_secrets(value: &Value, names: &mut BTreeSet<String>) {
     match value {
         Value::Object(map) => {
             if let (1, Some(Value::String(name))) = (map.len(), map.get("$secret")) {

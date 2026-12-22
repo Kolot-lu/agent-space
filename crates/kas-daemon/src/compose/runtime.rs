@@ -127,6 +127,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         Arc::clone(&input.deps.projects),
         Arc::clone(&input.deps.agents),
         input.deps.redaction.get().cloned(),
+        Arc::clone(&input.deps.bus),
     )?;
     Ok(RuntimeGraph {
         agents,

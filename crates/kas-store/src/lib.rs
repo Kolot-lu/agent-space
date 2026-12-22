@@ -13,7 +13,7 @@ mod repos;
 mod restore;
 mod vec_ext;
 
-pub use archive::{ArchiveReader, ArchiveWriter};
+pub use archive::{ArchiveReader, ArchiveRestorer, ArchiveWriter, Upgrader};
 pub use backup::{
     BackupNameParts, OfflineBackupStore, RESTORE_PENDING, SqliteBackupStore, backup_path,
     backups_dir, format_backup_name, validate_backup_name, write_via_part,

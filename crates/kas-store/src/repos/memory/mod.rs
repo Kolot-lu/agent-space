@@ -13,4 +13,4 @@ pub use code_map::SqliteCodeMapRepo;
 pub use records::SqliteMemoryRepo;
 pub use search::SqliteSearchIndex;
 pub use summaries::SqliteSummaryRepo;
-pub(crate) use vectors::purge_project_vectors;
+pub(crate) use vectors::{existing_table, purge_project_vectors, store_one};

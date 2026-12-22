@@ -89,12 +89,32 @@ pub struct ExportSections {
 pub struct ImportArgs {
     /// Archive to read.
     pub file: PathBuf,
-    /// Print what an import would do and change nothing (required for now).
-    #[arg(long, required = true)]
+    /// Print what an import would do and change nothing.
+    #[arg(long)]
     pub dry_run: bool,
+    /// How every project of the archive is written.
+    #[arg(long, value_enum)]
+    pub mode: Option<ImportModeArg>,
+    /// Where a repo comes from: `name=path`, `name=clone:<dir>` or `name=skip`; repeatable.
+    #[arg(long = "repo")]
+    pub repos: Vec<String>,
+    /// Accept folders whose remote differs from the archived one.
+    #[arg(long)]
+    pub confirm_mismatch: bool,
     /// Data directory containing `kas.db`.
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
+}
+
+/// `--mode` values of `kas import`.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum ImportModeArg {
+    /// New ids for the project and everything in it.
+    Copy,
+    /// Delete the local project's data, then import with the original ids.
+    Replace,
+    /// Keep rows whose id exists, add the others.
+    Merge,
 }
 
 /// Arguments of `kas serve`.

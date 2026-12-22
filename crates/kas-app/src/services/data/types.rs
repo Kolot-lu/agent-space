@@ -1,7 +1,11 @@
 //! Request, report and preview types of the project archive.
 
+use crate::events::EventBus;
 use crate::ports::SecretRepo;
-use crate::ports::{ArchiveOptions, ArchiveOrigin, ArchiveSink, ArchiveSource, ArchiveUnpacker};
+use crate::ports::{
+    ArchiveImport, ArchiveOptions, ArchiveOrigin, ArchiveSink, ArchiveSource, ArchiveUnpacker,
+    FolderScanner, RepoCloner,
+};
 use crate::services::SecretRedaction;
 use kas_domain::ProjectId;
 use std::collections::BTreeMap;
@@ -128,4 +132,12 @@ pub struct ArchiveDeps {
     pub redaction: Option<Arc<SecretRedaction>>,
     /// This machine, written into manifests.
     pub origin: ArchiveOrigin,
+    /// Writes archived projects into the database.
+    pub importer: Arc<dyn ArchiveImport>,
+    /// Clones repos that are missing here.
+    pub cloner: Arc<dyn RepoCloner>,
+    /// Checks folders chosen for archived repos.
+    pub scanner: Arc<dyn FolderScanner>,
+    /// Announces imported projects (code index rebuild), when a daemon is running.
+    pub bus: Option<Arc<dyn EventBus>>,
 }

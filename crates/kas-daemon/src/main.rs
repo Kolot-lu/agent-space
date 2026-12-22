@@ -5,10 +5,10 @@
 use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
-    ConnectCliArgs, ExportCliArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError, ServeArgs,
-    compose, default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list,
-    run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export, run_import_dry_run,
-    run_pair, run_panic_cli, shutdown_signal, version_string,
+    ConnectCliArgs, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs, PanicCliArgs,
+    SchemaTooNewError, ServeArgs, compose, default_data_dir, init_tracing, migrate_legacy_data_dir,
+    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
+    run_import, run_pair, run_panic_cli, shutdown_signal, version_string,
 };
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -125,7 +125,21 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
-        Commands::Import(args) => run_import_dry_run(args.data_dir, args.file).await,
+        Commands::Import(args) => {
+            run_import(ImportCliArgs {
+                data_dir: args.data_dir,
+                file: args.file,
+                dry_run: args.dry_run,
+                mode: args.mode.map(|mode| match mode {
+                    ImportModeArg::Copy => kas_app::ImportMode::Copy,
+                    ImportModeArg::Replace => kas_app::ImportMode::Replace,
+                    ImportModeArg::Merge => kas_app::ImportMode::Merge,
+                }),
+                repos: args.repos,
+                confirm_mismatch: args.confirm_mismatch,
+            })
+            .await
+        }
     }
 }
 

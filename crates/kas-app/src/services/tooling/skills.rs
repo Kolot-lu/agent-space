@@ -72,7 +72,7 @@ impl ToolingService {
         if global {
             self.data_dir.join("skills")
         } else {
-            project.root().join(".kas").join("skills")
+            project_skills_root(project.root())
         }
     }
 
@@ -94,6 +94,12 @@ impl ToolingService {
             other => Ok(other.clone()),
         }
     }
+}
+
+/// Folder holding a project's skill library: `<project root>/.kas/skills`.
+#[must_use]
+pub fn project_skills_root(project_root: &std::path::Path) -> PathBuf {
+    project_root.join(".kas").join("skills")
 }
 
 fn named(skills: &[Skill], name: &SkillName) -> Option<Skill> {

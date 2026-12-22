@@ -86,6 +86,8 @@ pub struct ArchiveProject {
     pub name: String,
     /// Masks known secret values found in the rows, when available.
     pub redactor: Option<Arc<Redactor>>,
+    /// Folder holding the project's skill files (`<name>/…`), when the project has one.
+    pub skills_root: Option<PathBuf>,
 }
 
 /// Everything a sink needs to write one archive file.

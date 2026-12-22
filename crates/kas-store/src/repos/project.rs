@@ -125,34 +125,6 @@ impl ProjectRepo for SqliteProjectRepo {
     }
 
     async fn delete_data(&self, id: ProjectId) -> AppResult<()> {
-        const STATEMENTS: &[&str] = &[
-            "DELETE FROM agent_events WHERE agent_id IN (
-                SELECT id FROM agents WHERE project_id = ?1
-             )",
-            "DELETE FROM permission_requests WHERE agent_id IN (
-                SELECT id FROM agents WHERE project_id = ?1
-             )",
-            "DELETE FROM agents WHERE project_id = ?1",
-            "DELETE FROM tasks WHERE project_id = ?1",
-            "DELETE FROM messages WHERE project_id = ?1",
-            "DELETE FROM memory_records WHERE project_id = ?1",
-            "DELETE FROM code_files WHERE project_id = ?1",
-            "DELETE FROM module_summaries WHERE project_id = ?1",
-            "DELETE FROM search_chunks WHERE project_id = ?1",
-            "DELETE FROM storage_marks WHERE project_id = ?1",
-            "DELETE FROM reports WHERE project_id = ?1",
-            "DELETE FROM feed_entries WHERE project_id = ?1",
-            "DELETE FROM project_autonomy WHERE project_id = ?1",
-            "DELETE FROM secret_uses WHERE project_id = ?1",
-            "DELETE FROM secrets WHERE project_id = ?1",
-            "DELETE FROM changesets WHERE project_id = ?1",
-            "DELETE FROM onboarding_findings WHERE project_id = ?1",
-            "DELETE FROM questions WHERE project_id = ?1",
-            "DELETE FROM usage_entries WHERE project_id = ?1",
-            "DELETE FROM token_budgets WHERE project_id = ?1",
-            "DELETE FROM task_reviews WHERE project_id = ?1",
-            "DELETE FROM projects WHERE id = ?1",
-        ];
         let project_id = id.to_string();
         blocking(&self.db, move |conn| {
             let tx = conn.transaction().map_err(StoreError::from)?;
@@ -171,16 +143,50 @@ impl ProjectRepo for SqliteProjectRepo {
                     id: project_id,
                 });
             }
-            crate::repos::memory::purge_project_vectors(&tx, project_id.as_str())?;
-            for sql in STATEMENTS {
-                tx.execute(sql, params![project_id.as_str()])
-                    .map_err(StoreError::from)?;
-            }
+            delete_project_data(&tx, project_id.as_str())?;
             tx.commit().map_err(StoreError::from)?;
             Ok(())
         })
         .await
     }
+}
+
+/// Removes every row of a project and the project itself, inside the caller's transaction.
+pub(crate) fn delete_project_data(conn: &rusqlite::Connection, project: &str) -> AppResult<()> {
+    const STATEMENTS: &[&str] = &[
+        "DELETE FROM agent_events WHERE agent_id IN (
+            SELECT id FROM agents WHERE project_id = ?1
+         )",
+        "DELETE FROM permission_requests WHERE agent_id IN (
+            SELECT id FROM agents WHERE project_id = ?1
+         )",
+        "DELETE FROM agents WHERE project_id = ?1",
+        "DELETE FROM tasks WHERE project_id = ?1",
+        "DELETE FROM messages WHERE project_id = ?1",
+        "DELETE FROM memory_records WHERE project_id = ?1",
+        "DELETE FROM code_files WHERE project_id = ?1",
+        "DELETE FROM module_summaries WHERE project_id = ?1",
+        "DELETE FROM search_chunks WHERE project_id = ?1",
+        "DELETE FROM storage_marks WHERE project_id = ?1",
+        "DELETE FROM reports WHERE project_id = ?1",
+        "DELETE FROM feed_entries WHERE project_id = ?1",
+        "DELETE FROM project_autonomy WHERE project_id = ?1",
+        "DELETE FROM secret_uses WHERE project_id = ?1",
+        "DELETE FROM secrets WHERE project_id = ?1",
+        "DELETE FROM changesets WHERE project_id = ?1",
+        "DELETE FROM onboarding_findings WHERE project_id = ?1",
+        "DELETE FROM questions WHERE project_id = ?1",
+        "DELETE FROM usage_entries WHERE project_id = ?1",
+        "DELETE FROM token_budgets WHERE project_id = ?1",
+        "DELETE FROM task_reviews WHERE project_id = ?1",
+        "DELETE FROM projects WHERE id = ?1",
+    ];
+    crate::repos::memory::purge_project_vectors(conn, project)?;
+    for sql in STATEMENTS {
+        conn.execute(sql, params![project])
+            .map_err(StoreError::from)?;
+    }
+    Ok(())
 }
 
 /// JSON of the forge settings; `None` while the project has no forge connection.

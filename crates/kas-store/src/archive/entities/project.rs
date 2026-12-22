@@ -13,7 +13,7 @@ pub(in crate::archive) fn project_row(
     let base = conn
         .query_row(
             "SELECT id, name, created_at_nanos, repos_json, description, icon_kind,
-                    icon_value, icon_color, isolation, coordinator_can_edit_identity
+                    icon_value, icon_color, isolation, coordinator_can_edit_identity, forge_json
              FROM projects WHERE id = ?1",
             [project],
             |row| {
@@ -30,6 +30,7 @@ pub(in crate::archive) fn project_row(
                     },
                     "isolation": row.get::<_, String>(8)?,
                     "coordinator_can_edit_identity": row.get::<_, i64>(9)? != 0,
+                    "forge": forge(row.get::<_, Option<String>>(10)?.as_deref()),
                 }))
             },
         )
@@ -60,13 +61,20 @@ pub(in crate::archive) fn project_row(
     Ok(Some(Value::Object(object)))
 }
 
-/// Repos as name + remote + default branch + informative path + primary + roles + checks.
+/// Forge settings as stored: the token is only a reference to a project secret, never a value.
+fn forge(text: Option<&str>) -> Value {
+    text.and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or(Value::Null)
+}
+
+/// Repos as id + name + remote + default branch + informative path + primary + roles + checks.
 fn repos(repos_json: &str) -> Value {
     let list: Vec<Value> = serde_json::from_str(repos_json).unwrap_or_default();
     Value::Array(
         list.into_iter()
             .map(|repo| {
                 json!({
+                    "id": repo.get("id"),
                     "name": repo.get("name"),
                     "remote": repo.get("remote"),
                     "default_branch": repo.get("default_branch"),

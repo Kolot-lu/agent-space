@@ -3,6 +3,7 @@
 mod account_usage;
 mod agent;
 mod archive;
+mod archive_import;
 mod attachment_files;
 mod attachments;
 mod autonomy;
@@ -69,6 +70,10 @@ pub use archive::{
     ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveManifest, ArchiveOptions, ArchiveOrigin,
     ArchivePlan, ArchiveProject, ArchiveSink, ArchiveSource, ArchiveUnpacker, EntityEntry,
     ExportProgress, MANIFEST_FILE, ManifestProject, ProgressFn, ProjectScan, UnpackedArchive,
+};
+pub use archive_import::{
+    ArchiveImport, ImportedRepo, ProjectImportPlan, ProjectImported, RepoCloner, RepoPlacement,
+    WriteMode,
 };
 pub use attachment_files::{AttachmentFiles, CopySummary, StoredFile, UnpackSummary};
 pub use attachments::AttachmentRepo;
