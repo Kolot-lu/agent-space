@@ -54,7 +54,7 @@ pub use commands::{
 pub use context::fake_context_service;
 pub use delivery::RecordingDeliverer;
 pub use deps::{
-    mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
+    main_repo, mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
     rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
 };
 pub use device_crypto::FakeDeviceCrypto;

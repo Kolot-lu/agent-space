@@ -1,9 +1,11 @@
 //! Secret vaulting, redaction and proposal rules for MCP servers.
 
-use super::support::{LEAK, agent_author, fixture, name, owner, plain, role, stdio_input};
+use super::support::{
+    LEAK, agent_author, fixture, name, owner, plain, propose_add, role, stdio_input, stored_server,
+};
 use kas_app::ports::ToolingRepo;
 use kas_app::{AppError, parse_mcp_json};
-use kas_domain::{ChangeAuthor, ChangeKind, McpTransport};
+use kas_domain::{ChangeAuthor, McpTransport};
 
 #[tokio::test]
 async fn pasted_json_moves_secrets_and_keeps_flags() {
@@ -81,18 +83,13 @@ async fn views_events_and_changesets_hide_secret_values() {
     assert!(!format!("{views:?}").contains(LEAK));
     let events = format!("{:?}", fx.bus.published());
     assert!(!events.contains(LEAK), "{events}");
-    let err = fx
-        .changesets
-        .propose(
-            fx.project,
-            agent_author(&fx),
-            "add".into(),
-            vec![ChangeKind::AddMcpServer {
-                input: stdio_input("playwright", vec![plain("TOKEN", LEAK)]),
-            }],
-        )
-        .await
-        .expect_err("agent secret");
+    let err = propose_add(
+        &fx,
+        agent_author(&fx),
+        stdio_input("playwright", vec![plain("TOKEN", LEAK)]),
+    )
+    .await
+    .expect_err("agent secret");
     assert!(matches!(err, AppError::Validation(_)));
     assert!(
         fx.secrets
@@ -107,18 +104,13 @@ async fn views_events_and_changesets_hide_secret_values() {
 #[tokio::test]
 async fn user_proposal_vaults_plain_token() {
     let fx = fixture().await;
-    let sheet = fx
-        .changesets
-        .propose(
-            fx.project,
-            ChangeAuthor::User,
-            "add".into(),
-            vec![ChangeKind::AddMcpServer {
-                input: stdio_input("playwright", vec![plain("TOKEN", LEAK)]),
-            }],
-        )
-        .await
-        .expect("propose");
+    let sheet = propose_add(
+        &fx,
+        ChangeAuthor::User,
+        stdio_input("playwright", vec![plain("TOKEN", LEAK)]),
+    )
+    .await
+    .expect("propose");
     let sheet_json = serde_json::to_string(&sheet).expect("json");
     assert!(!sheet_json.contains(LEAK), "{sheet_json}");
     let stored = fx.repo.list_servers(fx.project).await.expect("stored");
@@ -188,11 +180,7 @@ async fn launch_filters_resolves_and_skips_missing_secrets() {
         assert_eq!(env.get("TOKEN").map(String::as_str), Some(LEAK));
         assert_eq!(env.get("DEBUG").map(String::as_str), Some("1"));
     }
-    let stored = fx.repo.list_servers(fx.project).await.expect("stored");
-    let github = stored
-        .iter()
-        .find(|item| item.name().as_str() == "github")
-        .expect("github");
+    let github = stored_server(&fx, "github").await;
     if let McpTransport::Stdio { env, .. } = github.transport() {
         for binding in env {
             if let kas_domain::EnvValue::Secret { id } = binding.value() {
@@ -248,11 +236,7 @@ async fn user_repaste_updates_existing_secret_value() {
 }
 
 async fn secret_id(fx: &super::support::Fx) -> kas_domain::SecretId {
-    let stored = fx.repo.list_servers(fx.project).await.expect("stored");
-    let github = stored
-        .iter()
-        .find(|item| item.name().as_str() == "github")
-        .expect("github");
+    let github = stored_server(fx, "github").await;
     match github.transport() {
         McpTransport::Stdio { env, .. } => env.iter().find_map(|item| match item.value() {
             kas_domain::EnvValue::Secret { id } if item.name() == "TOKEN" => Some(*id),

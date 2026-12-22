@@ -104,6 +104,25 @@ pub fn memory_deps_with_mcp(
     }
 }
 
+/// The single `main` repo of a project, tracking branch `main`.
+#[must_use]
+pub fn main_repo(
+    repo: kas_domain::RepoId,
+    project: kas_domain::ProjectId,
+    root: PathBuf,
+) -> kas_domain::Repo {
+    kas_domain::Repo::new(
+        repo,
+        project,
+        kas_domain::RepoName::new("main").expect("repo name"),
+        root,
+        "main".into(),
+        None,
+        Vec::new(),
+    )
+    .expect("repo")
+}
+
 /// Writes a minimal `.git/HEAD` under `path` so project-create checks pass.
 pub fn write_bare_git_dir(path: &std::path::Path, head_ref: &str) {
     std::fs::create_dir(path.join(".git")).expect("create .git");

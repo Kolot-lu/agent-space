@@ -1,12 +1,12 @@
 //! Fixture wiring for tooling service tests.
 
+use crate::bundle_fx::{deref_to_bundle, git_dir};
 use kas_app::ProjectScope;
-use kas_app::testing::{ServiceBundle, service_bundle, write_bare_git_dir};
+use kas_app::testing::{ServiceBundle, service_bundle};
 use kas_domain::{
     ChangeAuthor, EnvBinding, EnvValue, McpServerInput, McpServerName, McpTransport, RoleFilter,
     RoleName,
 };
-use std::ops::Deref;
 
 pub(crate) const LEAK: &str = "super-secret-mcp-token-value";
 
@@ -21,13 +21,7 @@ pub(crate) struct Fx {
     _other_git: tempfile::TempDir,
 }
 
-impl Deref for Fx {
-    type Target = ServiceBundle;
-
-    fn deref(&self) -> &Self::Target {
-        &self.bundle
-    }
-}
+deref_to_bundle!(Fx);
 
 pub(crate) async fn fixture() -> Fx {
     let git = git_dir();
@@ -43,12 +37,6 @@ pub(crate) async fn fixture() -> Fx {
         _git: git,
         _other_git: other_git,
     }
-}
-
-fn git_dir() -> tempfile::TempDir {
-    let git = tempfile::tempdir().expect("git");
-    write_bare_git_dir(git.path(), "main");
-    git
 }
 
 impl Fx {
@@ -118,4 +106,30 @@ pub(crate) fn tooling_events(fx: &Fx) -> usize {
         .into_iter()
         .filter(|event| matches!(event, kas_app::AppEvent::ToolingChanged { .. }))
         .count()
+}
+
+/// Proposes a single `AddMcpServer` change.
+pub(crate) async fn propose_add(
+    fx: &Fx,
+    author: ChangeAuthor,
+    input: McpServerInput,
+) -> Result<kas_domain::Changeset, kas_app::AppError> {
+    fx.changesets
+        .propose(
+            fx.project,
+            author,
+            "add".into(),
+            vec![kas_domain::ChangeKind::AddMcpServer { input }],
+        )
+        .await
+}
+
+/// The stored (vault-backed) config of the server called `server`.
+pub(crate) async fn stored_server(fx: &Fx, server: &str) -> kas_domain::McpServerConfig {
+    use kas_app::ports::ToolingRepo;
+    let stored = fx.repo.list_servers(fx.project).await.expect("stored");
+    stored
+        .into_iter()
+        .find(|item| item.name().as_str() == server)
+        .expect(server)
 }

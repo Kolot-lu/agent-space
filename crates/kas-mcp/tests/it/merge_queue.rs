@@ -4,10 +4,9 @@
 
 use crate::common::fixture::fixture;
 use crate::common::http::{call_combined_as_worker, call_coord_tool, call_worker_tool};
-use kas_app::{MergeQueueRepo, ProjectScope, TaskService};
-use kas_domain::{
-    MergeEntry, MergeEntryId, MergeFailure, MergeStep, NewMergeEntry, RoleName, TaskSpec, TaskTitle,
-};
+use crate::common::seed::seed_task;
+use kas_app::MergeQueueRepo;
+use kas_domain::{MergeEntry, MergeEntryId, MergeFailure, MergeStep, NewMergeEntry};
 use time::OffsetDateTime;
 
 #[tokio::test]
@@ -84,30 +83,6 @@ async fn worker_cannot_cancel_retry_or_set() {
             "{tool}: {text}"
         );
     }
-}
-
-async fn seed_task(
-    fx: &crate::common::fixture::Fixture,
-    title: &str,
-    assignee: Option<kas_domain::AgentId>,
-) -> kas_domain::TaskId {
-    let tasks = TaskService::new(fx.app.deps().clone());
-    let created = tasks
-        .create(
-            fx.project_id,
-            TaskTitle::new(title).expect("title"),
-            TaskSpec::default(),
-            RoleName::new("worker").expect("role"),
-        )
-        .await
-        .expect("create task");
-    if let Some(agent) = assignee {
-        tasks
-            .assign(ProjectScope::Owner, created.id(), Some(agent))
-            .await
-            .expect("assign");
-    }
-    created.id()
 }
 
 async fn seed_entry(

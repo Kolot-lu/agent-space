@@ -42,6 +42,28 @@ pub(crate) fn compose_options(data: &tempfile::TempDir, token: &str) -> ComposeO
     compose_options_with_script(data.path().to_path_buf(), token, None)
 }
 
+/// Composes a daemon over a fresh data dir and creates a "Demo" project in a fresh root.
+/// The returned temp dirs must outlive the daemon.
+pub(crate) async fn compose_demo_project() -> (
+    kas_daemon::Composed,
+    kas_domain::Project,
+    [tempfile::TempDir; 2],
+) {
+    let data = tempfile::tempdir().expect("data dir");
+    let composed = compose(compose_options(&data, "token"))
+        .await
+        .expect("compose");
+    let root = tempfile::tempdir().expect("project dir");
+    let created = kas_app::ProjectService::new(composed.deps.clone())
+        .create(kas_app::testing::monogram_new_project(
+            "Demo",
+            root.path().to_path_buf(),
+        ))
+        .await
+        .expect("create project");
+    (composed, created, [data, root])
+}
+
 pub(crate) fn compose_options_with_script(
     data_dir: PathBuf,
     token: &str,

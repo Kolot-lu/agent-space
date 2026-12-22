@@ -304,16 +304,11 @@ fn seeded_project(name: &str, root: &Path, repo_path: Option<PathBuf>) -> Projec
         .set_root(kas_domain::test_support::abs_path("seed-root"))
         .expect("absolute seed root");
     if let Some(path) = repo_path.as_ref() {
-        let repo = Repo::new(
+        let repo = kas_app::testing::main_repo(
             RepoId::from_uuid(Uuid::now_v7()),
             project.id(),
-            RepoName::new("main").expect("repo name"),
             path.clone(),
-            "main".into(),
-            None,
-            Vec::new(),
-        )
-        .expect("repo");
+        );
         project.set_repos(vec![repo]).expect("repos");
     }
     let mut value = serde_json::to_value(&project).expect("serialize project");

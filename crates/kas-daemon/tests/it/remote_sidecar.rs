@@ -102,18 +102,10 @@ async fn proxied_responses_and_events_equal_the_local_ones() {
     let (_control, device) = pair(&daemon, &rig, DevicePermission::Full).await;
 
     let (mut app, welcome) = rig.proxy(&device, &rig.token).await;
-    let ServerMessage::Welcome { permission, .. } = welcome else {
-        panic!("expected a welcome");
-    };
-    assert_eq!(permission, Some(DevicePermission::Full));
+    assert_welcome_permission(&welcome, DevicePermission::Full);
 
     let mut local = local_session(&daemon).await;
-    send_request(&mut local, RequestId(7), Command::ListPairedClients).await;
-    let expected = local_response(&mut local).await;
-    let request =
-        serde_json::json!({"type": "request", "id": 7, "command": {"type": "list_paired_clients"}});
-    send_text(&mut app, request.to_string()).await;
-    assert_eq!(proxy_response(&mut app, RequestId(7)).await, expected);
+    assert_relay_matches_local(&mut local, &mut app).await;
 
     let (_git, _project) = create_project(&mut local, "relayed").await;
     loop {
@@ -133,18 +125,30 @@ async fn a_view_only_pairing_cannot_mutate_through_the_proxy() {
     let rig = Rig::start().await;
     let (_control, device) = pair(&daemon, &rig, DevicePermission::ViewOnly).await;
     let (mut app, welcome) = rig.proxy(&device, &rig.token).await;
-    assert!(matches!(
-        welcome,
-        ServerMessage::Welcome {
-            permission: Some(DevicePermission::ViewOnly),
-            ..
-        }
-    ));
+    assert_welcome_permission(&welcome, DevicePermission::ViewOnly);
     assert_mutation_forbidden(&mut app).await;
     rig.stop().await;
 }
 
 /// A non-read command on a view-only session is answered with `Forbidden`.
+/// The welcome frame must carry exactly `expected` as the device permission.
+pub(crate) fn assert_welcome_permission(welcome: &ServerMessage, expected: DevicePermission) {
+    assert!(
+        matches!(welcome, ServerMessage::Welcome { permission, .. } if *permission == Some(expected)),
+        "{welcome:?}"
+    );
+}
+
+/// A request relayed through the proxy gets the same answer as on the local socket.
+pub(crate) async fn assert_relay_matches_local(local: &mut WsStream, app: &mut Ws) {
+    send_request(local, RequestId(7), Command::ListPairedClients).await;
+    let expected = local_response(local).await;
+    let request =
+        serde_json::json!({"type": "request", "id": 7, "command": {"type": "list_paired_clients"}});
+    send_text(app, request.to_string()).await;
+    assert_eq!(proxy_response(app, RequestId(7)).await, expected);
+}
+
 pub(crate) async fn assert_mutation_forbidden(app: &mut Ws) {
     let request = serde_json::json!({"type": "request", "id": 3, "command": {
         "type": "create_project", "name": "x", "path": "/nonexistent-view-only"}});

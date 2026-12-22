@@ -8,6 +8,22 @@ pub(crate) const BUSY_PROMPT: &str = "frontend-busy-turn";
 pub(crate) const PERMISSION_PROMPT: &str = "request-tool-permission";
 pub(crate) const AFTER_PERMISSION: &str = "permission-granted-continue";
 
+/// A turn asking for an `Edit` permission, then running `after` once it is answered.
+pub(crate) fn permission_turn(after: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "on_prompt_contains": PERMISSION_PROMPT,
+        "permission": {
+            "tool_title": "Edit",
+            "description": "Write file",
+            "options": [
+                {"id": "allow", "label": "Allow", "kind": "allow_once"},
+                {"id": "reject", "label": "Reject", "kind": "reject_once"},
+            ],
+        },
+        "after_permission": after,
+    })
+}
+
 /// Writes a fake-agent script JSON value to `path`.
 pub(crate) fn write_script(path: &Path, script: &serde_json::Value) {
     std::fs::write(path, script.to_string()).expect("write fake-agent script");
@@ -89,21 +105,10 @@ pub(crate) fn write_flow_script(path: &Path) {
                 "on_prompt_contains": CONTRACT_MARKER,
                 "updates": ack_marker_updates(CONTRACT_MARKER),
             },
-            {
-                "on_prompt_contains": PERMISSION_PROMPT,
-                "permission": {
-                    "tool_title": "Edit",
-                    "description": "Write file",
-                    "options": [
-                        {"id": "allow", "label": "Allow", "kind": "allow_once"},
-                        {"id": "reject", "label": "Reject", "kind": "reject_once"},
-                    ],
-                },
-                "after_permission": [
-                    {"type": "assistant_text", "text": AFTER_PERMISSION},
-                    {"type": "turn_finished", "stop_reason": "end_turn"},
-                ],
-            },
+            permission_turn(&serde_json::json!([
+                {"type": "assistant_text", "text": AFTER_PERMISSION},
+                {"type": "turn_finished", "stop_reason": "end_turn"},
+            ])),
         ],
     });
     write_script(path, &script);

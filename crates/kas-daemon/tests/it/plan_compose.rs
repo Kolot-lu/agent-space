@@ -2,23 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use kas_app::ProjectScope;
 use kas_app::services::TaskService;
-use kas_app::testing::monogram_new_project;
-use kas_app::{ProjectScope, ProjectService};
-use kas_daemon::compose;
 use kas_domain::{RoleName, TaskSpec, TaskTitle};
 
 #[tokio::test]
 async fn compose_builds_plan_service_and_context_pack() {
-    let data = tempfile::tempdir().expect("data dir");
-    let composed = compose(crate::common::compose_options(&data, "token"))
-        .await
-        .expect("compose");
-    let root = tempfile::tempdir().expect("project dir");
-    let created = ProjectService::new(composed.deps.clone())
-        .create(monogram_new_project("Demo", root.path().to_path_buf()))
-        .await
-        .expect("create project");
+    let (composed, created, _dirs) = crate::common::compose_demo_project().await;
     composed
         .plan
         .overview(created.id(), None)

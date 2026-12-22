@@ -62,6 +62,59 @@ pub(crate) async fn assert_rejected(ws: &mut kas_server::testing::WsStream, code
     assert_eq!(error.code, code);
 }
 
+/// Waits (up to `secs`) for the `Done` response to `id` and for an event `pick` accepts.
+pub(crate) async fn wait_done_and_event<T>(
+    ws: &mut kas_server::testing::WsStream,
+    id: RequestId,
+    secs: u64,
+    mut pick: impl FnMut(Event) -> Option<T>,
+) -> T {
+    let mut done = false;
+    let mut picked = None;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(secs);
+    while !(done && picked.is_some()) {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let Some(frame) = recv_server_timeout(ws, remaining).await else {
+            panic!("missing response {id:?} or the awaited event");
+        };
+        match frame {
+            ServerMessage::Response {
+                id: got,
+                outcome:
+                    Outcome::Success {
+                        output: CommandOutput::Done,
+                    },
+            } if got == id => done = true,
+            ServerMessage::Response { id: got, outcome } if got == id => {
+                panic!("command failed: {outcome:?}")
+            }
+            ServerMessage::Event { event } => {
+                if let Some(value) = pick(event) {
+                    picked = Some(value);
+                }
+            }
+            _ => {}
+        }
+    }
+    picked.expect("event")
+}
+
+/// Loads the stored project behind a protocol project id.
+pub(crate) async fn load_project(
+    harness: &UiHarness,
+    project: &kas_protocol::ProjectId,
+) -> kas_domain::Project {
+    let id = <kas_domain::ProjectId as std::str::FromStr>::from_str(project.as_str())
+        .expect("project id");
+    harness
+        .deps
+        .projects
+        .get(id)
+        .await
+        .expect("load")
+        .expect("project")
+}
+
 pub(crate) async fn connect_with_idle_agent(
     token: &str,
 ) -> (

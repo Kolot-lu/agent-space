@@ -243,16 +243,11 @@ async fn save_project(fx: &super::support::Fx, name: &str, with_repo: bool) -> P
     let root = abs_path(format!("rules-checks-{name}"));
     project.set_root(root.clone()).expect("root");
     if with_repo {
-        let repo = kas_domain::Repo::new(
+        let repo = kas_app::testing::main_repo(
             kas_domain::RepoId::from_uuid(fx.deps.ids.next_uuid()),
             id,
-            kas_domain::RepoName::new("main").expect("repo"),
             root,
-            "main".into(),
-            None,
-            Vec::new(),
-        )
-        .expect("repo");
+        );
         project.set_repos(vec![repo]).expect("repos");
     }
     fx.deps.projects.save(&project).await.expect("project");

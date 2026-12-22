@@ -109,36 +109,30 @@ async fn dismiss_clears_the_flag_and_unknown_id_is_not_found() {
     assert!(matches!(err, AppError::NotFound { .. }));
 }
 
-#[tokio::test]
-async fn scan_keeps_probe_volume_bytes_on_the_report() {
+/// Scans with a probe reporting 48/460 GiB and a snapshot carrying `snapshot_bytes` (free, total).
+async fn scan_with_probe(snapshot_bytes: (u64, u64)) -> kas_domain::StorageReport {
     let fx = fx().await;
-    let free = 48 * GIB;
-    let total = 460 * GIB;
     fx.scanner.set_snapshot(kas_app::ScanSnapshot {
         items: Vec::new(),
-        volume_free_bytes: free,
-        volume_total_bytes: total,
+        volume_free_bytes: snapshot_bytes.0,
+        volume_total_bytes: snapshot_bytes.1,
     });
-    fx.scanner.set_volume_space(free, total);
-    let report = fx.storage.scan_now(fx.project.id()).await.unwrap();
-    assert_eq!(report.volume_free_bytes, free);
-    assert_eq!(report.volume_total_bytes, total);
+    fx.scanner.set_volume_space(48 * GIB, 460 * GIB);
+    fx.storage.scan_now(fx.project.id()).await.unwrap()
+}
+
+#[tokio::test]
+async fn scan_keeps_probe_volume_bytes_on_the_report() {
+    let report = scan_with_probe((48 * GIB, 460 * GIB)).await;
+    assert_eq!(report.volume_free_bytes, 48 * GIB);
+    assert_eq!(report.volume_total_bytes, 460 * GIB);
 }
 
 #[tokio::test]
 async fn scan_fills_volume_bytes_when_the_probe_snapshot_omits_them() {
-    let fx = fx().await;
-    let free = 48 * GIB;
-    let total = 460 * GIB;
-    fx.scanner.set_snapshot(kas_app::ScanSnapshot {
-        items: Vec::new(),
-        volume_free_bytes: 0,
-        volume_total_bytes: 0,
-    });
-    fx.scanner.set_volume_space(free, total);
-    let report = fx.storage.scan_now(fx.project.id()).await.unwrap();
-    assert_eq!(report.volume_free_bytes, free);
-    assert_eq!(report.volume_total_bytes, total);
+    let report = scan_with_probe((0, 0)).await;
+    assert_eq!(report.volume_free_bytes, 48 * GIB);
+    assert_eq!(report.volume_total_bytes, 460 * GIB);
 }
 
 #[tokio::test]

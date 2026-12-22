@@ -54,6 +54,25 @@ pub(crate) async fn fixture() -> Fixture {
     fixture_with_limits(CommandLimits::default()).await
 }
 
+/// A fixture where only one heavy command runs at a time.
+pub(crate) async fn fixture_heavy_cap_one() -> Fixture {
+    fixture_with_limits(CommandLimits {
+        heavy_cap: 1,
+        ..CommandLimits::default()
+    })
+    .await
+}
+
+/// [`fixture_heavy_cap_one`] plus a second project and `scripts` long-running scripts.
+pub(crate) async fn two_project_fixture(scripts: u32) -> (Fixture, ProjectId, tempfile::TempDir) {
+    let fx = fixture_heavy_cap_one().await;
+    let (project_b, root_b) = extra_project(&fx, "other").await;
+    for pid in 1..=scripts {
+        fx.runner.push_script(long_script(pid));
+    }
+    (fx, project_b, root_b)
+}
+
 pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
     let root = tempfile::tempdir().unwrap();
     write_bare_git_dir(root.path(), "main");

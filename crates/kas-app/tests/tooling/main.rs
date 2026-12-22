@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "../support/bundle_fx.rs"]
+mod bundle_fx;
 mod cases;
 mod flow;
 mod launch;

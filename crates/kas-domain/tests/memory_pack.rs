@@ -25,6 +25,16 @@ fn task_section(pack: &ContextPack) -> Option<&PackSection> {
         .find(|entry| entry.kind == PackSectionKind::Task)
 }
 
+/// Fits `items` as the only task section into a 100-token pack.
+fn fit_task_items(items: Vec<PackItem>) -> ContextPack {
+    fit_pack(
+        task_id(),
+        100,
+        vec![section(PackSectionKind::Task, items)],
+        OffsetDateTime::UNIX_EPOCH,
+    )
+}
+
 fn section(kind: PackSectionKind, items: Vec<PackItem>) -> PackSection {
     let tokens = items.iter().map(|entry| entry.tokens).sum();
     PackSection {
@@ -108,15 +118,7 @@ fn random_sections(seed: &mut u32) -> Vec<PackSection> {
 #[test]
 fn fit_pack_truncates_task_with_ellipsis() {
     let long = "task-body-".repeat(40);
-    let pack = fit_pack(
-        task_id(),
-        100,
-        vec![section(
-            PackSectionKind::Task,
-            vec![item(&long, task_source())],
-        )],
-        OffsetDateTime::UNIX_EPOCH,
-    );
+    let pack = fit_task_items(vec![item(&long, task_source())]);
     let task = task_section(&pack);
     assert!(task.is_some());
     let Some(task) = task else {
@@ -133,19 +135,11 @@ fn fit_pack_truncates_overflowing_task_item_and_drops_later() {
     let first = "keep-me";
     let second = "overflow-".repeat(40);
     let third = "later";
-    let pack = fit_pack(
-        task_id(),
-        100,
-        vec![section(
-            PackSectionKind::Task,
-            vec![
-                item(first, task_source()),
-                item(&second, task_source()),
-                item(third, task_source()),
-            ],
-        )],
-        OffsetDateTime::UNIX_EPOCH,
-    );
+    let pack = fit_task_items(vec![
+        item(first, task_source()),
+        item(&second, task_source()),
+        item(third, task_source()),
+    ]);
     let task = task_section(&pack);
     assert!(task.is_some());
     let Some(task) = task else {

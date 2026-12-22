@@ -10,9 +10,8 @@ use kas_app::{AppEvent, Clock, RuleInput};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, BlobHash, MemoryQuery, MessageKind, NodeInput,
-    PermissionMode, PlanNode, PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, Repo,
-    RepoId, RepoName, RoleName, RuleGlob, RuleScope, RuleSource, SearchKind, Sender, Task,
-    TaskSpec, TaskTitle,
+    PermissionMode, PlanNode, PlanNodeId, PlanNodeKind, Project, ProjectId, ProjectName, RepoId,
+    RoleName, RuleGlob, RuleScope, RuleSource, SearchKind, Sender, Task, TaskSpec, TaskTitle,
 };
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -80,16 +79,7 @@ async fn store_project(deps: &kas_app::Deps) -> ProjectId {
     );
     let root = abs_path("rules-service-root");
     project.set_root(root.clone()).expect("root");
-    let repo = Repo::new(
-        RepoId::from_uuid(deps.ids.next_uuid()),
-        id,
-        RepoName::new("main").expect("repo"),
-        root,
-        "main".into(),
-        None,
-        Vec::new(),
-    )
-    .expect("repo");
+    let repo = kas_app::testing::main_repo(RepoId::from_uuid(deps.ids.next_uuid()), id, root);
     project.set_repos(vec![repo]).expect("repos");
     deps.projects.save(&project).await.expect("project");
     id
@@ -275,4 +265,19 @@ pub(crate) fn titles(views: &[kas_app::RuleView]) -> Vec<String> {
         .iter()
         .map(|view| view.record.title().to_owned())
         .collect()
+}
+
+/// Every rule of the fixture project, whatever its status, tag or scope.
+pub(crate) async fn list_all(fx: &Fx) -> Vec<kas_app::RuleView> {
+    fx.rules
+        .list(
+            fx.project,
+            kas_app::RuleFilter {
+                statuses: Vec::new(),
+                tag: None,
+                scope: None,
+            },
+        )
+        .await
+        .expect("list")
 }

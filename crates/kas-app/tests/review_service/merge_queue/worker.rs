@@ -2,14 +2,13 @@
 
 use super::super::{seed_agent, seed_coord, seed_worktree_worker, task_in_review};
 use super::{
-    add_web_repo, any_step, app_repo, approve, armed, branch_review, enable_checks, fail_script,
-    ok_script, push_green, push_ready, queue_fx, queued_task, ready, task_status, wait_checking,
-    wait_merged, wait_sent_back, wait_until,
+    any_step, app_repo, approve, armed, branch_review, fail_script, ok_script, push_green,
+    push_ready, queued_task, ready, task_status, two_repo_fx, wait_checking, wait_merged,
+    wait_sent_back, wait_until,
 };
 use kas_app::testing::FakeProcessScript;
 use kas_app::{AdvanceOutcome, CandidateOutcome};
-use kas_domain::{AgentKind, AgentWorkspace, MergeStep, RepoCheckout, RepoId, TaskStatus};
-use uuid::Uuid;
+use kas_domain::{AgentKind, AgentWorkspace, MergeStep, RepoCheckout, TaskStatus};
 
 #[tokio::test]
 async fn failed_check_sends_back_with_digest() {
@@ -104,12 +103,7 @@ async fn repo_queue_is_fifo_and_repos_are_independent() {
 
 #[tokio::test]
 async fn two_repos_run_independently() {
-    let fx = queue_fx().await;
-    let app = app_repo();
-    let web = RepoId::from_uuid(Uuid::from_u128(3));
-    add_web_repo(&fx, web).await;
-    enable_checks(&fx, app).await;
-    enable_checks(&fx, web).await;
+    let (fx, _app, web) = two_repo_fx().await;
     let _coord = seed_coord(&fx.review_fx).await;
     let worker_a = seed_worktree_worker(&fx.review_fx).await;
     let worker_b = seed_agent(
@@ -148,12 +142,7 @@ async fn two_repos_run_independently() {
 
 #[tokio::test]
 async fn failed_check_keeps_sent_back_and_cancels_sibling() {
-    let fx = queue_fx().await;
-    let app = app_repo();
-    let web = RepoId::from_uuid(Uuid::from_u128(3));
-    add_web_repo(&fx, web).await;
-    enable_checks(&fx, app).await;
-    enable_checks(&fx, web).await;
+    let (fx, app, web) = two_repo_fx().await;
     let _coord = seed_coord(&fx.review_fx).await;
     let worker = seed_agent(
         &fx.review_fx,

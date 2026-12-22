@@ -7,7 +7,7 @@ use kas_app::testing::{MemoryFakes, RecordingEventBus, rejecting_memory_deps};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     BlobHash, FileIndex, Language, MemoryKind, MemoryQuery, NewRecord, Project, ProjectId,
-    ProjectName, RecordLink, Repo, RepoId, RepoName, Sender, Symbol, SymbolKind,
+    ProjectName, RecordLink, RepoId, Sender, Symbol, SymbolKind,
 };
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -53,16 +53,7 @@ pub(crate) async fn save_project(deps: &Deps, name: &str, with_repo: bool) -> Pr
     let root = abs_path(format!("memory-search-{name}"));
     project.set_root(root.clone()).expect("root");
     if with_repo {
-        let repo = Repo::new(
-            RepoId::from_uuid(deps.ids.next_uuid()),
-            id,
-            RepoName::new("main").expect("repo name"),
-            root,
-            "main".into(),
-            None,
-            Vec::new(),
-        )
-        .expect("repo");
+        let repo = kas_app::testing::main_repo(RepoId::from_uuid(deps.ids.next_uuid()), id, root);
         project.set_repos(vec![repo]).expect("repos");
     }
     deps.projects.save(&project).await.expect("save project");

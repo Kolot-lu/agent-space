@@ -1,11 +1,11 @@
 //! Fixture wiring for changeset service tests.
 
+use crate::bundle_fx::{deref_to_bundle, git_dir};
 use kas_app::ports::FeedRepo;
-use kas_app::testing::{ServiceBundle, service_bundle, write_bare_git_dir};
+use kas_app::testing::{ServiceBundle, service_bundle};
 use kas_domain::{
     AgentId, ChangeAuthor, ChangeKind, ProjectId, RoleName, SecretEnv, SecretImportItem, SecretName,
 };
-use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -31,13 +31,7 @@ pub(crate) struct Fx {
     _other_git: tempfile::TempDir,
 }
 
-impl Deref for Fx {
-    type Target = ServiceBundle;
-
-    fn deref(&self) -> &Self::Target {
-        &self.bundle
-    }
-}
+deref_to_bundle!(Fx);
 
 pub(crate) async fn fixture() -> Fx {
     let git = git_dir();
@@ -63,12 +57,6 @@ pub(crate) async fn fixture() -> Fx {
         _git: git,
         _other_git: other_git,
     }
-}
-
-fn git_dir() -> tempfile::TempDir {
-    let git = tempfile::tempdir().expect("git");
-    write_bare_git_dir(git.path(), "main");
-    git
 }
 
 pub(crate) fn role() -> RoleName {

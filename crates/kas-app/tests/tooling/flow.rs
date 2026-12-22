@@ -1,27 +1,22 @@
 //! Agent changeset apply, undo and role classification for MCP servers.
 
 use super::support::{
-    add_github, agent_author, fixture, name, owner, plain, role, stdio_input, tooling_events,
+    add_github, agent_author, fixture, name, owner, plain, propose_add, role, stdio_input,
+    stored_server, tooling_events,
 };
-use kas_app::ports::ToolingRepo;
 use kas_domain::{ChangeKind, EnvBinding, EnvValue, ItemStatus, RoleFilter};
 
 #[tokio::test]
 async fn agent_add_stays_pending_remove_undo_and_stale_roles() {
     let fx = fixture().await;
     add_github(&fx).await;
-    let pending = fx
-        .changesets
-        .propose(
-            fx.project,
-            agent_author(&fx),
-            "add".into(),
-            vec![ChangeKind::AddMcpServer {
-                input: stdio_input("playwright", Vec::new()),
-            }],
-        )
-        .await
-        .expect("propose");
+    let pending = propose_add(
+        &fx,
+        agent_author(&fx),
+        stdio_input("playwright", Vec::new()),
+    )
+    .await
+    .expect("propose");
     assert!(matches!(pending.items()[0].status(), ItemStatus::Pending));
     assert_eq!(
         fx.tooling
@@ -147,11 +142,7 @@ async fn agent_add_with_secret_id_stays_pending() {
         )
         .await
         .expect("seed");
-    let stored = fx.repo.list_servers(fx.project).await.expect("stored");
-    let github = stored
-        .iter()
-        .find(|item| item.name().as_str() == "github")
-        .expect("github");
+    let github = stored_server(&fx, "github").await;
     let id = match github.transport() {
         kas_domain::McpTransport::Stdio { env, .. } => {
             env.iter().find_map(|item| match item.value() {
@@ -162,20 +153,15 @@ async fn agent_add_with_secret_id_stays_pending() {
         kas_domain::McpTransport::Http { .. } => None,
     }
     .expect("id");
-    let pending = fx
-        .changesets
-        .propose(
-            fx.project,
-            agent_author(&fx),
-            "add".into(),
-            vec![ChangeKind::AddMcpServer {
-                input: stdio_input(
-                    "playwright",
-                    vec![EnvBinding::env("TOKEN", EnvValue::Secret { id }).expect("env")],
-                ),
-            }],
-        )
-        .await
-        .expect("propose");
+    let pending = propose_add(
+        &fx,
+        agent_author(&fx),
+        stdio_input(
+            "playwright",
+            vec![EnvBinding::env("TOKEN", EnvValue::Secret { id }).expect("env")],
+        ),
+    )
+    .await
+    .expect("propose");
     assert!(matches!(pending.items()[0].status(), ItemStatus::Pending));
 }

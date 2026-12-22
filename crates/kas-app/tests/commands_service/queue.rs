@@ -1,10 +1,10 @@
 //! Heavy-queue admission, move/cancel and starting-slot races.
 
 use super::support::{
-    await_status, extra_project, fixture, fixture_with_limits, healthy_load, long_script,
-    low_ram_load, quick_script, run_heavy, run_heavy_for,
+    await_status, fixture, fixture_heavy_cap_one, healthy_load, long_script, low_ram_load,
+    quick_script, run_heavy, run_heavy_for, two_project_fixture,
 };
-use kas_app::{CommandLimits, ProjectScope};
+use kas_app::ProjectScope;
 use kas_domain::{CommandStatus, Killer, QueueReason, WaitMode};
 use std::sync::Arc;
 use std::time::Duration;
@@ -107,11 +107,7 @@ async fn move_to_front_and_cancel_queued() {
 
 #[tokio::test]
 async fn heavy_cap_counts_starting_during_slow_spawn() {
-    let fx = fixture_with_limits(CommandLimits {
-        heavy_cap: 1,
-        ..CommandLimits::default()
-    })
-    .await;
+    let fx = fixture_heavy_cap_one().await;
     let gate = Arc::new(Notify::new());
     fx.runner.set_spawn_gate(Arc::clone(&gate));
     fx.runner.push_script(long_script(1));
@@ -169,15 +165,7 @@ fn assert_queued_at(service: &kas_app::CommandService, id: kas_domain::CommandId
 
 #[tokio::test]
 async fn fair_share_alternates_two_projects() {
-    let fx = fixture_with_limits(CommandLimits {
-        heavy_cap: 1,
-        ..CommandLimits::default()
-    })
-    .await;
-    let (project_b, _root_b) = extra_project(&fx, "other").await;
-    for pid in 1..=6 {
-        fx.runner.push_script(long_script(pid));
-    }
+    let (fx, project_b, _root_b) = two_project_fixture(6).await;
     let a1 = run_heavy_for(&fx, fx.project_id).await;
     let a2 = run_heavy_for(&fx, fx.project_id).await;
     let a3 = run_heavy_for(&fx, fx.project_id).await;
@@ -217,15 +205,7 @@ fn assert_queue_order(service: &kas_app::CommandService, ids: &[kas_domain::Comm
 
 #[tokio::test]
 async fn move_to_front_stays_inside_own_project() {
-    let fx = fixture_with_limits(CommandLimits {
-        heavy_cap: 1,
-        ..CommandLimits::default()
-    })
-    .await;
-    let (project_b, _root_b) = extra_project(&fx, "other").await;
-    for pid in 1..=4 {
-        fx.runner.push_script(long_script(pid));
-    }
+    let (fx, project_b, _root_b) = two_project_fixture(4).await;
     let a1 = run_heavy_for(&fx, fx.project_id).await;
     let a2 = run_heavy_for(&fx, fx.project_id).await;
     let a3 = run_heavy_for(&fx, fx.project_id).await;

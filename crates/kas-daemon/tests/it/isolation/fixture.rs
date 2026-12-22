@@ -3,11 +3,9 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use super::setup::Side;
-use crate::common::write_script;
+use crate::common::{permission_turn, write_script};
 use kas_protocol::{Agent, ProjectId};
 use std::path::PathBuf;
-
-const PERMISSION_PROMPT: &str = "request-tool-permission";
 
 pub(crate) fn blank_side() -> Side {
     Side {
@@ -58,20 +56,9 @@ pub(crate) fn write_isolation_script(data_dir: &std::path::Path) -> PathBuf {
                         {"type": "turn_finished", "stop_reason": "end_turn"},
                     ],
                 },
-                {
-                    "on_prompt_contains": PERMISSION_PROMPT,
-                    "permission": {
-                        "tool_title": "Edit",
-                        "description": "Write file",
-                        "options": [
-                            {"id": "allow", "label": "Allow", "kind": "allow_once"},
-                            {"id": "reject", "label": "Reject", "kind": "reject_once"},
-                        ],
-                    },
-                    "after_permission": [
-                        {"type": "turn_finished", "stop_reason": "end_turn"},
-                    ],
-                },
+                permission_turn(&serde_json::json!([
+                    {"type": "turn_finished", "stop_reason": "end_turn"},
+                ])),
             ],
         }),
     );

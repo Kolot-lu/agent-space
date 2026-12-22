@@ -94,6 +94,17 @@ pub(crate) async fn enable_checks(fx: &QueueFx, repo: RepoId) {
         .expect("checks");
 }
 
+/// A queue fixture with checks enabled on the app repo and an added web repo.
+pub(crate) async fn two_repo_fx() -> (QueueFx, RepoId, RepoId) {
+    let fx = queue_fx().await;
+    let app = app_repo();
+    let web = RepoId::from_uuid(uuid::Uuid::from_u128(3));
+    add_web_repo(&fx, web).await;
+    enable_checks(&fx, app).await;
+    enable_checks(&fx, web).await;
+    (fx, app, web)
+}
+
 pub(crate) fn ready() -> CandidateOutcome {
     CandidateOutcome::Ready {
         commit: "cand".into(),

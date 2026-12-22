@@ -8,7 +8,6 @@ use kas_domain::{
 };
 use kas_protocol::{MergeCheckDto, ProjectId, TaskId};
 use std::str::FromStr;
-use std::time::Duration;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -191,14 +190,8 @@ async fn seed_entry(
     task: kas_domain::TaskId,
     step: MergeStep,
 ) -> MergeEntry {
-    let project = DomainProject::from_str(project.as_str()).expect("project");
-    let loaded = harness
-        .deps
-        .projects
-        .get(project)
-        .await
-        .expect("load")
-        .expect("project");
+    let loaded = load_project(harness, project).await;
+    let project = loaded.id();
     let repo = &loaded.repos()[0];
     let mut entry = MergeEntry::new(NewMergeEntry {
         id: MergeEntryId::from_uuid(harness.deps.ids.next_uuid()),
@@ -224,29 +217,15 @@ async fn seed_entry(
 }
 
 async fn wait_cancel_done_and_event(ws: &mut kas_server::testing::WsStream, id: RequestId) {
-    let mut done = false;
-    let mut changed = false;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
-    while !(done && changed) {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        let Some(frame) = recv_server_timeout(ws, remaining).await else {
-            panic!("missing cancel response or merge_queue_changed");
-        };
-        match frame {
-            ServerMessage::Response {
-                id: got,
-                outcome:
-                    Outcome::Success {
-                        output: CommandOutput::Done,
-                    },
-            } if got == id => done = true,
-            ServerMessage::Event {
-                event: Event::MergeQueueChanged { entry, .. },
-            } if entry.step == kas_protocol::MergeStepDto::Cancelled => changed = true,
-            ServerMessage::Event { .. } => {}
-            other => panic!("unexpected frame {other:?}"),
+    wait_done_and_event(ws, id, 2, |event| match event {
+        Event::MergeQueueChanged { entry, .. }
+            if entry.step == kas_protocol::MergeStepDto::Cancelled =>
+        {
+            Some(())
         }
-    }
+        _ => None,
+    })
+    .await;
 }
 
 async fn start_queue_project() -> (

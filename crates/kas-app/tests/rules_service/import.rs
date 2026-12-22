@@ -140,18 +140,7 @@ async fn import_writes_active_import_rules_and_one_event() {
         assert_eq!(view.meta.proposed_by(), &Sender::User);
     }
     assert_eq!(rules_changed(&fx), before + 1);
-    let listed = fx
-        .rules
-        .list(
-            fx.project,
-            kas_app::RuleFilter {
-                statuses: Vec::new(),
-                tag: None,
-                scope: None,
-            },
-        )
-        .await
-        .expect("list");
+    let listed = super::support::list_all(&fx).await;
     assert_eq!(listed.len(), 2);
 }
 
@@ -183,18 +172,7 @@ async fn import_validates_every_item_before_writing() {
         matches!(err, AppError::Domain(_) | AppError::Validation(_)),
         "{err:?}"
     );
-    let listed = fx
-        .rules
-        .list(
-            fx.project,
-            kas_app::RuleFilter {
-                statuses: Vec::new(),
-                tag: None,
-                scope: None,
-            },
-        )
-        .await
-        .expect("list");
+    let listed = super::support::list_all(&fx).await;
     assert!(listed.is_empty(), "{listed:?}");
 }
 
@@ -237,18 +215,6 @@ async fn export_uses_active_rules_and_plan_module_names() {
     assert!(content.contains("## Whole project"), "{content}");
     assert!(content.contains("## Module: Memory store"), "{content}");
     assert!(!content.contains("Still waiting on this one"), "{content}");
-    let listed = titles(
-        &fx.rules
-            .list(
-                fx.project,
-                kas_app::RuleFilter {
-                    statuses: Vec::new(),
-                    tag: None,
-                    scope: None,
-                },
-            )
-            .await
-            .expect("list"),
-    );
+    let listed = titles(&super::support::list_all(&fx).await);
     assert_eq!(listed.len(), 2);
 }

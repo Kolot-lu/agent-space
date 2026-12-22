@@ -4,8 +4,8 @@
 
 use crate::common::compose_options;
 use crate::remote_sidecar::{
-    Daemon, assert_mutation_forbidden, local_response, local_session, pairing_code, proxy_response,
-    start_daemon_with,
+    Daemon, assert_mutation_forbidden, assert_relay_matches_local, assert_welcome_permission,
+    local_response, local_session, pairing_code, start_daemon_with,
 };
 use clap::Parser;
 use kas_daemon::{Cli, Commands, PairCliArgs, compose, run_pair_io};
@@ -14,7 +14,7 @@ use kas_protocol::{
     PROTOCOL_VERSION, RequestId, ServerMessage, Transport,
 };
 use kas_remote::testing::lab::IrohLab;
-use kas_remote::testing::{Control, Rig, device_of, send_text};
+use kas_remote::testing::{Control, Rig, device_of};
 
 const UI_TOKEN: &str = "ui-token";
 use kas_domain::ClientKey;
@@ -78,20 +78,9 @@ async fn a_full_device_handshakes_and_gets_the_same_answers_over_iroh() {
     assert_eq!(path, ConnectPath::IrohRelayed);
 
     let (mut app, welcome) = p.rig.proxy(&p.device, &p.rig.token).await;
-    assert!(matches!(
-        welcome,
-        ServerMessage::Welcome {
-            permission: Some(DevicePermission::Full),
-            ..
-        }
-    ));
+    assert_welcome_permission(&welcome, DevicePermission::Full);
     let mut local = local_session(&p.daemon).await;
-    send_request(&mut local, RequestId(7), Command::ListPairedClients).await;
-    let expected = local_response(&mut local).await;
-    let request =
-        serde_json::json!({"type": "request", "id": 7, "command": {"type": "list_paired_clients"}});
-    send_text(&mut app, request.to_string()).await;
-    assert_eq!(proxy_response(&mut app, RequestId(7)).await, expected);
+    assert_relay_matches_local(&mut local, &mut app).await;
     p.rig.stop().await;
     p.acceptor.shutdown().await;
 }
@@ -101,13 +90,7 @@ async fn a_view_only_device_stays_view_only_over_iroh() {
     let lab = IrohLab::start().await;
     let p = pair_over_iroh(&lab, DevicePermission::ViewOnly).await;
     let (mut app, welcome) = p.rig.proxy(&p.device, &p.rig.token).await;
-    assert!(matches!(
-        welcome,
-        ServerMessage::Welcome {
-            permission: Some(DevicePermission::ViewOnly),
-            ..
-        }
-    ));
+    assert_welcome_permission(&welcome, DevicePermission::ViewOnly);
     assert_mutation_forbidden(&mut app).await;
     p.rig.stop().await;
     p.acceptor.shutdown().await;

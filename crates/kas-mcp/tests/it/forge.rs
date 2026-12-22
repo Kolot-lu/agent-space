@@ -4,11 +4,9 @@
 
 use crate::common::fixture::fixture;
 use crate::common::http::{call_combined_as_worker, call_coord_tool, call_worker_tool};
-use kas_app::{ForgeLinkRepo, ProjectScope, TaskService};
-use kas_domain::{
-    CiState, ForgeLink, ForgeLinkId, ForgeLinkKind, NewForgeLink, PrState, RoleName, TaskId,
-    TaskSpec, TaskTitle,
-};
+use crate::common::seed::seed_task;
+use kas_app::ForgeLinkRepo;
+use kas_domain::{CiState, ForgeLink, ForgeLinkId, ForgeLinkKind, NewForgeLink, PrState, TaskId};
 use time::OffsetDateTime;
 
 #[tokio::test]
@@ -76,30 +74,6 @@ fn pr_kind() -> ForgeLinkKind {
         branch: "kas/w/cart".into(),
         head_sha: "abc123".into(),
     }
-}
-
-async fn seed_task(
-    fx: &crate::common::fixture::Fixture,
-    title: &str,
-    assignee: Option<kas_domain::AgentId>,
-) -> TaskId {
-    let tasks = TaskService::new(fx.app.deps().clone());
-    let created = tasks
-        .create(
-            fx.project_id,
-            TaskTitle::new(title).expect("title"),
-            TaskSpec::default(),
-            RoleName::new("worker").expect("role"),
-        )
-        .await
-        .expect("create task");
-    if let Some(agent) = assignee {
-        tasks
-            .assign(ProjectScope::Owner, created.id(), Some(agent))
-            .await
-            .expect("assign");
-    }
-    created.id()
 }
 
 async fn seed_link(

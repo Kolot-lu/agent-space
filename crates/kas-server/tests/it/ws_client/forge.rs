@@ -3,15 +3,13 @@
 use super::*;
 use kas_app::ForgeLinkRepo;
 use kas_domain::{
-    CiState, ForgeLink, ForgeLinkId, ForgeLinkKind, NewForgeLink, PrState,
-    ProjectId as DomainProject, RoleName, TaskSpec, TaskTitle,
+    CiState, ForgeLink, ForgeLinkId, ForgeLinkKind, NewForgeLink, PrState, RoleName, TaskSpec,
+    TaskTitle,
 };
 use kas_protocol::{
     ForgeConnectionDto, ForgeKindDto, ForgeMappedFrom, ForgeMergeOptionsDto, ForgeRepoMapDto,
     ForgeSettingsDto, ProjectId, SecretScopeDto, SensitiveString,
 };
-use std::str::FromStr;
-use std::time::Duration;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -309,14 +307,8 @@ async fn create_token(
 }
 
 async fn seed_pr_link(harness: &UiHarness, project: &ProjectId) -> ForgeLink {
-    let project = DomainProject::from_str(project.as_str()).expect("project");
-    let loaded = harness
-        .deps
-        .projects
-        .get(project)
-        .await
-        .expect("load")
-        .expect("project");
+    let loaded = load_project(harness, project).await;
+    let project = loaded.id();
     let task = kas_app::TaskService::new(harness.deps.clone())
         .create(
             project,
@@ -353,32 +345,11 @@ async fn wait_forge_changed(
     id: RequestId,
     link_id: &str,
 ) -> kas_protocol::ForgeLinkDto {
-    let mut done = false;
-    let mut changed = None;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-    while !(done && changed.is_some()) {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        let Some(frame) = recv_server_timeout(ws, remaining).await else {
-            panic!("missing sync response or forge_changed");
-        };
-        match frame {
-            ServerMessage::Response {
-                id: got,
-                outcome:
-                    Outcome::Success {
-                        output: CommandOutput::Done,
-                    },
-            } if got == id => done = true,
-            ServerMessage::Response { id: got, outcome } if got == id => {
-                panic!("sync failed: {outcome:?}")
-            }
-            ServerMessage::Event {
-                event: Event::ForgeChanged { link, .. },
-            } if link.id.as_str() == link_id => changed = Some(link),
-            _ => {}
-        }
-    }
-    changed.expect("event")
+    wait_done_and_event(ws, id, 5, |event| match event {
+        Event::ForgeChanged { link, .. } if link.id.as_str() == link_id => Some(link),
+        _ => None,
+    })
+    .await
 }
 
 async fn expect_not_found(ws: &mut kas_server::testing::WsStream, id: RequestId) {

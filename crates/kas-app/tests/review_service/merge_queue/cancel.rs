@@ -1,5 +1,6 @@
 //! Cancel, retry and resume behaviour of the merge queue.
 
+use super::support::QueueFx;
 use super::{
     all_step, app_repo, approve, armed, cargo_check, check_run_id, fill_heavy_cap, kill_run,
     ok_script, push_green, push_ready, queued_task, task_status, wait_blocked, wait_cancelled,
@@ -45,7 +46,7 @@ async fn send_back_cancels_queue_and_kills_check() {
         .await
         .expect("send_back");
     wait_cancelled(&fx, task.id()).await;
-    assert!(fx.runner.spawned().iter().any(|p| p.was_killed()));
+    assert_check_killed(&fx);
     assert_eq!(task_status(&fx, &task).await, TaskStatus::InProgress);
 }
 
@@ -58,7 +59,7 @@ async fn cancel_kills_running_check() {
     wait_checking(&fx, task.id()).await;
     fx.queue.cancel_task(task.id()).await.expect("cancel");
     wait_cancelled(&fx, task.id()).await;
-    assert!(fx.runner.spawned().iter().any(|p| p.was_killed()));
+    assert_check_killed(&fx);
     assert_eq!(task_status(&fx, &task).await, TaskStatus::Review);
 }
 
@@ -73,12 +74,7 @@ async fn cancel_during_candidate_stays_cancelled() {
     fx.queue.cancel_task(task.id()).await.expect("cancel");
     fx.review_fx.workspace.release_merge_candidate();
     wait_cancelled(&fx, task.id()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    let listed = fx.queue.list(fx.review_fx.project).await.expect("list");
-    assert!(all_step(&listed, |step| matches!(
-        step,
-        MergeStep::Cancelled
-    )));
+    assert_still_cancelled(&fx).await;
     assert_eq!(
         fx.review_fx.workspace.advance_target_calls(),
         Vec::<(std::path::PathBuf, String, String, String)>::new()
@@ -97,12 +93,7 @@ async fn cancel_during_advancing_stays_cancelled() {
     fx.queue.cancel_task(task.id()).await.expect("cancel");
     fx.review_fx.workspace.release_advance_target();
     wait_cancelled(&fx, task.id()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    let listed = fx.queue.list(fx.review_fx.project).await.expect("list");
-    assert!(all_step(&listed, |step| matches!(
-        step,
-        MergeStep::Cancelled
-    )));
+    assert_still_cancelled(&fx).await;
     assert_eq!(task_status(&fx, &task).await, TaskStatus::Review);
 }
 
@@ -165,4 +156,18 @@ async fn resume_requeues_running_steps() {
     push_green(&fx);
     fx.queue.resume().await.expect("resume");
     wait_merged(&fx, task.id()).await;
+}
+
+fn assert_check_killed(fx: &QueueFx) {
+    assert!(fx.runner.spawned().iter().any(|p| p.was_killed()));
+}
+
+/// After a grace period the whole queue is still cancelled.
+async fn assert_still_cancelled(fx: &QueueFx) {
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let listed = fx.queue.list(fx.review_fx.project).await.expect("list");
+    assert!(all_step(&listed, |step| matches!(
+        step,
+        MergeStep::Cancelled
+    )));
 }
