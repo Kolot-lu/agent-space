@@ -5,7 +5,6 @@
 use kas_app::{AppError, TransferFiles};
 use kas_domain::ProjectId;
 use kas_runtime::FsTransferFiles;
-use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
 use uuid::Uuid;
@@ -109,6 +108,7 @@ fn tree(root: &Path) {
 #[cfg(unix)]
 #[tokio::test]
 async fn zip_skips_symlinks_and_keeps_files_and_folders() {
+    use std::io::Read;
     let (dir, files) = files();
     let root = dir.path().join("proj");
     tree(&root);
