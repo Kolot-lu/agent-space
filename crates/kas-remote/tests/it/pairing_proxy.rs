@@ -42,7 +42,13 @@ async fn adding_a_device_pins_the_daemon_key_and_saves_it() {
     else {
         panic!("expected a list");
     };
-    assert_eq!(devices, vec![record]);
+    // The status monitor may already have stamped `last_seen`; it is not part of what pairing saves.
+    let unseen = |mut device: DeviceRecord| {
+        device.last_seen = None;
+        device
+    };
+    let devices: Vec<DeviceRecord> = devices.into_iter().map(unseen).collect();
+    assert_eq!(devices, vec![unseen(record)]);
     rig.stop().await;
 }
 
