@@ -1,14 +1,12 @@
 //! Who may talk to the sidecar and which files it keeps private.
 
-use super::fake_daemon::{Behaviour, GOOD_CODE, start};
 use kas_protocol::{
     ControlClientMessage, ControlServerMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage,
 };
-use kas_remote::testing::{Rig, Ws, device_of, recv_text, send_text};
+use kas_remote::testing::{Rig, Ws, recv_text, send_text};
 use kas_remote::{ConnectError, DirectOpener, Sidecar, SidecarOptions};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
 use tokio_tungstenite::connect_async;
 
 async fn control_socket(rig: &Rig) -> Ws {
@@ -79,7 +77,10 @@ async fn a_non_loopback_listen_address_is_refused() {
 #[cfg(unix)]
 #[tokio::test]
 async fn every_secret_file_is_private() {
+    use super::fake_daemon::{Behaviour, GOOD_CODE, start};
+    use kas_remote::testing::device_of;
     use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
     let fake = start(2, Behaviour::Normal, Duration::ZERO).await;
     let rig = Rig::start().await;
     let mut control = rig.control().await;
