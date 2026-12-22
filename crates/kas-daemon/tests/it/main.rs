@@ -7,6 +7,7 @@ mod compose_bind_safety;
 mod coordinator_flow;
 mod coordinator_mcp;
 mod daemon_smoke;
+mod forge_compose;
 mod isolation;
 mod kas_exec;
 mod mailbox_delivery;

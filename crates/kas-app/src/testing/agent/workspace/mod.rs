@@ -1,6 +1,7 @@
 //! Workspace that returns deterministic worktree paths under a root directory.
 
 mod port;
+mod push;
 
 use crate::AppResult;
 use crate::ports::{
@@ -8,6 +9,7 @@ use crate::ports::{
     MergeOutcome,
 };
 use crate::testing::util::lock;
+pub use push::PushCall;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -52,6 +54,7 @@ pub struct FakeWorkspace {
     pub(super) advance_calls: Mutex<Vec<(PathBuf, String, String, String)>>,
     pub(super) candidate_gate: Mutex<Option<Arc<Notify>>>,
     pub(super) advance_gate: Mutex<Option<Arc<Notify>>>,
+    pushes: push::PushScript,
 }
 
 impl FakeWorkspace {
@@ -89,6 +92,7 @@ impl FakeWorkspace {
             advance_calls: Mutex::new(Vec::new()),
             candidate_gate: Mutex::new(None),
             advance_gate: Mutex::new(None),
+            pushes: push::PushScript::default(),
         }
     }
 

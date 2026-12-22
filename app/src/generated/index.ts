@@ -136,6 +136,7 @@ export * from "./OnboardingPlanFileDto";
 export * from "./OnboardingRuleFileDto";
 export * from "./OnboardingStackItemDto";
 export * from "./OnboardingStackKindDto";
+export * from "./OpenedPrDto";
 export * from "./Outcome";
 export * from "./Overlap";
 export * from "./PackItemView";

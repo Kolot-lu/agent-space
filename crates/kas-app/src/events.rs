@@ -3,8 +3,8 @@
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
     Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, ClientKey, CommandRun, FeedEntry,
-    MergeEntry, Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report,
-    SecretId, Task, TaskId,
+    ForgeLink, MergeEntry, Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId,
+    Report, SecretId, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -224,6 +224,8 @@ pub enum AppEvent {
     RemoteClientRevoked(ClientKey),
     /// Paired devices or a permission changed.
     RemoteClientsChanged,
+    /// A forge link (issue, pull request, review thread or CI failure) changed.
+    ForgeChanged(ForgeLink),
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

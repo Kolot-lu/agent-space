@@ -16,6 +16,9 @@ use super::task::task;
 
 pub(crate) use agent::agent_event;
 
+// Events with no wire counterpart (forge links get theirs with the forge UI).
+use AppEvent::{ForgeChanged, RemoteClientRevoked, RemoteClientsChanged};
+
 /// Maps an application event onto a wire push event.
 #[must_use]
 pub(crate) fn event(event: AppEvent) -> Option<Event> {
@@ -116,7 +119,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
-        AppEvent::RemoteClientRevoked(_) | AppEvent::RemoteClientsChanged => return None,
+        ForgeChanged(_) | RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
     .into()
 }

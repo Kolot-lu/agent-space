@@ -3,6 +3,7 @@
 use super::notes::{approve_note, merge_message};
 use super::types::{ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewTarget};
 use crate::services::agent_worktree::{ResolvedWorktree, require_checkouts};
+use crate::services::forge::ForgeApproval;
 use crate::{AppError, AppResult, Deps, MergeOutcome};
 use kas_domain::Task;
 
@@ -33,11 +34,42 @@ async fn approve_worktrees(
     if let Some(refusal) = precheck_refusal(deps, &pairs).await? {
         return Ok(refusal);
     }
+    match review_svc.forge_approval(task, &pairs).await? {
+        ForgeApproval::NotApplicable => {}
+        ForgeApproval::Stop(outcome) => return Ok(outcome),
+        ForgeApproval::FixPushed => return Ok(ApproveOutcome::Done { merges: Vec::new() }),
+        ForgeApproval::Opened { prs, local } => {
+            let rest: Vec<Pair<'_>> = pairs
+                .iter()
+                .filter(|(review, _)| local.contains(&review.repo))
+                .copied()
+                .collect();
+            return Ok(match merge_pairs(deps, task, &rest).await? {
+                Merged::All(merged) => ApproveOutcome::PullRequests { prs, merged },
+                Merged::Stopped(outcome) => outcome,
+            });
+        }
+    }
     if let Some(queued) = review_svc.try_enqueue(task, repos).await? {
         return Ok(queued);
     }
+    Ok(match merge_pairs(deps, task, &pairs).await? {
+        Merged::All(merges) => ApproveOutcome::Done { merges },
+        Merged::Stopped(outcome) => outcome,
+    })
+}
+
+type Pair<'a> = (&'a RepoReview, &'a ResolvedWorktree);
+
+enum Merged {
+    All(Vec<RepoMerge>),
+    Stopped(ApproveOutcome),
+}
+
+/// Merges each checkout into its target; stops at the first conflict or dirty target.
+async fn merge_pairs(deps: &Deps, task: &Task, pairs: &[Pair<'_>]) -> AppResult<Merged> {
     let mut merges = Vec::with_capacity(pairs.len());
-    for (review, paths) in pairs {
+    for (review, paths) in pairs.iter().copied() {
         let message = merge_message(task.title().as_str(), &review.review.branch);
         let outcome = match deps
             .workspace
@@ -51,24 +83,37 @@ async fn approve_worktrees(
         {
             Ok(outcome) => outcome,
             Err(err) if !merges.is_empty() => {
-                return Ok(partial_stop(merges, review, Vec::new(), &err.to_string()));
+                return Ok(Merged::Stopped(partial_stop(
+                    merges,
+                    review,
+                    Vec::new(),
+                    &err.to_string(),
+                )));
             }
             Err(err) => return Err(err),
         };
         match outcome {
-            MergeOutcome::Merged { commit } => {
-                merges.push(repo_merge(review, Some(commit)));
-            }
+            MergeOutcome::Merged { commit } => merges.push(repo_merge(review, Some(commit))),
             MergeOutcome::NothingToMerge => merges.push(repo_merge(review, None)),
             MergeOutcome::Conflicts { files } => {
-                return Ok(partial_stop(merges, review, files, "conflicts"));
+                return Ok(Merged::Stopped(partial_stop(
+                    merges,
+                    review,
+                    files,
+                    "conflicts",
+                )));
             }
             MergeOutcome::TargetDirty { files } => {
-                return Ok(partial_stop(merges, review, files, "target dirty"));
+                return Ok(Merged::Stopped(partial_stop(
+                    merges,
+                    review,
+                    files,
+                    "target dirty",
+                )));
             }
         }
     }
-    Ok(ApproveOutcome::Done { merges })
+    Ok(Merged::All(merges))
 }
 
 /// Pairs each review entry with its checkout by `repo_id` (review order preserved).

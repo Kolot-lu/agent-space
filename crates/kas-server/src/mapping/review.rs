@@ -1,13 +1,13 @@
 //! Review / merge DTOs.
 
 use kas_app::{
-    ApproveOutcome as AppApprove, BranchReview as AppBranch, QueuedRepo as AppQueuedRepo,
-    RepoFiles as AppRepoFiles, RepoMerge as AppRepoMerge, RepoReview as AppRepoReview,
-    ReviewTarget as AppTarget, TaskReview as AppReview,
+    ApproveOutcome as AppApprove, BranchReview as AppBranch, OpenedPr as AppOpenedPr,
+    QueuedRepo as AppQueuedRepo, RepoFiles as AppRepoFiles, RepoMerge as AppRepoMerge,
+    RepoReview as AppRepoReview, ReviewTarget as AppTarget, TaskReview as AppReview,
 };
 use kas_protocol::{
-    ApproveOutcome, BranchReview, QueuedRepoDto, RepoFiles, RepoId, RepoMerge, RepoReview,
-    ReviewTarget, TaskReview,
+    ApproveOutcome, BranchReview, OpenedPrDto, QueuedRepoDto, RepoFiles, RepoId, RepoMerge,
+    RepoReview, ReviewTarget, TaskReview,
 };
 
 use super::files::file_change;
@@ -47,6 +47,10 @@ pub(crate) fn approve_outcome(outcome: &AppApprove) -> ApproveOutcome {
             stopped: repo_files(stopped),
             reason: reason.clone(),
         },
+        AppApprove::PullRequests { prs, merged } => ApproveOutcome::PullRequests {
+            prs: prs.iter().map(opened_pr).collect(),
+            merged: merged.iter().map(repo_merge).collect(),
+        },
         AppApprove::Queued { repos } => ApproveOutcome::Queued {
             repos: repos.iter().map(queued_repo).collect(),
         },
@@ -68,6 +72,15 @@ fn repo_review(value: &AppRepoReview) -> RepoReview {
         repo: RepoId::new(value.repo.to_string()),
         repo_name: value.repo_name.clone(),
         review: branch_review(&value.review),
+    }
+}
+
+fn opened_pr(value: &AppOpenedPr) -> OpenedPrDto {
+    OpenedPrDto {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        number: value.number,
+        url: value.url.clone(),
     }
 }
 

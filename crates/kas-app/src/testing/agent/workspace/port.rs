@@ -3,7 +3,7 @@
 use super::FakeWorkspace;
 use crate::ports::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, RepoGitStatus, SyncOutcome, Workspace, WorktreeRemoval,
+    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -264,5 +264,16 @@ impl Workspace for FakeWorkspace {
             ahead: 0,
             behind: 0,
         })
+    }
+
+    async fn push_branch(
+        &self,
+        _repo: &Path,
+        worktree: &Path,
+        branch: &str,
+        remote: &str,
+        auth: Option<&PushAuth>,
+    ) -> AppResult<PushOutcome> {
+        self.pushes.record(worktree, branch, remote, auth)
     }
 }

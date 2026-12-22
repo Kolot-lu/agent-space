@@ -13,15 +13,15 @@ use kas_domain::{CommandStatus, MergeCheck, MergeStep, RepoId, TaskStatus, WaitM
 use std::sync::Arc;
 use uuid::Uuid;
 
-pub(super) struct QueueFx {
-    pub(super) review_fx: Fixture,
-    pub(super) queue: Arc<MergeQueueService>,
-    pub(super) commands: Arc<CommandService>,
-    pub(super) runner: Arc<FakeCommandRunner>,
-    pub(super) entries: Arc<FakeMergeQueueRepo>,
+pub(crate) struct QueueFx {
+    pub(crate) review_fx: Fixture,
+    pub(crate) queue: Arc<MergeQueueService>,
+    pub(crate) commands: Arc<CommandService>,
+    pub(crate) runner: Arc<FakeCommandRunner>,
+    pub(crate) entries: Arc<FakeMergeQueueRepo>,
 }
 
-pub(super) async fn queue_fx() -> QueueFx {
+pub(crate) async fn queue_fx() -> QueueFx {
     let review_fx = fixture().await;
     let runner = Arc::new(FakeCommandRunner::new());
     let monitor = Arc::new(FakeSystemMonitor::new());
@@ -75,26 +75,26 @@ fn command_deps(
     }
 }
 
-pub(super) fn app_repo() -> RepoId {
+pub(crate) fn app_repo() -> RepoId {
     RepoId::from_uuid(Uuid::from_u128(2))
 }
 
-pub(super) fn check() -> MergeCheck {
+pub(crate) fn check() -> MergeCheck {
     MergeCheck::new("unit".into(), vec!["true".into()]).expect("check")
 }
 
-pub(super) fn cargo_check() -> MergeCheck {
+pub(crate) fn cargo_check() -> MergeCheck {
     MergeCheck::new("unit".into(), vec!["cargo".into(), "test".into()]).expect("check")
 }
 
-pub(super) async fn enable_checks(fx: &QueueFx, repo: RepoId) {
+pub(crate) async fn enable_checks(fx: &QueueFx, repo: RepoId) {
     fx.queue
         .set_checks(fx.review_fx.project, repo, vec![check()])
         .await
         .expect("checks");
 }
 
-pub(super) fn ready() -> CandidateOutcome {
+pub(crate) fn ready() -> CandidateOutcome {
     CandidateOutcome::Ready {
         commit: "cand".into(),
         target_head: "head".into(),
@@ -111,15 +111,15 @@ fn script(exit_code: i32, line: &str) -> FakeProcessScript {
     }
 }
 
-pub(super) fn ok_script() -> FakeProcessScript {
+pub(crate) fn ok_script() -> FakeProcessScript {
     script(0, "ok")
 }
 
-pub(super) fn fail_script() -> FakeProcessScript {
+pub(crate) fn fail_script() -> FakeProcessScript {
     script(1, "error: boom")
 }
 
-pub(super) fn branch_review(branch: &str) -> kas_app::BranchReview {
+pub(crate) fn branch_review(branch: &str) -> kas_app::BranchReview {
     kas_app::BranchReview {
         conflicts: Vec::new(),
         uncommitted_files: 0,
@@ -130,25 +130,25 @@ pub(super) fn branch_review(branch: &str) -> kas_app::BranchReview {
     }
 }
 
-pub(super) fn push_ready(fx: &QueueFx, script: FakeProcessScript) {
+pub(crate) fn push_ready(fx: &QueueFx, script: FakeProcessScript) {
     fx.review_fx.workspace.push_candidate_outcome(Ok(ready()));
     fx.runner.push_script(script);
 }
 
-pub(super) fn push_green(fx: &QueueFx) {
+pub(crate) fn push_green(fx: &QueueFx) {
     push_ready(fx, ok_script());
     fx.review_fx
         .workspace
         .push_advance_outcome(Ok(AdvanceOutcome::Advanced));
 }
 
-pub(super) async fn armed() -> QueueFx {
+pub(crate) async fn armed() -> QueueFx {
     let fx = queue_fx().await;
     enable_checks(&fx, app_repo()).await;
     fx
 }
 
-pub(super) async fn queued_task(fx: &QueueFx) -> kas_domain::Task {
+pub(crate) async fn queued_task(fx: &QueueFx) -> kas_domain::Task {
     let _coord = seed_coord(&fx.review_fx).await;
     let worker = seed_worktree_worker(&fx.review_fx).await;
     fx.review_fx
@@ -157,7 +157,7 @@ pub(super) async fn queued_task(fx: &QueueFx) -> kas_domain::Task {
     task_in_review(&fx.review_fx, Some(worker.id())).await
 }
 
-pub(super) async fn approve(fx: &QueueFx, task: &kas_domain::Task) -> ApproveOutcome {
+pub(crate) async fn approve(fx: &QueueFx, task: &kas_domain::Task) -> ApproveOutcome {
     fx.review_fx
         .review
         .approve(ProjectScope::Owner, task.id())
@@ -165,7 +165,7 @@ pub(super) async fn approve(fx: &QueueFx, task: &kas_domain::Task) -> ApproveOut
         .expect("approve")
 }
 
-pub(super) async fn task_status(fx: &QueueFx, task: &kas_domain::Task) -> TaskStatus {
+pub(crate) async fn task_status(fx: &QueueFx, task: &kas_domain::Task) -> TaskStatus {
     fx.review_fx
         .tasks
         .get(ProjectScope::Owner, task.id())
@@ -175,7 +175,7 @@ pub(super) async fn task_status(fx: &QueueFx, task: &kas_domain::Task) -> TaskSt
         .clone()
 }
 
-pub(super) async fn project_root(fx: &QueueFx) -> std::path::PathBuf {
+pub(crate) async fn project_root(fx: &QueueFx) -> std::path::PathBuf {
     fx.review_fx
         .deps
         .projects
@@ -187,7 +187,7 @@ pub(super) async fn project_root(fx: &QueueFx) -> std::path::PathBuf {
         .to_path_buf()
 }
 
-pub(super) async fn run_detached(
+pub(crate) async fn run_detached(
     fx: &QueueFx,
     argv: Vec<String>,
     cwd: std::path::PathBuf,
@@ -209,7 +209,7 @@ pub(super) async fn run_detached(
         .expect("run")
 }
 
-pub(super) async fn fill_heavy_cap(
+pub(crate) async fn fill_heavy_cap(
     fx: &QueueFx,
 ) -> (kas_domain::CommandRun, kas_domain::CommandRun) {
     let cwd = project_root(fx).await;
@@ -227,7 +227,7 @@ pub(super) async fn fill_heavy_cap(
     (first, second)
 }
 
-pub(super) async fn kill_run(fx: &QueueFx, run: kas_domain::CommandId) {
+pub(crate) async fn kill_run(fx: &QueueFx, run: kas_domain::CommandId) {
     let _ = fx
         .commands
         .kill(
@@ -239,14 +239,14 @@ pub(super) async fn kill_run(fx: &QueueFx, run: kas_domain::CommandId) {
         .await;
 }
 
-pub(super) fn check_run_id(entries: &[kas_domain::MergeEntry]) -> Option<kas_domain::CommandId> {
+pub(crate) fn check_run_id(entries: &[kas_domain::MergeEntry]) -> Option<kas_domain::CommandId> {
     entries.iter().find_map(|entry| match entry.step() {
         MergeStep::Checking { run, .. } => *run,
         _ => None,
     })
 }
 
-pub(super) async fn add_web_repo(fx: &QueueFx, web: RepoId) {
+pub(crate) async fn add_web_repo(fx: &QueueFx, web: RepoId) {
     let mut project = fx
         .review_fx
         .deps

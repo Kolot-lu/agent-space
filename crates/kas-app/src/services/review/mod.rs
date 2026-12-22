@@ -8,4 +8,6 @@ mod types;
 
 pub(crate) use notes::parse_send_back_body;
 pub use service::ReviewService;
-pub use types::{ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewTarget, TaskReview};
+pub use types::{
+    ApproveOutcome, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewTarget, TaskReview,
+};

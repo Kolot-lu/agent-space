@@ -42,6 +42,7 @@ impl MessageRepo for FailingMessageRepo {
 }
 
 pub(crate) struct Fixture {
+    pub(crate) bus: Arc<RecordingEventBus>,
     pub(crate) review: Arc<ReviewService>,
     pub(crate) tasks: TaskService,
     pub(crate) workspace: Arc<FakeWorkspace>,
@@ -103,6 +104,7 @@ pub(crate) async fn fixture() -> Fixture {
     ));
     let review = ReviewService::new(deps.clone(), Arc::clone(&mailbox));
     Fixture {
+        bus,
         review,
         tasks: TaskService::new(deps.clone()),
         workspace,
@@ -256,6 +258,8 @@ pub(crate) fn review_with_failing_mailbox(deps: Deps) -> Arc<ReviewService> {
 mod approve;
 #[path = "review_service/corrections.rs"]
 mod corrections;
+#[path = "review_service/forge/mod.rs"]
+mod forge;
 #[path = "review_service/get.rs"]
 mod get;
 #[path = "review_service/merge_queue/mod.rs"]

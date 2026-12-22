@@ -155,3 +155,37 @@ pub enum AdvanceOutcome {
         files: Vec<String>,
     },
 }
+
+/// Credentials for pushing over https. Never stored, logged or placed in a URL.
+#[derive(Clone)]
+pub struct PushAuth {
+    /// Account name the forge expects with the token.
+    pub username: String,
+    /// Access token for this push only.
+    pub token: kas_domain::SecretValue,
+}
+
+impl std::fmt::Debug for PushAuth {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PushAuth")
+            .field("username", &self.username)
+            .field("token", &self.token)
+            .finish()
+    }
+}
+
+/// Outcome of [`super::Workspace::push_branch`]. A refused push is an outcome, not an error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PushOutcome {
+    /// The branch is on the remote at `sha`.
+    Pushed {
+        /// Commit the remote branch points to.
+        sha: String,
+    },
+    /// The remote refused the push (not a fast-forward, protected branch, ...).
+    Rejected {
+        /// Redacted, human-readable reason.
+        reason: String,
+    },
+}

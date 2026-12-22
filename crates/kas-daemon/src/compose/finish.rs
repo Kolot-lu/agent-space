@@ -12,8 +12,9 @@ use crate::memory_jobs::spawn_memory_jobs;
 use crate::model_catalog_jobs::wire_model_catalog;
 use crate::summary_jobs::spawn_summary_jobs;
 use kas_app::{
-    CoordinatorService, Deps, LimitService, ModelCatalogService, PlanService, ProviderSetupService,
-    ResourceGovernor, SecretsService, SettingsService,
+    CoordinatorService, Deps, ForgeClients, ForgeService, LimitService, ModelCatalogService,
+    PlanService, ProviderSetupService, ResourceGovernor, SecretsService, SettingsService,
+    TokioDelay,
 };
 use kas_runtime::{FsEnvFiles, OsUserPresence};
 use kas_store::Store;
@@ -141,8 +142,11 @@ pub(super) fn assemble_services(
             review.bind_reviewer(Arc::clone(&graph.reviewer));
             review.bind_merge_queue(Arc::clone(&graph.merge_queue));
             graph.merge_queue.bind_review(Arc::clone(&review));
+            review.bind_forge(Arc::clone(&wired.forge));
+            wired.forge.bind_review(Arc::clone(&review));
             review
         },
+        forge: Arc::clone(&wired.forge),
         merge_queue: Arc::clone(&graph.merge_queue),
         checkpoints: graph.checkpoints,
         timeline: graph.timeline,
@@ -189,4 +193,26 @@ pub(super) fn build_secrets(
         )
         .with_presence(Arc::new(OsUserPresence)),
     )
+}
+
+/// Builds [`ForgeService`] with the GitHub and GitLab clients and the real clock for waits.
+///
+/// # Errors
+/// Returns an error when the HTTP stack of a client cannot start.
+pub(super) fn build_forge(
+    store: &Store,
+    deps: Deps,
+    secrets: Arc<SecretsService>,
+) -> anyhow::Result<Arc<ForgeService>> {
+    let github =
+        kas_forge::GitHubClient::new().map_err(|err| anyhow::anyhow!("github client: {err}"))?;
+    let gitlab =
+        kas_forge::GitLabClient::new().map_err(|err| anyhow::anyhow!("gitlab client: {err}"))?;
+    Ok(ForgeService::new(
+        deps,
+        Arc::new(store.forge_links()),
+        secrets,
+        ForgeClients::new(Arc::new(github), Arc::new(gitlab)),
+        Arc::new(TokioDelay),
+    ))
 }

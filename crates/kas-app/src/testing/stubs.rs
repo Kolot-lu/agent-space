@@ -198,4 +198,15 @@ impl Workspace for RejectingWorkspace {
             behind: 0,
         })
     }
+
+    async fn push_branch(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _branch: &str,
+        _remote: &str,
+        _auth: Option<&crate::ports::PushAuth>,
+    ) -> AppResult<crate::ports::PushOutcome> {
+        Err(AppError::Runtime("workspace disabled".into()))
+    }
 }

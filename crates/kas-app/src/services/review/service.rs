@@ -24,6 +24,7 @@ pub struct ReviewService {
     pub(crate) autonomy: Option<Arc<AutonomyService>>,
     reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
     pub(crate) merge_queue: Arc<Mutex<Option<Arc<crate::MergeQueueService>>>>,
+    pub(crate) forge: Arc<Mutex<Option<Arc<crate::ForgeService>>>>,
 }
 
 impl ReviewService {
@@ -38,6 +39,7 @@ impl ReviewService {
             autonomy: None,
             reviewer: Arc::new(Mutex::new(None)),
             merge_queue: Arc::new(Mutex::new(None)),
+            forge: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -73,6 +75,7 @@ impl ReviewService {
             autonomy,
             reviewer: Arc::clone(&self.reviewer),
             merge_queue: Arc::clone(&self.merge_queue),
+            forge: Arc::clone(&self.forge),
         })
     }
 

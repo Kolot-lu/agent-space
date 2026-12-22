@@ -5,8 +5,8 @@ use super::runtime::RuntimeGraph;
 use kas_app::ports::ToolingRepo;
 use kas_app::ports::{ChangesetRepo, OnboardingRepo, RepoDetector, RepoFiles, SkillFiles};
 use kas_app::{
-    ChangesetService, ChangesetTargets, Deps, MailboxNotifier, MessageDeliverer, OnboardingService,
-    QuestionService, SecretsService, SettingsService, ToolingService,
+    ChangesetService, ChangesetTargets, Deps, ForgeService, MailboxNotifier, MessageDeliverer,
+    OnboardingService, QuestionService, SecretsService, SettingsService, ToolingService,
 };
 use kas_index::IndexRepoDetector;
 use kas_runtime::{FsSkillFiles, GitRepoFiles};
@@ -22,6 +22,7 @@ pub(super) struct SettingsWire {
     pub changesets: Arc<ChangesetService>,
     pub onboarding: Arc<OnboardingService>,
     pub tooling: Arc<ToolingService>,
+    pub forge: Arc<ForgeService>,
 }
 
 /// Builds the process-wide changeset service over shared owning services.

@@ -142,7 +142,7 @@ fn sample_link(number: u64) -> NewForgeLink {
 #[test]
 fn stored_connection_with_http_base_is_rejected_on_load() {
     let json = serde_json::json!({
-        "kind": "git_hub",
+        "kind": "github",
         "api_base": "http://api.github.com/",
         "token": secret(),
         "account": null,

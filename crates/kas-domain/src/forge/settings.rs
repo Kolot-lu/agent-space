@@ -10,7 +10,7 @@ const IMPORT_LABEL_MAX: usize = 50;
 
 /// Supported forge hosts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "lowercase")]
 pub enum ForgeKind {
     /// GitHub.com or GitHub Enterprise.
     GitHub,

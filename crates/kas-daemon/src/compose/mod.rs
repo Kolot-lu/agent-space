@@ -20,9 +20,9 @@ pub(crate) use redaction::vault_chain;
 use crate::config::Config;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
-    AgentService, ChangesetService, CommandService, Deps, MailboxService, ModelCatalogService,
-    OnboardingService, PlanService, ProviderSetupService, QuestionService, ResourceGovernor,
-    SecretStore, SettingsService,
+    AgentService, ChangesetService, CommandService, Deps, ForgeService, MailboxService,
+    ModelCatalogService, OnboardingService, PlanService, ProviderSetupService, QuestionService,
+    ResourceGovernor, SecretStore, SettingsService,
 };
 use kas_mcp::{McpSurface, TokenRegistry};
 use kas_server::{ShutdownHandle, UiServer};
@@ -102,6 +102,8 @@ pub struct Composed {
     /// every `McpEndpoint` issued through `deps.mcp` (see [`compose`] for why binding happens
     /// here rather than after this call returns).
     pub listener: TcpListener,
+    /// Forge integration (pollers start with the daemon and stop with [`ForgeService::shutdown`]).
+    pub forge: Arc<ForgeService>,
     /// Cloneable signal for UI-triggered graceful shutdown; await [`ShutdownHandle::wait`].
     pub shutdown: ShutdownHandle,
     pub(super) server: UiServer,
@@ -233,6 +235,7 @@ async fn finish_compose(
         .bind_secrets(Arc::clone(&secrets));
     let onboarding =
         settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
+    let forge = finish::build_forge(&store, host.deps.clone(), Arc::clone(&secrets))?;
     let services = finish::assemble_services(
         graph,
         governor,
@@ -246,8 +249,10 @@ async fn finish_compose(
             changesets,
             onboarding,
             tooling,
+            forge,
         },
     );
+    startup::spawn_forge_resume(Arc::clone(&services.forge));
     services.reviewer.bind(
         Arc::clone(&services.agents),
         Arc::clone(&services.review),

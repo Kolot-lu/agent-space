@@ -18,6 +18,7 @@ mod output_bytes;
 mod permission;
 mod plan;
 mod project;
+mod project_map;
 mod questions;
 mod remote;
 mod reports;

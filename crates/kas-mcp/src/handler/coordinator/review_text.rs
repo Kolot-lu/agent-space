@@ -2,7 +2,7 @@
 
 use super::review_queued::format_queued;
 use kas_app::{
-    ApproveOutcome, CheckpointTarget, RepoFiles, RepoMerge, RepoReview, ReviewTarget,
+    ApproveOutcome, CheckpointTarget, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewTarget,
     RollbackOutcome, TaskCheckpoints, TaskReview,
 };
 
@@ -27,7 +27,21 @@ pub(super) fn format_approve_outcome(outcome: &ApproveOutcome) -> String {
                 stopped.files.join(", ")
             )
         }
+        ApproveOutcome::PullRequests { prs, merged } => format_pull_requests(prs, merged),
         ApproveOutcome::Queued { repos } => format_queued(repos),
+    }
+}
+
+fn format_pull_requests(prs: &[OpenedPr], merged: &[RepoMerge]) -> String {
+    let opened: Vec<String> = prs
+        .iter()
+        .map(|pr| format!("opened PR {} #{} {}", pr.repo_name, pr.number, pr.url))
+        .collect();
+    let text = opened.join(", ");
+    if merged.is_empty() {
+        text
+    } else {
+        format!("{text}; {}", format_done_merges(merged))
     }
 }
 

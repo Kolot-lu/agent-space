@@ -14,7 +14,9 @@ mod env_guard;
 mod event_log;
 mod folder_scan;
 mod forge;
+mod forge_client;
 mod forge_samples;
+pub use forge_samples::{sample_ci, sample_thread};
 mod gate;
 mod host;
 mod limits;
@@ -41,7 +43,7 @@ mod user_presence;
 mod util;
 
 pub use account_usage::sample_account_usage;
-pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace};
+pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace, PushCall};
 pub use attachment_files::FakeAttachmentFiles;
 pub use backup_store::FakeBackupStore;
 pub use commands::{

@@ -23,6 +23,7 @@ async-trait = { workspace = true }
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 kas-embed = { path = "../kas-embed", version = "0.0.0" }
+kas-forge = { path = "../kas-forge", version = "0.0.0" }
 kas-index = { path = "../kas-index", version = "0.0.0" }
 kas-mcp = { path = "../kas-mcp", version = "0.0.0" }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }

@@ -1,6 +1,5 @@
 //! Task-related DTOs on the wire.
 
-use super::task_queued::QueuedRepoDto;
 use crate::ids::{AgentId, PhaseId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -173,41 +172,6 @@ pub struct RepoFiles {
     pub repo_name: String,
     /// Paths in that repository.
     pub files: Vec<String>,
-}
-
-/// Outcome of approving a task in review.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum ApproveOutcome {
-    /// Every checkout merged or had nothing to merge; task marked done.
-    Done {
-        /// Per-checkout merge results (primary first).
-        merges: Vec<RepoMerge>,
-    },
-    /// Pre-check found conflicts; nothing merged; task stays in Review.
-    Conflicts {
-        /// Every affected repository.
-        repos: Vec<RepoFiles>,
-    },
-    /// Pre-check found a dirty user target; nothing merged; task stays in Review.
-    TargetDirty {
-        /// Every affected repository.
-        repos: Vec<RepoFiles>,
-    },
-    /// A merge failed after a clean pre-check; earlier merges stay; task stays in Review.
-    Partial {
-        /// Checkouts that already merged successfully.
-        merged: Vec<RepoMerge>,
-        /// Checkout where merging stopped.
-        stopped: RepoFiles,
-        /// Short reason for the stop.
-        reason: String,
-    },
-    /// Opted-in repos queued the work; the task stays in Review.
-    Queued {
-        /// Per-repo queue positions (primary first).
-        repos: Vec<QueuedRepoDto>,
-    },
 }
 
 /// One worktree snapshot for a task.

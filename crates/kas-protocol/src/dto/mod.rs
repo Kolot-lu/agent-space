@@ -30,6 +30,7 @@ mod settings;
 mod stats;
 mod storage;
 mod task;
+mod task_pr;
 mod task_queued;
 mod task_timeline;
 mod timeline;
@@ -123,10 +124,11 @@ pub use storage::{
     StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
 };
 pub use task::{
-    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange,
-    RepoCheckpoints, RepoFiles, RepoMerge, RepoReview, ResumeStatus, ReviewTarget, RollbackOutcome,
-    Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
+    BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange, RepoCheckpoints,
+    RepoFiles, RepoMerge, RepoReview, ResumeStatus, ReviewTarget, RollbackOutcome, Task,
+    TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
 };
+pub use task_pr::{ApproveOutcome, OpenedPrDto};
 pub use task_queued::QueuedRepoDto;
 pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
 pub use timeline::{

@@ -6,4 +6,4 @@ mod workspace;
 
 pub use connector::FakeConnector;
 pub use session::{FakeSession, FakeSessionRecord};
-pub use workspace::FakeWorkspace;
+pub use workspace::{FakeWorkspace, PushCall};

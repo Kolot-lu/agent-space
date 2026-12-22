@@ -2753,6 +2753,7 @@ dependencies = [
  "kas-app",
  "kas-domain",
  "kas-embed",
+ "kas-forge",
  "kas-index",
  "kas-mcp",
  "kas-protocol",

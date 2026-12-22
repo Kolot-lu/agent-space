@@ -2,7 +2,7 @@
 
 mod approve;
 mod cancel;
-mod support;
+pub(crate) mod support;
 mod wait;
 mod worker;
 

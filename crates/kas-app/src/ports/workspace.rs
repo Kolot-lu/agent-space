@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub use super::workspace_types::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, RepoGitStatus, SyncOutcome, WorktreeRemoval,
+    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SyncOutcome, WorktreeRemoval,
 };
 
 /// Creates and removes agent worktrees outside the user's repository.
@@ -235,4 +235,23 @@ pub trait Workspace: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Runtime`] when git operations fail.
     async fn repo_status(&self, repo: &Path) -> AppResult<RepoGitStatus>;
+
+    /// Pushes `branch` of `worktree` to `remote` as `refs/heads/<branch>:refs/heads/<branch>`.
+    ///
+    /// Never forces and never rewrites history. https remotes authenticate with `auth` through
+    /// a short-lived askpass helper, never through the URL, argv or logs; ssh remotes use the
+    /// user's own ssh setup (`auth` is `None`). A refusal (non-fast-forward, protected branch)
+    /// is [`PushOutcome::Rejected`] with a redacted reason.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] for an invalid branch name or a remote URL that
+    /// carries credentials, or [`crate::AppError::Runtime`] when git cannot run.
+    async fn push_branch(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        branch: &str,
+        remote: &str,
+        auth: Option<&PushAuth>,
+    ) -> AppResult<PushOutcome>;
 }

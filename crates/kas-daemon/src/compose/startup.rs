@@ -61,6 +61,15 @@ pub(super) fn spawn_merge_queue_resume(queue: Arc<kas_app::MergeQueueService>) {
     });
 }
 
+/// Starts the poller of every project that has a forge connection.
+pub(super) fn spawn_forge_resume(forge: Arc<kas_app::ForgeService>) {
+    tokio::spawn(async move {
+        if let Err(err) = forge.resume().await {
+            tracing::warn!(%err, "forge resume on daemon start failed");
+        }
+    });
+}
+
 /// Starts a best-effort checkpoint prune on daemon start.
 pub(super) fn spawn_checkpoint_prune(checkpoints: Arc<CheckpointService>) {
     tokio::spawn(async move {

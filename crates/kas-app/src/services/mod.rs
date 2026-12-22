@@ -12,6 +12,7 @@ mod coordinator;
 mod coordinator_note;
 mod data;
 mod feed;
+mod forge;
 mod limit;
 mod lookup;
 mod mailbox;
@@ -69,6 +70,7 @@ pub use data::{
     ExportRequest, ExportSelection, FormatUpgrade, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport,
     ProjectPreview, RepoPreview, UpgradeStep, run_chain, steps_for, upgrade_row,
 };
+pub use forge::{ForgeClients, ForgeService, next_wait};
 pub use limit::{
     BACKOFF_MINUTES, CONTINUE_PROMPT, Delay, FOLLOW_UP_GAP, InstantDelay, LimitService,
     RESET_GRACE, RecordingDelay, TokioDelay,
@@ -101,7 +103,8 @@ pub use resources::{
     DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
 };
 pub use review::{
-    ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewService, ReviewTarget, TaskReview,
+    ApproveOutcome, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewService, ReviewTarget,
+    TaskReview,
 };
 pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{

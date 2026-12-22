@@ -150,6 +150,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     .await?;
     let shutdown = composed.shutdown.clone();
     let commands = Arc::clone(&composed.commands);
+    let forge = Arc::clone(&composed.forge);
     let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
@@ -168,6 +169,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         }
     })
     .await?;
+    forge.shutdown();
     commands.shutdown().await;
     Ok(())
 }

@@ -1,8 +1,9 @@
 //! Wire round-trips for multi-repo review and checkpoint DTOs.
 
 use kas_protocol::{
-    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, QueuedRepoDto,
-    RepoCheckpoints, RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget, RollbackOutcome,
+    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, OpenedPrDto,
+    QueuedRepoDto, RepoCheckpoints, RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget,
+    RollbackOutcome,
 };
 use serde_json::json;
 
@@ -72,6 +73,26 @@ fn approve_outcome_queued_round_trip() {
     assert_eq!(json["repos"][0]["position"], 2);
     let back: ApproveOutcome = serde_json::from_value(json).expect("de");
     assert_eq!(back, queued);
+}
+
+#[test]
+fn approve_outcome_pull_requests_round_trip() {
+    let opened = ApproveOutcome::PullRequests {
+        prs: vec![OpenedPrDto {
+            repo: RepoId::new("00000000-0000-0000-0000-000000000002"),
+            repo_name: "app".into(),
+            number: 7,
+            url: "https://example.test/acme/app/pull/7".into(),
+        }],
+        merged: Vec::new(),
+    };
+    let json = serde_json::to_value(&opened).expect("ser");
+    assert_eq!(json["type"], "pull_requests");
+    assert_eq!(json["prs"][0]["number"], 7);
+    assert_eq!(json["prs"][0]["repo_name"], "app");
+    assert_eq!(json["merged"], json!([]));
+    let back: ApproveOutcome = serde_json::from_value(json).expect("de");
+    assert_eq!(back, opened);
 }
 
 #[test]

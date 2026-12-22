@@ -81,6 +81,19 @@ export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
       </Banner>
     );
   }
+  if (outcome.type === "pull_requests") {
+    return (
+      <Banner
+        tone="info"
+        testID="review-outcome-pull-requests"
+        class="rounded-(--radius) border border-border"
+      >
+        <Text class="text-[13px] leading-[18px] text-foreground">
+          {`Opened ${outcome.prs.map((pr) => `${pr.repo_name} #${pr.number}`).join(", ")}.`}
+        </Text>
+      </Banner>
+    );
+  }
   return (
     <Banner
       tone="warn"

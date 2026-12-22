@@ -150,4 +150,4 @@ pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, RepoGitStatus, SyncOutcome,
     Workspace, WorktreeRemoval,
 };
-pub use workspace_types::{AdvanceOutcome, CandidateOutcome};
+pub use workspace_types::{AdvanceOutcome, CandidateOutcome, PushAuth, PushOutcome};

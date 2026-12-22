@@ -1,35 +1,34 @@
 //! Scripted [`ForgeClient`] for tests.
 
 use crate::ports::{
-    ForgeAccount, ForgeAuth, ForgeCheckRef, ForgeCi, ForgeClient, ForgeIssue, ForgePr, ForgeThread,
-    MergeResult, NewPullRequest,
+    ForgeAccount, ForgeCi, ForgeIssue, ForgePr, ForgeThread, MergeResult, NewPullRequest,
 };
-use crate::testing::forge_samples::{cap_tail, sample_ci, sample_issue, sample_pr, sample_thread};
+use crate::testing::forge_samples::{sample_ci, sample_issue, sample_pr, sample_thread};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
-use kas_domain::{CiState, ForgeSlug};
 use std::collections::HashMap;
 use std::sync::Mutex;
-use time::OffsetDateTime;
 
 /// In-memory forge with scripted responses and recorded calls.
 #[derive(Default)]
 pub struct FakeForge {
-    state: Mutex<FakeForgeState>,
+    pub(super) state: Mutex<FakeForgeState>,
 }
 
 #[derive(Default)]
-struct FakeForgeState {
-    account: Option<ForgeAccount>,
-    issues: Vec<ForgeIssue>,
-    prs: HashMap<u64, ForgePr>,
-    threads: HashMap<u64, Vec<ForgeThread>>,
-    ci: HashMap<String, ForgeCi>,
-    logs: HashMap<String, String>,
-    merge: Option<MergeResult>,
-    error: Option<AppError>,
-    resolved: Vec<String>,
-    created: Vec<NewPullRequest>,
+pub(super) struct FakeForgeState {
+    pub(super) account: Option<ForgeAccount>,
+    pub(super) issues: Vec<ForgeIssue>,
+    pub(super) prs: HashMap<u64, ForgePr>,
+    pub(super) threads: HashMap<u64, Vec<ForgeThread>>,
+    pub(super) ci: HashMap<String, ForgeCi>,
+    pub(super) logs: HashMap<String, String>,
+    pub(super) merge: Option<MergeResult>,
+    pub(super) error: Option<AppError>,
+    pub(super) failing: Option<(u32, AppError)>,
+    pub(super) resolved: Vec<String>,
+    pub(super) created: Vec<NewPullRequest>,
+    pub(super) calls: Vec<String>,
 }
 
 impl FakeForge {
@@ -70,6 +69,76 @@ impl FakeForge {
         lock(&self.state).error = Some(error);
     }
 
+    /// The next `count` calls fail with `error`.
+    pub fn fail_times(&self, count: u32, error: AppError) {
+        lock(&self.state).failing = Some((count, error));
+    }
+
+    /// Adds an open issue returned by [`crate::ports::ForgeClient::list_issues`].
+    pub fn add_issue(&self, issue: ForgeIssue) {
+        lock(&self.state).issues.push(issue);
+    }
+
+    /// Removes the issue with `number` (closed on the forge).
+    pub fn remove_issue(&self, number: u64) {
+        lock(&self.state)
+            .issues
+            .retain(|item| item.number != number);
+    }
+
+    /// Replaces the pull request stored under its number.
+    pub fn set_pr(&self, pr: ForgePr) {
+        lock(&self.state).prs.insert(pr.number, pr);
+    }
+
+    /// The pull request stored under `number`.
+    #[must_use]
+    pub fn pr(&self, number: u64) -> Option<ForgePr> {
+        lock(&self.state).prs.get(&number).cloned()
+    }
+
+    /// Replaces the review threads of pull request `number`.
+    pub fn set_threads(&self, number: u64, threads: Vec<ForgeThread>) {
+        lock(&self.state).threads.insert(number, threads);
+    }
+
+    /// Sets the log text served for a check reference id.
+    pub fn set_log(&self, check: impl Into<String>, text: impl Into<String>) {
+        lock(&self.state).logs.insert(check.into(), text.into());
+    }
+
+    /// Pull requests opened through [`crate::ports::ForgeClient::create_pr`].
+    #[must_use]
+    pub fn created(&self) -> Vec<NewPullRequest> {
+        lock(&self.state).created.clone()
+    }
+
+    /// Thread ids resolved through [`crate::ports::ForgeClient::reply_and_resolve`].
+    #[must_use]
+    pub fn resolved(&self) -> Vec<String> {
+        lock(&self.state).resolved.clone()
+    }
+
+    /// Every call made so far, as `name` or `name:argument` text.
+    #[must_use]
+    pub fn calls(&self) -> Vec<String> {
+        lock(&self.state).calls.clone()
+    }
+
+    /// How many calls started with `name`.
+    #[must_use]
+    pub fn count(&self, name: &str) -> usize {
+        lock(&self.state)
+            .calls
+            .iter()
+            .filter(|call| call.split(':').next() == Some(name))
+            .count()
+    }
+
+    pub(super) fn log(&self, entry: String) {
+        lock(&self.state).calls.push(entry);
+    }
+
     /// Overrides the merge outcome.
     pub fn set_merge(&self, result: MergeResult) {
         lock(&self.state).merge = Some(result);
@@ -80,181 +149,16 @@ impl FakeForge {
         lock(&self.state).ci.insert(sha.into(), ci);
     }
 
-    fn take_error(state: &mut FakeForgeState) -> AppResult<()> {
+    pub(super) fn take_error(state: &mut FakeForgeState) -> AppResult<()> {
         if let Some(error) = state.error.take() {
             return Err(error);
         }
-        Ok(())
-    }
-}
-
-#[async_trait::async_trait]
-impl ForgeClient for FakeForge {
-    async fn verify(&self, conn: &ForgeAuth) -> AppResult<ForgeAccount> {
-        let mut state = lock(&self.state);
-        Self::take_error(&mut state)?;
-        if conn.token.expose() == "bad-token" {
-            return Err(AppError::Validation("token is invalid or expired".into()));
-        }
-        if conn.token.expose() == "scope-token" {
-            return Err(AppError::Validation("token lacks repo scope".into()));
-        }
-        if conn.token.expose() == "rate-token" {
-            return Err(AppError::Busy("retry after 12s".into()));
-        }
-        state
-            .account
-            .clone()
-            .ok_or_else(|| AppError::Validation("forge is not seeded".into()))
-    }
-
-    async fn list_issues(
-        &self,
-        conn: &ForgeAuth,
-        _slug: &ForgeSlug,
-        label: &str,
-        since: Option<OffsetDateTime>,
-    ) -> AppResult<Vec<ForgeIssue>> {
-        self.verify(conn).await?;
-        let state = lock(&self.state);
-        Ok(state
-            .issues
-            .iter()
-            .filter(|issue| issue.labels.iter().any(|item| item == label))
-            .filter(|issue| since.is_none_or(|at| issue.updated_at >= at))
-            .cloned()
-            .collect())
-    }
-
-    async fn close_issue(
-        &self,
-        conn: &ForgeAuth,
-        slug: &ForgeSlug,
-        number: u64,
-        _comment: &str,
-    ) -> AppResult<()> {
-        self.verify(conn).await?;
-        let _ = (slug, number);
-        Ok(())
-    }
-
-    async fn create_pr(
-        &self,
-        conn: &ForgeAuth,
-        _slug: &ForgeSlug,
-        pr: &NewPullRequest,
-    ) -> AppResult<ForgePr> {
-        self.verify(conn).await?;
-        let mut state = lock(&self.state);
-        state.created.push(pr.clone());
-        let created = sample_pr(8, "def456", false);
-        state.prs.insert(created.number, created.clone());
-        Ok(created)
-    }
-
-    async fn get_pr(&self, conn: &ForgeAuth, _slug: &ForgeSlug, number: u64) -> AppResult<ForgePr> {
-        self.verify(conn).await?;
-        lock(&self.state)
-            .prs
-            .get(&number)
-            .cloned()
-            .ok_or_else(|| AppError::NotFound {
-                entity: "pull_request",
-                id: number.to_string(),
-            })
-    }
-
-    async fn list_threads(
-        &self,
-        conn: &ForgeAuth,
-        _slug: &ForgeSlug,
-        number: u64,
-    ) -> AppResult<Vec<ForgeThread>> {
-        self.verify(conn).await?;
-        Ok(lock(&self.state)
-            .threads
-            .get(&number)
-            .cloned()
-            .unwrap_or_default())
-    }
-
-    async fn reply_and_resolve(
-        &self,
-        conn: &ForgeAuth,
-        slug: &ForgeSlug,
-        number: u64,
-        thread: &str,
-        _body: &str,
-    ) -> AppResult<()> {
-        self.verify(conn).await?;
-        let _ = (slug, number);
-        let mut state = lock(&self.state);
-        state.resolved.push(thread.to_owned());
-        if let Some(threads) = state.threads.get_mut(&number) {
-            for item in threads {
-                if item.id == thread {
-                    item.resolved = true;
-                }
+        if let Some((left, error)) = state.failing.take() {
+            if left > 1 {
+                state.failing = Some((left - 1, error.clone()));
             }
+            return Err(error);
         }
-        Ok(())
-    }
-
-    async fn ci_status(
-        &self,
-        conn: &ForgeAuth,
-        _slug: &ForgeSlug,
-        sha: &str,
-    ) -> AppResult<ForgeCi> {
-        self.verify(conn).await?;
-        Ok(lock(&self.state).ci.get(sha).cloned().unwrap_or(ForgeCi {
-            state: CiState::None,
-            checks: Vec::new(),
-        }))
-    }
-
-    async fn ci_log_tail(
-        &self,
-        conn: &ForgeAuth,
-        slug: &ForgeSlug,
-        check: &ForgeCheckRef,
-        max_bytes: usize,
-    ) -> AppResult<Option<String>> {
-        self.verify(conn).await?;
-        let _ = slug;
-        Ok(lock(&self.state)
-            .logs
-            .get(&check.id)
-            .map(|text| cap_tail(text, max_bytes)))
-    }
-
-    async fn merge_pr(
-        &self,
-        conn: &ForgeAuth,
-        slug: &ForgeSlug,
-        number: u64,
-        expected_head: &str,
-    ) -> AppResult<MergeResult> {
-        self.verify(conn).await?;
-        let pr = self.get_pr(conn, slug, number).await?;
-        if pr.head_sha != expected_head {
-            return Ok(MergeResult::HeadChanged);
-        }
-        Ok(lock(&self.state)
-            .merge
-            .clone()
-            .unwrap_or(MergeResult::NotMergeable {
-                reason: "not mergeable".into(),
-            }))
-    }
-
-    async fn delete_branch(
-        &self,
-        conn: &ForgeAuth,
-        _slug: &ForgeSlug,
-        _branch: &str,
-    ) -> AppResult<()> {
-        self.verify(conn).await?;
         Ok(())
     }
 }

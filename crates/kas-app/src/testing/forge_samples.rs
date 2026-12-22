@@ -32,7 +32,9 @@ pub(super) fn sample_pr(number: u64, sha: &str, merged: bool) -> ForgePr {
     }
 }
 
-pub(super) fn sample_thread(id: &str, resolved: bool, body: &str) -> ForgeThread {
+/// An open or resolved review thread on `src/lib.rs:4`.
+#[must_use]
+pub fn sample_thread(id: &str, resolved: bool, body: &str) -> ForgeThread {
     ForgeThread {
         id: id.into(),
         resolved,
@@ -44,7 +46,9 @@ pub(super) fn sample_thread(id: &str, resolved: bool, body: &str) -> ForgeThread
     }
 }
 
-pub(super) fn sample_ci() -> ForgeCi {
+/// A failing `unit` check with a log reference `job-1`.
+#[must_use]
+pub fn sample_ci() -> ForgeCi {
     ForgeCi {
         state: CiState::Failure {
             checks: vec!["unit".into()],

@@ -50,6 +50,19 @@ pub struct RepoMerge {
     pub commit: Option<String>,
 }
 
+/// A pull request opened (or updated) by approve for one checkout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenedPr {
+    /// Repository id.
+    pub repo: RepoId,
+    /// Repository display name.
+    pub repo_name: String,
+    /// Pull-request number (GitLab iid).
+    pub number: u64,
+    /// Browser URL of the pull request.
+    pub url: String,
+}
+
 /// Conflict or dirty paths scoped to one repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoFiles {
@@ -68,6 +81,13 @@ pub enum ApproveOutcome {
     Queued {
         /// Per-repo queue positions (primary first).
         repos: Vec<crate::services::merge_queue::QueuedRepo>,
+    },
+    /// Mapped checkouts have a pull request; the task stays in Review until it is merged.
+    PullRequests {
+        /// Pull requests opened or updated, one per mapped checkout.
+        prs: Vec<OpenedPr>,
+        /// Unmapped checkouts of the same task that merged locally.
+        merged: Vec<RepoMerge>,
     },
     /// Every checkout merged or had nothing to merge; task marked done.
     Done {
