@@ -3,11 +3,11 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, DevicePermission,
-    EnvImportItemDto, Estimate, IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto,
-    ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput,
-    ProjectIconInput, RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope,
-    SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto,
-    UsageGroupDto, UsageWindowDto,
+    EnvImportItemDto, Estimate, ForgeSettingsDto, IsolationMode, McpServerWriteDto, MemoryKind,
+    MergeCheckDto, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
+    PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat,
+    RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto,
+    StatsWindowDto, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -283,6 +283,38 @@ pub enum Command {
         repo: RepoId,
         /// Replacement check list.
         checks: Vec<MergeCheckDto>,
+    },
+    /// Forge settings, repository mapping and links of a project.
+    /// Returns [`CommandOutput::Forge`](crate::CommandOutput::Forge).
+    GetForge {
+        /// Project to read.
+        project: ProjectId,
+    },
+    /// Replaces a project's forge settings; a new connection is verified first.
+    /// Returns [`CommandOutput::Forge`](crate::CommandOutput::Forge).
+    SetForge {
+        /// Project to change.
+        project: ProjectId,
+        /// Replacement settings.
+        settings: ForgeSettingsDto,
+    },
+    /// Asks the forge who the stored token belongs to and which scopes it has.
+    /// Returns [`CommandOutput::ForgeAccount`](crate::CommandOutput::ForgeAccount).
+    VerifyForge {
+        /// Connected project.
+        project: ProjectId,
+    },
+    /// Removes the connection and stops polling; links stay.
+    /// Returns [`CommandOutput::Forge`](crate::CommandOutput::Forge).
+    DisconnectForge {
+        /// Project to disconnect.
+        project: ProjectId,
+    },
+    /// Runs one forge poll cycle now.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SyncForgeNow {
+        /// Connected project.
+        project: ProjectId,
     },
     /// Branch review snapshot for a task in Review.
     /// Returns [`CommandOutput::TaskReview`](crate::CommandOutput::TaskReview).

@@ -294,4 +294,17 @@ export { getTaskContext, type TaskContextView } from "./task-context";
 export { getUsageSummary, listBudgets, saveBudget, deleteBudget } from "./usage";
 export { getModelStats, type ModelStatsQuery } from "./stats";
 export { getReviewerPolicy, setReviewerPolicy, listTaskReviews, onTaskReviewChanged } from "./reviewer";
+export {
+  getForge,
+  setForge,
+  verifyForge,
+  disconnectForge,
+  syncForgeNow,
+  onForgeChanged,
+  loadPrModeRepos,
+  prModeNote,
+  prModeRepos,
+  type ForgeChangedHandler,
+  type PrModeRepos,
+} from "./forge";
 export { getMergeQueue, cancelMerge, retryMerge, setMergeChecks, onMergeQueueChanged } from "./merge-queue";

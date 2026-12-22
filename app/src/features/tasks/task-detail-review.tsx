@@ -10,6 +10,7 @@ import type {
 import { LoadingIndicator } from "../../ui";
 import { ReviewerBlock } from "../reviewer/reviewer-block";
 import { ReviewMergeQueue } from "./review-merge-queue";
+import { ReviewPullRequest } from "./review-pull-request";
 import { ReviewOutcomeBanner } from "./review-outcome-banner";
 import { ReviewLoaded } from "./task-detail-review-loaded";
 
@@ -47,6 +48,11 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
         {(host) => (
           <View class="gap-3.5">
             <ReviewerBlock client={host().client} project={host().project} task={host().task} onOpenChange={(open) => reviewOpen.set(open)} />
+            <ReviewPullRequest
+              client={host().client}
+              project={host().project}
+              task={host().task}
+            />
             <ReviewMergeQueue
               client={host().client}
               project={host().project}

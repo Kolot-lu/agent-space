@@ -5,10 +5,10 @@ use kas_app::ports::CompletionGate;
 use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
-    CommandService, Deps, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
-    OnboardingService, OverlapService, PlanService, ProjectService, ReportService,
-    ResourceGovernor, ReviewService, ReviewerService, SecretsService, SettingsService,
-    StatsService, StorageService, TaskService, ToolingService, UsageService,
+    CommandService, Deps, ForgeService, LimitService, MailboxService, MergeQueueService,
+    ModelCatalogService, OnboardingService, OverlapService, PlanService, ProjectService,
+    ReportService, ResourceGovernor, ReviewService, ReviewerService, SecretsService,
+    SettingsService, StatsService, StorageService, TaskService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -46,6 +46,7 @@ pub struct McpApp {
     onboarding: Option<Arc<OnboardingService>>,
     questions: Option<Arc<QuestionService>>,
     reviewer: Option<Arc<ReviewerService>>,
+    forge: Option<Arc<ForgeService>>,
 }
 
 impl Clone for McpApp {
@@ -82,6 +83,7 @@ impl Clone for McpApp {
             onboarding: self.onboarding.clone(),
             questions: self.questions.clone(),
             reviewer: self.reviewer.clone(),
+            forge: self.forge.clone(),
         }
     }
 }
@@ -146,6 +148,7 @@ impl McpApp {
             onboarding: None,
             questions: None,
             reviewer: None,
+            forge: None,
         };
         app.tasks.bind_agents(Arc::clone(&app.agents));
         app
@@ -235,6 +238,13 @@ impl McpApp {
     #[must_use]
     pub fn with_questions(mut self, questions: Arc<QuestionService>) -> Self {
         self.questions = Some(questions);
+        self
+    }
+
+    /// Attaches the forge service used by `get_forge_status`, `sync_forge_now` and task links.
+    #[must_use]
+    pub fn with_forge(mut self, forge: Arc<ForgeService>) -> Self {
+        self.forge = Some(forge);
         self
     }
 
@@ -425,6 +435,12 @@ impl McpApp {
     #[must_use]
     pub fn reviewer(&self) -> Option<&ReviewerService> {
         self.reviewer.as_deref()
+    }
+
+    /// Forge integration, when wired.
+    #[must_use]
+    pub fn forge(&self) -> Option<&ForgeService> {
+        self.forge.as_deref()
     }
 
     /// Underlying deps (for permission listing until `AgentService` exposes it).

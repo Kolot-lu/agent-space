@@ -102,3 +102,16 @@ test("settings nav opens repositories and secrets", async () => {
   await app.press("id:project-settings-nav-secrets");
   await app.waitFor("id:secrets-screen");
 });
+
+test("a mapped repository shows the PR mode note beside its merge checks", async () => {
+  const app = await openRepos("./shop-harness-repositories-pr.tsx");
+  await app.waitFor("id:repositories-pr-mode-backend");
+  expect(app.texts().join("\n")).toContain("PR mode: merge checks run on GitHub");
+  expect(app.shows("id:repositories-pr-mode-frontend")).toBe(true);
+});
+
+test("without a forge connection there is no PR mode note", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  await app.waitFor("id:repositories-checks-backend");
+  expect(app.shows("id:repositories-pr-mode-backend")).toBe(false);
+});

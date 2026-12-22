@@ -1,5 +1,10 @@
 import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
-import { onMergeQueueChanged, type DaemonClient } from "../../api";
+import {
+  loadPrModeRepos,
+  onMergeQueueChanged,
+  type DaemonClient,
+  type PrModeRepos,
+} from "../../api";
 import type {
   Agent,
   MergeEntryDto,
@@ -46,6 +51,7 @@ export type TasksQueueProps = {
 export function TasksQueue(props: TasksQueueProps) {
   const entries = signal<MergeEntryDto[]>([]);
   const repos = signal<ProjectRepo[]>(props.project.repos);
+  const prMode = signal<PrModeRepos>(new Map());
   const loading = signal(true);
   const busy = signal(false);
   const error = signal<string | null>(null);
@@ -68,6 +74,7 @@ export function TasksQueue(props: TasksQueueProps) {
     const client = props.client;
     const project = props.project;
     loading.set(true);
+    void loadPrModeRepos(client, project.id).then((modes) => prMode.set(modes));
     void reloadTasksQueue(client, project, entries, repos, error).finally(() =>
       loading.set(false),
     );
@@ -121,6 +128,7 @@ export function TasksQueue(props: TasksQueueProps) {
               overlaps={props.overlaps}
               selectedId={props.selectedId}
               busy={busy()}
+              prHost={prMode().get(section().repo.id) ?? null}
               onSelect={props.onSelect}
               onOpenRepositories={props.onOpenRepositories}
               onRetry={(id) =>

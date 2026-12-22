@@ -36,6 +36,8 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::CancelMerge { .. } => Parity::Tool("cancel_merge"),
         Command::RetryMerge { .. } => Parity::Tool("retry_merge"),
         Command::SetMergeChecks { .. } => Parity::Tool("set_merge_checks"),
+        Command::GetForge { .. } => Parity::Tool("get_forge_status"),
+        Command::SyncForgeNow { .. } => Parity::Tool("sync_forge_now"),
         Command::GetTaskReview { .. } => Parity::Tool("get_task_review"),
         Command::ApproveTask { .. } | Command::SendBackTask { .. } => Parity::Tool("update_task"),
         Command::GetTaskTimeline { .. } => Parity::UiOnly("Tasks timeline screen; UI-only"),
@@ -213,6 +215,11 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::SendToCoordinator { .. } => {
             Parity::UiOnly("the user's own channel to the coordinator")
         }
+        Command::SetForge { .. }
+        | Command::VerifyForge { .. }
+        | Command::DisconnectForge { .. } => Parity::UiOnly(
+            "connection, token and options are user settings; consent stays with the user",
+        ),
         Command::Doctor => Parity::UiOnly("diagnostics screen; list_providers covers the facts"),
         Command::SetGlobalModels { .. } => {
             Parity::UiOnly("machine-wide setting, outside one project")
@@ -346,6 +353,11 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CancelMerge { .. } => "CancelMerge",
         Command::RetryMerge { .. } => "RetryMerge",
         Command::SetMergeChecks { .. } => "SetMergeChecks",
+        Command::GetForge { .. } => "GetForge",
+        Command::SetForge { .. } => "SetForge",
+        Command::VerifyForge { .. } => "VerifyForge",
+        Command::DisconnectForge { .. } => "DisconnectForge",
+        Command::SyncForgeNow { .. } => "SyncForgeNow",
         Command::GetTaskReview { .. } => "GetTaskReview",
         Command::ApproveTask { .. } => "ApproveTask",
         Command::SendBackTask { .. } => "SendBackTask",

@@ -4,6 +4,7 @@ import {
   addRepo,
   errorMessage,
   getProjectSettings,
+  loadPrModeRepos,
   getRepoStatus,
   listProjects,
   removeRepo,
@@ -11,6 +12,7 @@ import {
   setPrimaryRepo,
   setRepoRoles,
   type DaemonClient,
+  type PrModeRepos,
 } from "../../api";
 import type {
   Project,
@@ -28,6 +30,8 @@ export type RepositoriesController = {
   readonly repos: () => readonly ProjectRepo[];
   readonly roles: () => readonly string[];
   readonly statuses: () => Readonly<Record<string, RepoStatusDto>>;
+  /** Host name per repository whose approvals open pull requests. */
+  readonly prMode: () => PrModeRepos;
   readonly loading: () => boolean;
   readonly error: () => string | null;
   readonly actionError: () => string | null;
@@ -57,6 +61,7 @@ export function createRepositoriesController(
   const project = signal(initial);
   const roles = signal<string[]>([]);
   const statuses = signal<Record<string, RepoStatusDto>>({});
+  const prMode = signal<PrModeRepos>(new Map());
   const loading = signal(true);
   const error = signal<string | null>(null);
   const actionError = signal<string | null>(null);
@@ -65,10 +70,11 @@ export function createRepositoriesController(
 
   const reload = (): Promise<void> =>
     runGuardedLoad({ alive: () => alive, loading, error }, async () => {
-      const [projects, settings, nextStatuses] = await Promise.all([
+      const [projects, settings, nextStatuses, modes] = await Promise.all([
         listProjects(client),
         getProjectSettings(client, initial.id, "roles"),
         getRepoStatus(client, initial.id),
+        loadPrModeRepos(client, initial.id),
       ]);
       if (!alive) {
         return;
@@ -78,6 +84,7 @@ export function createRepositoriesController(
         project.set(found);
       }
       roles.set((settings.roles ?? []).map((row) => row.role));
+      prMode.set(modes);
       const map: Record<string, RepoStatusDto> = {};
       for (const row of nextStatuses) {
         map[row.repo] = row;
@@ -107,6 +114,7 @@ export function createRepositoriesController(
     repos: () => project().repos,
     roles,
     statuses,
+    prMode,
     loading,
     error,
     actionError,

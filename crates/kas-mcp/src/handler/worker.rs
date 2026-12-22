@@ -3,6 +3,7 @@
 use super::coordinator::format_my_settings;
 use crate::format::{app_err, format_task, map_app_result, text_err, text_lines_or_empty, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::forge_text::{ForgeNames, format_task_links};
 use crate::handler::question_fmt::format_ask_result;
 use crate::handler::tool_prelude::*;
 use crate::resolve::require_worker_caller;
@@ -43,10 +44,8 @@ impl McpHandler {
                     .into_iter()
                     .filter(|task| task.assignee() == Some(caller.agent_id))
                     .collect();
-                Ok(text_lines_or_empty(
-                    "(no assigned task)",
-                    mine.iter().map(format_task),
-                ))
+                let lines = with_forge_links(self, &caller, &mine).await;
+                Ok(text_lines_or_empty("(no assigned task)", lines))
             }
             Err(err) => Ok(app_err(&err)),
         }
@@ -249,4 +248,39 @@ async fn save_learnings(
     } else {
         Some(format!("note: {failed} learning(s) not saved"))
     }
+}
+
+/// Each task line followed by the task's pull-request and issue links, when it has any.
+async fn with_forge_links(
+    handler: &McpHandler,
+    caller: &crate::auth::McpCaller,
+    tasks: &[kas_domain::Task],
+) -> Vec<String> {
+    let Some(forge) = handler.app.forge() else {
+        return tasks.iter().map(format_task).collect();
+    };
+    let repos = match handler.app.projects().get(caller.project_id).await {
+        Ok(project) => project
+            .repos()
+            .iter()
+            .map(|repo| (repo.id(), repo.name().to_string()))
+            .collect(),
+        Err(_) => std::collections::HashMap::new(),
+    };
+    let names = ForgeNames {
+        repos,
+        open_tasks: std::collections::HashSet::new(),
+    };
+    let mut lines = Vec::new();
+    for task in tasks {
+        let mut line = format_task(task);
+        if let Ok(links) = forge.task_links(task.id()).await
+            && let Some(extra) = format_task_links(&links, &names)
+        {
+            line.push('\n');
+            line.push_str(&extra);
+        }
+        lines.push(line);
+    }
+    lines
 }

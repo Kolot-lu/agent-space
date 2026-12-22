@@ -27,15 +27,17 @@ pub use dto::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus,
     Confidence, DetectedRepo, DevicePermission, DeviceProfile, DiskLevel, DoctorReport, EdgeKind,
     EmbedderState, EnvBindingDto, EnvFindingDto, EnvImportItemDto, EnvKeyDto, Estimate,
-    FeedEntryDto, FeedKind, FileChange, FindingSeverityDto, FolderScan, Forecast, HostFacts,
-    IconColor, InstallProgress, InstallStep, IsolationMode, ItemStatusDto, KeepReason, KeptItem,
-    Killer, KindCount, LimitState, LimitsMode, McpBindingWriteDto, McpCatalogEntryDto,
-    McpJsonParseDto, McpParsedServerDto, McpServerInputDto, McpServerSourceDto, McpServerViewDto,
-    McpServerWriteDto, McpTransportDto, McpTransportWriteDto, MemoryHit, MemoryKind, MemoryPolicy,
-    MemoryRecordView, MemorySearchView, MemoryStatus, MergeCheckDto, MergeEntryDto,
-    MergeFailureDto, MergeStepDto, Message, MessageKind, ModelChoice, ModelDefaults, ModelHintDto,
-    ModelOption, ModelSettings, ModelStatsDto, ModelStatsRowDto, NodeBox, NodeDetail, NodeStatus,
-    NodeView, OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto,
+    FeedEntryDto, FeedKind, FileChange, FindingSeverityDto, FolderScan, Forecast, ForgeAccountDto,
+    ForgeCiDto, ForgeConnectionDto, ForgeKindDto, ForgeLinkDto, ForgeLinkKindDto, ForgeMappedFrom,
+    ForgeMergeOptionsDto, ForgePrState, ForgeRepoDto, ForgeRepoMapDto, ForgeSettingsDto,
+    ForgeViewDto, HostFacts, IconColor, InstallProgress, InstallStep, IsolationMode, ItemStatusDto,
+    KeepReason, KeptItem, Killer, KindCount, LimitState, LimitsMode, McpBindingWriteDto,
+    McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto, McpServerInputDto, McpServerSourceDto,
+    McpServerViewDto, McpServerWriteDto, McpTransportDto, McpTransportWriteDto, MemoryHit,
+    MemoryKind, MemoryPolicy, MemoryRecordView, MemorySearchView, MemoryStatus, MergeCheckDto,
+    MergeEntryDto, MergeFailureDto, MergeStepDto, Message, MessageKind, ModelChoice, ModelDefaults,
+    ModelHintDto, ModelOption, ModelSettings, ModelStatsDto, ModelStatsRowDto, NodeBox, NodeDetail,
+    NodeStatus, NodeView, OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto,
     OnboardingRuleFileDto, OnboardingStackItemDto, OnboardingStackKindDto, OpenedPrDto, Overlap,
     PackItemView, PackSectionKind, PackSectionView, PackSourceView, PairedClientDto,
     PairingCodeDto, PauseReason, PermissionMode, PermissionOption, PermissionOptionKind,
@@ -73,9 +75,9 @@ pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
-    MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
-    RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, ForgeLinkId,
+    MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
+    QuestionId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
 pub use remote::{

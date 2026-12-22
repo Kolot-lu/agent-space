@@ -16,6 +16,7 @@ mod quote;
 mod service;
 mod settings;
 mod threads;
+mod view;
 
 pub(crate) use approve::ForgeApproval;
 pub use poller::next_wait;

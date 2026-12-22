@@ -9,6 +9,7 @@ export type ShopHarnessMode =
   | "repositories-empty"
   | "repositories-error"
   | "repositories-remove-error"
+  | "repositories-pr"
   | "secrets"
   | "secrets-empty"
   | "secrets-error"
@@ -77,6 +78,9 @@ function optionsOf(mode: ShopHarnessMode): ShopFakeOptions {
   }
   if (mode === "secrets-rotate") {
     return { rotateRuns: ["dddddddd-dddd-4ddd-8ddd-ddddddddddd1"], grant: false };
+  }
+  if (mode === "repositories-pr") {
+    return { grant: false, prMode: true };
   }
   if (mode === "repositories") {
     return { grant: false };

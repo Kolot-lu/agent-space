@@ -110,6 +110,10 @@ wire_id!(
     /// Opaque merge-queue entry id string on the wire.
     MergeEntryId
 );
+wire_id!(
+    /// Opaque forge link id string on the wire.
+    ForgeLinkId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

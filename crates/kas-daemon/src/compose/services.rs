@@ -108,6 +108,7 @@ impl AppServices {
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),
                 merge_queue: Arc::clone(&self.merge_queue),
+                forge: Arc::clone(&self.forge),
                 reports: Arc::clone(&self.reports),
                 autonomy: Arc::clone(&self.autonomy),
                 secrets: Arc::clone(&self.secrets),

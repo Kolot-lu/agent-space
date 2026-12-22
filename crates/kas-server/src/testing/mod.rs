@@ -10,6 +10,7 @@
 )]
 
 mod changesets;
+mod forge;
 mod harness;
 mod harness_flags;
 mod harness_remote;
@@ -282,6 +283,7 @@ pub fn fake_doctor_runner() -> DoctorRunner {
 }
 
 pub use changesets::{TestChangesetDeps, TestChangesets, test_changeset_services};
+pub use forge::test_forge;
 pub use harness::{serve_ui, serve_ui_with};
 pub use harness_remote::RemoteOptions;
 pub use harness_state::UiHarness;

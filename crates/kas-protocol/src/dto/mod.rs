@@ -9,6 +9,7 @@ mod changesets;
 mod command;
 mod context;
 mod doctor;
+mod forge;
 mod limit;
 mod memory;
 mod memory_records;
@@ -65,6 +66,11 @@ pub use context::{
     TaskContextView,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
+pub use forge::{
+    ForgeAccountDto, ForgeCiDto, ForgeConnectionDto, ForgeKindDto, ForgeLinkDto, ForgeLinkKindDto,
+    ForgeMappedFrom, ForgeMergeOptionsDto, ForgePrState, ForgeRepoDto, ForgeRepoMapDto,
+    ForgeSettingsDto, ForgeViewDto,
+};
 pub use limit::LimitState;
 pub use memory::{EmbedderState, MemoryStatus, SemanticModelInfo, SemanticSearchStatus};
 pub use memory_records::{

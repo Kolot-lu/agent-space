@@ -19,6 +19,7 @@ mod commands_output;
 pub(crate) mod commands_secrets;
 mod common;
 mod coordinator;
+mod forge_text;
 mod memory;
 mod memory_context;
 mod memory_parse;
@@ -116,6 +117,7 @@ impl McpHandler {
             + Self::coord_overlaps_router()
             + Self::merge_queue_router()
             + Self::coord_merge_queue_router()
+            + Self::coord_forge_router()
             + Self::coord_checkpoints_router()
             + Self::coord_permissions_router()
             + Self::coord_project_router()

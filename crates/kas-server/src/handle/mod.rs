@@ -11,6 +11,7 @@ mod commands;
 mod context;
 mod dispatch;
 mod dispatch_projects;
+mod forge;
 mod limits;
 mod mailbox;
 mod memory;
@@ -50,11 +51,11 @@ use crate::mapping;
 use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, AutonomyService, ChangesetService,
     CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
-    LimitService, MailboxService, MergeQueueService, ModelCatalogService, OnboardingService,
-    OverlapService, PanicService, PlanService, ProjectService, ProviderSetupService,
-    QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
-    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TaskService, TimelineService, ToolingService, UsageService,
+    ForgeService, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
+    OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
+    ProviderSetupService, QuestionService, RemoteAccessService, ReportService, ResourceGovernor,
+    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
+    StorageService, TaskService, TimelineService, ToolingService, UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -96,6 +97,7 @@ pub(crate) struct Handler {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     merge_queue: Arc<MergeQueueService>,
+    forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
@@ -152,6 +154,7 @@ impl Handler {
             storage: host.storage,
             overlap: host.overlap,
             merge_queue: host.merge_queue,
+            forge: host.forge,
             reports: host.reports,
             autonomy: host.autonomy,
             secrets: host.secrets,

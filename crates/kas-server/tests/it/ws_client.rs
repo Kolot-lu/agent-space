@@ -157,6 +157,8 @@ mod events;
 mod feed;
 #[path = "ws_client/flow.rs"]
 mod flow;
+#[path = "ws_client/forge.rs"]
+mod forge;
 #[path = "ws_client/handshake.rs"]
 mod handshake;
 #[path = "ws_client/limits.rs"]

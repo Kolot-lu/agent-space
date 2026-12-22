@@ -7,6 +7,7 @@ import { RepositoriesScreen } from "../repositories";
 import { bindSecretRequests, SecretsScreen } from "../secrets";
 import { StorageSettings } from "../storage";
 import { McpServersScreen, SkillsScreen } from "../tooling";
+import { IntegrationsScreen } from "./integrations";
 import { ProjectAgentsSettings } from "./project-agents-settings";
 import {
   defaultPickProjectIcon,
@@ -157,6 +158,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             client={props.client}
             project={props.project}
             nowMs={props.nowMs}
+          />
+        </If>
+        <If when={section() === "integrations"}>
+          <IntegrationsScreen
+            client={props.client}
+            project={props.project}
+            onOpenSecrets={() => section.set("secrets")}
           />
         </If>
         <If when={section() === "autonomy"}>

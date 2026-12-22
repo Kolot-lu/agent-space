@@ -7,6 +7,7 @@ import {
 import type { Agent, AgentId, MergeEntryDto, Project, Task, TaskId } from "../../generated";
 import { SegmentedControl } from "../../ui";
 import { bindBoardOverlaps } from "./board-overlaps";
+import { bindForgeLinks } from "./forge-links";
 import { TaskFiltersBar } from "./task-filters-bar";
 import { bindTaskFilters } from "./task-filters-state";
 import { TasksBoard } from "./tasks-board";
@@ -38,6 +39,10 @@ export function TasksScreen(props: TasksScreenProps) {
   const boardOverlaps = bindBoardOverlaps({
     client: props.client,
     tasks: () => props.tasks,
+  });
+  const forgeLinks = bindForgeLinks({
+    client: () => props.client,
+    project: () => props.project.id,
   });
   const taskFilters = bindTaskFilters({
     client: props.client,
@@ -101,6 +106,7 @@ export function TasksScreen(props: TasksScreenProps) {
             overlaps={boardOverlaps.overlaps()}
             visibleIds={taskFilters.visible()}
             onSelectAssignee={props.onSelectAssignee}
+            forgeLinks={forgeLinks()}
           />
         </If>
         <If when={view() === "queue"}>

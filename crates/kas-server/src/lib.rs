@@ -26,10 +26,10 @@ pub use shutdown::ShutdownHandle;
 pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
-    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
-    MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
-    PlanService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
-    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    ContextService, CoordinatorService, DataService, Deps, ForgeService, LimitService,
+    MailboxService, MergeQueueService, ModelCatalogService, OnboardingService, OverlapService,
+    PanicService, PlanService, ProviderSetupService, QuestionService, RemoteAccessService,
+    ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
     SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
 };
 use std::sync::Arc;
@@ -91,6 +91,8 @@ pub struct UiHost {
     pub overlap: Arc<OverlapService>,
     /// Per-repo merge queue.
     pub merge_queue: Arc<MergeQueueService>,
+    /// GitHub / GitLab integration.
+    pub forge: Arc<ForgeService>,
     /// Work reports and the project feed, shared with `/mcp`.
     pub reports: Arc<ReportService>,
     /// Per-project autonomy policy, stop conditions and resume.
@@ -149,6 +151,7 @@ pub struct UiServer {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     merge_queue: Arc<MergeQueueService>,
+    forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
     autonomy: Arc<AutonomyService>,
     secrets: Arc<SecretsService>,
@@ -209,6 +212,7 @@ impl UiServer {
             storage: host.storage,
             overlap: host.overlap,
             merge_queue: host.merge_queue,
+            forge: host.forge,
             reports: host.reports,
             autonomy: host.autonomy,
             secrets: host.secrets,
@@ -254,6 +258,7 @@ impl UiServer {
             storage: self.storage,
             overlap: self.overlap,
             merge_queue: self.merge_queue,
+            forge: self.forge,
             reports: self.reports,
             autonomy: self.autonomy,
             secrets: self.secrets,

@@ -1,8 +1,16 @@
 import { Scroll, Text, View, type Signal } from "nsh";
-import type { Agent, AgentId, Overlap, Task, TaskId } from "../../generated";
+import type {
+  Agent,
+  AgentId,
+  ForgeLinkDto,
+  Overlap,
+  Task,
+  TaskId,
+} from "../../generated";
 import { EmptyState, LoadingIndicator } from "../../ui";
 import { onlyVisible } from "./task-filters";
 import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
+import { pullRequestsOf } from "./forge-links";
 import { TaskCard } from "./task-card";
 import type { DaemonClient } from "../../api";
 
@@ -16,6 +24,8 @@ export type TasksBoardProps = {
   /** Tasks that pass the header filters; null shows every task. */
   readonly visibleIds?: ReadonlySet<TaskId> | null;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
+  /** Forge links of the project; cards show their task's pull request. */
+  readonly forgeLinks?: readonly ForgeLinkDto[];
 };
 
 /**
@@ -86,6 +96,7 @@ export function TasksBoard(props: TasksBoardProps) {
                         onSelectAssignee={props.onSelectAssignee}
                         overlaps={props.overlaps}
                         tasks={props.tasks ?? []}
+                        pr={pullRequestsOf(props.forgeLinks ?? [], task().id)[0] ?? null}
                       />
                     )}
                   </Each>

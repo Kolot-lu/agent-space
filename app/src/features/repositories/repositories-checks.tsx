@@ -1,4 +1,5 @@
 import { Text, View, effect, signal } from "nsh";
+import { prModeNote } from "../../api";
 import type { ProjectRepo } from "../../generated";
 import { Button, TextInput } from "../../ui";
 import {
@@ -47,6 +48,16 @@ function RepoChecksCard(props: {
       <Text class="text-[13px] font-semibold text-foreground">
         {props.repo.name}
       </Text>
+      <If when={props.controller.prMode().get(props.repo.id)}>
+        {(host) => (
+          <Text
+            testID={`repositories-pr-mode-${props.repo.name}`}
+            class="text-[12px] text-muted-foreground"
+          >
+            {`${prModeNote(host())}. Approve opens a pull request instead of merging here.`}
+          </Text>
+        )}
+      </If>
       <Each of={drafts()} key="index">
         {(row, index) => (
           <CheckRow

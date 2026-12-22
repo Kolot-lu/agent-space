@@ -7,6 +7,7 @@ import type {
   SecretDto,
   SecretUseDto,
 } from "../../generated";
+import { forgeView } from "../tasks/forge-pr-fixtures";
 import {
   createToolingFake,
   type FakeReply,
@@ -37,6 +38,8 @@ export type ShopFakeOptions = {
   readonly revealError?: string;
   readonly revealValue?: string;
   readonly grant?: boolean;
+  /** Connected forge with every repository mapped: PR mode notes show. */
+  readonly prMode?: boolean;
   readonly rotateRuns?: string[];
 };
 
@@ -145,6 +148,10 @@ function answer(command: Command, state: State): FakeReply {
       state.setGrants([]);
       return command.type === "approve_change" || command.type === "reject_change"
         ? { type: "changeset", changeset: shopGrant() }
+        : { type: "done" };
+    case "get_forge":
+      return state.options.prMode === true
+        ? { type: "forge", view: forgeView([]) }
         : { type: "done" };
     case "restart_commands":
       return { type: "restarted_commands", commands: [] };

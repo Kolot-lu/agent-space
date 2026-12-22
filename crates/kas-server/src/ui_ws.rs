@@ -22,10 +22,10 @@ use futures_util::stream::SplitStream;
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
-    ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
-    MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
-    PlanService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
-    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    ContextService, CoordinatorService, DataService, Deps, ForgeService, LimitService,
+    MailboxService, MergeQueueService, ModelCatalogService, OnboardingService, OverlapService,
+    PanicService, PlanService, ProviderSetupService, QuestionService, RemoteAccessService,
+    ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
     SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
 };
 use kas_protocol::{ClientMessage, ServerMessage};
@@ -58,6 +58,7 @@ pub(crate) struct UiState {
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
     pub(crate) merge_queue: Arc<MergeQueueService>,
+    pub(crate) forge: Arc<ForgeService>,
     pub(crate) reports: Arc<ReportService>,
     pub(crate) autonomy: Arc<AutonomyService>,
     pub(crate) secrets: Arc<SecretsService>,
@@ -131,6 +132,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),
             merge_queue: Arc::clone(&state.merge_queue),
+            forge: Arc::clone(&state.forge),
             reports: Arc::clone(&state.reports),
             autonomy: Arc::clone(&state.autonomy),
             secrets: Arc::clone(&state.secrets),

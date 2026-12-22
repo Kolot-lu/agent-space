@@ -7,6 +7,7 @@ import type { ChangesetId } from "./ChangesetId";
 import type { CommandLimits } from "./CommandLimits";
 import type { CommandRun } from "./CommandRun";
 import type { FeedEntryDto } from "./FeedEntryDto";
+import type { ForgeLinkDto } from "./ForgeLinkDto";
 import type { InstallProgress } from "./InstallProgress";
 import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
@@ -213,4 +214,12 @@ project: ProjectId,
 /**
  * Entry after the step change.
  */
-entry: MergeEntryDto, };
+entry: MergeEntryDto, } | { "type": "forge_changed", 
+/**
+ * Project the link belongs to.
+ */
+project: ProjectId, 
+/**
+ * Link after the change.
+ */
+link: ForgeLinkDto, };

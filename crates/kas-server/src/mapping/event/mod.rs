@@ -16,8 +16,8 @@ use super::task::task;
 
 pub(crate) use agent::agent_event;
 
-// Events with no wire counterpart (forge links get theirs with the forge UI).
-use AppEvent::{ForgeChanged, RemoteClientRevoked, RemoteClientsChanged};
+// Events with no wire counterpart.
+use AppEvent::{RemoteClientRevoked, RemoteClientsChanged};
 
 /// Maps an application event onto a wire push event.
 #[must_use]
@@ -81,9 +81,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
             running_heavy,
             limits: command_limits(&limits),
         },
-        AppEvent::MemoryChanged { project } => Event::MemoryChanged {
-            project: wire::ProjectId::new(project.to_string()),
-        },
+        AppEvent::MemoryChanged { project } => memory_changed(project),
         AppEvent::MemoryIndexProgress {
             project,
             embedded,
@@ -117,11 +115,25 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::UsageChanged { project } => usage_changed(project),
         AppEvent::UsageBudget { project, status } => usage_budget(project, &status),
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
+        AppEvent::ForgeChanged(link) => forge_changed(&link),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
-        ForgeChanged(_) | RemoteClientRevoked(_) | RemoteClientsChanged => return None,
+        RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
     .into()
+}
+
+fn memory_changed(project: kas_domain::ProjectId) -> Event {
+    Event::MemoryChanged {
+        project: wire::ProjectId::new(project.to_string()),
+    }
+}
+
+fn forge_changed(link: &kas_domain::ForgeLink) -> Event {
+    Event::ForgeChanged {
+        project: super::project_id_out(link.project()),
+        link: super::forge_link(link),
+    }
 }
 
 fn memory_index_progress(project: kas_domain::ProjectId, embedded: u64, total: u64) -> Event {

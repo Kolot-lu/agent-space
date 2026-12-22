@@ -2,10 +2,11 @@
 
 use kas_protocol::{
     AgentId as WireAgentId, AgentKind as WireAgentKind, ChangeKindDto, ChangesetId, Command,
-    CommandId, CommandLimits, IsolationMode, MergeCheckDto, MergeEntryId, ModelChoice,
-    ModelDefaults as WireDefaults, NewAgent, PermissionMode as WirePermissionMode,
-    PermissionRequestId, ProjectIconInput, ProjectId as WireProjectId, QuestionId, RepoId,
-    SecretId, SecretScopeDto, SensitiveString, TaskId,
+    CommandId, CommandLimits, ForgeMergeOptionsDto, ForgeSettingsDto, IsolationMode, MergeCheckDto,
+    MergeEntryId, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
+    PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
+    ProjectId as WireProjectId, QuestionId, RepoId, SecretId, SecretScopeDto, SensitiveString,
+    TaskId,
 };
 
 #[allow(clippy::too_many_lines)]
@@ -151,6 +152,32 @@ pub(crate) fn sample_commands() -> Vec<Command> {
                 name: "fmt".into(),
                 argv: vec!["true".into()],
             }],
+        },
+        Command::GetForge {
+            project: project.clone(),
+        },
+        Command::SetForge {
+            project: project.clone(),
+            settings: ForgeSettingsDto {
+                connection: None,
+                repos: Vec::new(),
+                import_label: None,
+                pr_on_approve: true,
+                comments_to_fix_tasks: true,
+                merge: ForgeMergeOptionsDto {
+                    require_ci_green: true,
+                    delete_branch_after_merge: true,
+                },
+            },
+        },
+        Command::VerifyForge {
+            project: project.clone(),
+        },
+        Command::DisconnectForge {
+            project: project.clone(),
+        },
+        Command::SyncForgeNow {
+            project: project.clone(),
         },
         Command::GetTaskReview {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),

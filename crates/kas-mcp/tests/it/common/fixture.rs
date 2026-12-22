@@ -55,6 +55,8 @@ pub(crate) struct Fixture {
     pub usage_repo: Arc<dyn UsageRepo>,
     pub output_bytes: Arc<FakeOutputBytesRepo>,
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
+    pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
+    pub forge_client: Arc<kas_app::testing::FakeForge>,
     pub _git: tempfile::TempDir,
 }
 
@@ -296,6 +298,17 @@ pub(crate) async fn fixture_with_log_caps(
         env_files,
         secret_store as Arc<dyn SecretStore>,
     ));
+    let forge_links = Arc::new(kas_app::testing::FakeForgeLinkRepo::new());
+    let forge_client = Arc::new(kas_app::testing::FakeForge::new());
+    forge_client.seed_suite();
+    let forge = kas_app::ForgeService::new(
+        deps.clone(),
+        Arc::clone(&forge_links) as Arc<dyn kas_app::ForgeLinkRepo>,
+        Arc::clone(&secrets),
+        kas_app::ForgeClients::single(Arc::clone(&forge_client) as Arc<dyn kas_app::ForgeClient>),
+        Arc::new(kas_app::TokioDelay),
+    );
+    forge.bind_review(Arc::clone(&review));
     let changeset_deps = deps.clone();
     let changeset_feed: Arc<dyn FeedRepo> = Arc::clone(&feed);
     let question_deps = deps.clone();
@@ -416,7 +429,8 @@ pub(crate) async fn fixture_with_log_caps(
         .with_stats(stats)
         .with_onboarding(onboarding)
         .with_questions(questions)
-        .with_reviewer(reviewer);
+        .with_reviewer(reviewer)
+        .with_forge(forge);
     Fixture {
         tokens,
         app,
@@ -437,6 +451,8 @@ pub(crate) async fn fixture_with_log_caps(
         usage_repo,
         output_bytes,
         merge_entries,
+        forge_links,
+        forge_client,
         _git: git,
     }
 }

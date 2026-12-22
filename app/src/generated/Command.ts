@@ -15,6 +15,7 @@ import type { DeviceProfile } from "./DeviceProfile";
 import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
 import type { FeedEntryId } from "./FeedEntryId";
+import type { ForgeSettingsDto } from "./ForgeSettingsDto";
 import type { IsolationMode } from "./IsolationMode";
 import type { McpServerWriteDto } from "./McpServerWriteDto";
 import type { MemoryKind } from "./MemoryKind";
@@ -287,7 +288,31 @@ repo: RepoId,
 /**
  * Replacement check list.
  */
-checks: Array<MergeCheckDto>, } | { "type": "get_task_review", 
+checks: Array<MergeCheckDto>, } | { "type": "get_forge", 
+/**
+ * Project to read.
+ */
+project: ProjectId, } | { "type": "set_forge", 
+/**
+ * Project to change.
+ */
+project: ProjectId, 
+/**
+ * Replacement settings.
+ */
+settings: ForgeSettingsDto, } | { "type": "verify_forge", 
+/**
+ * Connected project.
+ */
+project: ProjectId, } | { "type": "disconnect_forge", 
+/**
+ * Project to disconnect.
+ */
+project: ProjectId, } | { "type": "sync_forge_now", 
+/**
+ * Connected project.
+ */
+project: ProjectId, } | { "type": "get_task_review", 
 /**
  * Task to review.
  */

@@ -1,9 +1,9 @@
 //! Server-pushed events on the wire.
 
 use crate::dto::{
-    Agent, AgentEvent, BudgetStatusDto, CommandLimits, CommandRun, FeedEntryDto, InstallProgress,
-    MergeEntryDto, Message, PermissionRequest, Project, ProviderSetupStatus, ReportDto,
-    ResourceView, SemanticSearchStatus, SystemLoad, Task,
+    Agent, AgentEvent, BudgetStatusDto, CommandLimits, CommandRun, FeedEntryDto, ForgeLinkDto,
+    InstallProgress, MergeEntryDto, Message, PermissionRequest, Project, ProviderSetupStatus,
+    ReportDto, ResourceView, SemanticSearchStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ChangesetId, ProjectId, QuestionId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -223,5 +223,12 @@ pub enum Event {
         project: ProjectId,
         /// Entry after the step change.
         entry: MergeEntryDto,
+    },
+    /// A forge link changed (pull request, CI, fix-task link or block). Clients update from `link`.
+    ForgeChanged {
+        /// Project the link belongs to.
+        project: ProjectId,
+        /// Link after the change.
+        link: ForgeLinkDto,
     },
 }

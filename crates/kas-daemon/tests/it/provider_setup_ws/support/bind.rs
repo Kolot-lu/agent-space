@@ -165,6 +165,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         Arc::clone(&secrets) as Arc<dyn SecretStore>,
     )
     .0;
+    let bind_forge = kas_server::testing::test_forge(&deps, Arc::clone(&bind_secrets), &review).0;
     let bind_autonomy = kas_server::testing::test_autonomy_service(
         &deps,
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()),
@@ -206,6 +207,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         merge_queue,
+        forge: bind_forge,
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),
         autonomy: Arc::clone(&bind_autonomy),
         secrets: bind_secrets,

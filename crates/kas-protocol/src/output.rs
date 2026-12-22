@@ -72,6 +72,16 @@ pub enum CommandOutput {
         /// Entry after the mutation.
         entry: dto::MergeEntryDto,
     },
+    /// Forge settings, mapping and links of a project.
+    Forge {
+        /// The Integrations view.
+        view: dto::ForgeViewDto,
+    },
+    /// Token owner and scopes.
+    ForgeAccount {
+        /// Account the forge reported.
+        account: dto::ForgeAccountDto,
+    },
     /// One project repository after merge checks change.
     Repo {
         /// Repository snapshot including merge checks.

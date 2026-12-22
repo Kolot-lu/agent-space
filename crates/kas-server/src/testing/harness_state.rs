@@ -72,6 +72,10 @@ pub struct UiHarness {
     pub shutdown: crate::ShutdownHandle,
     /// In-memory merge-queue rows tests may seed.
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
+    /// Scripted forge client behind the harness forge service.
+    pub forge_client: Arc<kas_app::testing::FakeForge>,
+    /// In-memory forge links tests may seed.
+    pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
     /// Remote device service shared with the server.
     pub remote: Arc<kas_app::RemoteAccessService>,
 }

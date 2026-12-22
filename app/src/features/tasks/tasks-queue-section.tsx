@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { DaemonClient } from "../../api";
+import { prModeNote, type DaemonClient } from "../../api";
 import type {
   Agent,
   MergeEntryDto,
@@ -24,6 +24,8 @@ export type TasksQueueSectionProps = {
   readonly overlaps: readonly Overlap[];
   readonly selectedId: TaskId | null;
   readonly busy: boolean;
+  /** Host that runs merge checks through pull requests for this repository. */
+  readonly prHost?: string | null;
   readonly onSelect: (taskId: TaskId) => void;
   readonly onOpenRepositories?: () => void;
   readonly onRetry: (id: MergeEntryDto["id"]) => void;
@@ -52,10 +54,12 @@ export function TasksQueueSection(props: TasksQueueSectionProps) {
       <View class="flex-row items-center gap-2">
         <Chip label={props.section.repo.name} icon="branch" />
         <Text class="text-[12px] leading-[16px] text-muted-foreground">
-          {repoQueueNote(props.section)}
+          {props.prHost != null
+            ? prModeNote(props.prHost)
+            : repoQueueNote(props.section)}
         </Text>
       </View>
-      <If when={!props.section.optedIn}>
+      <If when={!props.section.optedIn && props.prHost == null}>
         <EmptyState
           testID={`tasks-queue-no-checks-${props.section.repo.id}`}
           title="No merge checks"

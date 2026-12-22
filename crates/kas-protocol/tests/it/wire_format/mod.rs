@@ -12,6 +12,7 @@ mod context;
 mod control;
 mod envelope;
 mod events;
+mod forge;
 mod helpers;
 mod limits;
 mod memory;

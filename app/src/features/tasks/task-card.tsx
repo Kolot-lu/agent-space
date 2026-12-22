@@ -1,7 +1,14 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
-import type { Agent, AgentId, Overlap, Task } from "../../generated";
+import type {
+  Agent,
+  AgentId,
+  ForgeLinkDto,
+  Overlap,
+  Task,
+} from "../../generated";
 import { Chip } from "../../ui";
+import { prChipOf } from "./forge-links";
 import {
   overlapChipCopy,
   showsOverlapChip,
@@ -17,6 +24,8 @@ export type TaskCardProps = {
   readonly testID?: string;
   readonly overlaps?: readonly Overlap[];
   readonly tasks?: readonly Task[];
+  /** Pull request opened for this task, shown as a chip with its CI state. */
+  readonly pr?: ForgeLinkDto | null;
 };
 
 /**
@@ -91,6 +100,18 @@ export function TaskCard(props: TaskCardProps) {
         <Text class="text-[12px] leading-[16px] text-muted-foreground text-left">
           {props.task.summary}
         </Text>
+      </If>
+      <If when={props.pr}>
+        {(link) => (
+          <Chip
+            testID={props.testID != null ? `${props.testID}-pr` : undefined}
+            label={prChipOf(link()).label}
+            accessibilityLabel={prChipOf(link()).accessibilityLabel}
+            icon="branch"
+            tone={prChipOf(link()).tone}
+            wrap
+          />
+        )}
       </If>
       <If when={overlap()}>
         {(copy) => (

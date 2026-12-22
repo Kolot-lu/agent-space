@@ -10,6 +10,7 @@ export type ProjectSettingsSection =
   | "skills"
   | "storage"
   | "secrets"
+  | "integrations"
   | "autonomy"
   | "history";
 
@@ -34,6 +35,7 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const skillsSelected = () => props.section === "skills";
   const storageSelected = () => props.section === "storage";
   const secretsSelected = () => props.section === "secrets";
+  const integrationsSelected = () => props.section === "integrations";
   const autonomySelected = () => props.section === "autonomy";
   const historySelected = () => props.section === "history";
   const pending = () => props.pendingCount ?? 0;
@@ -125,6 +127,19 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
           />
         </If>
       </View>
+      <Button
+        label="Integrations"
+        icon="external"
+        size="sm"
+        variant={integrationsSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-integrations"
+        accessibilityLabel="Integrations"
+        onPress={() => props.onSelect("integrations")}
+        class={[
+          "justify-start w-full",
+          integrationsSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
       <Button
         label="MCP servers"
         icon="wrench"

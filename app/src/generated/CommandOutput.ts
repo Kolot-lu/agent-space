@@ -20,6 +20,8 @@ import type { EnvFindingDto } from "./EnvFindingDto";
 import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
+import type { ForgeAccountDto } from "./ForgeAccountDto";
+import type { ForgeViewDto } from "./ForgeViewDto";
 import type { LimitState } from "./LimitState";
 import type { McpCatalogEntryDto } from "./McpCatalogEntryDto";
 import type { McpJsonParseDto } from "./McpJsonParseDto";
@@ -136,7 +138,15 @@ entries: Array<MergeEntryDto>, } | { "type": "merge_entry",
 /**
  * Entry after the mutation.
  */
-entry: MergeEntryDto, } | { "type": "repo", 
+entry: MergeEntryDto, } | { "type": "forge", 
+/**
+ * The Integrations view.
+ */
+view: ForgeViewDto, } | { "type": "forge_account", 
+/**
+ * Account the forge reported.
+ */
+account: ForgeAccountDto, } | { "type": "repo", 
 /**
  * Repository snapshot including merge checks.
  */

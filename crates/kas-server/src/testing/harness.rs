@@ -102,6 +102,8 @@ pub async fn serve_ui_with(
     let secrets = Arc::new(InMemorySecretStore::new());
     let (secrets_service, secret_files) =
         super::test_secrets_service(&deps, Arc::clone(&secrets) as Arc<dyn SecretStore>);
+    let (forge, forge_client, forge_links) =
+        super::test_forge(&deps, Arc::clone(&secrets_service), &review);
     let memory_fakes = MemoryFakes::new();
     memory_fakes.embedder.set_status(EmbedderStatus::Disabled);
     let semantic_settings = workspace_root.join("memory").join("settings.json");
@@ -215,6 +217,7 @@ pub async fn serve_ui_with(
             storage: Arc::clone(&storage),
             overlap,
             merge_queue,
+            forge,
             reports: Arc::clone(&reports),
             autonomy: Arc::clone(&autonomy),
             secrets: Arc::clone(&secrets_service),
@@ -285,6 +288,8 @@ pub async fn serve_ui_with(
         semantic_settings,
         shutdown,
         merge_entries,
+        forge_client,
+        forge_links,
         remote,
     }
 }

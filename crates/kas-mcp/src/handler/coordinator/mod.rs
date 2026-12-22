@@ -13,6 +13,7 @@ mod agents;
 mod autonomy;
 mod checkpoints;
 mod feed;
+mod forge;
 mod helpers;
 mod merge_queue;
 mod merge_queue_text;
