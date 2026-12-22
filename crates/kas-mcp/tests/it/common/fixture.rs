@@ -54,6 +54,7 @@ pub(crate) struct Fixture {
     pub detector: Arc<FakeRepoDetector>,
     pub usage_repo: Arc<dyn UsageRepo>,
     pub output_bytes: Arc<FakeOutputBytesRepo>,
+    pub templates: Arc<kas_app::TemplateService>,
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
     pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
     pub forge_client: Arc<kas_app::testing::FakeForge>,
@@ -377,9 +378,10 @@ pub(crate) async fn fixture_with_log_caps(
     reviewer.bind_usage(Arc::clone(&usage));
     agents.bind_reports(Arc::clone(&reports));
     let detector = Arc::new(FakeRepoDetector::new());
+    let tooling_repo = Arc::new(kas_app::testing::FakeToolingRepo::new());
     let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
         changeset_deps.clone(),
-        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::clone(&tooling_repo) as Arc<dyn kas_app::ports::ToolingRepo>,
         Arc::new(kas_app::testing::FakeRepoFiles::new()),
         Arc::clone(&secrets),
     ));
@@ -419,7 +421,19 @@ pub(crate) async fn fixture_with_log_caps(
             ..QuestionPolicy::default()
         },
     );
+    let templates = super::templates::service(
+        app.deps().clone(),
+        tooling_repo,
+        super::templates::Targets {
+            rules: Arc::clone(&rules),
+            settings: Arc::clone(&settings),
+            autonomy: Arc::clone(&autonomy),
+            secrets: Arc::clone(&secrets),
+            changesets: Arc::clone(&changesets),
+        },
+    );
     let app = app
+        .with_templates(Arc::clone(&templates))
         .with_reports(reports)
         .with_autonomy(autonomy)
         .with_secrets(secrets)
@@ -450,6 +464,7 @@ pub(crate) async fn fixture_with_log_caps(
         detector,
         usage_repo,
         output_bytes,
+        templates,
         merge_entries,
         forge_links,
         forge_client,

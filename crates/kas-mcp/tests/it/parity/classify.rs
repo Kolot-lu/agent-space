@@ -99,6 +99,16 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::ProposeChanges { .. } => Parity::Tool("propose_settings_change"),
         Command::UndoChange { .. } => Parity::Tool("undo_change"),
         Command::OnboardProject { .. } => Parity::Tool("onboard_project"),
+        Command::ListTemplates => Parity::Tool("list_templates"),
+        Command::PreviewTemplate { .. } => Parity::Tool("preview_template"),
+        Command::ApplyTemplate { .. } => Parity::Tool("apply_template"),
+        Command::GetTemplate { .. } => {
+            Parity::UiOnly("detail view; list_templates and preview_template cover the facts")
+        }
+        Command::ImportTemplate { .. } | Command::ExportProjectTemplate { .. } => {
+            Parity::UiOnly("file paths and git on the user's machine")
+        }
+        Command::RemoveTemplate { .. } => Parity::UiOnly("deletes a user's saved template"),
         Command::GetOnboardingFindings { .. } => Parity::Tool("get_onboarding_findings"),
         Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
             "project feed and reports for the app; post_status is the MCP write side",
@@ -526,6 +536,13 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::UndoChange { .. } => "UndoChange",
         Command::OnboardProject { .. } => "OnboardProject",
         Command::GetOnboardingFindings { .. } => "GetOnboardingFindings",
+        Command::ListTemplates => "ListTemplates",
+        Command::GetTemplate { .. } => "GetTemplate",
+        Command::ImportTemplate { .. } => "ImportTemplate",
+        Command::ExportProjectTemplate { .. } => "ExportProjectTemplate",
+        Command::PreviewTemplate { .. } => "PreviewTemplate",
+        Command::ApplyTemplate { .. } => "ApplyTemplate",
+        Command::RemoveTemplate { .. } => "RemoveTemplate",
         Command::GetProjectSettings { .. } => "GetProjectSettings",
         Command::ListMcpServers { .. } => "ListMcpServers",
         Command::AddMcpServer { .. } => "AddMcpServer",

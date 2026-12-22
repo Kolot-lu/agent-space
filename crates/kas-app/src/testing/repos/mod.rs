@@ -25,6 +25,7 @@ mod secrets;
 mod settings;
 mod table;
 mod task;
+mod templates;
 mod tooling;
 mod usage;
 
@@ -52,5 +53,6 @@ pub use rules::FakeRuleRepo;
 pub use secrets::FakeSecretRepo;
 pub use settings::FakeSettingsRepo;
 pub use task::InMemoryTaskRepo;
+pub use templates::{FakeScrubber, FakeTemplateRepo};
 pub use tooling::FakeToolingRepo;
 pub use usage::FakeUsageRepo;

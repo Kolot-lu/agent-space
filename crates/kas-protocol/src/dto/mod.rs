@@ -37,6 +37,7 @@ mod task;
 mod task_pr;
 mod task_queued;
 mod task_timeline;
+mod templates;
 mod timeline;
 mod tooling;
 mod usage;
@@ -147,6 +148,12 @@ pub use task::{
 pub use task_pr::{ApproveOutcome, OpenedPrDto};
 pub use task_queued::QueuedRepoDto;
 pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
+pub use templates::{
+    TemplateApplyReportDto, TemplateAutonomyDto, TemplateChangeDto, TemplateChangeOpDto,
+    TemplateCountsDto, TemplateDto, TemplateItemKindDto, TemplateOriginDto, TemplatePreviewDto,
+    TemplateRoleDto, TemplateRuleDto, TemplateServerDto, TemplateSkillDto, TemplateSourceDto,
+    TemplateSummaryDto,
+};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
 };

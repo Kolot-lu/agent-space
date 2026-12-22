@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "name": "Rust service (axum + Postgres)",
+  "description": "One repo, backend and tests: sqlx migrations, contract tests and a coordinator that works in small steps.",
+  "roles": [
+    {
+      "name": "coordinator",
+      "provider": "claude",
+      "model": "opus",
+      "instructions": "Plans the work, splits it into small tasks with clear acceptance checks and reviews every result before it is merged."
+    },
+    {
+      "name": "backend",
+      "provider": "claude",
+      "model": "sonnet",
+      "instructions": "Implements axum handlers, services and sqlx queries. Keeps SQL in the store module and handlers thin."
+    },
+    {
+      "name": "tests",
+      "provider": "claude",
+      "model": "haiku",
+      "instructions": "Writes integration and contract tests against a throwaway Postgres. Never changes production code."
+    }
+  ],
+  "rules": [
+    {
+      "title": "Run cargo test -p <crate> before completing a task",
+      "body": "Run the tests of the crate you changed and fix failures before you report the task as done.",
+      "scope": "project",
+      "tags": ["testing"]
+    },
+    {
+      "title": "SQL only in the store crate",
+      "body": "Queries and migrations live in one place. Handlers and services call repository traits and never build SQL.",
+      "scope": "project",
+      "tags": ["architecture"]
+    },
+    {
+      "title": "Library errors use thiserror, binaries use anyhow",
+      "body": "Return typed errors from libraries so callers can match on them. Use anyhow only in the binary crate.",
+      "scope": "glob:**/*.rs",
+      "tags": ["rust", "errors"]
+    },
+    {
+      "title": "No unwrap() or expect() outside tests",
+      "body": "Propagate errors with `?`. A panic in a request handler takes down a worker and hides the real failure.",
+      "scope": "glob:**/*.rs",
+      "tags": ["rust", "errors"]
+    },
+    {
+      "title": "Every migration is additive and reversible in one release",
+      "body": "Add columns and tables first, switch the code, drop old columns in a later release. Never edit a migration that has shipped.",
+      "scope": "role:backend",
+      "tags": ["database"]
+    },
+    {
+      "title": "Handlers validate input at the edge",
+      "body": "Parse request bodies into typed values before calling a service. Return 422 with a field-level message for invalid input.",
+      "scope": "role:backend",
+      "tags": ["api"]
+    },
+    {
+      "title": "Contract tests cover every public endpoint",
+      "body": "One test per route checks status codes, the response shape and the error body for the main failure case.",
+      "scope": "role:tests",
+      "tags": ["testing", "api"]
+    }
+  ],
+  "mcp_servers": [
+    {
+      "name": "postgres",
+      "transport": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@modelcontextprotocol/server-postgres"],
+        "env": [
+          { "name": "DATABASE_URL", "value": { "$secret": "DATABASE_URL" } }
+        ]
+      },
+      "roles": { "type": "roles", "roles": ["backend", "tests"] }
+    }
+  ],
+  "skills": [
+    {
+      "name": "rust-conventions",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: rust-conventions\ndescription: Conventions for Rust services: error types, module size, tests and formatting.\n---\n\n# Rust conventions\n\n- Keep modules under about 300 lines and functions under about 50. Split when they grow.\n- Public items are the exception: default to `pub(crate)` and expose only what another crate needs.\n- Errors: `thiserror` in libraries, `anyhow` only in the binary.\n- Run `cargo fmt`, then `cargo clippy -- -D warnings`, then the tests of the crate you changed.\n- Tests use fakes at the trait boundary. Do not call real services from unit tests.\n"
+        }
+      ]
+    }
+  ],
+  "autonomy": {
+    "mode": "semi",
+    "max_consecutive_failures": 3,
+    "budget": { "max_tokens": null, "max_minutes": null },
+    "reviewer": { "enabled": true, "choice": null }
+  }
+}

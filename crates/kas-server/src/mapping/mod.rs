@@ -41,6 +41,7 @@ mod settings;
 mod stats;
 mod storage;
 mod task;
+mod templates;
 mod time;
 mod timeline;
 mod tooling;
@@ -115,6 +116,7 @@ pub(crate) use storage::{
     cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in, storage_report,
 };
 pub(crate) use task::task;
+pub(crate) use templates::{apply_report, preview, template, template_source, template_summary};
 pub(crate) use timeline::task_timeline;
 pub(crate) use tooling::{
     catalog_entry, parse_preview, roles_in, roles_only, server_name_in, server_view,

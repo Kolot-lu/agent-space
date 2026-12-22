@@ -58,3 +58,74 @@ async fn permission_change_applies_to_a_live_session() {
         Outcome::Success { .. } => panic!("downgrade ignored"),
     }
 }
+
+async fn call(ws: &mut kas_server::testing::WsStream, id: u32, command: Command) -> Outcome {
+    send_request(ws, RequestId(id), command).await;
+    expect_success(ws, RequestId(id)).await
+}
+
+async fn first_template(ws: &mut kas_server::testing::WsStream, id: u32) -> String {
+    let Outcome::Success {
+        output: CommandOutput::Templates { templates },
+    } = call(ws, id, Command::ListTemplates).await
+    else {
+        panic!("expected Templates");
+    };
+    assert_eq!(templates.len(), 2);
+    templates[0].id.clone()
+}
+
+#[tokio::test]
+async fn view_only_devices_read_templates_but_cannot_change_them() {
+    let (_harness, _keys, mut opened) = open_paired(Domain::ViewOnly).await;
+    let ws = &mut opened.ws;
+    let id = first_template(ws, 1).await;
+    assert!(matches!(
+        call(
+            ws,
+            3,
+            Command::GetTemplate {
+                template: id.clone()
+            }
+        )
+        .await,
+        Outcome::Success { .. }
+    ));
+    let project = kas_protocol::ProjectId::new("00000000-0000-0000-0000-000000000001");
+    let outcome = call(
+        ws,
+        4,
+        Command::PreviewTemplate {
+            template: id.clone(),
+            project: project.clone(),
+        },
+    )
+    .await;
+    if let Outcome::Failure { error } = &outcome {
+        assert_ne!(error.code, ErrorCode::Forbidden);
+    }
+    let forbidden = [
+        Command::ImportTemplate {
+            source: kas_protocol::TemplateSourceDto::File { path: "/x".into() },
+        },
+        Command::ExportProjectTemplate {
+            project: project.clone(),
+            name: "n".into(),
+            description: String::new(),
+            path: "/x".into(),
+        },
+        Command::ApplyTemplate {
+            template: id.clone(),
+            project,
+        },
+        Command::RemoveTemplate { template: id },
+    ];
+    for (n, command) in forbidden.into_iter().enumerate() {
+        let Outcome::Failure { error } =
+            call(ws, 10 + u32::try_from(n).unwrap_or(0), command).await
+        else {
+            panic!("mutating template command ran in a view-only session");
+        };
+        assert_eq!(error.code, ErrorCode::Forbidden);
+    }
+}

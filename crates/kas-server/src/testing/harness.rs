@@ -145,9 +145,10 @@ pub async fn serve_ui_with(
         Arc::clone(&rules),
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()) as Arc<dyn kas_app::ports::FeedRepo>,
     );
+    let tooling_repo = Arc::new(kas_app::testing::FakeToolingRepo::new());
     let tooling = Arc::new(kas_app::testing::tooling_on_fakes(
         deps.clone(),
-        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::clone(&tooling_repo) as Arc<dyn kas_app::ports::ToolingRepo>,
         Arc::clone(&memory_fakes.files) as Arc<dyn kas_app::ports::RepoFiles>,
         Arc::clone(&secrets_service),
     ));
@@ -162,6 +163,15 @@ pub async fn serve_ui_with(
         autonomy: Arc::clone(&autonomy),
         files: Arc::clone(&memory_fakes.files),
         tooling: Arc::clone(&tooling),
+    });
+    let (templates, template_cloner) = super::test_template_service(super::TestTemplateDeps {
+        deps: deps.clone(),
+        tooling: tooling_repo as Arc<dyn kas_app::ports::ToolingRepo>,
+        rules: Arc::clone(&rules),
+        settings: Arc::clone(&settings),
+        autonomy: Arc::clone(&autonomy),
+        secrets: Arc::clone(&secrets_service),
+        changesets: Arc::clone(&wired.changesets),
     });
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
@@ -224,6 +234,7 @@ pub async fn serve_ui_with(
             storage: Arc::clone(&storage),
             overlap,
             notify,
+            templates: Arc::clone(&templates),
             merge_queue,
             forge,
             reports: Arc::clone(&reports),
@@ -301,5 +312,7 @@ pub async fn serve_ui_with(
         forge_links,
         archive,
         remote,
+        templates,
+        template_cloner,
     }
 }

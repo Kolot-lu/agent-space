@@ -124,6 +124,7 @@ impl McpHandler {
             + Self::coord_feed_router()
             + Self::coord_autonomy_router()
             + Self::coord_settings_router()
+            + Self::coord_templates_router()
             + Self::coord_tooling_router()
             + Self::coord_usage_router()
             + Self::coord_stats_router()

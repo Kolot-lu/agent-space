@@ -62,6 +62,36 @@ pub enum CommandOutput {
         /// One entry per event kind, in settings-screen order.
         events: Vec<dto::NotifyEventDto>,
     },
+    /// The template gallery: starters first, then imported ones.
+    Templates {
+        /// Gallery cards.
+        templates: Vec<dto::TemplateSummaryDto>,
+    },
+    /// One template with its content.
+    Template {
+        /// The template.
+        template: dto::TemplateDto,
+    },
+    /// A template that was just imported.
+    TemplateImported {
+        /// Its gallery card.
+        template: dto::TemplateSummaryDto,
+    },
+    /// A project exported as a template.
+    TemplateExported {
+        /// Written file (absolute, on the daemon machine).
+        path: String,
+    },
+    /// What applying a template would do.
+    TemplatePreview {
+        /// The preview lines.
+        preview: dto::TemplatePreviewDto,
+    },
+    /// What applying a template did.
+    TemplateApplied {
+        /// The report.
+        report: dto::TemplateApplyReportDto,
+    },
     /// Overlapping active-task pairs.
     Overlaps {
         /// Pairs sorted with `task_a` before `task_b`.

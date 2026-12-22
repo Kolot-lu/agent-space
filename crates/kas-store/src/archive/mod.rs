@@ -11,6 +11,7 @@ mod zipout;
 
 pub use import::{ArchiveRestorer, Upgrader};
 pub use reader::ArchiveReader;
+pub use scrub::ArchiveScrubber;
 pub use writer::ArchiveWriter;
 
 impl crate::Store {

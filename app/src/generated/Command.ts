@@ -54,6 +54,7 @@ import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { StatsWindowDto } from "./StatsWindowDto";
 import type { TaskId } from "./TaskId";
+import type { TemplateSourceDto } from "./TemplateSourceDto";
 import type { UsageGroupDto } from "./UsageGroupDto";
 import type { UsageWindowDto } from "./UsageWindowDto";
 
@@ -571,7 +572,51 @@ path: string,
 /**
  * One decision per archived project; projects without one are skipped.
  */
-choices: Array<ImportChoice>, } | { "type": "list_limits" } | { "type": "list_account_usage" } | { "type": "add_attachment", 
+choices: Array<ImportChoice>, } | { "type": "list_templates" } | { "type": "get_template", 
+/**
+ * Template id from the gallery.
+ */
+template: string, } | { "type": "import_template", 
+/**
+ * File or git source.
+ */
+source: TemplateSourceDto, } | { "type": "export_project_template", 
+/**
+ * Project to export.
+ */
+project: ProjectId, 
+/**
+ * Name of the template.
+ */
+name: string, 
+/**
+ * Short description.
+ */
+description: string, 
+/**
+ * Absolute output path; must not exist yet.
+ */
+path: string, } | { "type": "preview_template", 
+/**
+ * Template id.
+ */
+template: string, 
+/**
+ * Target project.
+ */
+project: ProjectId, } | { "type": "apply_template", 
+/**
+ * Template id.
+ */
+template: string, 
+/**
+ * Target project.
+ */
+project: ProjectId, } | { "type": "remove_template", 
+/**
+ * Template id.
+ */
+template: string, } | { "type": "list_limits" } | { "type": "list_account_usage" } | { "type": "add_attachment", 
 /**
  * Project that owns the attachment.
  */

@@ -41,6 +41,7 @@ mod settings;
 mod shutdown;
 mod stats;
 mod storage;
+mod templates;
 mod timeline;
 mod tooling;
 mod tooling_skills;
@@ -58,7 +59,7 @@ use kas_app::{
     NotifyService, OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, QuestionService, RemoteAccessService, ReportService, ResourceGovernor,
     ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
-    StorageService, TaskService, TimelineService, ToolingService, UsageService,
+    StorageService, TaskService, TemplateService, TimelineService, ToolingService, UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -102,6 +103,7 @@ pub(crate) struct Handler {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     notify: Arc<NotifyService>,
+    templates: Arc<TemplateService>,
     merge_queue: Arc<MergeQueueService>,
     forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
@@ -163,6 +165,7 @@ impl Handler {
             storage: host.storage,
             overlap: host.overlap,
             notify: host.notify,
+            templates: host.templates,
             merge_queue: host.merge_queue,
             forge: host.forge,
             reports: host.reports,

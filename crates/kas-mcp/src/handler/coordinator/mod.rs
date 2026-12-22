@@ -31,6 +31,7 @@ mod settings_text;
 mod stats;
 mod stats_text;
 mod tasks;
+mod templates;
 mod tooling;
 mod tooling_text;
 mod usage;

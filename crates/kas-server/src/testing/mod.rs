@@ -20,6 +20,7 @@ mod merge_queue;
 mod notify;
 mod reviewer;
 mod semantic;
+mod templates;
 mod ws;
 
 use crate::DoctorRunner;
@@ -293,6 +294,7 @@ pub use harness_state::UiHarness;
 pub use merge_queue::test_merge_queue;
 pub use notify::test_notify_service;
 pub use reviewer::test_reviewer_service;
+pub use templates::{TestTemplateDeps, test_template_service};
 
 /// Connects, sends hello, and waits for welcome.
 pub async fn connect_welcomed(url: &str, token: &str, client: &str) -> ws::WsStream {

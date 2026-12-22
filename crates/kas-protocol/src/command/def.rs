@@ -7,8 +7,8 @@ use crate::dto::{
     McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
     PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
     RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
-    UsageWindowDto,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TemplateSourceDto,
+    UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -659,6 +659,57 @@ pub enum Command {
         path: String,
         /// One decision per archived project; projects without one are skipped.
         choices: Vec<ImportChoice>,
+    },
+    /// Lists the starter and imported templates.
+    /// Returns [`CommandOutput::Templates`](crate::CommandOutput::Templates).
+    ListTemplates,
+    /// Reads one template with its roles, rules, MCP servers and skills.
+    /// Returns [`CommandOutput::Template`](crate::CommandOutput::Template). UI-only.
+    GetTemplate {
+        /// Template id from the gallery.
+        template: String,
+    },
+    /// Imports a template from a file or a git repository on the daemon machine and keeps it
+    /// in the gallery. UI-only (file paths and git).
+    /// Returns [`CommandOutput::TemplateImported`](crate::CommandOutput::TemplateImported).
+    ImportTemplate {
+        /// File or git source.
+        source: TemplateSourceDto,
+    },
+    /// Writes a project's roles, rules, MCP servers, skills and autonomy as a `.kastemplate`
+    /// file on the daemon machine. Secret values never leave. UI-only (file path).
+    /// Returns [`CommandOutput::TemplateExported`](crate::CommandOutput::TemplateExported).
+    ExportProjectTemplate {
+        /// Project to export.
+        project: ProjectId,
+        /// Name of the template.
+        name: String,
+        /// Short description.
+        description: String,
+        /// Absolute output path; must not exist yet.
+        path: String,
+    },
+    /// What applying a template to a project would add, keep and skip. Writes nothing.
+    /// Returns [`CommandOutput::TemplatePreview`](crate::CommandOutput::TemplatePreview).
+    PreviewTemplate {
+        /// Template id.
+        template: String,
+        /// Target project.
+        project: ProjectId,
+    },
+    /// Applies a template to a project as one changeset (undo it in Change history).
+    /// Returns [`CommandOutput::TemplateApplied`](crate::CommandOutput::TemplateApplied).
+    ApplyTemplate {
+        /// Template id.
+        template: String,
+        /// Target project.
+        project: ProjectId,
+    },
+    /// Removes an imported template. Starter templates cannot be removed. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RemoveTemplate {
+        /// Template id.
+        template: String,
     },
     /// Lists active provider limits. UI-only (device-wide).
     /// Returns [`CommandOutput::Limits`](crate::CommandOutput::Limits).

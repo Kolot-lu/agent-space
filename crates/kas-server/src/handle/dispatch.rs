@@ -44,6 +44,25 @@ impl Handler {
             }
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
+            Command::ListTemplates => self.list_templates().await,
+            Command::GetTemplate { template } => self.get_template(template).await,
+            Command::ImportTemplate { source } => self.import_template(source).await,
+            Command::ExportProjectTemplate {
+                project,
+                name,
+                description,
+                path,
+            } => {
+                self.export_project_template(project, name, description, path)
+                    .await
+            }
+            Command::PreviewTemplate { template, project } => {
+                self.preview_template(template, project).await
+            }
+            Command::ApplyTemplate { template, project } => {
+                self.apply_template(template, project).await
+            }
+            Command::RemoveTemplate { template } => self.remove_template(template).await,
             Command::GetNotifySettings => self.notify_settings(),
             Command::SetNotifyEvent { kind, enabled } => self.set_notify_event(kind, enabled).await,
             Command::GetMergeQueue { project } => self.get_merge_queue(project).await,

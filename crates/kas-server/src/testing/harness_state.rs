@@ -80,4 +80,8 @@ pub struct UiHarness {
     pub archive: Arc<super::FakeArchive>,
     /// Remote device service shared with the server.
     pub remote: Arc<kas_app::RemoteAccessService>,
+    /// Template service shared with the server.
+    pub templates: Arc<kas_app::TemplateService>,
+    /// Recording git cloner behind template imports.
+    pub template_cloner: Arc<kas_app::testing::FakeRepoCloner>,
 }

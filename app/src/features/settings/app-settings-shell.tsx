@@ -12,6 +12,7 @@ import {
 } from "./data";
 import { DevicesSettings, type DevicesSettingsProps } from "./devices";
 import { NotificationsSettings, type NotifySettingsHost } from "./notifications";
+import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
 import { StatsSettings } from "../stats";
@@ -92,6 +93,13 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
         </If>
         <If when={props.section === "notifications" && props.notifications != null}>
           <NotificationsSettings host={props.notifications!} />
+        </If>
+        <If when={props.section === "templates"}>
+          <TemplatesSettings
+            client={props.client}
+            projects={props.projects}
+            currentProject={props.currentProject}
+          />
         </If>
         <If when={props.section === "devices"}>
           <DevicesSettings

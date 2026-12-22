@@ -57,6 +57,7 @@ pub use ports::{
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
+pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
 pub use services::{
@@ -97,6 +98,12 @@ pub use services::{
 pub use services::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
     RemoteAudit, Unauthorized,
+};
+pub use services::{
+    ChangeOp, ItemKind, STARTER_PREFIX, TEMPLATE_EXTENSION, TEMPLATE_FILE_NAME, TEMPLATE_FORMAT,
+    Template, TemplateApplyReport, TemplateChange, TemplateCounts, TemplateDeps, TemplateDoc,
+    TemplateFile, TemplateOrigin, TemplatePreview, TemplateRole, TemplateRule, TemplateService,
+    TemplateSkill, TemplateSource, TemplateSummary,
 };
 pub use services::{
     EnabledKinds, EventChannel, MemoryNotifyPrefs, Notice, NoticeKind, NotifyChannel,

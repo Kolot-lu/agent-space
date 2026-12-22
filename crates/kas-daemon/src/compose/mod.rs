@@ -15,6 +15,7 @@ mod runtime;
 mod services;
 mod settings;
 mod startup;
+mod templates;
 mod wiring;
 
 pub(crate) use redaction::vault_chain;
@@ -248,11 +249,10 @@ async fn finish_compose(
     let forge = finish::build_forge(&store, host.deps.clone(), Arc::clone(&secrets))?;
     let notify = notify::build(&store, &host.deps).await?;
     let services = finish::assemble_services(
+        &store,
         graph,
         governor,
         ready,
-        config.data_dir,
-        local_offset,
         host.deps.clone(),
         settings::SettingsWire {
             secrets: Arc::clone(&secrets),

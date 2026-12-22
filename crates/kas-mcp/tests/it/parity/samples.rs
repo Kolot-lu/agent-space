@@ -461,6 +461,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
     }))
     .chain(secret_samples(&project))
     .chain(question_samples(&project))
+    .chain(template_samples(&project))
     .chain(changeset_samples(&project))
     .chain(mcp_samples(&project))
     .chain(skill_samples(&project))
@@ -639,6 +640,37 @@ fn changeset_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
             project: project.clone(),
             section: None,
         },
+    ]
+    .into_iter()
+}
+
+fn template_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
+    let template = "starter-rust-service".to_owned();
+    [
+        Command::ListTemplates,
+        Command::GetTemplate {
+            template: template.clone(),
+        },
+        Command::ImportTemplate {
+            source: kas_protocol::TemplateSourceDto::File {
+                path: "/tmp/team.kastemplate".into(),
+            },
+        },
+        Command::ExportProjectTemplate {
+            project: project.clone(),
+            name: "n".into(),
+            description: String::new(),
+            path: "/tmp/out.kastemplate".into(),
+        },
+        Command::PreviewTemplate {
+            template: template.clone(),
+            project: project.clone(),
+        },
+        Command::ApplyTemplate {
+            template: template.clone(),
+            project: project.clone(),
+        },
+        Command::RemoveTemplate { template },
     ]
     .into_iter()
 }

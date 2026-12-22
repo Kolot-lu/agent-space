@@ -19,6 +19,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 serde_json = { workspace = true }
 url = { workspace = true }
+serde = { workspace = true }
 sha2 = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 
@@ -253,6 +254,11 @@ required-features = ["testing"]
 [[test]]
 name = "remote_access"
 path = "tests/remote_access/main.rs"
+required-features = ["testing"]
+
+[[test]]
+name = "templates"
+path = "tests/templates/main.rs"
 required-features = ["testing"]
 
 [[test]]

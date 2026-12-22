@@ -88,6 +88,10 @@ import type { TaskContextView } from "./TaskContextView";
 import type { TaskReview } from "./TaskReview";
 import type { TaskReviewRecordDto } from "./TaskReviewRecordDto";
 import type { TaskTimeline } from "./TaskTimeline";
+import type { TemplateApplyReportDto } from "./TemplateApplyReportDto";
+import type { TemplateDto } from "./TemplateDto";
+import type { TemplatePreviewDto } from "./TemplatePreviewDto";
+import type { TemplateSummaryDto } from "./TemplateSummaryDto";
 import type { TokenBudgetDto } from "./TokenBudgetDto";
 import type { UnixMillis } from "./UnixMillis";
 import type { UsageSummaryDto } from "./UsageSummaryDto";
@@ -135,7 +139,31 @@ tasks: Array<Task>, } | { "type": "notify_settings",
 /**
  * One entry per event kind, in settings-screen order.
  */
-events: Array<NotifyEventDto>, } | { "type": "overlaps", 
+events: Array<NotifyEventDto>, } | { "type": "templates", 
+/**
+ * Gallery cards.
+ */
+templates: Array<TemplateSummaryDto>, } | { "type": "template", 
+/**
+ * The template.
+ */
+template: TemplateDto, } | { "type": "template_imported", 
+/**
+ * Its gallery card.
+ */
+template: TemplateSummaryDto, } | { "type": "template_exported", 
+/**
+ * Written file (absolute, on the daemon machine).
+ */
+path: string, } | { "type": "template_preview", 
+/**
+ * The preview lines.
+ */
+preview: TemplatePreviewDto, } | { "type": "template_applied", 
+/**
+ * The report.
+ */
+report: TemplateApplyReportDto, } | { "type": "overlaps", 
 /**
  * Pairs sorted with `task_a` before `task_b`.
  */

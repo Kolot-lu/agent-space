@@ -13,7 +13,7 @@ mod repos;
 mod restore;
 mod vec_ext;
 
-pub use archive::{ArchiveReader, ArchiveRestorer, ArchiveWriter, Upgrader};
+pub use archive::{ArchiveReader, ArchiveRestorer, ArchiveScrubber, ArchiveWriter, Upgrader};
 pub use backup::{
     BackupNameParts, OfflineBackupStore, RESTORE_PENDING, SqliteBackupStore, backup_path,
     backups_dir, format_backup_name, validate_backup_name, write_via_part,
@@ -29,7 +29,8 @@ pub use repos::{
     SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo, SqlitePlanRepo,
     SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo,
     SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
-    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
+    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo,
+    SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -266,6 +267,12 @@ impl Store {
     #[must_use]
     pub fn settings(&self) -> SqliteSettingsRepo {
         SqliteSettingsRepo::new(self.db.clone())
+    }
+
+    /// Imported project templates sharing this store's connection.
+    #[must_use]
+    pub fn templates(&self) -> SqliteTemplateRepo {
+        SqliteTemplateRepo::new(self.db.clone())
     }
 
     /// Discovered model catalog repository handle sharing this store's connection.

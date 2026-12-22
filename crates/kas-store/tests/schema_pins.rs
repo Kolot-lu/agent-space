@@ -171,6 +171,10 @@ fn pinned_hashes_v13_to_latest() -> &'static [(&'static str, &'static str)] {
             "V35",
             "9caf34cea70b07e4d425f36b3b15161e42bd58e1ad2e06524cae44b8d0f4fe05",
         ),
+        (
+            "V36",
+            "09027d36d7f2ff1c0688b4a505efd155e7a73351a799629742c01a3788cb03b2",
+        ),
     ]
 }
 

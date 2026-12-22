@@ -54,6 +54,7 @@ mod storage;
 mod summaries;
 mod summarizer;
 mod system;
+mod templates;
 mod tooling;
 mod usage;
 mod user_presence;
@@ -148,6 +149,7 @@ pub use storage::{RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageMarks, St
 pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
+pub use templates::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use tooling::ToolingRepo;
 pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
 pub use user_presence::{UserPresence, UserPresenceOutcome};

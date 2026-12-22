@@ -57,4 +57,5 @@ export {
   type NotificationsSettingsProps,
   type NotifySettingsHost,
 } from "./notifications";
+export { TemplatesSettings, type TemplatesSettingsProps } from "./templates";
 export { DevicesSettings, type DevicesSettingsProps } from "./devices";

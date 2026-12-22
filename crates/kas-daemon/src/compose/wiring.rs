@@ -137,6 +137,7 @@ pub(super) fn build_mcp_surface(
     let mcp_app = mcp_app.with_autonomy(Arc::clone(&services.autonomy));
     let mcp_app = mcp_app.with_secrets(Arc::clone(&services.secrets));
     let mcp_app = mcp_app.with_changesets(Arc::clone(&services.changesets));
+    let mcp_app = mcp_app.with_templates(Arc::clone(&services.templates));
     let mcp_app = mcp_app.with_tooling(Arc::clone(&services.tooling));
     let mcp_app = mcp_app.with_usage(Arc::clone(&services.usage));
     let mcp_app = mcp_app.with_stats(Arc::clone(&services.stats));

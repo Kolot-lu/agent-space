@@ -83,11 +83,11 @@ pub use repo_detector::FakeRepoDetector;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeForgeLinkRepo, FakeMergeQueueRepo,
     FakeOnboardingRepo, FakeOutputBytesRepo, FakePlanRepo, FakeQuestionRepo, FakeReviewRepo,
-    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
-    InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
-    InMemoryTaskRepo,
+    FakeRuleRepo, FakeScrubber, FakeSecretRepo, FakeSettingsRepo, FakeTemplateRepo,
+    FakeToolingRepo, FakeUsageRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
+    InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
+    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};

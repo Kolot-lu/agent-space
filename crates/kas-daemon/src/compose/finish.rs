@@ -30,6 +30,8 @@ pub(super) struct AfterRecovery {
     pub memory_stack: memory::MemoryStack,
     pub plan: Arc<PlanService>,
     pub limits: Arc<LimitService>,
+    pub data_dir: PathBuf,
+    pub local_offset: UtcOffset,
 }
 
 /// Loads settings, provider setup, memory, plan and limits after crash recovery.
@@ -79,6 +81,8 @@ pub(super) async fn load_after_recovery(
         memory_stack,
         plan,
         limits,
+        data_dir: config.data_dir.clone(),
+        local_offset,
     })
 }
 
@@ -114,14 +118,21 @@ fn wire_memory_jobs(
 
 /// Packs the runtime graph and post-recovery services into [`AppServices`].
 pub(super) fn assemble_services(
+    store: &Store,
     graph: RuntimeGraph,
     governor: Arc<ResourceGovernor>,
     ready: AfterRecovery,
-    data_dir: PathBuf,
-    local_offset: UtcOffset,
     deps: Deps,
     wired: super::settings::SettingsWire,
 ) -> AppServices {
+    let templates = super::templates::build(
+        store,
+        &deps,
+        &ready,
+        &graph,
+        &wired.secrets,
+        &wired.changesets,
+    );
     AppServices {
         changesets: wired.changesets,
         onboarding: wired.onboarding,
@@ -133,6 +144,7 @@ pub(super) fn assemble_services(
         storage: graph.storage,
         overlap: graph.overlap,
         notify: wired.notify,
+        templates,
         panic: graph.panic,
         // Review is built before crash recovery; attach rules once the memory stack exists
         // so `/ui` and `/mcp` share one rules-aware instance.
@@ -168,14 +180,14 @@ pub(super) fn assemble_services(
         questions: wired.questions,
         plan: ready.plan,
         embedder: ready.memory_stack.embedder,
-        data_dir,
+        data_dir: ready.data_dir,
         coordinator: Arc::new(CoordinatorService::new(
             deps,
             graph.agents,
             graph.mailbox,
             ready.settings,
         )),
-        local_offset,
+        local_offset: ready.local_offset,
     }
 }
 

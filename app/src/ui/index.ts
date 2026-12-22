@@ -40,6 +40,7 @@ export {
   type ComposerKeyAction,
   type ComposerKeyEvent,
 } from "./composer-keys";
+export { CardButton, type CardButtonProps } from "./card-button";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { pressableClass } from "./pressable";
 export { displayHomePath, displayProjectPath } from "./display-path";

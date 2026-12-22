@@ -32,8 +32,8 @@ use kas_app::{
     MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
     OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
     RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
-    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
-    ToolingService, UsageService,
+    RulesService, SecretsService, SettingsService, StatsService, StorageService, TemplateService,
+    TimelineService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -94,6 +94,8 @@ pub struct UiHost {
     pub overlap: Arc<OverlapService>,
     /// OS-notification source and its event switches.
     pub notify: Arc<NotifyService>,
+    /// Project templates, shared with `/mcp`.
+    pub templates: Arc<TemplateService>,
     /// Per-repo merge queue.
     pub merge_queue: Arc<MergeQueueService>,
     /// GitHub / GitLab integration.
@@ -159,6 +161,7 @@ pub struct UiServer {
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     notify: Arc<NotifyService>,
+    templates: Arc<TemplateService>,
     merge_queue: Arc<MergeQueueService>,
     forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
@@ -223,6 +226,7 @@ impl UiServer {
             storage: host.storage,
             overlap: host.overlap,
             notify: host.notify,
+            templates: host.templates,
             merge_queue: host.merge_queue,
             forge: host.forge,
             reports: host.reports,
@@ -282,6 +286,7 @@ impl UiServer {
             storage: self.storage,
             overlap: self.overlap,
             notify: self.notify,
+            templates: self.templates,
             merge_queue: self.merge_queue,
             forge: self.forge,
             reports: self.reports,

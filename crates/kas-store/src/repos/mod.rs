@@ -28,6 +28,7 @@ mod secrets;
 mod settings;
 mod storage_marks;
 mod task;
+mod templates;
 mod tooling;
 mod usage;
 
@@ -60,6 +61,7 @@ pub use secrets::SqliteSecretRepo;
 pub use settings::SqliteSettingsRepo;
 pub use storage_marks::SqliteStorageMarks;
 pub use task::SqliteTaskRepo;
+pub use templates::SqliteTemplateRepo;
 pub use tooling::SqliteToolingRepo;
 pub use usage::SqliteUsageRepo;
 

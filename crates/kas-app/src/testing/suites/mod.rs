@@ -38,5 +38,6 @@ pub mod settings_repo;
 pub mod storage_marks;
 pub mod summary_repo;
 pub mod task_repo;
+pub mod template_repo;
 pub mod tooling_repo;
 pub mod usage_repo;

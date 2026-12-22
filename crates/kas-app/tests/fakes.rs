@@ -125,6 +125,11 @@ async fn storage_marks_suite() {
 }
 
 #[tokio::test]
+async fn template_repo_suite() {
+    suites::template_repo::run(&kas_app::testing::FakeTemplateRepo::new()).await;
+}
+
+#[tokio::test]
 async fn notify_prefs_suite() {
     suites::notify_prefs::run(&kas_app::MemoryNotifyPrefs::default()).await;
 }

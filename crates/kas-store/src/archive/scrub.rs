@@ -108,3 +108,19 @@ fn marker_name(text: &str) -> Option<String> {
     let end = text[start..].find(MARK_SUFFIX)?;
     Some(text[start..start + end].to_owned())
 }
+
+/// The archive's placeholder rewriting, shared with template export.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ArchiveScrubber;
+
+impl kas_app::PlaceholderScrubber for ArchiveScrubber {
+    fn scrub(
+        &self,
+        file: &str,
+        redactor: Option<&Redactor>,
+        names_by_id: &BTreeMap<String, String>,
+        value: &mut Value,
+    ) {
+        Scrub::new(redactor, names_by_id.clone()).apply(file, value);
+    }
+}

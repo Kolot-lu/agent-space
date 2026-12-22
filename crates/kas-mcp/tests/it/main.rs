@@ -27,5 +27,6 @@ mod settings;
 mod skills;
 mod stats;
 mod storage;
+mod templates;
 mod tooling;
 mod usage;

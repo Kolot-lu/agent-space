@@ -139,7 +139,11 @@ function ChooseStep(props: ExportSheetProps) {
   );
 }
 
-function Destination(props: ExportSheetProps) {
+/** The parts of an export controller the destination row reads. */
+export type DestinationController = Pick<ExportController, "fileName" | "folder" | "chooseFolder">;
+
+/** "Save as" name field plus folder chooser; shared by every export-to-file sheet. */
+export function Destination(props: { readonly controller: DestinationController }) {
   const c = props.controller;
   return (
     <View class="gap-1.5">

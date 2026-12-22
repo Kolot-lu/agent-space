@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "name": "Next.js app",
+  "description": "Frontend and end-to-end tests with Playwright, plus a rule set that keeps the UI on the design system.",
+  "roles": [
+    {
+      "name": "coordinator",
+      "provider": "claude",
+      "model": "sonnet",
+      "instructions": "Breaks features into screens and components, keeps the plan current and reviews each change against the design."
+    },
+    {
+      "name": "frontend",
+      "provider": "cursor",
+      "model": "default",
+      "instructions": "Builds pages and components from the shared UI primitives. Never styles raw elements ad hoc."
+    },
+    {
+      "name": "tests",
+      "provider": "claude",
+      "model": "haiku",
+      "instructions": "Writes Playwright tests for the main user flows and keeps them fast and independent."
+    }
+  ],
+  "rules": [
+    {
+      "title": "Never start e2e while another heavy suite runs",
+      "body": "Playwright and the dev server are heavy. Wait for other builds and test runs to finish before starting them.",
+      "scope": "project",
+      "tags": ["testing", "resources"]
+    },
+    {
+      "title": "Use components from the UI folder, not raw styled elements",
+      "body": "Pages compose the shared primitives. If a primitive is missing, add it to the UI folder first and reuse it.",
+      "scope": "role:frontend",
+      "tags": ["design-system"]
+    },
+    {
+      "title": "Server components by default",
+      "body": "Mark a component as a client component only when it needs state, effects or browser APIs.",
+      "scope": "glob:app/**/*.tsx",
+      "tags": ["next"]
+    },
+    {
+      "title": "Every interactive element is reachable by keyboard",
+      "body": "Use real buttons and links, keep a visible focus ring and give icon-only controls an accessible name.",
+      "scope": "role:frontend",
+      "tags": ["a11y"]
+    },
+    {
+      "title": "E2E tests select by role and label",
+      "body": "Prefer getByRole and getByLabel. Use test ids only when no accessible selector exists.",
+      "scope": "role:tests",
+      "tags": ["testing"]
+    }
+  ],
+  "mcp_servers": [
+    {
+      "name": "shadcn",
+      "transport": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "shadcn@latest", "mcp"],
+        "env": []
+      },
+      "roles": { "type": "roles", "roles": ["frontend"] }
+    },
+    {
+      "name": "playwright",
+      "transport": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@playwright/mcp@latest"],
+        "env": []
+      },
+      "roles": { "type": "roles", "roles": ["tests"] }
+    }
+  ],
+  "skills": [
+    {
+      "name": "ui-review",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: ui-review\ndescription: Checklist for reviewing a UI change against the design before it is merged.\n---\n\n# UI review\n\n1. Compare the screen with the design at the same width, in light and dark.\n2. Check spacing, type scale and colors come from the shared primitives.\n3. Tab through the screen: order, focus ring, no keyboard traps.\n4. Look at empty, loading and error states, not only the happy path.\n5. Report each finding with the file and the visible symptom.\n"
+        }
+      ]
+    }
+  ]
+}

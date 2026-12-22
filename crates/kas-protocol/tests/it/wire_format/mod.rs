@@ -31,4 +31,5 @@ mod secrets;
 mod semantic;
 mod stats;
 mod storage;
+mod templates;
 mod usage;

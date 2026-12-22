@@ -54,6 +54,20 @@ export {
 export * from "./secrets";
 export { getNotifySettings, setNotifyEvent } from "./notify";
 export {
+  applyTemplate,
+  exportProjectTemplate,
+  getTemplate,
+  importTemplate,
+  listTemplates,
+  previewTemplate,
+  removeTemplate,
+  type TemplateApplyReportDto,
+  type TemplateDto,
+  type TemplatePreviewDto,
+  type TemplateSourceDto,
+  type TemplateSummaryDto,
+} from "./templates";
+export {
   cancelExport,
   exportProjects,
   importArchive,

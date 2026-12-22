@@ -148,6 +148,12 @@ async fn feed_repo_suite() {
 }
 
 #[tokio::test]
+async fn template_repo_suite() {
+    let store = memory_store();
+    suites::template_repo::run(&store.templates()).await;
+}
+
+#[tokio::test]
 async fn notify_prefs_suite() {
     let store = memory_store();
     suites::notify_prefs::run(&store.settings()).await;

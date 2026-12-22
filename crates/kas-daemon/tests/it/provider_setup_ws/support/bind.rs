@@ -170,9 +170,10 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         &deps,
         Arc::new(kas_app::testing::InMemoryFeedRepo::new()),
     );
+    let bind_tooling_repo = Arc::new(kas_app::testing::FakeToolingRepo::new());
     let bind_tooling = Arc::new(kas_app::testing::tooling_on_fakes(
         deps.clone(),
-        Arc::new(kas_app::testing::FakeToolingRepo::new()),
+        Arc::clone(&bind_tooling_repo) as Arc<dyn kas_app::ports::ToolingRepo>,
         Arc::new(kas_app::testing::FakeRepoFiles::new()),
         Arc::clone(&bind_secrets),
     ));
@@ -189,6 +190,18 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             files: Arc::new(kas_app::testing::FakeRepoFiles::new()),
             tooling: Arc::clone(&bind_tooling),
         });
+    let bind_rules = test_rules(&deps);
+    let bind_templates =
+        kas_server::testing::test_template_service(kas_server::testing::TestTemplateDeps {
+            deps: deps.clone(),
+            tooling: bind_tooling_repo as Arc<dyn kas_app::ports::ToolingRepo>,
+            rules: bind_rules,
+            settings: Arc::clone(&settings_service),
+            autonomy: Arc::clone(&bind_autonomy),
+            secrets: Arc::clone(&bind_secrets),
+            changesets: Arc::clone(&bind_changesets.changesets),
+        })
+        .0;
     let host = UiHost {
         commands,
         panic,
@@ -207,6 +220,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         notify: kas_server::testing::test_notify_service(&deps).await,
+        templates: bind_templates,
         merge_queue,
         forge: bind_forge,
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),

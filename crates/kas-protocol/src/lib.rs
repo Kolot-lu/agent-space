@@ -76,6 +76,12 @@ pub use dto::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
     DailyTokensDto,
 };
+pub use dto::{
+    TemplateApplyReportDto, TemplateAutonomyDto, TemplateChangeDto, TemplateChangeOpDto,
+    TemplateCountsDto, TemplateDto, TemplateItemKindDto, TemplateOriginDto, TemplatePreviewDto,
+    TemplateRoleDto, TemplateRuleDto, TemplateServerDto, TemplateSkillDto, TemplateSourceDto,
+    TemplateSummaryDto,
+};
 pub use envelope::{ClientMessage, Outcome, ServerMessage};
 pub use error::{ApiError, ErrorCode};
 pub use event::Event;

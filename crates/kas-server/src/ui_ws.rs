@@ -26,8 +26,8 @@ use kas_app::{
     MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
     OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
     RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
-    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
-    ToolingService, UsageService,
+    RulesService, SecretsService, SettingsService, StatsService, StorageService, TemplateService,
+    TimelineService, ToolingService, UsageService,
 };
 use kas_protocol::{ClientMessage, ServerMessage};
 use std::net::SocketAddr;
@@ -59,6 +59,7 @@ pub(crate) struct UiState {
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
     pub(crate) notify: Arc<NotifyService>,
+    pub(crate) templates: Arc<TemplateService>,
     pub(crate) merge_queue: Arc<MergeQueueService>,
     pub(crate) forge: Arc<ForgeService>,
     pub(crate) reports: Arc<ReportService>,
@@ -154,6 +155,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),
             notify: Arc::clone(&state.notify),
+            templates: Arc::clone(&state.templates),
             merge_queue: Arc::clone(&state.merge_queue),
             forge: Arc::clone(&state.forge),
             reports: Arc::clone(&state.reports),
