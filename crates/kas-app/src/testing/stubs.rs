@@ -1,8 +1,9 @@
 //! Rejecting connector/workspace doubles for tests that never launch agents.
 
 use crate::ports::{
-    AgentConnector, AgentSession, BranchReview, Checkpoint, CheckpointList, EventSink, FileChange,
-    LaunchSpec, MergeOutcome, ModelOption, ProviderHealth, ProviderInfo, SyncOutcome, Workspace,
+    AdvanceOutcome, AgentConnector, AgentSession, BranchReview, CandidateOutcome, Checkpoint,
+    CheckpointList, EventSink, FileChange, LaunchSpec, MergeOutcome, ModelOption, ProviderHealth,
+    ProviderInfo, SyncOutcome, Workspace,
 };
 use crate::{AppError, AppResult};
 use kas_domain::{AgentName, ProviderId};
@@ -158,5 +159,35 @@ impl Workspace for RejectingWorkspace {
 
     async fn changed_paths(&self, _worktree: &Path, _base: &str) -> AppResult<Vec<String>> {
         Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn merge_candidate(
+        &self,
+        _repo: &Path,
+        _worktree: &Path,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<CandidateOutcome> {
+        Ok(CandidateOutcome::NothingToMerge)
+    }
+
+    async fn checkout_scratch(
+        &self,
+        zone: &Path,
+        _repo: &Path,
+        repo_name: &str,
+        _commit: &str,
+    ) -> AppResult<PathBuf> {
+        Ok(zone.join("merge").join(repo_name))
+    }
+
+    async fn advance_target(
+        &self,
+        _repo: &Path,
+        _target: &str,
+        _expected: &str,
+        _commit: &str,
+    ) -> AppResult<AdvanceOutcome> {
+        Ok(AdvanceOutcome::Advanced)
     }
 }

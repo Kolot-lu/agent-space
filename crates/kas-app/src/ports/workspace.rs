@@ -4,117 +4,10 @@ use crate::AppResult;
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
 
-/// Outcome of a safe [`Workspace::remove_worktree`] call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorktreeRemoval {
-    /// The worktree directory was removed; its branch is left intact.
-    Removed,
-    /// Git refused removal because of uncommitted or untracked changes; the path is unchanged.
-    KeptWithChanges,
-}
-
-/// Outcome of [`Workspace::sync_worktree`]. History is never rewritten.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SyncOutcome {
-    /// Worktree already contains `target`.
-    UpToDate,
-    /// Worktree was fast-forwarded onto `target`.
-    FastForwarded {
-        /// Number of commits brought in from `target`.
-        commits: u32,
-    },
-    /// Branch and `target` have unique commits; nothing was changed.
-    Diverged {
-        /// Commits on the worktree branch that `target` does not have.
-        ahead: u32,
-        /// Commits on `target` that the worktree branch does not have.
-        behind: u32,
-    },
-    /// Uncommitted or untracked files; nothing was changed.
-    Dirty,
-}
-
-/// One path changed on the agent branch (committed and/or uncommitted).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileChange {
-    /// Path relative to the repository root.
-    pub path: String,
-    /// Lines added (`0` when unknown, e.g. binary or untracked).
-    pub added: u32,
-    /// Lines removed (`0` when unknown).
-    pub removed: u32,
-    /// True when git reports the file as binary.
-    pub binary: bool,
-}
-
-/// Read-only snapshot of an agent branch against the repo default branch.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BranchReview {
-    /// Agent branch name.
-    pub branch: String,
-    /// Repository default branch (merge target).
-    pub target: String,
-    /// Commits reachable from `branch` but not from `target`.
-    pub commits_ahead: u32,
-    /// Combined file stats for `merge-base(target, branch)..branch` plus uncommitted changes.
-    pub files: Vec<FileChange>,
-    /// Dirty paths in the worktree (tracked + untracked, not ignored).
-    pub uncommitted_files: u32,
-    /// Paths that would conflict when merging into `target` (empty = clean).
-    pub conflicts: Vec<String>,
-}
-
-/// Result of [`Workspace::merge_branch`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MergeOutcome {
-    /// New merge commit on the target branch.
-    Merged {
-        /// Full commit id of the merge.
-        commit: String,
-    },
-    /// Branch has no commits and no changes beyond the target.
-    NothingToMerge,
-    /// Merge would conflict; nothing changed anywhere.
-    Conflicts {
-        /// Conflicted paths.
-        files: Vec<String>,
-    },
-    /// Target is checked out in the user's repo with local changes.
-    TargetDirty {
-        /// Dirty paths in the user's repository checkout.
-        files: Vec<String>,
-    },
-}
-
-/// One worktree snapshot for a task (hidden git ref).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Checkpoint {
-    /// 1-based number per task (`refs/agent-space/checkpoints/<task>/<number>`).
-    pub number: u32,
-    /// Commit subject / user-facing label.
-    pub label: String,
-    /// Committer unix seconds.
-    pub created_at: i64,
-    /// Snapshot commit id (tree = full worktree state).
-    pub commit: String,
-    /// Branch HEAD at snapshot time (the snapshot's only parent).
-    pub head: String,
-    /// Changed paths vs the previous (older) checkpoint; oldest vs its `head`.
-    pub files: u32,
-    /// Lines added in that comparison.
-    pub added: u32,
-    /// Lines removed in that comparison.
-    pub removed: u32,
-}
-
-/// Checkpoints for one task, newest first.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckpointList {
-    /// Snapshots newest first.
-    pub items: Vec<Checkpoint>,
-    /// Newest checkpoint whose tree and head match the current worktree, if any.
-    pub current: Option<u32>,
-}
+pub use super::workspace_types::{
+    AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
+    MergeOutcome, SyncOutcome, WorktreeRemoval,
+};
 
 /// Creates and removes agent worktrees outside the user's repository.
 #[async_trait::async_trait]
@@ -284,4 +177,54 @@ pub trait Workspace: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Runtime`] when git operations fail.
     async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>>;
+
+    /// Commits a dirty agent worktree (`merge_branch` step 1), then builds a merge commit of `branch`
+    /// into the current `target` head with `git merge-tree --write-tree` + `git commit-tree -p
+    /// <target> -p <branch>`.
+    ///
+    /// Touches no ref and no checkout except the agent's own commit.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when git has no identity for an agent commit, or
+    /// [`crate::AppError::Runtime`] when git operations fail.
+    async fn merge_candidate(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome>;
+
+    /// Checks out `commit` detached in the scratch checkout `<zone>/merge/<repo_name>` (created on
+    /// first use with `git worktree add --detach`). Before checkout: `git reset --hard` + `git
+    /// clean -fd` there (ignored files such as build caches are kept). Returns the scratch path.
+    /// Only that path is ever reset or cleaned.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when `repo_name` is not a single safe path
+    /// component or the scratch path exists and is not a checkout of `repo`, or
+    /// [`crate::AppError::Runtime`] when git or filesystem operations fail.
+    async fn checkout_scratch(
+        &self,
+        zone: &Path,
+        repo: &Path,
+        repo_name: &str,
+        commit: &str,
+    ) -> AppResult<PathBuf>;
+
+    /// Moves `target` from `expected` to `commit` (must be a descendant of `expected`). Target
+    /// checked out in the user's `repo`: dirty → `TargetDirty`; HEAD ≠ expected → `TargetMoved`; else
+    /// `git merge --ff-only`. Not checked out: `git update-ref refs/heads/<target> <commit>
+    /// <expected>`; mismatch → `TargetMoved`.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when `commit` is not a descendant of `expected`,
+    /// or [`crate::AppError::Runtime`] when git operations fail.
+    async fn advance_target(
+        &self,
+        repo: &Path,
+        target: &str,
+        expected: &str,
+        commit: &str,
+    ) -> AppResult<AdvanceOutcome>;
 }

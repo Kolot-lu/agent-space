@@ -3,7 +3,10 @@
 mod port;
 
 use crate::AppResult;
-use crate::ports::{BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome};
+use crate::ports::{
+    AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
+    MergeOutcome,
+};
 use crate::testing::util::lock;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -38,6 +41,15 @@ pub struct FakeWorkspace {
     pub(super) fail_changed: Mutex<HashSet<PathBuf>>,
     pub(super) changed_calls: AtomicUsize,
     pub(super) synced: Mutex<Vec<(PathBuf, String)>>,
+    pub(super) candidate_outcomes: Mutex<VecDeque<AppResult<CandidateOutcome>>>,
+    pub(super) scratch_outcomes: Mutex<VecDeque<AppResult<PathBuf>>>,
+    pub(super) advance_outcomes: Mutex<VecDeque<AppResult<AdvanceOutcome>>>,
+    #[allow(clippy::type_complexity)]
+    pub(super) candidate_calls: Mutex<Vec<(PathBuf, PathBuf, String, String)>>,
+    #[allow(clippy::type_complexity)]
+    pub(super) scratch_calls: Mutex<Vec<(PathBuf, PathBuf, String, String)>>,
+    #[allow(clippy::type_complexity)]
+    pub(super) advance_calls: Mutex<Vec<(PathBuf, String, String, String)>>,
 }
 
 impl FakeWorkspace {
@@ -67,6 +79,12 @@ impl FakeWorkspace {
             fail_changed: Mutex::new(HashSet::new()),
             changed_calls: AtomicUsize::new(0),
             synced: Mutex::new(Vec::new()),
+            candidate_outcomes: Mutex::new(VecDeque::new()),
+            scratch_outcomes: Mutex::new(VecDeque::new()),
+            advance_outcomes: Mutex::new(VecDeque::new()),
+            candidate_calls: Mutex::new(Vec::new()),
+            scratch_calls: Mutex::new(Vec::new()),
+            advance_calls: Mutex::new(Vec::new()),
         }
     }
 
@@ -177,5 +195,41 @@ impl FakeWorkspace {
     #[must_use]
     pub fn synced(&self) -> Vec<(PathBuf, String)> {
         lock(&self.synced).clone()
+    }
+
+    /// Queues the next [`crate::ports::Workspace::merge_candidate`] result.
+    pub fn push_candidate_outcome(&self, result: AppResult<CandidateOutcome>) {
+        lock(&self.candidate_outcomes).push_back(result);
+    }
+
+    /// Queues the next [`crate::ports::Workspace::checkout_scratch`] result.
+    pub fn push_scratch_path(&self, result: AppResult<PathBuf>) {
+        lock(&self.scratch_outcomes).push_back(result);
+    }
+
+    /// Queues the next [`crate::ports::Workspace::advance_target`] result.
+    pub fn push_advance_outcome(&self, result: AppResult<AdvanceOutcome>) {
+        lock(&self.advance_outcomes).push_back(result);
+    }
+
+    /// Calls made to [`crate::ports::Workspace::merge_candidate`]:
+    /// `(repo, worktree, target, message)`.
+    #[must_use]
+    pub fn merge_candidate_calls(&self) -> Vec<(PathBuf, PathBuf, String, String)> {
+        lock(&self.candidate_calls).clone()
+    }
+
+    /// Calls made to [`crate::ports::Workspace::checkout_scratch`]:
+    /// `(zone, repo, repo_name, commit)`.
+    #[must_use]
+    pub fn checkout_scratch_calls(&self) -> Vec<(PathBuf, PathBuf, String, String)> {
+        lock(&self.scratch_calls).clone()
+    }
+
+    /// Calls made to [`crate::ports::Workspace::advance_target`]:
+    /// `(repo, target, expected, commit)`.
+    #[must_use]
+    pub fn advance_target_calls(&self) -> Vec<(PathBuf, String, String, String)> {
+        lock(&self.advance_calls).clone()
     }
 }

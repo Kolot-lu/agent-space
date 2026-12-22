@@ -8,8 +8,8 @@ mod sync;
 
 use crate::RuntimeError;
 use kas_app::{
-    AppResult, BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome,
-    Workspace, WorktreeRemoval,
+    AdvanceOutcome, AppResult, BranchReview, CandidateOutcome, Checkpoint, CheckpointList,
+    FileChange, MergeOutcome, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -163,5 +163,35 @@ impl Workspace for GitWorkspace {
 
     async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>> {
         super::changed::changed_paths(worktree, base).await
+    }
+
+    async fn merge_candidate(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome> {
+        super::merge_queue::merge_candidate(repo, worktree, target, message).await
+    }
+
+    async fn checkout_scratch(
+        &self,
+        zone: &Path,
+        repo: &Path,
+        repo_name: &str,
+        commit: &str,
+    ) -> AppResult<PathBuf> {
+        super::merge_queue::checkout_scratch(zone, repo, repo_name, commit).await
+    }
+
+    async fn advance_target(
+        &self,
+        repo: &Path,
+        target: &str,
+        expected: &str,
+        commit: &str,
+    ) -> AppResult<AdvanceOutcome> {
+        super::merge_queue::advance_target(repo, target, expected, commit).await
     }
 }

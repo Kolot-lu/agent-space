@@ -1,6 +1,7 @@
 //! Shared git helpers for review and merge.
 
 use super::cmd::{git_raw, git_with_env};
+use crate::RuntimeError;
 use kas_app::{AppError, AppResult};
 use std::ffi::OsStr;
 use std::path::Path;
@@ -72,4 +73,26 @@ pub(crate) async fn is_ancestor(
         .await
         .map_err(AppError::from)?;
     Ok(result.status_success)
+}
+
+/// Whether `path` exists.
+pub(crate) async fn path_exists(path: &Path) -> AppResult<bool> {
+    match tokio::fs::try_exists(path).await {
+        Ok(exists) => Ok(exists),
+        Err(source) => Err(AppError::from(RuntimeError::io(
+            format!("stat {}", path.display()),
+            source,
+        ))),
+    }
+}
+
+/// Creates `path` and parents when missing.
+pub(crate) async fn ensure_dir(path: &Path) -> AppResult<()> {
+    match tokio::fs::create_dir_all(path).await {
+        Ok(()) => Ok(()),
+        Err(source) => Err(AppError::Runtime(format!(
+            "could not create {}: {source}",
+            path.display()
+        ))),
+    }
 }

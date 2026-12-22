@@ -51,7 +51,7 @@ pub(super) async fn merge_branch_inner(
     }
 }
 
-async fn commit_worktree_if_dirty(
+pub(super) async fn commit_worktree_if_dirty(
     worktree: &Path,
     message: &str,
     extra_env: &[(&str, &OsStr)],
@@ -82,17 +82,15 @@ async fn merge_clean(
     if checkout_name(repo, extra_env).await?.as_deref() == Some(target) {
         return merge_into_checked_out(repo, branch, message, target, extra_env).await;
     }
-    let parents = MergeParents {
-        target_tip: rev_parse(worktree, target, extra_env).await?,
-        branch_tip: rev_parse(worktree, branch, extra_env).await?,
-        tree: tree.to_owned(),
-        message: message.to_owned(),
-        target: target.to_owned(),
-    };
+    let parents =
+        merge_parents(worktree, worktree, target, branch, tree, message, extra_env).await?;
     commit_merge_ref(repo, worktree, &parents, extra_env).await
 }
 
-async fn checkout_name(repo: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<Option<String>> {
+pub(super) async fn checkout_name(
+    repo: &Path,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<Option<String>> {
     let result = super::cmd::git_raw(repo, &["symbolic-ref", "--short", "HEAD"], extra_env)
         .await
         .map_err(AppError::from)?;
@@ -129,12 +127,30 @@ async fn merge_into_checked_out(
     })
 }
 
-struct MergeParents {
-    target_tip: String,
-    branch_tip: String,
-    tree: String,
-    message: String,
-    target: String,
+pub(super) async fn merge_parents(
+    target_cwd: &Path,
+    branch_cwd: &Path,
+    target: &str,
+    branch: &str,
+    tree: &str,
+    message: &str,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<MergeParents> {
+    Ok(MergeParents {
+        target_tip: rev_parse(target_cwd, target, extra_env).await?,
+        branch_tip: rev_parse(branch_cwd, branch, extra_env).await?,
+        tree: tree.to_owned(),
+        message: message.to_owned(),
+        target: target.to_owned(),
+    })
+}
+
+pub(super) struct MergeParents {
+    pub(super) target_tip: String,
+    pub(super) branch_tip: String,
+    pub(super) tree: String,
+    pub(super) message: String,
+    pub(super) target: String,
 }
 
 async fn commit_merge_ref(
@@ -143,23 +159,7 @@ async fn commit_merge_ref(
     parents: &MergeParents,
     extra_env: &[(&str, &OsStr)],
 ) -> AppResult<MergeOutcome> {
-    let new = git_with_env(
-        worktree,
-        &[
-            "commit-tree",
-            &parents.tree,
-            "-p",
-            &parents.target_tip,
-            "-p",
-            &parents.branch_tip,
-            "-m",
-            &parents.message,
-        ],
-        extra_env,
-    )
-    .await
-    .map_err(AppError::from)?;
-    let new = new.trim().to_owned();
+    let new = commit_merge_tree(worktree, parents, extra_env).await?;
     let ref_name = format!("refs/heads/{}", parents.target);
     let update = super::cmd::git_raw(
         repo,
@@ -174,7 +174,36 @@ async fn commit_merge_ref(
     Ok(MergeOutcome::Merged { commit: new })
 }
 
-async fn rev_parse(cwd: &Path, rev: &str, extra_env: &[(&str, &OsStr)]) -> AppResult<String> {
+/// Creates a merge commit object; does not update any ref.
+pub(super) async fn commit_merge_tree(
+    cwd: &Path,
+    parents: &MergeParents,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<String> {
+    let new = git_with_env(
+        cwd,
+        &[
+            "commit-tree",
+            &parents.tree,
+            "-p",
+            &parents.target_tip,
+            "-p",
+            &parents.branch_tip,
+            "-m",
+            &parents.message,
+        ],
+        extra_env,
+    )
+    .await
+    .map_err(AppError::from)?;
+    Ok(new.trim().to_owned())
+}
+
+pub(super) async fn rev_parse(
+    cwd: &Path,
+    rev: &str,
+    extra_env: &[(&str, &OsStr)],
+) -> AppResult<String> {
     let out = git_with_env(cwd, &["rev-parse", rev], extra_env)
         .await
         .map_err(AppError::from)?;

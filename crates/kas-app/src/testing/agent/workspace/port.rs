@@ -2,8 +2,8 @@
 
 use super::FakeWorkspace;
 use crate::ports::{
-    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
-    WorktreeRemoval,
+    AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
+    MergeOutcome, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -197,5 +197,62 @@ impl Workspace for FakeWorkspace {
             .get(worktree)
             .cloned()
             .unwrap_or_default())
+    }
+
+    async fn merge_candidate(
+        &self,
+        repo: &Path,
+        worktree: &Path,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome> {
+        lock(&self.candidate_calls).push((
+            repo.to_path_buf(),
+            worktree.to_path_buf(),
+            target.to_owned(),
+            message.to_owned(),
+        ));
+        if let Some(result) = lock(&self.candidate_outcomes).pop_front() {
+            return result;
+        }
+        Ok(CandidateOutcome::NothingToMerge)
+    }
+
+    async fn checkout_scratch(
+        &self,
+        zone: &Path,
+        repo: &Path,
+        repo_name: &str,
+        commit: &str,
+    ) -> AppResult<PathBuf> {
+        lock(&self.scratch_calls).push((
+            zone.to_path_buf(),
+            repo.to_path_buf(),
+            repo_name.to_owned(),
+            commit.to_owned(),
+        ));
+        if let Some(result) = lock(&self.scratch_outcomes).pop_front() {
+            return result;
+        }
+        Ok(zone.join("merge").join(repo_name))
+    }
+
+    async fn advance_target(
+        &self,
+        repo: &Path,
+        target: &str,
+        expected: &str,
+        commit: &str,
+    ) -> AppResult<AdvanceOutcome> {
+        lock(&self.advance_calls).push((
+            repo.to_path_buf(),
+            target.to_owned(),
+            expected.to_owned(),
+            commit.to_owned(),
+        ));
+        if let Some(result) = lock(&self.advance_outcomes).pop_front() {
+            return result;
+        }
+        Ok(AdvanceOutcome::Advanced)
     }
 }

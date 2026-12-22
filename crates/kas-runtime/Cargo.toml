@@ -102,6 +102,11 @@ path = "tests/checkpoints.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "merge_queue_git"
+path = "tests/merge_queue_git.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "folder_scan"
 path = "tests/folder_scan.rs"
 required-features = ["testing"]

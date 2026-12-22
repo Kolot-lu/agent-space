@@ -50,6 +50,7 @@ mod system;
 mod tooling;
 mod usage;
 mod workspace;
+mod workspace_types;
 
 pub use account_usage::AccountUsageRepo;
 pub use agent::{
@@ -128,3 +129,4 @@ pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
     WorktreeRemoval,
 };
+pub use workspace_types::{AdvanceOutcome, CandidateOutcome};

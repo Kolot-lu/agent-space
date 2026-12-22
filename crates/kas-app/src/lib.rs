@@ -45,6 +45,7 @@ pub use ports::{
     Unpack, UnpackSummary, UrlOpener, UsageFilter, UsageRepo, Verify, Workspace, WorktreeRemoval,
     search_numbered_lines, validate_version,
 };
+pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
 pub use services::{

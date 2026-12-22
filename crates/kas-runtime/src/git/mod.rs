@@ -7,6 +7,7 @@ pub(crate) mod exclude;
 mod folder_scan;
 pub(crate) mod helpers;
 mod merge;
+mod merge_queue;
 mod numstat;
 mod repo_files;
 mod review;

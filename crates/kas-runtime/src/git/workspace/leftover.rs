@@ -18,14 +18,9 @@ pub(super) async fn prepare_worktree_path(
     branch: &str,
 ) -> AppResult<PathPrep> {
     if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent).await.map_err(|source| {
-            AppError::from(RuntimeError::io(
-                format!("create {}", parent.display()),
-                source,
-            ))
-        })?;
+        crate::git::helpers::ensure_dir(parent).await?;
     }
-    if !path_exists(path).await? {
+    if !crate::git::helpers::path_exists(path).await? {
         let _ = git(repo, &["worktree", "prune"]).await;
         return Ok(PathPrep::Add);
     }
@@ -148,12 +143,6 @@ async fn paths_equal(left: &Path, right: &Path) -> bool {
         (Ok(a), Ok(b)) => a == b,
         _ => left == right,
     }
-}
-
-async fn path_exists(path: &Path) -> AppResult<bool> {
-    tokio::fs::try_exists(path).await.map_err(|source| {
-        AppError::from(RuntimeError::io(format!("stat {}", path.display()), source))
-    })
 }
 
 async fn is_empty_dir(path: &Path) -> AppResult<bool> {
