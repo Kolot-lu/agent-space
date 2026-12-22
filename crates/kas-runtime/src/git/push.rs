@@ -183,7 +183,10 @@ impl AskpassDir {
         tokio::fs::write(&script, SCRIPT_BODY)
             .await
             .map_err(|err| AppError::Runtime(format!("write askpass helper: {err}")))?;
-        make_executable(&script)
+        // Other systems have no executable bit to set.
+        #[cfg(unix)]
+        make_executable(&script)?;
+        Ok(())
     }
 
     pub(super) fn script(&self) -> PathBuf {
@@ -225,11 +228,6 @@ fn make_executable(script: &Path) -> AppResult<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(script, std::fs::Permissions::from_mode(0o700))
         .map_err(|err| AppError::Runtime(format!("chmod askpass helper: {err}")))
-}
-
-#[cfg(not(unix))]
-fn make_executable(_script: &Path) -> AppResult<()> {
-    Ok(())
 }
 
 #[cfg(test)]
