@@ -117,6 +117,13 @@ async fn a_view_only_device_stays_view_only_over_iroh() {
 async fn a_revoked_device_cannot_reach_the_daemon_over_iroh() {
     let lab = IrohLab::start().await;
     let mut p = pair_over_iroh(&lab, DevicePermission::Full).await;
+    // Revoking mid-handshake would be refused at the hello (`Unauthorized`) and never go
+    // `Offline`; so revoke only once a live session exists.
+    p.control
+        .status_where(&p.device, |status| {
+            matches!(status, DeviceStatus::Online { .. }).then_some(())
+        })
+        .await;
     let client = DeviceKeys::load_or_create(&p.rig.dir.join("client.key")).expect("client key");
     let mut local = local_session(&p.daemon).await;
     let revoke = Command::RevokeClient {

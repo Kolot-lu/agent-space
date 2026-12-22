@@ -242,11 +242,13 @@ impl Control {
         mut pick: impl FnMut(&DeviceStatus) -> Option<T>,
     ) -> T {
         let seen = std::mem::take(&mut self.events);
-        for event in seen {
+        for (index, event) in seen.iter().enumerate() {
             let ControlEvent::DeviceStatusChanged { device: d, status } = event;
             if d == device
-                && let Some(hit) = pick(&status)
+                && let Some(hit) = pick(status)
             {
+                // Later events stay for the next wait.
+                self.events = seen[index + 1..].to_vec();
                 return hit;
             }
         }
