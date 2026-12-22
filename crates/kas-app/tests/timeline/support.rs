@@ -99,6 +99,7 @@ fn open_commands(
             projects: deps.projects.clone(),
             settings: settings as Arc<dyn kas_app::SettingsRepo>,
             storage: None,
+            run_logs: None,
         },
         governor,
     )

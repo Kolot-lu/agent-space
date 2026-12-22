@@ -15,6 +15,7 @@ mod agents_read;
 mod attachments;
 mod commands;
 mod commands_access;
+mod commands_output;
 pub(crate) mod commands_secrets;
 mod common;
 mod coordinator;
@@ -75,6 +76,7 @@ impl McpHandler {
             + Self::worker_router()
             + Self::worker_review_router()
             + Self::commands_router()
+            + Self::commands_output_router()
             + Self::storage_router()
             + Self::plan_read_router()
             + Self::rules_router()
@@ -125,6 +127,7 @@ impl McpHandler {
             + Self::agents_read_router()
             + Self::models_router()
             + Self::commands_router()
+            + Self::commands_output_router()
             + Self::commands_coord_router()
             + Self::storage_router()
             + Self::plan_read_router()

@@ -158,6 +158,7 @@ fn command_service(
             deliverer: Arc::new(RecordingDeliverer::new()) as Arc<dyn kas_app::MessageDeliverer>,
             settings: settings.clone() as Arc<dyn kas_app::SettingsRepo>,
             storage: None,
+            run_logs: None,
         },
         manual_governor(
             settings as Arc<dyn kas_app::SettingsRepo>,

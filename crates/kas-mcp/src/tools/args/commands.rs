@@ -52,9 +52,36 @@ pub(crate) struct CommandRefArgs {
 pub(crate) struct CommandOutputArgs {
     /// Command run id (uuid).
     pub id: String,
-    /// Trailing lines to return (default 200).
+    /// Trailing lines to return (default 40, max 400).
     #[serde(default)]
     pub tail: Option<u32>,
+}
+
+/// `search_command_output` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SearchCommandOutputArgs {
+    /// Command run id (uuid).
+    pub id: String,
+    /// Case-insensitive substring to find.
+    pub query: String,
+    /// Context lines around each hit (default 1).
+    #[serde(default)]
+    pub context: Option<u32>,
+    /// Max hits to return (default 20).
+    #[serde(default)]
+    pub max_hits: Option<u32>,
+}
+
+/// `read_command_output` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ReadCommandOutputArgs {
+    /// Command run id (uuid).
+    pub id: String,
+    /// 1-based start line.
+    pub from: u32,
+    /// How many lines to return (default 100, max 400).
+    #[serde(default)]
+    pub lines: Option<u32>,
 }
 
 /// `kill_command` arguments.

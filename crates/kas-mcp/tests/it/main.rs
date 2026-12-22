@@ -3,6 +3,7 @@
 mod activity;
 mod autonomy;
 mod commands;
+mod commands_output;
 mod commands_secrets;
 mod common;
 mod exec_resolve;

@@ -141,6 +141,7 @@ fn fake_command_deps(
         parsers,
         settings,
         storage: None,
+        run_logs: None,
     }
 }
 

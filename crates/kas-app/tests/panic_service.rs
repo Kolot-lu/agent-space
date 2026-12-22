@@ -49,6 +49,7 @@ async fn fixture() -> Fx {
             projects: Arc::clone(&graph.deps.projects),
             settings,
             storage: None,
+            run_logs: None,
         },
         governor,
     );

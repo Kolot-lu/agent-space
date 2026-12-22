@@ -130,8 +130,16 @@ fn insert_token(
         .unwrap();
 }
 
-#[allow(clippy::too_many_lines)]
 pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
+    fixture_with_log_caps(workspace_leaf, None).await
+}
+
+/// Fixture whose run logs roll at small byte caps (truncation tests).
+#[allow(clippy::too_many_lines)]
+pub(crate) async fn fixture_with_log_caps(
+    workspace_leaf: &str,
+    log_caps: Option<(u64, u64)>,
+) -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
     register_catalog(&connector, "claude", &["opus"]);
@@ -219,7 +227,7 @@ pub(crate) async fn fixture(workspace_leaf: &str) -> Fixture {
         .expect("load settings"),
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
-    let (commands, command_runner, governor) = mcp_command_service(&deps, &agents, &bus);
+    let (commands, command_runner, governor) = mcp_command_service(&deps, &agents, &bus, log_caps);
     let (storage, storage_scanner) =
         mcp_storage_service(&deps, Arc::clone(&workspace_port), Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
@@ -421,6 +429,7 @@ fn mcp_command_service(
     deps: &kas_app::Deps,
     agents: &Arc<AgentService>,
     bus: &Arc<RecordingEventBus>,
+    log_caps: Option<(u64, u64)>,
 ) -> (
     Arc<CommandService>,
     Arc<FakeCommandRunner>,
@@ -440,6 +449,12 @@ fn mcp_command_service(
     let governor = manual_governor(Arc::clone(&settings), CommandLimits::default());
     let parsers = Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>;
     let deliverer = Arc::clone(agents) as Arc<dyn MessageDeliverer>;
+    let run_logs = Arc::new(match log_caps {
+        Some((max_bytes, tail_bytes)) => {
+            kas_app::testing::FakeRunLogStore::with_caps(max_bytes, tail_bytes)
+        }
+        None => kas_app::testing::FakeRunLogStore::new(),
+    });
     let service = CommandService::new(
         CommandDeps {
             clock: Arc::clone(&deps.clock),
@@ -453,6 +468,7 @@ fn mcp_command_service(
             parsers,
             settings,
             storage: None,
+            run_logs: Some(run_logs as Arc<dyn kas_app::RunLogStore>),
         },
         Arc::clone(&governor),
     );

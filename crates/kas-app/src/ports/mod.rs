@@ -38,6 +38,7 @@ mod repos;
 mod resources;
 mod reviews;
 mod rules;
+mod run_log;
 mod search_index;
 mod secrets;
 mod settings_repo;
@@ -108,6 +109,11 @@ pub use resources::{
 };
 pub use reviews::ReviewRepo;
 pub use rules::RuleRepo;
+pub use run_log::{
+    RUN_LOG_FLUSH_BYTES, RUN_LOG_FLUSH_INTERVAL, RUN_LOG_MAX_AGE_DAYS, RUN_LOG_MAX_BYTES,
+    RUN_LOG_MAX_PER_PROJECT, RUN_LOG_TAIL_BYTES, RunLogLine, RunLogSize, RunLogStore, RunLogWriter,
+    TRUNCATED_MIDDLE_MARKER, search_numbered_lines,
+};
 pub use search_index::SearchIndex;
 pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
 pub use settings_repo::{SettingsRepo, StoredSettings};

@@ -98,6 +98,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         Arc::clone(&input.settings_repo),
         Arc::clone(&storage),
         Arc::clone(&input.governor),
+        input.data_dir,
     )
     .await?;
     if let Some(redaction) = super::redaction::bound(input.deps) {

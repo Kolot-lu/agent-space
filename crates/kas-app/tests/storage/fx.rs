@@ -169,6 +169,7 @@ impl Fx {
                 parsers: Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>,
                 monitor: monitor as Arc<dyn SystemMonitor>,
                 runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
+                run_logs: None,
             },
             Arc::clone(&self.governor),
         );

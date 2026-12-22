@@ -73,6 +73,7 @@ fn commands(fx: &Fixture) -> Arc<CommandService> {
         projects: Arc::clone(&fx.deps.projects),
         settings: Arc::clone(&settings),
         storage: None,
+        run_logs: None,
     };
     CommandService::new(
         deps,

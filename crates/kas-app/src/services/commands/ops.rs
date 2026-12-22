@@ -128,7 +128,7 @@ impl CommandService {
         self.deps
             .bus
             .publish(AppEvent::CommandSaved { run: run.clone() });
-        self.on_run_finished(run.clone(), Some(kill)).await;
+        self.on_run_finished(run.clone(), Some(kill), None).await;
         Ok(run)
     }
 
@@ -171,7 +171,7 @@ impl CommandService {
         if let Some(service) = self.upgrade() {
             let finished = run.clone();
             tokio::spawn(async move {
-                service.on_run_finished(finished, None).await;
+                service.on_run_finished(finished, None, None).await;
             });
         }
         Ok(run)

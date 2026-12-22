@@ -29,6 +29,17 @@ pub enum Killer {
     Guard,
 }
 
+/// Short English label for prompts ("the user", "the guard", …).
+#[must_use]
+pub fn killer_label(by: &Killer) -> &'static str {
+    match by {
+        Killer::User => "the user",
+        Killer::Guard => "the guard",
+        Killer::Coordinator(_) => "the coordinator",
+        Killer::Agent(_) => "an agent",
+    }
+}
+
 /// Why a queued command waits (shown in UI and to agents).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

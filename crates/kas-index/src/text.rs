@@ -34,14 +34,7 @@ pub(crate) fn cut_chars(text: &str, max: usize) -> String {
 /// Truncates `text` to `max` bytes at a character boundary.
 #[must_use]
 pub(crate) fn cut_bytes(text: &str, max: usize) -> String {
-    if text.len() <= max {
-        return text.to_owned();
-    }
-    let mut end = max;
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text[..end].to_owned()
+    kas_domain::truncate_bytes(text, max)
 }
 
 /// Source text of `node`.

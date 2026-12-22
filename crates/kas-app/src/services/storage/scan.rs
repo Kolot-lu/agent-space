@@ -14,11 +14,17 @@ pub(super) async fn scan_project(
     let legacy = service.legacy_dir(project_id);
     let legacy = legacy.exists().then_some(legacy);
     let branches = repo_branches(&project);
-    let snapshot = service
+    let mut snapshot = service
         .deps
         .scanner
         .scan(&zone, legacy.as_deref(), &branches)
         .await?;
+    let run_logs = crate::services::lock(&service.run_logs).clone();
+    super::command_logs::append_command_log_nodes(
+        run_logs.as_ref(),
+        project_id,
+        &mut snapshot.items,
+    );
     let (volume_free_bytes, volume_total_bytes) = volume_bytes(
         service,
         &project,

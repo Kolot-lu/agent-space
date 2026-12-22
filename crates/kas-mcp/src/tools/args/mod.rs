@@ -36,8 +36,8 @@ pub(crate) use models::{
 };
 
 pub(crate) use commands::{
-    CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
-    SetCommandLimitsArgs,
+    CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, ReadCommandOutputArgs,
+    RunCommandArgs, SearchCommandOutputArgs, SetCommandLimitsArgs,
 };
 
 pub(crate) use storage::{

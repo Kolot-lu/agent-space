@@ -1,9 +1,12 @@
 //! [`CommandService`]: heavy queue, output, progress, kill and notify.
 
-use super::cwd::{load_agent_opt, resolve_cwd};
+use super::cwd::resolve_cwd;
 use super::guard::guard_decision;
+use super::log_tap::DigestTap;
 use super::queue::{next_admitted, publish_load, requeue_waiting};
-use super::run_task::{deliver_kill_notify, deliver_result_notify, start_process};
+use super::run_task::{deliver_kill_notify, deliver_result_notify};
+use super::service_helpers::{load_run_agent, projects_with_running_heavy};
+use super::start_process::start_process;
 use super::state::{LiveProcess, State};
 use super::types::{CommandDeps, RunCommandRequest};
 use crate::services::resources::ResourceGovernor;
@@ -220,11 +223,17 @@ impl CommandService {
         self.get(ProjectScope::Project(req.project), id)
     }
 
-    pub(super) async fn on_run_finished(&self, run: CommandRun, kill: Option<(Killer, String)>) {
+    pub(super) async fn on_run_finished(
+        &self,
+        run: CommandRun,
+        kill: Option<(Killer, String)>,
+        digest: Option<(DigestTap, Vec<String>)>,
+    ) {
         if let Some((by, reason)) = kill {
             deliver_kill_notify(self, &run, &by, &reason).await;
         }
-        deliver_result_notify(self, &run).await;
+        let (tap, failures) = digest.unwrap_or_default();
+        deliver_result_notify(self, &run, &tap, &failures).await;
         self.drain_queue().await;
     }
 
@@ -276,23 +285,4 @@ fn sample_rss_outside_lock(processes: &[(CommandId, LiveProcess)]) -> Vec<(Comma
         }
     }
     updates
-}
-
-fn projects_with_running_heavy(state: &State) -> HashSet<ProjectId> {
-    state
-        .running_heavy_for_guard()
-        .into_iter()
-        .filter_map(|(id, _)| state.runs.get(&id).map(CommandRun::project))
-        .collect()
-}
-
-async fn load_run_agent(
-    service: &CommandService,
-    req: &RunCommandRequest,
-) -> AppResult<Option<kas_domain::Agent>> {
-    let agent = load_agent_opt(service.deps.agents.as_ref(), req.agent).await?;
-    if let Some(loaded) = agent.as_ref() {
-        ProjectScope::Project(req.project).check_ref(loaded)?;
-    }
-    Ok(agent)
 }

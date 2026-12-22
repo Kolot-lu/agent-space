@@ -36,12 +36,13 @@ async fn notify_fires_once_with_result_body() {
     .await;
     await_deliveries(&fx, 1).await;
     let body = &fx.deliverer.recorded()[0].1;
-    let expected = result_prompt(
-        &run,
-        &fx.service.output(ProjectScope::Owner, run.id(), 8).unwrap(),
-    );
+    let tail = fx
+        .service
+        .output(ProjectScope::Owner, run.id(), 12)
+        .unwrap();
+    let expected = result_prompt(&run, &[], &[], &tail, tail.len() as u64);
     assert_eq!(body, &expected);
-    assert!(body.lines().count() <= 15);
+    assert!(body.len() <= kas_domain::DIGEST_BUDGET);
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(fx.deliverer.recorded().len(), 1);
 }

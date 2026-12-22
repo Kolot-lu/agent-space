@@ -64,8 +64,9 @@ pub use changeset::{
     is_repo_relative_target,
 };
 pub use command::{
-    CommandClass, CommandOrigin, CommandProgress, CommandRun, CommandStatus, CommandStep, Killer,
-    QueueReason, WaitMode, classify_command,
+    CommandClass, CommandDigest, CommandOrigin, CommandProgress, CommandRun, CommandStatus,
+    CommandStep, DIGEST_BUDGET, ERROR_PATTERNS, Killer, QueueReason, WaitMode, build_digest,
+    classify_command, killer_label, line_matches_error, render_digest, truncate_bytes,
 };
 pub use error::DomainError;
 pub use event::{

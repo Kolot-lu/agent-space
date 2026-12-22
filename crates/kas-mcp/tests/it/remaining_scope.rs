@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use super::commands;
+use super::common::commands::long_script;
 use super::common::fixture::{create_other_project, fixture};
 use super::common::hide::{MISSING, hide};
 use super::common::http::{call_coord_tool, call_worker_tool};
@@ -53,8 +53,8 @@ async fn command_tools_hide_foreign_runs() {
         })
         .await
         .expect("limits");
-    fx.command_runner.push_script(commands::long_script());
-    fx.command_runner.push_script(commands::long_script());
+    fx.command_runner.push_script(long_script());
+    fx.command_runner.push_script(long_script());
     let running = detached_run(&fx, other.id(), vec!["cargo".into(), "test".into()]).await;
     let queued = detached_run(
         &fx,

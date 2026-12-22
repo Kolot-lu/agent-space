@@ -196,6 +196,11 @@ pub trait CommandRunner: Send + Sync {
 pub trait ProgressParser: Send {
     /// Feeds one output line; returns new progress when the line changed it.
     fn feed(&mut self, line: &str) -> Option<CommandProgress>;
+
+    /// Failing test / case names collected while feeding (default: none).
+    fn failures(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Picks a parser by argv. Implemented in `kas-runtime`; `None` → no progress.

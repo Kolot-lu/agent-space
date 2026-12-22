@@ -31,6 +31,7 @@ pub(super) async fn race_fixture(process: Arc<RaceProcess>) -> (Fixture, Arc<Com
             projects: Arc::clone(&fx.deps.projects),
             settings,
             storage: None,
+            run_logs: None,
         },
         governor,
     );

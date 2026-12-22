@@ -42,7 +42,7 @@ pub use attachment_files::FakeAttachmentFiles;
 pub use backup_store::FakeBackupStore;
 pub use commands::{
     FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
-    FakeSystemMonitor,
+    FakeRunLogStore, FakeSystemMonitor,
 };
 pub use context::fake_context_service;
 pub use delivery::RecordingDeliverer;

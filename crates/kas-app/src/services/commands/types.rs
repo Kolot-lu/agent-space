@@ -3,7 +3,7 @@
 use crate::EventBus;
 use crate::ports::{
     AgentRepo, Clock, CommandRunner, IdGen, MessageDeliverer, ProgressParsers, ProjectRepo,
-    SettingsRepo, SystemMonitor,
+    RunLogStore, SettingsRepo, SystemMonitor,
 };
 use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
@@ -86,4 +86,6 @@ pub struct CommandDeps {
     pub settings: Arc<dyn SettingsRepo>,
     /// Project storage used to redirect command temp files. `None` in tests that skip the zone.
     pub storage: Option<Arc<crate::services::StorageService>>,
+    /// Full masked output on disk. `None` skips persistence (ring buffer only).
+    pub run_logs: Option<Arc<dyn RunLogStore>>,
 }

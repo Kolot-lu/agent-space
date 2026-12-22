@@ -35,12 +35,15 @@ pub use ports::{
     ProgressParser, ProgressParsers, ProjectAssets, ProjectIdentityUndoRepo, ProjectRepo,
     PromptAttachment, PromptInput, ProviderAuth, ProviderAvailability, ProviderHealth,
     ProviderInfo, ProviderSetup, ProviderSetupState, ProviderSetupStatus, QuestionRepo,
-    RepoDefaultBranch, RepoDetector, ReportRepo, ResourceBudget, ResourceView, RestoreOutcome,
-    ReviewRepo, RunningProcess, ScanSnapshot, ScannedNode, SecretRepo, SecretStore, SettingsRepo,
+    RUN_LOG_FLUSH_BYTES, RUN_LOG_FLUSH_INTERVAL, RUN_LOG_MAX_AGE_DAYS, RUN_LOG_MAX_BYTES,
+    RUN_LOG_MAX_PER_PROJECT, RUN_LOG_TAIL_BYTES, RepoDefaultBranch, RepoDetector, ReportRepo,
+    ResourceBudget, ResourceView, RestoreOutcome, ReviewRepo, RunLogLine, RunLogSize, RunLogStore,
+    RunLogWriter, RunningProcess, ScanSnapshot, ScannedNode, SecretRepo, SecretStore, SettingsRepo,
     SetupProblem, SignInProgress, SignInStart, SkillFiles, SkillText, StorageMarks, StorageScanner,
     StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome, SystemLoad,
-    SystemMonitor, TaskModelTokens, TaskRepo, Timestamp, ToolHealth, Unpack, UnpackSummary,
-    UrlOpener, UsageFilter, UsageRepo, Verify, Workspace, WorktreeRemoval, validate_version,
+    SystemMonitor, TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo, Timestamp, ToolHealth,
+    Unpack, UnpackSummary, UrlOpener, UsageFilter, UsageRepo, Verify, Workspace, WorktreeRemoval,
+    search_numbered_lines, validate_version,
 };
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};

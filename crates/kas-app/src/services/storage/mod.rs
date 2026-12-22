@@ -2,6 +2,7 @@
 
 mod classify;
 mod cleanup;
+mod command_logs;
 mod disk;
 mod scan;
 mod screen;

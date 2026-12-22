@@ -49,6 +49,7 @@ pub struct StorageService {
     pub(super) scanning: Mutex<HashSet<ProjectId>>,
     pub(super) disk: Mutex<HashMap<ProjectId, ProjectDisk>>,
     pub(super) last_cleanup: Mutex<HashMap<ProjectId, super::screen::LastAutoCleanup>>,
+    pub(super) run_logs: Mutex<Option<Arc<dyn crate::ports::RunLogStore>>>,
     self_weak: Weak<Self>,
 }
 
@@ -62,8 +63,14 @@ impl StorageService {
             scanning: Mutex::new(HashSet::new()),
             disk: Mutex::new(HashMap::new()),
             last_cleanup: Mutex::new(HashMap::new()),
+            run_logs: Mutex::new(None),
             self_weak: weak.clone(),
         })
+    }
+
+    /// Binds the command run-log store so scans list the "command logs" category.
+    pub fn bind_run_logs(&self, store: Arc<dyn crate::ports::RunLogStore>) {
+        *lock(&self.run_logs) = Some(store);
     }
 
     /// Resolves the zone (`storage_path` or `<root>/.kas`) and ensures the folder,

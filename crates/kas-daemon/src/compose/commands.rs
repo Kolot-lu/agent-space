@@ -1,10 +1,15 @@
 //! Wire [`CommandService`] for the daemon (runner, monitor, parsers, ticker, governor).
 
-use kas_app::ports::{CommandRunner, HostProbe, ProgressParsers, SettingsRepo, SystemMonitor};
+use kas_app::ports::{
+    CommandRunner, HostProbe, ProgressParsers, RunLogStore, SettingsRepo, SystemMonitor,
+};
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, Deps, EventBus, MessageDeliverer, ResourceGovernor,
 };
-use kas_runtime::{ProcessCommandRunner, RunnerProgressParsers, SysinfoHostProbe, SysinfoMonitor};
+use kas_runtime::{
+    FileRunLogStore, ProcessCommandRunner, RunnerProgressParsers, SysinfoHostProbe, SysinfoMonitor,
+};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -33,11 +38,14 @@ pub(super) async fn build_command_service(
     settings: Arc<dyn SettingsRepo>,
     storage: Arc<kas_app::StorageService>,
     governor: Arc<ResourceGovernor>,
+    data_dir: &Path,
 ) -> anyhow::Result<Arc<CommandService>> {
     let sys = SysinfoMonitor::new().map_err(|err| anyhow::anyhow!("system monitor: {err}"))?;
     let parsers: Arc<dyn ProgressParsers> = Arc::new(RunnerProgressParsers::new());
     let runner: Arc<dyn CommandRunner> = Arc::new(ProcessCommandRunner::new());
     let monitor: Arc<dyn SystemMonitor> = Arc::new(sys);
+    let run_logs: Arc<dyn RunLogStore> = Arc::new(FileRunLogStore::new(data_dir));
+    storage.bind_run_logs(Arc::clone(&run_logs));
     let service = CommandService::new(
         CommandDeps {
             parsers,
@@ -51,11 +59,21 @@ pub(super) async fn build_command_service(
             agents: Arc::clone(&deps.agents),
             settings,
             storage: Some(storage),
+            run_logs: Some(Arc::clone(&run_logs)),
         },
         Arc::clone(&governor),
     );
     service.spawn_ticker(Duration::from_secs(2));
+    spawn_run_log_prune(run_logs, Arc::clone(&deps.clock));
     Ok(service)
+}
+
+fn spawn_run_log_prune(store: Arc<dyn RunLogStore>, clock: Arc<dyn kas_app::Clock>) {
+    tokio::spawn(async move {
+        if let Err(err) = store.prune(clock.now()) {
+            tracing::warn!(%err, "command run log prune on daemon start failed");
+        }
+    });
 }
 
 /// Loads stored resources and builds a governor the same way compose does.

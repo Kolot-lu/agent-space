@@ -7,7 +7,7 @@ use crate::format::{
 };
 use crate::handler::McpHandler;
 use crate::handler::commands_access::{
-    VisibleId, caller_and_id, killer_for, visible_id, visible_run,
+    caller_and_id, killer_for, ready_visible, visible_id, visible_run,
 };
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
@@ -15,30 +15,16 @@ use crate::resolve::{
     require_coord_caller,
 };
 use crate::tools::args::{
-    CommandOutputArgs, CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs,
-    SetCommandLimitsArgs,
+    CommandRefArgs, KillCommandArgs, ListCommandsArgs, RunCommandArgs, SetCommandLimitsArgs,
 };
 use kas_app::CommandFilter;
 use kas_domain::{CommandRun, CommandStatus, Killer};
 
-macro_rules! ready_visible {
-    ($lookup:expr) => {{
-        match $lookup {
-            VisibleId::Ready(caller, id) => (caller, id),
-            VisibleId::Reply(reply) => return Ok(reply),
-            VisibleId::Fail(err) => return Err(err),
-        }
-    }};
-}
-
-const DEFAULT_OUTPUT_TAIL: usize = 200;
 const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
 const GET_LOAD_DESC: &str =
     "Sample RAM/CPU and the heavy-command queue. Check before starting several run_command calls.";
 const STATUS_DESC: &str =
-    "Command status, progress and elapsed time for one run id (own runs for workers).";
-const OUTPUT_DESC: &str =
-    "Trailing output lines for a command run (own runs for workers; default tail 200).";
+    "Command status, progress, elapsed time and log size for one run id (own runs for workers).";
 const KILL_DESC: &str =
     "Kill a running command tree (own runs for workers; any run in the project for coordinators).";
 const LIST_DESC: &str =
@@ -107,24 +93,6 @@ impl McpHandler {
         })
     }
 
-    /// Returns trailing output lines for one visible run.
-    #[tool(description = OUTPUT_DESC)]
-    async fn command_output(
-        &self,
-        ctx: RequestContext<RoleServer>,
-        Parameters(args): Parameters<CommandOutputArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
-        let tail = args
-            .tail
-            .map_or(DEFAULT_OUTPUT_TAIL, |value| value as usize)
-            .min(2_000);
-        Ok(map_app_result(
-            self.app.commands().output(project_scope(&caller), id, tail),
-            |lines| text_lines_or_empty("(no output)", lines),
-        ))
-    }
-
     /// Kills a visible running command.
     #[tool(description = KILL_DESC)]
     async fn kill_command(
@@ -132,7 +100,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<KillCommandArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
+        let (caller, id, _) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
         let reason = args
             .reason
             .unwrap_or_else(|| "killed via kill_command".to_owned());
@@ -181,8 +149,8 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CommandRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let visible = visible_id(self, &ctx, &args.id, require_coord_caller);
-        let (caller, id) = ready_visible!(visible);
+        let (caller, id, _) =
+            ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
         let cancelled = self.app.commands().cancel(
             project_scope(&caller),
             id,
@@ -202,7 +170,8 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CommandRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (caller, id) = ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
+        let (caller, id, _) =
+            ready_visible!(visible_id(self, &ctx, &args.id, require_coord_caller));
         match self
             .app
             .commands()
@@ -292,5 +261,7 @@ fn status_text(handler: &McpHandler, run: &CommandRun) -> String {
         let secs = (end - started).whole_seconds().max(0);
         lines.push(format!("elapsed={secs}s"));
     }
-    lines.join("\n")
+    let mut body = lines.join("\n");
+    super::commands_output::append_log_status(handler, run, &mut body);
+    body
 }

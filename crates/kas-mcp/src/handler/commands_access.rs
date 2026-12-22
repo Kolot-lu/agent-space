@@ -10,13 +10,27 @@ use kas_domain::{CommandId, CommandRun, Killer};
 
 /// Outcome of resolving a caller + command id with visibility checks.
 pub(super) enum VisibleId {
-    /// Caller may see this run.
-    Ready(McpCaller, CommandId),
+    /// Caller may see this run (run already loaded).
+    Ready(McpCaller, CommandId, CommandRun),
     /// Visibility or not-found as a tool reply.
     Reply(CallToolResult),
     /// Auth / parse failure.
     Fail(McpError),
 }
+
+/// Unwraps [`VisibleId`] inside a `#[tool]` handler (`return` on reply/fail).
+macro_rules! ready_visible {
+    ($lookup:expr) => {{
+        match $lookup {
+            $crate::handler::commands_access::VisibleId::Ready(caller, id, run) => {
+                (caller, id, run)
+            }
+            $crate::handler::commands_access::VisibleId::Reply(reply) => return Ok(reply),
+            $crate::handler::commands_access::VisibleId::Fail(err) => return Err(err),
+        }
+    }};
+}
+pub(crate) use ready_visible;
 
 /// Parses the caller from the request context and the command id.
 pub(super) fn caller_and_id(
@@ -49,7 +63,7 @@ pub(super) fn visible_id(
         Err(err) => return VisibleId::Fail(err),
     };
     match visible_run(handler, &caller, id) {
-        Ok(_) => VisibleId::Ready(caller, id),
+        Ok(run) => VisibleId::Ready(caller, id, run),
         Err(err) => VisibleId::Reply(app_err(&err)),
     }
 }
