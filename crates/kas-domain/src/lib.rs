@@ -82,9 +82,10 @@ pub use forge::{
     MAX_FIX_TASKS_PER_PR, NewForgeLink, PrState, RestoreForgeLink,
 };
 pub use ids::{
-    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, ForgeLinkId, McpServerId,
-    MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
-    QuestionId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
+    McpServerId, MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId,
+    ProjectId, QuestionId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
+    UploadId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,

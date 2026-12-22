@@ -45,6 +45,7 @@ mod templates;
 mod timeline;
 mod tooling;
 mod tooling_skills;
+mod transfer;
 mod usage;
 
 use crate::MemoryService;
@@ -59,7 +60,8 @@ use kas_app::{
     NotifyService, OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, QuestionService, RemoteAccessService, ReportService, ResourceGovernor,
     ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
-    StorageService, TaskService, TemplateService, TimelineService, ToolingService, UsageService,
+    StorageService, TaskService, TemplateService, TimelineService, ToolingService, TransferService,
+    UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -81,6 +83,7 @@ pub(crate) struct Handler {
     projects: ProjectService,
     tasks: TaskService,
     attachments: AttachmentService,
+    transfer: Arc<TransferService>,
     agents: Arc<AgentService>,
     mailbox: Arc<MailboxService>,
     commands: Arc<CommandService>,
@@ -142,6 +145,7 @@ impl Handler {
             projects: ProjectService::new(deps.clone()),
             tasks,
             attachments: AttachmentService::new(deps.clone()),
+            transfer: host.transfer,
             deps,
             agents,
             mailbox,

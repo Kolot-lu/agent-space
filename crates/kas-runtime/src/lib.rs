@@ -25,6 +25,9 @@ mod run_log_writer;
 pub mod secrets;
 mod skills;
 mod storage;
+mod transfer_files;
+mod transfer_path;
+mod transfer_zip;
 mod url_opener;
 mod user_presence;
 
@@ -49,5 +52,6 @@ pub use run_log::FileRunLogStore;
 pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
 pub use skills::FsSkillFiles;
 pub use storage::FsStorageScanner;
+pub use transfer_files::FsTransferFiles;
 pub use url_opener::SystemUrlOpener;
 pub use user_presence::OsUserPresence;

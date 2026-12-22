@@ -3,17 +3,17 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, ArchiveOptions, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits,
-    DevicePermission, EnvImportItemDto, Estimate, ForgeSettingsDto, ImportChoice, IsolationMode,
-    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
-    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TemplateSourceDto,
-    UsageGroupDto, UsageWindowDto,
+    DevicePermission, DownloadSource, EnvImportItemDto, Estimate, ForgeSettingsDto, ImportChoice,
+    IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults,
+    NoticeKindDto, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
+    RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto,
+    SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto,
+    TemplateSourceDto, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
-    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
-    MergeEntryId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId, RepoId,
-    SecretId, TaskId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
+    MemoryRecordId, MergeEntryId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
+    RepoId, SecretId, TaskId, UploadId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -750,6 +750,63 @@ pub enum Command {
     GetAttachmentContent {
         /// Attachment whose image bytes to load.
         id: AttachmentId,
+    },
+    /// Starts, resumes or deduplicates a chunked upload of a file of any size (up to 2 GB).
+    /// Returns [`CommandOutput::Upload`](crate::CommandOutput::Upload).
+    BeginUpload {
+        /// Project that will own the attachment.
+        project: ProjectId,
+        /// File name (no path separators).
+        name: String,
+        /// Optional media type; guessed from the name when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        mime: Option<String>,
+        /// Total size in bytes.
+        size: u64,
+        /// Lowercase hex SHA-256 of the whole file.
+        sha256: String,
+    },
+    /// Appends one chunk at `offset`. A wrong offset is a `conflict` that names the expected one.
+    /// Returns [`CommandOutput::Upload`](crate::CommandOutput::Upload).
+    UploadChunk {
+        /// Upload from `BeginUpload`.
+        upload: UploadId,
+        /// Offset of the first byte of this chunk.
+        offset: u64,
+        /// Chunk bytes, base64. Redacted in `Debug`.
+        data: SensitiveString,
+    },
+    /// Verifies the hash and stores the finished upload.
+    /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
+    FinishUpload {
+        /// Upload to finish.
+        upload: UploadId,
+    },
+    /// Throws an unfinished upload away. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    CancelUpload {
+        /// Upload to cancel.
+        upload: UploadId,
+    },
+    /// Prepares a download of an attachment or a project file or folder.
+    /// Returns [`CommandOutput::Download`](crate::CommandOutput::Download).
+    BeginDownload {
+        /// What to fetch.
+        source: DownloadSource,
+    },
+    /// Reads one chunk of a download.
+    /// Returns [`CommandOutput::DownloadChunk`](crate::CommandOutput::DownloadChunk).
+    DownloadChunk {
+        /// Download from `BeginDownload`.
+        download: DownloadId,
+        /// Offset of the first byte wanted.
+        offset: u64,
+    },
+    /// Ends a download and removes its temporary zip.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    FinishDownload {
+        /// Download to finish.
+        download: DownloadId,
     },
     /// Resumes a `waiting_limit` agent immediately (probe). Returns
     /// [`CommandOutput::Agent`](crate::CommandOutput::Agent).

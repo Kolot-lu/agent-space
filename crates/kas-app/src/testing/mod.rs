@@ -40,6 +40,7 @@ mod storage;
 mod stubs;
 pub mod suites;
 mod system;
+mod transfer_files;
 mod user_presence;
 mod util;
 
@@ -87,7 +88,7 @@ pub use repos::{
     FakeToolingRepo, FakeUsageRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
     InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
     InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
-    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
+    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo, InMemoryUploadRepo,
 };
 pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
@@ -102,4 +103,5 @@ pub use skill_folder::write_skill_folder;
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};
+pub use transfer_files::FakeTransferFiles;
 pub use user_presence::FakeUserPresence;

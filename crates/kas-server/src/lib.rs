@@ -33,7 +33,7 @@ use kas_app::{
     OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
     RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
     RulesService, SecretsService, SettingsService, StatsService, StorageService, TemplateService,
-    TimelineService, ToolingService, UsageService,
+    TimelineService, ToolingService, TransferService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -120,6 +120,8 @@ pub struct UiHost {
     pub stats: Arc<StatsService>,
     /// Optional reviewer agent for completed tasks.
     pub reviewer: Arc<ReviewerService>,
+    /// Chunked, resumable file upload and download.
+    pub transfer: Arc<TransferService>,
     /// Remote device pairing, permissions and audit.
     pub remote: Arc<RemoteAccessService>,
     /// Folder browsing and cloning on this device.
@@ -174,6 +176,7 @@ pub struct UiServer {
     usage: Arc<UsageService>,
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
+    transfer: Arc<TransferService>,
     remote: Arc<RemoteAccessService>,
     folders: Arc<DeviceFolders>,
     set_semantic_search: SetSemanticSearch,
@@ -239,6 +242,7 @@ impl UiServer {
             usage: host.usage,
             stats: host.stats,
             reviewer: host.reviewer,
+            transfer: host.transfer,
             remote: host.remote,
             folders: host.folders,
             set_semantic_search: host.set_semantic_search,
@@ -299,6 +303,7 @@ impl UiServer {
             usage: self.usage,
             stats: self.stats,
             reviewer: self.reviewer,
+            transfer: self.transfer,
             remote: self.remote,
             folders: self.folders,
             set_semantic_search: self.set_semantic_search,

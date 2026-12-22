@@ -27,6 +27,7 @@ mod table;
 mod task;
 mod templates;
 mod tooling;
+mod uploads;
 mod usage;
 
 pub use account_usage::InMemoryAccountUsageRepo;
@@ -55,4 +56,5 @@ pub use settings::FakeSettingsRepo;
 pub use task::InMemoryTaskRepo;
 pub use templates::{FakeScrubber, FakeTemplateRepo};
 pub use tooling::FakeToolingRepo;
+pub use uploads::InMemoryUploadRepo;
 pub use usage::FakeUsageRepo;

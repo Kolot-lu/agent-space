@@ -30,6 +30,7 @@ mod storage_marks;
 mod task;
 mod templates;
 mod tooling;
+mod uploads;
 mod usage;
 
 pub use account_usage::SqliteAccountUsageRepo;
@@ -63,6 +64,7 @@ pub use storage_marks::SqliteStorageMarks;
 pub use task::SqliteTaskRepo;
 pub use templates::SqliteTemplateRepo;
 pub use tooling::SqliteToolingRepo;
+pub use uploads::SqliteUploadRepo;
 pub use usage::SqliteUsageRepo;
 
 use crate::codec::from_json;

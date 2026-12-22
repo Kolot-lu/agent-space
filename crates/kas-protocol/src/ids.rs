@@ -75,6 +75,14 @@ wire_id!(
     AttachmentId
 );
 wire_id!(
+    /// Opaque chunked-upload id string on the wire.
+    UploadId
+);
+wire_id!(
+    /// Opaque chunked-download id string on the wire.
+    DownloadId
+);
+wire_id!(
     /// Opaque memory-record id string on the wire.
     MemoryRecordId
 );

@@ -42,6 +42,7 @@ mod task;
 mod templates;
 mod timeline;
 mod tooling;
+mod transfer;
 mod usage;
 
 pub use agent::{
@@ -139,6 +140,10 @@ pub use tooling::{
     CatalogEntry, EnvBindingView, LaunchServers, LaunchSkillRef, McpRequest, McpServerView,
     ParsedServer, SkillView, ToolingService, TransportView, list_catalog, parse_mcp_json,
     project_skills_root,
+};
+pub use transfer::{
+    CHUNK_BYTES, DownloadChunk, DownloadInfo, DownloadSource, TransferService, UPLOAD_MAX_BYTES,
+    UploadState,
 };
 pub use usage::{BudgetInput, UsageService, UsageSummary, event_tokens};
 

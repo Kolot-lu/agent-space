@@ -13,6 +13,8 @@ import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
 import type { DevicePermission } from "./DevicePermission";
 import type { DeviceProfile } from "./DeviceProfile";
+import type { DownloadId } from "./DownloadId";
+import type { DownloadSource } from "./DownloadSource";
 import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
 import type { FeedEntryId } from "./FeedEntryId";
@@ -55,6 +57,7 @@ import type { SkillInputDto } from "./SkillInputDto";
 import type { StatsWindowDto } from "./StatsWindowDto";
 import type { TaskId } from "./TaskId";
 import type { TemplateSourceDto } from "./TemplateSourceDto";
+import type { UploadId } from "./UploadId";
 import type { UsageGroupDto } from "./UsageGroupDto";
 import type { UsageWindowDto } from "./UsageWindowDto";
 
@@ -648,7 +651,63 @@ ids: Array<AttachmentId>, } | { "type": "get_attachment_content",
 /**
  * Attachment whose image bytes to load.
  */
-id: AttachmentId, } | { "type": "resume_agent_now", 
+id: AttachmentId, } | { "type": "begin_upload", 
+/**
+ * Project that will own the attachment.
+ */
+project: ProjectId, 
+/**
+ * File name (no path separators).
+ */
+name: string, 
+/**
+ * Optional media type; guessed from the name when omitted.
+ */
+mime?: string, 
+/**
+ * Total size in bytes.
+ */
+size: number, 
+/**
+ * Lowercase hex SHA-256 of the whole file.
+ */
+sha256: string, } | { "type": "upload_chunk", 
+/**
+ * Upload from `BeginUpload`.
+ */
+upload: UploadId, 
+/**
+ * Offset of the first byte of this chunk.
+ */
+offset: number, 
+/**
+ * Chunk bytes, base64. Redacted in `Debug`.
+ */
+data: SensitiveString, } | { "type": "finish_upload", 
+/**
+ * Upload to finish.
+ */
+upload: UploadId, } | { "type": "cancel_upload", 
+/**
+ * Upload to cancel.
+ */
+upload: UploadId, } | { "type": "begin_download", 
+/**
+ * What to fetch.
+ */
+source: DownloadSource, } | { "type": "download_chunk", 
+/**
+ * Download from `BeginDownload`.
+ */
+download: DownloadId, 
+/**
+ * Offset of the first byte wanted.
+ */
+offset: number, } | { "type": "finish_download", 
+/**
+ * Download to finish.
+ */
+download: DownloadId, } | { "type": "resume_agent_now", 
 /**
  * Agent to resume now.
  */

@@ -40,4 +40,5 @@ pub mod summary_repo;
 pub mod task_repo;
 pub mod template_repo;
 pub mod tooling_repo;
+pub mod uploads;
 pub mod usage_repo;

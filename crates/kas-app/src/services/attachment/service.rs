@@ -112,7 +112,7 @@ impl AttachmentService {
             .path(att.project(), att.sha256(), att.name())
     }
 
-    async fn record_or_existing(
+    pub(crate) async fn record_or_existing(
         &self,
         project: ProjectId,
         name: String,

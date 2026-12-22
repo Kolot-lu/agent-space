@@ -76,6 +76,7 @@ pub use dto::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
     DailyTokensDto,
 };
+pub use dto::{DownloadDto, DownloadSource, UploadDto};
 pub use dto::{
     TemplateApplyReportDto, TemplateAutonomyDto, TemplateChangeDto, TemplateChangeOpDto,
     TemplateCountsDto, TemplateDto, TemplateItemKindDto, TemplateOriginDto, TemplatePreviewDto,
@@ -87,9 +88,9 @@ pub use error::{ApiError, ErrorCode};
 pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
-    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, ForgeLinkId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
-    QuestionId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis,
+    QuestionId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis, UploadId,
 };
 pub use output::CommandOutput;
 pub use remote::{

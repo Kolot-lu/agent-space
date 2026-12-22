@@ -58,6 +58,7 @@ pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
+pub use ports::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
 pub use services::{
@@ -94,6 +95,10 @@ pub use services::{
     derive_budget, derived_limits, detect_profile, event_tokens, format_human_size, guard_decision,
     list_catalog, next_wait, parse_mcp_json, project_skills_root, resolve_model, resolve_zone,
     result_prompt, rule_issue_line, run_chain, steps_for, upgrade_row,
+};
+pub use services::{
+    CHUNK_BYTES, DownloadChunk, DownloadInfo, DownloadSource, TransferService, UPLOAD_MAX_BYTES,
+    UploadState,
 };
 pub use services::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,

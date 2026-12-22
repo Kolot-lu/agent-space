@@ -40,6 +40,7 @@ mod task_timeline;
 mod templates;
 mod timeline;
 mod tooling;
+mod transfer;
 mod usage;
 
 pub use account_usage::{
@@ -161,6 +162,7 @@ pub use tooling::{
     McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto,
     McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto, SkillViewDto,
 };
+pub use transfer::{DownloadDto, DownloadSource, UploadDto};
 pub use usage::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
     DailyTokensDto, TokenBudgetDto, UsageGroupDto, UsageRowDto, UsageSummaryDto, UsageWindowDto,

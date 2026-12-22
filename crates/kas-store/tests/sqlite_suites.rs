@@ -87,6 +87,12 @@ async fn attachments_repo_suite() {
 }
 
 #[tokio::test]
+async fn uploads_repo_suite() {
+    let store = memory_store();
+    suites::uploads::run(&store.projects(), &store.uploads()).await;
+}
+
+#[tokio::test]
 async fn account_usage_repo_suite() {
     let store = memory_store();
     suites::account_usage::run(&store.account_usage()).await;

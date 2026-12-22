@@ -10,7 +10,9 @@ pub(crate) enum Parity {
 
 /// Exhaustive classification: a new [`Command`] variant fails to compile until listed.
 pub(crate) fn classify(command: &Command) -> Parity {
-    classify_tool(command).unwrap_or_else(|| classify_ui_only(command))
+    classify_tool(command)
+        .or_else(|| transfer_ui_only(command))
+        .unwrap_or_else(|| classify_ui_only(command))
 }
 
 #[allow(clippy::too_many_lines)]
@@ -168,6 +170,19 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
         Command::GetNotifySettings | Command::SetNotifyEvent { .. } => Some(Parity::UiOnly(
             "OS notification switches are a user setting",
         )),
+        _ => None,
+    }
+}
+
+fn transfer_ui_only(command: &Command) -> Option<Parity> {
+    match command {
+        Command::BeginUpload { .. }
+        | Command::UploadChunk { .. }
+        | Command::FinishUpload { .. }
+        | Command::CancelUpload { .. }
+        | Command::BeginDownload { .. }
+        | Command::DownloadChunk { .. }
+        | Command::FinishDownload { .. } => Some(Parity::UiOnly("binary transfer")),
         _ => None,
     }
 }
@@ -443,6 +458,13 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ImportArchive { .. } => "ImportArchive",
         Command::ListLimits => "ListLimits",
         Command::ListAccountUsage => "ListAccountUsage",
+        Command::BeginUpload { .. } => "BeginUpload",
+        Command::UploadChunk { .. } => "UploadChunk",
+        Command::FinishUpload { .. } => "FinishUpload",
+        Command::CancelUpload { .. } => "CancelUpload",
+        Command::BeginDownload { .. } => "BeginDownload",
+        Command::DownloadChunk { .. } => "DownloadChunk",
+        Command::FinishDownload { .. } => "FinishDownload",
         Command::AddAttachment { .. } => "AddAttachment",
         Command::AddAttachmentFromPath { .. } => "AddAttachmentFromPath",
         Command::GetAttachments { .. } => "GetAttachments",

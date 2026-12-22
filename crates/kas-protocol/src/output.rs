@@ -321,6 +321,23 @@ pub enum CommandOutput {
         /// Base64-encoded file bytes.
         data_base64: String,
     },
+    /// Where a chunked upload stands.
+    Upload {
+        /// Upload state.
+        upload: dto::UploadDto,
+    },
+    /// A prepared download.
+    Download {
+        /// Download description.
+        download: dto::DownloadDto,
+    },
+    /// One chunk of a download.
+    DownloadChunk {
+        /// Chunk bytes, base64.
+        data: String,
+        /// Whether this chunk reaches the end of the content.
+        eof: bool,
+    },
     /// Project memory size and embedder health.
     MemoryStatus {
         /// Status snapshot.

@@ -124,7 +124,8 @@ pub(super) fn assemble_services(
     ready: AfterRecovery,
     deps: Deps,
     wired: super::settings::SettingsWire,
-) -> AppServices {
+) -> anyhow::Result<AppServices> {
+    let transfer = super::transfer::build(store, &deps, &ready.data_dir)?;
     let templates = super::templates::build(
         store,
         &deps,
@@ -133,7 +134,8 @@ pub(super) fn assemble_services(
         &wired.secrets,
         &wired.changesets,
     );
-    AppServices {
+    Ok(AppServices {
+        transfer,
         changesets: wired.changesets,
         onboarding: wired.onboarding,
         tooling: wired.tooling,
@@ -188,7 +190,7 @@ pub(super) fn assemble_services(
             ready.settings,
         )),
         local_offset: ready.local_offset,
-    }
+    })
 }
 
 /// Builds [`SecretsService`] once for coordinator delete, `/ui` and `/mcp`.

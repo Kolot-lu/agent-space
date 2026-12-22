@@ -27,7 +27,7 @@ use kas_app::{
     OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
     RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
     RulesService, SecretsService, SettingsService, StatsService, StorageService, TemplateService,
-    TimelineService, ToolingService, UsageService,
+    TimelineService, ToolingService, TransferService, UsageService,
 };
 use kas_protocol::{ClientMessage, ServerMessage};
 use std::net::SocketAddr;
@@ -72,6 +72,7 @@ pub(crate) struct UiState {
     pub(crate) usage: Arc<UsageService>,
     pub(crate) stats: Arc<StatsService>,
     pub(crate) reviewer: Arc<ReviewerService>,
+    pub(crate) transfer: Arc<TransferService>,
     pub(crate) remote: Arc<RemoteAccessService>,
     pub(crate) folders: Arc<crate::DeviceFolders>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
@@ -168,6 +169,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             usage: Arc::clone(&state.usage),
             stats: Arc::clone(&state.stats),
             reviewer: Arc::clone(&state.reviewer),
+            transfer: Arc::clone(&state.transfer),
             remote: Arc::clone(&state.remote),
             folders: Arc::clone(&state.folders),
             set_semantic_search: Arc::clone(&state.set_semantic_search),

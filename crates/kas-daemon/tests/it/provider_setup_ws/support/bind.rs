@@ -221,6 +221,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         notify: kas_server::testing::test_notify_service(&deps).await,
         templates: bind_templates,
+        transfer: kas_server::testing::test_transfer_service(&deps).0,
         merge_queue,
         forge: bind_forge,
         reports: kas_server::testing::test_report_service(&deps, Arc::clone(&mailbox)),

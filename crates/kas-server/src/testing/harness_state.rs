@@ -84,4 +84,6 @@ pub struct UiHarness {
     pub templates: Arc<kas_app::TemplateService>,
     /// Recording git cloner behind template imports.
     pub template_cloner: Arc<kas_app::testing::FakeRepoCloner>,
+    /// In-memory files behind the transfer service.
+    pub transfer_files: Arc<kas_app::testing::FakeTransferFiles>,
 }

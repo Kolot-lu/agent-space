@@ -31,4 +31,5 @@ mod skills_e2e;
 mod state_block_e2e;
 mod templates_e2e;
 mod tooling_e2e;
+mod transfer_e2e;
 mod usage_e2e;

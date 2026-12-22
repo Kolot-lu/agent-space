@@ -211,6 +211,25 @@ impl Handler {
             }
             Command::GetAttachments { ids } => self.get_attachments(ids).await,
             Command::GetAttachmentContent { id } => self.get_attachment_content(id).await,
+            Command::BeginUpload {
+                project,
+                name,
+                mime,
+                size,
+                sha256,
+            } => self.begin_upload(project, name, mime, size, sha256).await,
+            Command::UploadChunk {
+                upload,
+                offset,
+                data,
+            } => self.upload_chunk(upload, offset, data).await,
+            Command::FinishUpload { upload } => self.finish_upload(upload).await,
+            Command::CancelUpload { upload } => self.cancel_upload(upload).await,
+            Command::BeginDownload { source } => self.begin_download(source).await,
+            Command::DownloadChunk { download, offset } => {
+                self.download_chunk(download, offset).await
+            }
+            Command::FinishDownload { download } => self.finish_download(download).await,
             Command::MemoryStatus { project_id } => self.memory_status(project_id).await,
             Command::SearchMemory {
                 project_id,

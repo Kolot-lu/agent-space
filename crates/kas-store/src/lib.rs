@@ -30,7 +30,7 @@ pub use repos::{
     SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo,
     SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
     SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo,
-    SqliteUsageRepo,
+    SqliteUploadRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -171,6 +171,12 @@ impl Store {
     #[must_use]
     pub fn attachments(&self) -> SqliteAttachmentRepo {
         SqliteAttachmentRepo::new(self.db.clone())
+    }
+
+    /// Unfinished chunked uploads sharing this store's connection.
+    #[must_use]
+    pub fn uploads(&self) -> SqliteUploadRepo {
+        SqliteUploadRepo::new(self.db.clone())
     }
 
     /// Stored work-report repository sharing this store's connection.

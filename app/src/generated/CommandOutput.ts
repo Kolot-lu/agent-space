@@ -18,6 +18,7 @@ import type { CommandId } from "./CommandId";
 import type { CommandRun } from "./CommandRun";
 import type { DirEntryDto } from "./DirEntryDto";
 import type { DoctorReport } from "./DoctorReport";
+import type { DownloadDto } from "./DownloadDto";
 import type { EnvFindingDto } from "./EnvFindingDto";
 import type { ExportReport } from "./ExportReport";
 import type { FeedEntryDto } from "./FeedEntryDto";
@@ -94,6 +95,7 @@ import type { TemplatePreviewDto } from "./TemplatePreviewDto";
 import type { TemplateSummaryDto } from "./TemplateSummaryDto";
 import type { TokenBudgetDto } from "./TokenBudgetDto";
 import type { UnixMillis } from "./UnixMillis";
+import type { UploadDto } from "./UploadDto";
 import type { UsageSummaryDto } from "./UsageSummaryDto";
 
 /**
@@ -371,7 +373,23 @@ mime: string,
 /**
  * Base64-encoded file bytes.
  */
-data_base64: string, } | { "type": "memory_status", 
+data_base64: string, } | { "type": "upload", 
+/**
+ * Upload state.
+ */
+upload: UploadDto, } | { "type": "download", 
+/**
+ * Download description.
+ */
+download: DownloadDto, } | { "type": "download_chunk", 
+/**
+ * Chunk bytes, base64.
+ */
+data: string, 
+/**
+ * Whether this chunk reaches the end of the content.
+ */
+eof: boolean, } | { "type": "memory_status", 
 /**
  * Status snapshot.
  */

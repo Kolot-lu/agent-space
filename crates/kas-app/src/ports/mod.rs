@@ -56,6 +56,7 @@ mod summarizer;
 mod system;
 mod templates;
 mod tooling;
+mod transfer;
 mod usage;
 mod user_presence;
 mod workspace;
@@ -151,6 +152,7 @@ pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
 pub use templates::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use tooling::ToolingRepo;
+pub use transfer::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};
 pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
 pub use user_presence::{UserPresence, UserPresenceOutcome};
 pub use workspace::{

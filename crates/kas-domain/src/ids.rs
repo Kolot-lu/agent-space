@@ -91,6 +91,14 @@ define_id!(
     AttachmentId
 );
 define_id!(
+    /// Identifies one chunked upload in progress.
+    UploadId
+);
+define_id!(
+    /// Identifies one chunked download session.
+    DownloadId
+);
+define_id!(
     /// Identifies a [`MemoryRecord`](crate::MemoryRecord).
     MemoryRecordId
 );

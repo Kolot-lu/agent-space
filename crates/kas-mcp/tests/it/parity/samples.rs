@@ -364,6 +364,36 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::GetAttachmentContent {
             id: kas_protocol::AttachmentId::new("a1"),
         },
+        Command::BeginUpload {
+            project: project.clone(),
+            name: "big.bin".into(),
+            mime: None,
+            size: 3,
+            sha256: "0".repeat(64),
+        },
+        Command::UploadChunk {
+            upload: kas_protocol::UploadId::new("u1"),
+            offset: 0,
+            data: kas_protocol::SensitiveString::new("AAAA"),
+        },
+        Command::FinishUpload {
+            upload: kas_protocol::UploadId::new("u1"),
+        },
+        Command::CancelUpload {
+            upload: kas_protocol::UploadId::new("u1"),
+        },
+        Command::BeginDownload {
+            source: kas_protocol::DownloadSource::Attachment {
+                id: kas_protocol::AttachmentId::new("a1"),
+            },
+        },
+        Command::DownloadChunk {
+            download: kas_protocol::DownloadId::new("d1"),
+            offset: 0,
+        },
+        Command::FinishDownload {
+            download: kas_protocol::DownloadId::new("d1"),
+        },
         Command::MemoryStatus {
             project_id: project.clone(),
         },

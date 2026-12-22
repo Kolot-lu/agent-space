@@ -21,6 +21,7 @@ fn sha256_abc_hex_is_stable() {
 fn pinned_migration_hashes() -> Vec<(&'static str, &'static str)> {
     let mut hashes = pinned_hashes_v1_to_v12().to_vec();
     hashes.extend_from_slice(pinned_hashes_v13_to_latest());
+    hashes.extend_from_slice(pinned_hashes_v37_on());
     hashes
 }
 
@@ -176,6 +177,13 @@ fn pinned_hashes_v13_to_latest() -> &'static [(&'static str, &'static str)] {
             "09027d36d7f2ff1c0688b4a505efd155e7a73351a799629742c01a3788cb03b2",
         ),
     ]
+}
+
+fn pinned_hashes_v37_on() -> &'static [(&'static str, &'static str)] {
+    &[(
+        "V37",
+        "da246f9716e26dc5051d7a4fde11ce81000770ecfcc78d2661831dec97897a59",
+    )]
 }
 
 #[test]

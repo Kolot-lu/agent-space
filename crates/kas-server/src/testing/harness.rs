@@ -173,6 +173,7 @@ pub async fn serve_ui_with(
         secrets: Arc::clone(&secrets_service),
         changesets: Arc::clone(&wired.changesets),
     });
+    let (transfer, transfer_files) = super::test_transfer_service(&deps);
     let models_dir = workspace_root.join("models");
     let set_semantic_search = test_semantic_switch(
         Arc::clone(&memory_fakes.embedder),
@@ -235,6 +236,7 @@ pub async fn serve_ui_with(
             overlap,
             notify,
             templates: Arc::clone(&templates),
+            transfer: Arc::clone(&transfer),
             merge_queue,
             forge,
             reports: Arc::clone(&reports),
@@ -314,5 +316,6 @@ pub async fn serve_ui_with(
         remote,
         templates,
         template_cloner,
+        transfer_files,
     }
 }

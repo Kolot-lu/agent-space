@@ -16,6 +16,7 @@ mod services;
 mod settings;
 mod startup;
 mod templates;
+mod transfer;
 mod wiring;
 
 pub(crate) use redaction::vault_chain;
@@ -263,7 +264,7 @@ async fn finish_compose(
             forge,
             notify,
         },
-    );
+    )?;
     startup::spawn_forge_resume(Arc::clone(&services.forge));
     services.reviewer.bind(
         Arc::clone(&services.agents),

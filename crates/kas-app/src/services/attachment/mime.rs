@@ -1,7 +1,7 @@
 //! Guess an attachment media type from a file name extension.
 
 /// Returns a media type for `name`, or `application/octet-stream` when unknown.
-pub(super) fn guess_mime(name: &str) -> String {
+pub(crate) fn guess_mime(name: &str) -> String {
     let ext = name
         .rsplit_once('.')
         .map_or("", |(_, ext)| ext)

@@ -32,4 +32,5 @@ mod semantic;
 mod stats;
 mod storage;
 mod templates;
+mod transfer;
 mod usage;
