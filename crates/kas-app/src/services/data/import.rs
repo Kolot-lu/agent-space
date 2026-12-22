@@ -1,7 +1,8 @@
 //! Writing an archive into the database: the real import.
 
 use super::choices::{
-    ImportChoice, ImportMode, ImportReport, ImportRequest, ProjectImportReport, ProjectOutcome,
+    ImportChoice, ImportMode, ImportProgress, ImportProgressFn, ImportReport, ImportRequest,
+    ProjectImportReport, ProjectOutcome,
 };
 use super::import_repos::{ResolvedRepos, resolve};
 use super::{DataService, is_restore_blocking};
@@ -25,6 +26,19 @@ impl DataService {
     /// projects the archive does not hold, and archives that are not project archives;
     /// backup and I/O failures.
     pub async fn import(&self, request: ImportRequest) -> AppResult<ImportReport> {
+        self.import_with_progress(request, &|_| {}).await
+    }
+
+    /// [`DataService::import`] that reports how many of the projects it will write
+    /// are done: once with `done == 0` before the first write, then after each project.
+    ///
+    /// # Errors
+    /// As [`DataService::import`].
+    pub async fn import_with_progress(
+        &self,
+        request: ImportRequest,
+        progress: ImportProgressFn<'_>,
+    ) -> AppResult<ImportReport> {
         let deps = self.archive_deps()?;
         let unpacked = deps.unpacker.unpack(&request.path).await?;
         let manifest = deps.source.read_manifest(unpacked.dir()).await?;
@@ -44,6 +58,14 @@ impl DataService {
         } else {
             None
         };
+        let writing = request
+            .per_project
+            .iter()
+            .filter(|choice| choice.mode != ImportMode::Skip)
+            .count();
+        let total = u32::try_from(writing).unwrap_or(u32::MAX);
+        let mut done = 0;
+        progress(ImportProgress { done, total });
         let mut projects = Vec::with_capacity(manifest.projects.len());
         let mut index_queued = Vec::new();
         for entry in &manifest.projects {
@@ -59,6 +81,10 @@ impl DataService {
             };
             if let ProjectOutcome::Imported { project, .. } = &report.outcome {
                 self.announce(*project, &mut index_queued).await;
+            }
+            if report.outcome != ProjectOutcome::Skipped {
+                done += 1;
+                progress(ImportProgress { done, total });
             }
             projects.push(report);
         }

@@ -1,6 +1,7 @@
 //! Ports and value types for the project archive (`.agentspace`, format v1).
 
 use crate::AppResult;
+use crate::ports::CancelFlag;
 use kas_domain::{ProjectId, Redactor};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -134,6 +135,21 @@ pub trait ArchiveSink: Send + Sync {
         plan: &ArchivePlan,
         progress: ProgressFn<'_>,
     ) -> AppResult<ArchiveManifest>;
+
+    /// Like [`ArchiveSink::write`], but stops with [`crate::AppError::Cancelled`] soon
+    /// after `cancel` is set. The writer has finished (and released the file) when this
+    /// returns. The default ignores the flag.
+    ///
+    /// # Errors
+    /// As [`ArchiveSink::write`], plus [`crate::AppError::Cancelled`].
+    async fn write_cancellable(
+        &self,
+        plan: &ArchivePlan,
+        progress: ProgressFn<'_>,
+        _cancel: &CancelFlag,
+    ) -> AppResult<ArchiveManifest> {
+        self.write(plan, progress).await
+    }
 }
 
 /// What a project directory of an unpacked archive holds, without importing it.

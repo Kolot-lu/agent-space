@@ -4,6 +4,7 @@ import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
 import type { ApproveOutcome } from "./ApproveOutcome";
+import type { ArchivePreview } from "./ArchivePreview";
 import type { AttachmentDto } from "./AttachmentDto";
 import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { AutonomyState } from "./AutonomyState";
@@ -18,11 +19,13 @@ import type { CommandRun } from "./CommandRun";
 import type { DirEntryDto } from "./DirEntryDto";
 import type { DoctorReport } from "./DoctorReport";
 import type { EnvFindingDto } from "./EnvFindingDto";
+import type { ExportReport } from "./ExportReport";
 import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { ForgeAccountDto } from "./ForgeAccountDto";
 import type { ForgeViewDto } from "./ForgeViewDto";
+import type { ImportReport } from "./ImportReport";
 import type { LimitState } from "./LimitState";
 import type { McpCatalogEntryDto } from "./McpCatalogEntryDto";
 import type { McpJsonParseDto } from "./McpJsonParseDto";
@@ -299,7 +302,19 @@ outcome: RestoreOutcome, } | { "type": "backup_keep_daily",
 /**
  * Stored keep count.
  */
-keep: number, } | { "type": "limits", 
+keep: number, } | { "type": "export_report", 
+/**
+ * Report.
+ */
+report: ExportReport, } | { "type": "archive_preview", 
+/**
+ * Preview.
+ */
+preview: ArchivePreview, } | { "type": "import_report", 
+/**
+ * Report.
+ */
+report: ImportReport, } | { "type": "limits", 
 /**
  * Active limits.
  */

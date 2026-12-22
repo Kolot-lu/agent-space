@@ -231,4 +231,28 @@ pub enum Event {
         /// Link after the change.
         link: ForgeLinkDto,
     },
+    /// Rows or bytes of the running export moved forward (throttled by the writer).
+    ExportProgress {
+        /// Project being written.
+        project: ProjectId,
+        /// Its name.
+        name: String,
+        /// 1-based position of the project in this export.
+        index: u32,
+        /// Projects in this export.
+        total: u32,
+        /// Entity file being written.
+        entity: String,
+        /// Rows written so far in that file.
+        rows: u64,
+        /// Bytes of the output file so far.
+        bytes: u64,
+    },
+    /// The running import finished another project.
+    ImportProgress {
+        /// Projects finished so far.
+        done: u32,
+        /// Projects that will be written.
+        total: u32,
+    },
 }

@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod cancel;
 #[path = "../common/mod.rs"]
 mod common;
 mod integrity;

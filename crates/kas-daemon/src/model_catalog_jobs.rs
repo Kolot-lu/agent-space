@@ -128,5 +128,6 @@ fn app_error_kind(err: &AppError) -> &'static str {
         AppError::Validation(_) => "validation",
         AppError::Busy(_) => "busy",
         AppError::Conflict(_) => "conflict",
+        AppError::Cancelled(_) => "cancelled",
     }
 }

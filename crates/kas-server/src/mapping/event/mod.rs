@@ -55,10 +55,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
             status: super::provider_setup_status(&status),
         },
         AppEvent::ProviderInstallProgress { provider, progress } => {
-            Event::ProviderInstallProgress {
-                provider: provider.as_str().to_owned(),
-                progress: super::install_progress(&progress),
-            }
+            install_progress(&provider, &progress)
         }
         AppEvent::ProviderModelsChanged { provider } => Event::ProviderModelsChanged {
             provider: provider.as_str().to_owned(),
@@ -118,9 +115,46 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::ForgeChanged(link) => forge_changed(&link),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
+        archive @ (AppEvent::ExportProgress { .. } | AppEvent::ImportProgress { .. }) => {
+            return archive_progress(archive);
+        }
         RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
     .into()
+}
+
+fn install_progress(
+    provider: &kas_domain::ProviderId,
+    progress: &kas_app::InstallProgress,
+) -> Event {
+    Event::ProviderInstallProgress {
+        provider: provider.as_str().to_owned(),
+        progress: super::install_progress(progress),
+    }
+}
+
+fn archive_progress(event: AppEvent) -> Option<Event> {
+    match event {
+        AppEvent::ExportProgress {
+            project,
+            name,
+            index,
+            total,
+            entity,
+            rows,
+            bytes,
+        } => Some(Event::ExportProgress {
+            project: wire::ProjectId::new(project.to_string()),
+            name,
+            index,
+            total,
+            entity,
+            rows,
+            bytes,
+        }),
+        AppEvent::ImportProgress { done, total } => Some(Event::ImportProgress { done, total }),
+        _ => None,
+    }
 }
 
 fn memory_changed(project: kas_domain::ProjectId) -> Event {

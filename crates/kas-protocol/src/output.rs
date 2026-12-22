@@ -244,6 +244,21 @@ pub enum CommandOutput {
         /// Stored keep count.
         keep: u32,
     },
+    /// Result of an export.
+    ExportReport {
+        /// Report.
+        report: dto::ExportReport,
+    },
+    /// Dry-run preview of an archive.
+    ArchivePreview {
+        /// Preview.
+        preview: dto::ArchivePreview,
+    },
+    /// Result of an import.
+    ImportReport {
+        /// Report.
+        report: dto::ImportReport,
+    },
     /// Active provider limit timers.
     Limits {
         /// Active limits.

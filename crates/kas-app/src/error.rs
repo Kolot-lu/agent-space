@@ -42,6 +42,9 @@ pub enum AppError {
     /// A create-only operation hit an existing resource (for example a checkpoint number).
     #[error("{0}")]
     Conflict(String),
+    /// The operation was cancelled by the user before it finished.
+    #[error("{0}")]
+    Cancelled(String),
 }
 
 /// Result alias for application ports and services.

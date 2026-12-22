@@ -21,6 +21,9 @@ import {
 import { formatByteSize } from "./format";
 import { RestoreOverlay } from "./restore-overlay";
 import { SemanticSearchRow } from "./semantic-row";
+import type { ExportController } from "./export-controller";
+import type { ImportController } from "./import-controller";
+import { MoveProjects } from "./move-projects-row";
 
 export type DataSettingsProps = {
   readonly client: DaemonClient;
@@ -32,6 +35,9 @@ export type DataSettingsProps = {
   readonly currentProject?: Project | null;
   readonly onOpenProjectMemory?: (project: Project) => void;
   readonly semanticController?: SemanticSearchController;
+  /** Injected controllers for tests and screenshots. */
+  readonly exportController?: ExportController;
+  readonly importController?: ImportController;
 };
 
 /**
@@ -61,7 +67,6 @@ export function DataSettings(props: DataSettingsProps) {
   });
 
   const nowMs = signal(controller.nowMs());
-
   return (
     <SettingsPage
       testID="data-settings"
@@ -254,6 +259,11 @@ export function DataSettings(props: DataSettingsProps) {
                   </Text>
                 </View>
               </If>
+              <MoveProjects
+                client={props.client}
+                exportController={props.exportController}
+                importController={props.importController}
+              />
             </Panel>
           </View>
         )}

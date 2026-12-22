@@ -76,6 +76,7 @@ pub(crate) struct UiState {
     pub(crate) doctor: DoctorRunner,
     pub(crate) identity: DaemonIdentity,
     pub(crate) shutdown: ShutdownHandle,
+    pub(crate) archive_jobs: Arc<crate::handle::ArchiveJobs>,
     pub(crate) token: Arc<str>,
 }
 
@@ -170,6 +171,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             identity: state.identity.clone(),
             shutdown: state.shutdown.clone(),
         },
+        Arc::clone(&state.archive_jobs),
     ));
     let mut events = Some(state.deps.bus.subscribe());
     serve_authenticated(&mut sender, &mut receiver, handler, session, &mut events).await;

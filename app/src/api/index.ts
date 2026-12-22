@@ -53,6 +53,12 @@ export {
 } from "./autonomy";
 export * from "./secrets";
 export {
+  cancelExport,
+  exportProjects,
+  importArchive,
+  inspectArchive,
+} from "./archive";
+export {
   listQuestions,
   getQuestion,
   answerQuestion,

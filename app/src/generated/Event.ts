@@ -222,4 +222,40 @@ project: ProjectId,
 /**
  * Link after the change.
  */
-link: ForgeLinkDto, };
+link: ForgeLinkDto, } | { "type": "export_progress", 
+/**
+ * Project being written.
+ */
+project: ProjectId, 
+/**
+ * Its name.
+ */
+name: string, 
+/**
+ * 1-based position of the project in this export.
+ */
+index: number, 
+/**
+ * Projects in this export.
+ */
+total: number, 
+/**
+ * Entity file being written.
+ */
+entity: string, 
+/**
+ * Rows written so far in that file.
+ */
+rows: number, 
+/**
+ * Bytes of the output file so far.
+ */
+bytes: number, } | { "type": "import_progress", 
+/**
+ * Projects finished so far.
+ */
+done: number, 
+/**
+ * Projects that will be written.
+ */
+total: number, };

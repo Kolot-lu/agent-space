@@ -76,6 +76,8 @@ pub struct UiHarness {
     pub forge_client: Arc<kas_app::testing::FakeForge>,
     /// In-memory forge links tests may seed.
     pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
+    /// Double behind the project archive ports.
+    pub archive: Arc<super::FakeArchive>,
     /// Remote device service shared with the server.
     pub remote: Arc<kas_app::RemoteAccessService>,
 }

@@ -2,6 +2,7 @@
 
 mod account_usage;
 mod agents;
+mod archive;
 mod attachments;
 mod autonomy;
 mod backup;
@@ -63,6 +64,7 @@ use kas_protocol::{CommandOutput, Outcome};
 use std::future::Future;
 use std::sync::Arc;
 
+pub(crate) use archive::ArchiveJobs;
 pub(crate) use session_guard::Session;
 
 /// [`MAX_LIST_LIMIT`] as the `u32` the audit repo takes.
@@ -85,6 +87,7 @@ pub(crate) struct Handler {
     checkpoints: Arc<CheckpointService>,
     timeline: Arc<TimelineService>,
     data: Arc<DataService>,
+    archive_jobs: Arc<ArchiveJobs>,
     limits: Arc<LimitService>,
     coordinator: Arc<CoordinatorService>,
     settings: Arc<SettingsService>,
@@ -127,6 +130,7 @@ impl Handler {
         coordinator: Arc<CoordinatorService>,
         settings: Arc<SettingsService>,
         host: UiHost,
+        archive_jobs: Arc<ArchiveJobs>,
     ) -> Self {
         let tasks = TaskService::new(deps.clone());
         tasks.bind_agents(Arc::clone(&agents));
@@ -143,6 +147,7 @@ impl Handler {
             checkpoints: host.checkpoints,
             timeline: host.timeline,
             data: host.data,
+            archive_jobs,
             limits: host.limits,
             coordinator,
             settings,

@@ -84,6 +84,18 @@ pub struct RepoReport {
     pub outcome: RepoOutcome,
 }
 
+/// Projects written so far by an import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportProgress {
+    /// Projects finished (imported or failed).
+    pub done: u32,
+    /// Projects the import will write.
+    pub total: u32,
+}
+
+/// Progress callback for [`super::DataService::import_with_progress`].
+pub type ImportProgressFn<'a> = &'a (dyn Fn(ImportProgress) + Send + Sync);
+
 /// Result of one project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectOutcome {

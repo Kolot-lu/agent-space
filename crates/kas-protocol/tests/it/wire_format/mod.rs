@@ -4,6 +4,7 @@
 
 mod account_usage;
 mod agent;
+mod archive;
 mod attachments;
 mod autonomy;
 mod changesets;

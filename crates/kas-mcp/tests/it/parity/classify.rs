@@ -192,6 +192,9 @@ fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = rules_ui_only(command) {
         return parity;
     }
+    if let Some(parity) = data_ui_only(command) {
+        return parity;
+    }
     match command {
         Command::ListProjects | Command::CreateProject { .. } | Command::InspectFolder { .. } => {
             Parity::UiOnly("outside one project's scope; client toolset later")
@@ -245,12 +248,6 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::GetPanicPreview | Command::Panic => {
             Parity::UiOnly("destructive device-wide stop; UI-only")
         }
-        Command::ListBackups
-        | Command::CreateBackup
-        | Command::RestoreBackup { .. }
-        | Command::SetBackupKeepDaily { .. } => {
-            Parity::UiOnly("device-wide data; restore replaces every project")
-        }
         Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
         Command::ListAccountUsage => Parity::UiOnly("device-wide account usage"),
         Command::AddAttachment { .. }
@@ -280,6 +277,24 @@ fn classify_ui_only(command: &Command) -> Parity {
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
         _ => Parity::UiOnly("unclassified"),
     }
+}
+
+fn data_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::ListBackups
+        | Command::CreateBackup
+        | Command::RestoreBackup { .. }
+        | Command::SetBackupKeepDaily { .. } => {
+            Parity::UiOnly("device-wide data; restore replaces every project")
+        }
+        Command::ExportProjects { .. }
+        | Command::CancelExport
+        | Command::InspectArchive { .. }
+        | Command::ImportArchive { .. } => {
+            Parity::UiOnly("project archives move data between computers; the user picks the files")
+        }
+        _ => return None,
+    })
 }
 
 fn mcp_settings_ui_only(command: &Command) -> Option<Parity> {
@@ -409,6 +424,10 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CreateBackup => "CreateBackup",
         Command::RestoreBackup { .. } => "RestoreBackup",
         Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
+        Command::ExportProjects { .. } => "ExportProjects",
+        Command::CancelExport => "CancelExport",
+        Command::InspectArchive { .. } => "InspectArchive",
+        Command::ImportArchive { .. } => "ImportArchive",
         Command::ListLimits => "ListLimits",
         Command::ListAccountUsage => "ListAccountUsage",
         Command::AddAttachment { .. } => "AddAttachment",

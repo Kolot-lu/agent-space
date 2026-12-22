@@ -67,10 +67,10 @@ pub use context::ContextService;
 pub use coordinator::CoordinatorService;
 pub use data::{
     ArchiveDeps, ArchivePreview, DEFAULT_KEEP_DAILY, DataService, ENTITY_VERSION, ExportReport,
-    ExportRequest, ExportSelection, FormatUpgrade, ImportChoice, ImportMode, ImportReport,
-    ImportRequest, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport, ProjectImportReport,
-    ProjectOutcome, ProjectPreview, RepoChoice, RepoOutcome, RepoPreview, RepoReport,
-    RepoSelection, UpgradeStep, run_chain, steps_for, upgrade_row,
+    ExportRequest, ExportSelection, FormatUpgrade, ImportChoice, ImportMode, ImportProgress,
+    ImportProgressFn, ImportReport, ImportRequest, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport,
+    ProjectImportReport, ProjectOutcome, ProjectPreview, RepoChoice, RepoOutcome, RepoPreview,
+    RepoReport, RepoSelection, UpgradeStep, run_chain, steps_for, upgrade_row,
 };
 pub use forge::{ForgeClients, ForgeService, next_wait};
 pub use limit::{

@@ -68,6 +68,11 @@ pub use dto::{
     UsageWindowDto, WaitMode,
 };
 pub use dto::{
+    ArchiveOptions, ArchiveOrigin, ArchivePreview, EntityCount, ExportReport, ExportedProject,
+    FormatUpgrade, ImportChoice, ImportMode, ImportReport, ProjectImportReport, ProjectOutcome,
+    ProjectPreview, RepoChoice, RepoOutcome, RepoPreview, RepoReport, RepoSelection,
+};
+pub use dto::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
     DailyTokensDto,
 };

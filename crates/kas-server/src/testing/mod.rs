@@ -9,6 +9,7 @@
     clippy::unwrap_used
 )]
 
+mod archive;
 mod changesets;
 mod forge;
 mod harness;
@@ -282,6 +283,7 @@ pub fn fake_doctor_runner() -> DoctorRunner {
     })
 }
 
+pub use archive::FakeArchive;
 pub use changesets::{TestChangesetDeps, TestChangesets, test_changeset_services};
 pub use forge::test_forge;
 pub use harness::{serve_ui, serve_ui_with};

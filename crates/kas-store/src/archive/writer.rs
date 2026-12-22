@@ -8,7 +8,8 @@ use crate::db::Db;
 use crate::error::StoreError;
 use kas_app::{
     ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, AppResult, ArchiveManifest, ArchivePlan,
-    ArchiveProject, ArchiveSink, ExportProgress, MANIFEST_FILE, ManifestProject, ProgressFn,
+    ArchiveProject, ArchiveSink, CancelFlag, ExportProgress, MANIFEST_FILE, ManifestProject,
+    ProgressFn,
 };
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -38,9 +39,19 @@ impl ArchiveSink for ArchiveWriter {
         plan: &ArchivePlan,
         progress: ProgressFn<'_>,
     ) -> AppResult<ArchiveManifest> {
+        self.write_cancellable(plan, progress, &CancelFlag::default())
+            .await
+    }
+
+    async fn write_cancellable(
+        &self,
+        plan: &ArchivePlan,
+        progress: ProgressFn<'_>,
+        cancel: &CancelFlag,
+    ) -> AppResult<ArchiveManifest> {
         let (tx, mut rx) = unbounded_channel();
-        let (db, plan) = (self.db.clone(), plan.clone());
-        let mut task = tokio::task::spawn_blocking(move || run(&db, &plan, &tx));
+        let (db, plan, cancel) = (self.db.clone(), plan.clone(), cancel.clone());
+        let mut task = tokio::task::spawn_blocking(move || run(&db, &plan, &tx, &cancel));
         let result = loop {
             tokio::select! {
                 Some(event) = rx.recv() => progress(event),
@@ -58,12 +69,13 @@ fn run(
     db: &Db,
     plan: &ArchivePlan,
     tx: &UnboundedSender<ExportProgress>,
+    cancel: &CancelFlag,
 ) -> Result<ArchiveManifest, StoreError> {
     let file = File::create(&plan.path)?;
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let mut projects = Vec::with_capacity(plan.projects.len());
     for project in &plan.projects {
-        projects.push(write_project(db, &mut zip, plan, project, tx)?);
+        projects.push(write_project(db, &mut zip, plan, project, (tx, cancel))?);
     }
     let manifest = ArchiveManifest {
         format: ARCHIVE_FORMAT.to_owned(),
@@ -88,8 +100,10 @@ fn write_project<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
     plan: &ArchivePlan,
     project: &ArchiveProject,
-    tx: &UnboundedSender<ExportProgress>,
+    (tx, cancel): (&UnboundedSender<ExportProgress>, &CancelFlag),
 ) -> Result<ManifestProject, StoreError> {
+    let stop = || check(cancel);
+    stop()?;
     let id = project.id.to_string();
     let dir = format!("projects/{id}/");
     let scrub = Scrub::new(project.redactor.as_deref(), secret_names(db, &id)?);
@@ -115,7 +129,9 @@ fn write_project<W: Write + Seek>(
         let mut entry = Entry::begin(zip, &format!("{dir}{}", spec.file))?;
         let conn = db.lock()?;
         let mut done = 0;
+        stop()?;
         let rows = stream_rows(&conn, spec, &id, &mut |mut data| {
+            stop()?;
             scrub.apply(spec.file, &mut data);
             entry.line(&data)?;
             done += 1;
@@ -131,14 +147,19 @@ fn write_project<W: Write + Seek>(
     if plan.options.include_index {
         let mut entry = Entry::begin(zip, &format!("{dir}{VECTORS_FILE}"))?;
         let conn = db.lock()?;
-        let rows = stream_vectors(&conn, &id, &mut |data| entry.line(&data))?;
+        let rows = stream_vectors(&conn, &id, &mut |data| {
+            stop()?;
+            entry.line(&data)
+        })?;
         drop(conn);
         entities.insert(VECTORS_FILE.to_owned(), entry.finish(rows));
         progress(VECTORS_FILE, rows);
     }
+    stop()?;
     if let Some(root) = &project.skills_root {
         write_skills(db, zip, &id, &dir, root, &mut entities)?;
     }
+    stop()?;
     if plan.options.include_attachments {
         write_blobs(db, zip, &id, &dir, &mut entities)?;
     }
@@ -148,6 +169,14 @@ fn write_project<W: Write + Seek>(
         dir,
         entities,
     })
+}
+
+fn check(cancel: &CancelFlag) -> Result<(), StoreError> {
+    if cancel.is_cancelled() {
+        Err(StoreError::Cancelled)
+    } else {
+        Ok(())
+    }
 }
 
 fn secret_names(db: &Db, project: &str) -> Result<BTreeMap<String, String>, StoreError> {

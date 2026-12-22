@@ -25,7 +25,9 @@ pub(crate) fn api_error(err: AppError) -> ApiError {
             code: ErrorCode::ProviderUnavailable,
             message,
         },
-        AppError::Runtime(message) | AppError::Validation(message) => ApiError {
+        AppError::Runtime(message)
+        | AppError::Validation(message)
+        | AppError::Cancelled(message) => ApiError {
             code: ErrorCode::BadRequest,
             message,
         },

@@ -9,8 +9,8 @@ mod types;
 mod upgrade;
 
 pub use choices::{
-    ImportChoice, ImportMode, ImportReport, ImportRequest, ProjectImportReport, ProjectOutcome,
-    RepoChoice, RepoOutcome, RepoReport, RepoSelection,
+    ImportChoice, ImportMode, ImportProgress, ImportProgressFn, ImportReport, ImportRequest,
+    ProjectImportReport, ProjectOutcome, RepoChoice, RepoOutcome, RepoReport, RepoSelection,
 };
 pub use types::{
     ArchiveDeps, ArchivePreview, ExportReport, ExportRequest, ExportSelection, FormatUpgrade,

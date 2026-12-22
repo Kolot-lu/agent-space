@@ -174,6 +174,7 @@ pub struct UiServer {
     doctor: DoctorRunner,
     identity: DaemonIdentity,
     shutdown: ShutdownHandle,
+    archive_jobs: Arc<handle::ArchiveJobs>,
     token: Arc<str>,
 }
 
@@ -236,6 +237,7 @@ impl UiServer {
             doctor: host.doctor,
             identity: host.identity,
             shutdown: host.shutdown,
+            archive_jobs: Arc::default(),
             token: Arc::from(token),
         }
     }
@@ -293,6 +295,7 @@ impl UiServer {
             doctor: self.doctor,
             identity: self.identity,
             shutdown: self.shutdown,
+            archive_jobs: self.archive_jobs,
             token: self.token,
         }
     }

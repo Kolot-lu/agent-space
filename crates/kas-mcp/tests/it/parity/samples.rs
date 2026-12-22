@@ -326,6 +326,23 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             name: "kas-20200101-000000-manual-v9.db".into(),
         },
         Command::SetBackupKeepDaily { keep: 7 },
+        Command::ExportProjects {
+            projects: vec![project.clone()],
+            options: kas_protocol::ArchiveOptions {
+                include_history: false,
+                include_index: false,
+                include_attachments: false,
+            },
+            path: "/tmp/out.agentspace".into(),
+        },
+        Command::CancelExport,
+        Command::InspectArchive {
+            path: "/tmp/in.agentspace".into(),
+        },
+        Command::ImportArchive {
+            path: "/tmp/in.agentspace".into(),
+            choices: Vec::new(),
+        },
         Command::ListLimits,
         Command::ListAccountUsage,
         Command::ResumeAgentNow {

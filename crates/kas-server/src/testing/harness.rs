@@ -99,6 +99,12 @@ pub async fn serve_ui_with(
         Arc::clone(&deps.agents),
         9,
     );
+    let archive = Arc::new(super::FakeArchive::default());
+    data.attach_archive(archive.deps(
+        Arc::new(kas_app::testing::FakeSecretRepo::new()),
+        Arc::new(kas_app::testing::FakeFolderScanner::new()),
+        Arc::clone(&deps.bus),
+    ));
     let secrets = Arc::new(InMemorySecretStore::new());
     let (secrets_service, secret_files) =
         super::test_secrets_service(&deps, Arc::clone(&secrets) as Arc<dyn SecretStore>);
@@ -291,6 +297,7 @@ pub async fn serve_ui_with(
         merge_entries,
         forge_client,
         forge_links,
+        archive,
         remote,
     }
 }

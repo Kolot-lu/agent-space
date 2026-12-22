@@ -2,6 +2,7 @@
 
 mod account_usage;
 mod agent;
+mod archive;
 mod attachment;
 mod autonomy;
 mod backup;
@@ -46,6 +47,11 @@ pub use account_usage::{
 pub use agent::{
     Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, RepoCheckout,
     TokenUsage,
+};
+pub use archive::{
+    ArchiveOptions, ArchiveOrigin, ArchivePreview, EntityCount, ExportReport, ExportedProject,
+    FormatUpgrade, ImportChoice, ImportMode, ImportReport, ProjectImportReport, ProjectOutcome,
+    ProjectPreview, RepoChoice, RepoOutcome, RepoPreview, RepoReport, RepoSelection,
 };
 pub use attachment::{AttachmentDto, AttachmentKind};
 pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReason, Budget};

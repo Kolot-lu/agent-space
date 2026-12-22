@@ -226,6 +226,30 @@ pub enum AppEvent {
     RemoteClientsChanged,
     /// A forge link (issue, pull request, review thread or CI failure) changed.
     ForgeChanged(ForgeLink),
+    /// The running project export moved forward (published for UI clients).
+    ExportProgress {
+        /// Project being written.
+        project: ProjectId,
+        /// Its name.
+        name: String,
+        /// 1-based position of the project in this export.
+        index: u32,
+        /// Projects in this export.
+        total: u32,
+        /// Entity file being written.
+        entity: String,
+        /// Rows written so far in that file.
+        rows: u64,
+        /// Bytes of the output file so far.
+        bytes: u64,
+    },
+    /// The running project import finished another project.
+    ImportProgress {
+        /// Projects finished so far.
+        done: u32,
+        /// Projects that will be written.
+        total: u32,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

@@ -10,12 +10,13 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-testing = ["dep:tokio-tungstenite", "kas-app/testing"]
+testing = ["dep:async-trait", "dep:tokio-tungstenite", "kas-app/testing"]
 
 [dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
+async-trait = { workspace = true, optional = true }
 axum = { workspace = true, features = ["ws"] }
 base64 = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

@@ -2,12 +2,12 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, DevicePermission,
-    EnvImportItemDto, Estimate, ForgeSettingsDto, IsolationMode, McpServerWriteDto, MemoryKind,
-    MergeCheckDto, ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput,
-    PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat,
-    RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto,
-    StatsWindowDto, UsageGroupDto, UsageWindowDto,
+    AgentKind, ArchiveOptions, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits,
+    DevicePermission, EnvImportItemDto, Estimate, ForgeSettingsDto, ImportChoice, IsolationMode,
+    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, PermissionMode,
+    PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto,
+    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
+    SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -618,6 +618,35 @@ pub enum Command {
     SetBackupKeepDaily {
         /// Number of daily backups to retain.
         keep: u32,
+    },
+    /// Writes the chosen projects into a `.agentspace` file on the daemon machine, with
+    /// `export_progress` events. One export runs at a time. UI-only.
+    /// Returns [`CommandOutput::ExportReport`](crate::CommandOutput::ExportReport).
+    ExportProjects {
+        /// Projects to write; must not be empty.
+        projects: Vec<ProjectId>,
+        /// Optional sections.
+        options: ArchiveOptions,
+        /// Absolute output path; must not exist yet.
+        path: String,
+    },
+    /// Stops the running export and removes its partial file. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    CancelExport,
+    /// Reads an archive and returns what importing it would do. Writes nothing. UI-only.
+    /// Returns [`CommandOutput::ArchivePreview`](crate::CommandOutput::ArchivePreview).
+    InspectArchive {
+        /// Absolute path of the archive on the daemon machine.
+        path: String,
+    },
+    /// Imports an archive as chosen per project, after a database backup, with
+    /// `import_progress` events. UI-only.
+    /// Returns [`CommandOutput::ImportReport`](crate::CommandOutput::ImportReport).
+    ImportArchive {
+        /// Absolute path of the archive on the daemon machine.
+        path: String,
+        /// One decision per archived project; projects without one are skipped.
+        choices: Vec<ImportChoice>,
     },
     /// Lists active provider limits. UI-only (device-wide).
     /// Returns [`CommandOutput::Limits`](crate::CommandOutput::Limits).

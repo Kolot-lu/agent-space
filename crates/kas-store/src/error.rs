@@ -28,6 +28,9 @@ pub enum StoreError {
     /// Mutex poisoned or other internal store failure.
     #[error("{0}")]
     Internal(String),
+    /// The caller asked an operation to stop.
+    #[error("cancelled")]
+    Cancelled,
 }
 
 impl From<StoreError> for AppError {
@@ -36,6 +39,7 @@ impl From<StoreError> for AppError {
             StoreError::SchemaTooNew { found, supported } => AppError::Validation(format!(
                 "This database was created by a newer Agent Space (schema {found}, this app supports {supported}). Update the app, or restore an older backup: kas backup list / kas backup restore <name>."
             )),
+            StoreError::Cancelled => AppError::Cancelled("export cancelled".to_owned()),
             other => AppError::Storage(other.to_string()),
         }
     }

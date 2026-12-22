@@ -2,7 +2,7 @@
 
 use super::DataService;
 use super::types::{ArchiveDeps, ExportReport, ExportRequest, ExportSelection, ProjectExport};
-use crate::ports::{ArchivePlan, ArchiveProject, ProgressFn};
+use crate::ports::{ArchivePlan, ArchiveProject, CancelFlag, ProgressFn};
 use crate::services::tooling::project_skills_root;
 use crate::{AppError, AppResult};
 use kas_domain::{Project, ProjectId};
@@ -24,6 +24,21 @@ impl DataService {
         request: ExportRequest,
         progress: ProgressFn<'_>,
     ) -> AppResult<ExportReport> {
+        self.export_cancellable(request, progress, &CancelFlag::default())
+            .await
+    }
+
+    /// [`DataService::export`] that stops once `cancel` is set. The partial file is
+    /// removed only after the writer has returned.
+    ///
+    /// # Errors
+    /// As [`DataService::export`], plus [`AppError::Cancelled`].
+    pub async fn export_cancellable(
+        &self,
+        request: ExportRequest,
+        progress: ProgressFn<'_>,
+        cancel: &CancelFlag,
+    ) -> AppResult<ExportReport> {
         let deps = self.archive_deps()?;
         if request.path.exists() {
             return Err(AppError::Validation(format!(
@@ -44,7 +59,7 @@ impl DataService {
             exported_at: now_rfc3339()?,
             source: deps.origin.clone(),
         };
-        let manifest = match deps.sink.write(&plan, progress).await {
+        let manifest = match deps.sink.write_cancellable(&plan, progress, cancel).await {
             Ok(manifest) => manifest,
             Err(err) => {
                 let _ = std::fs::remove_file(&part);
