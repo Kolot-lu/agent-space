@@ -76,14 +76,13 @@ async fn apply_adds_every_part_as_one_changeset_and_undo_reverses_it() {
         fx.autonomy.get(fx.other).await.expect("autonomy").policy,
         semi_policy()
     );
+    // Scratch folders carry the process id, so other tests running in parallel don't matter.
+    let mine = format!("kas-template-{}-", std::process::id());
     assert!(
         std::fs::read_dir(std::env::temp_dir())
             .expect("tmp")
             .flatten()
-            .all(|entry| !entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("kas-template-")),
+            .all(|entry| !entry.file_name().to_string_lossy().starts_with(&mine)),
         "staging folder removed"
     );
 

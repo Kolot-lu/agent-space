@@ -109,9 +109,7 @@ impl TemplateService {
             }
             TemplateSource::Git { url, path } => {
                 let url = url.trim().to_owned();
-                let scratch = std::env::temp_dir()
-                    .join(format!("kas-template-{}", self.d.deps.ids.next_uuid()));
-                let doc = read_git(self.d.cloner.as_ref(), scratch, &url, path.as_deref()).await?;
+                let doc = read_git(self.d.cloner.as_ref(), &url, path.as_deref()).await?;
                 let path = path
                     .map(|value| value.trim().to_owned())
                     .filter(|value| !value.is_empty());

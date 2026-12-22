@@ -15,6 +15,7 @@ use kas_app::{AppError, AppResult, EventSink};
 use kas_domain::{PermissionMode, PermissionRequestId};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use time::OffsetDateTime;
 use tokio::sync::{Mutex, mpsc, oneshot};
@@ -33,6 +34,10 @@ pub(in crate::acp) struct SessionLoopCtx {
     pub(in crate::acp) sink: Arc<dyn EventSink>,
     pub(in crate::acp) pending: PendingPermissions,
     pub(in crate::acp) quota_refresh: Option<Duration>,
+    /// True from sending a prompt until the agent has answered it. The turn is over once
+    /// the answer is in, even while its closing events are still being emitted, so a prompt
+    /// triggered by `TurnFinished` is accepted instead of bouncing as busy.
+    turn_open: Arc<AtomicBool>,
 }
 
 impl SessionLoopCtx {
@@ -54,6 +59,7 @@ impl SessionLoopCtx {
             sink,
             pending,
             quota_refresh,
+            turn_open: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -150,7 +156,7 @@ async fn handle_session_command(
 ) -> LoopAction {
     match command {
         SessionCommand::Prompt { blocks, reply } => {
-            start_prompt(ctx, blocks, reply, prompt_task);
+            start_prompt(ctx, blocks, reply, prompt_task).await;
             LoopAction::Continue
         }
         SessionCommand::Cancel { reply } => {
@@ -193,26 +199,35 @@ async fn handle_session_command(
     }
 }
 
-fn start_prompt(
+async fn start_prompt(
     ctx: &SessionLoopCtx,
     blocks: Vec<agent_client_protocol::v1::schema::ContentBlock>,
     reply: oneshot::Sender<AppResult<()>>,
     prompt_task: &mut Option<PromptTask>,
 ) {
-    if prompt_task.is_some() {
+    if ctx.turn_open.load(Ordering::Acquire) {
         let _ = reply.send(Err(AppError::Busy(
             "a prompt is already in flight".to_owned(),
         )));
         return;
     }
+    // The previous turn is answered; let its closing events (usage, `TurnFinished`) land
+    // before the next turn can emit anything, so the two never interleave.
+    if let Some(previous) = prompt_task.take() {
+        emit_prompt_error(ctx, previous.await).await;
+    }
+    ctx.turn_open.store(true, Ordering::Release);
     let cx = ctx.cx.clone();
     let sid = ctx.acp_session_id.clone();
     let sink = Arc::clone(&ctx.sink);
+    let turn_open = Arc::clone(&ctx.turn_open);
     let handle = tokio::spawn(async move {
         let response = cx
             .send_request(PromptRequest::new(sid, blocks))
             .block_task()
-            .await?;
+            .await;
+        turn_open.store(false, Ordering::Release);
+        let response = response?;
         if let Some(usage) = response.usage.as_ref() {
             sink.emit(kas_domain::AgentEventKind::Usage {
                 usage: map::map_prompt_usage(usage),

@@ -1,20 +1,11 @@
 //! Previewing and applying a template to a project.
 
 use super::service::TemplateService;
+use super::source::Scratch;
 use super::types::{TemplateApplyReport, TemplatePreview};
 use crate::AppResult;
 use crate::services::lookup::load_project;
 use kas_domain::{ChangeAuthor, ItemStatus, ProjectId};
-use std::path::PathBuf;
-
-/// Staging folder for skill files, removed when dropped.
-struct Stage(PathBuf);
-
-impl Drop for Stage {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 impl TemplateService {
     /// What applying `template` to `project` would add, keep and skip. Writes nothing.
@@ -43,10 +34,11 @@ impl TemplateService {
     ) -> AppResult<TemplateApplyReport> {
         load_project(&self.d.deps, project).await?;
         let template = self.get(template).await?;
-        let stage = Stage(
-            std::env::temp_dir().join(format!("kas-template-{}", self.d.deps.ids.next_uuid())),
-        );
-        let plan = self.plan(&template.doc, project, Some(&stage.0)).await?;
+        // Staging folder for the skill files, removed when dropped.
+        let stage = Scratch::new()?;
+        let plan = self
+            .plan(&template.doc, project, Some(stage.path()))
+            .await?;
         let skipped = plan.preview.skipped();
         let mut report = TemplateApplyReport {
             changeset: None,
