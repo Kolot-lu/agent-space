@@ -1,4 +1,15 @@
-//! Device-wide backups and restore staging (`DataService`).
+//! Device-wide backups, restore staging and project archives (`DataService`).
+
+mod export;
+mod inspect;
+mod types;
+mod upgrade;
+
+pub use types::{
+    ArchiveDeps, ArchivePreview, ExportReport, ExportRequest, ExportSelection, FormatUpgrade,
+    ProjectExport, ProjectPreview, RepoPreview,
+};
+pub use upgrade::{ENTITY_VERSION, UpgradeStep, run_chain, steps_for, upgrade_row};
 
 use crate::ports::{
     AgentRepo, BackupInfo, BackupList, BackupReason, BackupStore, ProjectRepo, RestoreOutcome,
@@ -7,7 +18,7 @@ use crate::ports::{
 use crate::unix_secs::unix_now;
 use crate::{AppError, AppResult};
 use kas_domain::AgentStatus;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Default number of daily backups to retain.
 pub const DEFAULT_KEEP_DAILY: u32 = 7;
@@ -27,6 +38,7 @@ pub struct DataService {
     projects: Arc<dyn ProjectRepo>,
     agents: Arc<dyn AgentRepo>,
     schema_version: u32,
+    archive: OnceLock<ArchiveDeps>,
 }
 
 impl DataService {
@@ -45,7 +57,13 @@ impl DataService {
             projects,
             agents,
             schema_version,
+            archive: OnceLock::new(),
         })
+    }
+
+    /// Installs the adapters for export and archive inspection. The first call wins.
+    pub fn attach_archive(&self, deps: ArchiveDeps) {
+        let _ = self.archive.set(deps);
     }
 
     /// Lists backups with data-dir metadata and current `keep_daily`.

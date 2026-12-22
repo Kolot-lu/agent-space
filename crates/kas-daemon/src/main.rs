@@ -2,15 +2,15 @@
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
-    BackupCliArgs, ComposeOptions, Config, ExecArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError,
-    compose, default_bind_addr, default_data_dir, init_tracing, migrate_legacy_data_dir,
-    run_backup_list, run_backup_restore, run_doctor_cli, run_exec, run_pair, run_panic_cli,
+    ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
+    ExportCliArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError, ServeArgs, compose,
+    default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list, run_backup_restore,
+    run_doctor_cli, run_exec, run_export, run_import_dry_run, run_pair, run_panic_cli,
     version_string,
 };
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use time::UtcOffset;
@@ -19,104 +19,6 @@ use uuid::Uuid;
 fn version_static() -> &'static str {
     static VERSION: OnceLock<String> = OnceLock::new();
     VERSION.get_or_init(version_string).as_str()
-}
-
-#[derive(Debug, Parser)]
-#[command(name = "kas", about = "Kolot Agent Space daemon")]
-struct Cli {
-    #[command(subcommand)]
-    command: Commands,
-}
-
-#[derive(Debug, Subcommand)]
-enum Commands {
-    /// Open SQLite, wire adapters and serve the UI WebSocket.
-    Serve(ServeArgs),
-    /// Print provider and git health checks.
-    Doctor,
-    /// Stop all agent commands and pause every pausable agent (UI Panic).
-    Panic(PanicArgs),
-    /// List or restore database backups (works offline).
-    Backup(BackupArgs),
-    /// Resolve agent secrets and run a program with masked output.
-    Exec(ExecArgs),
-    /// Create a one-time code to pair another device with this daemon.
-    Pair(PairArgs),
-}
-
-#[derive(Debug, clap::Args)]
-struct ServeArgs {
-    /// Bind address for the UI WebSocket (`GET /ui`).
-    #[arg(long, default_value_t = default_bind_addr())]
-    bind: SocketAddr,
-    /// UI bearer token (or env `KAS_UI_TOKEN`). Generated when unset.
-    #[arg(long, env = "KAS_UI_TOKEN")]
-    token: Option<String>,
-    /// Data directory for the database and worktrees.
-    #[arg(long)]
-    data_dir: Option<PathBuf>,
-    /// Default provider id for global model defaults (`claude` when unset).
-    #[arg(long, default_value = "claude")]
-    provider: String,
-    /// Allow a non-loopback `--bind`. Paired devices authenticate with signed keys; the UI token
-    /// and `/mcp` stay loopback-only.
-    #[arg(long)]
-    allow_remote: bool,
-}
-
-/// How a client subcommand finds the running daemon.
-#[derive(Debug, clap::Args)]
-struct DaemonTarget {
-    /// Address of the running daemon UI WebSocket (`GET /ui`).
-    #[arg(long, default_value_t = default_bind_addr())]
-    bind: SocketAddr,
-    /// UI bearer token (or env `KAS_UI_TOKEN`, or `{data-dir}/ui.token`).
-    #[arg(long, env = "KAS_UI_TOKEN")]
-    token: Option<String>,
-    /// Data directory that may contain `ui.token`.
-    #[arg(long)]
-    data_dir: Option<PathBuf>,
-}
-
-#[derive(Debug, clap::Args)]
-struct PanicArgs {
-    #[command(flatten)]
-    daemon: DaemonTarget,
-    /// Skip the confirmation prompt.
-    #[arg(long)]
-    yes: bool,
-}
-
-#[derive(Debug, clap::Args)]
-struct PairArgs {
-    #[command(flatten)]
-    daemon: DaemonTarget,
-    /// The paired device may only read.
-    #[arg(long)]
-    view_only: bool,
-    /// Label for the new device.
-    #[arg(long)]
-    name: Option<String>,
-}
-
-#[derive(Debug, clap::Args)]
-struct BackupArgs {
-    #[command(subcommand)]
-    command: BackupCommands,
-    /// Data directory containing `backups/`.
-    #[arg(long, global = true)]
-    data_dir: Option<PathBuf>,
-}
-
-#[derive(Debug, Subcommand)]
-enum BackupCommands {
-    /// List backup files.
-    List,
-    /// Stage a backup to restore on next start.
-    Restore {
-        /// Exact backup file name.
-        name: String,
-    },
 }
 
 fn main() -> ExitCode {
@@ -202,6 +104,21 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
+        Commands::Export(args) => {
+            run_export(ExportCliArgs {
+                data_dir: args.data_dir,
+                projects: args.projects,
+                all: args.all,
+                options: ArchiveOptions {
+                    include_history: args.sections.history,
+                    include_index: args.sections.index,
+                    include_attachments: args.sections.attachments,
+                },
+                output: args.output,
+            })
+            .await
+        }
+        Commands::Import(args) => run_import_dry_run(args.data_dir, args.file).await,
     }
 }
 

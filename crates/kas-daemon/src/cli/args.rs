@@ -1,0 +1,167 @@
+//! Command-line definition of the `kas` binary (parsing only; dispatch lives in `main`).
+
+use crate::cli::ExecArgs;
+use crate::config::default_bind_addr;
+use clap::{Parser, Subcommand};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+/// Top-level `kas` command line.
+#[derive(Debug, Parser)]
+#[command(name = "kas", about = "Kolot Agent Space daemon")]
+pub struct Cli {
+    #[command(subcommand)]
+    /// Subcommand to run.
+    pub command: Commands,
+}
+
+/// `kas` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum Commands {
+    /// Open SQLite, wire adapters and serve the UI WebSocket.
+    Serve(ServeArgs),
+    /// Print provider and git health checks.
+    Doctor,
+    /// Stop all agent commands and pause every pausable agent (UI Panic).
+    Panic(PanicArgs),
+    /// List or restore database backups (works offline).
+    Backup(BackupArgs),
+    /// Resolve agent secrets and run a program with masked output.
+    Exec(ExecArgs),
+    /// Create a one-time code to pair another device with this daemon.
+    Pair(PairArgs),
+    /// Write projects into a `.agentspace` file (works offline).
+    Export(ExportArgs),
+    /// Read a `.agentspace` file (works offline).
+    Import(ImportArgs),
+}
+
+/// Arguments of `kas export`.
+#[derive(Debug, clap::Args)]
+pub struct ExportArgs {
+    /// Project id or name; repeat for several.
+    #[arg(long = "project", conflicts_with = "all")]
+    pub projects: Vec<String>,
+    /// Export every project.
+    #[arg(long)]
+    pub all: bool,
+    #[command(flatten)]
+    /// Optional sections.
+    pub sections: ExportSections,
+    /// Output file (`.agentspace`).
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// Data directory containing `kas.db`.
+    #[arg(long)]
+    pub data_dir: Option<PathBuf>,
+}
+
+/// Optional archive sections.
+#[derive(Debug, clap::Args)]
+pub struct ExportSections {
+    /// Include agents, events, messages, feed, questions and usage.
+    #[arg(long)]
+    pub history: bool,
+    /// Include the code index.
+    #[arg(long)]
+    pub index: bool,
+    /// Include attachment files.
+    #[arg(long)]
+    pub attachments: bool,
+}
+
+/// Arguments of `kas import`.
+#[derive(Debug, clap::Args)]
+pub struct ImportArgs {
+    /// Archive to read.
+    pub file: PathBuf,
+    /// Print what an import would do and change nothing (required for now).
+    #[arg(long, required = true)]
+    pub dry_run: bool,
+    /// Data directory containing `kas.db`.
+    #[arg(long)]
+    pub data_dir: Option<PathBuf>,
+}
+
+/// Arguments of `kas serve`.
+#[derive(Debug, clap::Args)]
+pub struct ServeArgs {
+    /// Bind address for the UI WebSocket (`GET /ui`).
+    #[arg(long, default_value_t = default_bind_addr())]
+    pub bind: SocketAddr,
+    /// UI bearer token (or env `KAS_UI_TOKEN`). Generated when unset.
+    #[arg(long, env = "KAS_UI_TOKEN")]
+    pub token: Option<String>,
+    /// Data directory for the database and worktrees.
+    #[arg(long)]
+    pub data_dir: Option<PathBuf>,
+    /// Default provider id for global model defaults (`claude` when unset).
+    #[arg(long, default_value = "claude")]
+    pub provider: String,
+    /// Allow a non-loopback `--bind`. Paired devices authenticate with signed keys; the UI token
+    /// and `/mcp` stay loopback-only.
+    #[arg(long)]
+    pub allow_remote: bool,
+}
+
+/// How a client subcommand finds the running daemon.
+#[derive(Debug, clap::Args)]
+pub struct DaemonTarget {
+    /// Address of the running daemon UI WebSocket (`GET /ui`).
+    #[arg(long, default_value_t = default_bind_addr())]
+    pub bind: SocketAddr,
+    /// UI bearer token (or env `KAS_UI_TOKEN`, or `{data-dir}/ui.token`).
+    #[arg(long, env = "KAS_UI_TOKEN")]
+    pub token: Option<String>,
+    /// Data directory that may contain `ui.token`.
+    #[arg(long)]
+    pub data_dir: Option<PathBuf>,
+}
+
+/// Arguments of `kas panic`.
+#[derive(Debug, clap::Args)]
+pub struct PanicArgs {
+    #[command(flatten)]
+    /// Running daemon to talk to.
+    pub daemon: DaemonTarget,
+    /// Skip the confirmation prompt.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+/// Arguments of `kas pair`.
+#[derive(Debug, clap::Args)]
+pub struct PairArgs {
+    #[command(flatten)]
+    /// Running daemon to talk to.
+    pub daemon: DaemonTarget,
+    /// The paired device may only read.
+    #[arg(long)]
+    pub view_only: bool,
+    /// Label for the new device.
+    #[arg(long)]
+    pub name: Option<String>,
+}
+
+/// Arguments of `kas backup`.
+#[derive(Debug, clap::Args)]
+pub struct BackupArgs {
+    #[command(subcommand)]
+    /// Backup action.
+    pub command: BackupCommands,
+    /// Data directory containing `backups/`.
+    #[arg(long, global = true)]
+    pub data_dir: Option<PathBuf>,
+}
+
+/// `kas backup` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum BackupCommands {
+    /// List backup files.
+    List,
+    /// Stage a backup to restore on next start.
+    Restore {
+        /// Exact backup file name.
+        name: String,
+    },
+}

@@ -5,6 +5,7 @@
 //! provider protocol logic or SQL.
 
 pub mod archive;
+mod archive_unpacker;
 mod attachment_copy;
 mod attachment_files;
 mod attachment_unpack;
@@ -30,6 +31,7 @@ mod user_presence;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+pub use archive_unpacker::FsArchiveUnpacker;
 pub use attachment_files::FsAttachmentFiles;
 pub use commands::{ProcessCommandRunner, SysinfoHostProbe, SysinfoMonitor};
 pub use env_files::FsEnvFiles;

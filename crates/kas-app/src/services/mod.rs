@@ -64,7 +64,11 @@ pub use commands::{
 };
 pub use context::ContextService;
 pub use coordinator::CoordinatorService;
-pub use data::{DEFAULT_KEEP_DAILY, DataService, KEEP_DAILY_MAX, KEEP_DAILY_MIN};
+pub use data::{
+    ArchiveDeps, ArchivePreview, DEFAULT_KEEP_DAILY, DataService, ENTITY_VERSION, ExportReport,
+    ExportRequest, ExportSelection, FormatUpgrade, KEEP_DAILY_MAX, KEEP_DAILY_MIN, ProjectExport,
+    ProjectPreview, RepoPreview, UpgradeStep, run_chain, steps_for, upgrade_row,
+};
 pub use limit::{
     BACKOFF_MINUTES, CONTINUE_PROMPT, Delay, FOLLOW_UP_GAP, InstantDelay, LimitService,
     RESET_GRACE, RecordingDelay, TokioDelay,

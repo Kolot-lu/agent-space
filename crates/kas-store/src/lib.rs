@@ -1,6 +1,7 @@
 //! SQLite persistence: repository ports and schema migrations. All SQL stays here.
 //! Other crates call through ports and never issue queries or hold connection types.
 
+mod archive;
 mod backup;
 mod codec;
 mod db;
@@ -12,6 +13,7 @@ mod repos;
 mod restore;
 mod vec_ext;
 
+pub use archive::{ArchiveReader, ArchiveWriter};
 pub use backup::{
     BackupNameParts, OfflineBackupStore, RESTORE_PENDING, SqliteBackupStore, backup_path,
     backups_dir, format_backup_name, validate_backup_name, write_via_part,
@@ -90,6 +92,12 @@ impl Store {
             .ok_or_else(|| StoreError::Internal("backups require a file-backed store".into()))?
             .to_path_buf();
         Ok(SqliteBackupStore::new(self.db.clone(), data_dir, db_path))
+    }
+
+    /// Archive writer sharing this store's connection.
+    #[must_use]
+    pub fn archive_writer(&self) -> ArchiveWriter {
+        ArchiveWriter::new(self.db.clone())
     }
 
     /// Project repository handle sharing this store's connection.

@@ -5,6 +5,7 @@
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod archive_deps;
 mod cli;
 mod compose;
 mod config;
@@ -30,8 +31,11 @@ mod system;
 mod tracing_init;
 
 pub use cli::{
-    BackupCliArgs, ExecArgs, PairCliArgs, PanicCliArgs, run_backup_list, run_backup_restore,
-    run_exec, run_exec_io, run_pair, run_pair_io, run_panic_cli, run_panic_cli_io,
+    BackupArgs, BackupCliArgs, BackupCommands, Cli, Commands, DaemonTarget, ExecArgs, ExportArgs,
+    ExportCliArgs, ExportSections, ImportArgs, PairArgs, PairCliArgs, PanicArgs, PanicCliArgs,
+    ServeArgs, run_backup_list, run_backup_restore, run_exec, run_exec_io, run_export,
+    run_export_io, run_import_dry_run, run_inspect_io, run_pair, run_pair_io, run_panic_cli,
+    run_panic_cli_io,
 };
 pub use compose::{ComposeOptions, Composed, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
@@ -41,5 +45,6 @@ pub use identity::{
     ExeMeta, current_exe_meta, exe_meta_from_path, format_build_identity, git_label,
     process_identity, version_string,
 };
+pub use kas_app::ArchiveOptions;
 pub use migrate::migrate_legacy_data_dir;
 pub use tracing_init::init_tracing;

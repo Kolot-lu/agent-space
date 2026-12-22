@@ -1,5 +1,6 @@
 //! Integration tests for the `kas` daemon.
 
+mod archive_cli;
 mod build_identity;
 mod common;
 mod compose_bind_safety;

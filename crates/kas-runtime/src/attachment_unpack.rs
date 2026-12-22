@@ -36,7 +36,7 @@ fn detect_format(archive_path: &Path) -> AppResult<ArchiveFormat> {
     }
 }
 
-fn map_archive_error(err: ArchiveError) -> AppError {
+pub(crate) fn map_archive_error(err: ArchiveError) -> AppError {
     match err {
         ArchiveError::Io { context, source } => AppError::Runtime(format!("{context}: {source}")),
         ArchiveError::DestinationExists { .. } => AppError::Validation(UNPACKING_NOW.into()),

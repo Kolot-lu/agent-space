@@ -1,6 +1,6 @@
 //! Pending restore, data backups service, and schema-too-new handling for compose.
 
-use kas_app::{AgentRepo, BackupStore, DataService, ProjectRepo, SettingsRepo};
+use kas_app::{AgentRepo, BackupStore, DataService, ProjectRepo, SecretRedaction, SettingsRepo};
 use kas_store::{SCHEMA_VERSION, Store, apply_pending_restore};
 use std::path::Path;
 use std::sync::Arc;
@@ -55,6 +55,7 @@ pub(super) fn wire_data_service(
     settings_repo: Arc<dyn SettingsRepo>,
     projects: Arc<dyn ProjectRepo>,
     agents: Arc<dyn AgentRepo>,
+    redaction: Option<Arc<SecretRedaction>>,
 ) -> anyhow::Result<Arc<DataService>> {
     let backup_store: Arc<dyn BackupStore> = Arc::new(
         store
@@ -68,6 +69,7 @@ pub(super) fn wire_data_service(
         agents,
         SCHEMA_VERSION,
     );
+    data.attach_archive(crate::archive_deps::archive_deps(store, redaction));
     let daily = Arc::clone(&data);
     tokio::spawn(async move {
         spawn_daily_backup_loop(daily).await;
