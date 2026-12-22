@@ -1,4 +1,4 @@
-import { Text, View, keymap } from "nsh";
+import { Text, View, keymap, type JSX } from "nsh";
 import { Button as NshButton, Tooltip } from "nsh/base";
 import type { ConnStatus, DaemonClient, ProjectIconCache } from "../api";
 import { AutonomySwitch } from "../features/autonomy";
@@ -11,7 +11,7 @@ import {
   PRODUCT_NAME,
   ResourceGauge,
   StatusDot,
-  displayHomePath,
+  displayProjectPath,
   pressableClass,
 } from "../ui";
 import type { AppScreen } from "./app-session";
@@ -30,6 +30,10 @@ export type TopBarProps = {
   readonly project?: Project | null;
   readonly projects?: readonly Project[];
   readonly client?: DaemonClient | null;
+  /** Device switcher shown first in the bar (only when remote devices exist). */
+  readonly deviceSwitcher?: JSX.Element;
+  /** Device the open project lives on when it is not this one. */
+  readonly remoteDevice?: string;
   readonly iconCache?: ProjectIconCache;
   /** Current git branch when the app already knows it. */
   readonly branch?: string | null;
@@ -67,18 +71,12 @@ export type TopBarProps = {
  * Flat 52 px top bar on every screen (design TopBar / layout rules).
  */
 export function TopBar(props: TopBarProps) {
-  function connected(): boolean {
-    return props.status === "open";
-  }
-  function showDev(): boolean {
-    return props.devMode;
-  }
+  const connected = (): boolean => props.status === "open";
+  const showDev = (): boolean => props.devMode;
   function showNav(): boolean {
     return props.screen !== "workspace";
   }
-  function hasProject(): boolean {
-    return props.project != null;
-  }
+  const hasProject = (): boolean => props.project != null;
   function pendingCount(): number {
     return props.pendingPermissionCount ?? 0;
   }
@@ -92,6 +90,7 @@ export function TopBar(props: TopBarProps) {
       class="min-h-[52px] w-full flex-row flex-wrap items-center gap-x-4 gap-y-2.5 px-3.5 py-2 bg-background border-b border-border"
     >
       <View class="flex-row items-center gap-2.5 flex-1 min-w-[280px]">
+        {props.deviceSwitcher}
         <If when={hasProject()}>
           <TopBarSwitcher
             project={props.project!}
@@ -133,7 +132,7 @@ export function TopBar(props: TopBarProps) {
               </Tooltip>
             }
           >
-            {displayHomePath(props.project!.root)}
+            {displayProjectPath(props.project!.root, props.remoteDevice)}
           </Text>
         </If>
         <If when={hasProject() && props.branch != null && props.branch !== ""}>

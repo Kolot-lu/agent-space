@@ -14,6 +14,8 @@ pub struct RemoteOptions {
     pub crypto: Option<Arc<dyn DeviceCrypto>>,
     /// Pretend every connection comes from this peer address.
     pub peer: Option<SocketAddr>,
+    /// Folder access; defaults to an empty temp home without a cloner.
+    pub folders: Option<Arc<crate::DeviceFolders>>,
 }
 
 impl RemoteOptions {
@@ -32,6 +34,16 @@ impl RemoteOptions {
             Arc::clone(&deps.bus),
             "test-daemon".into(),
         ))
+    }
+
+    /// The folder access the harness serves.
+    #[must_use]
+    pub fn folders(&self) -> Arc<crate::DeviceFolders> {
+        self.folders.clone().unwrap_or_else(|| {
+            Arc::new(crate::DeviceFolders::new(
+                std::env::temp_dir().join("kas-no-home"),
+            ))
+        })
     }
 
     /// Overrides the peer address the server sees, when one was requested.

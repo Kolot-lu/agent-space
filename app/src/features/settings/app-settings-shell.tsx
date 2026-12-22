@@ -34,7 +34,7 @@ export type AppSettingsShellProps = {
   readonly onOpenProjectStorage?: (project: Project) => void;
   readonly onOpenProjectMemory?: (project: Project) => void;
   /** Injected sidecar and access for tests / screenshots. */
-  readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access">;
+  readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra">;
 };
 
 /**
@@ -93,6 +93,7 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             nowMs={props.nowMs}
             sidecar={props.devices?.sidecar}
             access={props.devices?.access}
+            extra={props.devices?.extra}
           />
         </If>
       </View>

@@ -16,6 +16,7 @@ mod folder_scan;
 mod forge;
 mod forge_client;
 mod forge_samples;
+mod repo_cloner;
 pub use forge_samples::{sample_ci, sample_thread};
 mod gate;
 mod host;
@@ -77,6 +78,7 @@ pub use project_assets::FakeProjectAssets;
 pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
 pub use provider_setup::ScriptedProviderSetup;
+pub use repo_cloner::FakeRepoCloner;
 pub use repo_detector::FakeRepoDetector;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeForgeLinkRepo, FakeMergeQueueRepo,

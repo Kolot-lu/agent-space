@@ -35,3 +35,12 @@ export function defaultControlUrl(
 ): string {
   return `ws://${host}:${port}/control`;
 }
+
+/** Sidecar proxy to one remote device's `/ui` (contract §6). */
+export function deviceUiUrl(
+  device: string,
+  host: string = DEFAULT_SIDECAR_HOST,
+  port: number = DEFAULT_SIDECAR_PORT,
+): string {
+  return `ws://${host}:${port}/devices/${encodeURIComponent(device)}/ui`;
+}

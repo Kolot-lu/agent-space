@@ -20,6 +20,8 @@ impl Handler {
             Command::ListRemoteAudit { limit, client } => {
                 self.list_remote_audit(*limit, client.as_deref()).await
             }
+            Command::BrowseDirs { path } => self.browse_dirs(path.clone()).await,
+            Command::CloneRepo { url, into } => self.clone_repo(url.clone(), into.clone()).await,
             _ => return None,
         })
     }

@@ -73,3 +73,20 @@ export async function getAttachmentContent(
   );
   return { mime: output.mime, data_base64: output.data_base64 };
 }
+
+/**
+ * Uploads a file the user picked on this laptop. Remote devices only get bytes
+ * (`add_attachment`): the laptop path means nothing there and is never sent.
+ */
+export async function addAttachmentFromFile(
+  client: DaemonClient,
+  project: ProjectId,
+  path: string,
+  readBytes: (path: string) => Promise<Uint8Array>,
+): Promise<AttachmentDto> {
+  if (client.device == null) {
+    return addAttachmentFromPath(client, project, path);
+  }
+  const name = path.split(/[/\\]/).pop() ?? path;
+  return addAttachmentBytes(client, project, name, undefined, await readBytes(path));
+}

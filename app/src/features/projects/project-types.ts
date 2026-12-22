@@ -36,4 +36,21 @@ export type ProjectsScreenProps = {
   readonly iconCache?: ProjectIconCache;
   /** Pre-resolved data URLs keyed by project id (tests / screenshots). */
   readonly imageDataById?: Readonly<Record<string, string>>;
+  /** Known devices; the picker and the project badges show only with more than one. */
+  readonly devices?: readonly ProjectDevice[];
+  /** Device a project lives on (for the badge). */
+  readonly deviceOfProject?: (project: Project) => ProjectDevice | undefined;
+  /** Device a new project is created on. */
+  readonly targetDevice?: string;
+  readonly onTargetDeviceChange?: (device: string) => void;
+  /** Client of a device, for browsing and creating there. */
+  readonly clientFor?: (device: string) => DaemonClient | null;
+};
+
+/** A device a project can live on, as the projects screen shows it. */
+export type ProjectDevice = {
+  readonly id: string;
+  readonly name: string;
+  readonly remote: boolean;
+  readonly online: boolean;
 };

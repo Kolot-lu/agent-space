@@ -5,6 +5,7 @@ export {
   type ProjectCreatedOptions,
   type ProjectsScreenProps,
 } from "./projects-screen";
+export type { ProjectDevice } from "./project-types";
 export {
   SAMPLE_PROJECTS,
   SAMPLE_IMAGE_DATA_BY_ID,

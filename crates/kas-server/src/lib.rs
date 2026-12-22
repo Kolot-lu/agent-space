@@ -7,6 +7,7 @@
 mod auth;
 mod doctor;
 mod error;
+mod folders;
 mod handle;
 mod loopback;
 mod mapping;
@@ -19,6 +20,7 @@ pub mod testing;
 
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
+pub use folders::DeviceFolders;
 pub use loopback::require_loopback;
 pub use memory::{GetSemanticSearch, SetSemanticSearch};
 pub use shutdown::ShutdownHandle;
@@ -115,6 +117,8 @@ pub struct UiHost {
     pub reviewer: Arc<ReviewerService>,
     /// Remote device pairing, permissions and audit.
     pub remote: Arc<RemoteAccessService>,
+    /// Folder browsing and cloning on this device.
+    pub folders: Arc<DeviceFolders>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -164,6 +168,7 @@ pub struct UiServer {
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
     remote: Arc<RemoteAccessService>,
+    folders: Arc<DeviceFolders>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -225,6 +230,7 @@ impl UiServer {
             stats: host.stats,
             reviewer: host.reviewer,
             remote: host.remote,
+            folders: host.folders,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -281,6 +287,7 @@ impl UiServer {
             stats: self.stats,
             reviewer: self.reviewer,
             remote: self.remote,
+            folders: self.folders,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

@@ -3,7 +3,7 @@ import { Tooltip } from "nsh/base";
 import type { Project } from "../../generated";
 import { Panel } from "../../ui";
 import { isolationLabel } from "./isolation-label";
-import { ProjectNameBadge, ProjectPathText } from "./project-identity-text";
+import { ProjectDeviceChip, ProjectNameBadge, ProjectPathText } from "./project-identity-text";
 import { ProjectPressable } from "./project-pressable";
 import {
   projectItemProps,
@@ -107,8 +107,9 @@ function ProjectTableRow(props: ProjectItemProps) {
                 {description}
               </Text>
             </If>
-            <ProjectPathText root={props.project.root} />
+            <ProjectPathText root={props.project.root} device={props.device} />
           </View>
+          <ProjectDeviceChip device={props.device} testID={`projects-device-${props.project.id}`} />
         </View>
         <Text class="w-[72px] text-[13px] leading-[18px] text-foreground tabular-nums pt-1">
           {String(props.project.repos.length)}
@@ -151,8 +152,9 @@ function ProjectGridCard(props: ProjectItemProps) {
               testID={`projects-grid-name-${props.project.id}`}
               class="flex-1 min-w-0 text-[15px] leading-[20px] font-semibold text-foreground truncate"
             />
-            <ProjectPathText root={props.project.root} />
+            <ProjectPathText root={props.project.root} device={props.device} />
           </View>
+          <ProjectDeviceChip device={props.device} testID={`projects-grid-device-${props.project.id}`} />
         </View>
         <Text
           testID={`projects-grid-desc-${props.project.id}`}

@@ -22,6 +22,7 @@ type ProjectsListProps = Pick<
   | "onOpen"
   | "iconCache"
   | "imageDataById"
+  | "deviceOfProject"
 > & {
   readonly onOpenSheet: () => void;
 };
@@ -62,6 +63,7 @@ export function ProjectsList(props: ProjectsListProps) {
       onOpen: props.onOpen,
       iconCache: props.iconCache,
       imageDataById: props.imageDataById,
+      deviceOfProject: props.deviceOfProject,
     };
   }
 

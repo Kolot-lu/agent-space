@@ -1594,4 +1594,21 @@ pub enum Command {
         #[ts(optional)]
         client: Option<String>,
     },
+    /// Lists sub-folders (directories only) of `path`, or of the daemon user's home when omitted.
+    /// Confined to the home folder and project storage zones. Read-only.
+    /// Returns [`CommandOutput::DirListing`](crate::CommandOutput::DirListing).
+    BrowseDirs {
+        /// Folder to list (absolute, on the daemon's machine).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        path: Option<String>,
+    },
+    /// Clones a repository on the daemon's machine with its own git credentials.
+    /// Returns [`CommandOutput::ClonedRepo`](crate::CommandOutput::ClonedRepo).
+    CloneRepo {
+        /// Repository URL (no credentials inside).
+        url: String,
+        /// Absolute target folder inside the allowed roots.
+        into: String,
+    },
 }

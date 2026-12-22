@@ -1,7 +1,8 @@
+import fs from "fs/promises";
 import { signal } from "nsh";
 import {
   addAttachmentBytes,
-  addAttachmentFromPath,
+  addAttachmentFromFile,
   bytesToBase64,
   errorMessage,
   type AttachmentCache,
@@ -25,6 +26,10 @@ type DraftAttachment = {
   readonly error: string | null;
   readonly attachment: AttachmentDto | null;
 };
+
+async function readLaptopFile(path: string): Promise<Uint8Array> {
+  return await fs.readFile(path);
+}
 
 /**
  * Pending composer attachments: upload, chips, ready ids, and clear-after-send.
@@ -170,7 +175,10 @@ export function createComposerAttachments(options: {
       kind: image ? "image" : "file",
       previewSrc: null,
     });
-    await finish(localId, addAttachmentFromPath(ready.client, ready.project, path));
+    await finish(
+      localId,
+      addAttachmentFromFile(ready.client, ready.project, path, readLaptopFile),
+    );
   }
 
   async function addPaths(paths: readonly string[]): Promise<void> {

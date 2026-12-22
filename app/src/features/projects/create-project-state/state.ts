@@ -3,6 +3,7 @@ import { FolderPicker } from "folder-picker";
 import {
   errorMessage,
   inspectFolder,
+  isRemoteClient,
   type DaemonClient,
 } from "../../../api";
 import type { FolderScan, Project } from "../../../generated";
@@ -17,6 +18,7 @@ import {
   type CreateProjectApis,
 } from "../new-project/create-sequence";
 import { defaultBranchOf } from "../new-project/scan-kind";
+import { createRemoteBrowser } from "../new-project/remote-browser";
 import { createFolderFlow } from "./folder-flow";
 import type { SheetPhase } from "./types";
 
@@ -25,6 +27,8 @@ import type { SheetPhase } from "./types";
  */
 export function createProjectSheetState(options: {
   client?: DaemonClient | null;
+  /** Live client of the device the project is created on; wins over `client`. */
+  getClient?: () => DaemonClient | null;
   onCreated?: OnProjectCreated;
   pickFolder?: PickFolderFn;
   /** Test injection; defaults to API wrappers around `client`. */
@@ -46,6 +50,9 @@ export function createProjectSheetState(options: {
   const createError = signal<string | null>(null);
   const pickBusy = signal(false);
 
+  const clientNow = (): DaemonClient | null =>
+    options.getClient?.() ?? options.client ?? null;
+
   function resolvePickFolder(): PickFolderFn {
     return options.pickFolder ?? ((title) => FolderPicker.pickFolder(title ?? null));
   }
@@ -55,7 +62,7 @@ export function createProjectSheetState(options: {
       return options.inspectFolder;
     }
     return (path) => {
-      const client = options.client;
+      const client = clientNow();
       if (client == null) {
         return Promise.reject(new Error("Daemon unavailable."));
       }
@@ -67,7 +74,7 @@ export function createProjectSheetState(options: {
     if (options.apis != null) {
       return options.apis;
     }
-    const client = options.client;
+    const client = clientNow();
     if (client == null) {
       return null;
     }
@@ -87,6 +94,17 @@ export function createProjectSheetState(options: {
   function openSheet(): void {
     resetDrafts();
     sheetOpen.set(true);
+    deviceChanged();
+  }
+
+  /** The folder picker only exists for this device; a remote one browses or clones instead. */
+  const isRemote = (): boolean => isRemoteClient(clientNow());
+
+  function deviceChanged(): void {
+    resetDrafts();
+    if (isRemote()) {
+      void browser.open();
+    }
   }
 
   function closeSheet(): void {
@@ -128,6 +146,11 @@ export function createProjectSheetState(options: {
     resolvePickFolder,
     resolveInspect,
     existingProjects: () => options.existingProjects?.() ?? [],
+  });
+
+  const browser = createRemoteBrowser({
+    client: clientNow,
+    onChosen: (path) => folder.applyFolder(path),
   });
 
   function openExisting(): void {
@@ -224,6 +247,9 @@ export function createProjectSheetState(options: {
     createError,
     pickBusy,
     openSheet,
+    deviceChanged,
+    isRemote,
+    browser,
     closeSheet,
     setName,
     setDescription,

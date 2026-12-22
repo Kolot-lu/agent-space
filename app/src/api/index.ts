@@ -341,3 +341,11 @@ export {
   type FakeSidecar,
   type FakeSidecarOptions,
 } from "./sidecar-fake";
+export { deviceUiUrl } from "./constants";
+export {
+  createRemoteClient,
+  isRemoteClient,
+  type RemoteClientOptions,
+} from "./device-client";
+export { addAttachmentFromFile } from "./attachments";
+export { browseDirs, cloneRepo, type DirListing } from "./browse";

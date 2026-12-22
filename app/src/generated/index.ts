@@ -73,6 +73,7 @@ export * from "./DeviceProfile";
 export * from "./DeviceRecord";
 export * from "./DeviceStatus";
 export * from "./DeviceStatusEntry";
+export * from "./DirEntryDto";
 export * from "./DiskLevel";
 export * from "./DoctorReport";
 export * from "./EdgeKind";

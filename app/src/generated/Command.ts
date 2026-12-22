@@ -1492,4 +1492,16 @@ limit: number,
 /**
  * Restrict to one device (public key, standard base64).
  */
-client?: string, };
+client?: string, } | { "type": "browse_dirs", 
+/**
+ * Folder to list (absolute, on the daemon's machine).
+ */
+path?: string, } | { "type": "clone_repo", 
+/**
+ * Repository URL (no credentials inside).
+ */
+url: string, 
+/**
+ * Absolute target folder inside the allowed roots.
+ */
+into: string, };

@@ -235,6 +235,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             Arc::clone(&bind_autonomy),
         ),
         remote: kas_server::testing::RemoteOptions::default().service(&deps),
+        folders: kas_server::testing::RemoteOptions::default().folders(),
         set_semantic_search: test_semantic_search(),
         get_semantic_search: test_get_semantic_search(),
         doctor: kas_server::testing::fake_doctor_runner(),

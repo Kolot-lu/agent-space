@@ -15,6 +15,7 @@ import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
 import type { CommandId } from "./CommandId";
 import type { CommandRun } from "./CommandRun";
+import type { DirEntryDto } from "./DirEntryDto";
 import type { DoctorReport } from "./DoctorReport";
 import type { EnvFindingDto } from "./EnvFindingDto";
 import type { FeedEntryDto } from "./FeedEntryDto";
@@ -586,4 +587,20 @@ code: PairingCodeDto, } | { "type": "remote_audit",
 /**
  * Rows, newest first.
  */
-entries: Array<RemoteAuditDto>, };
+entries: Array<RemoteAuditDto>, } | { "type": "dir_listing", 
+/**
+ * Listed folder (absolute, on the daemon's machine).
+ */
+path: string, 
+/**
+ * Parent folder when it is still inside the allowed roots.
+ */
+parent?: string, 
+/**
+ * Sub-folders sorted by name; files are never listed.
+ */
+entries: Array<DirEntryDto>, } | { "type": "cloned_repo", 
+/**
+ * Absolute path of the new clone.
+ */
+path: string, };

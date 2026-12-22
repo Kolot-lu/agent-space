@@ -233,6 +233,7 @@ pub async fn serve_ui_with(
                 Arc::clone(&autonomy),
             ),
             remote: Arc::clone(&remote),
+            folders: remote_options.folders(),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),

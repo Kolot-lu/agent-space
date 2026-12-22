@@ -120,6 +120,10 @@ impl AppServices {
                 stats: Arc::clone(&self.stats),
                 reviewer: Arc::clone(&self.reviewer),
                 remote,
+                folders: Arc::new(
+                    kas_server::DeviceFolders::new(home_dir())
+                        .with_cloner(Arc::new(kas_runtime::GitRepoCloner::new())),
+                ),
                 set_semantic_search,
                 get_semantic_search,
                 doctor,
@@ -155,4 +159,11 @@ impl AppServices {
             mcp,
         }
     }
+}
+
+/// The daemon user's home folder (`HOME`, or `USERPROFILE` on Windows).
+fn home_dir() -> std::path::PathBuf {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map_or_else(std::path::PathBuf::new, std::path::PathBuf::from)
 }

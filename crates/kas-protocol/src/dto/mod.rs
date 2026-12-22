@@ -9,6 +9,7 @@ mod changesets;
 mod command;
 mod context;
 mod doctor;
+mod folders;
 mod forge;
 mod limit;
 mod memory;
@@ -66,6 +67,7 @@ pub use context::{
     TaskContextView,
 };
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
+pub use folders::DirEntryDto;
 pub use forge::{
     ForgeAccountDto, ForgeCiDto, ForgeConnectionDto, ForgeKindDto, ForgeLinkDto, ForgeLinkKindDto,
     ForgeMappedFrom, ForgeMergeOptionsDto, ForgePrState, ForgeRepoDto, ForgeRepoMapDto,

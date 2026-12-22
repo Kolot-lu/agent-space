@@ -1,4 +1,4 @@
-import { Scroll, Text, View, cleanup, signal } from "nsh";
+import { Scroll, Text, View, cleanup, signal, type JSX } from "nsh";
 import {
   connectSidecar,
   deviceOps,
@@ -27,12 +27,15 @@ export type DevicesSettingsProps = {
   readonly connect?: () => Promise<SidecarClient>;
   /** Frozen clock for tests and screenshots. */
   readonly nowMs?: number;
+  /** Combined "needs you" list of all devices, shown under the cards. */
+  readonly extra?: JSX.Element;
 };
 
 function DevicesBody(props: {
   readonly sidecar: SidecarClient;
   readonly access: RemoteAccessApi;
   readonly nowMs?: number;
+  readonly extra?: JSX.Element;
 }) {
   const ops = deviceOps(props.sidecar);
   const devices: DevicesController = createDevicesController(props.sidecar, ops);
@@ -116,6 +119,7 @@ function DevicesBody(props: {
           </Each>
         </View>
       </If>
+      {props.extra}
       <ThisDevice access={access} />
       <AddDeviceSheet controller={add} />
       <If when={removing()}>
@@ -174,6 +178,7 @@ export function DevicesSettings(props: DevicesSettingsProps) {
               sidecar={client()}
               access={props.access ?? remoteAccess(props.client)}
               nowMs={props.nowMs}
+              extra={props.extra}
             />
           )}
         </If>

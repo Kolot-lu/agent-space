@@ -11,6 +11,7 @@ mod commands;
 mod context;
 mod dispatch;
 mod dispatch_projects;
+mod folders;
 mod forge;
 mod limits;
 mod mailbox;
@@ -109,6 +110,7 @@ pub(crate) struct Handler {
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
     remote: Arc<RemoteAccessService>,
+    folders: Arc<crate::DeviceFolders>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -166,6 +168,7 @@ impl Handler {
             stats: host.stats,
             reviewer: host.reviewer,
             remote: host.remote,
+            folders: host.folders,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

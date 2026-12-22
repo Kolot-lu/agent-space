@@ -42,7 +42,7 @@ export {
 } from "./composer-keys";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { pressableClass } from "./pressable";
-export { displayHomePath } from "./display-path";
+export { displayHomePath, displayProjectPath } from "./display-path";
 export {
   Icon,
   ICON_NAMES,

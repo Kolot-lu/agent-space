@@ -1,14 +1,23 @@
 import { Scroll, Text, View } from "nsh";
 import { AppDialog, Button } from "../../ui";
 import type { ProjectSheetState } from "./create-project-state";
+import type { ProjectDevice } from "./project-types";
 import { ChooseFolder } from "./new-project/choose-folder";
+import { DevicePicker } from "./new-project/device-picker";
+import { RemoteChooser } from "./new-project/remote-chooser";
 import { IdentityFields } from "./new-project/identity-fields";
 import { ScanPanel } from "./new-project/scan-panel";
 
 /**
  * New project dialog: choose a folder, review the scan, create.
  */
-export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState }) {
+export function CreateProjectSheet(props: {
+  readonly sheet: ProjectSheetState;
+  /** Devices to run the project on; the picker shows when there is more than one. */
+  readonly devices?: readonly ProjectDevice[];
+  readonly targetDevice?: string;
+  readonly onTargetDeviceChange?: (device: string) => void;
+}) {
   const sheet = props.sheet;
   return (
     <AppDialog
@@ -34,12 +43,27 @@ export function CreateProjectSheet(props: { readonly sheet: ProjectSheetState })
             </Text>
           </View>
 
-          <If when={sheet.phase().kind === "choose"}>
+          <If when={props.devices != null}>
+            <DevicePicker
+              devices={props.devices ?? []}
+              selected={props.targetDevice}
+              disabled={sheet.createBusy()}
+              onSelect={(id) => props.onTargetDeviceChange?.(id)}
+            />
+          </If>
+
+          <If when={sheet.phase().kind === "choose" && !sheet.isRemote()}>
             <ChooseFolder
               busy={sheet.pickBusy()}
               onBrowse={() => {
                 void sheet.browseFolder();
               }}
+            />
+          </If>
+          <If when={sheet.phase().kind === "choose" && sheet.isRemote()}>
+            <RemoteChooser
+              device={props.devices?.find((d) => d.id === props.targetDevice)?.name ?? "device"}
+              browser={sheet.browser}
             />
           </If>
 

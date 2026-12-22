@@ -15,13 +15,26 @@ export type {
  * Projects list / create / open. Styling via ui primitives.
  */
 export function ProjectsScreen(props: ProjectsScreenProps) {
+  const clientNow = () =>
+    (props.targetDevice != null ? props.clientFor?.(props.targetDevice) : null) ??
+    props.client ??
+    null;
   const sheet = createProjectSheetState({
     client: props.client,
+    getClient: clientNow,
     onCreated: props.onCreated,
     pickFolder: props.pickFolder,
-    existingProjects: () => props.projects ?? [],
+    existingProjects: () =>
+      (props.projects ?? []).filter(
+        (p) =>
+          props.deviceOfProject == null ||
+          props.targetDevice == null ||
+          props.deviceOfProject(p)?.id === props.targetDevice,
+      ),
     onOpenExisting: props.onOpen,
   });
+
+  const showDevices = (): boolean => (props.devices?.length ?? 0) > 1;
 
   return (
     <View testID="projects-root" class="flex-1 bg-background">
@@ -36,9 +49,18 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
           onOpenSheet={sheet.openSheet}
           iconCache={props.iconCache}
           imageDataById={props.imageDataById}
+          deviceOfProject={showDevices() ? props.deviceOfProject : undefined}
         />
       </Scroll>
-      <CreateProjectSheet sheet={sheet} />
+      <CreateProjectSheet
+        sheet={sheet}
+        devices={showDevices() ? props.devices : undefined}
+        targetDevice={props.targetDevice}
+        onTargetDeviceChange={(id) => {
+          props.onTargetDeviceChange?.(id);
+          sheet.deviceChanged();
+        }}
+      />
     </View>
   );
 }

@@ -1,0 +1,188 @@
+import { signal } from "nsh";
+import {
+  connectSidecar,
+  createRemoteClient,
+  defaultDaemonDataDir,
+  deviceOps,
+  errorMessage,
+  hasStoredDevices,
+  type DaemonClient,
+  type SidecarClient,
+} from "../../api";
+import { readSidecarToken } from "../../api";
+import { ALL_DEVICES, LOCAL_DEVICE, type DeviceEntry } from "./model";
+import { loadDeviceNeedsYou, sortNeedsYou, type NeedsYouItem } from "./needs-you";
+import { createDeviceRegistry, type DeviceRegistry } from "./registry";
+import { resyncDevice } from "./resync";
+
+/** "Synced N events · M items need you" after a link came back. */
+export type SyncNote = {
+  readonly device: string;
+  readonly deviceName: string;
+  readonly events: number;
+  readonly needsYou: number;
+};
+
+export type DeviceSessionOptions = {
+  readonly localName: string;
+  readonly localClient: () => DaemonClient | null;
+  readonly localVersion: () => string | null;
+  /** Test seam: replaces starting `kas connect`. */
+  readonly connect?: () => Promise<{ sidecar: SidecarClient; token: string } | null>;
+  readonly createClient?: Parameters<typeof createDeviceRegistry>[0]["createClient"];
+};
+
+async function connectIfDevices(): Promise<{ sidecar: SidecarClient; token: string } | null> {
+  const dataDir = defaultDaemonDataDir();
+  if (!(await hasStoredDevices(dataDir))) {
+    return null;
+  }
+  const sidecar = await connectSidecar(dataDir);
+  return { sidecar, token: await readSidecarToken(dataDir) };
+}
+
+/**
+ * Devices of the app: registry of per-device clients, the switcher filter, the
+ * combined "needs you" list and the reconnect notes.
+ */
+export function createDeviceSession(options: DeviceSessionOptions) {
+  const filter = signal<string>(ALL_DEVICES);
+  const needsYouByDevice = signal<Readonly<Record<string, readonly NeedsYouItem[]>>>({});
+  const notes = signal<readonly SyncNote[]>([]);
+  const linkError = signal<string | null>(null);
+  const watched = new Map<string, () => void>();
+  let token = "";
+  let sidecar: SidecarClient | null = null;
+
+  const registry: DeviceRegistry = createDeviceRegistry({
+    localName: options.localName,
+    localClient: options.localClient,
+    localVersion: options.localVersion,
+    onChange: () => sync(),
+    createClient:
+      options.createClient ??
+      ((device, hooks) =>
+        createRemoteClient({
+          device: device.id,
+          token,
+          onOutcome: hooks.onOutcome,
+          onWelcome: hooks.onWelcome,
+        })),
+    onReconnected: (device, client, tracker) => {
+      void resyncDevice(client, device, tracker).then(
+        (result) => {
+          setNeedsYou(device.id, result.needsYou);
+          notes.set([
+            ...notes().filter((n) => n.device !== device.id),
+            { device: device.id, deviceName: device.name, events: result.events, needsYou: result.needsYou.length },
+          ]);
+        },
+        () => undefined,
+      );
+    },
+  });
+
+  function setNeedsYou(id: string, items: readonly NeedsYouItem[]): void {
+    needsYouByDevice.set({ ...needsYouByDevice(), [id]: items });
+  }
+
+  async function refreshNeedsYou(entry: DeviceEntry): Promise<void> {
+    const client = registry.client(entry.id);
+    if (client == null || client.status !== "open") {
+      return;
+    }
+    try {
+      setNeedsYou(entry.id, await loadDeviceNeedsYou(client, entry));
+    } catch (error) {
+      linkError.set(errorMessage(error));
+    }
+  }
+
+  /** Watches online devices for permission / question changes; drops watchers of gone ones. */
+  function sync(): void {
+    const entries = registry.entries();
+    for (const [id, stop] of [...watched]) {
+      if (!entries.some((e) => e.id === id && e.state === "online")) {
+        stop();
+        watched.delete(id);
+      }
+    }
+    for (const entry of entries) {
+      const client = registry.client(entry.id);
+      if (entry.state !== "online" || client?.status !== "open" || watched.has(entry.id)) {
+        continue;
+      }
+      watched.set(
+        entry.id,
+        client.subscribe((event) => {
+          if (event.type === "permission_saved" || event.type === "question_changed") {
+            void refreshNeedsYou(entry);
+          }
+        }),
+      );
+      void refreshNeedsYou(entry);
+    }
+  }
+
+  async function start(): Promise<void> {
+    if (sidecar != null) {
+      return;
+    }
+    try {
+      const link = await (options.connect ?? connectIfDevices)();
+      if (link == null) {
+        return;
+      }
+      sidecar = link.sidecar;
+      token = link.token;
+      linkError.set(null);
+      await registry.attach(link.sidecar, deviceOps(link.sidecar));
+    } catch (error) {
+      linkError.set(errorMessage(error));
+    }
+  }
+
+  /** Re-reads devices (after the Devices screen changed them); starts the sidecar if needed. */
+  async function refresh(): Promise<void> {
+    if (sidecar == null) {
+      await start();
+    } else {
+      await registry.reload().catch(() => undefined);
+    }
+  }
+
+  const needsYou = (): NeedsYouItem[] =>
+    sortNeedsYou(Object.values(needsYouByDevice()).flat());
+
+  const visibleEntries = (): DeviceEntry[] =>
+    registry.entries().filter((e) => filter() === ALL_DEVICES || e.id === filter());
+
+  return {
+    registry,
+    filter,
+    notes,
+    linkError,
+    needsYou,
+    visibleEntries,
+    /** True when a remote device exists, so the switcher is worth showing. */
+    hasRemote: () => registry.entries().length > 1,
+    select: (id: string) => filter.set(id),
+    dismissNote: (device: string) => notes.set(notes().filter((n) => n.device !== device)),
+    offline: () => registry.entries().filter((e) => e.state === "offline"),
+    start,
+    refresh,
+    syncWatchers: sync,
+    reconnect: async (id: string): Promise<void> => {
+      await sidecar?.request({ type: "reconnect_device", device: id }).catch(() => undefined);
+    },
+    dispose: () => {
+      watched.forEach((stop) => stop());
+      watched.clear();
+      registry.dispose();
+      sidecar?.stop();
+    },
+    isLocal: (id: string) => id === LOCAL_DEVICE,
+  };
+}
+
+export type DeviceSession = ReturnType<typeof createDeviceSession>;

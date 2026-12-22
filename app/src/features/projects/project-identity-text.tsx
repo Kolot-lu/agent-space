@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { Project } from "../../generated";
-import { Badge, displayHomePath } from "../../ui";
+import { Badge, Chip, displayProjectPath } from "../../ui";
+import type { ProjectDevice } from "./project-types";
 
 export type ProjectNameBadgeProps = {
   readonly project: Project;
@@ -28,10 +29,24 @@ export function ProjectNameBadge(props: ProjectNameBadgeProps) {
 /**
  * Mono truncated project root path (`~/…` when under the home directory).
  */
-export function ProjectPathText(props: { readonly root: string }) {
+export function ProjectPathText(props: { readonly root: string; readonly device?: ProjectDevice }) {
   return (
     <Text class="text-[12px] leading-[16px] font-mono text-fg-3 truncate">
-      {displayHomePath(props.root)}
+      {displayProjectPath(props.root, props.device?.remote === true ? props.device.name : undefined)}
     </Text>
+  );
+}
+
+/** Small "where does it live" chip shown in the all-devices views. */
+export function ProjectDeviceChip(props: { readonly device?: ProjectDevice; readonly testID: string }) {
+  return (
+    <If when={props.device != null}>
+      <Chip
+        testID={props.testID}
+        label={props.device?.name ?? ""}
+        icon={props.device?.online === false ? "moon" : "cpu"}
+        accessibilityLabel={`On device ${props.device?.name ?? ""}${props.device?.online === false ? ", offline" : ""}`}
+      />
+    </If>
   );
 }

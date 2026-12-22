@@ -24,7 +24,7 @@ type ConnectState = DoctorLoadState & {
   readonly onEnsureResult?: (result: EnsureDaemonResult) => void;
   /** Spawn/connect failed before a client was opened. */
   readonly onConnectFailed?: (message: string) => void;
-  readonly onClientReady?: (client: DaemonClient) => void;
+  readonly onClientReady?: (client: DaemonClient, info: { daemonVersion: string }) => void;
 };
 
 /**
@@ -59,7 +59,7 @@ export function connectDaemon(state: ConnectState): Promise<void> {
         onWelcome: (info) => {
           state.detail.set(`daemon ${info.daemonVersion}`);
           void loadDoctor(state, client);
-          state.onClientReady?.(client);
+          state.onClientReady?.(client, { daemonVersion: info.daemonVersion });
         },
       });
       state.clientRef.set(client);

@@ -4,6 +4,7 @@ use futures_util::StreamExt;
 use kas_domain::{ClientKey, DevicePermission as Domain};
 use kas_protocol::{ClientMessage, DevicePermission, ErrorCode, PROTOCOL_VERSION, ServerMessage};
 use kas_remote::{ClientHandshake, DeviceKeys, Ed25519DeviceCrypto};
+use kas_server::DeviceFolders;
 use kas_server::testing::{
     RemoteOptions, UiHarness, WsStream, connect, recv_server, send_client, serve_ui_with,
 };
@@ -20,6 +21,13 @@ pub(crate) fn daemon_key() -> ClientKey {
 }
 
 pub(crate) async fn serve_remote(peer: Option<SocketAddr>) -> UiHarness {
+    serve_remote_with(peer, None).await
+}
+
+pub(crate) async fn serve_remote_with(
+    peer: Option<SocketAddr>,
+    folders: Option<Arc<DeviceFolders>>,
+) -> UiHarness {
     let crypto = Ed25519DeviceCrypto::new(DeviceKeys::from_seed(&DAEMON_SEED));
     serve_ui_with(
         "secret",
@@ -27,6 +35,7 @@ pub(crate) async fn serve_remote(peer: Option<SocketAddr>) -> UiHarness {
         RemoteOptions {
             crypto: Some(Arc::new(crypto)),
             peer,
+            folders,
         },
     )
     .await

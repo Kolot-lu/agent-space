@@ -23,6 +23,7 @@ macro_rules! classify {
 classify!(
     true => [
         ListProjects,
+        BrowseDirs { .. },
         GetProjectIcon { .. },
         ListAgents { .. },
         TailEvents { .. },
@@ -220,6 +221,7 @@ classify!(
         SetDevicePermission { .. },
         CreatePairingCode { .. },
         ListRemoteAudit { .. },
+        CloneRepo { .. },
     ],
 );
 

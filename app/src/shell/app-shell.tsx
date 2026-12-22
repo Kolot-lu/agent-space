@@ -22,6 +22,13 @@ import {
   OutdatedDaemonBanner,
   OutdatedDaemonConfirmSheet,
 } from "./outdated-daemon";
+import { DeviceBar } from "./devices/device-bar";
+import { openNeedsYouItem } from "./devices/open-item";
+import {
+  OfflineBanners,
+  SyncedNotes,
+  UpdateAvailableNotes,
+} from "./devices/device-banners";
 import { TopBar } from "./top-bar";
 
 /**
@@ -60,6 +67,12 @@ export function AppShell(props: { readonly session: AppSession }) {
     });
   });
 
+  function remoteDeviceName(): string | undefined {
+    const project = session.currentProject();
+    const entry = session.devices.registry.entry(session.activeDevice());
+    return project != null && entry != null && !entry.local ? entry.name : undefined;
+  }
+
   function load(): { ram: number; cpu: number } | null {
     const system = session.commands.load();
     if (system == null) {
@@ -80,6 +93,16 @@ export function AppShell(props: { readonly session: AppSession }) {
         showBrand
         devMode={isDevMode()}
         client={session.clientRef()}
+        deviceSwitcher={
+          session.devices.hasRemote() ? (
+            <DeviceBar
+              devices={session.devices}
+              onOpenItem={(item) => openNeedsYouItem(session, item)}
+              onAddDevice={() => session.openSettings("devices")}
+            />
+          ) : undefined
+        }
+        remoteDevice={remoteDeviceName()}
         showProjects={providersAllowContinue(session.providerSetup.statuses())}
         project={session.currentProject()}
         projects={session.projects() ?? []}
@@ -112,6 +135,14 @@ export function AppShell(props: { readonly session: AppSession }) {
         onQuickSwitcher={() => session.quickSwitcherOpen.set(true)}
         onPermissions={() => session.openFirstPendingPermission()}
         onPanic={() => void panic.openDialog()}
+      />
+      <OfflineBanners
+        devices={session.devices.offline()}
+        onReconnect={(id) => void session.devices.reconnect(id)}
+      />
+      <SyncedNotes notes={session.devices.notes()} onDismiss={session.devices.dismissNote} />
+      <UpdateAvailableNotes
+        devices={session.devices.registry.entries().filter((e) => e.updateAvailable)}
       />
       <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <MemoryWarnBanner controller={memoryGuard} />

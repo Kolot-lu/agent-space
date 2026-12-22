@@ -1,4 +1,10 @@
-import type { ClientMessage, Event, RequestId, ServerMessage } from "../generated";
+import type {
+  ClientMessage,
+  Event,
+  Outcome,
+  RequestId,
+  ServerMessage,
+} from "../generated";
 import {
   DEFAULT_CLIENT_NAME,
   DEFAULT_REQUEST_TIMEOUT_MS,
@@ -25,12 +31,16 @@ export type DaemonClientOptions = {
   clientName?: string;
   protocolVersion?: number;
   autoReconnect?: boolean;
+  /** Id of the remote device this client talks to; omitted for this device. */
+  device?: string;
   requestTimeoutMs?: number;
   /** Injected for tests (mock WebSocket). */
   createSocket?: (url: string) => WebSocket;
   onStatus?: (status: ConnStatus) => void;
   onEvent?: (event: Event) => void;
   onError?: (error: DaemonError) => void;
+  /** Sees every response outcome before the caller does. */
+  onOutcome?: (outcome: Outcome) => void;
   onWelcome?: (info: {
     protocolVersion: number;
     daemonVersion: string;
@@ -120,6 +130,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
         break;
       }
       case "response":
+        options.onOutcome?.(message.outcome);
         pending.settle(message.id, message.outcome);
         break;
       case "event":
@@ -247,12 +258,18 @@ export function createDaemonClient(options: DaemonClientOptions) {
     stop,
     request: pending.request,
     subscribe: events.subscribe,
+    /** Delivers an event to subscribers as if the daemon had pushed it. */
+    inject: events.emit,
     dispose,
     get status(): ConnStatus {
       return status;
     },
     get url(): string {
       return url;
+    },
+    /** Remote device id, or undefined for this device. */
+    get device(): string | undefined {
+      return options.device;
     },
   };
 }

@@ -17,6 +17,7 @@ mod serde_opt;
 
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::AnswerSourceDto;
+pub use dto::DirEntryDto;
 pub use dto::{
     AccountLabel, AccountUsageDto, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus,
     AgentWorkspace, Answerer, ApproveOutcome, AttachmentDto, AttachmentKind, AuditOutcomeDto,

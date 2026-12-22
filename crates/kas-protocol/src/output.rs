@@ -580,4 +580,20 @@ pub enum CommandOutput {
         /// Rows, newest first.
         entries: Vec<dto::RemoteAuditDto>,
     },
+    /// Sub-folders of one folder on the daemon's machine.
+    DirListing {
+        /// Listed folder (absolute, on the daemon's machine).
+        path: String,
+        /// Parent folder when it is still inside the allowed roots.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        parent: Option<String>,
+        /// Sub-folders sorted by name; files are never listed.
+        entries: Vec<dto::DirEntryDto>,
+    },
+    /// A repository cloned on the daemon's machine.
+    ClonedRepo {
+        /// Absolute path of the new clone.
+        path: String,
+    },
 }

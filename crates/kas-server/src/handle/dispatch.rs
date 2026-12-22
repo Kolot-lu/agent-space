@@ -37,7 +37,9 @@ impl Handler {
             | Command::RevokeClient { .. }
             | Command::SetDevicePermission { .. }
             | Command::CreatePairingCode { .. }
-            | Command::ListRemoteAudit { .. } => {
+            | Command::ListRemoteAudit { .. }
+            | Command::BrowseDirs { .. }
+            | Command::CloneRepo { .. } => {
                 unreachable!("remote commands are handled above")
             }
             Command::ListTasks { project } => self.list_tasks(project).await,

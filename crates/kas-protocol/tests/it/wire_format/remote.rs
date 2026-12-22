@@ -128,3 +128,51 @@ fn read_only_classification_is_consistent() {
     let names: std::collections::HashSet<&str> = Command::CLASSES.iter().map(|c| c.0).collect();
     assert_eq!(names.len(), Command::CLASSES.len(), "variant listed twice");
 }
+
+#[test]
+fn folder_commands_and_outputs() {
+    assert_wire(
+        &Command::BrowseDirs { path: None },
+        json!({ "type": "browse_dirs" }),
+    );
+    assert_wire(
+        &Command::BrowseDirs {
+            path: Some("/srv/work".into()),
+        },
+        json!({ "type": "browse_dirs", "path": "/srv/work" }),
+    );
+    assert_wire(
+        &Command::CloneRepo {
+            url: "https://example.com/a.git".into(),
+            into: "/srv/work/a".into(),
+        },
+        json!({ "type": "clone_repo", "url": "https://example.com/a.git", "into": "/srv/work/a" }),
+    );
+    assert!(Command::BrowseDirs { path: None }.is_read_only());
+    assert!(
+        !Command::CloneRepo {
+            url: String::new(),
+            into: String::new()
+        }
+        .is_read_only()
+    );
+    assert_wire(
+        &CommandOutput::DirListing {
+            path: "/srv".into(),
+            parent: None,
+            entries: vec![DirEntryDto {
+                name: "a".into(),
+                path: "/srv/a".into(),
+                is_git: true,
+            }],
+        },
+        json!({ "type": "dir_listing", "path": "/srv",
+                "entries": [{ "name": "a", "path": "/srv/a", "is_git": true }] }),
+    );
+    assert_wire(
+        &CommandOutput::ClonedRepo {
+            path: "/srv/a".into(),
+        },
+        json!({ "type": "cloned_repo", "path": "/srv/a" }),
+    );
+}

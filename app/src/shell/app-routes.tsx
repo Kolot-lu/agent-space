@@ -9,6 +9,9 @@ import { reviewChangesetId } from "../features/changesets";
 import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
 import { ChangesetReviewHost } from "./changeset-review-host";
+import { DevicesNeedsYou } from "./devices/device-bar";
+import { openNeedsYouItem } from "./devices/open-item";
+import { projectDeviceList } from "./project-devices";
 
 /**
  * Screen body under the top bar.
@@ -34,7 +37,16 @@ export function AppRoutes(props: { readonly session: AppSession }) {
       </If>
       <If when={session.screen() === "projects"}>
         <ProjectsScreen
-          projects={session.projects()}
+          projects={session.visibleProjects()}
+          devices={projectDeviceList(session.devices.registry.entries())}
+          deviceOfProject={(project) =>
+            projectDeviceList(session.devices.registry.entries()).find(
+              (d) => d.id === session.projectDevice(project.id),
+            )
+          }
+          targetDevice={session.newProjectDevice()}
+          onTargetDeviceChange={session.newProjectDevice.set}
+          clientFor={(id) => session.devices.registry.client(id)}
           error={session.projectsError()}
           loading={session.projectsLoading()}
           currentProjectId={session.currentProjectId()}
@@ -140,6 +152,14 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               onSetupProvider={() => session.screen.set("doctor")}
               reconnectDaemon={() => session.connectDaemon()}
               projects={session.projects()}
+              devices={{
+                extra: (
+                  <DevicesNeedsYou
+                    devices={session.devices}
+                    onOpen={(item) => openNeedsYouItem(session, item)}
+                  />
+                ),
+              }}
               currentProject={session.currentProject()}
               onOpenProjectStorage={session.openProjectStorage}
               onOpenProjectMemory={session.openProjectMemory}
