@@ -33,6 +33,8 @@ impl DeviceKeys {
         match std::fs::read_to_string(path) {
             Ok(text) => {
                 let keys = Self::parse(&text)?;
+                // Other systems have no mode bits to tighten.
+                #[cfg(unix)]
                 restrict(path)?;
                 Ok(keys)
             }
@@ -103,11 +105,6 @@ fn restrict(path: &Path) -> Result<(), KeyError> {
     if mode & 0o077 != 0 {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
     }
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn restrict(_path: &Path) -> Result<(), KeyError> {
     Ok(())
 }
 
