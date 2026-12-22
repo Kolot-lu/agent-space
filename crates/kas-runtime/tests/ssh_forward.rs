@@ -3,7 +3,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use kas_runtime::{SshForward, SshForwardSpec};
-use std::path::PathBuf;
 
 fn spec(target: &str) -> SshForwardSpec {
     SshForwardSpec {
@@ -15,7 +14,7 @@ fn spec(target: &str) -> SshForwardSpec {
 }
 
 #[cfg(unix)]
-fn fake_ssh(dir: &std::path::Path, body: &str) -> PathBuf {
+fn fake_ssh(dir: &std::path::Path, body: &str) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.join("fake-ssh");
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("script");
