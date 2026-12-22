@@ -26,6 +26,7 @@ mod plan;
 mod project;
 mod provider_setup;
 mod questions;
+mod remote;
 mod report;
 mod resources;
 mod review;
@@ -80,6 +81,10 @@ pub(crate) use plan::{
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in, project_repo};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use questions::{parse_question_id, question, save_as_in};
+pub(crate) use remote::{
+    audit_entry, paired_client, pairing_code, parse_client_key, permission_from_wire,
+    permission_to_wire, unauthorized,
+};
 pub(crate) use report::{feed_entry, report};
 pub(crate) use resources::{device_profile_in, resource_view};
 pub(crate) use review::{approve_outcome, task_review};

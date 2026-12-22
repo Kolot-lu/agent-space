@@ -10,6 +10,9 @@ impl Handler {
         if let Some(outcome) = self.handle_project_command(&command).await {
             return outcome;
         }
+        if let Some(outcome) = self.handle_remote_command(&command).await {
+            return outcome;
+        }
         match command {
             Command::ListProjects
             | Command::CreateProject { .. }
@@ -29,6 +32,13 @@ impl Handler {
             | Command::SetProjectCoordinatorEdits { .. }
             | Command::DeleteProject { .. } => {
                 unreachable!("project commands are handled above")
+            }
+            Command::ListPairedClients
+            | Command::RevokeClient { .. }
+            | Command::SetDevicePermission { .. }
+            | Command::CreatePairingCode { .. }
+            | Command::ListRemoteAudit { .. } => {
+                unreachable!("remote commands are handled above")
             }
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,

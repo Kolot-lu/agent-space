@@ -1,6 +1,7 @@
 //! Top-level client and server websocket frames.
 
-use crate::command::Command;
+use crate::command::{Command, SensitiveString};
+use crate::dto::DevicePermission;
 use crate::error::ApiError;
 use crate::event::Event;
 use crate::ids::RequestId;
@@ -20,6 +21,33 @@ pub enum ClientMessage {
         token: String,
         /// Client identifier string (app name/version).
         client: String,
+    },
+    /// First frame of a paired-device session; starts the signed handshake.
+    DeviceHello {
+        /// Protocol version the client speaks.
+        protocol_version: u32,
+        /// Client public key, standard base64 of 32 bytes.
+        client_key: String,
+        /// Fresh client nonce, standard base64 of 32 bytes.
+        nonce_c: String,
+        /// Client identifier string (app name/version).
+        client: String,
+    },
+    /// Answer to a device challenge.
+    DeviceProof {
+        /// Signature over the client message, standard base64 of 64 bytes.
+        sig_c: String,
+    },
+    /// Alternative first frame: redeem a pairing code.
+    PairRequest {
+        /// Protocol version the client speaks.
+        protocol_version: u32,
+        /// One-time pairing code.
+        code: SensitiveString,
+        /// Client public key, standard base64 of 32 bytes.
+        client_key: String,
+        /// Label for the new device.
+        client_name: String,
     },
     /// Correlated command request after a successful hello.
     Request {
@@ -44,6 +72,28 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         build_id: Option<String>,
+        /// Permission of a device session; absent on local token sessions.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        permission: Option<DevicePermission>,
+    },
+    /// Daemon half of the device handshake.
+    DeviceChallenge {
+        /// Daemon public key, standard base64 of 32 bytes.
+        daemon_key: String,
+        /// Fresh daemon nonce, standard base64 of 32 bytes.
+        nonce_s: String,
+        /// Daemon signature over the server message, standard base64 of 64 bytes.
+        sig_s: String,
+    },
+    /// Pairing succeeded; the daemon closes the connection after this frame.
+    PairAccepted {
+        /// Daemon public key to pin, standard base64 of 32 bytes.
+        daemon_key: String,
+        /// Daemon display name.
+        daemon_name: String,
+        /// Granted permission.
+        permission: DevicePermission,
     },
     /// Handshake failed; connection will close.
     Rejected {

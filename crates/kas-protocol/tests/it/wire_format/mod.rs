@@ -18,6 +18,7 @@ mod merge_queue;
 mod overlaps;
 mod plan;
 mod questions;
+mod remote;
 mod review_checkpoints;
 mod reviewer;
 mod rules;

@@ -12,6 +12,7 @@
 mod changesets;
 mod harness;
 mod harness_flags;
+mod harness_remote;
 mod harness_state;
 mod merge_queue;
 mod reviewer;
@@ -281,7 +282,8 @@ pub fn fake_doctor_runner() -> DoctorRunner {
 }
 
 pub use changesets::{TestChangesetDeps, TestChangesets, test_changeset_services};
-pub use harness::serve_ui;
+pub use harness::{serve_ui, serve_ui_with};
+pub use harness_remote::RemoteOptions;
 pub use harness_state::UiHarness;
 pub use merge_queue::test_merge_queue;
 pub use reviewer::test_reviewer_service;

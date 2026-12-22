@@ -26,6 +26,7 @@ kas-embed = { path = "../kas-embed", version = "0.0.0" }
 kas-index = { path = "../kas-index", version = "0.0.0" }
 kas-mcp = { path = "../kas-mcp", version = "0.0.0" }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }
+kas-remote = { path = "../kas-remote", version = "0.0.0" }
 kas-providers = { path = "../kas-providers", version = "0.0.0" }
 kas-runtime = { path = "../kas-runtime", version = "0.0.0" }
 kas-server = { path = "../kas-server", version = "0.0.0" }

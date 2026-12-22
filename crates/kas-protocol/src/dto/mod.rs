@@ -20,6 +20,7 @@ mod plan;
 mod project;
 mod provider_setup;
 mod questions;
+mod remote;
 mod report;
 mod resources;
 mod reviewer;
@@ -91,6 +92,9 @@ pub use provider_setup::{
 };
 pub use questions::{
     AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionStatusDto, SaveAsDto,
+};
+pub use remote::{
+    AuditOutcomeDto, DevicePermission, PairedClientDto, PairingCodeDto, RemoteAuditDto,
 };
 pub use report::{FeedEntryDto, FeedKind, ReportDto, ReportOutcome};
 pub use resources::{

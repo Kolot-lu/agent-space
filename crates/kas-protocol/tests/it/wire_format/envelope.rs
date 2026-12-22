@@ -30,6 +30,7 @@ fn welcome_includes_optional_build_id() {
         protocol_version: 1,
         daemon_version: "0.0.0".into(),
         build_id: Some("abc123-dirty".into()),
+        permission: None,
     };
     assert_wire(
         &with_id,

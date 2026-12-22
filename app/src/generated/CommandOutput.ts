@@ -36,6 +36,8 @@ import type { ModelStatsDto } from "./ModelStatsDto";
 import type { NodeDetail } from "./NodeDetail";
 import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
 import type { Overlap } from "./Overlap";
+import type { PairedClientDto } from "./PairedClientDto";
+import type { PairingCodeDto } from "./PairingCodeDto";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PhaseDetail } from "./PhaseDetail";
 import type { PlanDeleted } from "./PlanDeleted";
@@ -52,6 +54,7 @@ import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionDto } from "./QuestionDto";
 import type { RecordVersion } from "./RecordVersion";
+import type { RemoteAuditDto } from "./RemoteAuditDto";
 import type { RepoStatusDto } from "./RepoStatusDto";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
@@ -561,4 +564,16 @@ policy: ReviewerPolicyDto, } | { "type": "task_reviews",
 /**
  * Reviews oldest first.
  */
-reviews: Array<TaskReviewRecordDto>, };
+reviews: Array<TaskReviewRecordDto>, } | { "type": "paired_clients", 
+/**
+ * Devices, oldest pairing first.
+ */
+clients: Array<PairedClientDto>, } | { "type": "pairing_code", 
+/**
+ * Code and daemon identity.
+ */
+code: PairingCodeDto, } | { "type": "remote_audit", 
+/**
+ * Rows, newest first.
+ */
+entries: Array<RemoteAuditDto>, };

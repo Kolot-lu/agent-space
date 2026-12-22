@@ -1,0 +1,130 @@
+//! Wire-format tests: remote device frames and commands.
+
+#![allow(clippy::unwrap_used)]
+
+use super::helpers::*;
+use kas_protocol::*;
+use serde_json::json;
+
+#[test]
+fn device_hello_and_proof_shapes() {
+    assert_wire(
+        &ClientMessage::DeviceHello {
+            protocol_version: 1,
+            client_key: "a2V5".into(),
+            nonce_c: "bm9uY2U=".into(),
+            client: "kas-sidecar".into(),
+        },
+        json!({
+            "type": "device_hello",
+            "protocol_version": 1,
+            "client_key": "a2V5",
+            "nonce_c": "bm9uY2U=",
+            "client": "kas-sidecar"
+        }),
+    );
+    assert_wire(
+        &ClientMessage::DeviceProof {
+            sig_c: "c2ln".into(),
+        },
+        json!({ "type": "device_proof", "sig_c": "c2ln" }),
+    );
+}
+
+#[test]
+fn pair_request_hides_the_code_in_debug() {
+    let message = ClientMessage::PairRequest {
+        protocol_version: 1,
+        code: SensitiveString::new("ABCDE-FGHJK"),
+        client_key: "a2V5".into(),
+        client_name: "laptop".into(),
+    };
+    assert_wire(
+        &message,
+        json!({
+            "type": "pair_request",
+            "protocol_version": 1,
+            "code": "ABCDE-FGHJK",
+            "client_key": "a2V5",
+            "client_name": "laptop"
+        }),
+    );
+    assert!(!format!("{message:?}").contains("ABCDE"));
+}
+
+#[test]
+fn server_device_frames() {
+    assert_wire(
+        &ServerMessage::DeviceChallenge {
+            daemon_key: "a2V5".into(),
+            nonce_s: "bm9uY2U=".into(),
+            sig_s: "c2ln".into(),
+        },
+        json!({
+            "type": "device_challenge",
+            "daemon_key": "a2V5",
+            "nonce_s": "bm9uY2U=",
+            "sig_s": "c2ln"
+        }),
+    );
+    assert_wire(
+        &ServerMessage::PairAccepted {
+            daemon_key: "a2V5".into(),
+            daemon_name: "vps".into(),
+            permission: DevicePermission::ViewOnly,
+        },
+        json!({
+            "type": "pair_accepted",
+            "daemon_key": "a2V5",
+            "daemon_name": "vps",
+            "permission": "view_only"
+        }),
+    );
+    assert_wire(
+        &ServerMessage::Welcome {
+            protocol_version: 1,
+            daemon_version: "0.0.0".into(),
+            build_id: None,
+            permission: Some(DevicePermission::Full),
+        },
+        json!({
+            "type": "welcome",
+            "protocol_version": 1,
+            "daemon_version": "0.0.0",
+            "permission": "full"
+        }),
+    );
+}
+
+#[test]
+fn error_codes_and_commands() {
+    assert_eq!(
+        serde_json::to_value(ErrorCode::Forbidden).unwrap(),
+        json!("forbidden")
+    );
+    assert_eq!(
+        serde_json::to_value(ErrorCode::RateLimited).unwrap(),
+        json!("rate_limited")
+    );
+    assert_wire(
+        &Command::CreatePairingCode {
+            permission: DevicePermission::Full,
+            name: None,
+        },
+        json!({ "type": "create_pairing_code", "permission": "full" }),
+    );
+    assert_wire(
+        &Command::ListPairedClients,
+        json!({ "type": "list_paired_clients" }),
+    );
+}
+
+#[test]
+fn read_only_classification_is_consistent() {
+    assert!(Command::ListProjects.is_read_only());
+    assert!(!Command::ListPairedClients.is_read_only());
+    assert!(!Command::Shutdown.is_read_only());
+    assert_eq!(Command::Shutdown.name(), "Shutdown");
+    let names: std::collections::HashSet<&str> = Command::CLASSES.iter().map(|c| c.0).collect();
+    assert_eq!(names.len(), Command::CLASSES.len(), "variant listed twice");
+}

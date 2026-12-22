@@ -1,28 +1,35 @@
 //! Axum WebSocket upgrade and authenticated connection loop for `/ui`.
 
+mod auth_device;
+mod auth_token;
+mod authenticate;
+mod frames;
+
 use crate::DaemonIdentity;
 use crate::MemoryService;
 use crate::ShutdownHandle;
-use crate::auth;
 use crate::doctor::DoctorRunner;
-use crate::handle::Handler;
+use crate::handle::{Handler, Session};
 use crate::mapping;
 use axum::Router;
-use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, State};
+use axum::http::Extensions;
 use axum::response::IntoResponse;
 use axum::routing::get;
-use futures_util::stream::{SplitSink, SplitStream};
+use frames::{Sender, send_json};
+use futures_util::stream::SplitStream;
 use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
     MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
-    PlanService, ProviderSetupService, QuestionService, ReportService, ResourceGovernor,
-    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
-    StorageService, TimelineService, ToolingService, UsageService,
+    PlanService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
+    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
 };
-use kas_protocol::{ApiError, ClientMessage, ErrorCode, PROTOCOL_VERSION, ServerMessage};
+use kas_protocol::{ClientMessage, ServerMessage};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -61,6 +68,7 @@ pub(crate) struct UiState {
     pub(crate) usage: Arc<UsageService>,
     pub(crate) stats: Arc<StatsService>,
     pub(crate) reviewer: Arc<ReviewerService>,
+    pub(crate) remote: Arc<RemoteAccessService>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
     pub(crate) doctor: DoctorRunner,
@@ -76,22 +84,29 @@ pub(crate) fn router(state: UiState) -> Router {
         .with_state(state)
 }
 
-async fn upgrade_ui(ws: WebSocketUpgrade, State(state): State<UiState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_connection(socket, state))
+async fn upgrade_ui(
+    ws: WebSocketUpgrade,
+    extensions: Extensions,
+    State(state): State<UiState>,
+) -> impl IntoResponse {
+    // A missing peer address is treated as remote: the token path then fails closed.
+    let loopback = peer_is_loopback(&extensions);
+    ws.on_upgrade(move |socket| handle_connection(socket, loopback, state))
 }
 
-async fn handle_connection(socket: WebSocket, state: UiState) {
+fn peer_is_loopback(extensions: &Extensions) -> bool {
+    extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .is_some_and(|ConnectInfo(addr)| addr.ip().is_loopback())
+}
+
+async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiState) {
     let (mut sender, mut receiver) = socket.split();
-    if !authenticate(
-        &mut sender,
-        &mut receiver,
-        state.token.as_ref(),
-        &state.identity,
-    )
-    .await
-    {
+    let Some(session) =
+        authenticate::authenticate(&mut sender, &mut receiver, peer_is_loopback, &state).await
+    else {
         return;
-    }
+    };
     let handler = Arc::new(Handler::new(
         state.deps.clone(),
         Arc::clone(&state.agents),
@@ -126,6 +141,7 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
             usage: Arc::clone(&state.usage),
             stats: Arc::clone(&state.stats),
             reviewer: Arc::clone(&state.reviewer),
+            remote: Arc::clone(&state.remote),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
             doctor: Arc::clone(&state.doctor),
@@ -134,79 +150,26 @@ async fn handle_connection(socket: WebSocket, state: UiState) {
         },
     ));
     let mut events = Some(state.deps.bus.subscribe());
-    serve_authenticated(&mut sender, &mut receiver, handler, &mut events).await;
-}
-
-async fn authenticate(
-    sender: &mut SplitSink<WebSocket, Message>,
-    receiver: &mut SplitStream<WebSocket>,
-    expected_token: &str,
-    identity: &DaemonIdentity,
-) -> bool {
-    let Some(first) = receiver.next().await else {
-        return false;
-    };
-    let Ok(Message::Text(text)) = first else {
-        let _ = reject(sender, ErrorCode::BadRequest, "expected a text hello frame").await;
-        return false;
-    };
-    let parsed = serde_json::from_str::<ClientMessage>(&text);
-    let (protocol_version, token) = match parsed {
-        Ok(ClientMessage::Hello {
-            protocol_version,
-            token,
-            client: _,
-        }) => (protocol_version, token),
-        Ok(_) => {
-            let _ = reject(sender, ErrorCode::BadRequest, "first frame must be hello").await;
-            return false;
-        }
-        Err(err) => {
-            let _ = reject(
-                sender,
-                ErrorCode::BadRequest,
-                &format!("invalid hello json: {err}"),
-            )
-            .await;
-            return false;
-        }
-    };
-    if protocol_version != PROTOCOL_VERSION {
-        let message = format!("client protocol {protocol_version}, server {PROTOCOL_VERSION}");
-        let _ = reject(sender, ErrorCode::VersionMismatch, &message).await;
-        return false;
-    }
-    if !auth::token_matches(expected_token, &token) {
-        let _ = reject(sender, ErrorCode::Unauthorized, "invalid ui token").await;
-        return false;
-    }
-    send_json(
-        sender,
-        &ServerMessage::Welcome {
-            protocol_version: PROTOCOL_VERSION,
-            daemon_version: identity.version.clone(),
-            build_id: Some(identity.build_id.clone()),
-        },
-    )
-    .await
-    .is_ok()
+    serve_authenticated(&mut sender, &mut receiver, handler, session, &mut events).await;
 }
 
 async fn serve_authenticated(
-    sender: &mut SplitSink<WebSocket, Message>,
+    sender: &mut Sender,
     receiver: &mut SplitStream<WebSocket>,
     handler: Arc<Handler>,
+    session: Session,
     events: &mut Option<Box<dyn kas_app::EventStream>>,
 ) {
     // Serialize all outbound frames on this task, but run request handlers concurrently so one
     // slow provider call (for example set_permission_mode) never stalls list_agents / tail.
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<ServerMessage>();
+    let session = Arc::new(session);
     loop {
         tokio::select! {
             incoming = receiver.next() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
-                        dispatch_text(Arc::clone(&handler), out_tx.clone(), &text);
+                        dispatch_text(Arc::clone(&handler), Arc::clone(&session), out_tx.clone(), &text);
                     }
                     Some(Ok(Message::Ping(payload))) => {
                         if sender.send(Message::Pong(payload)).await.is_err() {
@@ -228,6 +191,9 @@ async fn serve_authenticated(
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
+                        if revokes_session(&session, &app_event) {
+                            break;
+                        }
                         let Some(event) = mapping::event(app_event) else {
                             continue;
                         };
@@ -255,45 +221,35 @@ async fn next_bus_event(
     }
 }
 
-fn dispatch_text(handler: Arc<Handler>, out_tx: mpsc::UnboundedSender<ServerMessage>, text: &str) {
+/// Whether `event` revokes the device this session belongs to.
+fn revokes_session(session: &Session, event: &kas_app::AppEvent) -> bool {
+    match (session, event) {
+        (Session::Device { key, .. }, kas_app::AppEvent::RemoteClientRevoked(revoked)) => {
+            key == revoked
+        }
+        _ => false,
+    }
+}
+
+fn dispatch_text(
+    handler: Arc<Handler>,
+    session: Arc<Session>,
+    out_tx: mpsc::UnboundedSender<ServerMessage>,
+    text: &str,
+) {
     let Ok(message) = serde_json::from_str::<ClientMessage>(text) else {
         return;
     };
     match message {
-        ClientMessage::Hello { .. } => {}
+        ClientMessage::Hello { .. }
+        | ClientMessage::DeviceHello { .. }
+        | ClientMessage::DeviceProof { .. }
+        | ClientMessage::PairRequest { .. } => {}
         ClientMessage::Request { id, command } => {
             tokio::spawn(async move {
-                let outcome = handler.handle(command).await;
+                let outcome = handler.handle_session(&session, command).await;
                 let _ = out_tx.send(ServerMessage::Response { id, outcome });
             });
         }
     }
-}
-
-async fn reject(
-    sender: &mut SplitSink<WebSocket, Message>,
-    code: ErrorCode,
-    message: &str,
-) -> Result<(), ()> {
-    send_json(
-        sender,
-        &ServerMessage::Rejected {
-            error: ApiError {
-                code,
-                message: message.to_owned(),
-            },
-        },
-    )
-    .await
-}
-
-async fn send_json(
-    sender: &mut SplitSink<WebSocket, Message>,
-    message: &ServerMessage,
-) -> Result<(), ()> {
-    let payload = serde_json::to_string(message).map_err(|_| ())?;
-    sender
-        .send(Message::Text(payload.into()))
-        .await
-        .map_err(|_| ())
 }

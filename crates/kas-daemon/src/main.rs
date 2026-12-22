@@ -4,9 +4,10 @@
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use kas_daemon::{
-    BackupCliArgs, ComposeOptions, Config, ExecArgs, PanicCliArgs, SchemaTooNewError, compose,
-    default_bind_addr, default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list,
-    run_backup_restore, run_doctor_cli, run_exec, run_panic_cli, version_string,
+    BackupCliArgs, ComposeOptions, Config, ExecArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError,
+    compose, default_bind_addr, default_data_dir, init_tracing, migrate_legacy_data_dir,
+    run_backup_list, run_backup_restore, run_doctor_cli, run_exec, run_pair, run_panic_cli,
+    version_string,
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -39,6 +40,8 @@ enum Commands {
     Backup(BackupArgs),
     /// Resolve agent secrets and run a program with masked output.
     Exec(ExecArgs),
+    /// Create a one-time code to pair another device with this daemon.
+    Pair(PairArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -55,10 +58,15 @@ struct ServeArgs {
     /// Default provider id for global model defaults (`claude` when unset).
     #[arg(long, default_value = "claude")]
     provider: String,
+    /// Allow a non-loopback `--bind`. Paired devices authenticate with signed keys; the UI token
+    /// and `/mcp` stay loopback-only.
+    #[arg(long)]
+    allow_remote: bool,
 }
 
+/// How a client subcommand finds the running daemon.
 #[derive(Debug, clap::Args)]
-struct PanicArgs {
+struct DaemonTarget {
     /// Address of the running daemon UI WebSocket (`GET /ui`).
     #[arg(long, default_value_t = default_bind_addr())]
     bind: SocketAddr,
@@ -68,9 +76,27 @@ struct PanicArgs {
     /// Data directory that may contain `ui.token`.
     #[arg(long)]
     data_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, clap::Args)]
+struct PanicArgs {
+    #[command(flatten)]
+    daemon: DaemonTarget,
     /// Skip the confirmation prompt.
     #[arg(long)]
     yes: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct PairArgs {
+    #[command(flatten)]
+    daemon: DaemonTarget,
+    /// The paired device may only read.
+    #[arg(long)]
+    view_only: bool,
+    /// Label for the new device.
+    #[arg(long)]
+    name: Option<String>,
 }
 
 #[derive(Debug, clap::Args)]
@@ -149,9 +175,9 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
         },
         Commands::Panic(args) => {
             run_panic_cli(PanicCliArgs {
-                bind: args.bind,
-                token: args.token,
-                data_dir: args.data_dir,
+                bind: args.daemon.bind,
+                token: args.daemon.token,
+                data_dir: args.daemon.data_dir,
                 yes: args.yes,
             })
             .await
@@ -166,6 +192,16 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
             }
         }
         Commands::Exec(args) => run_exec(args).await,
+        Commands::Pair(args) => {
+            run_pair(PairCliArgs {
+                bind: args.daemon.bind,
+                token: args.daemon.token,
+                data_dir: args.daemon.data_dir,
+                view_only: args.view_only,
+                name: args.name,
+            })
+            .await
+        }
     }
 }
 
@@ -184,7 +220,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     if ephemeral {
         println!("UI token (ephemeral): {ui_token}");
     }
-    let config = Config::new(data_dir, ui_token, args.bind, args.provider);
+    let config = Config::new(data_dir, ui_token, args.bind, args.provider)
+        .with_allow_remote(args.allow_remote);
     let composed = compose(ComposeOptions {
         config,
         fake_binary: None,
@@ -201,16 +238,19 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
     println!("UI WebSocket: ws://{bound}/ui");
     println!("MCP:          http://{bound}/mcp");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(async move {
-            tokio::select! {
-                () = shutdown_signal() => {},
-                () = shutdown.wait() => {
-                    tracing::info!("shutdown requested via UI command");
-                },
-            }
-        })
-        .await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        tokio::select! {
+            () = shutdown_signal() => {},
+            () = shutdown.wait() => {
+                tracing::info!("shutdown requested via UI command");
+            },
+        }
+    })
+    .await?;
     commands.shutdown().await;
     Ok(())
 }

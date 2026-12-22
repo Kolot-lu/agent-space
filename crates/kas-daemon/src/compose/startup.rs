@@ -27,6 +27,12 @@ pub(super) struct BoundStore {
 /// Returns I/O, restore, or store-open failures. Schema-too-new becomes
 /// [`super::SchemaTooNewError`].
 pub(super) async fn bind_and_open_store(config: &Config) -> anyhow::Result<BoundStore> {
+    if !config.bind_addr.ip().is_loopback() && !config.allow_remote {
+        anyhow::bail!(
+            "refusing to listen on {}: it is not a loopback address. Pass --allow-remote to accept paired remote devices, or bind to 127.0.0.1",
+            config.bind_addr
+        );
+    }
     std::fs::create_dir_all(&config.data_dir).map_err(|source| {
         anyhow::anyhow!("create data dir {}: {source}", config.data_dir.display())
     })?;

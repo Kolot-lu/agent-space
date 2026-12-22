@@ -2,12 +2,12 @@
 
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
-    AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, EnvImportItemDto,
-    Estimate, IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice,
-    ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
-    RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto,
-    SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
-    UsageWindowDto,
+    AgentKind, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits, DevicePermission,
+    EnvImportItemDto, Estimate, IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto,
+    ModelChoice, ModelDefaults, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput,
+    ProjectIconInput, RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope,
+    SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto,
+    UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -1524,5 +1524,42 @@ pub enum Command {
         project: ProjectId,
         /// Task id.
         task: TaskId,
+    },
+    /// Lists paired remote devices. Full or local sessions only.
+    /// Returns [`CommandOutput::PairedClients`](crate::CommandOutput::PairedClients).
+    ListPairedClients,
+    /// Revokes a paired device and drops its live sessions. Full or local sessions only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RevokeClient {
+        /// Device public key, standard base64.
+        key: String,
+    },
+    /// Changes a paired device's permission. Full or local sessions only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetDevicePermission {
+        /// Device public key, standard base64.
+        key: String,
+        /// New permission.
+        permission: DevicePermission,
+    },
+    /// Creates a one-time pairing code. Full or local sessions only.
+    /// Returns [`CommandOutput::PairingCode`](crate::CommandOutput::PairingCode).
+    CreatePairingCode {
+        /// Permission the paired device will get.
+        permission: DevicePermission,
+        /// Optional label for the new device.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        name: Option<String>,
+    },
+    /// Lists audited remote commands, newest first. Full or local sessions only.
+    /// Returns [`CommandOutput::RemoteAudit`](crate::CommandOutput::RemoteAudit).
+    ListRemoteAudit {
+        /// Maximum rows to return.
+        limit: u32,
+        /// Restrict to one device (public key, standard base64).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        client: Option<String>,
     },
 }

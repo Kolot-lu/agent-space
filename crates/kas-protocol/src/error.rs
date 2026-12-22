@@ -32,6 +32,10 @@ pub enum ErrorCode {
     ProviderUnavailable,
     /// Daemon refused the request because agents are actively working.
     Busy,
+    /// The session lacks permission for this command (view-only device).
+    Forbidden,
+    /// Too many attempts; retry later.
+    RateLimited,
     /// Unexpected daemon failure.
     Internal,
 }

@@ -27,6 +27,7 @@ async fn hello_create_list_and_event_push() {
             protocol_version,
             daemon_version,
             build_id,
+            ..
         } => {
             assert_eq!(protocol_version, PROTOCOL_VERSION);
             assert_ne!(daemon_version, "");

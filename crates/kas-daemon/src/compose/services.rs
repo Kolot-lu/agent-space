@@ -64,6 +64,7 @@ impl AppServices {
         mcp_tokens: Arc<TokenRegistry>,
         listener: TcpListener,
         ui_token: String,
+        remote: Arc<kas_app::RemoteAccessService>,
     ) -> Composed {
         let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
         let shutdown = ShutdownHandle::new();
@@ -116,6 +117,7 @@ impl AppServices {
                 usage: Arc::clone(&self.usage),
                 stats: Arc::clone(&self.stats),
                 reviewer: Arc::clone(&self.reviewer),
+                remote,
                 set_semantic_search,
                 get_semantic_search,
                 doctor,

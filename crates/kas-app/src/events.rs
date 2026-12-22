@@ -2,9 +2,9 @@
 
 use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLoad};
 use kas_domain::{
-    Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, CommandRun, FeedEntry, MergeEntry,
-    Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report, SecretId, Task,
-    TaskId,
+    Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, ClientKey, CommandRun, FeedEntry,
+    MergeEntry, Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId, Report,
+    SecretId, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -220,6 +220,10 @@ pub enum AppEvent {
         /// Entry after the step change.
         entry: MergeEntry,
     },
+    /// A paired device was revoked; its live sessions must close.
+    RemoteClientRevoked(ClientKey),
+    /// Paired devices or a permission changed.
+    RemoteClientsChanged,
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

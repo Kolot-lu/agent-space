@@ -2,6 +2,7 @@
 
 mod def;
 mod new_agent;
+mod read_only;
 mod sensitive;
 
 pub use def::Command;

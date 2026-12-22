@@ -246,6 +246,11 @@ path = "tests/usage/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "remote_access"
+path = "tests/remote_access/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "stats"
 path = "tests/stats/main.rs"
 required-features = ["testing"]

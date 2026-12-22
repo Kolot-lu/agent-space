@@ -49,6 +49,7 @@ pub use ports::{
     Verify, Workspace, WorktreeRemoval, search_numbered_lines, validate_version,
 };
 pub use ports::{AdvanceOutcome, CandidateOutcome};
+pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
@@ -82,4 +83,8 @@ pub use services::{
     build_agent_graph, derive_budget, derived_limits, detect_profile, event_tokens,
     format_human_size, guard_decision, list_catalog, parse_mcp_json, resolve_model, resolve_zone,
     result_prompt, rule_issue_line,
+};
+pub use services::{
+    Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
+    RemoteAudit, Unauthorized,
 };

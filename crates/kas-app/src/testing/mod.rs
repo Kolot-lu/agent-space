@@ -8,6 +8,7 @@ mod commands;
 mod context;
 mod delivery;
 mod deps;
+mod device_crypto;
 mod env_files;
 mod env_guard;
 mod event_log;
@@ -53,6 +54,7 @@ pub use deps::{
     mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
     rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
 };
+pub use device_crypto::FakeDeviceCrypto;
 pub use env_files::FakeEnvFiles;
 pub use env_guard::FakeEnvGuardFiles;
 pub use event_log::InMemoryEventLog;
@@ -83,6 +85,7 @@ pub use repos::{
     InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
     InMemoryTaskRepo,
 };
+pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use service_fx::{ServiceBundle, service_bundle};
 pub use settings_fx::{

@@ -10,6 +10,7 @@ import type { ChangesetId } from "./ChangesetId";
 import type { CleanupRequest } from "./CleanupRequest";
 import type { CommandId } from "./CommandId";
 import type { CommandLimits } from "./CommandLimits";
+import type { DevicePermission } from "./DevicePermission";
 import type { DeviceProfile } from "./DeviceProfile";
 import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
@@ -1438,4 +1439,32 @@ project: ProjectId,
 /**
  * Task id.
  */
-task: TaskId, };
+task: TaskId, } | { "type": "list_paired_clients" } | { "type": "revoke_client", 
+/**
+ * Device public key, standard base64.
+ */
+key: string, } | { "type": "set_device_permission", 
+/**
+ * Device public key, standard base64.
+ */
+key: string, 
+/**
+ * New permission.
+ */
+permission: DevicePermission, } | { "type": "create_pairing_code", 
+/**
+ * Permission the paired device will get.
+ */
+permission: DevicePermission, 
+/**
+ * Optional label for the new device.
+ */
+name?: string, } | { "type": "list_remote_audit", 
+/**
+ * Maximum rows to return.
+ */
+limit: number, 
+/**
+ * Restrict to one device (public key, standard base64).
+ */
+client?: string, };

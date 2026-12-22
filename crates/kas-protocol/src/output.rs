@@ -555,4 +555,19 @@ pub enum CommandOutput {
         /// Reviews oldest first.
         reviews: Vec<dto::TaskReviewRecordDto>,
     },
+    /// Paired remote devices.
+    PairedClients {
+        /// Devices, oldest pairing first.
+        clients: Vec<dto::PairedClientDto>,
+    },
+    /// A new pairing code.
+    PairingCode {
+        /// Code and daemon identity.
+        code: dto::PairingCodeDto,
+    },
+    /// Audited remote commands.
+    RemoteAudit {
+        /// Rows, newest first.
+        entries: Vec<dto::RemoteAuditDto>,
+    },
 }

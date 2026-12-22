@@ -3,4 +3,4 @@
 /**
  * Stable error codes understood by the UI.
  */
-export type ErrorCode = "unauthorized" | "version_mismatch" | "bad_request" | "not_found" | "already_exists" | "invalid_transition" | "provider_unavailable" | "busy" | "internal";
+export type ErrorCode = "unauthorized" | "version_mismatch" | "bad_request" | "not_found" | "already_exists" | "invalid_transition" | "provider_unavailable" | "busy" | "forbidden" | "rate_limited" | "internal";

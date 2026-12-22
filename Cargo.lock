@@ -2757,6 +2757,7 @@ dependencies = [
  "kas-mcp",
  "kas-protocol",
  "kas-providers",
+ "kas-remote",
  "kas-runtime",
  "kas-server",
  "kas-store",
@@ -2778,6 +2779,7 @@ dependencies = [
 name = "kas-domain"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "serde",
  "serde_json",
  "thiserror",
@@ -2898,6 +2900,15 @@ dependencies = [
 [[package]]
 name = "kas-remote"
 version = "0.0.0"
+dependencies = [
+ "ed25519-dalek",
+ "getrandom 0.4.4",
+ "kas-app",
+ "kas-domain",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "kas-runtime"
@@ -2939,6 +2950,7 @@ dependencies = [
  "kas-app",
  "kas-domain",
  "kas-protocol",
+ "kas-remote",
  "serde_json",
  "tempfile",
  "thiserror",

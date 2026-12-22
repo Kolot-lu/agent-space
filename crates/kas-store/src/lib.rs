@@ -24,10 +24,10 @@ pub use repos::{
     SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
     SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
     SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo,
-    SqliteOutputBytesRepo, SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo,
-    SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex,
-    SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
-    SqliteToolingRepo, SqliteUsageRepo,
+    SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo, SqlitePlanRepo,
+    SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo,
+    SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
+    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -232,6 +232,16 @@ impl Store {
     #[must_use]
     pub fn merge_queue(&self) -> SqliteMergeQueueRepo {
         SqliteMergeQueueRepo::new(self.db.clone())
+    }
+    /// Paired remote-device repository sharing this store's connection.
+    #[must_use]
+    pub fn paired_clients(&self) -> SqlitePairedClientRepo {
+        SqlitePairedClientRepo::new(self.db.clone())
+    }
+    /// Remote-device audit repository sharing this store's connection.
+    #[must_use]
+    pub fn remote_audit(&self) -> SqliteRemoteAuditRepo {
+        SqliteRemoteAuditRepo::new(self.db.clone())
     }
     /// Task-review repository sharing this store's connection.
     #[must_use]

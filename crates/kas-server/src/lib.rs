@@ -8,6 +8,7 @@ mod auth;
 mod doctor;
 mod error;
 mod handle;
+mod loopback;
 mod mapping;
 mod memory;
 mod shutdown;
@@ -18,6 +19,7 @@ pub mod testing;
 
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
+pub use loopback::require_loopback;
 pub use memory::{GetSemanticSearch, SetSemanticSearch};
 pub use shutdown::ShutdownHandle;
 
@@ -26,9 +28,9 @@ use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, LimitService, MailboxService,
     MergeQueueService, ModelCatalogService, OnboardingService, OverlapService, PanicService,
-    PlanService, ProviderSetupService, QuestionService, ReportService, ResourceGovernor,
-    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
-    StorageService, TimelineService, ToolingService, UsageService,
+    PlanService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
+    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -109,6 +111,8 @@ pub struct UiHost {
     pub stats: Arc<StatsService>,
     /// Optional reviewer agent for completed tasks.
     pub reviewer: Arc<ReviewerService>,
+    /// Remote device pairing, permissions and audit.
+    pub remote: Arc<RemoteAccessService>,
     /// Persists the semantic-search flag and flips the embedder switch.
     pub set_semantic_search: SetSemanticSearch,
     /// Reads the device-wide semantic-search snapshot.
@@ -155,6 +159,7 @@ pub struct UiServer {
     usage: Arc<UsageService>,
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
+    remote: Arc<RemoteAccessService>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
     doctor: DoctorRunner,
@@ -214,6 +219,7 @@ impl UiServer {
             usage: host.usage,
             stats: host.stats,
             reviewer: host.reviewer,
+            remote: host.remote,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,
@@ -258,6 +264,7 @@ impl UiServer {
             usage: self.usage,
             stats: self.stats,
             reviewer: self.reviewer,
+            remote: self.remote,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,
             doctor: self.doctor,

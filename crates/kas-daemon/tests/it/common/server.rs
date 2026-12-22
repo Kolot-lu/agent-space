@@ -170,7 +170,12 @@ pub(crate) fn serve_composed(
 pub(crate) fn spawn_router(listener: tokio::net::TcpListener, app: axum::Router) -> SocketAddr {
     let addr = listener.local_addr().expect("addr");
     tokio::spawn(async move {
-        axum::serve(listener, app).await.expect("serve");
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .await
+        .expect("serve");
     });
     addr
 }

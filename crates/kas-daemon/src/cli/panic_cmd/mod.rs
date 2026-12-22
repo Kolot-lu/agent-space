@@ -2,14 +2,13 @@
 
 mod preview;
 
+pub(super) use preview::resolve_token;
+
 #[cfg(test)]
 mod tests;
 
 use crate::config::{default_bind_addr, default_data_dir};
-use preview::{
-    confirms, format_preview_line, format_report_lines, request_panic, request_preview,
-    resolve_token,
-};
+use preview::{confirms, format_preview_line, format_report_lines, request_panic, request_preview};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;

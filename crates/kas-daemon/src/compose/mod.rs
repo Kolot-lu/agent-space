@@ -8,6 +8,7 @@ mod memory;
 mod plan;
 mod redaction;
 mod registry;
+mod remote;
 mod runtime;
 mod services;
 mod settings;
@@ -110,8 +111,12 @@ pub struct Composed {
 impl Composed {
     /// Consumes the bundle into the merged `/ui` + `/mcp` axum router and its bound listener,
     /// ready for `axum::serve`.
+    ///
+    /// Serve it with `into_make_service_with_connect_info::<SocketAddr>()`: the device and token
+    /// handshakes and the loopback-only `/mcp` need the peer address.
     pub fn into_router_and_listener(self) -> (axum::Router, TcpListener) {
-        let router = self.server.router().merge(self.mcp.into_router());
+        let mcp = kas_server::require_loopback(self.mcp.into_router());
+        let router = self.server.router().merge(mcp);
         (router, self.listener)
     }
 }
@@ -195,6 +200,7 @@ async fn finish_compose(
     graph: RuntimeGraph,
     store: kas_store::Store,
 ) -> anyhow::Result<Composed> {
+    let remote = remote::build_remote(&config, &store, &host.deps)?;
     let ready =
         finish::load_after_recovery(&config, local_offset, &host, &governor, &graph, &store)
             .await?;
@@ -256,5 +262,11 @@ async fn finish_compose(
         .await
         .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
-    Ok(services.into_composed(host.deps, host.mcp_tokens, listener, config.ui_token))
+    Ok(services.into_composed(
+        host.deps,
+        host.mcp_tokens,
+        listener,
+        config.ui_token,
+        remote,
+    ))
 }

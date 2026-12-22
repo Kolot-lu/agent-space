@@ -21,6 +21,7 @@ mod plan;
 mod projects;
 mod provider_setup;
 mod questions;
+mod remote;
 mod report;
 mod repos;
 mod resources;
@@ -31,6 +32,7 @@ mod rules_import;
 mod secrets;
 mod secrets_grants;
 mod secrets_rotate;
+mod session_guard;
 mod settings;
 mod shutdown;
 mod stats;
@@ -50,14 +52,19 @@ use kas_app::{
     CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
     LimitService, MailboxService, MergeQueueService, ModelCatalogService, OnboardingService,
     OverlapService, PanicService, PlanService, ProjectService, ProviderSetupService,
-    QuestionService, ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService,
-    SecretsService, SettingsService, StatsService, StorageService, TaskService, TimelineService,
-    ToolingService, UsageService,
+    QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
+    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
+    TaskService, TimelineService, ToolingService, UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
 use std::future::Future;
 use std::sync::Arc;
+
+pub(crate) use session_guard::Session;
+
+/// [`MAX_LIST_LIMIT`] as the `u32` the audit repo takes.
+const MAX_LIST_LIMIT_U32: u32 = 500;
 
 /// Cap for [`Command::TailEvents`] / [`Command::ListMessages`] `limit` fields.
 const MAX_LIST_LIMIT: usize = 500;
@@ -99,6 +106,7 @@ pub(crate) struct Handler {
     usage: Arc<UsageService>,
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
+    remote: Arc<RemoteAccessService>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
     doctor: DoctorRunner,
@@ -154,6 +162,7 @@ impl Handler {
             usage: host.usage,
             stats: host.stats,
             reviewer: host.reviewer,
+            remote: host.remote,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
             doctor: host.doctor,

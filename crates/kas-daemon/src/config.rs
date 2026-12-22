@@ -40,6 +40,8 @@ pub struct Config {
     pub bind_addr: SocketAddr,
     /// Default provider id for global model defaults (`claude` unless configured).
     pub provider_default: String,
+    /// Whether the daemon may listen on a non-loopback address (`--allow-remote`).
+    pub allow_remote: bool,
 }
 
 impl Config {
@@ -56,7 +58,15 @@ impl Config {
             ui_token,
             bind_addr,
             provider_default,
+            allow_remote: false,
         }
+    }
+
+    /// Returns the config with non-loopback listening allowed or refused.
+    #[must_use]
+    pub fn with_allow_remote(mut self, allow_remote: bool) -> Self {
+        self.allow_remote = allow_remote;
+        self
     }
 
     /// Path of the SQLite database under [`Self::data_dir`].

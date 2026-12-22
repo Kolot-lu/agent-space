@@ -1,5 +1,6 @@
 //! Live `/ui` WebSocket harness for integration tests.
 
+use super::harness_remote::RemoteOptions;
 use super::harness_state::UiHarness;
 use super::semantic::{test_semantic_status, test_semantic_switch};
 use super::{
@@ -19,6 +20,7 @@ use kas_app::{
     SecretStore, SettingsRepo,
 };
 use kas_app::{PlanService, RulesService};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
@@ -27,6 +29,18 @@ use tokio::net::TcpListener;
 /// # Panics
 /// Panics when binding or serving fails.
 pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
+    serve_ui_with(token, connector, RemoteOptions::default()).await
+}
+
+/// Like [`serve_ui`], with a chosen daemon crypto and an optional spoofed peer address.
+///
+/// # Panics
+/// Panics when binding or serving fails.
+pub async fn serve_ui_with(
+    token: &str,
+    connector: Arc<FakeConnector>,
+    remote_options: RemoteOptions,
+) -> UiHarness {
     let bus = Arc::new(BroadcastEventBus::new(64));
     let workspace_root = std::env::temp_dir().join(format!(
         "kas-server-ws-{}",
@@ -176,6 +190,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         Arc::clone(&deps.bus),
     ));
     let shutdown = ShutdownHandle::new();
+    let remote = remote_options.service(&deps);
     let app = UiServer::new(
         deps.clone(),
         Arc::clone(&agents),
@@ -214,6 +229,7 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
                 Arc::clone(&mailbox),
                 Arc::clone(&autonomy),
             ),
+            remote: Arc::clone(&remote),
             set_semantic_search,
             get_semantic_search,
             doctor: fake_doctor_runner(),
@@ -223,16 +239,20 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         token.to_owned(),
     )
     .router();
+    let app = remote_options.spoof_peer(app);
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
     let shutdown_wait = shutdown.clone();
     tokio::spawn(async move {
-        axum::serve(listener, app)
-            .with_graceful_shutdown(async move {
-                shutdown_wait.wait().await;
-            })
-            .await
-            .expect("serve");
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            shutdown_wait.wait().await;
+        })
+        .await
+        .expect("serve");
     });
     UiHarness {
         url: format!("ws://{addr}/ui"),
@@ -265,5 +285,6 @@ pub async fn serve_ui(token: &str, connector: Arc<FakeConnector>) -> UiHarness {
         semantic_settings,
         shutdown,
         merge_entries,
+        remote,
     }
 }

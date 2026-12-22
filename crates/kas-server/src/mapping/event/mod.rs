@@ -116,6 +116,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
+        AppEvent::RemoteClientRevoked(_) | AppEvent::RemoteClientsChanged => return None,
     }
     .into()
 }

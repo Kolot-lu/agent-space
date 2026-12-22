@@ -28,6 +28,7 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+kas-remote = { path = "../kas-remote", version = "0.0.0" }
 tempfile = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }

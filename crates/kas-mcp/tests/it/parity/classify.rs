@@ -302,6 +302,13 @@ fn skill_settings_ui_only(command: &Command) -> Option<Parity> {
         | Command::SetSkillRoles { .. } => Parity::UiOnly(
             "the user edits project skills; agents use list_skills, attach_skill and get_skill",
         ),
+        Command::ListPairedClients
+        | Command::RevokeClient { .. }
+        | Command::SetDevicePermission { .. }
+        | Command::CreatePairingCode { .. }
+        | Command::ListRemoteAudit { .. } => {
+            Parity::UiOnly("remote device pairing and audit are user controls")
+        }
         _ => return None,
     })
 }
@@ -459,6 +466,11 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::AddRepo { .. } => "AddRepo",
         Command::RemoveRepo { .. } => "RemoveRepo",
         Command::GetRepoStatus { .. } => "GetRepoStatus",
+        Command::ListPairedClients => "ListPairedClients",
+        Command::RevokeClient { .. } => "RevokeClient",
+        Command::SetDevicePermission { .. } => "SetDevicePermission",
+        Command::CreatePairingCode { .. } => "CreatePairingCode",
+        Command::ListRemoteAudit { .. } => "ListRemoteAudit",
         Command::ListQuestions { .. } => "ListQuestions",
         Command::GetQuestion { .. } => "GetQuestion",
         Command::AnswerQuestion { .. } => "AnswerQuestion",

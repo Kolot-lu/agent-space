@@ -35,9 +35,16 @@ async fn mcp_call(
     if let Some(session_id) = session_id {
         builder = builder.header("mcp-session-id", session_id);
     }
-    let request = builder
+    let mut request = builder
         .body(Body::from(body.to_string()))
         .expect("build mcp request");
+    // In-process calls have no socket; present a loopback peer like a local agent.
+    request
+        .extensions_mut()
+        .insert(axum::extract::ConnectInfo(std::net::SocketAddr::from((
+            [127, 0, 0, 1],
+            40_000,
+        ))));
     let response = router.oneshot(request).await.expect("mcp oneshot");
     let status = response.status();
     let session_id = session_id_from_headers(response.headers());
