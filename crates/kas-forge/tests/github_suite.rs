@@ -116,7 +116,8 @@ async fn github_enterprise_graphql_lives_beside_v3() {
     auth.api_base = url::Url::parse(&format!("{}api/v3", mock.base)).unwrap();
     let slug = ForgeSlug::new("acme/widget").unwrap();
     client.list_threads(&auth, &slug, 3).await.unwrap();
-    assert_eq!(mock.requests()[0].path, "/api/graphql");
+    let paths: Vec<_> = mock.requests().into_iter().map(|seen| seen.path).collect();
+    assert_eq!(paths, ["/api/graphql"]);
 }
 
 #[tokio::test]

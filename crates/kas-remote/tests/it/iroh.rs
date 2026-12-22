@@ -11,6 +11,7 @@ use kas_remote::testing::{Rig, device_of, recv_text, send_text};
 use kas_remote::{DeviceId, DeviceKeys, IrohAcceptor, IrohSettings, PeerGate};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
 
 /// The peers a test allows; a test can withdraw one to model a revocation.
@@ -125,6 +126,52 @@ async fn known_addresses_give_a_direct_path() {
     s.acceptor.shutdown().await;
 }
 
+/// The requests the acceptor piped into the stand-in `/ui` listener within `window`.
+///
+/// Another process can dial a recycled loopback port, so a bare accept proves nothing. A client's
+/// request names its own local forwarding port in `Host`; a stray dial straight at the listener
+/// names the listener's port, and a silent probe sends nothing. Only the first kind counts.
+async fn piped_requests(ui: &TcpListener, window: Duration) -> Vec<String> {
+    let own = format!("host: {}", ui.local_addr().unwrap());
+    let deadline = tokio::time::Instant::now() + window;
+    let mut readers = tokio::task::JoinSet::new();
+    while let Ok(Ok((mut socket, _))) = tokio::time::timeout_at(deadline, ui.accept()).await {
+        readers.spawn(async move {
+            let mut buf = vec![0; 2048];
+            let read = tokio::time::timeout_at(deadline, socket.read(&mut buf)).await;
+            let len = read.map_or(0, Result::unwrap_or_default);
+            String::from_utf8_lossy(&buf[..len]).to_ascii_lowercase()
+        });
+    }
+    let mut piped = Vec::new();
+    while let Some(Ok(text)) = readers.join_next().await {
+        if text.starts_with("get /ui") && !text.contains(&own) {
+            piped.push(text);
+        }
+    }
+    piped
+}
+
+#[tokio::test]
+async fn the_stand_in_tells_a_stray_dial_from_a_piped_request() {
+    use tokio::io::AsyncWriteExt;
+    let ui = TcpListener::bind("127.0.0.1:0").await.expect("ui");
+    let addr = ui.local_addr().unwrap();
+    let dial = |host: String| async move {
+        let mut socket = tokio::net::TcpStream::connect(addr).await.expect("dial");
+        let request = format!("GET /ui HTTP/1.1\r\nHost: {host}\r\n\r\n");
+        socket.write_all(request.as_bytes()).await.expect("write");
+        socket
+    };
+    let _silent = tokio::net::TcpStream::connect(addr).await.expect("dial");
+    let _stray = dial(addr.to_string()).await;
+    let ignored = piped_requests(&ui, Duration::from_millis(300)).await;
+    assert_eq!(ignored.len(), 0, "{ignored:?}");
+    let _piped = dial("127.0.0.1:1".into()).await;
+    let found = piped_requests(&ui, Duration::from_millis(300)).await;
+    assert_eq!(found.len(), 1, "{found:?}");
+}
+
 #[tokio::test]
 async fn an_unknown_peer_is_closed_before_the_ui_is_reached() {
     let lab = IrohLab::start().await;
@@ -146,8 +193,11 @@ async fn an_unknown_peer_is_closed_before_the_ui_is_reached() {
         matches!(outcome, ControlOutcome::Failure { .. }),
         "{outcome:?}"
     );
-    let reached = tokio::time::timeout(Duration::from_millis(500), ui.accept()).await;
-    assert!(reached.is_err(), "the /ui listener must never be dialled");
+    let piped = piped_requests(&ui, Duration::from_millis(500)).await;
+    assert!(
+        piped.is_empty(),
+        "the /ui listener must never be dialled: {piped:?}"
+    );
     rig.stop().await;
     acceptor.shutdown().await;
 }

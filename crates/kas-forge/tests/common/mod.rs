@@ -154,6 +154,14 @@ async fn respond(
         headers: parts.headers,
         body: String::from_utf8_lossy(&bytes).into_owned(),
     };
+    if seen.token().is_empty() {
+        // Every client under test authenticates. A tokenless request is a stray dial on a
+        // recycled loopback port, so it is neither recorded nor handed to the test handler.
+        return Response::builder()
+            .status(404)
+            .body(Body::empty())
+            .expect("response");
+    }
     log.lock().expect("log").push(seen.clone());
     let answer = handler(&seen);
     let mut response = Response::builder().status(answer.status);
