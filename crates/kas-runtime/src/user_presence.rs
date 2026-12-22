@@ -1,7 +1,11 @@
 //! OS user-presence prompt via subprocesses. Never falls back to no authentication.
 
-use kas_app::{AppError, AppResult, UserPresence, UserPresenceOutcome};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use kas_app::AppError;
+use kas_app::{AppResult, UserPresence, UserPresenceOutcome};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use std::process::Stdio;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use tokio::process::Command;
 
 /// Presence check that talks to the OS prompt tools available on this machine.
@@ -11,27 +15,20 @@ pub struct OsUserPresence;
 #[async_trait::async_trait]
 impl UserPresence for OsUserPresence {
     async fn confirm(&self, reason: &str) -> AppResult<UserPresenceOutcome> {
-        confirm_os(reason).await
-    }
-}
-
-async fn confirm_os(reason: &str) -> AppResult<UserPresenceOutcome> {
-    #[cfg(target_os = "macos")]
-    {
-        return confirm_macos(reason).await;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        return confirm_linux(reason).await;
-    }
-    #[cfg(target_os = "windows")]
-    {
-        return confirm_windows(reason).await;
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    {
-        let _ = reason;
-        Ok(UserPresenceOutcome::Unavailable)
+        #[cfg(target_os = "macos")]
+        {
+            return confirm_macos(reason).await;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            return confirm_linux(reason).await;
+        }
+        // No prompt tool is wired for other systems yet (Windows included): refuse to reveal.
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        {
+            let _ = reason;
+            Ok(UserPresenceOutcome::Unavailable)
+        }
     }
 }
 
@@ -118,12 +115,6 @@ async fn confirm_linux(reason: &str) -> AppResult<UserPresenceOutcome> {
     } else {
         Ok(UserPresenceOutcome::Refused)
     }
-}
-
-#[cfg(target_os = "windows")]
-async fn confirm_windows(reason: &str) -> AppResult<UserPresenceOutcome> {
-    let _ = reason;
-    Ok(UserPresenceOutcome::Unavailable)
 }
 
 #[cfg(target_os = "linux")]
