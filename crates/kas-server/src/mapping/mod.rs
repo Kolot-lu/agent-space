@@ -22,6 +22,7 @@ mod memory;
 mod memory_records;
 mod merge_queue;
 mod message;
+mod notify;
 mod overlap;
 mod permission;
 mod plan;
@@ -77,6 +78,7 @@ pub(crate) use memory_records::{
 };
 pub(crate) use merge_queue::{merge_check_in, merge_entry};
 pub(crate) use message::message;
+pub(crate) use notify::{notice, notice_kind_from_wire, notify_events};
 pub(crate) use overlap::overlap;
 pub(crate) use permission::permission_request;
 pub(crate) use plan::{

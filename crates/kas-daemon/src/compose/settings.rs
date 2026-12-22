@@ -23,6 +23,7 @@ pub(super) struct SettingsWire {
     pub onboarding: Arc<OnboardingService>,
     pub tooling: Arc<ToolingService>,
     pub forge: Arc<ForgeService>,
+    pub notify: Arc<kas_app::NotifyService>,
 }
 
 /// Builds the process-wide changeset service over shared owning services.

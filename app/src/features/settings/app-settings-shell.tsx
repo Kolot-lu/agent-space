@@ -11,6 +11,7 @@ import {
   type DataSettingsController,
 } from "./data";
 import { DevicesSettings, type DevicesSettingsProps } from "./devices";
+import { NotificationsSettings, type NotifySettingsHost } from "./notifications";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
 import { StatsSettings } from "../stats";
@@ -35,6 +36,8 @@ export type AppSettingsShellProps = {
   readonly onOpenProjectMemory?: (project: Project) => void;
   /** Injected sidecar and access for tests / screenshots. */
   readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra">;
+  /** Notification switches: per-device OS state of this laptop and per-daemon events. */
+  readonly notifications?: NotifySettingsHost;
 };
 
 /**
@@ -86,6 +89,9 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             currentProject={props.currentProject ?? null}
             onOpenProjectMemory={props.onOpenProjectMemory}
           />
+        </If>
+        <If when={props.section === "notifications" && props.notifications != null}>
+          <NotificationsSettings host={props.notifications!} />
         </If>
         <If when={props.section === "devices"}>
           <DevicesSettings

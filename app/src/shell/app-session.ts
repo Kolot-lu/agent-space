@@ -26,7 +26,7 @@ import { createOutdatedDaemonController } from "./outdated-daemon";
 import { applyProjectSessionEvent } from "./project-session-events";
 import { createPendingBindings } from "./pending-bindings";
 import { createClientBinding } from "./client-binding";
-import { createDeviceSession } from "./devices/device-session";
+import { createNotifiedDevices } from "./notifications/session-notify";
 import { LOCAL_DEVICE } from "./devices/model";
 import { createProjectDevices } from "./project-devices";
 import { connectDaemon } from "./session-connect";
@@ -74,11 +74,12 @@ export function createAppSession() {
   const accountUsage = createAccountUsageSession();
   const usage = createUsageSession();
   const doctorState = { report, doctorError, doctorLoading, providers };
-  const devices = createDeviceSession({
+  const devices = createNotifiedDevices({
     localName: process.platform === "darwin" ? "This Mac" : "This computer",
     localClient: () => localClient(),
     localVersion: () => localVersion(),
-  });
+  }, () => ({ projects, projectDeviceNote: projectDevices.note, openProject: openWorkspace,
+    openAgent: pending.openAgent, openDevices: () => openSettings("devices") }));
   const projectDevices = createProjectDevices({
     entries: () => devices.registry.entries(),
     clientOf: (id) => devices.registry.client(id),

@@ -44,6 +44,8 @@ impl Handler {
             }
             Command::ListTasks { project } => self.list_tasks(project).await,
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
+            Command::GetNotifySettings => self.notify_settings(),
+            Command::SetNotifyEvent { kind, enabled } => self.set_notify_event(kind, enabled).await,
             Command::GetMergeQueue { project } => self.get_merge_queue(project).await,
             Command::CancelMerge { task } => self.cancel_merge(task).await,
             Command::RetryMerge { entry } => self.retry_merge(entry).await,

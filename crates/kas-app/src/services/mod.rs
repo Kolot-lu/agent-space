@@ -20,6 +20,7 @@ mod mailbox_notifier;
 mod memory;
 mod merge_queue;
 mod model_catalog;
+mod notify;
 mod onboarding;
 mod overlap;
 mod panic;
@@ -86,6 +87,10 @@ pub use memory::{
 };
 pub use merge_queue::{MergeQueueService, QueuedRepo};
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
+pub use notify::{
+    EnabledKinds, EventChannel, MemoryNotifyPrefs, Notice, NoticeKind, NotifyChannel,
+    NotifyPrefsStore, NotifyService,
+};
 pub use onboarding::{Onboarding, OnboardingService};
 pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};

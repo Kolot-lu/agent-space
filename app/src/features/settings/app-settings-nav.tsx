@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import { Button } from "../../ui";
 
 /** App-level settings sections that exist today. */
-export type AppSettingsSection = "models" | "stats" | "usage" | "resources" | "data" | "devices";
+export type AppSettingsSection = "models" | "stats" | "usage" | "resources" | "data" | "devices" | "notifications";
 
 export type AppSettingsNavProps = {
   readonly section: AppSettingsSection;
@@ -12,7 +12,7 @@ export type AppSettingsNavProps = {
 const SECTIONS: readonly {
   readonly id: AppSettingsSection;
   readonly label: string;
-  readonly icon: "grid" | "kanban" | "activity" | "cpu" | "list";
+  readonly icon: "grid" | "kanban" | "activity" | "cpu" | "list" | "message";
 }[] = [
   { id: "models", label: "Models", icon: "grid" },
   { id: "stats", label: "Model stats", icon: "kanban" },
@@ -20,6 +20,7 @@ const SECTIONS: readonly {
   { id: "resources", label: "Resources", icon: "cpu" },
   { id: "data", label: "Data", icon: "list" },
   { id: "devices", label: "Devices", icon: "cpu" },
+  { id: "notifications", label: "Notifications", icon: "message" },
 ];
 
 /**

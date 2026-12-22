@@ -29,10 +29,11 @@ pub(crate) use kas_app::services::MemoryService;
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, ForgeService, LimitService,
-    MailboxService, MergeQueueService, ModelCatalogService, OnboardingService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, QuestionService, RemoteAccessService,
-    ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
-    SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
+    MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
+    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
+    RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
+    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
+    ToolingService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -91,6 +92,8 @@ pub struct UiHost {
     pub storage: Arc<StorageService>,
     /// Overlap detection across active tasks.
     pub overlap: Arc<OverlapService>,
+    /// OS-notification source and its event switches.
+    pub notify: Arc<NotifyService>,
     /// Per-repo merge queue.
     pub merge_queue: Arc<MergeQueueService>,
     /// GitHub / GitLab integration.
@@ -155,6 +158,7 @@ pub struct UiServer {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    notify: Arc<NotifyService>,
     merge_queue: Arc<MergeQueueService>,
     forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
@@ -218,6 +222,7 @@ impl UiServer {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            notify: host.notify,
             merge_queue: host.merge_queue,
             forge: host.forge,
             reports: host.reports,
@@ -276,6 +281,7 @@ impl UiServer {
             governor: self.governor,
             storage: self.storage,
             overlap: self.overlap,
+            notify: self.notify,
             merge_queue: self.merge_queue,
             forge: self.forge,
             reports: self.reports,

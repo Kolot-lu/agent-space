@@ -17,6 +17,7 @@ mod memory;
 mod memory_records;
 mod merge_queue;
 mod message;
+mod notify;
 mod overlap;
 mod permission;
 mod plan;
@@ -87,6 +88,7 @@ pub use memory_records::{
 };
 pub use merge_queue::{MergeCheckDto, MergeEntryDto, MergeFailureDto, MergeStepDto};
 pub use message::{Message, MessageKind, Recipient, Sender};
+pub use notify::{NoticeDto, NoticeKindDto, NotifyEventDto};
 pub use overlap::Overlap;
 pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,

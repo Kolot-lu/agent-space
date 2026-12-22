@@ -23,10 +23,11 @@ use futures_util::{SinkExt, StreamExt};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, ForgeService, LimitService,
-    MailboxService, MergeQueueService, ModelCatalogService, OnboardingService, OverlapService,
-    PanicService, PlanService, ProviderSetupService, QuestionService, RemoteAccessService,
-    ReportService, ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
-    SettingsService, StatsService, StorageService, TimelineService, ToolingService, UsageService,
+    MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
+    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
+    RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
+    RulesService, SecretsService, SettingsService, StatsService, StorageService, TimelineService,
+    ToolingService, UsageService,
 };
 use kas_protocol::{ClientMessage, ServerMessage};
 use std::net::SocketAddr;
@@ -57,6 +58,7 @@ pub(crate) struct UiState {
     pub(crate) governor: Arc<ResourceGovernor>,
     pub(crate) storage: Arc<StorageService>,
     pub(crate) overlap: Arc<OverlapService>,
+    pub(crate) notify: Arc<NotifyService>,
     pub(crate) merge_queue: Arc<MergeQueueService>,
     pub(crate) forge: Arc<ForgeService>,
     pub(crate) reports: Arc<ReportService>,
@@ -151,6 +153,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             governor: Arc::clone(&state.governor),
             storage: Arc::clone(&state.storage),
             overlap: Arc::clone(&state.overlap),
+            notify: Arc::clone(&state.notify),
             merge_queue: Arc::clone(&state.merge_queue),
             forge: Arc::clone(&state.forge),
             reports: Arc::clone(&state.reports),

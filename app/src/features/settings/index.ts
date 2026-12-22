@@ -52,4 +52,9 @@ export {
   type PickProjectIconFn,
   type ProjectGeneralSettingsProps,
 } from "./project-general";
+export {
+  NotificationsSettings,
+  type NotificationsSettingsProps,
+  type NotifySettingsHost,
+} from "./notifications";
 export { DevicesSettings, type DevicesSettingsProps } from "./devices";

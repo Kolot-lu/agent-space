@@ -4,10 +4,11 @@ use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, ArchiveOptions, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits,
     DevicePermission, EnvImportItemDto, Estimate, ForgeSettingsDto, ImportChoice, IsolationMode,
-    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, PermissionMode,
-    PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto,
-    RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto,
-    SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto, UsageWindowDto,
+    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
+    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
+    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, UsageGroupDto,
+    UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, MemoryRecordId,
@@ -249,6 +250,17 @@ pub enum Command {
     ListTasks {
         /// Project whose tasks to list.
         project: ProjectId,
+    },
+    /// Reads the notification event switches of this daemon.
+    /// Returns [`CommandOutput::NotifySettings`](crate::CommandOutput::NotifySettings).
+    GetNotifySettings,
+    /// Switches one notification event kind on or off for this daemon.
+    /// Returns [`CommandOutput::NotifySettings`](crate::CommandOutput::NotifySettings).
+    SetNotifyEvent {
+        /// Event kind to switch.
+        kind: NoticeKindDto,
+        /// Whether it notifies.
+        enabled: bool,
     },
     /// Current overlapping active-task pairs in a project.
     /// Returns [`CommandOutput::Overlaps`](crate::CommandOutput::Overlaps).

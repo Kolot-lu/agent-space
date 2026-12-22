@@ -6,6 +6,7 @@ mod finish;
 mod iroh;
 mod limits;
 mod memory;
+mod notify;
 mod plan;
 mod redaction;
 mod registry;
@@ -242,6 +243,7 @@ async fn finish_compose(
     let onboarding =
         settings::build_onboarding(&store, host.deps.clone(), Arc::clone(&changesets), &graph);
     let forge = finish::build_forge(&store, host.deps.clone(), Arc::clone(&secrets))?;
+    let notify = notify::build(&store, &host.deps).await?;
     let services = finish::assemble_services(
         graph,
         governor,
@@ -256,6 +258,7 @@ async fn finish_compose(
             onboarding,
             tooling,
             forge,
+            notify,
         },
     );
     startup::spawn_forge_resume(Arc::clone(&services.forge));

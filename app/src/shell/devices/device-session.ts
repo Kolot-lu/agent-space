@@ -30,6 +30,10 @@ export type DeviceSessionOptions = {
   /** Test seam: replaces starting `kas connect`. */
   readonly connect?: () => Promise<{ sidecar: SidecarClient; token: string } | null>;
   readonly createClient?: Parameters<typeof createDeviceRegistry>[0]["createClient"];
+  /** Called whenever the set of online clients may have changed. */
+  readonly onSync?: () => void;
+  /** Called when the session starts (once the local daemon is connected). */
+  readonly onStart?: () => void;
 };
 
 async function connectIfDevices(): Promise<{ sidecar: SidecarClient; token: string } | null> {
@@ -100,6 +104,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
 
   /** Watches online devices for permission / question changes; drops watchers of gone ones. */
   function sync(): void {
+    options.onSync?.();
     const entries = registry.entries();
     for (const [id, stop] of [...watched]) {
       if (!entries.some((e) => e.id === id && e.state === "online")) {
@@ -125,6 +130,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   }
 
   async function start(): Promise<void> {
+    options.onStart?.();
     if (sidecar != null) {
       return;
     }

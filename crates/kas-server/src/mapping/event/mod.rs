@@ -118,6 +118,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         archive @ (AppEvent::ExportProgress { .. } | AppEvent::ImportProgress { .. }) => {
             return archive_progress(archive);
         }
+        AppEvent::NoticeRaised(notice) => Event::NoticeRaised(super::notice(&notice)),
         RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
     .into()

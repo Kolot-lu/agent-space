@@ -395,6 +395,11 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         },
         Command::SetSemanticSearch { enabled: false },
         Command::GetSemanticSearch,
+        Command::GetNotifySettings,
+        Command::SetNotifyEvent {
+            kind: kas_protocol::NoticeKindDto::TaskDone,
+            enabled: true,
+        },
         Command::GetResources,
         Command::SetDeviceProfile {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),

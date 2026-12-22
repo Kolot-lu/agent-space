@@ -155,6 +155,9 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
                 "repository add, remove and status are user flows",
             ))
         }
+        Command::GetNotifySettings | Command::SetNotifyEvent { .. } => Some(Parity::UiOnly(
+            "OS notification switches are a user setting",
+        )),
         _ => None,
     }
 }
@@ -442,6 +445,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::RetireMemoryRecord { .. } => "RetireMemoryRecord",
         Command::SetSemanticSearch { .. } => "SetSemanticSearch",
         Command::GetSemanticSearch => "GetSemanticSearch",
+        Command::GetNotifySettings => "GetNotifySettings",
+        Command::SetNotifyEvent { .. } => "SetNotifyEvent",
         Command::GetResources => "GetResources",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::UseAutomaticLimits => "UseAutomaticLimits",

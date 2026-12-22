@@ -11,6 +11,7 @@ import type { ForgeLinkDto } from "./ForgeLinkDto";
 import type { InstallProgress } from "./InstallProgress";
 import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
+import type { NoticeDto } from "./NoticeDto";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
@@ -258,4 +259,4 @@ done: number,
 /**
  * Projects that will be written.
  */
-total: number, };
+total: number, } | { "type": "notice_raised" } & NoticeDto;

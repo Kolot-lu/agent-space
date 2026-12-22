@@ -40,6 +40,7 @@ import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
 import type { ModelStatsDto } from "./ModelStatsDto";
 import type { NodeDetail } from "./NodeDetail";
+import type { NotifyEventDto } from "./NotifyEventDto";
 import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
 import type { Overlap } from "./Overlap";
 import type { PairedClientDto } from "./PairedClientDto";
@@ -130,7 +131,11 @@ events: Array<AgentEvent>, } | { "type": "tasks",
 /**
  * Tasks.
  */
-tasks: Array<Task>, } | { "type": "overlaps", 
+tasks: Array<Task>, } | { "type": "notify_settings", 
+/**
+ * One entry per event kind, in settings-screen order.
+ */
+events: Array<NotifyEventDto>, } | { "type": "overlaps", 
 /**
  * Pairs sorted with `task_a` before `task_b`.
  */

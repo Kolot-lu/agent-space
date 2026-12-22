@@ -68,6 +68,7 @@ pub async fn serve_ui_with(
     } = test_storage_service(&deps, Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
     let overlap = kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer) as _);
+    let notify = super::test_notify_service(&deps).await;
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
         kas_app::CheckpointService::new(deps.clone(), Arc::clone(&agents), Arc::clone(&mailbox));
@@ -222,6 +223,7 @@ pub async fn serve_ui_with(
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
+            notify,
             merge_queue,
             forge,
             reports: Arc::clone(&reports),

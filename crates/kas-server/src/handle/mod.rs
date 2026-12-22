@@ -18,6 +18,7 @@ mod limits;
 mod mailbox;
 mod memory;
 mod merge_queue;
+mod notify;
 mod overlap;
 mod panic;
 mod plan;
@@ -54,7 +55,7 @@ use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, AutonomyService, ChangesetService,
     CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
     ForgeService, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
-    OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
+    NotifyService, OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
     ProviderSetupService, QuestionService, RemoteAccessService, ReportService, ResourceGovernor,
     ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
     StorageService, TaskService, TimelineService, ToolingService, UsageService,
@@ -100,6 +101,7 @@ pub(crate) struct Handler {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    notify: Arc<NotifyService>,
     merge_queue: Arc<MergeQueueService>,
     forge: Arc<ForgeService>,
     reports: Arc<ReportService>,
@@ -160,6 +162,7 @@ impl Handler {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            notify: host.notify,
             merge_queue: host.merge_queue,
             forge: host.forge,
             reports: host.reports,

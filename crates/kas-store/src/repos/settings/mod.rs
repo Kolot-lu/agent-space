@@ -2,6 +2,7 @@
 
 mod backup_keep;
 mod command_limits;
+mod notify;
 mod resources;
 mod rows;
 

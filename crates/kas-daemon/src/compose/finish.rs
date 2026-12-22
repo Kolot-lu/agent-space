@@ -132,6 +132,7 @@ pub(super) fn assemble_services(
         governor,
         storage: graph.storage,
         overlap: graph.overlap,
+        notify: wired.notify,
         panic: graph.panic,
         // Review is built before crash recovery; attach rules once the memory stack exists
         // so `/ui` and `/mcp` share one rules-aware instance.

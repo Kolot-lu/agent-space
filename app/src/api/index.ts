@@ -52,6 +52,7 @@ export {
   resumeAutonomy,
 } from "./autonomy";
 export * from "./secrets";
+export { getNotifySettings, setNotifyEvent } from "./notify";
 export {
   cancelExport,
   exportProjects,

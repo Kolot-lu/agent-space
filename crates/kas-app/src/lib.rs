@@ -98,3 +98,7 @@ pub use services::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
     RemoteAudit, Unauthorized,
 };
+pub use services::{
+    EnabledKinds, EventChannel, MemoryNotifyPrefs, Notice, NoticeKind, NotifyChannel,
+    NotifyPrefsStore, NotifyService,
+};

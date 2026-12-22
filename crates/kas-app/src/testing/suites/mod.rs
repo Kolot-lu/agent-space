@@ -20,6 +20,7 @@ pub mod memory_repo;
 pub mod merge_queue_repo;
 pub mod message_repo;
 pub mod model_catalog_repo;
+pub mod notify_prefs;
 pub mod onboarding_repo;
 pub mod output_bytes_repo;
 pub mod permission_repo;

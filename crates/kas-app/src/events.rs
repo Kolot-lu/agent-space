@@ -250,6 +250,8 @@ pub enum AppEvent {
         /// Projects that will be written.
         total: u32,
     },
+    /// A notice for the user was raised. Never carries prompts, code, paths or secrets.
+    NoticeRaised(crate::Notice),
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.

@@ -11,6 +11,7 @@ import type { AppSession } from "./app-session";
 import { ChangesetReviewHost } from "./changeset-review-host";
 import { DevicesNeedsYou } from "./devices/device-bar";
 import { openNeedsYouItem } from "./devices/open-item";
+import { createNotifySettingsHost } from "./notifications";
 import { projectDeviceList } from "./project-devices";
 
 /**
@@ -160,6 +161,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                   />
                 ),
               }}
+              notifications={createNotifySettingsHost(session.devices.notifyHost, session.devices)}
               currentProject={session.currentProject()}
               onOpenProjectStorage={session.openProjectStorage}
               onOpenProjectMemory={session.openProjectMemory}

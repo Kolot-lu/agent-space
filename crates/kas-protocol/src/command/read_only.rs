@@ -29,6 +29,7 @@ classify!(
         TailEvents { .. },
         ListTasks { .. },
         GetOverlaps { .. },
+        GetNotifySettings,
         GetMergeQueue { .. },
         GetForge { .. },
         GetTaskReview { .. },
@@ -96,6 +97,7 @@ classify!(
         ListTaskReviews { .. },
     ],
     false => [
+        SetNotifyEvent { .. },
         CreateProject { .. },
         InspectFolder { .. },
         RescanProject { .. },

@@ -18,6 +18,7 @@ mod helpers;
 mod limits;
 mod memory;
 mod merge_queue;
+mod notify;
 mod overlaps;
 mod plan;
 mod questions;

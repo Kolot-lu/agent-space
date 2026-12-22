@@ -224,6 +224,8 @@ mod memory;
 mod merge_queue;
 #[path = "ws_client/messages.rs"]
 mod messages;
+#[path = "ws_client/notify.rs"]
+mod notify;
 #[path = "ws_client/overlaps.rs"]
 mod overlaps;
 #[path = "ws_client/permissions.rs"]

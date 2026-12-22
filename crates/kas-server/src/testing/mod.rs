@@ -17,6 +17,7 @@ mod harness_flags;
 mod harness_remote;
 mod harness_state;
 mod merge_queue;
+mod notify;
 mod reviewer;
 mod semantic;
 mod ws;
@@ -290,6 +291,7 @@ pub use harness::{serve_ui, serve_ui_with};
 pub use harness_remote::RemoteOptions;
 pub use harness_state::UiHarness;
 pub use merge_queue::test_merge_queue;
+pub use notify::test_notify_service;
 pub use reviewer::test_reviewer_service;
 
 /// Connects, sends hello, and waits for welcome.

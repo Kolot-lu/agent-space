@@ -2,8 +2,8 @@
 
 use crate::dto::{
     Agent, AgentEvent, BudgetStatusDto, CommandLimits, CommandRun, FeedEntryDto, ForgeLinkDto,
-    InstallProgress, MergeEntryDto, Message, PermissionRequest, Project, ProviderSetupStatus,
-    ReportDto, ResourceView, SemanticSearchStatus, SystemLoad, Task,
+    InstallProgress, MergeEntryDto, Message, NoticeDto, PermissionRequest, Project,
+    ProviderSetupStatus, ReportDto, ResourceView, SemanticSearchStatus, SystemLoad, Task,
 };
 use crate::ids::{AgentId, ChangesetId, ProjectId, QuestionId, TaskId};
 use serde::{Deserialize, Serialize};
@@ -255,4 +255,6 @@ pub enum Event {
         /// Projects that will be written.
         total: u32,
     },
+    /// A notice for the user was raised; apps show it as an OS notification.
+    NoticeRaised(NoticeDto),
 }

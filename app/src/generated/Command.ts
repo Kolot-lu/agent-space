@@ -27,6 +27,7 @@ import type { MergeEntryId } from "./MergeEntryId";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelDefaults } from "./ModelDefaults";
 import type { NewAgent } from "./NewAgent";
+import type { NoticeKindDto } from "./NoticeKindDto";
 import type { PermissionMode } from "./PermissionMode";
 import type { PermissionRequestId } from "./PermissionRequestId";
 import type { PhaseId } from "./PhaseId";
@@ -262,7 +263,15 @@ permission_mode?: PermissionMode, } | { "type": "list_tasks",
 /**
  * Project whose tasks to list.
  */
-project: ProjectId, } | { "type": "get_overlaps", 
+project: ProjectId, } | { "type": "get_notify_settings" } | { "type": "set_notify_event", 
+/**
+ * Event kind to switch.
+ */
+kind: NoticeKindDto, 
+/**
+ * Whether it notifies.
+ */
+enabled: boolean, } | { "type": "get_overlaps", 
 /**
  * Project whose overlaps to list.
  */

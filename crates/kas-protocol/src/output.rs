@@ -57,6 +57,11 @@ pub enum CommandOutput {
         /// Tasks.
         tasks: Vec<Task>,
     },
+    /// Notification event switches of this daemon.
+    NotifySettings {
+        /// One entry per event kind, in settings-screen order.
+        events: Vec<dto::NotifyEventDto>,
+    },
     /// Overlapping active-task pairs.
     Overlaps {
         /// Pairs sorted with `task_a` before `task_b`.

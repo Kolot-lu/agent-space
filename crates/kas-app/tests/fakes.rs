@@ -125,6 +125,11 @@ async fn storage_marks_suite() {
 }
 
 #[tokio::test]
+async fn notify_prefs_suite() {
+    suites::notify_prefs::run(&kas_app::MemoryNotifyPrefs::default()).await;
+}
+
+#[tokio::test]
 async fn autonomy_repo_suite() {
     suites::autonomy_repo::run(&InMemoryProjectRepo::new(), &InMemoryAutonomyRepo::new()).await;
 }
