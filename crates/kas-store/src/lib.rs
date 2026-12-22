@@ -22,11 +22,12 @@ pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
     SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
-    SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMergeQueueRepo,
-    SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo, SqliteOutputBytesRepo,
-    SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo,
-    SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
-    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
+    SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
+    SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo,
+    SqliteOutputBytesRepo, SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo,
+    SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex,
+    SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -221,6 +222,11 @@ impl Store {
     #[must_use]
     pub fn output_bytes(&self) -> SqliteOutputBytesRepo {
         SqliteOutputBytesRepo::new(self.db.clone())
+    }
+    /// Forge-link repository sharing this store's connection.
+    #[must_use]
+    pub fn forge_links(&self) -> SqliteForgeLinkRepo {
+        SqliteForgeLinkRepo::new(self.db.clone())
     }
     /// Merge-queue entry repository sharing this store's connection.
     #[must_use]

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "t-open",
+    "notes": [{"id": 11, "body": "please fix", "author": {"username": "octo-user"}, "resolvable": true, "resolved": false,
+               "position": {"new_path": "src/lib.rs", "new_line": 4}}]
+  },
+  {
+    "id": "t-done",
+    "notes": [{"id": 12, "body": "already done", "author": {"username": "octo-user"}, "resolvable": true, "resolved": true, "position": null}]
+  },
+  {
+    "id": "system",
+    "notes": [{"id": 13, "body": "added 1 commit", "author": {"username": "octo-user"}, "resolvable": false, "resolved": false}]
+  }
+]

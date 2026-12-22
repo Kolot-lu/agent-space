@@ -12,6 +12,8 @@ pub mod context_snapshot_repo;
 pub mod event_log;
 pub mod feed_repo;
 pub mod folder_scanner;
+pub mod forge_client;
+pub mod forge_link_repo;
 pub mod identity_undo_repo;
 pub mod limit_timers;
 pub mod memory_repo;

@@ -1,0 +1,26 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "nodes": [
+            {
+              "id": "t-open",
+              "isResolved": false,
+              "path": "src/lib.rs",
+              "line": 4,
+              "comments": {"nodes": [{"body": "please fix", "url": "https://forge.example/acme/widget/pull/3#discussion_r1", "author": {"login": "octo-user"}}]}
+            },
+            {
+              "id": "t-done",
+              "isResolved": true,
+              "path": "src/main.rs",
+              "line": null,
+              "comments": {"nodes": [{"body": "already done", "url": "https://forge.example/acme/widget/pull/3#discussion_r2", "author": null}]}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

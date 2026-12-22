@@ -12,6 +12,8 @@ mod env_files;
 mod env_guard;
 mod event_log;
 mod folder_scan;
+mod forge;
+mod forge_samples;
 mod gate;
 mod host;
 mod limits;
@@ -55,6 +57,7 @@ pub use env_files::FakeEnvFiles;
 pub use env_guard::FakeEnvGuardFiles;
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
+pub use forge::FakeForge;
 pub use gate::FakeCompletionGate;
 pub use host::{FakeHostProbe, auto_governor, auto_governor_on, manual_governor};
 pub use limits::{force_waiting_limit, utc_limit_service};
@@ -72,12 +75,13 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repo_detector::FakeRepoDetector;
 pub use repos::{
-    FakeChangesetRepo, FakeContextSnapshotRepo, FakeMergeQueueRepo, FakeOnboardingRepo,
-    FakeOutputBytesRepo, FakePlanRepo, FakeQuestionRepo, FakeReviewRepo, FakeRuleRepo,
-    FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo, InMemoryAccountUsageRepo,
-    InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo,
-    InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo,
-    InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
+    FakeChangesetRepo, FakeContextSnapshotRepo, FakeForgeLinkRepo, FakeMergeQueueRepo,
+    FakeOnboardingRepo, FakeOutputBytesRepo, FakePlanRepo, FakeQuestionRepo, FakeReviewRepo,
+    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo,
+    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
+    InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
+    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
+    InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use service_fx::{ServiceBundle, service_bundle};

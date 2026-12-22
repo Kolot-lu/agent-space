@@ -413,8 +413,11 @@ pub(crate) const V30: &str = include_str!("migrations/v30.sql");
 /// Schema V31: secret source and secret-use task/outcome in JSON payloads.
 pub(crate) const V31: &str = include_str!("migrations/v31.sql");
 
+/// Schema V32: forge links.
+pub(crate) const V32: &str = include_str!("migrations/v32.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 31;
+pub const LATEST: u32 = 32;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -454,6 +457,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V29", V29),
         ("V30", V30),
         ("V31", V31),
+        ("V32", V32),
     ]
 }
 
@@ -508,6 +512,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (29, V29),
         (30, V30),
         (31, V31),
+        (32, V32),
     ];
     for &(version, sql) in steps {
         if version > target {

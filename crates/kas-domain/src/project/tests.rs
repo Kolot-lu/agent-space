@@ -107,3 +107,13 @@ fn apply_patch_sets_and_clears_description() {
     project.set_coordinator_can_edit_identity(false);
     assert!(!project.coordinator_can_edit_identity());
 }
+
+#[test]
+fn old_json_without_forge_loads() {
+    let mut value = serde_json::to_value(project()).unwrap();
+    value.as_object_mut().unwrap().remove("forge");
+    let loaded: Project = serde_json::from_value(value).unwrap();
+    assert!(loaded.forge().connection().is_none());
+    assert!(loaded.forge().pr_on_approve());
+    assert!(loaded.forge().comments_to_fix_tasks());
+}

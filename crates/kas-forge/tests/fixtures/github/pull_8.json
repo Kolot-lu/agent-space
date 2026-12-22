@@ -1,0 +1,8 @@
+{
+  "number": 8,
+  "html_url": "https://forge.example/acme/widget/pull/8",
+  "state": "open",
+  "merged": false,
+  "mergeable": null,
+  "head": {"sha": "def456", "ref": "kas/task"}
+}

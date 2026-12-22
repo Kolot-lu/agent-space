@@ -1,0 +1,4 @@
+[
+  {"id": 301, "name": "unit", "status": "failed", "web_url": "https://forge.example/acme/widget/-/jobs/301", "allow_failure": false},
+  {"id": 302, "name": "lint", "status": "success", "web_url": "https://forge.example/acme/widget/-/jobs/302", "allow_failure": false}
+]

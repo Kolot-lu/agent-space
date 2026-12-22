@@ -1,0 +1,28 @@
+[package]
+name = "kas-forge"
+description = "GitHub and GitLab clients behind the forge port."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0" }
+kas-domain = { path = "../kas-domain", version = "0.0.0" }
+async-trait = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+time = { workspace = true, features = ["parsing"] }
+url = { workspace = true }
+
+[dev-dependencies]
+kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+axum = { workspace = true }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

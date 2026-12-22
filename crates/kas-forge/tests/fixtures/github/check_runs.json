@@ -1,0 +1,7 @@
+{
+  "total_count": 2,
+  "check_runs": [
+    {"id": 101, "name": "unit", "status": "completed", "conclusion": "failure", "html_url": "https://forge.example/acme/widget/runs/101"},
+    {"id": 102, "name": "lint", "status": "completed", "conclusion": "success", "html_url": "https://forge.example/acme/widget/runs/102"}
+  ]
+}

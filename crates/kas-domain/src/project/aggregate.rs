@@ -1,6 +1,7 @@
 //! Project aggregate root.
 
 use super::{IsolationMode, ProjectDescription, ProjectIcon, ProjectIdentity, ProjectPatch};
+use crate::forge::ForgeSettings;
 use crate::{DomainError, ProjectId, ProjectName, Repo};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -27,6 +28,9 @@ pub struct Project {
     /// Optional override of the managed storage zone. `None` means `<root>/.kas`.
     #[serde(default)]
     storage_path: Option<PathBuf>,
+    /// GitHub / GitLab connection. Old JSON rows omit this field and load as default.
+    #[serde(default)]
+    forge: ForgeSettings,
 }
 
 impl Project {
@@ -47,6 +51,7 @@ impl Project {
             repos: Vec::new(),
             coordinator_can_edit_identity: true,
             storage_path: None,
+            forge: ForgeSettings::default(),
         }
     }
 
@@ -204,6 +209,17 @@ impl Project {
         self.name = identity.name;
         self.description = identity.description;
         self.icon = identity.icon;
+    }
+
+    /// Forge connection and pull-request options.
+    #[must_use]
+    pub fn forge(&self) -> &ForgeSettings {
+        &self.forge
+    }
+
+    /// Replaces forge settings. Callers validate labels and mappings first.
+    pub fn set_forge(&mut self, forge: ForgeSettings) {
+        self.forge = forge;
     }
 
     /// Replaces repos. Every repo must belong to this project; names must be unique.

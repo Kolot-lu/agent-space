@@ -1,0 +1,8 @@
+{
+  "iid": 8,
+  "web_url": "https://forge.example/acme/widget/-/merge_requests/8",
+  "state": "opened",
+  "sha": "def456",
+  "source_branch": "kas/task",
+  "detailed_merge_status": "checking"
+}

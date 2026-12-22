@@ -240,6 +240,12 @@ async fn merge_queue_repo_suite() {
 }
 
 #[tokio::test]
+async fn forge_link_repo_suite() {
+    let store = memory_store();
+    suites::forge_link_repo::run(&store.projects(), &store.forge_links()).await;
+}
+
+#[tokio::test]
 async fn review_repo_suite() {
     let store = memory_store();
     suites::review_repo::run(&store.projects(), &store.tasks(), &store.reviews()).await;

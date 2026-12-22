@@ -15,6 +15,7 @@ pub mod command;
 mod error;
 mod event;
 mod event_map;
+mod forge;
 mod ids;
 mod memory;
 mod merge;
@@ -74,8 +75,13 @@ pub use event::{
     AgentEvent, AgentEventKind, LimitKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus,
     ToolKind,
 };
+pub use forge::{
+    CiState, FORGE_POLL_MAX_SECS, FORGE_POLL_SECS, ForgeConnection, ForgeKind, ForgeLink,
+    ForgeLinkKind, ForgeOption, ForgeOptions, ForgeRepoMap, ForgeSettings, ForgeSlug,
+    MAX_FIX_TASKS_PER_PR, NewForgeLink, PrState, RestoreForgeLink,
+};
 pub use ids::{
-    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, McpServerId,
+    AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, ForgeLinkId, McpServerId,
     MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
     QuestionId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
 };

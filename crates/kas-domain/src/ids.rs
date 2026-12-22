@@ -138,6 +138,10 @@ define_id!(
     /// Identifies a [`MergeEntry`](crate::MergeEntry).
     MergeEntryId
 );
+define_id!(
+    /// Identifies a [`ForgeLink`](crate::ForgeLink).
+    ForgeLinkId
+);
 
 #[cfg(test)]
 mod tests {

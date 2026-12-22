@@ -17,6 +17,8 @@ mod embedder;
 mod env_guard;
 mod event_log;
 mod folder_scan;
+mod forge;
+mod forge_types;
 mod gate;
 mod launch_mcp;
 mod launch_prep;
@@ -79,6 +81,11 @@ pub use embedder::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
 pub use env_guard::{EnvDenyStyle, EnvGuardFiles, EnvGuardOutcome};
 pub use event_log::EventLog;
 pub use folder_scan::{DetectedRepo, FolderScan, FolderScanner};
+pub use forge::{ForgeClient, ForgeLinkRepo};
+pub use forge_types::{
+    ForgeAccount, ForgeAuth, ForgeCheck, ForgeCheckRef, ForgeCi, ForgeIssue, ForgePr, ForgeThread,
+    MergeResult, NewPullRequest,
+};
 pub use gate::{CompletionGate, GateFailure};
 pub use launch_mcp::{LaunchMcpServer, LaunchTransport};
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};

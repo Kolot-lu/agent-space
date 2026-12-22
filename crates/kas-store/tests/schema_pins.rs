@@ -155,6 +155,10 @@ fn pinned_hashes_v13_to_latest() -> &'static [(&'static str, &'static str)] {
             "V31",
             "64cc2c0e799c77c32c0defe6045bab6da172fc70431fc6a1ed51cc1f0f41babc",
         ),
+        (
+            "V32",
+            "03c509c7e9cac3a0fe5fc88bfa4bdcaf5fa11cb1bc567386df18e4ff1767a981",
+        ),
     ]
 }
 
