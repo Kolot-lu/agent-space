@@ -64,6 +64,7 @@ pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
             Some(code) => format!("exited {code}"),
             None => "exited".into(),
         },
+        AgentEventKind::Compacted => "context compacted".into(),
     }
 }
 

@@ -81,7 +81,9 @@ impl AgentService {
         agent.apply(AgentCommand::Start)?;
         self.attach_live_session(&mut agent, cwd, Some(session_id))
             .await?;
-        self.save_agent(agent).await
+        let saved = self.save_agent(agent).await?;
+        self.post_resume_state(id).await;
+        Ok(saved)
     }
 
     /// Loads an agent by id.

@@ -27,6 +27,9 @@
 //! `initialize`. Optional turn field `echo_blocks: true` answers with one assistant text
 //! `blocks: text,image(image/png),resource(text/plain)` listing the received block kinds in order.
 //!
+//! Update types `compaction` (optional `status`) and `legacy_compaction` emit the two compaction
+//! signals a provider can send.
+//!
 //! Optional `quota: { "pools": [...] }` uses the ACP quota wire shape. When present the agent
 //! advertises `quota: {}` on initialize, answers `quota/status` with that snapshot, and sends
 //! one `quota/status_update` after `session/new`. `hang_on_quota_status: true` never answers
@@ -152,6 +155,19 @@ pub(crate) enum UpdateScript {
     /// Emits a completed tool call whose result text is `text`.
     ToolResult {
         text: String,
+        #[serde(default)]
+        delay_ms: u64,
+    },
+    /// Emits an ACP `compaction_update` with `status` (`in_progress`, `completed`, `failed`,
+    /// `cancelled`; default `completed`).
+    Compaction {
+        #[serde(default)]
+        status: Option<String>,
+        #[serde(default)]
+        delay_ms: u64,
+    },
+    /// Emits the legacy Claude compaction shape: a `compact` tool call, then its completion.
+    LegacyCompaction {
         #[serde(default)]
         delay_ms: u64,
     },

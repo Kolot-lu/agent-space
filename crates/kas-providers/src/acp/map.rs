@@ -4,6 +4,7 @@
 //! noise like `available_commands_update` does not flood the timeline. Mapping failures that
 //! lose required fields emit [`AgentEventKind::Error`] with a short message.
 
+use super::compaction;
 use agent_client_protocol::v1::schema::{
     ContentBlock, PermissionOptionKind as AcpOptionKind, PlanEntryStatus as AcpPlanStatus,
     RequestPermissionRequest, SessionUpdate, StopReason as AcpStopReason,
@@ -27,12 +28,22 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
             .map(|text| AgentEventKind::Thought { text })
             .into_iter()
             .collect(),
-        SessionUpdate::ToolCall(call) => vec![AgentEventKind::ToolCall {
-            call_id: call.tool_call_id.0.to_string(),
-            title: call.title,
-            tool_kind: map_tool_kind(call.kind),
-        }],
+        SessionUpdate::ToolCall(call) => {
+            let compacted = compaction::from_legacy_tool(call.meta.as_ref(), Some(call.status));
+            let mut events = vec![AgentEventKind::ToolCall {
+                call_id: call.tool_call_id.0.to_string(),
+                title: call.title,
+                tool_kind: map_tool_kind(call.kind),
+            }];
+            events.extend(compacted);
+            events
+        }
+        SessionUpdate::CompactionUpdate(update) => {
+            compaction::from_update(&update).into_iter().collect()
+        }
         SessionUpdate::ToolCallUpdate(update) => {
+            let compacted =
+                compaction::from_legacy_tool(update.meta.as_ref(), update.fields.status);
             let status = update.fields.status.map(map_tool_status);
             let output = update
                 .fields
@@ -46,14 +57,16 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
                         .as_ref()
                         .and_then(|blocks| first_tool_text(blocks))
                 });
-            match status {
-                Some(status) => vec![AgentEventKind::ToolResult {
+            let mut events = Vec::new();
+            if let Some(status) = status {
+                events.push(AgentEventKind::ToolResult {
                     call_id: update.tool_call_id.0.to_string(),
                     status,
                     output,
-                }],
-                None => Vec::new(),
+                });
             }
+            events.extend(compacted);
+            events
         }
         SessionUpdate::Plan(plan) => vec![AgentEventKind::Plan {
             entries: plan

@@ -64,7 +64,7 @@ pub use commands::{
     CommandDeps, CommandFilter, CommandLimits, CommandService, GuardOutcome, GuardState,
     MemoryPolicy, RunCommandRequest, StopAllCommands, admit, guard_decision, result_prompt,
 };
-pub use context::ContextService;
+pub use context::{ContextService, STATE_BUDGET};
 pub use coordinator::CoordinatorService;
 pub use data::{
     ArchiveDeps, ArchivePreview, DEFAULT_KEEP_DAILY, DataService, ENTITY_VERSION, ExportReport,

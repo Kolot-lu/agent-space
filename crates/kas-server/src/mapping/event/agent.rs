@@ -61,6 +61,7 @@ fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
         domain::AgentEventKind::Exited { exit_code } => AgentEventKind::Exited {
             exit_code: *exit_code,
         },
+        domain::AgentEventKind::Compacted => AgentEventKind::Compacted,
     }
 }
 

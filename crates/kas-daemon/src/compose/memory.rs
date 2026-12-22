@@ -2,8 +2,7 @@
 
 use crate::memory_settings::{load_semantic_search, local_embedder_config};
 use crate::plan_index_jobs::spawn_plan_index_jobs;
-use kas_app::ports::ContextSnapshotRepo;
-use kas_app::ports::RuleRepo;
+use kas_app::ports::{ContextSnapshotRepo, QuestionRepo, ReportRepo, RuleRepo};
 use kas_app::services::{
     AgentSummarizer, ContextService, MailboxService, MemoryDeps, MemoryService, RulesService,
 };
@@ -72,7 +71,9 @@ pub(crate) fn build_memory(
             .with_plans(plan_repo)
             .with_rules(Arc::clone(&rules))
             .with_snapshots(Arc::new(store.context_snapshots()) as Arc<dyn ContextSnapshotRepo>)
-            .with_mailbox(mailbox),
+            .with_mailbox(mailbox)
+            .with_reports(Arc::new(store.reports()) as Arc<dyn ReportRepo>)
+            .with_questions(Arc::new(store.questions()) as Arc<dyn QuestionRepo>),
     );
     Ok(MemoryStack {
         memory,

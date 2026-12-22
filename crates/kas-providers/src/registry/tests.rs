@@ -144,3 +144,18 @@ fn discover_from_claude_fixture() {
     assert_eq!(catalog.source(), CatalogSource::Discovered);
     assert!(catalog.models().len() > 5);
 }
+
+#[test]
+fn compaction_signal_is_data_on_each_profile() {
+    let registry = ProviderRegistry::with_builtins().expect("builtins");
+    let signal = |name: &str| {
+        registry
+            .get(&ProviderId::new(name).expect("id"))
+            .expect("profile")
+            .capabilities()
+            .compaction_signal()
+    };
+    assert!(signal("claude"));
+    assert!(!signal("cursor"));
+    assert!(!signal("opencode"));
+}

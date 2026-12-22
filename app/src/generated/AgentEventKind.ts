@@ -87,4 +87,4 @@ message: string, } | { "type": "exited",
 /**
  * Exit code if known.
  */
-exit_code?: number, };
+exit_code?: number, } | { "type": "compacted" };

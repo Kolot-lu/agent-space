@@ -24,6 +24,7 @@ impl ProviderProfile {
         )
         .with_supports_mcp(true)
         .with_supports_load(true)
+        .with_compaction_signal(true)
         .with_fallback_models(fake_fallback_models()?))
     }
 }

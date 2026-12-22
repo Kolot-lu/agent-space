@@ -29,6 +29,8 @@ pub struct ProviderCapabilities {
     supports_load: bool,
     /// Mid-turn steering (inject input while a prompt is running). Not wired yet; stay false.
     supports_steering: bool,
+    /// Whether the agent reliably signals finished context compaction on its ACP wire.
+    compaction_signal: bool,
     /// Which limit-message dialect [`crate::limits::classify_error`] should try first.
     limit_dialect: LimitDialect,
     /// Native skills folder inside a worktree, when the provider loads skills from disk.
@@ -50,6 +52,7 @@ impl ProviderCapabilities {
             supports_terminal: false,
             supports_load: false,
             supports_steering: false,
+            compaction_signal: false,
             limit_dialect: LimitDialect::Generic,
             skills_dir: None,
             env_deny: None,
@@ -83,6 +86,13 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn with_steering(mut self, supports: bool) -> Self {
         self.supports_steering = supports;
+        self
+    }
+
+    /// Sets whether finished compactions are signalled on the wire.
+    #[must_use]
+    pub const fn with_compaction_signal(mut self, signal: bool) -> Self {
+        self.compaction_signal = signal;
         self
     }
 
@@ -146,6 +156,12 @@ impl ProviderCapabilities {
     #[must_use]
     pub const fn supports_steering(&self) -> bool {
         self.supports_steering
+    }
+
+    /// Whether a finished context compaction is signalled (state block after compaction).
+    #[must_use]
+    pub const fn compaction_signal(&self) -> bool {
+        self.compaction_signal
     }
 
     /// Limit-message dialect for classifying provider errors.

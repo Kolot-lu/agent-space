@@ -12,7 +12,8 @@ pub(crate) fn map_kind_text(
         | AgentEventKind::PermissionRequested { .. }
         | AgentEventKind::Usage { .. }
         | AgentEventKind::TurnFinished { .. }
-        | AgentEventKind::Exited { .. } => kind,
+        | AgentEventKind::Exited { .. }
+        | AgentEventKind::Compacted => kind,
         AgentEventKind::UserMessage { text, attachments } => AgentEventKind::UserMessage {
             text: f(text),
             attachments,

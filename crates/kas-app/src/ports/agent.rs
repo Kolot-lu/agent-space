@@ -245,6 +245,12 @@ pub trait AgentConnector: Send + Sync {
         false
     }
 
+    /// Whether `provider` reliably signals context compaction with
+    /// [`kas_domain::AgentEventKind::Compacted`]. Defaults to `false` (resume-only state blocks).
+    fn compaction_signal(&self, _provider: &ProviderId) -> bool {
+        false
+    }
+
     /// Known providers in catalog display order (planned ones included).
     fn providers(&self) -> Vec<ProviderInfo>;
 

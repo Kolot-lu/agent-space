@@ -170,6 +170,8 @@ pub enum AgentEventKind {
         #[ts(optional)]
         exit_code: Option<i32>,
     },
+    /// The agent's context was compacted.
+    Compacted,
 }
 
 /// Ordered event in an agent's timeline.

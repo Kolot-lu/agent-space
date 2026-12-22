@@ -16,6 +16,10 @@ macro_rules! impl_registry_connector_catalog {
             $crate::connector_catalog::supports_mcp(&self.registry, provider)
         }
 
+        fn compaction_signal(&self, provider: &::kas_domain::ProviderId) -> bool {
+            $crate::connector_catalog::compaction_signal(&self.registry, provider)
+        }
+
         fn providers(&self) -> Vec<::kas_app::ProviderInfo> {
             $crate::connector_catalog::provider_infos(&self.registry)
         }
@@ -36,6 +40,14 @@ pub(crate) fn supports_mcp(registry: &ProviderRegistry, provider: &ProviderId) -
     registry
         .get(provider)
         .is_ok_and(ProviderProfile::supports_mcp)
+}
+
+/// Whether the registered profile signals finished context compactions.
+#[must_use]
+pub(crate) fn compaction_signal(registry: &ProviderRegistry, provider: &ProviderId) -> bool {
+    registry
+        .get(provider)
+        .is_ok_and(|profile| profile.capabilities().compaction_signal())
 }
 
 /// Rejects a planned catalog provider before spawn.

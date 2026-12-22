@@ -12,6 +12,7 @@ mod permissions;
 mod repos_line;
 mod send_user;
 mod spawn_workspace;
+mod state_note;
 mod storage;
 mod tooling_launch;
 mod turn_time;
@@ -49,6 +50,7 @@ pub struct AgentService {
     reports: Mutex<Option<Arc<crate::services::ReportService>>>,
     tooling: Mutex<Option<Arc<crate::services::ToolingService>>>,
     usage: Mutex<Option<Arc<crate::services::UsageService>>>,
+    context: Arc<Mutex<Option<Arc<crate::services::ContextService>>>>,
     redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
     spawn_warnings: Mutex<HashMap<AgentId, String>>,
     first_prompts: Mutex<HashSet<AgentId>>,
@@ -69,6 +71,7 @@ impl AgentService {
             reports: Mutex::new(None),
             tooling: Mutex::new(None),
             usage: Mutex::new(None),
+            context: Arc::new(Mutex::new(None)),
             redaction: Mutex::new(None),
             spawn_warnings: Mutex::new(HashMap::new()),
             first_prompts: Mutex::new(HashSet::new()),
@@ -131,6 +134,7 @@ impl AgentService {
             Arc::clone(&self.sessions),
             self.reports(),
             self.usage(),
+            Arc::clone(&self.context),
         ))
     }
 

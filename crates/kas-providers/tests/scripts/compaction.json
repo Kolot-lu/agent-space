@@ -1,0 +1,28 @@
+{
+  "session_id": "sess-1",
+  "turns": [
+    {
+      "on_prompt_contains": "completed",
+      "updates": [
+        { "type": "compaction", "status": "in_progress" },
+        { "type": "compaction", "status": "completed" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    },
+    {
+      "on_prompt_contains": "unfinished",
+      "updates": [
+        { "type": "compaction", "status": "failed" },
+        { "type": "compaction", "status": "cancelled" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    },
+    {
+      "on_prompt_contains": "legacy",
+      "updates": [
+        { "type": "legacy_compaction" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}

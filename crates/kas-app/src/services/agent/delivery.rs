@@ -14,12 +14,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub(super) struct AgentEventSink {
-    agent_id: AgentId,
-    deps: Deps,
-    mailbox: Arc<MailboxService>,
+    pub(super) agent_id: AgentId,
+    pub(super) deps: Deps,
+    pub(super) mailbox: Arc<MailboxService>,
     sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
     reports: Option<Arc<crate::ReportService>>,
     usage: Option<Arc<crate::UsageService>>,
+    pub(super) context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
     turn: TurnClock,
 }
 
@@ -31,6 +32,7 @@ impl AgentEventSink {
         sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
         reports: Option<Arc<crate::ReportService>>,
         usage: Option<Arc<crate::UsageService>>,
+        context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
     ) -> Self {
         Self {
             agent_id,
@@ -39,6 +41,7 @@ impl AgentEventSink {
             sessions,
             reports,
             usage,
+            context,
             turn: TurnClock::new(),
         }
     }
@@ -136,6 +139,7 @@ impl EventSink for AgentEventSink {
                     self.note_agent_failed(fail_reason, true).await;
                 }
             }
+            AgentEventKind::Compacted => self.on_compacted().await,
             AgentEventKind::UserMessage { .. }
             | AgentEventKind::Started
             | AgentEventKind::AssistantText { .. }

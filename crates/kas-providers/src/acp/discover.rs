@@ -110,24 +110,7 @@ async fn run_discovery_rpc(
 ) -> Result<Vec<ModelOption>, ProviderError> {
     let mut writer = stdin;
     let mut reader = BufReader::new(stdout).lines();
-    write_rpc(
-        &mut writer,
-        1,
-        "initialize",
-        json!({
-            "protocolVersion": 1,
-            "clientCapabilities": {
-                "fs": { "readTextFile": false, "writeTextFile": false },
-                "terminal": false
-            },
-            "clientInfo": {
-                "name": "kas",
-                "title": "Kolot Agent Space",
-                "version": "0.0.0"
-            }
-        }),
-    )
-    .await?;
+    write_rpc(&mut writer, 1, "initialize", initialize_params()).await?;
     wait_for_result(&mut reader, &mut writer, 1).await?;
     write_rpc(
         &mut writer,
@@ -237,4 +220,35 @@ fn discovery_launch_spec(provider: &ProviderId, cwd: PathBuf) -> Result<LaunchSp
         extra_mcp: Vec::new(),
         extra_dirs: Vec::new(),
     })
+}
+
+/// `initialize` params for discovery; advertises `session.compaction` like a real session.
+fn initialize_params() -> Value {
+    json!({
+        "protocolVersion": 1,
+        "clientCapabilities": {
+            "fs": { "readTextFile": false, "writeTextFile": false },
+            "terminal": false,
+            "session": { "compaction": {} }
+        },
+        "clientInfo": {
+            "name": "kas",
+            "title": "Kolot Agent Space",
+            "version": "0.0.0"
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initialize_params;
+
+    #[test]
+    fn discovery_initialize_advertises_session_compaction() {
+        let params = initialize_params();
+        assert_eq!(
+            params["clientCapabilities"]["session"]["compaction"],
+            serde_json::json!({})
+        );
+    }
 }

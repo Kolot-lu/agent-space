@@ -12,4 +12,5 @@ mod same_missing;
 mod scope;
 mod secrets;
 mod sections;
+mod state_block;
 mod support;

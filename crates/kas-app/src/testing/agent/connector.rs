@@ -19,6 +19,8 @@ pub struct FakeConnector {
     sessions: Mutex<HashMap<AgentId, Arc<FakeSession>>>,
     /// Providers `supports_mcp` should deny (all others answer `true`); see [`Self::deny_mcp`].
     no_mcp: Mutex<HashSet<ProviderId>>,
+    /// Providers whose compaction signal is reliable; see [`Self::set_compaction_signal`].
+    compaction: Mutex<HashSet<ProviderId>>,
     /// Registered providers (overrides [`Self::deny_mcp`] when set).
     providers: Mutex<BTreeMap<ProviderId, ProviderInfo>>,
     /// Model catalogs keyed by provider.
@@ -46,6 +48,16 @@ impl FakeConnector {
             }
         }
         lock(&self.no_mcp).insert(provider);
+    }
+
+    /// Makes `compaction_signal(provider)` answer `signal` (default `false`).
+    pub fn set_compaction_signal(&self, provider: ProviderId, signal: bool) {
+        let mut set = lock(&self.compaction);
+        if signal {
+            set.insert(provider);
+        } else {
+            set.remove(&provider);
+        }
     }
 
     /// Registers a provider for [`AgentConnector::providers`] / [`AgentConnector::models`].
@@ -224,6 +236,10 @@ impl AgentConnector for FakeConnector {
             return info.supports_mcp;
         }
         !lock(&self.no_mcp).contains(provider)
+    }
+
+    fn compaction_signal(&self, provider: &ProviderId) -> bool {
+        lock(&self.compaction).contains(provider)
     }
 
     fn providers(&self) -> Vec<ProviderInfo> {

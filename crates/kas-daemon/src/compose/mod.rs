@@ -232,6 +232,9 @@ async fn finish_compose(
         config.data_dir.clone(),
     );
     graph.agents.bind_tooling(Arc::clone(&tooling));
+    graph
+        .agents
+        .bind_context(Arc::clone(&ready.memory_stack.context));
     ready
         .memory_stack
         .context

@@ -5,6 +5,7 @@
 //! Pass a JSON file as the first argv, or set `FAKE_ACP_SCRIPT` to its path.
 //! See [`script`] for the JSON schema.
 
+mod compaction;
 mod quota;
 mod script;
 mod turn;

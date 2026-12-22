@@ -83,6 +83,7 @@ impl ProviderProfile {
                     ProviderCapabilities::none()
                         .with_mcp(true)
                         .with_load(true)
+                        .with_compaction_signal(true)
                         .with_limit_dialect(LimitDialect::Claude)
                         .with_skills_dir(Some(".claude/skills"))
                         .with_env_deny(Some(EnvDenyStyle::ClaudeSettings))

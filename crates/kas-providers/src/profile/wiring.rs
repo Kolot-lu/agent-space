@@ -45,6 +45,13 @@ impl ProviderProfile {
         self
     }
 
+    /// Marks whether finished context compactions are signalled on the wire.
+    #[must_use]
+    pub fn with_compaction_signal(mut self, signal: bool) -> Self {
+        self.capabilities = self.capabilities.with_compaction_signal(signal);
+        self
+    }
+
     /// Marks whether ACP `terminal/create` is used (vs the agent's own shell tool).
     #[must_use]
     pub fn with_supports_terminal(mut self, supports: bool) -> Self {

@@ -1,5 +1,6 @@
 //! Generic ACP connector: spawns a provider profile binary and speaks ACP over stdio.
 
+mod compaction;
 mod config;
 mod discover;
 mod map;

@@ -15,8 +15,9 @@ use crate::profile::{ModeConfigMap, ModelConfigStyle};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    InitializeRequest, NewSessionRequest, PromptCapabilities, QuotaStatusUpdateNotification,
-    RequestPermissionRequest, SessionNotification, SetSessionConfigOptionRequest,
+    ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities, InitializeRequest,
+    NewSessionRequest, PromptCapabilities, QuotaStatusUpdateNotification, RequestPermissionRequest,
+    SessionNotification, SetSessionConfigOptionRequest,
 };
 use agent_client_protocol::{Agent, Client};
 use kas_app::{AgentSession, EventSink, LaunchSpec};
@@ -157,10 +158,7 @@ async fn run_connection(
         .connect_with(
             transport,
             |cx: agent_client_protocol::v1::ConnectionTo<Agent>| async move {
-                let init = cx
-                    .send_request(InitializeRequest::new(ProtocolVersion::V1))
-                    .block_task()
-                    .await?;
+                let init = cx.send_request(initialize_request()).block_task().await?;
                 let prompt_caps = init.agent_capabilities.prompt_capabilities;
                 let quota_supported = init.agent_capabilities.quota.is_some();
                 let mut new_session = NewSessionRequest::new(cwd);
@@ -272,4 +270,24 @@ async fn apply_provider_session_config(
     .block_task()
     .await?;
     Ok(())
+}
+
+/// `initialize` request advertising `session.compaction`, so agents send `compaction_update`.
+pub(crate) fn initialize_request() -> InitializeRequest {
+    InitializeRequest::new(ProtocolVersion::V1).client_capabilities(
+        ClientCapabilities::new()
+            .session(ClientSessionCapabilities::new().compaction(CompactionCapabilities::new())),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initialize_request;
+
+    #[test]
+    fn initialize_advertises_session_compaction() {
+        let value = serde_json::to_value(initialize_request()).expect("serialize");
+        let compaction = &value["clientCapabilities"]["session"]["compaction"];
+        assert_eq!(compaction, &serde_json::json!({}));
+    }
 }

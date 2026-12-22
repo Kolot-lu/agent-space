@@ -1,5 +1,6 @@
 //! Prompt-turn execution for the scripted fake agent.
 
+use crate::compaction;
 use crate::script::{PermissionScript, UpdateScript, UsageScript, match_turn};
 use agent_client_protocol::v1::schema::{
     ContentBlock, EmbeddedResourceResource, PermissionOption, PermissionOptionId,
@@ -180,7 +181,9 @@ async fn emit_updates(
             | UpdateScript::Thought { delay_ms, .. }
             | UpdateScript::EchoMcpToken { delay_ms }
             | UpdateScript::TurnFinished { delay_ms, .. }
-            | UpdateScript::ToolResult { delay_ms, .. } => *delay_ms,
+            | UpdateScript::ToolResult { delay_ms, .. }
+            | UpdateScript::Compaction { delay_ms, .. }
+            | UpdateScript::LegacyCompaction { delay_ms } => *delay_ms,
         };
         if delay_ms > 0 {
             tokio::time::sleep(Duration::from_millis(delay_ms)).await;
@@ -204,6 +207,12 @@ async fn emit_updates(
             }
             UpdateScript::ToolResult { text, .. } => {
                 notify_tool_result(cx, session_id, text)?;
+            }
+            UpdateScript::Compaction { status, .. } => {
+                compaction::notify_update(cx, session_id, status.as_deref())?;
+            }
+            UpdateScript::LegacyCompaction { .. } => {
+                compaction::notify_legacy(cx, session_id)?;
             }
         }
     }

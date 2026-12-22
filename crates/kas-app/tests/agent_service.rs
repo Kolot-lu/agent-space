@@ -270,6 +270,8 @@ mod recover;
 mod same_missing;
 #[path = "agent_service/scope.rs"]
 mod scope;
+#[path = "agent_service/state_note.rs"]
+mod state_note;
 #[path = "agent_service/usage.rs"]
 mod usage;
 #[path = "agent_service/workspace.rs"]

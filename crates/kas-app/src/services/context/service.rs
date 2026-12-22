@@ -1,7 +1,7 @@
 //! [`ContextService`]: loads a task and returns a budgeted [`ContextPack`].
 
 use super::sections::Candidates;
-use crate::ports::{ContextSnapshotRepo, PlanRepo};
+use crate::ports::{ContextSnapshotRepo, PlanRepo, QuestionRepo, ReportRepo};
 use crate::services::lookup::not_found;
 use crate::services::{
     MailboxService, MemoryService, RulesService, SecretsService, ToolingService,
@@ -25,6 +25,8 @@ pub struct ContextService {
     pub(super) rules: Option<Arc<RulesService>>,
     pub(super) snapshots: Option<Arc<dyn ContextSnapshotRepo>>,
     pub(super) mailbox: Option<Arc<MailboxService>>,
+    pub(super) reports: Option<Arc<dyn ReportRepo>>,
+    pub(super) questions: Option<Arc<dyn QuestionRepo>>,
     pub(super) tooling: Mutex<Option<Arc<ToolingService>>>,
     pub(super) secrets: Mutex<Option<Arc<SecretsService>>>,
 }
@@ -40,6 +42,8 @@ impl ContextService {
             rules: None,
             snapshots: None,
             mailbox: None,
+            reports: None,
+            questions: None,
             tooling: Mutex::new(None),
             secrets: Mutex::new(None),
         }
@@ -88,6 +92,20 @@ impl ContextService {
     #[must_use]
     pub fn with_mailbox(mut self, mailbox: Arc<MailboxService>) -> Self {
         self.mailbox = Some(mailbox);
+        self
+    }
+
+    /// Reads recent report summaries for [`Self::state_block`].
+    #[must_use]
+    pub fn with_reports(mut self, reports: Arc<dyn ReportRepo>) -> Self {
+        self.reports = Some(reports);
+        self
+    }
+
+    /// Reads the agent's open questions for [`Self::state_block`].
+    #[must_use]
+    pub fn with_questions(mut self, questions: Arc<dyn QuestionRepo>) -> Self {
+        self.questions = Some(questions);
         self
     }
 

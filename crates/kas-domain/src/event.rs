@@ -189,6 +189,8 @@ pub enum AgentEventKind {
         /// Exit code if known.
         exit_code: Option<i32>,
     },
+    /// The provider finished compacting the agent's context (live signal only).
+    Compacted,
 }
 
 impl AgentEventKind {
