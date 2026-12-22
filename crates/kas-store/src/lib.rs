@@ -1,7 +1,5 @@
-//! SQLite persistence: repository port implementations and schema migrations.
-//!
-//! Implements repository ports against SQLite and owns schema migrations. All SQL stays here.
-//! Other crates call through ports and never issue queries or hold connection types themselves.
+//! SQLite persistence: repository ports and schema migrations. All SQL stays here.
+//! Other crates call through ports and never issue queries or hold connection types.
 
 mod backup;
 mod codec;
@@ -24,11 +22,11 @@ pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
     SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
-    SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
-    SqliteModelCatalogRepo, SqliteOnboardingRepo, SqliteOutputBytesRepo, SqlitePermissionRepo,
-    SqlitePlanRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo,
-    SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks,
-    SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
+    SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMergeQueueRepo,
+    SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo, SqliteOutputBytesRepo,
+    SqlitePermissionRepo, SqlitePlanRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo,
+    SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
+    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -224,13 +222,16 @@ impl Store {
     pub fn output_bytes(&self) -> SqliteOutputBytesRepo {
         SqliteOutputBytesRepo::new(self.db.clone())
     }
-
+    /// Merge-queue entry repository sharing this store's connection.
+    #[must_use]
+    pub fn merge_queue(&self) -> SqliteMergeQueueRepo {
+        SqliteMergeQueueRepo::new(self.db.clone())
+    }
     /// Task-review repository sharing this store's connection.
     #[must_use]
     pub fn reviews(&self) -> SqliteReviewRepo {
         SqliteReviewRepo::new(self.db.clone())
     }
-
     /// Permission request repository handle sharing this store's connection.
     #[must_use]
     pub fn permissions(&self) -> SqlitePermissionRepo {

@@ -4,7 +4,7 @@ use super::service::ReviewService;
 use kas_domain::{AgentKind, MessageKind, ProjectId, Recipient, Sender};
 
 impl ReviewService {
-    pub(super) async fn notify_coordinator(&self, project: ProjectId, body: String) {
+    pub(crate) async fn notify_coordinator(&self, project: ProjectId, body: String) {
         let coordinators = match self.deps.agents.list_by_project(project).await {
             Ok(agents) => agents,
             Err(err) => {

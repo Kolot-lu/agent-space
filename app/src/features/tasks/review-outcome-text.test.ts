@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import {
   dirtyMessage,
   doneMessage,
+  queuedMessage,
   refusalTitle,
 } from "./review-outcome-text";
 
@@ -55,6 +56,18 @@ test("refusalTitle names repos when several", () => {
       },
     ]),
   ).toBe("Conflicts in shop-api, web — send it back to the agent to resolve.");
+});
+
+test("queuedMessage shows the first queue position", () => {
+  expect(
+    queuedMessage([
+      {
+        repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        repo_name: "shop-api",
+        position: 2,
+      },
+    ]),
+  ).toBe("Queued for merge (#2)");
 });
 
 test("dirtyMessage keeps one-repo form", () => {

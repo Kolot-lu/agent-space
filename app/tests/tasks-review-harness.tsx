@@ -32,6 +32,7 @@ export type TasksReviewHarnessView =
   | "review-conflicts"
   | "review-merged"
   | "review-dirty"
+  | "review-queued"
   | "review-approve-conflicts"
   | "review-inplace"
   | "review-empty"
@@ -80,6 +81,18 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
     }
     if (view === "review-inplace") {
       daemon.setApproveOutcome({ type: "done", merges: [] });
+    }
+    if (view === "review-queued") {
+      daemon.setApproveOutcome({
+        type: "queued",
+        repos: [
+          {
+            repo: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            repo_name: "shop-api",
+            position: 2,
+          },
+        ],
+      });
     }
     if (view === "review-dirty") {
       daemon.setApproveOutcome({
@@ -222,6 +235,7 @@ export function seedTaskId(view: TasksReviewHarnessView): string {
     case "review-clean":
     case "review-merged":
     case "review-dirty":
+    case "review-queued":
     case "review-approve-conflicts":
     default:
       return REVIEW_TASK_CLEAN;

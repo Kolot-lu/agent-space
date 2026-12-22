@@ -17,6 +17,7 @@ mod event;
 mod event_map;
 mod ids;
 mod memory;
+mod merge;
 mod message;
 mod model;
 mod model_defaults;
@@ -75,14 +76,18 @@ pub use event::{
 };
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, FeedEntryId, McpServerId,
-    MemoryRecordId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
-    RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
+    MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
+    QuestionId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
     MemoryQuery, MemoryRecord, ModuleSummary, NewRecord, PackItem, PackSection, PackSectionKind,
     PackSource, PlanRef, RecordLink, RecordStatus, SearchHit, SearchKind, SearchMode,
     SearchResults, SummaryView, Symbol, SymbolKind, fit_pack, plan_text_hash,
+};
+pub use merge::{
+    MAX_ADVANCE_ATTEMPTS, MAX_MERGE_CHECKS, MergeCheck, MergeEntry, MergeFailure, MergeStep,
+    NewMergeEntry, RestoreMergeEntry,
 };
 pub use message::{Message, MessageKind, Recipient, Sender};
 pub use model::ModelChoice;

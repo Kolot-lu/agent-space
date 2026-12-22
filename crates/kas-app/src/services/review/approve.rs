@@ -10,7 +10,7 @@ const WORKSPACE_CHANGED: &str = "workspace changed, reload the review";
 
 /// Runs approve for the resolved review target (merge when needed).
 pub(super) async fn approve_target(
-    deps: &Deps,
+    review: &super::service::ReviewService,
     task: &Task,
     target: ReviewTarget,
 ) -> AppResult<ApproveOutcome> {
@@ -18,19 +18,23 @@ pub(super) async fn approve_target(
         ReviewTarget::NoAssignee | ReviewTarget::InPlace => {
             Ok(ApproveOutcome::Done { merges: Vec::new() })
         }
-        ReviewTarget::Worktrees { repos } => approve_worktrees(deps, task, &repos).await,
+        ReviewTarget::Worktrees { repos } => approve_worktrees(review, task, &repos).await,
     }
 }
 
 async fn approve_worktrees(
-    deps: &Deps,
+    review_svc: &super::service::ReviewService,
     task: &Task,
     repos: &[RepoReview],
 ) -> AppResult<ApproveOutcome> {
+    let deps = &review_svc.deps;
     let checkouts = require_checkouts(deps, task, "assignee has no worktree to merge").await?;
     let pairs = match_by_repo(repos, &checkouts)?;
     if let Some(refusal) = precheck_refusal(deps, &pairs).await? {
         return Ok(refusal);
+    }
+    if let Some(queued) = review_svc.try_enqueue(task, repos).await? {
+        return Ok(queued);
     }
     let mut merges = Vec::with_capacity(pairs.len());
     for (review, paths) in pairs {
@@ -153,7 +157,7 @@ fn repo_files(review: &RepoReview, files: Vec<String>) -> RepoFiles {
 /// Coordinator note body after a successful approve.
 ///
 /// `branch_target` is the default branch for the sole checkout (one-repo note identity).
-pub(super) fn done_note(title: &str, merges: &[RepoMerge], branch_target: Option<&str>) -> String {
+pub(crate) fn done_note(title: &str, merges: &[RepoMerge], branch_target: Option<&str>) -> String {
     let single_commit = merges
         .first()
         .and_then(|merge| merge.commit.as_deref())

@@ -234,6 +234,12 @@ async fn output_bytes_repo_suite() {
 }
 
 #[tokio::test]
+async fn merge_queue_repo_suite() {
+    let store = memory_store();
+    suites::merge_queue_repo::run(&store.projects(), &store.merge_queue()).await;
+}
+
+#[tokio::test]
 async fn review_repo_suite() {
     let store = memory_store();
     suites::review_repo::run(&store.projects(), &store.tasks(), &store.reviews()).await;

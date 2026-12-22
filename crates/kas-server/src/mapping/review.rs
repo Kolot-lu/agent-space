@@ -1,13 +1,13 @@
 //! Review / merge DTOs.
 
 use kas_app::{
-    ApproveOutcome as AppApprove, BranchReview as AppBranch, RepoFiles as AppRepoFiles,
-    RepoMerge as AppRepoMerge, RepoReview as AppRepoReview, ReviewTarget as AppTarget,
-    TaskReview as AppReview,
+    ApproveOutcome as AppApprove, BranchReview as AppBranch, QueuedRepo as AppQueuedRepo,
+    RepoFiles as AppRepoFiles, RepoMerge as AppRepoMerge, RepoReview as AppRepoReview,
+    ReviewTarget as AppTarget, TaskReview as AppReview,
 };
 use kas_protocol::{
-    ApproveOutcome, BranchReview, RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget,
-    TaskReview,
+    ApproveOutcome, BranchReview, QueuedRepoDto, RepoFiles, RepoId, RepoMerge, RepoReview,
+    ReviewTarget, TaskReview,
 };
 
 use super::files::file_change;
@@ -47,6 +47,9 @@ pub(crate) fn approve_outcome(outcome: &AppApprove) -> ApproveOutcome {
             stopped: repo_files(stopped),
             reason: reason.clone(),
         },
+        AppApprove::Queued { repos } => ApproveOutcome::Queued {
+            repos: repos.iter().map(queued_repo).collect(),
+        },
     }
 }
 
@@ -84,6 +87,14 @@ fn repo_files(value: &AppRepoFiles) -> RepoFiles {
     }
 }
 
+fn queued_repo(value: &AppQueuedRepo) -> QueuedRepoDto {
+    QueuedRepoDto {
+        repo: RepoId::new(value.repo.to_string()),
+        repo_name: value.repo_name.clone(),
+        position: value.position,
+    }
+}
+
 fn branch_review(review: &AppBranch) -> BranchReview {
     BranchReview {
         branch: review.branch.clone(),
@@ -92,5 +103,33 @@ fn branch_review(review: &AppBranch) -> BranchReview {
         files: review.files.iter().map(file_change).collect(),
         uncommitted_files: review.uncommitted_files,
         conflicts: review.conflicts.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::approve_outcome;
+    use kas_app::{ApproveOutcome as AppApprove, QueuedRepo};
+    use kas_domain::RepoId as DomainRepoId;
+    use kas_protocol::ApproveOutcome;
+    use uuid::Uuid;
+
+    #[test]
+    fn queued_outcome_maps_repos() {
+        let repo = DomainRepoId::from_uuid(Uuid::from_u128(2));
+        let mapped = approve_outcome(&AppApprove::Queued {
+            repos: vec![QueuedRepo {
+                repo,
+                repo_name: "app".into(),
+                position: 2,
+            }],
+        });
+        let ApproveOutcome::Queued { repos } = mapped else {
+            panic!("expected queued");
+        };
+        assert_eq!(repos.len(), 1);
+        assert_eq!(repos[0].repo.as_str(), repo.to_string());
+        assert_eq!(repos[0].repo_name, "app");
+        assert_eq!(repos[0].position, 2);
     }
 }

@@ -193,6 +193,7 @@ impl CommandService {
             state.envs.insert(id, req.env);
             state.secrets.insert(id, req.secrets);
             state.runs.insert(id, run.clone());
+            state.watch_run(id);
             state.outputs.insert(id, std::collections::VecDeque::new());
             if class.is_heavy() {
                 state.queue.push_back(id);
@@ -236,6 +237,7 @@ impl CommandService {
             super::output_bytes::record_raw_id(self, run.id(), 0).await;
         }
         let (tap, failures) = digest.unwrap_or_default();
+        self.store_digest(&run, &tap, &failures);
         deliver_result_notify(self, &run, &tap, &failures).await;
         self.drain_queue().await;
     }

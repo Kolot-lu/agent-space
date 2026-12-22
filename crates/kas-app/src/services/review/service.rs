@@ -17,12 +17,13 @@ const SEND_BACK_COMMENT_MAX: usize = 4000;
 
 /// Approves (and merges) or sends back tasks in Review.
 pub struct ReviewService {
-    pub(super) deps: Deps,
+    pub(crate) deps: Deps,
     pub(super) mailbox: Arc<MailboxService>,
-    checkpoints: Option<Arc<CheckpointService>>,
+    pub(crate) checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
-    autonomy: Option<Arc<AutonomyService>>,
+    pub(crate) autonomy: Option<Arc<AutonomyService>>,
     reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
+    pub(crate) merge_queue: Arc<Mutex<Option<Arc<crate::MergeQueueService>>>>,
 }
 
 impl ReviewService {
@@ -36,6 +37,7 @@ impl ReviewService {
             rules: None,
             autonomy: None,
             reviewer: Arc::new(Mutex::new(None)),
+            merge_queue: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -70,6 +72,7 @@ impl ReviewService {
             rules,
             autonomy,
             reviewer: Arc::clone(&self.reviewer),
+            merge_queue: Arc::clone(&self.merge_queue),
         })
     }
 
@@ -126,25 +129,12 @@ impl ReviewService {
             }
             _ => None,
         };
-        let outcome = approve::approve_target(&self.deps, &task, target).await?;
+        let outcome = approve::approve_target(self, &task, target).await?;
         let ApproveOutcome::Done { merges } = &outcome else {
             return Ok(outcome);
         };
-        let done = self
-            .transition(scope, task_id, TaskCommand::Approve)
+        self.finish_done(scope, &task, merges, branch_target.as_deref())
             .await?;
-        let note = approve::done_note(done.title().as_str(), merges, branch_target.as_deref());
-        self.notify_coordinator(task.project_id(), note).await;
-        if let Some(checkpoints) = &self.checkpoints
-            && let Err(err) = checkpoints.prune().await
-        {
-            tracing::warn!(%err, "checkpoint prune after approve failed");
-        }
-        if let Some(autonomy) = &self.autonomy
-            && let Err(err) = autonomy.on_task_done(done.id()).await
-        {
-            tracing::warn!(%err, "autonomy on_task_done failed");
-        }
         Ok(outcome)
     }
 
@@ -248,7 +238,7 @@ impl ReviewService {
     }
 
     /// Applies a command and persists without `TaskService` auto-checkpoints.
-    async fn transition(
+    pub(crate) async fn transition(
         &self,
         scope: ProjectScope,
         id: TaskId,
@@ -259,7 +249,7 @@ impl ReviewService {
         crate::services::lookup::save_task(&self.deps, task).await
     }
 
-    async fn load_task(&self, scope: ProjectScope, id: TaskId) -> AppResult<Task> {
+    pub(crate) async fn load_task(&self, scope: ProjectScope, id: TaskId) -> AppResult<Task> {
         scope.check(crate::services::lookup::not_found(
             "task",
             id.to_string(),

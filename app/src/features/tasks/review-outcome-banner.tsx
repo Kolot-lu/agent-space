@@ -4,6 +4,7 @@ import { Banner } from "../../ui";
 import {
   dirtyMessage,
   doneMessage,
+  queuedMessage,
   refusalTitle,
 } from "./review-outcome-text";
 
@@ -13,7 +14,7 @@ export type ReviewOutcomeBannerProps = {
 };
 
 /**
- * Result banner after Approve (merged / approved / conflicts / dirty / partial).
+ * Result banner after Approve (merged / approved / queued / conflicts / dirty / partial).
  */
 export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
   const outcome = props.outcome;
@@ -27,6 +28,20 @@ export function ReviewOutcomeBanner(props: ReviewOutcomeBannerProps) {
       >
         <Text class="text-[13px] leading-[18px] text-foreground">
           {doneMessage(outcome.merges, props.target)}
+        </Text>
+      </Banner>
+    );
+  }
+  if (outcome.type === "queued") {
+    return (
+      <Banner
+        tone="info"
+        icon="activity"
+        testID="review-outcome-queued"
+        class="rounded-(--radius) border border-border"
+      >
+        <Text class="text-[13px] leading-[18px] text-foreground">
+          {queuedMessage(outcome.repos)}
         </Text>
       </Banner>
     );

@@ -10,9 +10,9 @@ use crate::ports::{
 use crate::testing::util::lock;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use tokio::sync::oneshot;
+use std::sync::{Arc, Mutex};
+use tokio::sync::{Notify, oneshot};
 
 /// Workspace that returns deterministic worktree paths under a root directory.
 pub struct FakeWorkspace {
@@ -50,6 +50,8 @@ pub struct FakeWorkspace {
     pub(super) scratch_calls: Mutex<Vec<(PathBuf, PathBuf, String, String)>>,
     #[allow(clippy::type_complexity)]
     pub(super) advance_calls: Mutex<Vec<(PathBuf, String, String, String)>>,
+    pub(super) candidate_gate: Mutex<Option<Arc<Notify>>>,
+    pub(super) advance_gate: Mutex<Option<Arc<Notify>>>,
 }
 
 impl FakeWorkspace {
@@ -85,6 +87,8 @@ impl FakeWorkspace {
             candidate_calls: Mutex::new(Vec::new()),
             scratch_calls: Mutex::new(Vec::new()),
             advance_calls: Mutex::new(Vec::new()),
+            candidate_gate: Mutex::new(None),
+            advance_gate: Mutex::new(None),
         }
     }
 
@@ -231,5 +235,52 @@ impl FakeWorkspace {
     #[must_use]
     pub fn advance_target_calls(&self) -> Vec<(PathBuf, String, String, String)> {
         lock(&self.advance_calls).clone()
+    }
+
+    /// Next [`crate::ports::Workspace::merge_candidate`] waits on the returned [`Notify`].
+    pub fn hold_merge_candidate(&self) -> Arc<Notify> {
+        hold_gate(&self.candidate_gate)
+    }
+
+    /// Releases a [`Self::hold_merge_candidate`] wait.
+    pub fn release_merge_candidate(&self) {
+        release_gate(&self.candidate_gate);
+    }
+
+    /// Next [`crate::ports::Workspace::advance_target`] waits on the returned [`Notify`].
+    pub fn hold_advance_target(&self) -> Arc<Notify> {
+        hold_gate(&self.advance_gate)
+    }
+
+    /// Releases a [`Self::hold_advance_target`] wait.
+    pub fn release_advance_target(&self) {
+        release_gate(&self.advance_gate);
+    }
+
+    pub(super) async fn wait_candidate(&self) {
+        wait_gate(&self.candidate_gate).await;
+    }
+
+    pub(super) async fn wait_advance(&self) {
+        wait_gate(&self.advance_gate).await;
+    }
+}
+
+fn hold_gate(slot: &Mutex<Option<Arc<Notify>>>) -> Arc<Notify> {
+    let notify = Arc::new(Notify::new());
+    *lock(slot) = Some(Arc::clone(&notify));
+    notify
+}
+
+fn release_gate(slot: &Mutex<Option<Arc<Notify>>>) {
+    if let Some(notify) = lock(slot).take() {
+        notify.notify_one();
+    }
+}
+
+async fn wait_gate(slot: &Mutex<Option<Arc<Notify>>>) {
+    let notify = lock(slot).clone();
+    if let Some(notify) = notify {
+        notify.notified().await;
     }
 }

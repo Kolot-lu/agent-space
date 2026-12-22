@@ -180,6 +180,7 @@ export * from "./QuestionDto";
 export * from "./QuestionId";
 export * from "./QuestionStatusDto";
 export * from "./QueueReason";
+export * from "./QueuedRepoDto";
 export * from "./Recipient";
 export * from "./Reconciliation";
 export * from "./RecordStatus";

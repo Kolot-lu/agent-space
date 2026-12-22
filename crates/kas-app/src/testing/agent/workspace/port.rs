@@ -212,6 +212,7 @@ impl Workspace for FakeWorkspace {
             target.to_owned(),
             message.to_owned(),
         ));
+        self.wait_candidate().await;
         if let Some(result) = lock(&self.candidate_outcomes).pop_front() {
             return result;
         }
@@ -250,6 +251,7 @@ impl Workspace for FakeWorkspace {
             expected.to_owned(),
             commit.to_owned(),
         ));
+        self.wait_advance().await;
         if let Some(result) = lock(&self.advance_outcomes).pop_front() {
             return result;
         }

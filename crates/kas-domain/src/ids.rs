@@ -134,6 +134,10 @@ define_id!(
     /// Identifies a [`TaskReviewRecord`](crate::TaskReviewRecord).
     ReviewId
 );
+define_id!(
+    /// Identifies a [`MergeEntry`](crate::MergeEntry).
+    MergeEntryId
+);
 
 #[cfg(test)]
 mod tests {

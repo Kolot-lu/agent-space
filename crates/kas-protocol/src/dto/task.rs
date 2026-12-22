@@ -1,5 +1,6 @@
 //! Task-related DTOs on the wire.
 
+use super::task_queued::QueuedRepoDto;
 use crate::ids::{AgentId, PhaseId, ProjectId, RepoId, TaskId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -201,6 +202,11 @@ pub enum ApproveOutcome {
         stopped: RepoFiles,
         /// Short reason for the stop.
         reason: String,
+    },
+    /// Opted-in repos queued the work; the task stays in Review.
+    Queued {
+        /// Per-repo queue positions (primary first).
+        repos: Vec<QueuedRepoDto>,
     },
 }
 

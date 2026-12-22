@@ -23,6 +23,7 @@ mod launch_prep;
 mod limit_timers;
 mod mcp_access;
 mod memory;
+mod merge_queue;
 mod model_catalog;
 mod onboarding;
 mod output_bytes;
@@ -83,6 +84,7 @@ pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use limit_timers::{LimitState, LimitTimerRepo};
 pub use mcp_access::{McpAccess, McpToolset};
 pub use memory::{MemoryRepo, RecordFilter};
+pub use merge_queue::MergeQueueRepo;
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };

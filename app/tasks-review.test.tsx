@@ -123,6 +123,18 @@ test("send back validates empty and sends comment", async () => {
   );
 });
 
+test("queued approve result stays in review", async () => {
+  const app = await openTasksBoard("./tests/test-tasks-review-queued.tsx");
+  await pressTaskCard(app, REVIEW_TASK_CLEAN);
+  await app.waitFor("id:review-approve");
+  await app.press("id:review-approve");
+  await app.waitFor("id:review-outcome-queued");
+  expect(screenTexts(app)).toContain("Queued for merge (#2)");
+  await app.waitUntil(
+    () => app.accessibility("id:task-detail-status")?.label === "Review",
+  );
+});
+
 test("target-dirty approve result shows warning", async () => {
   const app = await openTasksBoard("./tests/test-tasks-review-dirty.tsx");
   await pressTaskCard(app, REVIEW_TASK_CLEAN);

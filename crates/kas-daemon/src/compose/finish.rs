@@ -139,6 +139,8 @@ pub(super) fn assemble_services(
                 .review
                 .with_rules(Arc::clone(&ready.memory_stack.rules));
             review.bind_reviewer(Arc::clone(&graph.reviewer));
+            review.bind_merge_queue(Arc::clone(&graph.merge_queue));
+            graph.merge_queue.bind_review(Arc::clone(&review));
             review
         },
         checkpoints: graph.checkpoints,

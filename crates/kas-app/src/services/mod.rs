@@ -17,6 +17,7 @@ mod lookup;
 mod mailbox;
 mod mailbox_notifier;
 mod memory;
+mod merge_queue;
 mod model_catalog;
 mod onboarding;
 mod overlap;
@@ -74,6 +75,7 @@ pub use memory::{
     MemoryStatus, RRF_K, RecordMeta, ScoredChunk, SemanticModelInfo, SemanticSearchStatus,
     apply_boosts, filter_live, rrf_merge,
 };
+pub use merge_queue::{MergeQueueService, QueuedRepo};
 pub use model_catalog::{CATALOG_STALE_AFTER, ModelCatalogService, ModelCatalogView};
 pub use onboarding::{Onboarding, OnboardingService};
 pub use overlap::{Overlap, OverlapService};

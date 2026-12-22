@@ -1,8 +1,8 @@
 //! Wire round-trips for multi-repo review and checkpoint DTOs.
 
 use kas_protocol::{
-    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, RepoCheckpoints,
-    RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget, RollbackOutcome,
+    ApproveOutcome, BranchReview, Checkpoint, CheckpointList, CheckpointTarget, QueuedRepoDto,
+    RepoCheckpoints, RepoFiles, RepoId, RepoMerge, RepoReview, ReviewTarget, RollbackOutcome,
 };
 use serde_json::json;
 
@@ -55,6 +55,23 @@ fn approve_outcome_variants_round_trip() {
         let back: ApproveOutcome = serde_json::from_value(json).expect("de");
         assert_eq!(back, value);
     }
+}
+
+#[test]
+fn approve_outcome_queued_round_trip() {
+    let queued = ApproveOutcome::Queued {
+        repos: vec![QueuedRepoDto {
+            repo: RepoId::new("00000000-0000-0000-0000-000000000002"),
+            repo_name: "app".into(),
+            position: 2,
+        }],
+    };
+    let json = serde_json::to_value(&queued).expect("ser");
+    assert_eq!(json["type"], "queued");
+    assert_eq!(json["repos"][0]["repo_name"], "app");
+    assert_eq!(json["repos"][0]["position"], 2);
+    let back: ApproveOutcome = serde_json::from_value(json).expect("de");
+    assert_eq!(back, queued);
 }
 
 #[test]

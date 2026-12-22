@@ -11,11 +11,14 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Instant;
 use time::OffsetDateTime;
+use tokio::sync::watch;
 
 /// Max lines kept per run in the output ring buffer.
 pub(super) const OUTPUT_RING: usize = 2_000;
 /// Finished runs retained for phase-1 listing.
 pub(super) const FINISHED_KEEP: usize = 20;
+/// Rendered digests retained after a run finishes.
+pub(super) const DIGEST_KEEP: usize = 200;
 
 /// Shared handle to a live process (kill + line reader).
 pub(super) type LiveProcess = Arc<dyn crate::ports::RunningProcess>;
@@ -51,6 +54,14 @@ pub(super) struct State {
     pub(super) was_busy: bool,
     /// Memory-guard warn arming and kill cool-down.
     pub(super) guard: GuardState,
+    /// Finish waiters keyed by run id.
+    pub(super) finish_tx: HashMap<CommandId, watch::Sender<bool>>,
+    /// Keeps the watch channel open until the run is forgotten.
+    finish_rx: HashMap<CommandId, watch::Receiver<bool>>,
+    /// Rendered digests of recently finished runs.
+    pub(super) digests: HashMap<CommandId, String>,
+    /// Digest ids in insertion order (capped by [`DIGEST_KEEP`]).
+    pub(super) digest_order: VecDeque<CommandId>,
 }
 
 impl State {
@@ -73,6 +84,10 @@ impl State {
             last_progress_at: HashMap::new(),
             was_busy: false,
             guard: GuardState::default(),
+            finish_tx: HashMap::new(),
+            finish_rx: HashMap::new(),
+            digests: HashMap::new(),
+            digest_order: VecDeque::new(),
         }
     }
 
@@ -187,6 +202,47 @@ impl State {
         self.result_notified.remove(&id);
         self.kill_notified.remove(&id);
         self.last_progress_at.remove(&id);
+        self.finish_tx.remove(&id);
+        self.finish_rx.remove(&id);
+    }
+
+    /// Registers a finish waiter for a newly created run.
+    pub(super) fn watch_run(&mut self, id: CommandId) {
+        let (tx, rx) = watch::channel(false);
+        self.finish_tx.insert(id, tx);
+        self.finish_rx.insert(id, rx);
+    }
+
+    /// Subscribes to the finish waiter of `id`.
+    pub(super) fn finish_watch(
+        &self,
+        id: CommandId,
+    ) -> Result<watch::Receiver<bool>, crate::AppError> {
+        self.finish_tx
+            .get(&id)
+            .map(watch::Sender::subscribe)
+            .ok_or(crate::AppError::NotFound {
+                entity: "command",
+                id: id.to_string(),
+            })
+    }
+
+    pub(super) fn signal_finished(&self, id: CommandId) {
+        if let Some(tx) = self.finish_tx.get(&id) {
+            let _ = tx.send(true);
+        }
+    }
+
+    /// Keeps the last [`DIGEST_KEEP`] rendered digests.
+    pub(super) fn remember_digest(&mut self, id: CommandId, body: String) {
+        if self.digests.insert(id, body).is_none() {
+            self.digest_order.push_back(id);
+        }
+        while self.digest_order.len() > DIGEST_KEEP {
+            if let Some(old) = self.digest_order.pop_front() {
+                self.digests.remove(&old);
+            }
+        }
     }
 
     pub(super) fn get_run(&self, id: CommandId) -> Result<&CommandRun, crate::AppError> {

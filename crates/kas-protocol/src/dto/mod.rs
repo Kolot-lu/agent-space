@@ -28,6 +28,7 @@ mod settings;
 mod stats;
 mod storage;
 mod task;
+mod task_queued;
 mod task_timeline;
 mod timeline;
 mod tooling;
@@ -119,6 +120,7 @@ pub use task::{
     RepoCheckpoints, RepoFiles, RepoMerge, RepoReview, ResumeStatus, ReviewTarget, RollbackOutcome,
     Task, TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
 };
+pub use task_queued::QueuedRepoDto;
 pub use task_timeline::{TaskTimeline, TimelineEntry, TimelineLane, TimelineRef};
 pub use timeline::{
     AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,

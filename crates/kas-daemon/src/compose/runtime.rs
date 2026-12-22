@@ -6,10 +6,10 @@ use crate::overlap_jobs::spawn_overlap_jobs;
 use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
-    MailboxNotifier, MailboxService, MessageDeliverer, OverlapService, PanicService, ReportService,
-    ResourceGovernor, ReviewService, ReviewerService, SettingsRepo, StatsService, StorageDeps,
-    StorageMarks, StorageScanner, StorageService, TaskService, TimelineService, UsageService,
-    build_agent_graph,
+    MailboxNotifier, MailboxService, MergeQueueService, MessageDeliverer, OverlapService,
+    PanicService, ReportService, ResourceGovernor, ReviewService, ReviewerService, SettingsRepo,
+    StatsService, StorageDeps, StorageMarks, StorageScanner, StorageService, TaskService,
+    TimelineService, UsageService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -34,6 +34,7 @@ pub(super) struct RuntimeGraph {
     pub stats: Arc<StatsService>,
     pub reviewer: Arc<ReviewerService>,
     pub data: Arc<DataService>,
+    pub merge_queue: Arc<MergeQueueService>,
 }
 
 /// Inputs for [`wire_runtime`].
@@ -117,16 +118,8 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
     let panic = PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let (checkpoints, review) = wire_task_services(input.deps, &agents, &mailbox);
     let review = review.with_autonomy(Arc::clone(&autonomy));
-    let reviewer = ReviewerService::new(
-        input.deps.clone(),
-        Arc::new(input.store.reviews()),
-        super::redaction::feed(input.store, input.deps),
-        Arc::clone(&mailbox),
-        Arc::clone(&autonomy),
-    );
-    reports.bind_reviewer(Arc::clone(&reviewer));
-    review.bind_reviewer(Arc::clone(&reviewer));
-    tasks.bind_reviewer(Arc::clone(&reviewer));
+    let merge_queue = wire_merge_queue(&input, &commands, &mailbox, &review);
+    let reviewer = wire_reviewer(&input, &mailbox, &autonomy, &reports, &review, &tasks);
     let timeline = TimelineService::new(input.deps.clone(), Arc::clone(&commands));
     let data = data::wire_data_service(
         input.store,
@@ -150,6 +143,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         stats,
         reviewer,
         data,
+        merge_queue,
     })
 }
 
@@ -204,6 +198,44 @@ fn wire_overlap(
     let overlap = OverlapService::new(deps.clone(), deliverer);
     spawn_overlap_jobs(Arc::clone(&overlap), deps.clone(), Arc::clone(governor));
     overlap
+}
+
+fn wire_merge_queue(
+    input: &RuntimeInput<'_>,
+    commands: &Arc<CommandService>,
+    mailbox: &Arc<MailboxService>,
+    review: &Arc<ReviewService>,
+) -> Arc<MergeQueueService> {
+    let merge_queue = MergeQueueService::new(
+        input.deps.clone(),
+        Arc::new(input.store.merge_queue()),
+        Arc::clone(commands),
+        Arc::clone(mailbox),
+    );
+    merge_queue.bind_review(Arc::clone(review));
+    review.bind_merge_queue(Arc::clone(&merge_queue));
+    merge_queue
+}
+
+fn wire_reviewer(
+    input: &RuntimeInput<'_>,
+    mailbox: &Arc<MailboxService>,
+    autonomy: &Arc<AutonomyService>,
+    reports: &Arc<ReportService>,
+    review: &Arc<ReviewService>,
+    tasks: &TaskService,
+) -> Arc<ReviewerService> {
+    let reviewer = ReviewerService::new(
+        input.deps.clone(),
+        Arc::new(input.store.reviews()),
+        super::redaction::feed(input.store, input.deps),
+        Arc::clone(mailbox),
+        Arc::clone(autonomy),
+    );
+    tasks.bind_reviewer(Arc::clone(&reviewer));
+    review.bind_reviewer(Arc::clone(&reviewer));
+    reports.bind_reviewer(Arc::clone(&reviewer));
+    reviewer
 }
 
 /// Builds checkpoint and review services that sit on task completion.

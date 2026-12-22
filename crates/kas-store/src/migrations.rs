@@ -407,8 +407,11 @@ pub(crate) const V28: &str = include_str!("migrations/v28.sql");
 /// Schema V29: per-run command output byte counters.
 pub(crate) const V29: &str = include_str!("migrations/v29.sql");
 
+/// Schema V30: merge-queue entries.
+pub(crate) const V30: &str = include_str!("migrations/v30.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 29;
+pub const LATEST: u32 = 30;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -446,6 +449,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V27", V27),
         ("V28", V28),
         ("V29", V29),
+        ("V30", V30),
     ]
 }
 
@@ -498,6 +502,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (27, V27),
         (28, V28),
         (29, V29),
+        (30, V30),
     ];
     for &(version, sql) in steps {
         if version > target {

@@ -1,6 +1,6 @@
 //! Task review: branch snapshot, approve-and-merge, send back with comment.
 
-mod approve;
+pub(crate) mod approve;
 mod notes;
 mod notify;
 mod service;

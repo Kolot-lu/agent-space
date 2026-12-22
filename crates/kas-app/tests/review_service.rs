@@ -258,6 +258,8 @@ mod approve;
 mod corrections;
 #[path = "review_service/get.rs"]
 mod get;
+#[path = "review_service/merge_queue/mod.rs"]
+mod merge_queue;
 #[path = "review_service/multi_repo.rs"]
 mod multi_repo;
 #[path = "review_service/scope.rs"]

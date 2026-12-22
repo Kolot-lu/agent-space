@@ -1,5 +1,6 @@
 //! MCP text for review, approve and checkpoint outcomes.
 
+use super::review_queued::format_queued;
 use kas_app::{
     ApproveOutcome, CheckpointTarget, RepoFiles, RepoMerge, RepoReview, ReviewTarget,
     RollbackOutcome, TaskCheckpoints, TaskReview,
@@ -26,6 +27,7 @@ pub(super) fn format_approve_outcome(outcome: &ApproveOutcome) -> String {
                 stopped.files.join(", ")
             )
         }
+        ApproveOutcome::Queued { repos } => format_queued(repos),
     }
 }
 

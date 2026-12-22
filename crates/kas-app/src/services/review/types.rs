@@ -64,6 +64,11 @@ pub struct RepoFiles {
 /// Outcome of [`super::ReviewService::approve`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApproveOutcome {
+    /// Opted-in repos queued the work; the task stays in Review.
+    Queued {
+        /// Per-repo queue positions (primary first).
+        repos: Vec<crate::services::merge_queue::QueuedRepo>,
+    },
     /// Every checkout merged or had nothing to merge; task marked done.
     Done {
         /// Per-checkout merge results (primary first).

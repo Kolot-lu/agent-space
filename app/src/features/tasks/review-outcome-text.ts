@@ -1,4 +1,4 @@
-import type { RepoFiles, RepoMerge } from "../../generated";
+import type { QueuedRepoDto, RepoFiles, RepoMerge } from "../../generated";
 import { shortSha } from "./review-diff-stats";
 
 /** Banner copy for a successful approve. */
@@ -31,6 +31,14 @@ export function refusalTitle(kind: string, repos: readonly RepoFiles[]): string 
   }
   const names = repos.map((repo) => repo.repo_name).join(", ");
   return `${kind} in ${names} — send it back to the agent to resolve.`;
+}
+
+/** Banner copy after approve queued the work. */
+export function queuedMessage(repos: readonly QueuedRepoDto[]): string {
+  const position = repos[0]?.position;
+  return position != null
+    ? `Queued for merge (#${position})`
+    : "Queued for merge";
 }
 
 /** Dirty-target banner body. */

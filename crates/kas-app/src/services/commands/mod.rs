@@ -19,6 +19,7 @@ mod state;
 mod stop;
 mod temp;
 mod types;
+mod wait;
 
 pub use crate::ports::{CommandLimits, MemoryPolicy};
 pub use admission::admit;

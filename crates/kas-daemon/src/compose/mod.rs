@@ -172,6 +172,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
     })
     .await?;
     startup::spawn_checkpoint_prune(Arc::clone(&graph.checkpoints));
+    startup::spawn_merge_queue_resume(Arc::clone(&graph.merge_queue));
     startup::recover_agents(&graph.agents).await?;
     finish_compose(
         config,

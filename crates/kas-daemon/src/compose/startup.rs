@@ -46,6 +46,15 @@ pub(super) async fn bind_and_open_store(config: &Config) -> anyhow::Result<Bound
     })
 }
 
+/// Resumes merge-queue workers and prunes finished entries older than 30 days.
+pub(super) fn spawn_merge_queue_resume(queue: Arc<kas_app::MergeQueueService>) {
+    tokio::spawn(async move {
+        if let Err(err) = queue.resume().await {
+            tracing::warn!(%err, "merge queue resume on daemon start failed");
+        }
+    });
+}
+
 /// Starts a best-effort checkpoint prune on daemon start.
 pub(super) fn spawn_checkpoint_prune(checkpoints: Arc<CheckpointService>) {
     tokio::spawn(async move {

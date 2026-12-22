@@ -1,5 +1,6 @@
 //! Repository attached to a project.
 
+use crate::merge::{MergeCheck, validate_merge_checks};
 use crate::{DomainError, ProjectId, RepoId, RepoName, RoleName};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,9 @@ pub struct Repo {
     /// Old JSON rows omit this field and load as not primary.
     #[serde(default)]
     primary: bool,
+    /// Old JSON rows omit this field and load with no merge checks.
+    #[serde(default)]
+    merge_checks: Vec<MergeCheck>,
 }
 
 impl Repo {
@@ -46,6 +50,7 @@ impl Repo {
             remote,
             roles: dedupe_roles(roles),
             primary: false,
+            merge_checks: Vec::new(),
         })
     }
 
@@ -110,6 +115,22 @@ impl Repo {
     /// Sets or clears the remote URL.
     pub fn set_remote(&mut self, remote: Option<String>) {
         self.remote = remote;
+    }
+
+    /// Merge checks that opt this repository into the merge queue.
+    #[must_use]
+    pub fn merge_checks(&self) -> &[MergeCheck] {
+        &self.merge_checks
+    }
+
+    /// Replaces merge checks after validating count and unique names.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when the list is too long or names repeat.
+    pub fn set_merge_checks(&mut self, checks: Vec<MergeCheck>) -> Result<(), DomainError> {
+        validate_merge_checks(&checks)?;
+        self.merge_checks = checks;
+        Ok(())
     }
 
     /// Replaces the default branch after validation.
@@ -266,5 +287,6 @@ mod tests {
         let repo: Repo = serde_json::from_str(&json).unwrap();
         assert!(!repo.is_primary());
         assert_eq!(repo.name().as_str(), "main");
+        assert_eq!(repo.merge_checks(), []);
     }
 }
