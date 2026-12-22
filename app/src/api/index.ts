@@ -308,3 +308,36 @@ export {
   type PrModeRepos,
 } from "./forge";
 export { getMergeQueue, cancelMerge, retryMerge, setMergeChecks, onMergeQueueChanged } from "./merge-queue";
+export {
+  DEFAULT_SIDECAR_HOST,
+  DEFAULT_SIDECAR_PORT,
+  defaultControlUrl,
+} from "./constants";
+export {
+  createSidecarClient,
+  type SidecarClient,
+  type SidecarClientOptions,
+} from "./sidecar-client";
+export { connectSidecar } from "./sidecar-connect";
+export {
+  ensureSidecarRunning,
+  hasStoredDevices,
+  readSidecarToken,
+  type EnsureSidecarOptions,
+  type EnsureSidecarResult,
+} from "./sidecar";
+export { deviceOps, type DeviceOps } from "./sidecar-ops";
+export { remoteAccess, type RemoteAccessApi } from "./remote-access";
+export {
+  isEndpointId,
+  isHttpsUrl,
+  normalizePairCode,
+  parsePairLink,
+  type PairLink,
+  type PairLinkResult,
+} from "./pair-link";
+export {
+  createFakeSidecar,
+  type FakeSidecar,
+  type FakeSidecarOptions,
+} from "./sidecar-fake";

@@ -52,3 +52,4 @@ export {
   type PickProjectIconFn,
   type ProjectGeneralSettingsProps,
 } from "./project-general";
+export { DevicesSettings, type DevicesSettingsProps } from "./devices";

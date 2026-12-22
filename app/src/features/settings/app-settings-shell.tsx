@@ -10,6 +10,7 @@ import {
   DataSettings,
   type DataSettingsController,
 } from "./data";
+import { DevicesSettings, type DevicesSettingsProps } from "./devices";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
 import { StatsSettings } from "../stats";
@@ -32,10 +33,12 @@ export type AppSettingsShellProps = {
   readonly currentProject?: Project | null;
   readonly onOpenProjectStorage?: (project: Project) => void;
   readonly onOpenProjectMemory?: (project: Project) => void;
+  /** Injected sidecar and access for tests / screenshots. */
+  readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access">;
 };
 
 /**
- * App Settings: left nav (Models · Model stats · Usage & limits · Resources · Data) and the active page.
+ * App Settings: left nav (Models · Model stats · Usage & limits · Resources · Data · Devices) and the active page.
  */
 export function AppSettingsShell(props: AppSettingsShellProps) {
   return (
@@ -82,6 +85,14 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             controller={props.dataController}
             currentProject={props.currentProject ?? null}
             onOpenProjectMemory={props.onOpenProjectMemory}
+          />
+        </If>
+        <If when={props.section === "devices"}>
+          <DevicesSettings
+            client={props.client}
+            nowMs={props.nowMs}
+            sidecar={props.devices?.sidecar}
+            access={props.devices?.access}
           />
         </If>
       </View>

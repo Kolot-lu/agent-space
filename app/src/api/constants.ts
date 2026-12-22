@@ -22,3 +22,16 @@ export const DEFAULT_CLIENT_NAME = "kas-ui";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_SPAWN_READY_TIMEOUT_MS = 15_000;
 export const UI_TOKEN_FILE = "ui.token";
+
+/** Default loopback endpoint of the `kas connect` sidecar. */
+export const DEFAULT_SIDECAR_HOST = "127.0.0.1";
+export const DEFAULT_SIDECAR_PORT = 7430;
+export const CONNECT_TOKEN_FILE = "connect.token";
+export const DEVICES_FILE = "devices.json";
+
+export function defaultControlUrl(
+  host: string = DEFAULT_SIDECAR_HOST,
+  port: number = DEFAULT_SIDECAR_PORT,
+): string {
+  return `ws://${host}:${port}/control`;
+}
