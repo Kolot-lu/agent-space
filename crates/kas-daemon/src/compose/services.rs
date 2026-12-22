@@ -27,6 +27,7 @@ pub(super) struct AppServices {
     pub(super) governor: Arc<ResourceGovernor>,
     pub(super) storage: Arc<StorageService>,
     pub(super) overlap: Arc<OverlapService>,
+    pub(super) preview: Arc<kas_app::PreviewService>,
     pub(super) notify: Arc<kas_app::NotifyService>,
     pub(super) templates: Arc<kas_app::TemplateService>,
     pub(super) transfer: Arc<kas_app::TransferService>,
@@ -72,6 +73,7 @@ impl AppServices {
     ) -> Composed {
         let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
         let shutdown = ShutdownHandle::new();
+        super::preview::start(&self.preview, &shutdown);
         let doctor_connector = Arc::clone(&deps.connector);
         let doctor_setup = Arc::clone(&self.provider_setup);
         let doctor: DoctorRunner = Arc::new(move || {
@@ -110,6 +112,7 @@ impl AppServices {
                 governor: Arc::clone(&self.governor),
                 storage: Arc::clone(&self.storage),
                 overlap: Arc::clone(&self.overlap),
+                preview: Arc::clone(&self.preview),
                 notify: Arc::clone(&self.notify),
                 templates: Arc::clone(&self.templates),
                 transfer: Arc::clone(&self.transfer),

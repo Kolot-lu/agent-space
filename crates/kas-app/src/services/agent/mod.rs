@@ -165,6 +165,15 @@ impl AgentService {
             .map_or_default(|map| map.keys().copied().collect())
     }
 
+    /// Process ids of the live provider sessions that have one.
+    pub(crate) fn session_pids(&self) -> HashMap<AgentId, u32> {
+        self.sessions.lock().map_or_default(|map| {
+            map.iter()
+                .filter_map(|(id, session)| session.process_id().map(|pid| (*id, pid)))
+                .collect()
+        })
+    }
+
     async fn load_project(&self, id: ProjectId) -> AppResult<kas_domain::Project> {
         crate::services::lookup::load_project(&self.deps, id).await
     }

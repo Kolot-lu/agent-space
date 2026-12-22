@@ -22,6 +22,7 @@ mod notify;
 mod overlap;
 mod panic;
 mod plan;
+mod preview;
 mod projects;
 mod provider_setup;
 mod questions;
@@ -57,11 +58,11 @@ use kas_app::{
     AgentService, AppError, AppResult, AttachmentService, AutonomyService, ChangesetService,
     CheckpointService, CommandService, ContextService, CoordinatorService, DataService, Deps,
     ForgeService, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
-    NotifyService, OnboardingService, OverlapService, PanicService, PlanService, ProjectService,
-    ProviderSetupService, QuestionService, RemoteAccessService, ReportService, ResourceGovernor,
-    ReviewService, ReviewerService, RulesService, SecretsService, SettingsService, StatsService,
-    StorageService, TaskService, TemplateService, TimelineService, ToolingService, TransferService,
-    UsageService,
+    NotifyService, OnboardingService, OverlapService, PanicService, PlanService, PreviewService,
+    ProjectService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
+    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    SettingsService, StatsService, StorageService, TaskService, TemplateService, TimelineService,
+    ToolingService, TransferService, UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -69,6 +70,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 pub(crate) use archive::ArchiveJobs;
+use preview::next_client_id;
 pub(crate) use session_guard::Session;
 
 /// [`MAX_LIST_LIMIT`] as the `u32` the audit repo takes.
@@ -105,6 +107,8 @@ pub(crate) struct Handler {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    preview: Arc<PreviewService>,
+    preview_client: u64,
     notify: Arc<NotifyService>,
     templates: Arc<TemplateService>,
     merge_queue: Arc<MergeQueueService>,
@@ -168,6 +172,8 @@ impl Handler {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            preview: host.preview,
+            preview_client: next_client_id(),
             notify: host.notify,
             templates: host.templates,
             merge_queue: host.merge_queue,

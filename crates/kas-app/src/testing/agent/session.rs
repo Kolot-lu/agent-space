@@ -28,6 +28,7 @@ pub struct FakeSession {
     pub(super) id: SessionId,
     pub(super) sink: Arc<dyn EventSink>,
     pub(super) record: Mutex<FakeSessionRecord>,
+    pub(super) pid: Mutex<Option<u32>>,
     pub(super) fail_next_prompt: Mutex<bool>,
     pub(super) fail_next_cancel: Mutex<bool>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
@@ -39,6 +40,11 @@ impl FakeSession {
     #[must_use]
     pub fn record(&self) -> FakeSessionRecord {
         lock(&self.record).clone()
+    }
+
+    /// Sets the pid [`AgentSession::process_id`] reports (`None` by default).
+    pub fn set_process_id(&self, pid: Option<u32>) {
+        *lock(&self.pid) = pid;
     }
 
     /// Makes the next [`AgentSession::prompt`] call fail with the same error
@@ -95,6 +101,10 @@ impl FakeSession {
 impl AgentSession for FakeSession {
     fn session_id(&self) -> SessionId {
         self.id.clone()
+    }
+
+    fn process_id(&self) -> Option<u32> {
+        *lock(&self.pid)
     }
 
     async fn prompt(&self, input: crate::ports::PromptInput) -> AppResult<()> {

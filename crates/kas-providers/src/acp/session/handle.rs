@@ -56,6 +56,8 @@ pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     pub(in crate::acp) child: Arc<Mutex<Option<Child>>>,
+    /// Pid of the provider process, read once at spawn.
+    pub(in crate::acp) pid: Option<u32>,
     /// Prompt capabilities advertised by the agent at `initialize`.
     pub(in crate::acp) prompt_caps: PromptCapabilities,
 }
@@ -81,6 +83,10 @@ impl AcpSession {
 impl AgentSession for AcpSession {
     fn session_id(&self) -> SessionId {
         self.session_id.clone()
+    }
+
+    fn process_id(&self) -> Option<u32> {
+        self.pid
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {

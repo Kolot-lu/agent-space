@@ -144,6 +144,13 @@ pub enum Event {
         /// Project whose overlaps changed.
         project_id: ProjectId,
     },
+    /// The servers detected for an agent changed.
+    PreviewServersChanged {
+        /// Agent whose list changed.
+        agent: AgentId,
+        /// Its servers after the change (stopped ones included).
+        servers: Vec<crate::dto::PreviewServerDto>,
+    },
     /// Built-in plan changed. Clients refetch overview and layout.
     PlanChanged {
         /// Project whose plan changed.

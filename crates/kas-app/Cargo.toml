@@ -182,6 +182,11 @@ path = "tests/notify_service/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "preview_service"
+path = "tests/preview_service/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "overlap_service"
 path = "tests/overlap_service/main.rs"
 required-features = ["testing"]

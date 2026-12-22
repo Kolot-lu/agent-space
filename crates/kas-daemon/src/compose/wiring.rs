@@ -126,7 +126,8 @@ pub(super) fn build_mcp_surface(
         Arc::clone(&services.context),
         services.local_offset,
     )
-    .with_plan(Arc::clone(&services.plan));
+    .with_plan(Arc::clone(&services.plan))
+    .with_preview(Arc::clone(&services.preview));
     let mcp_app = wire_worker_completion_gate(mcp_app, Arc::clone(&services.rules));
     let gated_reports = Arc::new(
         (*services.reports)

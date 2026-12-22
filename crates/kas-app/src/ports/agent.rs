@@ -267,6 +267,12 @@ pub trait AgentSession: Send + Sync {
     /// Provider session identifier.
     fn session_id(&self) -> SessionId;
 
+    /// Pid of the provider process behind this session, when it has one.
+    ///
+    /// Fakes and sessions that are not started yet return `None`. Used to attribute listening
+    /// sockets to an agent; the process group is not changed by this.
+    fn process_id(&self) -> Option<u32>;
+
     /// Sends a prompt; returns once accepted. Turn progress and `TurnFinished` arrive via the sink.
     ///
     /// # Errors

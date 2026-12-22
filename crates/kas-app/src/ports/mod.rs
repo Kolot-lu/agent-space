@@ -32,6 +32,7 @@ mod model_catalog;
 mod onboarding;
 mod output_bytes;
 mod plan;
+mod preview;
 mod project_assets;
 mod prompt_input;
 mod provider_auth;
@@ -113,6 +114,7 @@ pub use model_catalog::{
 pub use onboarding::{OnboardingRepo, RepoDetector};
 pub use output_bytes::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use plan::PlanRepo;
+pub use preview::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};
 pub use project_assets::ProjectAssets;
 pub use prompt_input::PromptInput;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};

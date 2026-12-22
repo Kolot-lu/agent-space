@@ -21,6 +21,7 @@ mod merge_queue;
 mod notify;
 mod overlaps;
 mod plan;
+mod preview;
 mod questions;
 mod remote;
 mod review_checkpoints;

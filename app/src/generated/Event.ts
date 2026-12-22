@@ -13,6 +13,7 @@ import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
 import type { NoticeDto } from "./NoticeDto";
 import type { PermissionRequest } from "./PermissionRequest";
+import type { PreviewServerDto } from "./PreviewServerDto";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
@@ -139,7 +140,15 @@ project_id: ProjectId, } | { "type": "overlaps_changed",
 /**
  * Project whose overlaps changed.
  */
-project_id: ProjectId, } | { "type": "plan_changed", 
+project_id: ProjectId, } | { "type": "preview_servers_changed", 
+/**
+ * Agent whose list changed.
+ */
+agent: AgentId, 
+/**
+ * Its servers after the change (stopped ones included).
+ */
+servers: Array<PreviewServerDto>, } | { "type": "plan_changed", 
 /**
  * Project whose plan changed.
  */

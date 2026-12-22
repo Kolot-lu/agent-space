@@ -21,6 +21,7 @@ mod notify;
 mod overlap;
 mod permission;
 mod plan;
+mod preview;
 mod project;
 mod provider_setup;
 mod questions;
@@ -101,6 +102,7 @@ pub use plan::{
     PlanNodeInput, PlanNodeKind, PlanOverview, PlanPath, PlanPhase, PlanPhaseInput, Progress,
     ProgressReport, Reconciliation, SourceRef, TaskBrief, TaskSize,
 };
+pub use preview::{BindScopeDto, PreviewServerDto, ServerKindDto, ServerStateDto};
 pub use project::{
     DetectedRepo, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
     ProjectRepo,

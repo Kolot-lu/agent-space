@@ -28,6 +28,7 @@ mod overlap;
 mod paths;
 mod permission;
 mod plan;
+mod preview;
 mod project;
 mod question;
 mod remote;
@@ -119,6 +120,7 @@ pub use plan::{
     RemainingTask, SourceRef, TaskFacts, check_parent, forecast, layout_tree, rollup_all,
     rollup_nodes, rollup_phase, task_progress,
 };
+pub use preview::{BindScope, ServerKind, label as label_server};
 pub use project::{
     IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
     ProjectIcon, ProjectIdentity, ProjectPatch,

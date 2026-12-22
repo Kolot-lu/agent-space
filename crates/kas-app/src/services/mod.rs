@@ -25,6 +25,7 @@ mod onboarding;
 mod overlap;
 mod panic;
 mod plan;
+mod preview;
 mod project;
 mod provider_setup;
 mod question;
@@ -99,6 +100,10 @@ pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use plan::{
     NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, PlanService, ProgressReport,
     TaskBrief, TaskPlanInput,
+};
+pub use preview::{
+    AgentRootsFromAgents, Exclusions, IDLE_INTERVAL, PreviewPorts, PreviewServer, PreviewService,
+    ServerState, WATCHED_INTERVAL,
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};

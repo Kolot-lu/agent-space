@@ -49,6 +49,7 @@ pub(super) async fn start_session(
     let local_offset = registry.local_offset();
     let spawned = spawn_provider(&plan)?;
     let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
+    let pid = spawned.child.id();
     let child = spawned.child;
     let (ready_tx, ready_rx) =
         oneshot::channel::<ProviderResult<(SessionId, PromptCapabilities)>>();
@@ -102,6 +103,7 @@ pub(super) async fn start_session(
         cmd_tx,
         pending,
         child,
+        pid,
         prompt_caps,
     }))
 }

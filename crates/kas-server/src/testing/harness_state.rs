@@ -10,8 +10,23 @@ use kas_app::{
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// Scripted Preview ports behind [`UiHarness::preview`].
+#[derive(Default)]
+pub struct PreviewFakes {
+    /// Listening sockets.
+    pub listening: Arc<kas_app::testing::FakeListening>,
+    /// Process table.
+    pub procs: Arc<kas_app::testing::FakeProcesses>,
+    /// Agent roots.
+    pub roots: Arc<kas_app::testing::FakeAgentRoots>,
+}
+
 /// Live `/ui` test server handles.
 pub struct UiHarness {
+    /// Preview service shared with the server (tests call `scan` to simulate a tick).
+    pub preview: Arc<kas_app::PreviewService>,
+    /// Scripted Preview ports.
+    pub preview_fakes: PreviewFakes,
     /// WebSocket URL (`ws://127.0.0.1:<port>/ui`).
     pub url: String,
     /// Bound TCP address (for port-free checks after shutdown).

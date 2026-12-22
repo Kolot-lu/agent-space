@@ -8,6 +8,7 @@ mod limits;
 mod memory;
 mod notify;
 mod plan;
+mod preview;
 mod redaction;
 mod registry;
 mod remote;

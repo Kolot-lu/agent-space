@@ -6,10 +6,10 @@ use kas_app::services::{ContextService, MemoryService, RuleGate, RulesService};
 use kas_app::{
     AgentService, AttachmentService, AutonomyService, ChangesetService, CheckpointService,
     CommandService, Deps, ForgeService, LimitService, MailboxService, MergeQueueService,
-    ModelCatalogService, OnboardingService, OverlapService, PlanService, ProjectService,
-    ReportService, ResourceGovernor, ReviewService, ReviewerService, SecretsService,
-    SettingsService, StatsService, StorageService, TaskService, TemplateService, ToolingService,
-    UsageService,
+    ModelCatalogService, OnboardingService, OverlapService, PlanService, PreviewService,
+    ProjectService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
+    SecretsService, SettingsService, StatsService, StorageService, TaskService, TemplateService,
+    ToolingService, UsageService,
 };
 use std::sync::Arc;
 use time::UtcOffset;
@@ -49,6 +49,7 @@ pub struct McpApp {
     reviewer: Option<Arc<ReviewerService>>,
     forge: Option<Arc<ForgeService>>,
     templates: Option<Arc<TemplateService>>,
+    preview: Option<Arc<PreviewService>>,
 }
 
 impl Clone for McpApp {
@@ -84,6 +85,7 @@ impl Clone for McpApp {
             stats: self.stats.clone(),
             onboarding: self.onboarding.clone(),
             templates: self.templates.clone(),
+            preview: self.preview.clone(),
             questions: self.questions.clone(),
             reviewer: self.reviewer.clone(),
             forge: self.forge.clone(),
@@ -150,6 +152,7 @@ impl McpApp {
             stats: None,
             onboarding: None,
             templates: None,
+            preview: None,
             questions: None,
             reviewer: None,
             forge: None,
@@ -228,6 +231,13 @@ impl McpApp {
     #[must_use]
     pub fn with_stats(mut self, stats: Arc<StatsService>) -> Self {
         self.stats = Some(stats);
+        self
+    }
+
+    /// Attaches the server detection service (`list_preview_servers`).
+    #[must_use]
+    pub fn with_preview(mut self, preview: Arc<PreviewService>) -> Self {
+        self.preview = Some(preview);
         self
     }
 
@@ -429,6 +439,12 @@ impl McpApp {
     #[must_use]
     pub fn stats(&self) -> Option<&StatsService> {
         self.stats.as_deref()
+    }
+
+    /// Servers agents' processes listen on, when wired.
+    #[must_use]
+    pub fn preview(&self) -> Option<&PreviewService> {
+        self.preview.as_deref()
     }
 
     /// Project templates, when wired.

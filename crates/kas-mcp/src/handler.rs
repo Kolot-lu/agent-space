@@ -115,6 +115,7 @@ impl McpHandler {
             + Self::coord_agents_router()
             + Self::coord_tasks_router()
             + Self::coord_overlaps_router()
+            + Self::coord_preview_router()
             + Self::merge_queue_router()
             + Self::coord_merge_queue_router()
             + Self::coord_forge_router()

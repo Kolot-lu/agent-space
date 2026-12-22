@@ -29,6 +29,8 @@ classify!(
         TailEvents { .. },
         ListTasks { .. },
         GetOverlaps { .. },
+        ListPreviewServers { .. },
+        WatchPreview { .. },
         GetNotifySettings,
         ListTemplates,
         GetTemplate { .. },

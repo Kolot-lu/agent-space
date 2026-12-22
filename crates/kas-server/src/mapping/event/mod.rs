@@ -115,9 +115,9 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::ForgeChanged(link) => forge_changed(&link),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
         AppEvent::SecretUsed { project, .. } => secret_used(project),
-        archive @ (AppEvent::ExportProgress { .. } | AppEvent::ImportProgress { .. }) => {
-            return archive_progress(archive);
-        }
+        pushed @ (AppEvent::ExportProgress { .. }
+        | AppEvent::ImportProgress { .. }
+        | AppEvent::PreviewServersChanged { .. }) => return pushed_event(pushed),
         AppEvent::NoticeRaised(notice) => Event::NoticeRaised(super::notice(&notice)),
         RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
@@ -134,8 +134,12 @@ fn install_progress(
     }
 }
 
-fn archive_progress(event: AppEvent) -> Option<Event> {
+fn pushed_event(event: AppEvent) -> Option<Event> {
     match event {
+        AppEvent::PreviewServersChanged { agent, servers } => Some(Event::PreviewServersChanged {
+            agent: wire::AgentId::new(agent.to_string()),
+            servers: servers.iter().map(super::preview_server).collect(),
+        }),
         AppEvent::ExportProgress {
             project,
             name,

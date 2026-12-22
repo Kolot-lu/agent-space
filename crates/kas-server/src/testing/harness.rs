@@ -1,7 +1,7 @@
 //! Live `/ui` WebSocket harness for integration tests.
 
 use super::harness_remote::RemoteOptions;
-use super::harness_state::UiHarness;
+use super::harness_state::{PreviewFakes, UiHarness};
 use super::semantic::{test_semantic_status, test_semantic_switch};
 use super::{
     TestCommands, TestStorage, fake_doctor_runner, test_agent_service, test_command_service,
@@ -68,6 +68,16 @@ pub async fn serve_ui_with(
     } = test_storage_service(&deps, Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
     let overlap = kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer) as _);
+    let preview_fakes = PreviewFakes::default();
+    let preview = kas_app::PreviewService::new(
+        deps.clone(),
+        kas_app::PreviewPorts {
+            listening: Arc::clone(&preview_fakes.listening) as _,
+            procs: Arc::clone(&preview_fakes.procs) as _,
+            roots: Arc::clone(&preview_fakes.roots) as _,
+        },
+        kas_app::Exclusions::new(None, []),
+    );
     let notify = super::test_notify_service(&deps).await;
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =
@@ -234,6 +244,7 @@ pub async fn serve_ui_with(
             governor: Arc::clone(&governor),
             storage: Arc::clone(&storage),
             overlap,
+            preview: Arc::clone(&preview),
             notify,
             templates: Arc::clone(&templates),
             transfer: Arc::clone(&transfer),
@@ -280,6 +291,8 @@ pub async fn serve_ui_with(
         .expect("serve");
     });
     UiHarness {
+        preview,
+        preview_fakes,
         url: format!("ws://{addr}/ui"),
         addr,
         deps,

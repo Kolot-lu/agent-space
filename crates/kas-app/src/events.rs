@@ -250,6 +250,13 @@ pub enum AppEvent {
         /// Projects that will be written.
         total: u32,
     },
+    /// The servers detected for an agent changed.
+    PreviewServersChanged {
+        /// Agent whose list changed.
+        agent: AgentId,
+        /// Its servers after the change (stopped ones included).
+        servers: Vec<crate::PreviewServer>,
+    },
     /// A notice for the user was raised. Never carries prompts, code, paths or secrets.
     NoticeRaised(crate::Notice),
 }

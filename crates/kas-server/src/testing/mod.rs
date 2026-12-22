@@ -291,7 +291,7 @@ pub use changesets::{TestChangesetDeps, TestChangesets, test_changeset_services}
 pub use forge::test_forge;
 pub use harness::{serve_ui, serve_ui_with};
 pub use harness_remote::RemoteOptions;
-pub use harness_state::UiHarness;
+pub use harness_state::{PreviewFakes, UiHarness};
 pub use merge_queue::test_merge_queue;
 pub use notify::test_notify_service;
 pub use reviewer::test_reviewer_service;

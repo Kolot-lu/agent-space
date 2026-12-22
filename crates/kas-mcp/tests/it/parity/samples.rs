@@ -136,6 +136,13 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::GetOverlaps {
             project_id: project.clone(),
         },
+        Command::ListPreviewServers {
+            agent: agent.clone(),
+        },
+        Command::WatchPreview {
+            agent: agent.clone(),
+            on: true,
+        },
         Command::GetMergeQueue {
             project: project.clone(),
         },

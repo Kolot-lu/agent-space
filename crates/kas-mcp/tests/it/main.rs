@@ -14,6 +14,7 @@ mod mcp_http;
 mod merge_queue;
 mod overlaps;
 mod parity;
+mod preview;
 mod project_scope;
 mod questions_ask;
 mod questions_coord;

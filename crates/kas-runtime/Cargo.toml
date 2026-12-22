@@ -23,6 +23,7 @@ futures-util = { workspace = true }
 hex = { workspace = true }
 image = { workspace = true }
 keyring = { workspace = true }
+listeners = { workspace = true }
 reqwest = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

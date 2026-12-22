@@ -19,6 +19,7 @@ mod merge_queue;
 mod merge_queue_text;
 mod overlaps;
 mod permissions;
+mod preview;
 mod project;
 mod questions;
 mod review_queued;

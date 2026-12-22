@@ -55,6 +55,9 @@ pub(crate) struct Fixture {
     pub usage_repo: Arc<dyn UsageRepo>,
     pub output_bytes: Arc<FakeOutputBytesRepo>,
     pub templates: Arc<kas_app::TemplateService>,
+    pub preview_listening: Arc<kas_app::testing::FakeListening>,
+    pub preview_procs: Arc<kas_app::testing::FakeProcesses>,
+    pub preview_roots: Arc<kas_app::testing::FakeAgentRoots>,
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
     pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
     pub forge_client: Arc<kas_app::testing::FakeForge>,
@@ -432,7 +435,20 @@ pub(crate) async fn fixture_with_log_caps(
             changesets: Arc::clone(&changesets),
         },
     );
+    let preview_listening = Arc::new(kas_app::testing::FakeListening::default());
+    let preview_procs = Arc::new(kas_app::testing::FakeProcesses::default());
+    let preview_roots = Arc::new(kas_app::testing::FakeAgentRoots::default());
+    let preview = kas_app::PreviewService::new(
+        app.deps().clone(),
+        kas_app::PreviewPorts {
+            listening: Arc::clone(&preview_listening) as _,
+            procs: Arc::clone(&preview_procs) as _,
+            roots: Arc::clone(&preview_roots) as _,
+        },
+        kas_app::Exclusions::new(None, []),
+    );
     let app = app
+        .with_preview(preview)
         .with_templates(Arc::clone(&templates))
         .with_reports(reports)
         .with_autonomy(autonomy)
@@ -465,6 +481,9 @@ pub(crate) async fn fixture_with_log_caps(
         usage_repo,
         output_bytes,
         templates,
+        preview_listening,
+        preview_procs,
+        preview_roots,
         merge_entries,
         forge_links,
         forge_client,

@@ -232,6 +232,8 @@ mod overlaps;
 mod permissions;
 #[path = "ws_client/plan.rs"]
 mod plan;
+#[path = "ws_client/preview.rs"]
+mod preview;
 #[path = "ws_client/questions.rs"]
 mod questions;
 #[path = "ws_client/resources.rs"]

@@ -53,6 +53,7 @@ import type { PlanLayout } from "./PlanLayout";
 import type { PlanNode } from "./PlanNode";
 import type { PlanOverview } from "./PlanOverview";
 import type { PlanPhase } from "./PlanPhase";
+import type { PreviewServerDto } from "./PreviewServerDto";
 import type { ProgressReport } from "./ProgressReport";
 import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
@@ -169,7 +170,11 @@ report: TemplateApplyReportDto, } | { "type": "overlaps",
 /**
  * Pairs sorted with `task_a` before `task_b`.
  */
-overlaps: Array<Overlap>, } | { "type": "merge_queue", 
+overlaps: Array<Overlap>, } | { "type": "preview_servers", 
+/**
+ * Detected servers, stopped ones included.
+ */
+servers: Array<PreviewServerDto>, } | { "type": "merge_queue", 
 /**
  * Entries oldest first.
  */

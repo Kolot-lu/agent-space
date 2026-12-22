@@ -30,10 +30,10 @@ use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
     ContextService, CoordinatorService, DataService, Deps, ForgeService, LimitService,
     MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
-    OverlapService, PanicService, PlanService, ProviderSetupService, QuestionService,
-    RemoteAccessService, ReportService, ResourceGovernor, ReviewService, ReviewerService,
-    RulesService, SecretsService, SettingsService, StatsService, StorageService, TemplateService,
-    TimelineService, ToolingService, TransferService, UsageService,
+    OverlapService, PanicService, PlanService, PreviewService, ProviderSetupService,
+    QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
+    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
+    TemplateService, TimelineService, ToolingService, TransferService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -92,6 +92,8 @@ pub struct UiHost {
     pub storage: Arc<StorageService>,
     /// Overlap detection across active tasks.
     pub overlap: Arc<OverlapService>,
+    /// Servers agents' processes listen on, for the Preview tab.
+    pub preview: Arc<PreviewService>,
     /// OS-notification source and its event switches.
     pub notify: Arc<NotifyService>,
     /// Project templates, shared with `/mcp`.
@@ -162,6 +164,7 @@ pub struct UiServer {
     governor: Arc<ResourceGovernor>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
+    preview: Arc<PreviewService>,
     notify: Arc<NotifyService>,
     templates: Arc<TemplateService>,
     merge_queue: Arc<MergeQueueService>,
@@ -228,6 +231,7 @@ impl UiServer {
             governor: host.governor,
             storage: host.storage,
             overlap: host.overlap,
+            preview: host.preview,
             notify: host.notify,
             templates: host.templates,
             merge_queue: host.merge_queue,
@@ -289,6 +293,7 @@ impl UiServer {
             governor: self.governor,
             storage: self.storage,
             overlap: self.overlap,
+            preview: self.preview,
             notify: self.notify,
             templates: self.templates,
             merge_queue: self.merge_queue,

@@ -97,6 +97,11 @@ pub enum CommandOutput {
         /// Pairs sorted with `task_a` before `task_b`.
         overlaps: Vec<dto::Overlap>,
     },
+    /// Servers detected for an agent, ordered by port.
+    PreviewServers {
+        /// Detected servers, stopped ones included.
+        servers: Vec<dto::PreviewServerDto>,
+    },
     /// Merge-queue entries for a project.
     MergeQueue {
         /// Entries oldest first.

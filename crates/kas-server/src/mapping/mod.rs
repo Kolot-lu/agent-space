@@ -26,6 +26,7 @@ mod notify;
 mod overlap;
 mod permission;
 mod plan;
+mod preview;
 mod project;
 mod provider_setup;
 mod questions;
@@ -88,6 +89,7 @@ pub(crate) use plan::{
     plan_deleted, plan_edge_in, plan_layout, plan_node, plan_overview, plan_phase, progress_report,
     task_plan_in,
 };
+pub(crate) use preview::preview_server;
 pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in, project_repo};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use questions::{parse_question_id, question, save_as_in};

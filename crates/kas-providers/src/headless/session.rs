@@ -167,6 +167,14 @@ impl AgentSession for HeadlessSession {
         }
     }
 
+    fn process_id(&self) -> Option<u32> {
+        // The child exists only while a turn runs; a busy lock reads as "no pid" for one scan.
+        self.child
+            .try_lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().and_then(Child::id))
+    }
+
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
         let text = crate::attachments::headless_prompt_text(&input.text, &input.attachments).await;
         into_app_result(self.run_turn(text).await)

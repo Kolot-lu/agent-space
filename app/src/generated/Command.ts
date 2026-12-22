@@ -279,7 +279,19 @@ enabled: boolean, } | { "type": "get_overlaps",
 /**
  * Project whose overlaps to list.
  */
-project_id: ProjectId, } | { "type": "get_merge_queue", 
+project_id: ProjectId, } | { "type": "list_preview_servers", 
+/**
+ * Agent whose servers to list.
+ */
+agent: AgentId, } | { "type": "watch_preview", 
+/**
+ * Agent whose preview to watch.
+ */
+agent: AgentId, 
+/**
+ * `true` to watch, `false` to stop.
+ */
+on: boolean, } | { "type": "get_merge_queue", 
 /**
  * Project whose queue to list.
  */

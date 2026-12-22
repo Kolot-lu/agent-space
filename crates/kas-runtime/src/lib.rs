@@ -15,6 +15,7 @@ mod env_guard;
 mod error;
 pub mod fetch;
 pub mod git;
+pub mod net;
 pub mod process;
 mod progress;
 mod project_assets;
@@ -42,6 +43,7 @@ pub use env_guard::FsEnvGuardFiles;
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace};
+pub use net::{OsListeningPorts, SysinfoProcessInfo};
 pub use process::{
     ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, SshForward, SshForwardSpec,
     StdioKind, kill_tree,

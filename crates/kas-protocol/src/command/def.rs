@@ -268,6 +268,21 @@ pub enum Command {
         /// Project whose overlaps to list.
         project_id: ProjectId,
     },
+    /// Servers an agent's processes are listening on, after a fresh scan.
+    /// Returns [`CommandOutput::PreviewServers`](crate::CommandOutput::PreviewServers).
+    ListPreviewServers {
+        /// Agent whose servers to list.
+        agent: AgentId,
+    },
+    /// Starts or stops this client's watch of an agent's preview (faster scans while watched).
+    /// Changes arrive as [`Event::PreviewServersChanged`](crate::Event::PreviewServersChanged).
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    WatchPreview {
+        /// Agent whose preview to watch.
+        agent: AgentId,
+        /// `true` to watch, `false` to stop.
+        on: bool,
+    },
     /// Lists merge-queue entries for a project.
     /// Returns [`CommandOutput::MergeQueue`](crate::CommandOutput::MergeQueue).
     GetMergeQueue {
