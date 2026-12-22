@@ -5,6 +5,7 @@
 mod fx;
 
 use fx::{budget_events, fixture, run_turn, spawn_role, tokens, try_spawn_role};
+use kas_app::ports::OutputBytesRepo;
 use kas_app::{BudgetInput, Clock, ProjectScope, TaskService, UsageRepo};
 use kas_domain::{AgentEventKind, AgentStatus, BudgetPeriod, BudgetScope, RoleName};
 use time::{OffsetDateTime, UtcOffset};
@@ -201,6 +202,35 @@ async fn save_cap(fx: &fx::Fx, scope: BudgetScope, period: BudgetPeriod, max_tok
         )
         .await
         .expect("budget");
+}
+
+#[tokio::test]
+async fn summary_includes_output_bytes_for_its_window() {
+    let fx = fixture().await;
+    let repo = std::sync::Arc::new(kas_app::testing::FakeOutputBytesRepo::new());
+    fx.usage.bind_output_bytes(
+        std::sync::Arc::clone(&repo) as std::sync::Arc<dyn kas_app::ports::OutputBytesRepo>
+    );
+    let run = kas_app::ports::OutputRunRef {
+        run: kas_domain::CommandId::from_uuid(uuid::Uuid::from_u128(44)),
+        project: fx.project,
+        agent: None,
+        at: fx.clock.now(),
+    };
+    repo.set_raw(&run, 80).await.expect("raw");
+    repo.add_delivered(&run, 20).await.expect("delivered");
+    let summary = fx
+        .usage
+        .summary(
+            ProjectScope::Owner,
+            Some(fx.project),
+            kas_domain::UsageWindow::Today,
+            kas_domain::UsageGroup::Agent,
+        )
+        .await
+        .expect("summary");
+    assert_eq!(summary.output.raw_bytes, 80);
+    assert_eq!(summary.output.delivered_bytes, 20);
 }
 
 async fn append_usage(fx: &fx::Fx, agent: kas_domain::AgentId, billed: u64) {

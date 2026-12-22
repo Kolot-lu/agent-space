@@ -11,7 +11,7 @@ pub(crate) use scan::agent_events;
 pub use scan::event_tokens;
 pub(crate) use summary::scoped_project;
 
-use crate::ports::{FeedRepo, UsageRepo};
+use crate::ports::{FeedRepo, OutputBytes, OutputBytesRepo, UsageRepo};
 use crate::services::AgentService;
 use crate::{AppResult, Deps};
 use kas_domain::{Agent, BudgetPeriod, BudgetScope, DailyTokens, ProjectId, TokenUsage, UsageRow};
@@ -46,6 +46,8 @@ pub struct UsageSummary {
     pub rows: Vec<UsageRow>,
     /// Last seven local days, oldest first.
     pub daily: Vec<DailyTokens>,
+    /// Command output bytes for the same project and window.
+    pub output: OutputBytes,
 }
 
 /// Ledger writes, summaries, budgets, spawn guard and event-log backfill.
@@ -53,6 +55,7 @@ pub struct UsageService {
     pub(super) deps: Deps,
     pub(super) repo: Arc<dyn UsageRepo>,
     pub(super) feed: Arc<dyn FeedRepo>,
+    output_bytes: Mutex<Option<Arc<dyn OutputBytesRepo>>>,
     pub(super) offset: UtcOffset,
     agents: Mutex<Option<Weak<AgentService>>>,
     last_check: Mutex<HashMap<ProjectId, OffsetDateTime>>,
@@ -72,6 +75,7 @@ impl UsageService {
             deps,
             repo,
             feed,
+            output_bytes: Mutex::new(None),
             offset,
             agents: Mutex::new(None),
             last_check: Mutex::new(HashMap::new()),
@@ -82,6 +86,15 @@ impl UsageService {
     /// Binds the agent service used to pause on an exceeded budget.
     pub fn bind_agents(&self, agents: &Arc<AgentService>) {
         *crate::services::lock(&self.agents) = Some(Arc::downgrade(agents));
+    }
+
+    /// Binds the command-output byte ledger used by [`UsageService::summary`].
+    pub fn bind_output_bytes(&self, repo: Arc<dyn OutputBytesRepo>) {
+        *crate::services::lock(&self.output_bytes) = Some(repo);
+    }
+
+    pub(super) fn output_bytes(&self) -> Option<Arc<dyn OutputBytesRepo>> {
+        crate::services::lock(&self.output_bytes).clone()
     }
 
     pub(super) fn agents(&self) -> Option<Arc<AgentService>> {

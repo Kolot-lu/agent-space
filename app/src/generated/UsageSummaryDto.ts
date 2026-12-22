@@ -21,4 +21,12 @@ rows: Array<UsageRowDto>,
 /**
  * Last seven local days, oldest first.
  */
-daily: Array<DailyTokensDto>, };
+daily: Array<DailyTokensDto>, 
+/**
+ * Command output bytes printed in this window.
+ */
+output_raw_bytes: number, 
+/**
+ * Command output bytes handed to agents in this window.
+ */
+output_delivered_bytes: number, };

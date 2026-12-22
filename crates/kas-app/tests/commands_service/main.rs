@@ -9,6 +9,7 @@ mod kill;
 mod kill_race;
 mod misc;
 mod notify;
+mod output_bytes;
 mod queue;
 mod scope;
 mod secrets;

@@ -23,6 +23,8 @@ pub(crate) fn usage_summary(summary: &UsageSummary) -> UsageSummaryDto {
         this_week: summary.this_week,
         rows: summary.rows.iter().map(usage_row).collect(),
         daily: summary.daily.iter().map(daily_tokens).collect(),
+        output_raw_bytes: summary.output.raw_bytes,
+        output_delivered_bytes: summary.output.delivered_bytes,
     }
 }
 
@@ -168,4 +170,28 @@ pub(crate) fn parse_budget_id(id: &kas_protocol::BudgetId) -> Result<BudgetId, A
         code: ErrorCode::BadRequest,
         message: format!("invalid budget id `{}`", id.as_str()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::usage_summary;
+    use kas_app::UsageSummary;
+    use kas_app::ports::OutputBytes;
+
+    #[test]
+    fn usage_summary_maps_output_byte_totals() {
+        let summary = UsageSummary {
+            today: 1,
+            this_week: 2,
+            rows: Vec::new(),
+            daily: Vec::new(),
+            output: OutputBytes {
+                raw_bytes: 1200,
+                delivered_bytes: 200,
+            },
+        };
+        let dto = usage_summary(&summary);
+        assert_eq!(dto.output_raw_bytes, 1200);
+        assert_eq!(dto.output_delivered_bytes, 200);
+    }
 }

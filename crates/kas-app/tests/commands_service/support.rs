@@ -2,10 +2,10 @@
 
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
-    FakeCommandRunner, FakeProcessScript, FakeProgressParsers, FakeRunLogStore, FakeSettingsRepo,
-    FakeSystemMonitor, FixedClock, RecordingDeliverer, RecordingEventBus, RejectingConnector,
-    RejectingWorkspace, SequentialIdGen, manual_governor, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeCommandRunner, FakeOutputBytesRepo, FakeProcessScript, FakeProgressParsers,
+    FakeRunLogStore, FakeSettingsRepo, FakeSystemMonitor, FixedClock, RecordingDeliverer,
+    RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen, manual_governor,
+    memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, NewProject, ProjectScope, ProjectService,
@@ -29,6 +29,7 @@ pub(crate) struct Fixture {
     pub(crate) clock: Arc<FixedClock>,
     pub(crate) settings: Arc<FakeSettingsRepo>,
     pub(crate) run_logs: Arc<FakeRunLogStore>,
+    pub(crate) output_bytes: Arc<FakeOutputBytesRepo>,
     pub(crate) deps: kas_app::Deps,
     pub(crate) root: tempfile::TempDir,
     pub(crate) project_id: kas_domain::ProjectId,
@@ -82,6 +83,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
     let deliverer = Arc::new(RecordingDeliverer::new());
     let settings = Arc::new(FakeSettingsRepo::new());
     let run_logs = Arc::new(FakeRunLogStore::new());
+    let output_bytes = Arc::new(FakeOutputBytesRepo::new());
     let cmd_deps = CommandDeps {
         runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
         monitor: Arc::clone(&monitor) as Arc<dyn SystemMonitor>,
@@ -95,6 +97,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
         storage: None,
         run_logs: Some(Arc::clone(&run_logs) as Arc<dyn kas_app::RunLogStore>),
+        output_bytes: Some(Arc::clone(&output_bytes) as Arc<dyn kas_app::ports::OutputBytesRepo>),
     };
     let governor = manual_governor(
         Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
@@ -110,6 +113,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         clock,
         settings,
         run_logs,
+        output_bytes,
         deps,
         root,
         project_id: project.id(),

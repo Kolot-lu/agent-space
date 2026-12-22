@@ -25,6 +25,7 @@ mod mcp_access;
 mod memory;
 mod model_catalog;
 mod onboarding;
+mod output_bytes;
 mod plan;
 mod project_assets;
 mod prompt_input;
@@ -86,6 +87,7 @@ pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };
 pub use onboarding::{OnboardingRepo, RepoDetector};
+pub use output_bytes::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use plan::PlanRepo;
 pub use project_assets::ProjectAssets;
 pub use prompt_input::PromptInput;

@@ -17,8 +17,7 @@ import {
 import type { AppScreen } from "./app-session";
 import { TopBarLimits } from "./top-bar-limits";
 import { TopBarSwitcher } from "./top-bar-switcher";
-import { TopBarUsage } from "./top-bar-usage";
-
+import { TopBarUsage, type TopBarUsageProps } from "./top-bar-usage";
 export type TopBarProps = {
   readonly screen: AppScreen;
   readonly status: ConnStatus;
@@ -46,6 +45,7 @@ export type TopBarProps = {
   readonly usageProviders?: readonly ProviderInfo[];
   readonly usageNowMs?: number;
   readonly todayTokens?: number | null;
+  readonly keptOut?: TopBarUsageProps["keptOut"];
   readonly onUsageOpen?: () => void;
   /** Workspace-only ⌘K control. */
   readonly showQuickSwitcher?: boolean;
@@ -186,6 +186,7 @@ export function TopBar(props: TopBarProps) {
         providers={props.usageProviders ?? []}
         nowMs={props.usageNowMs}
         todayTokens={props.todayTokens}
+        keptOut={props.keptOut}
         onOpen={props.onUsageOpen}
       />
       <TopBarLimits

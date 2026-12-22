@@ -12,6 +12,7 @@ mod memory;
 mod message;
 mod model_catalog;
 mod onboarding;
+mod output_bytes;
 mod permission;
 mod plan;
 mod project;
@@ -38,6 +39,7 @@ pub use memory::{SqliteCodeMapRepo, SqliteMemoryRepo, SqliteSearchIndex, SqliteS
 pub use message::SqliteMessageRepo;
 pub use model_catalog::SqliteModelCatalogRepo;
 pub use onboarding::SqliteOnboardingRepo;
+pub use output_bytes::SqliteOutputBytesRepo;
 pub use permission::SqlitePermissionRepo;
 pub use plan::SqlitePlanRepo;
 pub use project::SqliteProjectRepo;

@@ -25,10 +25,10 @@ pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
     SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
     SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMessageRepo,
-    SqliteModelCatalogRepo, SqliteOnboardingRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo,
-    SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
-    SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
+    SqliteModelCatalogRepo, SqliteOnboardingRepo, SqliteOutputBytesRepo, SqlitePermissionRepo,
+    SqlitePlanRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteReportRepo, SqliteReviewRepo,
+    SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks,
+    SqliteSummaryRepo, SqliteTaskRepo, SqliteToolingRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -217,6 +217,12 @@ impl Store {
     #[must_use]
     pub fn usage(&self) -> SqliteUsageRepo {
         SqliteUsageRepo::new(self.db.clone())
+    }
+
+    /// Command-output byte counters.
+    #[must_use]
+    pub fn output_bytes(&self) -> SqliteOutputBytesRepo {
+        SqliteOutputBytesRepo::new(self.db.clone())
     }
 
     /// Task-review repository sharing this store's connection.

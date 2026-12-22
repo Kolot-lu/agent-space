@@ -13,6 +13,8 @@ const SUMMARY: UsageSummaryDto = {
   this_week: 6400,
   rows: [],
   daily: [],
+  output_raw_bytes: 0,
+  output_delivered_bytes: 0,
 };
 
 const BUDGET: BudgetStatusDto = {

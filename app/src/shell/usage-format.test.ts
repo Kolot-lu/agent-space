@@ -21,6 +21,7 @@ import {
   usageUnavailableLine,
   formatTokenAmount,
 } from "./usage-format";
+import { keptOutLine, keptOutWindowWord } from "./top-bar-usage";
 
 const FIVE_HOUR = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[0]!.meters[0]!;
 const WEEKLY = SAMPLE_ACCOUNT_USAGE_CLAUDE.pools[0]!.meters[1]!;
@@ -99,4 +100,11 @@ test("usage popover hides the test-only fake provider", () => {
   );
   expect(blocks.map((block) => block.provider)).toEqual(["claude", "cursor"]);
   expect(blocks.some((block) => block.name.includes("Fake"))).toBe(false);
+});
+
+test("kept-out line uses window word, size and token estimate", () => {
+  expect(keptOutWindowWord("last7_days")).toBe("last 7 days");
+  expect(
+    keptOutLine(12_582_912, 1_048_576, "last 7 days", (bytes) => `${bytes} B`),
+  ).toBe("Kept out of context last 7 days: 11534336 B (≈ 2.9M tokens)");
 });

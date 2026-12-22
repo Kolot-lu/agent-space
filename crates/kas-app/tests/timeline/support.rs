@@ -100,6 +100,7 @@ fn open_commands(
             settings: settings as Arc<dyn kas_app::SettingsRepo>,
             storage: None,
             run_logs: None,
+            output_bytes: None,
         },
         governor,
     )

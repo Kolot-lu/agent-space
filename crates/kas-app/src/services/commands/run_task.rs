@@ -2,13 +2,12 @@
 
 use super::CommandService;
 use super::log_tap::{
-    DigestTap, digest_body, finish_log_writer, open_log_writer, parser_failures, write_log_line,
+    DigestTap, finish_log_writer, open_log_writer, parser_failures, write_log_line,
 };
-use super::notify::{kill_prompt, should_result_notify};
+use super::notify::deliver_result_notify;
 use crate::ports::{ProgressParser, RunLogWriter};
 use crate::{AppError, AppEvent, AppResult};
-use kas_domain::{AgentId, CommandId, CommandRun, CommandStep, Killer};
-use std::collections::HashSet;
+use kas_domain::{CommandId, CommandStep};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -84,6 +83,7 @@ async fn read_output_loop(
         }
     }
     finish_log_writer(log_writer, id).await;
+    super::output_bytes::record_ended(service, id, &tap).await;
     tap
 }
 
@@ -159,90 +159,8 @@ pub(super) async fn fail_before_start(service: &CommandService, id: CommandId, m
         .deps
         .bus
         .publish(AppEvent::CommandSaved { run: run.clone() });
+    super::output_bytes::record_ended(service, id, &DigestTap::default()).await;
     deliver_result_notify(service, &run, &DigestTap::default(), &[]).await;
-}
-
-pub(super) async fn deliver_result_notify(
-    service: &CommandService,
-    run: &CommandRun,
-    tap: &DigestTap,
-    failures: &[String],
-) {
-    if !should_result_notify(run) {
-        return;
-    }
-    let Some(agent) = run.agent() else {
-        return;
-    };
-    let id = run.id();
-    let body = digest_body(run, failures, tap);
-    deliver_once(service, NotifySet::Result, agent, id, body).await;
-}
-
-pub(super) async fn deliver_kill_notify(
-    service: &CommandService,
-    run: &CommandRun,
-    by: &Killer,
-    reason: &str,
-) {
-    let Some(agent) = run.agent() else {
-        return;
-    };
-    let id = run.id();
-    let body = kill_prompt(id, by, reason);
-    deliver_once(service, NotifySet::Kill, agent, id, body).await;
-}
-
-enum NotifySet {
-    Result,
-    Kill,
-}
-
-async fn deliver_once(
-    service: &CommandService,
-    which: NotifySet,
-    agent: AgentId,
-    id: CommandId,
-    body: String,
-) {
-    {
-        let mut state = service.lock_state();
-        let set: &mut HashSet<CommandId> = match which {
-            NotifySet::Result => &mut state.result_notified,
-            NotifySet::Kill => &mut state.kill_notified,
-        };
-        if !set.insert(id) {
-            return;
-        }
-    }
-    if service
-        .deps
-        .agents
-        .get(agent)
-        .await
-        .ok()
-        .flatten()
-        .is_none()
-    {
-        return;
-    }
-    if let Err(err) = service
-        .deps
-        .deliverer
-        .deliver_inbox_prompt(agent, body)
-        .await
-    {
-        tracing::warn!(%agent, %err, "command notify failed");
-        let mut state = service.lock_state();
-        match which {
-            NotifySet::Result => {
-                state.result_notified.remove(&id);
-            }
-            NotifySet::Kill => {
-                state.kill_notified.remove(&id);
-            }
-        }
-    }
 }
 
 pub(super) fn plain_fail_message(err: &AppError) -> String {

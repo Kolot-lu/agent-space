@@ -83,6 +83,8 @@ fn budget_commands_round_trip_without_cost_fields() {
                         day: "1970-01-01".into(),
                         total: 50,
                     }],
+                    output_raw_bytes: 0,
+                    output_delivered_bytes: 0,
                 },
             },
         },

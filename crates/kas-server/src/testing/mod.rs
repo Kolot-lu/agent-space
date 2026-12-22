@@ -142,6 +142,7 @@ fn fake_command_deps(
         settings,
         storage: None,
         run_logs: None,
+        output_bytes: None,
     }
 }
 

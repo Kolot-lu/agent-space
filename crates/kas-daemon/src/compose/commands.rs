@@ -1,7 +1,8 @@
 //! Wire [`CommandService`] for the daemon (runner, monitor, parsers, ticker, governor).
 
 use kas_app::ports::{
-    CommandRunner, HostProbe, ProgressParsers, RunLogStore, SettingsRepo, SystemMonitor,
+    CommandRunner, HostProbe, OutputBytesRepo, ProgressParsers, RunLogStore, SettingsRepo,
+    SystemMonitor,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, Deps, EventBus, MessageDeliverer, ResourceGovernor,
@@ -39,6 +40,7 @@ pub(super) async fn build_command_service(
     storage: Arc<kas_app::StorageService>,
     governor: Arc<ResourceGovernor>,
     data_dir: &Path,
+    output_bytes: Arc<dyn OutputBytesRepo>,
 ) -> anyhow::Result<Arc<CommandService>> {
     let sys = SysinfoMonitor::new().map_err(|err| anyhow::anyhow!("system monitor: {err}"))?;
     let parsers: Arc<dyn ProgressParsers> = Arc::new(RunnerProgressParsers::new());
@@ -60,6 +62,7 @@ pub(super) async fn build_command_service(
             settings,
             storage: Some(storage),
             run_logs: Some(Arc::clone(&run_logs)),
+            output_bytes: Some(output_bytes),
         },
         Arc::clone(&governor),
     );

@@ -170,6 +170,7 @@ impl Fx {
                 monitor: monitor as Arc<dyn SystemMonitor>,
                 runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
                 run_logs: None,
+                output_bytes: None,
             },
             Arc::clone(&self.governor),
         );

@@ -2,8 +2,8 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentRepo, Clock, CommandRunner, IdGen, MessageDeliverer, ProgressParsers, ProjectRepo,
-    RunLogStore, SettingsRepo, SystemMonitor,
+    AgentRepo, Clock, CommandRunner, IdGen, MessageDeliverer, OutputBytesRepo, ProgressParsers,
+    ProjectRepo, RunLogStore, SettingsRepo, SystemMonitor,
 };
 use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
@@ -88,4 +88,6 @@ pub struct CommandDeps {
     pub storage: Option<Arc<crate::services::StorageService>>,
     /// Full masked output on disk. `None` skips persistence (ring buffer only).
     pub run_logs: Option<Arc<dyn RunLogStore>>,
+    /// Per-run raw/delivered byte counters. `None` skips measurement.
+    pub output_bytes: Option<Arc<dyn OutputBytesRepo>>,
 }

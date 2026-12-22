@@ -8,6 +8,7 @@ mod log_ops;
 mod log_tap;
 mod notify;
 mod ops;
+mod output_bytes;
 mod queue;
 mod run_task;
 mod secrets;

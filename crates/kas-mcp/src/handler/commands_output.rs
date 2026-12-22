@@ -57,7 +57,7 @@ impl McpHandler {
             .max(1);
         let lines = ok_or_tool!(self.app.commands().read_log(scope, id, from, tail));
         let body = format_output_page(&run, lines, size.lines);
-        Ok(text_ok(remask(self, &run, body).await))
+        counted_reply(self, scope, id, &run, body).await
     }
 
     /// Searches the run log for a substring.
@@ -73,15 +73,16 @@ impl McpHandler {
         }
         let max_hits = args.max_hits.map_or(20, |v| v as usize).min(100);
         let context = args.context.map_or(1, |v| v as usize).min(5);
+        let scope = project_scope(&caller);
         let hits = ok_or_tool!(self.app.commands().search_log_context(
-            project_scope(&caller),
+            scope,
             id,
             &args.query,
             max_hits,
             context,
         ));
         let body = format_search(&hits, &args.query);
-        Ok(text_ok(remask(self, &run, cap_budget(&body)).await))
+        counted_reply(self, scope, id, &run, cap_budget(&body)).await
     }
 
     /// Reads a numbered page from the run log.
@@ -94,14 +95,26 @@ impl McpHandler {
         let (caller, id, run) = ready_visible!(visible_id(self, &ctx, &args.id, caller_from_ctx));
         let count = args.lines.map_or(100, |v| v as usize).min(MAX_OUTPUT_LINES);
         let from = u64::from(args.from.max(1));
-        let lines = ok_or_tool!(self.app.commands().read_log(
-            project_scope(&caller),
-            id,
-            from,
-            count
-        ));
-        Ok(text_ok(remask(self, &run, format_read_page(&lines)).await))
+        let scope = project_scope(&caller);
+        let lines = ok_or_tool!(self.app.commands().read_log(scope, id, from, count));
+        counted_reply(self, scope, id, &run, format_read_page(&lines)).await
     }
+}
+
+async fn counted_reply(
+    handler: &McpHandler,
+    scope: ProjectScope,
+    id: kas_domain::CommandId,
+    run: &CommandRun,
+    body: String,
+) -> Result<CallToolResult, McpError> {
+    let reply = remask(handler, run, body).await;
+    handler
+        .app
+        .commands()
+        .note_delivered(scope, id, reply.len() as u64)
+        .await;
+    Ok(text_ok(reply))
 }
 
 async fn remask(handler: &McpHandler, run: &CommandRun, body: String) -> String {

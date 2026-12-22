@@ -17,6 +17,7 @@ import {
 import { isDevMode } from "../dev-mode";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
+import type { UsageSummaryDto, UsageWindowDto } from "../generated";
 import {
   OutdatedDaemonBanner,
   OutdatedDaemonConfirmSheet,
@@ -93,6 +94,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         usageProviders={session.providers() ?? []}
         usageNowMs={session.accountUsage.nowMs()}
         todayTokens={session.usage.summary()?.today ?? null}
+        keptOut={keptOutOf(session.usage.summary(), session.usage.query().window)}
         onUsageOpen={() => {
           void session.accountUsage.refresh();
           void session.usage.refresh();
@@ -144,4 +146,18 @@ export function AppShell(props: { readonly session: AppSession }) {
       <MemoryAskDialog controller={memoryGuard} />
     </View>
   );
+}
+
+function keptOutOf(
+  summary: UsageSummaryDto | null,
+  window: UsageWindowDto,
+): { raw: number; delivered: number; window: UsageWindowDto } | null {
+  if (summary == null) {
+    return null;
+  }
+  return {
+    raw: summary.output_raw_bytes,
+    delivered: summary.output_delivered_bytes,
+    window,
+  };
 }

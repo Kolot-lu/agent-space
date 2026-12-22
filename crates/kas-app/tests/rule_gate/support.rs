@@ -159,6 +159,7 @@ fn command_service(
             settings: settings.clone() as Arc<dyn kas_app::SettingsRepo>,
             storage: None,
             run_logs: None,
+            output_bytes: None,
         },
         manual_governor(
             settings as Arc<dyn kas_app::SettingsRepo>,

@@ -3,8 +3,8 @@
 use super::cwd::resolve_cwd;
 use super::guard::guard_decision;
 use super::log_tap::DigestTap;
+use super::notify::{deliver_kill_notify, deliver_result_notify};
 use super::queue::{next_admitted, publish_load, requeue_waiting};
-use super::run_task::{deliver_kill_notify, deliver_result_notify};
 use super::service_helpers::{load_run_agent, projects_with_running_heavy};
 use super::start_process::start_process;
 use super::state::{LiveProcess, State};
@@ -229,8 +229,11 @@ impl CommandService {
         kill: Option<(Killer, String)>,
         digest: Option<(DigestTap, Vec<String>)>,
     ) {
-        if let Some((by, reason)) = kill {
-            deliver_kill_notify(self, &run, &by, &reason).await;
+        if let Some((ref by, ref reason)) = kill {
+            deliver_kill_notify(self, &run, by, reason).await;
+        }
+        if digest.is_none() && kill.is_none() {
+            super::output_bytes::record_raw_id(self, run.id(), 0).await;
         }
         let (tap, failures) = digest.unwrap_or_default();
         deliver_result_notify(self, &run, &tap, &failures).await;

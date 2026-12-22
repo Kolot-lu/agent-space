@@ -5,6 +5,7 @@ import {
   AppSettingsShell,
   type AppSettingsSection,
 } from "../settings";
+import type { UsageSummaryDto } from "../../generated";
 import { TopBar } from "../../shell/top-bar";
 import { USAGE_NOW_MS } from "../../shell/usage-sample";
 import { createUsageSession } from "../../shell/usage-session";
@@ -14,6 +15,8 @@ import {
   USAGE_PROVIDERS,
   USAGE_PROJECTS,
   USAGE_SUMMARY,
+  USAGE_SUMMARY_EMPTY,
+  keptOutFromSummary,
 } from "./usage-fixtures";
 
 export type UsageHarnessMode =
@@ -21,8 +24,35 @@ export type UsageHarnessMode =
   | "empty"
   | "nav"
   | "popover"
+  | "popover-empty"
   | "shot"
   | "shot-empty";
+
+/** Top-bar-only popover mount used by the usage harness entries. */
+function usagePopoverBar(summary: UsageSummaryDto | null) {
+  return (
+    <View class="flex-1 bg-background">
+      <TopBar
+        screen="settings"
+        status="open"
+        detail=""
+        showBrand
+        devMode={false}
+        showProjects
+        usage={USAGE_ACCOUNT}
+        usageProviders={USAGE_PROVIDERS}
+        usageNowMs={USAGE_NOW_MS}
+        todayTokens={summary?.today ?? null}
+        keptOut={summary == null ? null : keptOutFromSummary(summary)}
+        onProviders={() => undefined}
+        onSettings={() => undefined}
+        onGallery={() => undefined}
+        onProjects={() => undefined}
+        onPanic={() => undefined}
+      />
+    </View>
+  );
+}
 
 /** Settings › Usage harness with a fake daemon. */
 export function mountUsageHarness(mode: UsageHarnessMode): void {
@@ -34,30 +64,13 @@ export function mountUsageHarness(mode: UsageHarnessMode): void {
       mode === "nav" ? "models" : "usage",
     );
     const commands = createCommandsStore();
-    if (mode === "popover") {
+    if (mode === "popover" || mode === "popover-empty") {
       const tokenUsage = createUsageSession();
-      tokenUsage.seed(USAGE_SUMMARY, []);
-      return (
-        <View class="flex-1 bg-background">
-          <TopBar
-            screen="settings"
-            status="open"
-            detail=""
-            showBrand
-            devMode={false}
-            showProjects
-            usage={USAGE_ACCOUNT}
-            usageProviders={USAGE_PROVIDERS}
-            usageNowMs={USAGE_NOW_MS}
-            todayTokens={tokenUsage.summary()?.today ?? null}
-            onProviders={() => undefined}
-            onSettings={() => undefined}
-            onGallery={() => undefined}
-            onProjects={() => undefined}
-            onPanic={() => undefined}
-          />
-        </View>
+      tokenUsage.seed(
+        mode === "popover-empty" ? USAGE_SUMMARY_EMPTY : USAGE_SUMMARY,
+        [],
       );
+      return usagePopoverBar(tokenUsage.summary());
     }
     return (
       <View class="flex-1 bg-background">

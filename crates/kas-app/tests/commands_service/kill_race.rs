@@ -32,6 +32,7 @@ pub(super) async fn race_fixture(process: Arc<RaceProcess>) -> (Fixture, Arc<Com
             settings,
             storage: None,
             run_logs: None,
+            output_bytes: None,
         },
         governor,
     );

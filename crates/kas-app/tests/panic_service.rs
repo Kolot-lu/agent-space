@@ -50,6 +50,7 @@ async fn fixture() -> Fx {
             settings,
             storage: None,
             run_logs: None,
+            output_bytes: None,
         },
         governor,
     );

@@ -1,7 +1,7 @@
 //! Usage summary reads.
 
 use super::{UsageService, UsageSummary, window_start};
-use crate::ports::UsageFilter;
+use crate::ports::{OutputBytes, OutputBytesFilter, UsageFilter};
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{DailyTokens, ProjectId, TokenUsage, UsageGroup, UsageRow, UsageWindow};
 use time::OffsetDateTime;
@@ -38,12 +38,38 @@ impl UsageService {
         let totals = self.repo.totals(self.filter(project, since), group).await?;
         let rows = self.label_rows(group, totals).await?;
         let daily = self.last_seven(project, now).await?;
+        let output = self.output_totals(project, since).await;
         Ok(UsageSummary {
             today,
             this_week,
             rows,
             daily,
+            output,
         })
+    }
+
+    async fn output_totals(
+        &self,
+        project: Option<ProjectId>,
+        since: OffsetDateTime,
+    ) -> OutputBytes {
+        let Some(repo) = self.output_bytes() else {
+            return OutputBytes::default();
+        };
+        match repo
+            .totals(OutputBytesFilter {
+                project,
+                agent: None,
+                since,
+            })
+            .await
+        {
+            Ok(totals) => totals,
+            Err(err) => {
+                tracing::warn!(%err, "command output byte totals failed");
+                OutputBytes::default()
+            }
+        }
     }
 
     fn filter(&self, project: Option<ProjectId>, since: OffsetDateTime) -> UsageFilter {

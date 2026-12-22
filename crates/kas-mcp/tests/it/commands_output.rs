@@ -7,6 +7,7 @@ use crate::common::commands::{
 };
 use crate::common::fixture::{Fixture, fixture, fixture_with_log_caps};
 use crate::common::http::{call_coord_tool, call_worker_tool};
+use kas_app::ports::OutputBytesRepo;
 use kas_app::testing::FakeProcessScript;
 use std::time::Duration;
 
@@ -149,6 +150,27 @@ async fn tools_list_includes_new_output_tools() {
         "{names:?}"
     );
     assert!(names.iter().any(|n| n == "command_output"), "{names:?}");
+}
+
+async fn delivered_of(fx: &Fixture) -> u64 {
+    fx.output_bytes
+        .totals(kas_app::ports::OutputBytesFilter {
+            project: Some(fx.project_id),
+            agent: None,
+            since: time::OffsetDateTime::UNIX_EPOCH,
+        })
+        .await
+        .unwrap()
+        .delivered_bytes
+}
+
+#[tokio::test]
+async fn command_output_adds_reply_length_to_delivered() {
+    let fx = fixture("kas-mcp-cmd-out-bytes-wt").await;
+    let id = finished_run(&fx).await;
+    let before = delivered_of(&fx).await;
+    let out = call_worker_tool(&fx, "command_output", &format!(r#"{{"id":"{id}"}}"#)).await;
+    assert_eq!(delivered_of(&fx).await, before + out.len() as u64, "{out}");
 }
 
 #[tokio::test]

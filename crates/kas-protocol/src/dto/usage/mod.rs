@@ -70,6 +70,10 @@ pub struct UsageSummaryDto {
     pub rows: Vec<UsageRowDto>,
     /// Last seven local days, oldest first.
     pub daily: Vec<DailyTokensDto>,
+    /// Command output bytes printed in this window.
+    pub output_raw_bytes: u64,
+    /// Command output bytes handed to agents in this window.
+    pub output_delivered_bytes: u64,
 }
 
 /// Who a standing budget applies to.

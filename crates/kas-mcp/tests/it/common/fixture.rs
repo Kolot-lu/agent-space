@@ -11,13 +11,13 @@ use kas_app::services::MemoryService;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
     FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
-    FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakePlanRepo,
-    FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeReviewRepo, FakeRuleRepo,
-    FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor, FakeUsageRepo,
-    FakeWorkspace, FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo,
-    InMemorySecretStore, InMemoryStorageMarks, MemoryFakes, RecordingDeliverer, RecordingEventBus,
-    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
-    write_bare_git_dir,
+    FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo,
+    FakeOutputBytesRepo, FakePlanRepo, FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector,
+    FakeReviewRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner,
+    FakeSystemMonitor, FakeUsageRepo, FakeWorkspace, FixedClock, InMemoryAutonomyRepo,
+    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, InMemoryStorageMarks, MemoryFakes,
+    RecordingDeliverer, RecordingEventBus, ScriptedProviderSetup, fake_context_service,
+    manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, ChangesetTargets, CommandDeps, CommandLimits,
@@ -54,6 +54,7 @@ pub(crate) struct Fixture {
     pub memory_fakes: MemoryFakes,
     pub detector: Arc<FakeRepoDetector>,
     pub usage_repo: Arc<dyn UsageRepo>,
+    pub output_bytes: Arc<FakeOutputBytesRepo>,
     pub _git: tempfile::TempDir,
 }
 
@@ -227,7 +228,14 @@ pub(crate) async fn fixture_with_log_caps(
         .expect("load settings"),
     );
     let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
-    let (commands, command_runner, governor) = mcp_command_service(&deps, &agents, &bus, log_caps);
+    let output_bytes = Arc::new(FakeOutputBytesRepo::new());
+    let (commands, command_runner, governor) = mcp_command_service(
+        &deps,
+        &agents,
+        &bus,
+        log_caps,
+        Arc::clone(&output_bytes) as Arc<dyn kas_app::ports::OutputBytesRepo>,
+    );
     let (storage, storage_scanner) =
         mcp_storage_service(&deps, Arc::clone(&workspace_port), Arc::clone(&governor));
     agents.bind_storage(Arc::clone(&storage));
@@ -421,6 +429,7 @@ pub(crate) async fn fixture_with_log_caps(
         memory_fakes,
         detector,
         usage_repo,
+        output_bytes,
         _git: git,
     }
 }
@@ -430,6 +439,7 @@ fn mcp_command_service(
     agents: &Arc<AgentService>,
     bus: &Arc<RecordingEventBus>,
     log_caps: Option<(u64, u64)>,
+    output_bytes: Arc<dyn kas_app::ports::OutputBytesRepo>,
 ) -> (
     Arc<CommandService>,
     Arc<FakeCommandRunner>,
@@ -469,6 +479,7 @@ fn mcp_command_service(
             settings,
             storage: None,
             run_logs: Some(run_logs as Arc<dyn kas_app::RunLogStore>),
+            output_bytes: Some(output_bytes),
         },
         Arc::clone(&governor),
     );

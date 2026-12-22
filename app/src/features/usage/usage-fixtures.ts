@@ -84,6 +84,8 @@ export const USAGE_SUMMARY: UsageSummaryDto = {
     { day: "2026-12-19", total: 600_000 },
     { day: "2026-12-20", total: 2_800_000 },
   ],
+  output_raw_bytes: 12_582_912,
+  output_delivered_bytes: 1_048_576,
 };
 
 export const USAGE_SUMMARY_EMPTY: UsageSummaryDto = {
@@ -99,7 +101,20 @@ export const USAGE_SUMMARY_EMPTY: UsageSummaryDto = {
     { day: "2026-12-19", total: 0 },
     { day: "2026-12-20", total: 0 },
   ],
+  output_raw_bytes: 0,
+  output_delivered_bytes: 0,
 };
+
+/** Popover kept-out props from a usage summary; default window is last 7 days. */
+export function keptOutFromSummary(
+  summary: UsageSummaryDto,
+): { raw: number; delivered: number; window: "last7_days" } {
+  return {
+    raw: summary.output_raw_bytes,
+    delivered: summary.output_delivered_bytes,
+    window: "last7_days",
+  };
+}
 
 export const USAGE_BUDGETS: readonly BudgetStatusDto[] = [
   status("b1", { kind: "project", project: SAMPLE_WORKSPACE_PROJECT.id }, "day", 5_000_000, 2_100_000, 42, "ok"),

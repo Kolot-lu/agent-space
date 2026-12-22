@@ -1,7 +1,7 @@
 import { Text, View, signal } from "nsh";
 import { Button as NshButton, Popover } from "nsh/base";
-import type { AccountUsageDto, ProviderInfo } from "../generated";
-import { Icon, ProgressBar } from "../ui";
+import type { AccountUsageDto, ProviderInfo, UsageWindowDto } from "../generated";
+import { Icon, ProgressBar, formatByteSize } from "../ui";
 import {
   formatTokenAmount,
   highestKnownPercent,
@@ -18,6 +18,11 @@ export type TopBarUsageProps = {
   readonly providers: readonly ProviderInfo[];
   readonly nowMs?: number;
   readonly todayTokens?: number | null;
+  readonly keptOut?: {
+    raw: number;
+    delivered: number;
+    window?: UsageWindowDto;
+  } | null;
   readonly onOpen?: () => void;
 };
 
@@ -64,6 +69,14 @@ export function TopBarUsage(props: TopBarUsageProps) {
               class="text-[12px] text-muted-foreground tabular-nums"
             >
               {`Today ${formatTokenAmount(props.todayTokens ?? 0)}`}
+            </Text>
+          </If>
+          <If when={keptOutVisible(props.keptOut)}>
+            <Text
+              testID="top-bar-usage-kept-out"
+              class="text-[12px] text-muted-foreground tabular-nums"
+            >
+              {keptOutCopy(props.keptOut)}
             </Text>
           </If>
           <Each
@@ -222,4 +235,47 @@ function unavailableLine(pool: UsagePoolBlock): string {
 
 function meterRows(pool: UsagePoolBlock): UsageMeterRow[] {
   return pool.kind === "meters" ? [...pool.rows] : [];
+}
+
+function keptOutVisible(
+  keptOut: TopBarUsageProps["keptOut"],
+): boolean {
+  return keptOut != null && keptOut.raw > 0;
+}
+
+function keptOutCopy(keptOut: TopBarUsageProps["keptOut"]): string {
+  if (keptOut == null) {
+    return "";
+  }
+  return keptOutLine(
+    keptOut.raw,
+    keptOut.delivered,
+    keptOutWindowWord(keptOut.window ?? "last7_days"),
+    formatByteSize,
+  );
+}
+
+const KEPT_OUT_WINDOW: Record<UsageWindowDto, string> = {
+  today: "today",
+  last7_days: "last 7 days",
+  this_week: "this week",
+  this_month: "this month",
+  all: "all time",
+};
+
+/** Window word for the kept-out line; matches `session.usage` query windows. */
+export function keptOutWindowWord(window: UsageWindowDto): string {
+  return KEPT_OUT_WINDOW[window];
+}
+
+/** Popover line for bytes kept out of agent context. */
+export function keptOutLine(
+  raw: number,
+  delivered: number,
+  windowWord: string,
+  formatSize: (bytes: number) => string,
+): string {
+  const kept = Math.max(0, raw - delivered);
+  const tokens = formatTokenAmount(Math.round(kept / 4));
+  return `Kept out of context ${windowWord}: ${formatSize(kept)} (≈ ${tokens})`;
 }

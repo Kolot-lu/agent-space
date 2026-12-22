@@ -108,17 +108,28 @@ test("empty table state", async () => {
   expect(logOf(app)).toContain("No token usage recorded yet.");
 });
 
-test("top bar gets Today N tokens from the usage session", async () => {
-  const app = await open("./usage-harness-popover.tsx", {
+async function openUsagePopover(entry: string) {
+  const app = await open(entry, {
     platform: "macos",
     width: 1440,
     height: 900,
   });
-  await app.waitFor("id:top-bar");
   await app.waitFor("id:top-bar-usage");
   await app.press("id:top-bar-usage");
   await app.waitFor("id:top-bar-usage-today");
+  return app;
+}
+
+test("top bar gets Today N tokens from the usage session", async () => {
+  const app = await openUsagePopover("./usage-harness-popover.tsx");
   expect(logOf(app)).toContain("Today 1.1M tokens");
+  await app.waitFor("id:top-bar-usage-kept-out");
+  expect(logOf(app)).toContain("Kept out of context last 7 days:");
+});
+
+test("top bar hides kept-out when raw bytes are 0", async () => {
+  const app = await openUsagePopover("./usage-harness-popover-empty.tsx");
+  expect(app.shows("id:top-bar-usage-kept-out")).toBe(false);
 });
 
 test("nav shows Usage & limits and opens the page", async () => {

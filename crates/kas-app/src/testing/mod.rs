@@ -71,12 +71,12 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repo_detector::FakeRepoDetector;
 pub use repos::{
-    FakeChangesetRepo, FakeContextSnapshotRepo, FakeOnboardingRepo, FakePlanRepo, FakeQuestionRepo,
-    FakeReviewRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeToolingRepo, FakeUsageRepo,
-    InMemoryAccountUsageRepo, InMemoryAgentRepo, InMemoryAttachmentRepo, InMemoryAutonomyRepo,
-    InMemoryFeedRepo, InMemoryIdentityUndoRepo, InMemoryLimitTimerRepo, InMemoryMessageRepo,
-    InMemoryPermissionRepo, InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo,
-    InMemoryTaskRepo,
+    FakeChangesetRepo, FakeContextSnapshotRepo, FakeOnboardingRepo, FakeOutputBytesRepo,
+    FakePlanRepo, FakeQuestionRepo, FakeReviewRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
+    FakeToolingRepo, FakeUsageRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
+    InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
+    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
 };
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use service_fx::{ServiceBundle, service_bundle};

@@ -143,6 +143,7 @@ async fn auto_fixture() -> AutoFx {
             settings: Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
             storage: None,
             run_logs: None,
+            output_bytes: None,
         },
         Arc::clone(&governor),
     );

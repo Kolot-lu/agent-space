@@ -21,6 +21,8 @@ pub(super) struct DigestTap {
     pub errors: Vec<(u64, String)>,
     /// Rolling last lines for the digest tail.
     pub tail: VecDeque<String>,
+    /// Printed bytes (`line.len() + 1` per line) before the log cap.
+    pub raw_bytes: u64,
 }
 
 impl DigestTap {
@@ -28,6 +30,10 @@ impl DigestTap {
 
     pub(super) fn on_line(&mut self, line: &str) {
         self.total_lines = self.total_lines.saturating_add(1);
+        self.raw_bytes = self
+            .raw_bytes
+            .saturating_add(line.len() as u64)
+            .saturating_add(1);
         if self.errors.len() < MAX_ERRORS && line_matches_error(line) {
             self.errors
                 .push((self.total_lines, truncate_bytes(line, ERROR_LINE_BYTES)));
