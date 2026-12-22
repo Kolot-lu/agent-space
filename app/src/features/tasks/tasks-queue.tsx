@@ -10,6 +10,7 @@ import type {
   TaskId,
 } from "../../generated";
 import { EmptyState, LoadingIndicator } from "../../ui";
+import { onlyVisible } from "./task-filters";
 import {
   cancelQueueTask,
   reloadTasksQueue,
@@ -32,6 +33,8 @@ export type TasksQueueProps = {
   readonly tasks: readonly Task[] | null;
   readonly agents: readonly Agent[];
   readonly overlaps: readonly Overlap[];
+  /** Tasks that pass the header filters; null shows every task. */
+  readonly visibleIds?: ReadonlySet<TaskId> | null;
   readonly selectedId: TaskId | null;
   readonly onSelect: (taskId: TaskId) => void;
   readonly onOpenRepositories?: () => void;
@@ -46,11 +49,19 @@ export function TasksQueue(props: TasksQueueProps) {
   const loading = signal(true);
   const busy = signal(false);
   const error = signal<string | null>(null);
-  const sections = () => queueSections(repos(), entries());
+  const filtered = () => props.visibleIds != null;
+  const shownTasks = () => onlyVisible(props.tasks, props.visibleIds ?? null);
+  const shownEntries = () => {
+    const visible = props.visibleIds ?? null;
+    return visible == null
+      ? entries()
+      : entries().filter((entry) => visible.has(entry.task));
+  };
+  const sections = () => queueSections(repos(), shownEntries());
   const empty = () =>
     !loading() &&
-    queueCount(entries()) === 0 &&
-    waitingCount(repos(), props.tasks, props.agents, entries()) === 0 &&
+    queueCount(shownEntries()) === 0 &&
+    waitingCount(repos(), shownTasks(), props.agents, shownEntries()) === 0 &&
     sections().every((section) => section.optedIn);
 
   effect(() => {
@@ -89,8 +100,12 @@ export function TasksQueue(props: TasksQueueProps) {
       <If when={empty()}>
         <EmptyState
           testID="tasks-queue-empty"
-          title="Merge queue is empty"
-          description="Approved tasks wait here while their repository checks run."
+          title={filtered() ? "Nothing matches the filters" : "Merge queue is empty"}
+          description={
+            filtered()
+              ? "No queued or waiting task fits the selected phase, role and plan node."
+              : "Approved tasks wait here while their repository checks run."
+          }
         />
       </If>
       <If when={!loading() && !empty()}>
@@ -100,8 +115,8 @@ export function TasksQueue(props: TasksQueueProps) {
               client={props.client}
               section={section()}
               repos={repos()}
-              entries={visibleQueue(entries())}
-              tasks={props.tasks}
+              entries={visibleQueue(shownEntries())}
+              tasks={shownTasks()}
               agents={props.agents}
               overlaps={props.overlaps}
               selectedId={props.selectedId}

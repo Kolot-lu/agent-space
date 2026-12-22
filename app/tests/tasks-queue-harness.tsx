@@ -6,6 +6,7 @@ import { SAMPLE_AGENTS, WorkspaceScreen } from "../src/features/workspace";
 import { Button } from "../src/ui";
 import { TopBar } from "../src/shell/top-bar";
 import { bindTasksReviewFakeDaemon } from "./tasks-review-fake-daemon";
+import { filterTasks } from "./tasks-filters-sample";
 import {
   QUEUE_ENTRY_CHECKING,
   QUEUE_OVERLAPS,
@@ -22,7 +23,8 @@ export type TasksQueueHarnessView =
   | "empty"
   | "no-checks"
   | "failed"
-  | "live";
+  | "live"
+  | "filters";
 
 /**
  * Real app shell seeded for merge-queue tab tests and screenshots.
@@ -43,14 +45,18 @@ export function mountTasksQueueView(view: TasksQueueHarnessView): void {
       agents: SAMPLE_AGENTS,
       project,
       overlaps: view === "empty" ? [] : QUEUE_OVERLAPS,
+      withPlan: view === "filters",
       onReady: () => ready.set(true),
       onCommand: (type) => lastCmd.set(type),
     });
     if (view === "empty") {
       daemon.setTasks(emptyQueueTasks());
     }
-    if (view === "populated") {
+    if (view === "populated" || view === "filters") {
       daemon.setMergeQueue(populatedQueue());
+    }
+    if (view === "filters") {
+      daemon.setTasks(filterTasks());
     }
     if (view === "failed") {
       daemon.setMergeQueue(failedQueue());

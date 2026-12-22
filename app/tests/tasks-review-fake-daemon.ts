@@ -15,6 +15,7 @@ import {
   handleCheckpointCommand,
   type CheckpointHandlerState,
 } from "./tasks-review-checkpoint-handlers";
+import { handleFilterPlanCommand } from "./tasks-filters-fake";
 import { handleReviewListCommand } from "./tasks-review-fake-lists";
 import { handleReviewerCommand } from "./reviewer-fake-daemon";
 import {
@@ -48,6 +49,7 @@ export function bindTasksReviewFakeDaemon(args: {
   readonly onCommand?: (type: string) => void;
   readonly project?: Project;
   readonly overlaps?: readonly import("../src/generated").Overlap[];
+  readonly withPlan?: boolean;
 }): TasksReviewDaemon {
   let tasks = [...INITIAL_REVIEW_TASKS];
   let lastCommand: string | null = null;
@@ -101,6 +103,9 @@ export function bindTasksReviewFakeDaemon(args: {
       return;
     }
     if (handleMergeQueueCommand({ message, state: queueState, reply })) {
+      return;
+    }
+    if (args.withPlan === true && handleFilterPlanCommand({ message, reply })) {
       return;
     }
     if (command.type === "get_task_review") {

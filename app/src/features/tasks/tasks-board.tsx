@@ -1,6 +1,7 @@
 import { Scroll, Text, View, type Signal } from "nsh";
 import type { Agent, AgentId, Overlap, Task, TaskId } from "../../generated";
 import { EmptyState, LoadingIndicator } from "../../ui";
+import { onlyVisible } from "./task-filters";
 import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
 import { TaskCard } from "./task-card";
 import type { DaemonClient } from "../../api";
@@ -12,6 +13,8 @@ export type TasksBoardProps = {
   readonly loading?: boolean;
   readonly selectedId: Signal<TaskId | null>;
   readonly overlaps: readonly Overlap[];
+  /** Tasks that pass the header filters; null shows every task. */
+  readonly visibleIds?: ReadonlySet<TaskId> | null;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
 };
 
@@ -23,8 +26,10 @@ export function TasksBoard(props: TasksBoardProps) {
     props.tasks != null &&
     props.tasks.length === 0 &&
     props.loading !== true;
-  const columns = () =>
-    props.tasks != null ? groupTasksByStatus(props.tasks) : [];
+  const columns = () => {
+    const shown = onlyVisible(props.tasks, props.visibleIds ?? null);
+    return shown != null ? groupTasksByStatus(shown) : [];
+  };
 
   return (
     <View class="flex-1 min-h-0 min-w-0 flex-col">

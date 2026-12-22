@@ -7,6 +7,8 @@ import {
 import type { Agent, AgentId, MergeEntryDto, Project, Task, TaskId } from "../../generated";
 import { SegmentedControl } from "../../ui";
 import { bindBoardOverlaps } from "./board-overlaps";
+import { TaskFiltersBar } from "./task-filters-bar";
+import { bindTaskFilters } from "./task-filters-state";
 import { TasksBoard } from "./tasks-board";
 import { TasksDetailPane } from "./tasks-detail-pane";
 import { TasksQueue } from "./tasks-queue";
@@ -37,6 +39,11 @@ export function TasksScreen(props: TasksScreenProps) {
     client: props.client,
     tasks: () => props.tasks,
   });
+  const taskFilters = bindTaskFilters({
+    client: props.client,
+    project: () => props.project,
+    tasks: () => props.tasks,
+  });
   const selected = () =>
     props.tasks?.find((task) => task.id === selectedId()) ?? null;
 
@@ -58,7 +65,7 @@ export function TasksScreen(props: TasksScreenProps) {
   return (
     <View testID="tasks-screen" class="flex-1 min-w-0 min-h-0 flex-row bg-background overflow-hidden">
       <View class="flex-1 min-w-0 min-h-0 flex-col">
-        <View class="px-5 pt-[18px] pb-3 flex-none flex-row items-center gap-2">
+        <View class="px-5 pt-[18px] pb-3 flex-none flex-row flex-wrap items-center gap-2">
           <Text class="text-[20px] leading-[26px] font-semibold text-foreground">
             Tasks
           </Text>
@@ -76,6 +83,12 @@ export function TasksScreen(props: TasksScreenProps) {
               },
             ]}
           />
+          <View class="flex-1" />
+          <TaskFiltersBar
+            filters={taskFilters.filters()}
+            options={taskFilters.options()}
+            onChange={taskFilters.setFilter}
+          />
         </View>
 
         <If when={view() === "board"}>
@@ -86,6 +99,7 @@ export function TasksScreen(props: TasksScreenProps) {
             loading={props.loading}
             selectedId={selectedId}
             overlaps={boardOverlaps.overlaps()}
+            visibleIds={taskFilters.visible()}
             onSelectAssignee={props.onSelectAssignee}
           />
         </If>
@@ -96,6 +110,7 @@ export function TasksScreen(props: TasksScreenProps) {
             tasks={props.tasks}
             agents={props.agents}
             overlaps={boardOverlaps.overlaps()}
+            visibleIds={taskFilters.visible()}
             selectedId={selectedId()}
             onSelect={(id) => selectedId.set(id)}
             onOpenRepositories={props.onOpenRepositories}
