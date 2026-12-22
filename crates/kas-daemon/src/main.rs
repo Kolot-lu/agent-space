@@ -5,10 +5,10 @@
 use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
-    ExportCliArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError, ServeArgs, compose,
-    default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list, run_backup_restore,
-    run_doctor_cli, run_exec, run_export, run_import_dry_run, run_pair, run_panic_cli,
-    version_string,
+    ConnectCliArgs, ExportCliArgs, PairCliArgs, PanicCliArgs, SchemaTooNewError, ServeArgs,
+    compose, default_data_dir, init_tracing, migrate_legacy_data_dir, run_backup_list,
+    run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export, run_import_dry_run,
+    run_pair, run_panic_cli, shutdown_signal, version_string,
 };
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -94,6 +94,13 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
             }
         }
         Commands::Exec(args) => run_exec(args).await,
+        Commands::Connect(args) => {
+            run_connect(ConnectCliArgs {
+                listen: args.listen,
+                data_dir: args.data_dir,
+            })
+            .await
+        }
         Commands::Pair(args) => {
             run_pair(PairCliArgs {
                 bind: args.daemon.bind,
@@ -184,29 +191,4 @@ async fn doctor() -> anyhow::Result<ExitCode> {
     } else {
         ExitCode::FAILURE
     })
-}
-
-async fn shutdown_signal() {
-    let ctrl_c = async {
-        if let Err(err) = tokio::signal::ctrl_c().await {
-            tracing::warn!(error = %err, "failed to install Ctrl+C handler");
-        }
-    };
-    #[cfg(unix)]
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut stream) => {
-                stream.recv().await;
-            }
-            Err(err) => {
-                tracing::warn!(error = %err, "failed to install SIGTERM handler");
-            }
-        }
-    };
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-    tokio::select! {
-        () = ctrl_c => {},
-        () = terminate => {},
-    }
 }

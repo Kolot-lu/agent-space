@@ -1,0 +1,174 @@
+//! The sidecar against a real composed daemon: pairing, relaying and revocation.
+
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+
+use crate::common::{
+    await_response, compose_options, create_project, hello_and_welcome, spawn_router,
+};
+use kas_daemon::compose;
+use kas_protocol::{
+    Command, CommandOutput, ControlOutcome, ControlOutput, ControlRequest, DevicePermission,
+    ErrorCode, Outcome, RequestId, ServerMessage,
+};
+use kas_remote::DeviceKeys;
+use kas_remote::testing::{Control, Rig, Ws, device_of, recv_text, send_text};
+use kas_server::testing::{WsStream, connect, recv_server, send_request};
+use std::collections::VecDeque;
+use std::net::SocketAddr;
+
+const UI_TOKEN: &str = "ui-token";
+
+struct Daemon {
+    addr: SocketAddr,
+    data: tempfile::TempDir,
+}
+
+async fn start_daemon() -> Daemon {
+    let data = tempfile::tempdir().expect("data");
+    let composed = compose(compose_options(&data, UI_TOKEN))
+        .await
+        .expect("compose");
+    let (router, listener) = composed.into_router_and_listener();
+    Daemon {
+        addr: spawn_router(listener, router),
+        data,
+    }
+}
+
+async fn local_session(daemon: &Daemon) -> WsStream {
+    let mut ws = connect(&format!("ws://{}/ui", daemon.addr)).await;
+    hello_and_welcome(&mut ws, UI_TOKEN).await;
+    ws
+}
+
+async fn pairing_code(daemon: &Daemon, permission: DevicePermission) -> String {
+    let mut ws = local_session(daemon).await;
+    let command = Command::CreatePairingCode {
+        permission,
+        name: None,
+    };
+    send_request(&mut ws, RequestId(1), command).await;
+    match await_response(&mut ws, RequestId(1), &mut VecDeque::new()).await {
+        CommandOutput::PairingCode { code } => code.code,
+        other => panic!("expected a code, got {other:?}"),
+    }
+}
+
+async fn pair(daemon: &Daemon, rig: &Rig, permission: DevicePermission) -> (Control, String) {
+    let code = pairing_code(daemon, permission).await;
+    let mut control = rig.control().await;
+    let url = format!("ws://{}", daemon.addr);
+    let record = device_of(control.add("home", &url, &code).await);
+    let key = DeviceKeys::load_or_create(&daemon.data.path().join("device.key"))
+        .expect("daemon key")
+        .public_key();
+    assert_eq!(record.daemon_key, key.to_b64());
+    assert_eq!(record.permission, permission);
+    (control, record.id)
+}
+
+/// Response frame for `id` as a JSON value, skipping other frames.
+async fn proxy_response(app: &mut Ws, id: RequestId) -> serde_json::Value {
+    loop {
+        let text = recv_text(app).await.expect("frame");
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        if value["type"] == "response" && value["id"] == serde_json::json!(id.0) {
+            return value;
+        }
+    }
+}
+
+async fn local_response(ws: &mut WsStream) -> serde_json::Value {
+    loop {
+        if let response @ ServerMessage::Response { .. } = recv_server(ws).await {
+            return serde_json::to_value(response).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn proxied_responses_and_events_equal_the_local_ones() {
+    let daemon = start_daemon().await;
+    let rig = Rig::start().await;
+    let (_control, device) = pair(&daemon, &rig, DevicePermission::Full).await;
+
+    let (mut app, welcome) = rig.proxy(&device, &rig.token).await;
+    let ServerMessage::Welcome { permission, .. } = welcome else {
+        panic!("expected a welcome");
+    };
+    assert_eq!(permission, Some(DevicePermission::Full));
+
+    let mut local = local_session(&daemon).await;
+    send_request(&mut local, RequestId(7), Command::ListPairedClients).await;
+    let expected = local_response(&mut local).await;
+    let request =
+        serde_json::json!({"type": "request", "id": 7, "command": {"type": "list_paired_clients"}});
+    send_text(&mut app, request.to_string()).await;
+    assert_eq!(proxy_response(&mut app, RequestId(7)).await, expected);
+
+    let (_git, _project) = create_project(&mut local, "relayed").await;
+    loop {
+        let text = recv_text(&mut app).await.expect("frame");
+        if text.contains(r#""type":"project_saved""#) {
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(value["event"]["project"]["name"], "relayed");
+            break;
+        }
+    }
+    rig.stop().await;
+}
+
+#[tokio::test]
+async fn a_view_only_pairing_cannot_mutate_through_the_proxy() {
+    let daemon = start_daemon().await;
+    let rig = Rig::start().await;
+    let (_control, device) = pair(&daemon, &rig, DevicePermission::ViewOnly).await;
+    let (mut app, welcome) = rig.proxy(&device, &rig.token).await;
+    assert!(matches!(
+        welcome,
+        ServerMessage::Welcome {
+            permission: Some(DevicePermission::ViewOnly),
+            ..
+        }
+    ));
+    let request = serde_json::json!({"type": "request", "id": 3, "command": {
+        "type": "create_project", "name": "x", "path": "/nonexistent-view-only"}});
+    send_text(&mut app, request.to_string()).await;
+    let response = proxy_response(&mut app, RequestId(3)).await;
+    let outcome: Outcome = serde_json::from_value(response["outcome"].clone()).unwrap();
+    let Outcome::Failure { error } = outcome else {
+        panic!("must be refused");
+    };
+    assert_eq!(error.code, ErrorCode::Forbidden);
+    rig.stop().await;
+}
+
+#[tokio::test]
+async fn removing_with_revoke_revokes_this_laptop_on_the_daemon() {
+    let daemon = start_daemon().await;
+    let rig = Rig::start().await;
+    let (mut control, device) = pair(&daemon, &rig, DevicePermission::Full).await;
+    let outcome = control
+        .call(ControlRequest::RemoveDevice {
+            device,
+            revoke_remote: true,
+        })
+        .await;
+    assert_eq!(
+        outcome,
+        ControlOutcome::Success {
+            output: ControlOutput::Removed {
+                revoked_remote: true
+            }
+        }
+    );
+    let mut local = local_session(&daemon).await;
+    send_request(&mut local, RequestId(2), Command::ListPairedClients).await;
+    let listed = local_response(&mut local).await;
+    let clients = listed["outcome"]["output"]["clients"]
+        .as_array()
+        .expect("clients");
+    assert_eq!(clients.len(), 1);
+    assert!(clients[0]["revoked_at"].is_number(), "{listed}");
+    rig.stop().await;
+}

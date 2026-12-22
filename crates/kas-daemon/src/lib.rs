@@ -31,11 +31,11 @@ mod system;
 mod tracing_init;
 
 pub use cli::{
-    BackupArgs, BackupCliArgs, BackupCommands, Cli, Commands, DaemonTarget, ExecArgs, ExportArgs,
-    ExportCliArgs, ExportSections, ImportArgs, PairArgs, PairCliArgs, PanicArgs, PanicCliArgs,
-    ServeArgs, run_backup_list, run_backup_restore, run_exec, run_exec_io, run_export,
-    run_export_io, run_import_dry_run, run_inspect_io, run_pair, run_pair_io, run_panic_cli,
-    run_panic_cli_io,
+    BackupArgs, BackupCliArgs, BackupCommands, Cli, Commands, ConnectArgs, ConnectCliArgs,
+    DaemonTarget, ExecArgs, ExportArgs, ExportCliArgs, ExportSections, ImportArgs, PairArgs,
+    PairCliArgs, PanicArgs, PanicCliArgs, ServeArgs, run_backup_list, run_backup_restore,
+    run_connect, run_exec, run_exec_io, run_export, run_export_io, run_import_dry_run,
+    run_inspect_io, run_pair, run_pair_io, run_panic_cli, run_panic_cli_io, shutdown_signal,
 };
 pub use compose::{ComposeOptions, Composed, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};

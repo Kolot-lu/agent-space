@@ -79,14 +79,10 @@ impl DeviceKeys {
         let keys = Self::generate()?;
         let mut text = ClientKey::from_bytes(keys.signing.to_bytes()).to_b64();
         text.push('\n');
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
+        // Exclusive create, then restrict the empty file before any secret is written.
+        let mut file = std::fs::File::create_new(path)?;
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(path)?;
+        restrict(path)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
         Ok(keys)

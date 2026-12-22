@@ -1,8 +1,8 @@
 //! `kas pair`: ask the running daemon for a one-time pairing code.
 
-use super::panic_cmd::resolve_token;
+use super::panic_cmd::{resolve_data_dir, resolve_token};
 use super::ui_client::request_once;
-use crate::config::{default_bind_addr, default_data_dir};
+use crate::config::default_bind_addr;
 use kas_protocol::{Command, CommandOutput, DevicePermission, PairingCodeDto};
 use std::io::{self, Write};
 use std::net::SocketAddr;
@@ -64,10 +64,7 @@ pub async fn run_pair_io(args: PairCliArgs, out: &mut dyn Write, err: &mut dyn W
 }
 
 async fn request_code(args: PairCliArgs) -> Result<PairingCodeDto, String> {
-    let data_dir = match args.data_dir {
-        Some(path) => path,
-        None => default_data_dir().map_err(|err| err.to_string())?,
-    };
+    let data_dir = resolve_data_dir(args.data_dir)?;
     let token = resolve_token(args.token, None, &data_dir)?;
     let permission = if args.view_only {
         DevicePermission::ViewOnly

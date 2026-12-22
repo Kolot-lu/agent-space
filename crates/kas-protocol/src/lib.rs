@@ -12,6 +12,7 @@ mod event;
 mod export;
 mod ids;
 mod output;
+mod remote;
 mod serde_opt;
 
 pub use command::{Command, NewAgent, SensitiveString};
@@ -77,6 +78,11 @@ pub use ids::{
     RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis,
 };
 pub use output::CommandOutput;
+pub use remote::{
+    ConnectPath, ControlClientMessage, ControlEvent, ControlOutcome, ControlOutput, ControlRequest,
+    ControlServerMessage, DEFAULT_REMOTE_PORT, DeviceRecord, DeviceStatus, DeviceStatusEntry,
+    Transport,
+};
 
 /// Wire protocol version spoken by this crate.
 pub const PROTOCOL_VERSION: u32 = 1;

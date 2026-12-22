@@ -9,6 +9,7 @@ mod autonomy;
 mod changesets;
 mod commands;
 mod context;
+mod control;
 mod envelope;
 mod events;
 mod helpers;

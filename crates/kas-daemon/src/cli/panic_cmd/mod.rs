@@ -127,7 +127,7 @@ pub async fn run_panic_cli_io(
     }
 }
 
-fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+pub(super) fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     match explicit {
         Some(path) => Ok(path),
         None => default_data_dir().map_err(|err| err.to_string()),

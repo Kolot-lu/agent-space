@@ -3,6 +3,7 @@
 use crate::cli::ExecArgs;
 use crate::config::default_bind_addr;
 use clap::{Parser, Subcommand};
+use kas_remote::DEFAULT_LISTEN;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -30,10 +31,23 @@ pub enum Commands {
     Exec(ExecArgs),
     /// Create a one-time code to pair another device with this daemon.
     Pair(PairArgs),
+    /// Run the laptop sidecar that connects to remote devices.
+    Connect(ConnectArgs),
     /// Write projects into a `.agentspace` file (works offline).
     Export(ExportArgs),
     /// Read a `.agentspace` file (works offline).
     Import(ImportArgs),
+}
+
+/// Arguments of `kas connect`.
+#[derive(Debug, clap::Args)]
+pub struct ConnectArgs {
+    /// Loopback address for `/control` and `/devices/<id>/ui`.
+    #[arg(long, default_value_t = DEFAULT_LISTEN)]
+    pub listen: SocketAddr,
+    /// Data directory for `devices.json`, `client.key` and `connect.token`.
+    #[arg(long)]
+    pub data_dir: Option<PathBuf>,
 }
 
 /// Arguments of `kas export`.
