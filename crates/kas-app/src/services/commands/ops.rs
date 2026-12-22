@@ -233,19 +233,7 @@ impl CommandService {
     }
 
     fn reapply_limits(&self) {
-        let now = self.deps.clock.now();
-        let load = self.deps.monitor.sample();
-        self.refresh_limits();
-        {
-            let mut state = self.lock_state();
-            requeue_waiting(
-                &mut state,
-                &load,
-                now,
-                self.deps.bus.as_ref(),
-                self.deps.storage.as_deref(),
-            );
-        }
+        self.requeue_waiting_now();
         if let Some(service) = self.upgrade() {
             tokio::spawn(async move {
                 service.drain_queue().await;

@@ -1,0 +1,190 @@
+import { cleanup, signal } from "nsh";
+import { FolderPicker } from "folder-picker";
+import {
+  addRepo,
+  errorMessage,
+  getProjectSettings,
+  getRepoStatus,
+  listProjects,
+  removeRepo,
+  setMergeChecks,
+  setPrimaryRepo,
+  setRepoRoles,
+  type DaemonClient,
+} from "../../api";
+import type {
+  Project,
+  ProjectRepo,
+  RepoId,
+  RepoStatusDto,
+} from "../../generated";
+import { checksToDto, type MergeCheckDraft } from "./merge-checks";
+import { runGuardedLoad } from "../settings/guarded-load";
+
+export type PickRepoFolder = (title?: string) => Promise<string | null>;
+
+export type RepositoriesController = {
+  readonly project: () => Project;
+  readonly repos: () => readonly ProjectRepo[];
+  readonly roles: () => readonly string[];
+  readonly statuses: () => Readonly<Record<string, RepoStatusDto>>;
+  readonly loading: () => boolean;
+  readonly error: () => string | null;
+  readonly actionError: () => string | null;
+  readonly removeId: () => RepoId | null;
+  readonly reload: () => Promise<void>;
+  readonly add: () => Promise<void>;
+  readonly askRemove: (repo: RepoId) => void;
+  readonly cancelRemove: () => void;
+  readonly confirmRemove: () => Promise<void>;
+  readonly toggleRole: (repo: RepoId, role: string) => Promise<void>;
+  readonly makePrimary: (repo: RepoId) => Promise<void>;
+  readonly saveChecks: (
+    repo: RepoId,
+    drafts: readonly MergeCheckDraft[],
+  ) => Promise<void>;
+  readonly stop: () => void;
+};
+
+/** Loads repositories, role matrix and git status; reloads on project events. */
+export function createRepositoriesController(
+  client: DaemonClient,
+  initial: Project,
+  pickFolder?: PickRepoFolder,
+): RepositoriesController {
+  const pick =
+    pickFolder ?? ((title?: string) => FolderPicker.pickFolder(title ?? null));
+  const project = signal(initial);
+  const roles = signal<string[]>([]);
+  const statuses = signal<Record<string, RepoStatusDto>>({});
+  const loading = signal(true);
+  const error = signal<string | null>(null);
+  const actionError = signal<string | null>(null);
+  const removeId = signal<RepoId | null>(null);
+  let alive = true;
+
+  const reload = (): Promise<void> =>
+    runGuardedLoad({ alive: () => alive, loading, error }, async () => {
+      const [projects, settings, nextStatuses] = await Promise.all([
+        listProjects(client),
+        getProjectSettings(client, initial.id, "roles"),
+        getRepoStatus(client, initial.id),
+      ]);
+      if (!alive) {
+        return;
+      }
+      const found = projects.find((item) => item.id === initial.id);
+      if (found != null) {
+        project.set(found);
+      }
+      roles.set((settings.roles ?? []).map((row) => row.role));
+      const map: Record<string, RepoStatusDto> = {};
+      for (const row of nextStatuses) {
+        map[row.repo] = row;
+      }
+      statuses.set(map);
+    });
+
+  const applyProject = (next: Project): void => {
+    project.set(next);
+    actionError.set(null);
+  };
+
+  const unsub = client.subscribe((event) => {
+    if (event.type === "project_saved" && event.project.id === initial.id) {
+      project.set(event.project);
+      void reload();
+    }
+  });
+  cleanup(() => {
+    alive = false;
+    unsub();
+  });
+  void reload();
+
+  return {
+    project,
+    repos: () => project().repos,
+    roles,
+    statuses,
+    loading,
+    error,
+    actionError,
+    removeId,
+    reload,
+    add: async () => {
+      const path = await pick("Add repository");
+      if (path == null || path === "") {
+        return;
+      }
+      try {
+        applyProject(await addRepo(client, initial.id, path));
+        await reload();
+      } catch (caught) {
+        actionError.set(errorMessage(caught));
+      }
+    },
+    askRemove: (repo) => {
+      actionError.set(null);
+      removeId.set(repo);
+    },
+    cancelRemove: () => removeId.set(null),
+    confirmRemove: async () => {
+      const repo = removeId();
+      if (repo == null) {
+        return;
+      }
+      try {
+        applyProject(await removeRepo(client, initial.id, repo));
+        removeId.set(null);
+        await reload();
+      } catch (caught) {
+        actionError.set(errorMessage(caught));
+      }
+    },
+    toggleRole: async (repoId, role) => {
+      const repo = project().repos.find((item) => item.id === repoId);
+      if (repo == null) {
+        return;
+      }
+      const current = repo.roles ?? [];
+      const next = current.includes(role)
+        ? current.filter((item) => item !== role)
+        : [...current, role];
+      try {
+        applyProject(await setRepoRoles(client, initial.id, repoId, next));
+      } catch (caught) {
+        actionError.set(errorMessage(caught));
+      }
+    },
+    makePrimary: async (repo) => {
+      try {
+        applyProject(await setPrimaryRepo(client, initial.id, repo));
+      } catch (caught) {
+        actionError.set(errorMessage(caught));
+      }
+    },
+    saveChecks: async (repoId, drafts) => {
+      try {
+        const updated = await setMergeChecks(
+          client,
+          initial.id,
+          repoId,
+          checksToDto(drafts),
+        );
+        applyProject({
+          ...project(),
+          repos: project().repos.map((item) =>
+            item.id === updated.id ? { ...item, ...updated } : item,
+          ),
+        });
+      } catch (caught) {
+        actionError.set(errorMessage(caught));
+      }
+    },
+    stop: () => {
+      alive = false;
+      unsub();
+    },
+  };
+}

@@ -15,7 +15,7 @@ use kas_app::{
     CoordinatorService, Deps, LimitService, ModelCatalogService, PlanService, ProviderSetupService,
     ResourceGovernor, SecretsService, SettingsService,
 };
-use kas_runtime::FsEnvFiles;
+use kas_runtime::{FsEnvFiles, OsUserPresence};
 use kas_store::Store;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -180,10 +180,13 @@ pub(super) fn build_secrets(
     deps: Deps,
     vault: Arc<dyn kas_app::SecretStore>,
 ) -> Arc<SecretsService> {
-    Arc::new(SecretsService::new(
-        deps,
-        Arc::new(store.secrets()),
-        Arc::new(FsEnvFiles::new()),
-        vault,
-    ))
+    Arc::new(
+        SecretsService::new(
+            deps,
+            Arc::new(store.secrets()),
+            Arc::new(FsEnvFiles::new()),
+            vault,
+        )
+        .with_presence(Arc::new(OsUserPresence)),
+    )
 }

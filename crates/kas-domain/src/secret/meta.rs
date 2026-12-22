@@ -32,6 +32,9 @@ pub struct Secret {
     env: SecretEnv,
     #[serde(default)]
     roles: RoleFilter,
+    /// Import path `<repo>/<relative>`; absent for manually created secrets.
+    #[serde(default)]
+    source: Option<String>,
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
 }
@@ -58,9 +61,15 @@ impl Secret {
             scope,
             env,
             roles: RoleFilter::All,
+            source: None,
             created_at: at,
             updated_at: at,
         })
+    }
+
+    /// Records the `.env` path this secret was imported from.
+    pub fn set_source(&mut self, source: Option<String>) {
+        self.source = source.filter(|text| !text.is_empty());
     }
 
     /// Replaces who may use this secret and bumps `updated_at`.
@@ -138,6 +147,12 @@ impl Secret {
     #[must_use]
     pub fn roles(&self) -> &RoleFilter {
         &self.roles
+    }
+
+    /// Import source path, when the secret came from an `.env*` file.
+    #[must_use]
+    pub fn source(&self) -> Option<&str> {
+        self.source.as_deref()
     }
 
     /// Creation time.
@@ -221,5 +236,23 @@ mod tests {
             .set_description("   ".into(), OffsetDateTime::UNIX_EPOCH)
             .expect("empty after trim");
         assert_eq!(secret.description(), "");
+    }
+
+    #[test]
+    fn json_without_source_loads_as_none() {
+        let secret = sample();
+        let mut value = serde_json::to_value(&secret).expect("json");
+        value.as_object_mut().expect("object").remove("source");
+        let loaded: Secret = serde_json::from_value(value).expect("legacy");
+        assert_eq!(loaded.source(), None);
+    }
+
+    #[test]
+    fn set_source_drops_empty() {
+        let mut secret = sample();
+        secret.set_source(Some("backend/.env".into()));
+        assert_eq!(secret.source(), Some("backend/.env"));
+        secret.set_source(Some(String::new()));
+        assert_eq!(secret.source(), None);
     }
 }

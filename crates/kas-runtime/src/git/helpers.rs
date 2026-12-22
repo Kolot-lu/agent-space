@@ -1,6 +1,6 @@
 //! Shared git helpers for review and merge.
 
-use super::cmd::{git_raw, git_with_env};
+use super::cmd::{git, git_raw, git_with_env};
 use crate::RuntimeError;
 use kas_app::{AppError, AppResult};
 use std::ffi::OsStr;
@@ -95,4 +95,30 @@ pub(crate) async fn ensure_dir(path: &Path) -> AppResult<()> {
             path.display()
         ))),
     }
+}
+
+/// Commits `HEAD` is ahead of and behind `rev` (`rev-list --left-right --count`).
+pub(crate) async fn ahead_behind(cwd: &Path, rev: &str) -> AppResult<(u32, u32)> {
+    let range = format!("HEAD...{rev}");
+    let output = git(
+        cwd,
+        &["rev-list", "--left-right", "--count", range.as_str()],
+    )
+    .await
+    .map_err(AppError::from)?;
+    let mut parts = output.split_whitespace();
+    let ahead = parse_count(parts.next(), "ahead")?;
+    let behind = parse_count(parts.next(), "behind")?;
+    Ok((ahead, behind))
+}
+
+fn parse_count(value: Option<&str>, label: &str) -> AppResult<u32> {
+    let Some(raw) = value else {
+        return Err(AppError::Runtime(format!(
+            "git rev-list did not print {label} count"
+        )));
+    };
+    raw.parse().map_err(|_| {
+        AppError::Runtime(format!("git rev-list {label} count is not a number: {raw}"))
+    })
 }

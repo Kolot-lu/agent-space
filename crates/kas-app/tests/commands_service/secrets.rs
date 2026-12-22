@@ -1,8 +1,7 @@
 //! Injecting resolved secrets into a fake command run.
 
-use super::support::{await_status, fixture, quick_script};
-use kas_app::ports::{EnvFiles, SecretStore};
-use kas_app::testing::{FakeEnvFiles, FakeSecretRepo, InMemorySecretStore};
+use super::support::{await_status, fixture, quick_script, secrets_with};
+use kas_app::ports::SecretStore;
 use kas_app::{
     AppError, NewSecret, ProjectScope, RunCommandRequest, SecretOutcome, SecretRedaction,
     SecretRequest, SecretsService,
@@ -43,13 +42,7 @@ fn assert_masked(output: &[String]) {
 }
 
 async fn resolved(fx: &super::support::Fixture) -> kas_app::ResolvedSecrets {
-    let store = Arc::new(InMemorySecretStore::new());
-    let secrets = SecretsService::new(
-        fx.deps.clone(),
-        Arc::new(FakeSecretRepo::new()),
-        Arc::new(FakeEnvFiles::new()) as Arc<dyn EnvFiles>,
-        Arc::clone(&store) as Arc<dyn SecretStore>,
-    );
+    let (secrets, _, _) = secrets_with(fx);
     plant(&secrets, fx.project_id).await;
     let outcome = secrets
         .resolve(SecretRequest {
@@ -128,14 +121,7 @@ async fn child_sees_secret_and_output_is_masked() {
 #[tokio::test]
 async fn project_secret_is_masked_without_injection() {
     let fx = fixture().await;
-    let store = Arc::new(InMemorySecretStore::new());
-    let repo = Arc::new(FakeSecretRepo::new());
-    let secrets = SecretsService::new(
-        fx.deps.clone(),
-        Arc::clone(&repo) as Arc<dyn kas_app::SecretRepo>,
-        Arc::new(FakeEnvFiles::new()) as Arc<dyn EnvFiles>,
-        Arc::clone(&store) as Arc<dyn SecretStore>,
-    );
+    let (secrets, repo, store) = secrets_with(&fx);
     plant(&secrets, fx.project_id).await;
     fx.service.bind_redaction(SecretRedaction::new(
         repo as Arc<dyn kas_app::SecretRepo>,

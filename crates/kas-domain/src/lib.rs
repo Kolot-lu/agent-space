@@ -133,8 +133,8 @@ pub use rule::{
 };
 pub use secret::{
     DotenvParse, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
-    SecretUse, SecretValue, env_label_for_file, is_env_file_name, is_example_env_file,
-    parse_dotenv,
+    SecretUse, SecretUseOutcome, SecretValue, env_label_for_file, is_env_file_name,
+    is_example_env_file, parse_dotenv,
 };
 pub use stats::{
     HINT_FIRST_PASS_GAP, HINT_MIN_TASKS, HINT_TOKEN_RATIO, ModelHint, ModelStats, ModelStatsRow,

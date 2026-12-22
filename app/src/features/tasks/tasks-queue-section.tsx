@@ -8,7 +8,7 @@ import type {
   Task,
   TaskId,
 } from "../../generated";
-import { Chip, EmptyState, Panel } from "../../ui";
+import { Button, Chip, EmptyState, Panel } from "../../ui";
 import { TasksQueueRow } from "./tasks-queue-row";
 import { NO_CHECKS_COPY, repoQueueNote, type QueueSection } from "./tasks-queue-text";
 import { TasksQueueWaitRow } from "./tasks-queue-wait-row";
@@ -25,6 +25,7 @@ export type TasksQueueSectionProps = {
   readonly selectedId: TaskId | null;
   readonly busy: boolean;
   readonly onSelect: (taskId: TaskId) => void;
+  readonly onOpenRepositories?: () => void;
   readonly onRetry: (id: MergeEntryDto["id"]) => void;
   readonly onCancel: (task: MergeEntryDto["task"]) => void;
 };
@@ -60,8 +61,16 @@ export function TasksQueueSection(props: TasksQueueSectionProps) {
           title="No merge checks"
           description={NO_CHECKS_COPY}
           class="py-6"
+          action={
+            <Button
+              label="Repositories"
+              size="sm"
+              variant="link"
+              onPress={() => props.onOpenRepositories?.()}
+              testID={`tasks-queue-repositories-${props.section.repo.id}`}
+            />
+          }
         />
-        {/* Action slot stays empty: a later Repositories link can fill it. */}
       </If>
       <If when={props.section.optedIn && !showList()}>
         <EmptyState

@@ -24,6 +24,7 @@ pub(crate) fn secret(secret: &domain::Secret) -> SecretDto {
         roles: roles_out(secret.roles()),
         created_at: unix_millis(secret.created_at()),
         updated_at: unix_millis(secret.updated_at()),
+        source: secret.source().map(str::to_owned),
     }
 }
 
@@ -41,6 +42,16 @@ pub(crate) fn secret_use(
         agent_name,
         command: used.command().map(str::to_owned),
         at: unix_millis(used.at()),
+        task: used.task().map(|id| wire::TaskId::new(id.to_string())),
+        outcome: outcome_out(used.outcome()),
+    }
+}
+
+fn outcome_out(outcome: domain::SecretUseOutcome) -> wire::SecretUseOutcomeDto {
+    match outcome {
+        domain::SecretUseOutcome::Injected => wire::SecretUseOutcomeDto::Injected,
+        domain::SecretUseOutcome::WaitingForUser => wire::SecretUseOutcomeDto::WaitingForUser,
+        domain::SecretUseOutcome::Denied => wire::SecretUseOutcomeDto::Denied,
     }
 }
 

@@ -190,4 +190,12 @@ impl Workspace for RejectingWorkspace {
     ) -> AppResult<AdvanceOutcome> {
         Ok(AdvanceOutcome::Advanced)
     }
+
+    async fn repo_status(&self, _repo: &Path) -> AppResult<crate::ports::RepoGitStatus> {
+        Ok(crate::ports::RepoGitStatus {
+            dirty_files: 0,
+            ahead: 0,
+            behind: 0,
+        })
+    }
 }

@@ -51,6 +51,7 @@ mod summarizer;
 mod system;
 mod tooling;
 mod usage;
+mod user_presence;
 mod workspace;
 mod workspace_types;
 
@@ -129,8 +130,9 @@ pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};
 pub use tooling::ToolingRepo;
 pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
+pub use user_presence::{UserPresence, UserPresenceOutcome};
 pub use workspace::{
-    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, SyncOutcome, Workspace,
-    WorktreeRemoval,
+    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, RepoGitStatus, SyncOutcome,
+    Workspace, WorktreeRemoval,
 };
 pub use workspace_types::{AdvanceOutcome, CandidateOutcome};

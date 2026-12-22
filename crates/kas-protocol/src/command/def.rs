@@ -87,6 +87,28 @@ pub enum Command {
         /// Repository that becomes primary.
         repo: RepoId,
     },
+    /// Adds a git repository that may live outside the project root. UI-only.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    AddRepo {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Absolute folder of the git working copy.
+        path: String,
+    },
+    /// Removes a repository from the project without deleting files. UI-only.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    RemoveRepo {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository to remove.
+        repo: RepoId,
+    },
+    /// Dirty file count and ahead/behind versus the last fetch. UI-only.
+    /// Returns [`CommandOutput::RepoStatuses`](crate::CommandOutput::RepoStatuses).
+    GetRepoStatus {
+        /// Project whose repositories to inspect.
+        project: ProjectId,
+    },
     /// Updates project name, description, icon and/or storage-zone path.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
     /// `description: null` clears the description; `storage_path: null` clears the override.
@@ -1126,6 +1148,60 @@ pub enum Command {
         project: ProjectId,
         /// Maximum number of rows to return.
         limit: u32,
+        /// Restrict to this secret.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        secret: Option<SecretId>,
+        /// Restrict to this agent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        agent: Option<AgentId>,
+    },
+    /// Returns a secret value after OS user-presence. UI-only. Never on MCP.
+    /// Returns [`CommandOutput::SecretValue`](crate::CommandOutput::SecretValue).
+    RevealSecret {
+        /// Secret whose value to reveal.
+        secret: SecretId,
+    },
+    /// Replaces the vault value and lists running commands that resolved it. UI-only.
+    /// Returns [`CommandOutput::SecretRotated`](crate::CommandOutput::SecretRotated).
+    RotateSecret {
+        /// Secret to rotate.
+        secret: SecretId,
+        /// Replacement vault value. Redacted in `Debug`.
+        value: SensitiveString,
+    },
+    /// One-shot in-memory grant for `(agent, secret)` until the next successful resolve. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    AllowSecretOnce {
+        /// Owning project.
+        project: ProjectId,
+        /// Agent that may use the secret once.
+        agent: AgentId,
+        /// Secret to grant once.
+        secret: SecretId,
+    },
+    /// Records a denied grant on the audit log. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    DenySecretGrant {
+        /// Owning project.
+        project: ProjectId,
+        /// Secret that was denied.
+        secret: SecretId,
+        /// Agent that was refused, when known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        agent: Option<AgentId>,
+    },
+    /// Kills and re-runs commands that resolved a rotated secret. UI-only.
+    /// Returns [`CommandOutput::RestartedCommands`](crate::CommandOutput::RestartedCommands).
+    RestartCommands {
+        /// Owning project.
+        project: ProjectId,
+        /// Runs to restart.
+        runs: Vec<CommandId>,
+        /// Secret whose new value is re-injected.
+        secret: SecretId,
     },
     /// Replaces who may use a secret.
     /// Returns [`CommandOutput::Secret`](crate::CommandOutput::Secret).

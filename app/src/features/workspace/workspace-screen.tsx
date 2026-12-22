@@ -132,22 +132,23 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     setSwitcherOpen,
     setNewAgentOpen: (open) => newAgentOpen.set(open),
   });
-
   effect(() => {
     void refreshWorkspace(props.client, props.project, store);
     void catalog.loadProviders().catch(() => undefined);
   });
 
+  const openSettingsSection = (section: ProjectSettingsSection): void => {
+    requestedSettingsSection.set(section);
+    nav.clearAndSelect({ type: "settings" });
+  };
   effect(() => {
     const section = props.projectSettingsSection;
     if (section == null) {
       return;
     }
-    requestedSettingsSection.set(section);
-    nav.clearAndSelect({ type: "settings" });
+    openSettingsSection(section);
     props.onProjectSettingsSectionApplied?.();
   });
-
   effect(() => {
     if (props.openMemory !== true) {
       return;
@@ -155,13 +156,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     nav.clearAndSelect({ type: "memory" });
     props.onOpenMemoryApplied?.();
   });
-
   effect(() => {
     if (selection().type !== "settings" && props.projectSettingsSection == null) {
       requestedSettingsSection.set(null);
     }
   });
-
   effect(() => {
     props.onPendingCountChange?.(pending().length);
   });
@@ -280,6 +279,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectCommands={props.onCommands}
         onSelectAgentById={nav.selectAgentById}
         onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
+        onOpenRepositories={() => openSettingsSection("repositories")}
         providers={catalog.providers() ?? []}
         onSetupProvider={props.onProviders}
         isReady={props.isReady}

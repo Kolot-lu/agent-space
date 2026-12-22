@@ -13,6 +13,8 @@ fn list_uses_and_set_roles_command_shapes() {
         command: Command::ListSecretUses {
             project: ProjectId::new("p1"),
             limit: 10,
+            secret: None,
+            agent: None,
         },
     };
     assert_wire(
@@ -56,6 +58,8 @@ fn secret_uses_output_never_carries_values() {
             agent_name: Some("worker".into()),
             command: Some("kas exec --secrets API_TOKEN -- true".into()),
             at: UnixMillis(3),
+            task: None,
+            outcome: SecretUseOutcomeDto::Injected,
         }],
     };
     let json = serde_json::to_string(&output).unwrap();
@@ -71,7 +75,8 @@ fn secret_uses_output_never_carries_values() {
                 "agent": "a1",
                 "agent_name": "worker",
                 "command": "kas exec --secrets API_TOKEN -- true",
-                "at": 3
+                "at": 3,
+                "outcome": "injected"
             }]
         }),
     );

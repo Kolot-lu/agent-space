@@ -10,6 +10,7 @@ mod merge;
 mod merge_queue;
 mod numstat;
 mod repo_files;
+mod repo_status;
 mod review;
 mod workspace;
 

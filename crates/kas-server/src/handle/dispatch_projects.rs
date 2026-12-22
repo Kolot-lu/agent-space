@@ -41,6 +41,13 @@ impl Handler {
             Command::SetPrimaryRepo { project, repo } => {
                 self.set_primary_repo(project.clone(), repo.clone()).await
             }
+            Command::AddRepo { project, path } => {
+                self.add_repo(project.clone(), path.clone()).await
+            }
+            Command::RemoveRepo { project, repo } => {
+                self.remove_repo(project.clone(), repo.clone()).await
+            }
+            Command::GetRepoStatus { project } => self.get_repo_status(project.clone()).await,
             Command::UpdateProject {
                 id,
                 name,

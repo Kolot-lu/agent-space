@@ -112,7 +112,12 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::ScanEnvFiles { .. }
         | Command::ImportEnv { .. }
         | Command::ListSecretUses { .. }
-        | Command::SetSecretRoles { .. } => {
+        | Command::SetSecretRoles { .. }
+        | Command::RevealSecret { .. }
+        | Command::RotateSecret { .. }
+        | Command::AllowSecretOnce { .. }
+        | Command::DenySecretGrant { .. }
+        | Command::RestartCommands { .. } => {
             Parity::UiOnly("secret values and .env import are user flows")
         }
         Command::GetQuestion { .. } | Command::CancelQuestion { .. } => {
@@ -143,6 +148,11 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
         | Command::ListTaskReviews { .. } => Some(Parity::UiOnly(
             "reviewer policy and stored findings are user controls; agents use get_review",
         )),
+        Command::AddRepo { .. } | Command::RemoveRepo { .. } | Command::GetRepoStatus { .. } => {
+            Some(Parity::UiOnly(
+                "repository add, remove and status are user flows",
+            ))
+        }
         _ => None,
     }
 }
@@ -441,6 +451,14 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ImportEnv { .. } => "ImportEnv",
         Command::ListSecretUses { .. } => "ListSecretUses",
         Command::SetSecretRoles { .. } => "SetSecretRoles",
+        Command::RevealSecret { .. } => "RevealSecret",
+        Command::RotateSecret { .. } => "RotateSecret",
+        Command::AllowSecretOnce { .. } => "AllowSecretOnce",
+        Command::DenySecretGrant { .. } => "DenySecretGrant",
+        Command::RestartCommands { .. } => "RestartCommands",
+        Command::AddRepo { .. } => "AddRepo",
+        Command::RemoveRepo { .. } => "RemoveRepo",
+        Command::GetRepoStatus { .. } => "GetRepoStatus",
         Command::ListQuestions { .. } => "ListQuestions",
         Command::GetQuestion { .. } => "GetQuestion",
         Command::AnswerQuestion { .. } => "AnswerQuestion",

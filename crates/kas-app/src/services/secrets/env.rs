@@ -1,7 +1,7 @@
 //! `.env*` scan and import. Values come from the file, never from the caller.
 
 use super::SecretsService;
-use super::service::{require_repo, require_scope};
+use super::checks::{require_repo, require_scope};
 use super::types::{EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret};
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
@@ -123,6 +123,8 @@ impl SecretsService {
                     Some(value),
                 )
                 .await?;
+                self.set_source(existing.id(), source_path(project, repo, &request.relative))
+                    .await?;
                 result.imported.push(item.name.clone());
             } else {
                 result.skipped_existing.push(item.name.clone());
@@ -141,6 +143,8 @@ impl SecretsService {
                 },
                 value,
             )
+            .await?;
+        self.set_source(created.id(), source_path(project, repo, &request.relative))
             .await?;
         result.imported.push(created.name().clone());
         Ok(())
@@ -164,6 +168,15 @@ impl SecretsService {
                     && secret.scope() == SecretScope::Repo { repo }
             }))
     }
+}
+
+fn source_path(project: &Project, repo: RepoId, relative: &Path) -> String {
+    let name = project
+        .repos()
+        .iter()
+        .find(|item| item.id() == repo)
+        .map_or("repo", |item| item.name().as_str());
+    format!("{name}/{}", relative.display())
 }
 
 fn find_repo(project: &Project, repo: RepoId) -> AppResult<&Repo> {

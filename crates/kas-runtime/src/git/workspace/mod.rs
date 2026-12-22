@@ -9,7 +9,7 @@ mod sync;
 use crate::RuntimeError;
 use kas_app::{
     AdvanceOutcome, AppResult, BranchReview, CandidateOutcome, Checkpoint, CheckpointList,
-    FileChange, MergeOutcome, SyncOutcome, Workspace, WorktreeRemoval,
+    FileChange, MergeOutcome, RepoGitStatus, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -193,5 +193,9 @@ impl Workspace for GitWorkspace {
         commit: &str,
     ) -> AppResult<AdvanceOutcome> {
         super::merge_queue::advance_target(repo, target, expected, commit).await
+    }
+
+    async fn repo_status(&self, repo: &Path) -> AppResult<RepoGitStatus> {
+        super::repo_status::repo_status(repo).await
     }
 }

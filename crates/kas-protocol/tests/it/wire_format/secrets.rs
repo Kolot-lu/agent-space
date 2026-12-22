@@ -242,6 +242,7 @@ fn sample_secret() -> SecretDto {
         roles: RoleFilterDto::All,
         created_at: UnixMillis(1),
         updated_at: UnixMillis(2),
+        source: None,
     }
 }
 

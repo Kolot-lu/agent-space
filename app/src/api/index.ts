@@ -51,14 +51,7 @@ export {
   pauseAutonomy,
   resumeAutonomy,
 } from "./autonomy";
-export {
-  listSecrets,
-  createSecret,
-  updateSecret,
-  deleteSecret,
-  scanEnvFiles,
-  importEnv,
-} from "./secrets";
+export * from "./secrets";
 export {
   listQuestions,
   getQuestion,
@@ -157,6 +150,11 @@ export {
   createProject,
   inspectFolder,
   rescanProject,
+  setRepoRoles,
+  setPrimaryRepo,
+  addRepo,
+  removeRepo,
+  getRepoStatus,
   setProjectIsolation,
   createFirstCommit,
   updateProject,

@@ -2,9 +2,11 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod audit;
 mod crud;
 mod import;
 mod leaks;
+mod presence;
 mod redaction;
 mod redaction_invalidation;
 mod resolve;

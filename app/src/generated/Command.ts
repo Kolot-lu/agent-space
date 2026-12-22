@@ -117,7 +117,27 @@ project: ProjectId,
 /**
  * Repository that becomes primary.
  */
-repo: RepoId, } | { "type": "update_project", 
+repo: RepoId, } | { "type": "add_repo", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Absolute folder of the git working copy.
+ */
+path: string, } | { "type": "remove_repo", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository to remove.
+ */
+repo: RepoId, } | { "type": "get_repo_status", 
+/**
+ * Project whose repositories to inspect.
+ */
+project: ProjectId, } | { "type": "update_project", 
 /**
  * Project to update.
  */
@@ -1050,7 +1070,63 @@ project: ProjectId,
 /**
  * Maximum number of rows to return.
  */
-limit: number, } | { "type": "set_secret_roles", 
+limit: number, 
+/**
+ * Restrict to this secret.
+ */
+secret?: SecretId, 
+/**
+ * Restrict to this agent.
+ */
+agent?: AgentId, } | { "type": "reveal_secret", 
+/**
+ * Secret whose value to reveal.
+ */
+secret: SecretId, } | { "type": "rotate_secret", 
+/**
+ * Secret to rotate.
+ */
+secret: SecretId, 
+/**
+ * Replacement vault value. Redacted in `Debug`.
+ */
+value: SensitiveString, } | { "type": "allow_secret_once", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Agent that may use the secret once.
+ */
+agent: AgentId, 
+/**
+ * Secret to grant once.
+ */
+secret: SecretId, } | { "type": "deny_secret_grant", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Secret that was denied.
+ */
+secret: SecretId, 
+/**
+ * Agent that was refused, when known.
+ */
+agent?: AgentId, } | { "type": "restart_commands", 
+/**
+ * Owning project.
+ */
+project: ProjectId, 
+/**
+ * Runs to restart.
+ */
+runs: Array<CommandId>, 
+/**
+ * Secret whose new value is re-injected.
+ */
+secret: SecretId, } | { "type": "set_secret_roles", 
 /**
  * Secret to update.
  */

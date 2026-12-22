@@ -11,6 +11,7 @@ mod misc;
 mod notify;
 mod output_bytes;
 mod queue;
+mod restart;
 mod scope;
 mod secrets;
 mod support;

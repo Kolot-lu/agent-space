@@ -19,6 +19,7 @@ mod unix_secs;
 pub use deps::Deps;
 pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
+pub use ports::RepoGitStatus;
 pub use ports::{
     AccountLabel, AccountUsageRepo, AgentConnector, AgentRepo, AgentSession, Artifact,
     ArtifactFetcher, AttachmentFiles, AttachmentRepo, AuthMethod, AutonomyRepo, BackgroundGate,
@@ -42,8 +43,8 @@ pub use ports::{
     SetupProblem, SignInProgress, SignInStart, SkillFiles, SkillText, StorageMarks, StorageScanner,
     StoredFile, StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome, SystemLoad,
     SystemMonitor, TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo, Timestamp, ToolHealth,
-    Unpack, UnpackSummary, UrlOpener, UsageFilter, UsageRepo, Verify, Workspace, WorktreeRemoval,
-    search_numbered_lines, validate_version,
+    Unpack, UnpackSummary, UrlOpener, UsageFilter, UsageRepo, UserPresence, UserPresenceOutcome,
+    Verify, Workspace, WorktreeRemoval, search_numbered_lines, validate_version,
 };
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};

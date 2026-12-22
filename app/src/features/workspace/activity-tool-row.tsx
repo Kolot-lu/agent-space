@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import type { ToolCallStatus } from "../../generated";
 import { Badge, type StatusKind } from "../../ui";
 import { copyableMessageText } from "./activity-copy";
+import { hasSecretMask, SecretMaskLine } from "../secrets";
 import { ActivitySelectable } from "./activity-selectable";
 import {
   toolKindLabel,
@@ -86,19 +87,32 @@ function ToolOutput(props: {
     return item.type === "tool" ? item : null;
   }
   const initialId = toolItem()?.id ?? "tool";
+  const shownOutput = (): string => {
+    const item = toolItem();
+    if (item?.output == null || item.output === "") {
+      return "";
+    }
+    const { lines, collapsed, isCollapsible } = toolOutputLines(item.output);
+    const expanded = props.isOutputExpanded?.(item.id) ?? false;
+    return (expanded || !isCollapsible ? lines : collapsed).join("\n");
+  };
   return (
     <View class="gap-0.5 min-w-0" testID={`activity-tool-output-${initialId}`}>
-      <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
-        {() => {
+      <If
+        when={(() => {
           const item = toolItem();
-          if (item?.output == null || item.output === "") {
-            return "";
-          }
-          const { lines, collapsed, isCollapsible } = toolOutputLines(item.output);
-          const expanded = props.isOutputExpanded?.(item.id) ?? false;
-          return (expanded || !isCollapsible ? lines : collapsed).join("\n");
-        }}
-      </Text>
+          return item?.output != null && hasSecretMask(item.output);
+        })()}
+        else={
+          <Text class="font-mono text-[11px] leading-[16px] text-term-dim">
+            {shownOutput}
+          </Text>
+        }
+      >
+        <SecretMaskLine
+          text={shownOutput}
+        />
+      </If>
       <If
         when={(() => {
           const item = toolItem();

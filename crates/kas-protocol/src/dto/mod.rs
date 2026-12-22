@@ -107,7 +107,8 @@ pub use rules::{
     RuleView, StaleReason, StaleRule,
 };
 pub use secrets::{
-    EnvFindingDto, EnvImportItemDto, EnvKeyDto, SecretDto, SecretScopeDto, SecretUseDto,
+    EnvFindingDto, EnvImportItemDto, EnvKeyDto, RepoStatusDto, SecretDto, SecretScopeDto,
+    SecretUseDto, SecretUseOutcomeDto,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

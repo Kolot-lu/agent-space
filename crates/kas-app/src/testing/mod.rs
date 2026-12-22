@@ -34,6 +34,7 @@ mod storage;
 mod stubs;
 pub mod suites;
 mod system;
+mod user_presence;
 mod util;
 
 pub use account_usage::sample_account_usage;
@@ -90,3 +91,4 @@ pub use skill_folder::write_skill_folder;
 pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};
+pub use user_presence::FakeUserPresence;

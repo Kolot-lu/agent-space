@@ -19,6 +19,9 @@ impl Handler {
             | Command::CreateFirstCommit { .. }
             | Command::SetRepoRoles { .. }
             | Command::SetPrimaryRepo { .. }
+            | Command::AddRepo { .. }
+            | Command::RemoveRepo { .. }
+            | Command::GetRepoStatus { .. }
             | Command::UpdateProject { .. }
             | Command::SetProjectIconImage { .. }
             | Command::GetProjectIcon { .. }
@@ -396,10 +399,30 @@ impl Handler {
                 })
                 .await
             }
-            Command::ListSecretUses { project, limit } => {
-                self.list_secret_uses(project, limit).await
-            }
+            Command::ListSecretUses {
+                project,
+                limit,
+                secret,
+                agent,
+            } => self.list_secret_uses(project, limit, secret, agent).await,
             Command::SetSecretRoles { secret, roles } => self.set_secret_roles(secret, roles).await,
+            Command::RevealSecret { secret } => self.reveal_secret(secret).await,
+            Command::RotateSecret { secret, value } => self.rotate_secret(secret, value).await,
+            Command::AllowSecretOnce {
+                project,
+                agent,
+                secret,
+            } => self.allow_secret_once(project, agent, secret).await,
+            Command::DenySecretGrant {
+                project,
+                secret,
+                agent,
+            } => self.deny_secret_grant(project, secret, agent).await,
+            Command::RestartCommands {
+                project,
+                runs,
+                secret,
+            } => self.restart_commands(project, runs, secret).await,
             Command::ListQuestions {
                 project,
                 open_only,

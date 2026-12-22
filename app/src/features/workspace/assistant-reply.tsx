@@ -1,5 +1,6 @@
 import { View, colorScheme, openUrl, token } from "nsh";
 import { TextView } from "nsh/base";
+import { hasSecretMask, SecretMaskLine, wrapSecretMasks } from "../secrets";
 import { ActivitySelectable } from "./activity-selectable";
 import { annotateTermSyntax } from "./term-syntax";
 
@@ -28,7 +29,11 @@ export type AssistantReplyProps = {
  * dark appearance keeps TextView's built-in highlighter.
  */
 export function AssistantReply(props: AssistantReplyProps) {
-  const sourceMarkdown = (): string => props.markdown();
+  const rawMarkdown = (): string => props.markdown();
+  const sourceMarkdown = (): string =>
+    looksLikeMarkdown(rawMarkdown())
+      ? wrapSecretMasks(rawMarkdown())
+      : rawMarkdown();
   const useTermSyntax = (): boolean => colorScheme() === "light";
   const replyDocument = () => {
     if (!useTermSyntax()) {
@@ -44,6 +49,10 @@ export function AssistantReply(props: AssistantReplyProps) {
       class="min-w-0 max-w-full overflow-hidden"
       messageText={sourceMarkdown}
     >
+      <If when={hasSecretMask(rawMarkdown()) && !looksLikeMarkdown(rawMarkdown())}>
+        <SecretMaskLine text={rawMarkdown} />
+      </If>
+      <If when={!hasSecretMask(rawMarkdown()) || looksLikeMarkdown(rawMarkdown())}>
       <TextView
         markdown={useTermSyntax() ? null : sourceMarkdown()}
         document={replyDocument()}
@@ -72,8 +81,13 @@ export function AssistantReply(props: AssistantReplyProps) {
           void openUrl(url).catch(() => undefined);
         }}
       />
+      </If>
     </ActivitySelectable>
   );
+}
+
+function looksLikeMarkdown(text: string): boolean {
+  return /(?:^|\n)(?:#{1,6} |\* |- |\d+\. |> |```)/.test(text) || text.includes("**");
 }
 
 /**

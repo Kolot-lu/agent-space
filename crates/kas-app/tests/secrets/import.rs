@@ -90,6 +90,21 @@ async fn import_reads_values_from_the_file_only() {
         .expect("imported");
     let value = fx.store.get(&stored.key()).expect("vault").expect("value");
     assert_eq!(value.expose(), "fake-import-value");
+    let project = fx
+        .deps
+        .projects
+        .get(fx.project)
+        .await
+        .expect("project")
+        .expect("loaded");
+    let repo_name = project
+        .repos()
+        .iter()
+        .find(|repo| repo.id() == fx.repo)
+        .expect("repo")
+        .name()
+        .as_str();
+    assert_eq!(stored.source(), Some(format!("{repo_name}/.env").as_str()));
     assert!(!events_debug(&fx.bus).contains("fake-import-value"));
 }
 

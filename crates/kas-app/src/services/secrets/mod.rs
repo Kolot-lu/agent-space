@@ -1,6 +1,9 @@
 //! Secret metadata, vault values and `.env*` import.
 
+mod audit;
+mod checks;
 mod env;
+mod presence;
 mod redact_repos;
 mod redaction;
 mod resolve;

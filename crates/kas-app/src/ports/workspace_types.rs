@@ -131,6 +131,17 @@ pub enum CandidateOutcome {
     },
 }
 
+/// Working-copy status of one repository, from the last fetch (no network).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepoGitStatus {
+    /// Paths from `git status --porcelain`.
+    pub dirty_files: u32,
+    /// Commits on HEAD that the upstream does not have.
+    pub ahead: u32,
+    /// Commits on the upstream that HEAD does not have.
+    pub behind: u32,
+}
+
 /// Result of [`super::Workspace::advance_target`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdvanceOutcome {

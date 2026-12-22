@@ -3,7 +3,7 @@
 use super::FakeWorkspace;
 use crate::ports::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, SyncOutcome, Workspace, WorktreeRemoval,
+    MergeOutcome, RepoGitStatus, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -256,5 +256,13 @@ impl Workspace for FakeWorkspace {
             return result;
         }
         Ok(AdvanceOutcome::Advanced)
+    }
+
+    async fn repo_status(&self, _repo: &Path) -> AppResult<RepoGitStatus> {
+        Ok(RepoGitStatus {
+            dirty_files: 0,
+            ahead: 0,
+            behind: 0,
+        })
     }
 }

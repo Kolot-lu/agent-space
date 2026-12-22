@@ -43,7 +43,7 @@ pub(super) fn unique_repo_name(
     }
 }
 
-fn slugify(raw: &str) -> String {
+pub(super) fn slugify(raw: &str) -> String {
     let mut out = String::new();
     let mut last_dash = false;
     for ch in raw.chars() {

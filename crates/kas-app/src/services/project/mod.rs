@@ -1,5 +1,6 @@
 //! Project create/list/get/delete/inspect/rescan/update use cases.
 
+mod add;
 mod build;
 mod identity;
 mod naming;
@@ -94,10 +95,10 @@ impl ProjectService {
     /// Returns [`AppError::NotFound`] when missing, validation/domain errors, or storage failures.
     pub async fn rescan(&self, id: ProjectId) -> AppResult<Project> {
         let mut project = self.get(id).await?;
+        let previous = project.repos().to_vec();
         let scan = self.deps.folder_scanner.scan(project.root()).await?;
         project.set_root(scan.root.clone())?;
-        let keep: HashMap<PathBuf, KeptRepo> = project
-            .repos()
+        let keep: HashMap<PathBuf, KeptRepo> = previous
             .iter()
             .map(|repo| {
                 (
@@ -110,7 +111,9 @@ impl ProjectService {
                 )
             })
             .collect();
-        let repos = self.build_repos(id, &scan, Some(&keep))?;
+        let mut repos = self.build_repos(id, &scan, Some(&keep))?;
+        self.keep_manual_repos(&previous, &mut repos, &scan.root)
+            .await?;
         project.set_repos(repos)?;
         self.save_and_publish(project).await
     }

@@ -13,6 +13,7 @@ import type { BudgetStatusDto } from "./BudgetStatusDto";
 import type { ChangesetDto } from "./ChangesetDto";
 import type { Checkpoint } from "./Checkpoint";
 import type { CleanupOutcome } from "./CleanupOutcome";
+import type { CommandId } from "./CommandId";
 import type { CommandRun } from "./CommandRun";
 import type { DoctorReport } from "./DoctorReport";
 import type { EnvFindingDto } from "./EnvFindingDto";
@@ -51,6 +52,7 @@ import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionDto } from "./QuestionDto";
 import type { RecordVersion } from "./RecordVersion";
+import type { RepoStatusDto } from "./RepoStatusDto";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
@@ -65,6 +67,7 @@ import type { RuleView } from "./RuleView";
 import type { SecretDto } from "./SecretDto";
 import type { SecretUseDto } from "./SecretUseDto";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
+import type { SensitiveString } from "./SensitiveString";
 import type { SkillViewDto } from "./SkillViewDto";
 import type { StaleRule } from "./StaleRule";
 import type { StorageReport } from "./StorageReport";
@@ -458,7 +461,27 @@ deleted_source: boolean, } | { "type": "secret_uses",
 /**
  * Audit rows, newest first.
  */
-uses: Array<SecretUseDto>, } | { "type": "questions", 
+uses: Array<SecretUseDto>, } | { "type": "secret_value", 
+/**
+ * Vault value. Travels UI ← daemon only after user presence.
+ */
+value: SensitiveString, } | { "type": "secret_rotated", 
+/**
+ * Updated metadata. The value is never included.
+ */
+secret: SecretDto, 
+/**
+ * Unfinished command ids that resolved this secret.
+ */
+affected_runs: Array<CommandId>, } | { "type": "repo_statuses", 
+/**
+ * Status rows in project repo order.
+ */
+statuses: Array<RepoStatusDto>, } | { "type": "restarted_commands", 
+/**
+ * Restarted runs.
+ */
+commands: Array<CommandRun>, } | { "type": "questions", 
 /**
  * Questions in list order.
  */

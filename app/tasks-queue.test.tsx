@@ -81,7 +81,7 @@ test("repo without merge checks explains direct approve", async () => {
   await app.waitFor(`id:tasks-queue-no-checks-${QUEUE_REPO_DOCS}`);
   const text = app.texts().join("\n");
   expect(text).toContain("Approve merges directly into the target branch");
-  expect(text).not.toContain("Repositories");
+  expect(app.shows(`id:tasks-queue-repositories-${QUEUE_REPO_DOCS}`)).toBe(true);
   expect(text).not.toContain("Set merge checks");
   expect(app.shows("id:tasks-queue-checks-editor")).toBe(false);
 });

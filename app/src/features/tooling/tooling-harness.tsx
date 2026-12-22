@@ -4,13 +4,14 @@ import { Window } from "nsh/desktop";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
 import { ProjectSettingsShell } from "../settings/project-settings-shell";
+import type { ProjectSettingsSection } from "../settings/project-settings-nav";
 import type { PickSkillFolder } from "./skills-controller";
 
 export type ToolingHarnessProps = {
   readonly ready: () => boolean;
   readonly client: DaemonClient;
   readonly project: Project;
-  readonly initialSection: "general" | "mcp" | "skills";
+  readonly initialSection: ProjectSettingsSection;
   readonly pickFolder?: PickSkillFolder;
   readonly onOpenSecrets?: () => void;
   readonly toolbar?: JSX.Element;

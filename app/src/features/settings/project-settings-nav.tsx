@@ -5,9 +5,11 @@ import { Badge, Button } from "../../ui";
 export type ProjectSettingsSection =
   | "general"
   | "agents"
+  | "repositories"
   | "mcp"
   | "skills"
   | "storage"
+  | "secrets"
   | "autonomy"
   | "history";
 
@@ -17,6 +19,8 @@ export type ProjectSettingsNavProps = {
   readonly projectName: string;
   /** Pending change items; the history badge is hidden at zero. */
   readonly pendingCount?: number;
+  /** Pending secret grant requests; the secrets badge is hidden at zero. */
+  readonly secretRequestCount?: number;
 };
 
 /**
@@ -25,12 +29,15 @@ export type ProjectSettingsNavProps = {
 export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
   const generalSelected = () => props.section === "general";
   const agentsSelected = () => props.section === "agents";
+  const repositoriesSelected = () => props.section === "repositories";
   const mcpSelected = () => props.section === "mcp";
   const skillsSelected = () => props.section === "skills";
   const storageSelected = () => props.section === "storage";
+  const secretsSelected = () => props.section === "secrets";
   const autonomySelected = () => props.section === "autonomy";
   const historySelected = () => props.section === "history";
   const pending = () => props.pendingCount ?? 0;
+  const secretRequests = () => props.secretRequestCount ?? 0;
   return (
     <View
       testID="project-settings-nav"
@@ -67,6 +74,58 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
         ].join(" ")}
       />
       <Button
+        label="Repositories"
+        icon="branch"
+        size="sm"
+        variant={repositoriesSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-repositories"
+        accessibilityLabel="Repositories"
+        onPress={() => props.onSelect("repositories")}
+        class={[
+          "justify-start w-full",
+          repositoriesSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
+      <Button
+        label="Storage"
+        icon="database"
+        size="sm"
+        variant={storageSelected() ? "default" : "ghost"}
+        testID="project-settings-nav-storage"
+        accessibilityLabel="Storage"
+        onPress={() => props.onSelect("storage")}
+        class={[
+          "justify-start w-full",
+          storageSelected() ? "bg-accent-soft" : "",
+        ].join(" ")}
+      />
+      <View class="flex-row items-center gap-1">
+        <Button
+          label="Secrets"
+          icon="key"
+          size="sm"
+          variant={secretsSelected() ? "default" : "ghost"}
+          testID="project-settings-nav-secrets"
+          accessibilityLabel={
+            secretRequests() > 0
+              ? `Secrets, ${secretRequests()} request`
+              : "Secrets"
+          }
+          onPress={() => props.onSelect("secrets")}
+          class={[
+            "justify-start flex-1 min-w-0",
+            secretsSelected() ? "bg-accent-soft" : "",
+          ].join(" ")}
+        />
+        <If when={secretRequests() > 0}>
+          <Badge
+            status="waiting"
+            label={String(secretRequests())}
+            testID="project-settings-nav-secrets-badge"
+          />
+        </If>
+      </View>
+      <Button
         label="MCP servers"
         icon="wrench"
         size="sm"
@@ -90,19 +149,6 @@ export function ProjectSettingsNav(props: ProjectSettingsNavProps) {
         class={[
           "justify-start w-full",
           skillsSelected() ? "bg-accent-soft" : "",
-        ].join(" ")}
-      />
-      <Button
-        label="Storage"
-        icon="database"
-        size="sm"
-        variant={storageSelected() ? "default" : "ghost"}
-        testID="project-settings-nav-storage"
-        accessibilityLabel="Storage"
-        onPress={() => props.onSelect("storage")}
-        class={[
-          "justify-start w-full",
-          storageSelected() ? "bg-accent-soft" : "",
         ].join(" ")}
       />
       <Button

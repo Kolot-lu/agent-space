@@ -44,4 +44,8 @@ created_at: UnixMillis,
 /**
  * Last metadata or value change as Unix milliseconds.
  */
-updated_at: UnixMillis, };
+updated_at: UnixMillis, 
+/**
+ * Import path `<repo>/<relative>`; omitted for manually created secrets.
+ */
+source?: string, };

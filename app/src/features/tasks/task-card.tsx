@@ -49,6 +49,19 @@ export function TaskCard(props: TaskCardProps) {
         {props.task.title}
       </Text>
       <View class="flex-row flex-wrap gap-1">
+        <Each of={taskRepoChips(props.task.spec.files)}>
+          {(repo) => (
+            <Chip
+              label={repo()}
+              icon="branch"
+              testID={
+                props.testID != null
+                  ? `${props.testID}-repo-${repo()}`
+                  : undefined
+              }
+            />
+          )}
+        </Each>
         <View class={chipClass()}>
           <Text class="text-[11px] text-muted-foreground">{props.task.role}</Text>
         </View>
@@ -104,6 +117,22 @@ function cardOverlap(props: TaskCardProps) {
   const overlaps = props.overlaps ?? [];
   const tasks = props.tasks ?? [];
   return overlapChipCopy(props.task.id, overlaps, taskTitles(tasks));
+}
+
+/** Repo chips from `repo:path` entries when a task touches named repositories. */
+export function taskRepoChips(files: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const file of files) {
+    const colon = file.indexOf(":");
+    if (colon <= 0) {
+      continue;
+    }
+    const name = file.slice(0, colon);
+    if (!names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
 }
 
 function resolveAssignee(

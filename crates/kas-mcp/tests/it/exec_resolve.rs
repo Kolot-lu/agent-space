@@ -108,5 +108,10 @@ async fn resolve_ungranted_opens_changeset() {
         .get(fx.project_id, id.parse().expect("id"))
         .await
         .expect("changeset exists");
-    assert_eq!(audit_rows(&fx).await.len(), 0);
+    let rows = audit_rows(&fx).await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].outcome(),
+        kas_domain::SecretUseOutcome::WaitingForUser
+    );
 }

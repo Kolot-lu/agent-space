@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub use super::workspace_types::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, SyncOutcome, WorktreeRemoval,
+    MergeOutcome, RepoGitStatus, SyncOutcome, WorktreeRemoval,
 };
 
 /// Creates and removes agent worktrees outside the user's repository.
@@ -227,4 +227,12 @@ pub trait Workspace: Send + Sync {
         expected: &str,
         commit: &str,
     ) -> AppResult<AdvanceOutcome>;
+
+    /// Dirty file count and ahead/behind versus the upstream of the last fetch.
+    ///
+    /// Does not contact the remote. Missing upstream yields ahead = 0, behind = 0.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn repo_status(&self, repo: &Path) -> AppResult<RepoGitStatus>;
 }

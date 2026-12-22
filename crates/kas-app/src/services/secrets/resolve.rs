@@ -1,18 +1,18 @@
 //! Resolve granted secrets for injection and list the audit trail.
 
 use super::SecretsService;
+use super::audit::agent_task;
 use crate::services::lookup::not_found;
-use crate::{AppError, AppResult, ProjectScope};
+use crate::{AppError, AppResult};
 use kas_domain::{
     Agent, AgentId, AgentWorkspace, Project, ProjectId, Redactor, RepoId, RoleFilter, RoleName,
-    Secret, SecretEnv, SecretId, SecretName, SecretScope, SecretUse, SecretUseId, SecretValue,
+    Secret, SecretEnv, SecretId, SecretName, SecretScope, SecretUseOutcome, SecretValue,
 };
 use std::collections::HashSet;
 use std::fmt::{self, Debug, Formatter};
 
 const NAME_MIN: usize = 1;
 const NAME_MAX: usize = 32;
-const COMMAND_MAX_CHARS: usize = 300;
 
 /// Request to resolve secret values for one command or UI action.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +45,12 @@ impl ResolvedSecrets {
     /// Names and values in request order.
     pub fn iter(&self) -> impl Iterator<Item = (&SecretName, &SecretValue)> {
         self.0.iter().map(|(name, value)| (name, value))
+    }
+
+    /// Secret names in request order. Values are omitted.
+    #[must_use]
+    pub fn names(&self) -> Vec<SecretName> {
+        self.0.iter().map(|(name, _)| name.clone()).collect()
     }
 
     /// Redactor built from these values.
@@ -94,35 +100,39 @@ impl SecretsService {
         for name in &request.names {
             matched.push(lookup_secret(&listed, name, &env, repo)?);
         }
-        if let Some(role) = agent.as_ref().map(|item| item.role().clone()) {
-            let denied = denied_secrets(&matched, &role);
+        if let Some(agent) = agent.as_ref() {
+            let denied = denied_without_once(self, &matched, agent);
             if !denied.is_empty() {
+                let denied_rows: Vec<Secret> = matched
+                    .iter()
+                    .filter(|secret| denied.iter().any(|(id, _, _)| *id == secret.id()))
+                    .cloned()
+                    .collect();
+                self.audit_rows(
+                    &request,
+                    &denied_rows,
+                    SecretUseOutcome::WaitingForUser,
+                    agent_task(self, agent).await,
+                )
+                .await?;
                 return Ok(SecretOutcome::NotGranted {
-                    role,
+                    role: agent.role().clone(),
                     secrets: denied,
                 });
             }
         }
         let resolved = self.load_values(&matched)?;
-        self.audit_ready(&request, &matched).await?;
+        self.audit_ready(&request, &matched, agent.as_ref()).await?;
+        if let Some(caller) = agent.as_ref() {
+            self.consume_once_grants(caller.id(), &matched);
+        }
         Ok(SecretOutcome::Ready(resolved))
     }
 
-    /// Newest injection rows of the scoped project.
-    ///
-    /// # Errors
-    /// Missing project or storage failures.
-    pub async fn list_uses(&self, scope: ProjectScope, limit: usize) -> AppResult<Vec<SecretUse>> {
-        let ProjectScope::Project(project) = scope else {
-            return Err(AppError::Validation(
-                "list_uses needs a project scope".into(),
-            ));
-        };
-        self.require_project(project).await?;
-        self.secrets().list_uses(project, limit).await
-    }
-
-    async fn load_request_agent(&self, agent: Option<AgentId>) -> AppResult<Option<Agent>> {
+    pub(super) async fn load_request_agent(
+        &self,
+        agent: Option<AgentId>,
+    ) -> AppResult<Option<Agent>> {
         let Some(id) = agent else {
             return Ok(None);
         };
@@ -142,28 +152,17 @@ impl SecretsService {
         }
         Ok(ResolvedSecrets(pairs))
     }
+}
 
-    async fn audit_ready(&self, request: &SecretRequest, matched: &[Secret]) -> AppResult<()> {
-        let command = request.command.as_deref().map(truncate_command);
-        let now = self.deps.clock.now();
-        for secret in matched {
-            let used = SecretUse::new(
-                SecretUseId::from_uuid(self.deps.ids.next_uuid()),
-                secret.id(),
-                request.project,
-                request.agent,
-                command.clone(),
-                now,
-            )
-            .map_err(AppError::from)?;
-            self.secrets().record_use(&used).await?;
-            self.deps.bus.publish(crate::AppEvent::SecretUsed {
-                project: request.project,
-                secret: secret.id(),
-            });
-        }
-        Ok(())
-    }
+fn denied_without_once(
+    service: &SecretsService,
+    matched: &[Secret],
+    agent: &Agent,
+) -> Vec<(SecretId, SecretName, RoleFilter)> {
+    denied_secrets(matched, agent.role())
+        .into_iter()
+        .filter(|(id, _, _)| !service.has_once_grant(agent.id(), *id))
+        .collect()
 }
 
 fn validate_names(names: &[SecretName]) -> AppResult<()> {
@@ -190,7 +189,7 @@ fn resolve_repo(
     agent: Option<&Agent>,
 ) -> AppResult<Option<RepoId>> {
     if let Some(repo) = requested {
-        super::service::require_repo(project, repo)?;
+        super::checks::require_repo(project, repo)?;
         return Ok(Some(repo));
     }
     Ok(agent.and_then(|item| match item.workspace() {
@@ -251,8 +250,4 @@ fn denied_secrets(matched: &[Secret], role: &RoleName) -> Vec<(SecretId, SecretN
         .filter(|secret| !secret.roles().matches(role))
         .map(|secret| (secret.id(), secret.name().clone(), secret.roles().clone()))
         .collect()
-}
-
-fn truncate_command(command: &str) -> String {
-    command.chars().take(COMMAND_MAX_CHARS).collect()
 }

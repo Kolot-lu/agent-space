@@ -11,7 +11,7 @@ use crate::{ProviderId, SecretId};
 use serde::{Deserialize, Serialize};
 use std::fmt::{self, Display, Formatter};
 
-pub use audit::SecretUse;
+pub use audit::{SecretUse, SecretUseOutcome};
 pub use dotenv::{
     DotenvParse, env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv,
 };

@@ -52,6 +52,17 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             project: project.clone(),
             repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
         },
+        Command::AddRepo {
+            project: project.clone(),
+            path: "/tmp/extra".into(),
+        },
+        Command::RemoveRepo {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
+        },
+        Command::GetRepoStatus {
+            project: project.clone(),
+        },
         Command::UpdateProject {
             id: project.clone(),
             name: None,
@@ -646,10 +657,34 @@ fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
         Command::ListSecretUses {
             project: project.clone(),
             limit: 10,
+            secret: None,
+            agent: None,
         },
         Command::SetSecretRoles {
             secret: secret.clone(),
             roles: kas_protocol::RoleFilterDto::All,
+        },
+        Command::RevealSecret {
+            secret: secret.clone(),
+        },
+        Command::RotateSecret {
+            secret: secret.clone(),
+            value: SensitiveString::new("fake-parity-rotated"),
+        },
+        Command::AllowSecretOnce {
+            project: project.clone(),
+            agent: kas_protocol::AgentId::new("00000000-0000-0000-0000-00000000000b"),
+            secret: secret.clone(),
+        },
+        Command::DenySecretGrant {
+            project: project.clone(),
+            secret: secret.clone(),
+            agent: None,
+        },
+        Command::RestartCommands {
+            project: project.clone(),
+            runs: Vec::new(),
+            secret: secret.clone(),
         },
     ]
     .into_iter()

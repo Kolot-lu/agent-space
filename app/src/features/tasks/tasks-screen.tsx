@@ -23,6 +23,7 @@ export type TasksScreenProps = {
   readonly loading?: boolean;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
   readonly onOpenRules?: () => void;
+  readonly onOpenRepositories?: () => void;
 };
 
 /**
@@ -97,6 +98,7 @@ export function TasksScreen(props: TasksScreenProps) {
             overlaps={boardOverlaps.overlaps()}
             selectedId={selectedId()}
             onSelect={(id) => selectedId.set(id)}
+            onOpenRepositories={props.onOpenRepositories}
           />
         </If>
       </View>

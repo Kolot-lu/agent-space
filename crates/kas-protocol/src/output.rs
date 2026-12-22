@@ -433,6 +433,28 @@ pub enum CommandOutput {
         /// Audit rows, newest first.
         uses: Vec<dto::SecretUseDto>,
     },
+    /// One secret value after reveal. The value is redacted in `Debug`.
+    SecretValue {
+        /// Vault value. Travels UI ← daemon only after user presence.
+        value: crate::SensitiveString,
+    },
+    /// Secret after rotate, plus unfinished runs that resolved it.
+    SecretRotated {
+        /// Updated metadata. The value is never included.
+        secret: dto::SecretDto,
+        /// Unfinished command ids that resolved this secret.
+        affected_runs: Vec<crate::ids::CommandId>,
+    },
+    /// Per-repo git status without a network fetch.
+    RepoStatuses {
+        /// Status rows in project repo order.
+        statuses: Vec<dto::RepoStatusDto>,
+    },
+    /// Command runs after restart.
+    RestartedCommands {
+        /// Restarted runs.
+        commands: Vec<crate::dto::CommandRun>,
+    },
     /// Questions of a project, newest first.
     Questions {
         /// Questions in list order.

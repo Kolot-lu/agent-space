@@ -2,12 +2,14 @@ import { Text, View } from "nsh";
 import type { Agent, CommandId, CommandRun, Project } from "../../generated";
 import {
   Button,
+  Chip,
   ExitPill,
   LoadingIndicator,
   LogView,
   Panel,
   type LogLine,
 } from "../../ui";
+import { repoNameForCwd } from "../repositories";
 import {
   exitPill,
   finishedNote,
@@ -84,12 +86,25 @@ export function FinishedSection(props: FinishedSectionProps) {
                       </If>
                     </View>
                     <View class="flex-1 min-w-0 gap-0.5" style={{ flexShrink: 1 }}>
-                      <Text
-                        class="font-mono text-[12px] leading-[17px] text-foreground"
-                        style={{ numberOfLines: 2 }}
-                      >
-                        {() => formatArgv(run().argv)}
-                      </Text>
+                      <View class="flex-row items-center gap-1.5 min-w-0">
+                        <If
+                          when={finishedRepoName(run(), props.projects)}
+                        >
+                          {(name) => (
+                            <Chip
+                              label={name()}
+                              icon="branch"
+                              testID={`commands-finished-repo-${run().id}`}
+                            />
+                          )}
+                        </If>
+                        <Text
+                          class="font-mono text-[12px] leading-[17px] text-foreground flex-1 min-w-0"
+                          style={{ numberOfLines: 2 }}
+                        >
+                          {() => formatArgv(run().argv)}
+                        </Text>
+                      </View>
                       <Text class="text-[12px] text-fg-3">
                         {() => formatEndedAt(run().finished_at)}
                       </Text>
@@ -160,4 +175,15 @@ export function FinishedSection(props: FinishedSectionProps) {
       </If>
     </View>
   );
+}
+
+function finishedRepoName(
+  run: CommandRun,
+  projects: readonly Project[] | null | undefined,
+): string | null {
+  const project = projects?.find((item) => item.id === run.project);
+  if (project == null) {
+    return null;
+  }
+  return repoNameForCwd(run.cwd, project.repos);
 }

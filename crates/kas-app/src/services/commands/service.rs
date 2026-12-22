@@ -5,9 +5,11 @@ use super::guard::guard_decision;
 use super::log_tap::DigestTap;
 use super::notify::{deliver_kill_notify, deliver_result_notify};
 use super::queue::{next_admitted, publish_load, requeue_waiting};
-use super::service_helpers::{load_run_agent, projects_with_running_heavy};
+use super::service_helpers::{
+    load_run_agent, projects_with_running_heavy, sample_rss_outside_lock,
+};
 use super::start_process::start_process;
-use super::state::{LiveProcess, State};
+use super::state::State;
 use super::types::{CommandDeps, RunCommandRequest};
 use crate::services::resources::ResourceGovernor;
 use crate::{AppError, AppEvent, AppResult, ProjectScope};
@@ -190,6 +192,14 @@ impl CommandService {
         super::secrets::reject_name_clash(&req.env, &req.secrets)?;
         let created = {
             let mut state = self.lock_state();
+            state.launches.insert(
+                id,
+                super::launch::LaunchKeep {
+                    env: req.env.clone(),
+                    secret_names: req.secrets.names(),
+                    wait: req.wait,
+                },
+            );
             state.envs.insert(id, req.env);
             state.secrets.insert(id, req.secrets);
             state.runs.insert(id, run.clone());
@@ -204,19 +214,7 @@ impl CommandService {
             run: created.clone(),
         });
         if class.is_heavy() {
-            let load = self.deps.monitor.sample();
-            let now = self.deps.clock.now();
-            self.refresh_limits();
-            {
-                let mut state = self.lock_state();
-                requeue_waiting(
-                    &mut state,
-                    &load,
-                    now,
-                    self.deps.bus.as_ref(),
-                    self.deps.storage.as_deref(),
-                );
-            }
+            self.requeue_waiting_now();
             self.drain_queue().await;
         } else if let Some(arc) = self.upgrade() {
             start_process(arc, id).await;
@@ -280,14 +278,4 @@ impl CommandService {
     pub(super) fn upgrade(&self) -> Option<Arc<Self>> {
         self.self_weak.upgrade()
     }
-}
-
-fn sample_rss_outside_lock(processes: &[(CommandId, LiveProcess)]) -> Vec<(CommandId, u64)> {
-    let mut updates = Vec::new();
-    for (id, process) in processes {
-        if let Some(bytes) = process.tree_rss_bytes() {
-            updates.push((*id, bytes));
-        }
-    }
-    updates
 }

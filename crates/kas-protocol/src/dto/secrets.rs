@@ -1,7 +1,7 @@
 //! Secret metadata and `.env*` scan/import DTOs. Values never appear here.
 
 use crate::dto::RoleFilterDto;
-use crate::ids::{AgentId, ProjectId, RepoId, SecretId, UnixMillis};
+use crate::ids::{AgentId, ProjectId, RepoId, SecretId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -39,6 +39,22 @@ pub struct SecretDto {
     pub created_at: UnixMillis,
     /// Last metadata or value change as Unix milliseconds.
     pub updated_at: UnixMillis,
+    /// Import path `<repo>/<relative>`; omitted for manually created secrets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<String>,
+}
+
+/// Result of one secret-use attempt, shown on the audit log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SecretUseOutcomeDto {
+    /// The value was injected into a command.
+    Injected,
+    /// The role was not granted; the user was asked.
+    WaitingForUser,
+    /// The user denied the grant.
+    Denied,
 }
 
 /// One recorded injection. Values and secret contents are never included.
@@ -56,6 +72,30 @@ pub struct SecretUseDto {
     pub command: Option<String>,
     /// When the injection was recorded, as Unix milliseconds.
     pub at: UnixMillis,
+    /// Task of the requesting agent, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task: Option<TaskId>,
+    /// Injected, waiting for the user, or denied. Omitted old rows mean injected.
+    #[serde(default = "injected_outcome")]
+    pub outcome: SecretUseOutcomeDto,
+}
+
+fn injected_outcome() -> SecretUseOutcomeDto {
+    SecretUseOutcomeDto::Injected
+}
+
+/// Working-copy status of one repository.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RepoStatusDto {
+    /// Repository this status belongs to.
+    pub repo: RepoId,
+    /// Paths from `git status --porcelain`.
+    pub dirty_files: u32,
+    /// Commits on HEAD that the upstream does not have.
+    pub ahead: u32,
+    /// Commits on the upstream that HEAD does not have.
+    pub behind: u32,
 }
 
 /// One key found in an `.env*` file. Values are never included.

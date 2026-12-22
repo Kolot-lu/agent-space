@@ -1,6 +1,7 @@
 //! In-memory command queue state (never held across `.await`).
 
 use super::guard::GuardState;
+use super::launch::LaunchKeep;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
 use crate::services::secrets::ResolvedSecrets;
@@ -42,6 +43,8 @@ pub(super) struct State {
     pub(super) envs: HashMap<CommandId, Vec<(String, String)>>,
     /// Resolved secrets held until spawn. Values never enter [`CommandRun`].
     pub(super) secrets: HashMap<CommandId, ResolvedSecrets>,
+    /// Env and secret names kept so a rotated secret can restart the same request.
+    pub(super) launches: HashMap<CommandId, LaunchKeep>,
     /// Per-run redactor kept until the process finishes.
     pub(super) redactors: HashMap<CommandId, Redactor>,
     /// Finished ids in completion order (capped).
@@ -77,6 +80,7 @@ impl State {
             kill_requests: HashMap::new(),
             envs: HashMap::new(),
             secrets: HashMap::new(),
+            launches: HashMap::new(),
             redactors: HashMap::new(),
             finished: VecDeque::new(),
             result_notified: HashSet::new(),
@@ -198,6 +202,7 @@ impl State {
         self.processes.remove(&id);
         self.kill_requests.remove(&id);
         self.drop_spawn_inputs(id);
+        self.launches.remove(&id);
         self.starting.remove(&id);
         self.result_notified.remove(&id);
         self.kill_notified.remove(&id);

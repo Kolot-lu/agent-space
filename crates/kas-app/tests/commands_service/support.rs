@@ -253,3 +253,22 @@ pub(crate) async fn await_deliveries(fx: &Fixture, count: usize) {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
+
+/// Secrets service over in-memory ports, sharing the fixture's deps.
+pub(crate) fn secrets_with(
+    fx: &Fixture,
+) -> (
+    kas_app::SecretsService,
+    Arc<kas_app::testing::FakeSecretRepo>,
+    Arc<kas_app::testing::InMemorySecretStore>,
+) {
+    let repo = Arc::new(kas_app::testing::FakeSecretRepo::new());
+    let store = Arc::new(kas_app::testing::InMemorySecretStore::new());
+    let secrets = kas_app::SecretsService::new(
+        fx.deps.clone(),
+        Arc::clone(&repo) as Arc<dyn kas_app::SecretRepo>,
+        Arc::new(kas_app::testing::FakeEnvFiles::new()) as Arc<dyn kas_app::ports::EnvFiles>,
+        Arc::clone(&store) as Arc<dyn kas_app::ports::SecretStore>,
+    );
+    (secrets, repo, store)
+}

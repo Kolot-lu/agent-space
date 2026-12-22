@@ -29,6 +29,17 @@ export function formatNodePath(
   return `${repo.name}:${item.path}`;
 }
 
+/** Repo chip for a plan node when the project has several repositories. */
+export function planRepoChip(
+  detail: NodeDetail,
+  repos: readonly ProjectRepo[],
+): string | null {
+  if (repos.length <= 1 || detail.view.node.repo == null) {
+    return null;
+  }
+  return repos.find((repo) => repo.id === detail.view.node.repo)?.name ?? null;
+}
+
 /**
  * Right-hand inspector for the selected plan node.
  */
@@ -68,6 +79,15 @@ export function NodePanel(props: NodePanelProps) {
         <Scroll class="flex-1 min-h-0 px-4 pb-4">
           <View class="gap-4 pt-3">
             <View class="flex-row flex-wrap items-center gap-1.5">
+              <If when={planRepoChip(detail()!, props.repos ?? [])}>
+                {(name) => (
+                  <Chip
+                    label={name()}
+                    icon="branch"
+                    testID="plan-node-repo-chip"
+                  />
+                )}
+              </If>
               <StatusPill
                 kind={planStatusKind(detail()!.view.progress.status)}
                 label={planStatusLabel(detail()!.view.progress.status)}

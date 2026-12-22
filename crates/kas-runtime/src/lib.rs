@@ -25,6 +25,7 @@ pub mod secrets;
 mod skills;
 mod storage;
 mod url_opener;
+mod user_presence;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -44,3 +45,4 @@ pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
 pub use skills::FsSkillFiles;
 pub use storage::FsStorageScanner;
 pub use url_opener::SystemUrlOpener;
+pub use user_presence::OsUserPresence;

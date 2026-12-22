@@ -3,6 +3,8 @@ import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { Project } from "../../generated";
 import { AutonomySettings } from "../autonomy";
 import { bindPendingChanges, ChangeHistoryScreen } from "../changesets";
+import { RepositoriesScreen } from "../repositories";
+import { bindSecretRequests, SecretsScreen } from "../secrets";
 import { StorageSettings } from "../storage";
 import { McpServersScreen, SkillsScreen } from "../tooling";
 import { ProjectAgentsSettings } from "./project-agents-settings";
@@ -44,6 +46,7 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
     props.initialSection ?? "general",
   );
   const pendingCount = signal(0);
+  const secretRequestCount = signal(0);
   const pickImage: PickProjectIconFn =
     props.pickImage ?? defaultPickProjectIcon;
   let appliedInitial = props.initialSection;
@@ -52,7 +55,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
   let stopPending = bindPendingChanges(boundClient, boundProject, (next) => {
     pendingCount.set(next.count);
   });
-  cleanup(() => stopPending());
+  let stopSecrets = bindSecretRequests(boundClient, boundProject, (next) => {
+    secretRequestCount.set(next.count);
+  });
+  cleanup(() => {
+    stopPending();
+    stopSecrets();
+  });
 
   effect(() => {
     const next = props.initialSection;
@@ -72,11 +81,16 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
       return;
     }
     stopPending();
+    stopSecrets();
     boundClient = client;
     boundProject = projectId;
     pendingCount.set(0);
+    secretRequestCount.set(0);
     stopPending = bindPendingChanges(client, projectId, (next) => {
       pendingCount.set(next.count);
+    });
+    stopSecrets = bindSecretRequests(client, projectId, (next) => {
+      secretRequestCount.set(next.count);
     });
   });
 
@@ -86,6 +100,7 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
         section={section()}
         projectName={props.project.name}
         pendingCount={pendingCount()}
+        secretRequestCount={secretRequestCount()}
         onSelect={section.set}
       />
       <View class="flex-1 min-w-0">
@@ -106,11 +121,21 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
             isReady={props.isReady}
           />
         </If>
+        <If when={section() === "repositories"}>
+          <RepositoriesScreen
+            client={props.client}
+            project={props.project}
+            pickFolder={props.pickFolder}
+          />
+        </If>
         <If when={section() === "mcp"}>
           <McpServersScreen
             client={props.client}
             project={props.project}
-            onOpenSecrets={props.onOpenSecrets}
+            onOpenSecrets={() => {
+              section.set("secrets");
+              props.onOpenSecrets?.();
+            }}
           />
         </If>
         <If when={section() === "skills"}>
@@ -122,6 +147,13 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
         </If>
         <If when={section() === "storage"}>
           <StorageSettings
+            client={props.client}
+            project={props.project}
+            nowMs={props.nowMs}
+          />
+        </If>
+        <If when={section() === "secrets"}>
+          <SecretsScreen
             client={props.client}
             project={props.project}
             nowMs={props.nowMs}

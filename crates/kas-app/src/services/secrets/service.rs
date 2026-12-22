@@ -1,13 +1,16 @@
 //! Secret metadata use cases and vault value storage.
 
+use super::checks::{matches_filters, require_repo, require_scope};
+use super::presence::UnavailablePresence;
 use super::types::NewSecret;
-use crate::ports::{SecretRepo, SecretStore};
+use crate::ports::{SecretRepo, SecretStore, UserPresence};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
-    Project, ProjectId, RepoId, RoleFilter, RoleName, Secret, SecretEnv, SecretId, SecretScope,
+    AgentId, Project, ProjectId, RepoId, RoleFilter, RoleName, Secret, SecretEnv, SecretId,
     SecretValue,
 };
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 
 /// Lists, stores and deletes project secrets. Values stay in [`SecretStore`].
 #[derive(Clone)]
@@ -16,6 +19,8 @@ pub struct SecretsService {
     secrets: Arc<dyn SecretRepo>,
     env_files: Arc<dyn crate::ports::EnvFiles>,
     pub(super) store: Arc<dyn SecretStore>,
+    pub(super) presence: Arc<dyn UserPresence>,
+    pub(super) once_grants: Arc<Mutex<HashSet<(AgentId, SecretId)>>>,
 }
 
 impl SecretsService {
@@ -32,6 +37,8 @@ impl SecretsService {
             secrets,
             env_files,
             store,
+            presence: Arc::new(UnavailablePresence),
+            once_grants: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 
@@ -150,6 +157,30 @@ impl SecretsService {
         Ok(secret)
     }
 
+    /// Replaces the vault value. Affected running commands are listed by the command service.
+    ///
+    /// # Errors
+    /// Returns not-found, domain, or storage failures.
+    pub async fn rotate(
+        &self,
+        scope: ProjectScope,
+        id: SecretId,
+        value: SecretValue,
+    ) -> AppResult<Secret> {
+        self.update(scope, id, None, Some(value)).await
+    }
+
+    /// Records the import path of a secret.
+    ///
+    /// # Errors
+    /// Returns not-found or storage failures.
+    pub(super) async fn set_source(&self, id: SecretId, source: String) -> AppResult<Secret> {
+        let mut secret = self.require_secret(id).await?;
+        secret.set_source(Some(source));
+        self.secrets.save(&secret).await?;
+        Ok(secret)
+    }
+
     /// Deletes metadata and the vault value.
     ///
     /// # Errors
@@ -226,65 +257,10 @@ impl SecretsService {
             })
     }
 
-    pub(super) async fn ensure_unique(
-        &self,
-        project: ProjectId,
-        scope: SecretScope,
-        env: &SecretEnv,
-        name: &kas_domain::SecretName,
-    ) -> AppResult<()> {
-        let items = self.secrets.list_by_project(project).await?;
-        if items
-            .iter()
-            .any(|secret| secret.scope() == scope && secret.env() == env && secret.name() == name)
-        {
-            return Err(AppError::AlreadyExists {
-                entity: "secret",
-                id: name.to_string(),
-            });
-        }
-        Ok(())
-    }
-
-    pub(super) async fn persist_new(&self, secret: &Secret, value: SecretValue) -> AppResult<()> {
-        self.store.set(&secret.key(), value)?;
-        if let Err(err) = self.secrets.save(secret).await {
-            let _ = self.store.delete(&secret.key());
-            return Err(err);
-        }
-        Ok(())
-    }
-
     pub(super) fn publish(&self, project: ProjectId) {
         if let Some(redaction) = self.deps.redaction.get() {
             redaction.mark_stale(project);
         }
         self.deps.bus.publish(AppEvent::SecretsChanged { project });
     }
-}
-
-pub(super) fn require_repo(project: &Project, repo: RepoId) -> AppResult<()> {
-    if project.repos().iter().any(|item| item.id() == repo) {
-        Ok(())
-    } else {
-        Err(AppError::Validation(format!(
-            "repo `{repo}` is not part of the project"
-        )))
-    }
-}
-
-pub(super) fn require_scope(project: &Project, scope: SecretScope) -> AppResult<()> {
-    match scope {
-        SecretScope::Project => Ok(()),
-        SecretScope::Repo { repo } => require_repo(project, repo),
-    }
-}
-
-fn matches_filters(secret: &Secret, repo: Option<RepoId>, env: Option<&SecretEnv>) -> bool {
-    let scope_ok = match (repo, secret.scope()) {
-        (None, _) | (Some(_), SecretScope::Project) => true,
-        (Some(want), SecretScope::Repo { repo }) => repo == want,
-    };
-    let env_ok = env.is_none_or(|want| secret.env() == want);
-    scope_ok && env_ok
 }

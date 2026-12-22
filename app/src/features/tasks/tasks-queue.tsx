@@ -34,6 +34,7 @@ export type TasksQueueProps = {
   readonly overlaps: readonly Overlap[];
   readonly selectedId: TaskId | null;
   readonly onSelect: (taskId: TaskId) => void;
+  readonly onOpenRepositories?: () => void;
 };
 
 /**
@@ -106,6 +107,7 @@ export function TasksQueue(props: TasksQueueProps) {
               selectedId={props.selectedId}
               busy={busy()}
               onSelect={props.onSelect}
+              onOpenRepositories={props.onOpenRepositories}
               onRetry={(id) =>
                 void retryQueueEntry(props.client, id, busy, error, entries)
               }

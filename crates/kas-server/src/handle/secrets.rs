@@ -133,11 +133,30 @@ impl Handler {
         .await
     }
 
-    pub(super) async fn list_secret_uses(&self, project: ProjectId, limit: u32) -> Outcome {
+    pub(super) async fn list_secret_uses(
+        &self,
+        project: ProjectId,
+        limit: u32,
+        secret: Option<SecretId>,
+        agent: Option<kas_protocol::AgentId>,
+    ) -> Outcome {
+        let secret = match secret.as_ref().map(parse_secret).transpose() {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
+        let agent = match agent.as_ref().map(mapping::parse_agent_id).transpose() {
+            Ok(id) => id,
+            Err(error) => return Outcome::Failure { error },
+        };
         self.with_project_id(project, |id| async move {
             match self
                 .secrets
-                .list_uses(kas_app::ProjectScope::Project(id), limit as usize)
+                .list_uses_filtered(
+                    kas_app::ProjectScope::Project(id),
+                    limit as usize,
+                    secret,
+                    agent,
+                )
                 .await
             {
                 Ok(uses) => match map_uses(self, &uses).await {
@@ -170,7 +189,24 @@ impl Handler {
         .await
     }
 
-    async fn with_secret_id<F, Fut>(&self, secret: SecretId, f: F) -> Outcome
+    pub(super) async fn with_project_secret<F, Fut>(
+        &self,
+        project: ProjectId,
+        secret: SecretId,
+        f: F,
+    ) -> Outcome
+    where
+        F: FnOnce(kas_domain::ProjectId, kas_domain::SecretId) -> Fut,
+        Fut: std::future::Future<Output = Outcome>,
+    {
+        self.with_secret_id(secret, |secret_id| async move {
+            self.with_project_id(project, |project_id| f(project_id, secret_id))
+                .await
+        })
+        .await
+    }
+
+    pub(super) async fn with_secret_id<F, Fut>(&self, secret: SecretId, f: F) -> Outcome
     where
         F: FnOnce(kas_domain::SecretId) -> Fut,
         Fut: std::future::Future<Output = Outcome>,
@@ -207,7 +243,7 @@ async fn map_uses(
     Ok(rows)
 }
 
-fn parse_secret(secret: &SecretId) -> Result<kas_domain::SecretId, ApiError> {
+pub(super) fn parse_secret(secret: &SecretId) -> Result<kas_domain::SecretId, ApiError> {
     mapping::secret_id(secret)
 }
 

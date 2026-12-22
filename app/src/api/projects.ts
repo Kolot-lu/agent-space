@@ -5,6 +5,7 @@ import type {
   ProjectIconInput,
   ProjectId,
   RepoId,
+  RepoStatusDto,
 } from "../generated";
 import type { DaemonClient } from "./client";
 import { expectOutput } from "./expect-output";
@@ -77,6 +78,86 @@ export async function rescanProject(
 ): Promise<Project> {
   const outcome = await client.request({ type: "rescan_project", id });
   return expectOutput(outcome, "project", "rescan_project").project;
+}
+
+/**
+ * Replaces the roles of a project repository (`set_repo_roles`).
+ */
+export async function setRepoRoles(
+  client: DaemonClient,
+  project: ProjectId,
+  repo: RepoId,
+  roles: string[],
+): Promise<Project> {
+  const outcome = await client.request({
+    type: "set_repo_roles",
+    project,
+    repo,
+    roles,
+  });
+  return expectOutput(outcome, "project", "set_repo_roles").project;
+}
+
+/**
+ * Makes a repository the project's primary repo (`set_primary_repo`).
+ */
+export async function setPrimaryRepo(
+  client: DaemonClient,
+  project: ProjectId,
+  repo: RepoId,
+): Promise<Project> {
+  const outcome = await client.request({
+    type: "set_primary_repo",
+    project,
+    repo,
+  });
+  return expectOutput(outcome, "project", "set_primary_repo").project;
+}
+
+/**
+ * Adds a git repository that may live outside the project root (`add_repo`).
+ */
+export async function addRepo(
+  client: DaemonClient,
+  project: ProjectId,
+  path: string,
+): Promise<Project> {
+  const outcome = await client.request({
+    type: "add_repo",
+    project,
+    path,
+  });
+  return expectOutput(outcome, "project", "add_repo").project;
+}
+
+/**
+ * Removes a repository from the project without deleting files (`remove_repo`).
+ */
+export async function removeRepo(
+  client: DaemonClient,
+  project: ProjectId,
+  repo: RepoId,
+): Promise<Project> {
+  const outcome = await client.request({
+    type: "remove_repo",
+    project,
+    repo,
+  });
+  return expectOutput(outcome, "project", "remove_repo").project;
+}
+
+/**
+ * Dirty file count and ahead/behind versus the last fetch (`get_repo_status`).
+ */
+export async function getRepoStatus(
+  client: DaemonClient,
+  project: ProjectId,
+): Promise<RepoStatusDto[]> {
+  const outcome = await client.request({
+    type: "get_repo_status",
+    project,
+  });
+  return expectOutput(outcome, "repo_statuses", "get_repo_status").statuses;
 }
 
 /**

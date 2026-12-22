@@ -24,6 +24,13 @@ fn request(
     }
 }
 
+async fn uses_of(fx: &super::support::Fx) -> Vec<kas_domain::SecretUse> {
+    fx.service
+        .list_uses(ProjectScope::Project(fx.project), 10)
+        .await
+        .expect("uses")
+}
+
 fn lead_only() -> RoleFilter {
     RoleFilter::Roles(vec![RoleName::new("lead").expect("role")])
 }
@@ -59,7 +66,7 @@ async fn lead_token(fx: &super::support::Fx) -> kas_domain::Secret {
 }
 
 #[tokio::test]
-async fn role_not_in_filter_is_not_granted_and_audits_nothing() {
+async fn role_not_in_filter_is_not_granted_and_audits_waiting() {
     let fx = fixture().await;
     let agent = core_worker(&fx).await;
     let secret = lead_token(&fx).await;
@@ -77,14 +84,15 @@ async fn role_not_in_filter_is_not_granted_and_audits_nothing() {
         }
         SecretOutcome::Ready(_) => panic!("expected NotGranted"),
     }
-    let uses = fx
-        .service
-        .list_uses(ProjectScope::Project(fx.project), 10)
-        .await
-        .expect("uses");
-    assert!(uses.is_empty(), "{uses:?}");
+    let uses = uses_of(&fx).await;
+    assert_eq!(uses.len(), 1);
+    assert_eq!(uses[0].secret(), secret.id());
+    assert_eq!(
+        uses[0].outcome(),
+        kas_domain::SecretUseOutcome::WaitingForUser
+    );
     assert!(
-        !fx.bus
+        fx.bus
             .published()
             .iter()
             .any(|event| matches!(event, AppEvent::SecretUsed { .. }))
@@ -250,11 +258,7 @@ async fn ready_writes_one_audit_row_and_event_without_the_value() {
         SecretOutcome::Ready(_) => {}
         SecretOutcome::NotGranted { .. } => panic!("expected Ready"),
     }
-    let uses = fx
-        .service
-        .list_uses(ProjectScope::Project(fx.project), 10)
-        .await
-        .expect("uses");
+    let uses = uses_of(&fx).await;
     assert_eq!(uses.len(), 1);
     assert_eq!(uses[0].secret(), secret.id());
     assert_eq!(uses[0].command(), Some("echo hi"));
@@ -288,15 +292,4 @@ async fn missing_vault_value_is_not_found() {
         err.to_string().contains("value for secret API_TOKEN"),
         "{err}"
     );
-}
-
-#[tokio::test]
-async fn list_uses_needs_a_project_scope() {
-    let fx = fixture().await;
-    let err = fx
-        .service
-        .list_uses(ProjectScope::Owner, 10)
-        .await
-        .expect_err("owner");
-    assert!(matches!(err, AppError::Validation(_)), "{err}");
 }

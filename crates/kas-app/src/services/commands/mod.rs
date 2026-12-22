@@ -4,6 +4,7 @@ mod admission;
 mod cwd;
 mod fair_order;
 mod guard;
+mod launch;
 mod log_ops;
 mod log_tap;
 mod notify;
