@@ -68,8 +68,8 @@ where
     Reap: Fn(),
 {
     soft_then_hard(
-        || signal_group(pid, "-TERM"),
-        || signal_group(pid, "-KILL"),
+        || signal_group(pid, "TERM"),
+        || signal_group(pid, "KILL"),
         || async {
             reap();
             group_alive(pid).await
@@ -82,22 +82,36 @@ where
 /// grandchild that ignores SIGTERM must still get SIGKILL after the root exited.
 #[cfg(unix)]
 async fn group_alive(pgid: u32) -> bool {
-    null_status("kill", &["-0", &format!("-{pgid}")])
+    null_status("kill", &group_signal_args("0", pgid))
         .await
         .is_ok_and(|status| status.success())
 }
 
+/// Arguments that signal process group `pgid` (`signal` is a name or `0`).
+///
+/// The `--` is required: procps-ng `kill` (Linux) reads a bare `-<pgid>` after a signal option
+/// as another option, fails with exit 1 and signals nothing, which looks like "group gone".
+#[cfg(unix)]
+fn group_signal_args(signal: &str, pgid: u32) -> [String; 4] {
+    [
+        "-s".to_owned(),
+        signal.to_owned(),
+        "--".to_owned(),
+        format!("-{pgid}"),
+    ]
+}
+
 #[cfg(unix)]
 async fn signal_group(pid: u32, signal: &str) -> Result<(), RuntimeError> {
-    let status = null_status("kill", &[signal, &format!("-{pid}")])
+    let status = null_status("kill", &group_signal_args(signal, pid))
         .await
-        .map_err(|source| RuntimeError::io(format!("kill {signal} -{pid}"), source))?;
+        .map_err(|source| RuntimeError::io(format!("kill -s {signal} -- -{pid}"), source))?;
     // Non-zero is fine when the group is already gone or the signal is refused.
     if status.success() || status.code() == Some(1) {
         Ok(())
     } else {
         Err(RuntimeError::message(format!(
-            "kill {signal} -{pid} exited with {status}"
+            "kill -s {signal} -- -{pid} exited with {status}"
         )))
     }
 }
@@ -154,11 +168,38 @@ async fn pid_alive(pid: u32) -> bool {
 }
 
 #[cfg(unix)]
-async fn null_status(program: &str, args: &[&str]) -> std::io::Result<std::process::ExitStatus> {
+async fn null_status(program: &str, args: &[String]) -> std::io::Result<std::process::ExitStatus> {
     tokio::process::Command::new(program)
         .args(args)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
         .await
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::group_signal_args;
+
+    #[test]
+    fn group_signal_args_separate_the_negative_pgid_from_options() {
+        assert_eq!(
+            group_signal_args("KILL", 42),
+            ["-s", "KILL", "--", "-42"].map(String::from)
+        );
+    }
+
+    /// Fails with the bare `kill -0 -<pgid>` form on procps-ng; passes everywhere with `--`.
+    #[tokio::test]
+    async fn group_alive_sees_a_live_group_then_a_dead_one() {
+        let mut command = tokio::process::Command::new("sleep");
+        command.arg("600").process_group(0);
+        let mut child = command.spawn().expect("spawn");
+        let pgid = child.id().expect("pid");
+        assert!(super::group_alive(pgid).await);
+        super::signal_group(pgid, "KILL").await.expect("signal");
+        child.wait().await.expect("reap");
+        assert!(!super::group_alive(pgid).await);
+    }
 }
