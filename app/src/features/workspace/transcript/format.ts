@@ -1,4 +1,10 @@
-import type { PermissionRequest, ToolCallStatus, ToolKind } from "../../../generated";
+import type {
+  AgentEventKind,
+  PermissionRequest,
+  SleepReason,
+  ToolCallStatus,
+  ToolKind,
+} from "../../../generated";
 import {
   TOOL_OUTPUT_COLLAPSE_CHARS,
   TOOL_OUTPUT_COLLAPSE_LINES,
@@ -49,6 +55,8 @@ export function formatNonToolTranscriptText(item: NonToolTranscriptItem): string
       return item.text;
     case "started":
       return "Started";
+    case "session":
+      return item.text;
     case "error":
       return item.message;
     case "limit":
@@ -151,4 +159,43 @@ export function truncateAtCharBoundary(text: string, maxChars: number): string {
   const last = text.charCodeAt(maxChars - 1);
   const end = last >= 0xd800 && last <= 0xdbff ? maxChars - 1 : maxChars;
   return `${text.slice(0, end)}…`;
+}
+
+type SessionEventKind = Extract<
+  AgentEventKind,
+  { readonly type: "session_closed" } | { readonly type: "session_resumed" }
+>;
+
+/**
+ * Timeline line for a closed or reopened agent session.
+ */
+export function sessionEventText(kind: SessionEventKind): string {
+  if (kind.type === "session_resumed") {
+    return kind.fresh
+      ? "Started a fresh session; context restored from task notes"
+      : "Session resumed";
+  }
+  return `Session closed to free memory (${sleepReasonText(kind.reason)})`;
+}
+
+/** Short reason in the "Session closed" line. */
+export function sleepReasonText(reason: SleepReason): string {
+  switch (reason.type) {
+    case "idle_timeout":
+      return `idle ${reason.minutes} min`;
+    case "task_done":
+      return "task approved";
+    case "low_memory":
+      return `memory at ${reason.used_percent} %`;
+    case "slot_needed":
+      return "slot needed";
+    case "manual":
+      return "by you";
+    case "daemon_restart":
+      return "after restart";
+    default: {
+      const _exhaustive: never = reason;
+      return _exhaustive;
+    }
+  }
 }

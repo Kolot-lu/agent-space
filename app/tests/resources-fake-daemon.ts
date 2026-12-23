@@ -5,6 +5,7 @@ import type {
   Command,
   CommandLimits,
   ServerMessage,
+  SessionPolicy,
 } from "../src/generated";
 import type { FakeWebSocket } from "../src/api/fake-socket";
 import {
@@ -15,7 +16,18 @@ import {
 
 export type ResourcesFakeState = {
   view: ResourceViewSample;
+  session?: SessionPolicy;
 };
+
+/** Daemon defaults: workers sleep after 15 min, coordinators after 60, automatic cap. */
+export const SAMPLE_SESSION_POLICY: SessionPolicy = {
+  worker_idle_minutes: 15,
+  coordinator_idle_minutes: 60,
+  sleep_on_task_done: true,
+  live_cap: { type: "auto" },
+};
+
+const SAMPLE_AUTO_CAP = 6;
 
 /**
  * In-memory daemon for Settings › Resources profile tests.
@@ -77,7 +89,31 @@ export function bindResourcesFakeDaemon(options: {
     answer(message.id, message.command);
   }
 
+  function replyPolicy(id: number): void {
+    reply({
+      type: "response",
+      id,
+      outcome: {
+        status: "success",
+        output: {
+          type: "session_policy",
+          policy: state.session ?? SAMPLE_SESSION_POLICY,
+          auto_cap: SAMPLE_AUTO_CAP,
+        },
+      },
+    });
+  }
+
   function answer(id: number, command: Command): void {
+    if (command.type === "get_session_policy") {
+      replyPolicy(id);
+      return;
+    }
+    if (command.type === "set_session_policy") {
+      state.session = command.policy;
+      replyPolicy(id);
+      return;
+    }
     if (command.type === "get_resources") {
       replyView(id);
       return;

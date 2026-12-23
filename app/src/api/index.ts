@@ -240,6 +240,14 @@ export {
   type StorageChangedHandler,
 } from "./storage";
 export {
+  getSessionPolicy,
+  getSessionSlots,
+  runSessionCommand,
+  setSessionPolicy,
+  type SessionAgentCommand,
+  type SessionPolicyView,
+} from "./sessions";
+export {
   getResources,
   setDeviceProfile,
   useAutomaticLimits,

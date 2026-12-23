@@ -1,4 +1,5 @@
 import type { AgentEvent, ToolCallStatus } from "../../../generated";
+import { sessionEventText } from "./format";
 import type { TranscriptItem } from "./types";
 
 /**
@@ -64,10 +65,18 @@ export function buildTranscriptItems(
       kind.type === "tool_result" ||
       kind.type === "usage" ||
       kind.type === "turn_finished" ||
-      kind.type === "compacted" ||
-      kind.type === "session_closed" ||
-      kind.type === "session_resumed"
+      kind.type === "compacted"
     ) {
+      index += 1;
+      continue;
+    }
+    if (kind.type === "session_closed" || kind.type === "session_resumed") {
+      items.push({
+        type: "session",
+        id: String(event.seq),
+        closed: kind.type === "session_closed",
+        text: sessionEventText(kind),
+      });
       index += 1;
       continue;
     }

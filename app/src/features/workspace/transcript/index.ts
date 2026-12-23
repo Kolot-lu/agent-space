@@ -6,6 +6,8 @@ export {
 export { buildTranscriptItems } from "./build";
 export {
   formatNonToolTranscriptText,
+  sessionEventText,
+  sleepReasonText,
   toolKindLabel,
   toolOutputLines,
   toolStatusLabel,

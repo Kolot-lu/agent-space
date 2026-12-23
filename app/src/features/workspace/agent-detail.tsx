@@ -9,6 +9,7 @@ import type {
 } from "../../generated";
 import { agentCommandHintFor, type CommandsStore } from "../commands";
 import type { AnswerPermissionFn } from "../permissions";
+import { agentSessionFacts, type SessionsStore } from "../sessions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
 import { EmptyState, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
@@ -63,6 +64,8 @@ export type AgentDetailProps = {
   readonly agents?: readonly Agent[];
   /** Device name, view-only flag and test hooks of the Details / Preview column. */
   readonly side?: AgentSideOptions;
+  /** Device-wide session slots (queue position, kept awake, closed limit wait). */
+  readonly sessions?: SessionsStore;
 } & AgentActionHandlers;
 
 /**
@@ -188,6 +191,8 @@ export function AgentDetail(props: AgentDetailProps) {
               onPause={props.onPause}
               onResume={props.onResume}
               onStop={props.onStop}
+              onSession={props.onSession}
+              session={agentSessionFacts(props.sessions, agentSig().id)}
               runAction={runAction}
             />
 
@@ -246,6 +251,9 @@ export function AgentDetail(props: AgentDetailProps) {
                   submitSend(agentSig(), text, attachments)
                 }
                 disabled={!agentActionFlags(agentSig().status).canSend}
+                placeholder={
+                  agentSig().status.type === "asleep" ? "Message to wake this agent" : undefined
+                }
                 sending={
                   props.busy === true &&
                   agentActionFlags(agentSig().status).canSend

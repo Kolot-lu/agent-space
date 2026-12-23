@@ -75,3 +75,16 @@ test("limitResumeHint returns HH:MM for the sidebar time slot", () => {
     }),
   ).toBe(formatLimitClock(RESET));
 });
+
+test("asleep has a hollow dot and a queued agent shows its slot position", () => {
+  const asleep = mapAgentStatus({ type: "asleep" });
+  expect(asleep.kind).toBe("asleep");
+  expect(asleep.dotClass).toContain("border-s-idle");
+  const queued = mapAgentStatus({ type: "created" }, 2);
+  expect([queued.kind, queued.label, queued.hint]).toEqual([
+    "queued",
+    "Queued",
+    "waiting for a slot (#2)",
+  ]);
+  expect(mapAgentStatus({ type: "idle" }, 1).label).toBe("Idle");
+});

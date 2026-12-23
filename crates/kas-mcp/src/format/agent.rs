@@ -1,13 +1,13 @@
 //! Agent one-line summaries and status labels.
 
-use kas_app::LimitState;
-use kas_domain::{Agent, AgentKind, AgentStatus, TokenUsage};
+use kas_app::{LimitState, QueuedStartView};
+use kas_domain::{Agent, AgentId, AgentKind, AgentStatus, TokenUsage};
 use time::{OffsetDateTime, UtcOffset};
 
 /// One-line agent summary (plain status labels; no limit timer lookup).
 #[must_use]
 pub(crate) fn format_agent(agent: &Agent) -> String {
-    format_agent_at(agent, None, UtcOffset::UTC)
+    format_agent_at(agent, None, UtcOffset::UTC, SessionNote::None)
 }
 
 /// Session facts `list_agents` adds to the status: queue position or a closed limit wait.
@@ -19,6 +19,36 @@ pub(crate) enum SessionNote {
     Queued(usize),
     /// Waiting on a limit with its session closed.
     LimitAsleep,
+}
+
+impl SessionNote {
+    /// Note for `agent` from the start queue and whether its session is live.
+    pub(crate) fn of(agent: AgentId, queued: &[QueuedStartView], live_session: bool) -> Self {
+        if let Some(index) = queued.iter().position(|start| start.agent == agent) {
+            Self::Queued(index + 1)
+        } else if live_session {
+            Self::None
+        } else {
+            Self::LimitAsleep
+        }
+    }
+}
+
+/// Status text with the session note applied (queued position, closed limit wait).
+#[must_use]
+pub(crate) fn noted_status(status: &AgentStatus, text: String, session: SessionNote) -> String {
+    match (session, status) {
+        (SessionNote::Queued(position), AgentStatus::Created | AgentStatus::Asleep) => {
+            format!("queued for a session slot (#{position})")
+        }
+        (SessionNote::LimitAsleep, AgentStatus::WaitingLimit { .. }) => {
+            format!(
+                "{} · asleep",
+                text.replace("waiting_limit", "waiting for limit")
+            )
+        }
+        _ => text,
+    }
 }
 
 /// One-line agent summary with limit wait times from active timers.
@@ -36,33 +66,21 @@ pub(crate) fn format_agent_with_limits(
             .map(|state| state.next_check_at),
         _ => None,
     };
-    let line = format_agent_at(agent, next_check, local_offset);
-    let status = format_agent_status(agent.status(), next_check, local_offset);
-    let noted = match (session, agent.status()) {
-        (SessionNote::Queued(position), AgentStatus::Created | AgentStatus::Asleep) => {
-            format!("queued for a session slot (#{position})")
-        }
-        (SessionNote::LimitAsleep, AgentStatus::WaitingLimit { .. }) => {
-            format!(
-                "{} · asleep",
-                status.replace("waiting_limit", "waiting for limit")
-            )
-        }
-        _ => return line,
-    };
-    line.replacen(&format!("status={status} "), &format!("status={noted} "), 1)
+    format_agent_at(agent, next_check, local_offset, session)
 }
 
 fn format_agent_at(
     agent: &Agent,
     next_check_at: Option<OffsetDateTime>,
     local_offset: UtcOffset,
+    session: SessionNote,
 ) -> String {
+    let status = format_agent_status(agent.status(), next_check_at, local_offset);
     format!(
         "{} id={} status={} role={} kind={} tokens={}",
         agent.name(),
         agent.id(),
-        format_agent_status(agent.status(), next_check_at, local_offset),
+        noted_status(agent.status(), status, session),
         agent.role(),
         format_agent_kind(agent.kind()),
         format_tokens(agent.token_usage())

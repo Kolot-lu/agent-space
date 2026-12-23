@@ -1,3 +1,4 @@
+import type { JSX } from "nsh";
 import { Text, View } from "nsh";
 import type { AttachmentCache } from "../../api";
 import type { AttachmentDto } from "../../generated";
@@ -96,6 +97,28 @@ export function ActivityStartedRow(props: ActivityItemProps) {
   );
 }
 
+/** Session closed to free memory (moon), or reopened (refresh). */
+export function ActivitySessionRow(props: ActivityItemProps) {
+  const closed = () => {
+    const item = props.item();
+    return item.type === "session" && item.closed;
+  };
+  const text = () => {
+    const item = props.item();
+    return item.type === "session" ? item.text : "";
+  };
+  return (
+    <IconNote testID={`activity-session-${props.item().id}`} text={text}>
+      <If
+        when={closed()}
+        else={<Icon name="refresh" size={12} color="term-dim" decorative />}
+      >
+        <Icon name="moon" size={12} color="term-dim" decorative />
+      </If>
+    </IconNote>
+  );
+}
+
 /** Agent error line. */
 export function ActivityErrorRow(props: ActivityItemProps) {
   return (
@@ -125,17 +148,9 @@ export function ActivityLimitRow(props: ActivityItemProps) {
     });
   };
   return (
-    <ActivitySelectable
-      testID={`activity-limit-${props.item().id}`}
-      messageText={text}
-    >
-      <View class="flex-row items-start gap-1.5">
-        <Icon name="clock" size={12} color="term-dim" decorative />
-        <Text class="flex-1 font-mono text-[12px] leading-[18px] text-term-dim">
-          {text}
-        </Text>
-      </View>
-    </ActivitySelectable>
+    <IconNote testID={`activity-limit-${props.item().id}`} text={text}>
+      <Icon name="clock" size={12} color="term-dim" decorative />
+    </IconNote>
   );
 }
 
@@ -202,6 +217,24 @@ export function ActivityPlanRow(props: ActivityItemProps) {
             </Text>
           )}
         </Each>
+      </View>
+    </ActivitySelectable>
+  );
+}
+
+/** Muted mono line after a small glyph (limit and session notes). */
+function IconNote(props: {
+  readonly testID: string;
+  readonly text: () => string;
+  readonly children: JSX.Element;
+}) {
+  return (
+    <ActivitySelectable testID={props.testID} messageText={props.text}>
+      <View class="flex-row items-start gap-1.5">
+        {props.children}
+        <Text class="flex-1 font-mono text-[12px] leading-[18px] text-term-dim">
+          {props.text}
+        </Text>
       </View>
     </ActivitySelectable>
   );

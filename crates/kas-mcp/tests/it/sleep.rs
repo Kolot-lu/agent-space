@@ -23,6 +23,12 @@ async fn sleep_agent_closes_the_session_and_send_input_wakes_it() {
         .clone();
     assert_eq!(status, AgentStatus::Asleep);
 
+    let activity = call_coord_tool(&fx, "get_agent_activity", &agent).await;
+    assert!(
+        activity.contains("status=asleep (wakes on next message)"),
+        "unexpected: {activity}"
+    );
+
     let again = call_coord_tool(&fx, "sleep_agent", &agent).await;
     assert!(again.starts_with("error:"), "asleep twice: {again}");
 

@@ -10,6 +10,7 @@ import type {
   Task,
 } from "../../generated";
 import type { CommandsStore } from "../commands";
+import type { SessionsStore } from "../sessions";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import type { ProviderSetupStore } from "../providers";
@@ -42,6 +43,8 @@ export type WorkspaceScreenProps = {
   readonly iconCache?: ProjectIconCache;
   /** Session-owned commands store (waiting lines on agent rows). */
   readonly commandsStore?: CommandsStore;
+  /** Session-owned agent session slots (sidebar chip, queued / asleep states). */
+  readonly sessionsStore?: SessionsStore;
   readonly onBack?: () => void;
   readonly onProviders?: () => void;
   readonly onSettings?: () => void;
@@ -245,6 +248,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}
         commandsStore={props.commandsStore}
+        sessionsStore={props.sessionsStore}
         onBack={props.onBack}
         onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
         onSelectTasks={() => nav.clearAndSelect({ type: "tasks" })}
@@ -283,6 +287,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         tasksLoading={tasksLoading()}
         messagesLoading={messagesLoading()}
         commandsStore={props.commandsStore}
+        sessionsStore={props.sessionsStore}
         onSelectCommands={props.onCommands}
         onSelectAgentById={nav.selectAgentById}
         onSelectRules={() => nav.clearAndSelect({ type: "rules" })}

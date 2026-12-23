@@ -2,11 +2,13 @@ import {
   answerPermission,
   pauseAgent,
   resumeAgent,
+  runSessionCommand,
   sendInput,
   sendToCoordinator,
   errorMessage,
   stopAgent,
   type DaemonClient,
+  type SessionAgentCommand,
 } from "../../api";
 import type {
   Agent,
@@ -52,12 +54,12 @@ async function withBusy(
   }
 }
 
-/** Pause / resume / stop and upsert the agent. */
+/** Pause / resume / stop / sleep / wake / start-now and upsert the agent. */
 export async function controlAgent(
   client: DaemonClient,
   flags: WorkspaceBusy,
   agent: Agent,
-  kind: "pause" | "resume" | "stop",
+  kind: "pause" | "resume" | "stop" | SessionAgentCommand,
 ): Promise<void> {
   await withBusy(flags, async () => {
     const updated =
@@ -65,7 +67,9 @@ export async function controlAgent(
         ? await pauseAgent(client, agent.id)
         : kind === "resume"
           ? await resumeAgent(client, agent.id)
-          : await stopAgent(client, agent.id);
+          : kind === "stop"
+            ? await stopAgent(client, agent.id)
+            : await runSessionCommand(client, kind, agent.id);
     upsertAgent(flags.agents, updated);
   });
 }

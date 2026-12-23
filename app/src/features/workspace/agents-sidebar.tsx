@@ -3,6 +3,7 @@ import { Button as NshButton, Collapsible } from "nsh/base";
 import type { ProjectIconCache } from "../../api";
 import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
 import type { CommandsStore } from "../commands";
+import { SessionSlotsChip, type SessionsStore } from "../sessions";
 import { Button, Icon, IconButton } from "../../ui";
 import { SidebarBrand, SidebarFooter } from "./agents-sidebar-chrome";
 import { AgentsGroupBody } from "./agents-sidebar-group";
@@ -30,6 +31,8 @@ export type AgentsSidebarProps = {
   readonly loading?: boolean;
   /** Session-owned commands store for per-agent waiting lines. */
   readonly commandsStore?: CommandsStore;
+  /** Device-wide session slots: header chip and queued positions on rows. */
+  readonly sessionsStore?: SessionsStore;
   /** Unused in the sidebar chrome; project exit is via the top-bar switcher. */
   readonly onBack?: () => void;
   readonly onSelectFeed?: () => void;
@@ -202,6 +205,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             ordered={ordered()}
             providers={props.providers}
             commandsStore={props.commandsStore}
+            queuePosition={props.sessionsStore?.queuePosition}
             onSelectCommands={props.onSelectCommands}
             onSelect={props.onSelect}
           />
@@ -246,6 +250,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             </Text>
           </If>
         </View>
+        <If when={props.sessionsStore}>
+          {(sessions) => (
+            <View class="px-1.5 pb-1.5 flex-none flex-row">
+              <SessionSlotsChip store={sessions()} agents={props.agents ?? []} />
+            </View>
+          )}
+        </If>
       </Collapsible>
       <SidebarFooter
         onSelectProjects={props.onSelectProjects}

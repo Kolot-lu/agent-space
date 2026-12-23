@@ -4,11 +4,13 @@ import {
   AgentCommandLine,
   type AgentCommandHint,
 } from "../commands";
+import type { AgentSessionFacts } from "../sessions";
 import { Badge, Chip, ProviderModelChip } from "../../ui";
 import { AgentDetailActions } from "./agent-detail-actions";
 import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 import { AgentLimitPill } from "./agent-limit-pill";
-import { mapAgentStatus } from "./agent-status";
+import { agentSessionAction } from "./agent-actions";
+import { agentStatusPillLabel, mapAgentStatus } from "./agent-status";
 import {
   formatTokenCount,
   formatTokenUsageDetail,
@@ -27,12 +29,17 @@ export type AgentDetailHeaderProps = {
   readonly providerLabel: string;
   readonly modelLabel: string;
   readonly runAction: AgentRunAction;
+  /** Session slot facts from the sessions store (queue position, closed limit wait). */
+  readonly session?: AgentSessionFacts;
 } & AgentActionHandlers;
+
 
 /**
  * Agent name, status, and pause/resume/stop in the chat header.
  */
 export function AgentDetailHeader(props: AgentDetailHeaderProps) {
+  const queuePosition = () => props.session?.queuePosition ?? null;
+  const waiting = () => props.waitLabel != null && props.waitLabel !== "";
   return (
     <View class="px-5 py-3 border-b border-border gap-2 flex-none">
       <View class="flex-row items-center gap-2 flex-wrap">
@@ -48,19 +55,29 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
             <Badge
               testID="workspace-detail-status"
               status={
-                props.waitLabel != null && props.waitLabel !== ""
+                waiting()
                   ? "waiting"
-                  : mapAgentStatus(props.agent.status).kind
+                  : mapAgentStatus(props.agent.status, queuePosition()).kind
               }
               label={
-                props.waitLabel != null && props.waitLabel !== ""
-                  ? props.waitLabel
-                  : mapAgentStatus(props.agent.status).label
+                waiting()
+                  ? props.waitLabel!
+                  : agentStatusPillLabel(props.agent.status, queuePosition())
               }
             />
           }
         >
           <AgentLimitPill limit={props.limit!} nowMs={props.nowMs} />
+          <If when={props.session?.limitAsleep === true}>
+            <Badge testID="workspace-detail-limit-asleep" status="asleep" label="asleep" />
+          </If>
+        </If>
+        <If when={props.session?.keptAwake === true}>
+          <Chip
+            testID="workspace-detail-kept-awake"
+            icon="terminal"
+            label="Kept awake: dev server running"
+          />
         </If>
         <If when={props.commandHint}>
           {(hint) => (
@@ -73,14 +90,22 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
           )}
         </If>
         <View class="flex-1" />
-        <AgentDetailActions
-          agent={props.agent}
-          busy={props.busy}
-          onPause={props.onPause}
-          onResume={props.onResume}
-          onStop={props.onStop}
-          runAction={props.runAction}
-        />
+        <View class="flex-row items-center gap-2 flex-none">
+          <AgentDetailActions
+            agent={props.agent}
+            busy={props.busy}
+            onPause={props.onPause}
+            onResume={props.onResume}
+            onStop={props.onStop}
+            onSession={props.onSession}
+            session={agentSessionAction(
+              props.agent.status,
+              queuePosition() != null,
+              props.session?.limitAsleep === true,
+            )}
+            runAction={props.runAction}
+          />
+        </View>
       </View>
       <View class="flex-row items-center gap-2 flex-wrap">
         <Text

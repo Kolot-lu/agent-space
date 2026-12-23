@@ -37,6 +37,13 @@ export type TranscriptItem =
       readonly output?: string;
     }
   | { readonly type: "started"; readonly id: string }
+  | {
+      /** Session closed to free memory, or reopened. */
+      readonly type: "session";
+      readonly id: string;
+      readonly closed: boolean;
+      readonly text: string;
+    }
   | { readonly type: "error"; readonly id: string; readonly message: string }
   | {
       readonly type: "limit";

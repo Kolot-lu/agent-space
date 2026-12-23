@@ -13,24 +13,18 @@ export type AgentStatusView = {
   readonly dotClass: string;
 };
 
-const DOT: Record<StatusKind, string> = {
-  running: "bg-s-run",
-  idle: "bg-s-idle",
-  waiting: "bg-s-wait",
-  permission: "bg-s-perm",
-  paused: "bg-s-pause",
-  failed: "bg-s-fail",
-  done: "bg-s-done",
-  queued: "bg-s-queue",
-  todo: "bg-s-idle",
-  review: "bg-s-wait",
-};
-
 /**
  * Maps every {@link AgentStatus} variant to design colours and labels.
  * Keep all status presentation here — do not scatter string switches in UI.
+ * `queuePosition` (1-based) marks an agent waiting for a session slot.
  */
-export function mapAgentStatus(status: AgentStatus): AgentStatusView {
+export function mapAgentStatus(
+  status: AgentStatus,
+  queuePosition: number | null = null,
+): AgentStatusView {
+  if (queuePosition != null && (status.type === "created" || status.type === "asleep")) {
+    return view("queued", "Queued", `waiting for a slot (#${queuePosition})`);
+  }
   switch (status.type) {
     case "created":
       return view("queued", "Created", "created");
@@ -49,7 +43,7 @@ export function mapAgentStatus(status: AgentStatus): AgentStatusView {
     case "paused":
       return view("paused", "Paused", "paused");
     case "asleep":
-      return view("idle", "Asleep", "asleep");
+      return view("asleep", "Asleep", "asleep");
     case "stopped":
       return view("idle", "Stopped", "stopped");
     case "failed":
@@ -66,8 +60,26 @@ function view(kind: StatusKind, label: string, hint: string): AgentStatusView {
     kind,
     label,
     hint,
-    dotClass: DOT[kind],
+    dotClass: statusToken(kind).dotClass,
   };
+}
+
+/**
+ * Status pill text in the agent detail header: asleep and queued agents say what
+ * happens next.
+ */
+export function agentStatusPillLabel(
+  status: AgentStatus,
+  queuePosition: number | null,
+): string {
+  const view = mapAgentStatus(status, queuePosition);
+  if (view.kind === "queued" && queuePosition != null) {
+    return `Queued for a session slot (#${queuePosition})`;
+  }
+  if (view.kind === "asleep") {
+    return "Asleep · wakes on your next message";
+  }
+  return view.label;
 }
 
 /**

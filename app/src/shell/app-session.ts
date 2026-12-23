@@ -7,6 +7,7 @@ import {
 } from "../api";
 import { createCommandsStore } from "../features/commands";
 import { createProviderSetupStore } from "../features/providers";
+import { createSessionsStore } from "../features/sessions";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type {
   AppSettingsSection,
@@ -72,6 +73,7 @@ export function createAppSession() {
   const iconCache = signal<ProjectIconCache | null>(null);
   const providerSetup = createProviderSetupStore();
   const commands = createCommandsStore();
+  const sessions = createSessionsStore();
   const limits = createLimitsSession();
   const accountUsage = createAccountUsageSession();
   const usage = createUsageSession();
@@ -96,6 +98,7 @@ export function createAppSession() {
     iconCache,
     providerSetup,
     commands,
+    sessions,
     limits,
     accountUsage,
     usage,
@@ -273,6 +276,7 @@ export function createAppSession() {
     providers,
     providerSetup,
     commands,
+    sessions,
     limits,
     accountUsage,
     usage,

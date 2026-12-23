@@ -2,11 +2,10 @@
 
 use crate::app::McpApp;
 use crate::format::{
-    app_err, format_agent, format_agent_activity, format_agent_event, format_message, map_app_list,
-    map_app_result, text_err, text_ok,
+    SessionNote, app_err, format_agent, format_agent_activity, format_agent_event, format_message,
+    map_app_list, map_app_result, text_err, text_ok,
 };
-use crate::handler::McpHandler;
-use crate::handler::tool_prelude::*;
+use crate::handler::{McpHandler, tool_prelude::*};
 use crate::resolve::{
     DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_permission_mode,
     permission_mode_rank, project_scope, require_coord_agent, require_coord_caller,
@@ -82,8 +81,15 @@ impl McpHandler {
             },
             None => None,
         };
-        let mut text =
-            format_agent_activity(&activity, last_report.as_ref(), self.app.local_offset());
+        let agents = self.app.agents();
+        let (_, _, queued) = agents.slots_snapshot();
+        let session = SessionNote::of(agent.id(), &queued, agents.has_live_session(agent.id()));
+        let mut text = format_agent_activity(
+            &activity,
+            last_report.as_ref(),
+            self.app.local_offset(),
+            session,
+        );
         if let Some(line) = crate::handler::question_fmt::waiting_for_agent(
             &self.app,
             caller.project_id,

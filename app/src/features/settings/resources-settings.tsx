@@ -7,6 +7,7 @@ import type { CommandsStore } from "../commands";
 import { DeviceProfileCard } from "./device-profile-card";
 import { customLimitFields } from "./resources-copy";
 import { ResourcesLimitsCard } from "./resources-limits-card";
+import { SessionPolicyCard } from "./session-policy-card";
 import { createResourcesProfileController } from "./resources-profile";
 import { SettingsPage } from "./settings-page";
 import {
@@ -25,7 +26,7 @@ export type ResourcesSettingsProps = {
 };
 
 /**
- * Settings › Resources: device profile, storage summary, and command limits.
+ * Settings › Resources: device profile, agent sessions, storage summary, and command limits.
  */
 export function ResourcesSettings(props: ResourcesSettingsProps) {
   const store = props.store;
@@ -154,6 +155,9 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
           {(view) => (
             <DeviceProfileCard view={view()} controller={profile} />
           )}
+        </If>
+        <If when={props.client}>
+          {(client) => <SessionPolicyCard client={client()} />}
         </If>
         <If when={props.client != null && (props.projects?.length ?? 0) > 0}>
           <ResourcesStorageSummary

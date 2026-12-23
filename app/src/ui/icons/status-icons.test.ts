@@ -12,6 +12,7 @@ test("every status token resolves to a vendored icon", () => {
     failed: statusToken("failed").icon,
     done: statusToken("done").icon,
     queued: statusToken("queued").icon,
+    asleep: statusToken("asleep").icon,
     todo: statusToken("todo").icon,
     review: statusToken("review").icon,
   };

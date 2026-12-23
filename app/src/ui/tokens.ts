@@ -16,6 +16,7 @@ export type StatusKind =
   | "failed"
   | "done"
   | "queued"
+  | "asleep"
   | "todo"
   | "review";
 
@@ -29,6 +30,8 @@ export type StatusToken = {
   /** Theme color token for the status tint background. */
   readonly bgToken: string;
   readonly className: string;
+  /** Classes of the small status dot (filled, or a ring for asleep). */
+  readonly dotClass: string;
 };
 
 const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
@@ -39,6 +42,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-run",
     bgToken: "s-run-bg",
     className: "text-s-run bg-s-run-bg",
+    dotClass: "bg-s-run",
   },
   idle: {
     kind: "idle",
@@ -47,6 +51,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-idle",
     bgToken: "s-idle-bg",
     className: "text-s-idle bg-s-idle-bg",
+    dotClass: "bg-s-idle",
   },
   waiting: {
     kind: "waiting",
@@ -55,6 +60,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-wait",
     bgToken: "s-wait-bg",
     className: "text-s-wait bg-s-wait-bg",
+    dotClass: "bg-s-wait",
   },
   permission: {
     kind: "permission",
@@ -63,6 +69,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-perm",
     bgToken: "s-perm-bg",
     className: "text-s-perm bg-s-perm-bg",
+    dotClass: "bg-s-perm",
   },
   paused: {
     kind: "paused",
@@ -71,6 +78,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-pause",
     bgToken: "s-pause-bg",
     className: "text-s-pause bg-s-pause-bg",
+    dotClass: "bg-s-pause",
   },
   failed: {
     kind: "failed",
@@ -79,6 +87,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-fail",
     bgToken: "s-fail-bg",
     className: "text-s-fail bg-s-fail-bg",
+    dotClass: "bg-s-fail",
   },
   done: {
     kind: "done",
@@ -87,6 +96,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-done",
     bgToken: "s-done-bg",
     className: "text-s-done bg-s-done-bg",
+    dotClass: "bg-s-done",
   },
   queued: {
     kind: "queued",
@@ -95,6 +105,16 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-queue",
     bgToken: "s-queue-bg",
     className: "text-s-queue bg-s-queue-bg",
+    dotClass: "bg-s-queue",
+  },
+  asleep: {
+    kind: "asleep",
+    label: "Asleep",
+    icon: "moon",
+    colorToken: "s-idle",
+    bgToken: "s-idle-bg",
+    className: "text-s-idle bg-s-idle-bg",
+    dotClass: "bg-transparent border-[1.5px] border-s-idle",
   },
   todo: {
     kind: "todo",
@@ -103,6 +123,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-idle",
     bgToken: "s-idle-bg",
     className: "text-s-idle bg-s-idle-bg",
+    dotClass: "bg-s-idle",
   },
   review: {
     kind: "review",
@@ -111,6 +132,7 @@ const STATUS_TOKENS: Record<StatusKind, StatusToken> = {
     colorToken: "s-wait",
     bgToken: "s-wait-bg",
     className: "text-s-wait bg-s-wait-bg",
+    dotClass: "bg-s-wait",
   },
 };
 
@@ -124,6 +146,7 @@ export const STATUS_KINDS: readonly StatusKind[] = [
   "failed",
   "done",
   "queued",
+  "asleep",
   "todo",
   "review",
 ];

@@ -34,13 +34,7 @@ impl McpHandler {
         let agents = self.app.agents();
         let (_, _, queued) = agents.slots_snapshot();
         let note = |agent: &kas_domain::Agent| {
-            if let Some(index) = queued.iter().position(|start| start.agent == agent.id()) {
-                SessionNote::Queued(index + 1)
-            } else if !agents.has_live_session(agent.id()) {
-                SessionNote::LimitAsleep
-            } else {
-                SessionNote::None
-            }
+            SessionNote::of(agent.id(), &queued, agents.has_live_session(agent.id()))
         };
         Ok(map_app_list(
             agents.list(project).await,

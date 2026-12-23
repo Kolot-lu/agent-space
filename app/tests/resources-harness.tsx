@@ -8,7 +8,7 @@ import {
 } from "../src/features/commands";
 import { ResourcesSettings } from "../src/features/settings";
 import type { Command } from "../src/generated";
-import { bindResourcesFakeDaemon } from "./resources-fake-daemon";
+import { SAMPLE_SESSION_POLICY, bindResourcesFakeDaemon } from "./resources-fake-daemon";
 import { sampleResourceView } from "./resources-sample";
 
 export type ResourcesHarnessView =
@@ -27,7 +27,18 @@ export function mountResourcesView(view: ResourcesHarnessView): void {
   function Harness() {
     const commandLog = signal("");
     const kind = view === "toast" ? "personal" : view;
-    const state = { view: sampleResourceView(kind) };
+    const state = {
+      view: sampleResourceView(kind),
+      session:
+        view === "manual"
+          ? {
+              ...SAMPLE_SESSION_POLICY,
+              worker_idle_minutes: 30,
+              sleep_on_task_done: false,
+              live_cap: { type: "manual" as const, cap: 4 },
+            }
+          : SAMPLE_SESSION_POLICY,
+    };
     const socket = new FakeWebSocket({ autoOpen: true });
     const client = createDaemonClient({
       token: "test-token",

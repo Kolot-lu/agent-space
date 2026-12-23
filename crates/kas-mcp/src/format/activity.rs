@@ -1,6 +1,6 @@
 //! Short text for coordinator `get_agent_activity`.
 
-use super::agent::format_waiting_limit;
+use super::agent::{SessionNote, format_waiting_limit, noted_status};
 use super::commands::{format_command_progress, format_command_run};
 use super::events::format_tool_status;
 use kas_app::AgentActivity;
@@ -14,8 +14,9 @@ pub(crate) fn format_agent_activity(
     activity: &AgentActivity,
     last_report: Option<&Report>,
     local_offset: UtcOffset,
+    session: SessionNote,
 ) -> String {
-    let mut lines = vec![status_line(activity, local_offset)];
+    let mut lines = vec![status_line(activity, local_offset, session)];
     lines.push(task_line(activity));
     lines.push(turn_line(activity));
     for call in activity.tool_calls() {
@@ -59,7 +60,7 @@ fn last_report_line(report: Option<&Report>) -> String {
     )
 }
 
-fn status_line(activity: &AgentActivity, local_offset: UtcOffset) -> String {
+fn status_line(activity: &AgentActivity, local_offset: UtcOffset, session: SessionNote) -> String {
     let agent = activity.agent();
     let status = match agent.status() {
         AgentStatus::WaitingPermission => match activity.permission_id() {
@@ -70,8 +71,10 @@ fn status_line(activity: &AgentActivity, local_offset: UtcOffset) -> String {
             format_waiting_limit(*resets_at, activity.next_check_at(), local_offset)
         }
         AgentStatus::Idle => format!("idle with {} unread", activity.unread()),
+        AgentStatus::Asleep => "asleep (wakes on next message)".into(),
         other => other.name().to_owned(),
     };
+    let status = noted_status(agent.status(), status, session);
     format!("agent {} id={} status={status}", agent.name(), agent.id())
 }
 

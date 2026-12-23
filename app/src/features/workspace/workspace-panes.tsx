@@ -13,6 +13,7 @@ import type {
   Task,
 } from "../../generated";
 import type { CommandsStore } from "../commands";
+import type { SessionsStore } from "../sessions";
 import { MemoryScreen } from "../memory";
 import { MessagesScreen } from "../messages";
 import { PlanScreen } from "../plan";
@@ -60,6 +61,7 @@ export type WorkspacePanesProps = {
   readonly tasksLoading: boolean;
   readonly messagesLoading: boolean;
   readonly commandsStore?: CommandsStore;
+  readonly sessionsStore?: SessionsStore;
   readonly onSelectCommands?: () => void;
   readonly onSelectAgentById: (id: AgentId) => void;
   readonly onSelectRules?: () => void;
@@ -185,7 +187,11 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           answeringId={props.answeringId}
           answerError={props.answerError}
           commandsStore={props.commandsStore}
+          sessions={props.sessionsStore}
           onSelectCommands={props.onSelectCommands}
+          onSession={(agent, command) =>
+            controlAgent(props.client, props.flags, agent, command)
+          }
           onPause={(agent) =>
             controlAgent(props.client, props.flags, agent, "pause")
           }

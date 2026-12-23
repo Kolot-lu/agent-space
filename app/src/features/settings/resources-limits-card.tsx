@@ -179,7 +179,8 @@ export function ResourcesLimitsCard(props: ResourcesLimitsCardProps) {
   );
 }
 
-function ResourceRow(props: {
+/** One titled settings row of the Resources cards. */
+export function ResourceRow(props: {
   readonly title: string;
   readonly help: string;
   readonly testID: string;

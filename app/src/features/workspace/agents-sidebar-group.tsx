@@ -17,6 +17,8 @@ export type AgentsGroupBodyProps = {
   readonly ordered: readonly Agent[];
   readonly providers?: readonly ProviderInfo[];
   readonly commandsStore?: CommandsStore;
+  /** 1-based slot-queue position of an agent, from the sessions store. */
+  readonly queuePosition?: (agent: AgentId) => number | null;
   readonly onSelectCommands?: () => void;
   readonly onSelect?: (agent: Agent) => void;
 };
@@ -62,7 +64,10 @@ function AgentListScroll(props: AgentsGroupBodyProps) {
     >
       <Each of={props.ordered} key={(a: Agent) => a.id}>
         {(agent, index) => {
-          const status = mapAgentStatus(agent().status);
+          const status = mapAgentStatus(
+            agent().status,
+            props.queuePosition?.(agent().id) ?? null,
+          );
           const n = index() + 1;
           const commandHint = () => {
             const runs = props.commandsStore?.runs() ?? null;

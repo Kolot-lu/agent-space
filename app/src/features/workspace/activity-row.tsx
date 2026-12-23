@@ -7,6 +7,7 @@ import {
   ActivityLimitRow,
   ActivityPermissionRow,
   ActivityPlanRow,
+  ActivitySessionRow,
   ActivityStartedRow,
   ActivityThoughtRow,
   ActivityUserRow,
@@ -71,6 +72,9 @@ export function ActivityRow(props: ActivityRowProps) {
       </If>
       <If when={props.item().type === "started"}>
         <ActivityStartedRow item={props.item} />
+      </If>
+      <If when={props.item().type === "session"}>
+        <ActivitySessionRow item={props.item} />
       </If>
       <If when={props.item().type === "error"}>
         <ActivityErrorRow item={props.item} />

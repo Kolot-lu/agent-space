@@ -95,6 +95,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                         )}
                         iconCache={session.iconCache() ?? undefined}
                         commandsStore={session.commands}
+                        sessionsStore={session.sessions}
                         onBack={session.goToProjects}
                         onProviders={() => session.screen.set("doctor")}
                         onSettings={() => session.openSettings("models")}

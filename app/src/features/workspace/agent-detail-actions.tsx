@@ -1,22 +1,41 @@
 import type { Agent } from "../../generated";
 import { Button } from "../../ui";
-import { agentActionFlags } from "./agent-actions";
+import { agentActionFlags, type AgentSessionAction } from "./agent-actions";
 import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 
 export type AgentDetailActionsProps = {
   readonly agent: Agent;
   readonly busy?: boolean;
   readonly runAction: AgentRunAction;
+  /** Start now / Wake now / Sleep now, when the agent offers one. */
+  readonly session?: AgentSessionAction | null;
 } & AgentActionHandlers;
 
 /**
- * Pause / Resume / Stop controls for the agent detail header.
+ * Session button plus Pause / Resume / Stop controls for the agent detail header.
  */
 export function AgentDetailActions(props: AgentDetailActionsProps) {
   const flags = () => agentActionFlags(props.agent.status);
   const busy = () => props.busy === true;
   return (
     <>
+      <If when={props.onSession != null ? props.session : null}>
+        {(session) => (
+          <Button
+            icon={session().icon}
+            label={session().label}
+            size="sm"
+            testID="workspace-session-action"
+            disabled={busy()}
+            onPress={() =>
+              void props.runAction(
+                (agent) => props.onSession?.(agent, session().command),
+                props.agent,
+              )
+            }
+          />
+        )}
+      </If>
       <Button
         icon="pause"
         label="Pause"
