@@ -10,6 +10,7 @@ use kas_domain::{AgentEventKind, ProviderId, SessionId};
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(unix)]
 const GONE_WITHIN: Duration = Duration::from_secs(5);
 
 struct Harness {
