@@ -5,8 +5,7 @@
 use kas_app::AgentConnector;
 use kas_domain::ProviderId;
 use kas_providers::{
-    AcpConnector, HeadlessConnector, ProviderProfile, ProviderRegistry, RoutingConnector,
-    parse_headless_fixture,
+    HeadlessConnector, ProviderProfile, ProviderRegistry, RoutingConnector, parse_headless_fixture,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -38,7 +37,7 @@ async fn check_cursor_without_live_env_skips_login() {
         vec!["acp".to_owned()],
         BTreeMap::new(),
     ));
-    let connector = AcpConnector::new(registry);
+    let connector = crate::common::connector(registry);
     let id = ProviderId::new("cursor").unwrap();
     let health = connector.check(&id).await;
     crate::common::assert_skipped_login_health(&health, "stub-cursor-1.0.0");

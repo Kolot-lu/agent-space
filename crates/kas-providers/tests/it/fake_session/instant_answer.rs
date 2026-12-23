@@ -31,8 +31,7 @@ impl EventSink for InstantAnswerSink {
 
 #[tokio::test]
 async fn answer_given_during_registration_reaches_the_agent() {
-    let connector = AcpConnector::fake(fake_bin())
-        .expect("fake connector")
+    let connector = crate::common::fake_connector()
         .with_fake_script(script_path("permission.json"))
         .expect("script");
     let sink = Arc::new(InstantAnswerSink {

@@ -4,14 +4,15 @@ use super::spawn::{SpawnPlan, spawn_provider};
 use crate::catalog::parse_models_from_session_new;
 use crate::error::{ProviderError, into_app_result};
 use crate::registry::ProviderRegistry;
-use kas_app::{AppResult, LaunchPrep, LaunchSpec, ModelDiscovery, ModelOption};
+use kas_app::{
+    AppResult, LaunchPrep, LaunchSpec, ModelDiscovery, ModelOption, PipedProcess, ProcessSpawner,
+};
 use kas_domain::{AgentId, ModelChoice, ModelId, PermissionMode, ProviderId};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tempfile::TempDir;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::time::timeout;
 use uuid::Uuid;
 
@@ -69,7 +70,8 @@ impl AcpModelDiscovery {
             spec.extra_env.clone(),
             spec.cwd.clone(),
         )?;
-        let result = discover_with_plan(plan, self.timeout).await;
+        let spawner = self.registry.spawner();
+        let result = discover_with_plan(spawner.as_ref(), plan, self.timeout).await;
         drop(temp);
         result
     }
@@ -83,14 +85,14 @@ fn discovery_tempdir() -> Result<TempDir, ProviderError> {
 }
 
 async fn discover_with_plan(
+    spawner: &dyn ProcessSpawner,
     plan: SpawnPlan,
     bound: Duration,
 ) -> Result<Vec<ModelOption>, ProviderError> {
     let cwd = plan.cwd.display().to_string();
-    let mut spawned = spawn_provider(&plan)?;
-    let outcome = timeout(bound, run_discovery_rpc(spawned.stdin, spawned.stdout, cwd)).await;
-    let _ = spawned.child.kill().await;
-    let _ = spawned.child.wait().await;
+    let process = spawn_provider(spawner, &plan).await?;
+    let outcome = timeout(bound, run_discovery_rpc(process.as_ref(), cwd)).await;
+    super::session::stop_process(process.as_ref()).await;
     match outcome {
         Ok(Ok(models)) if models.is_empty() => Err(ProviderError::provider(
             "provider returned an empty model list",
@@ -104,16 +106,13 @@ async fn discover_with_plan(
 }
 
 async fn run_discovery_rpc(
-    stdin: tokio::process::ChildStdin,
-    stdout: tokio::process::ChildStdout,
+    process: &dyn PipedProcess,
     cwd: String,
 ) -> Result<Vec<ModelOption>, ProviderError> {
-    let mut writer = stdin;
-    let mut reader = BufReader::new(stdout).lines();
-    write_rpc(&mut writer, 1, "initialize", initialize_params()).await?;
-    wait_for_result(&mut reader, &mut writer, 1).await?;
+    write_rpc(process, 1, "initialize", initialize_params()).await?;
+    wait_for_result(process, 1).await?;
     write_rpc(
-        &mut writer,
+        process,
         2,
         "session/new",
         json!({
@@ -122,7 +121,7 @@ async fn run_discovery_rpc(
         }),
     )
     .await?;
-    let result = wait_for_result(&mut reader, &mut writer, 2).await?;
+    let result = wait_for_result(process, 2).await?;
     Ok(parse_models_from_session_new(&result)
         .iter()
         .map(crate::catalog::ModelCatalogEntry::to_app_option)
@@ -130,7 +129,7 @@ async fn run_discovery_rpc(
 }
 
 async fn write_rpc(
-    writer: &mut tokio::process::ChildStdin,
+    process: &dyn PipedProcess,
     id: u64,
     method: &str,
     params: Value,
@@ -144,27 +143,20 @@ async fn write_rpc(
     let mut bytes = serde_json::to_vec(&line)
         .map_err(|err| ProviderError::provider(format!("encode rpc: {err}")))?;
     bytes.push(b'\n');
-    writer
-        .write_all(&bytes)
+    process
+        .write_stdin(&bytes)
         .await
-        .map_err(|err| ProviderError::runtime(format!("write rpc: {err}")))?;
-    writer
-        .flush()
-        .await
-        .map_err(|err| ProviderError::runtime(format!("flush rpc: {err}")))?;
-    Ok(())
+        .map_err(|err| ProviderError::runtime(format!("write rpc: {err}")))
 }
 
 async fn wait_for_result(
-    reader: &mut tokio::io::Lines<BufReader<tokio::process::ChildStdout>>,
-    writer: &mut tokio::process::ChildStdin,
+    process: &dyn PipedProcess,
     expect_id: u64,
 ) -> Result<Value, ProviderError> {
     loop {
-        let line = reader
+        let line = process
             .next_line()
             .await
-            .map_err(|err| ProviderError::runtime(format!("read rpc: {err}")))?
             .ok_or_else(|| ProviderError::provider("provider closed stdout during discovery"))?;
         let value: Value = serde_json::from_str(&line)
             .map_err(|err| ProviderError::provider(format!("invalid rpc json: {err}")))?;
@@ -179,7 +171,7 @@ async fn wait_for_result(
                 let mut bytes = serde_json::to_vec(&reject)
                     .map_err(|err| ProviderError::provider(format!("encode reject: {err}")))?;
                 bytes.push(b'\n');
-                let _ = writer.write_all(&bytes).await;
+                let _ = process.write_stdin(&bytes).await;
             }
             continue;
         }

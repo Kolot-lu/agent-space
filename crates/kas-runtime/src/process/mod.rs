@@ -1,11 +1,17 @@
 //! Process spawning and process-tree kill.
 
+mod child;
 mod kill;
+mod process_child;
 mod runner;
+mod spawner;
 mod ssh_forward;
 mod ssh_forward_set;
 
+pub use child::ChildHandle;
 pub use kill::{KILL_TREE_GRACE, kill_tree};
-pub use runner::{ChildHandle, ProcessLine, ProcessRunner, StdioKind};
+pub(crate) use process_child::ProcessChild;
+pub use runner::{ProcessLine, ProcessRunner, SpawnOptions, StdioKind};
+pub use spawner::ProcessTreeSpawner;
 pub use ssh_forward::{SshForward, SshForwardSpec};
 pub use ssh_forward_set::{SshForwardSet, control_path_template};

@@ -1,14 +1,13 @@
-//! Shared provider process spawn for ACP sessions and model discovery.
+//! Shared provider process spawn for ACP sessions and model discovery (through the injected spawner).
 
 use crate::error::{ProviderError, ProviderResult};
 use crate::limits::LimitDialect;
 use crate::profile::ProviderProfile;
 use crate::registry::ProviderRegistry;
-use kas_app::{LaunchSpec, ProcessEnv};
+use kas_app::{LaunchSpec, PipedProcess, ProcessEnv, ProcessSpawner, ProcessSpec};
 use kas_domain::ProviderId;
 use std::path::PathBuf;
-use std::process::Stdio as StdStdio;
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use std::sync::Arc;
 
 /// Resolved binary and environment for launching a provider profile.
 pub(super) struct SpawnPlan {
@@ -94,48 +93,20 @@ impl SpawnPlan {
     }
 }
 
-/// Spawned provider child with stdio pipes taken for ACP.
-pub(super) struct SpawnedProvider {
-    pub(super) child: Child,
-    pub(super) stdin: ChildStdin,
-    pub(super) stdout: ChildStdout,
-}
-
-/// Spawns the provider process for `plan`.
-pub(super) fn spawn_provider(plan: &SpawnPlan) -> ProviderResult<SpawnedProvider> {
-    let mut command = Command::new(&plan.binary);
-    command
-        .args(&plan.args)
-        .envs(plan.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-        .envs(plan.extra_env.iter())
-        .current_dir(&plan.cwd)
-        .stdin(StdStdio::piped())
-        .stdout(StdStdio::piped())
-        .stderr(StdStdio::piped())
-        .kill_on_drop(true);
-    let mut child = command
-        .spawn()
-        .map_err(|err| ProviderError::runtime(format!("spawn provider process: {err}")))?;
-    let stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| ProviderError::runtime("provider stdin pipe missing"))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| ProviderError::runtime("provider stdout pipe missing"))?;
-    if let Some(stderr) = child.stderr.take() {
-        tokio::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, BufReader};
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(_line)) = lines.next_line().await {}
-        });
-    }
-    Ok(SpawnedProvider {
-        child,
-        stdin,
-        stdout,
-    })
+/// Spawns the provider process for `plan` with a stdin pipe; stderr is drained and dropped.
+pub(super) async fn spawn_provider(
+    spawner: &dyn ProcessSpawner,
+    plan: &SpawnPlan,
+) -> ProviderResult<Arc<dyn PipedProcess>> {
+    let spec = ProcessSpec::new(&plan.binary, &plan.cwd)
+        .args(plan.args.iter().cloned())
+        .env(plan.env.iter().cloned())
+        .env(plan.extra_env.iter())
+        .piped_stdin();
+    spawner
+        .spawn(spec)
+        .await
+        .map_err(|err| ProviderError::runtime(format!("spawn provider process: {err}")))
 }
 
 #[cfg(test)]

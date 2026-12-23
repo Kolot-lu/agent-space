@@ -34,6 +34,7 @@ mod onboarding;
 mod output_bytes;
 mod plan;
 mod preview;
+mod processes;
 mod project_assets;
 mod prompt_input;
 mod provider_auth;
@@ -119,6 +120,10 @@ pub use plan::PlanRepo;
 pub use preview::{
     AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, PreviewRepo, ProcessInfo,
     ScreenshotLink, ScreenshotTaker,
+};
+pub use processes::{
+    OutputMode, PROCESS_OUTPUT_CAP, PipedProcess, ProcessOutput, ProcessSpawner, ProcessSpec,
+    StdinMode,
 };
 pub use project_assets::ProjectAssets;
 pub use prompt_input::PromptInput;

@@ -37,6 +37,15 @@ impl From<ProviderError> for AppError {
     }
 }
 
+impl From<AppError> for ProviderError {
+    fn from(value: AppError) -> Self {
+        match value {
+            AppError::Provider(message) => Self::Provider(message),
+            other => Self::Runtime(other.to_string()),
+        }
+    }
+}
+
 impl From<agent_client_protocol::Error> for ProviderError {
     fn from(value: agent_client_protocol::Error) -> Self {
         Self::Provider(value.to_string())

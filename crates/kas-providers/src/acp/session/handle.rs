@@ -4,13 +4,10 @@ use super::super::config::mode_config_value;
 use crate::limits::LimitDialect;
 use crate::profile::ModeConfigMap;
 use agent_client_protocol::v1::schema::{ContentBlock, PromptCapabilities};
-use kas_app::{AgentSession, AppError, AppResult, PromptInput};
+use kas_app::{AgentSession, AppError, AppResult, PipedProcess, PromptInput, RunningProcess};
 use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
-use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
+use std::{collections::HashMap, sync::Arc, time::Duration};
 use time::UtcOffset;
-use tokio::process::Child;
 use tokio::sync::{Mutex, mpsc, oneshot};
 
 /// Limit classification knobs threaded from the registry into the session loop.
@@ -49,15 +46,20 @@ pub(in crate::acp) enum SessionCommand {
     },
 }
 
+/// Kills the provider process tree and reaps the root; errors are ignored (best effort).
+pub(in crate::acp) async fn stop_process(process: &dyn PipedProcess) {
+    let _ = process.kill_tree().await;
+    let _ = process.wait().await;
+}
+
 pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) session_id: SessionId,
     /// ACP mode mapping from the provider profile (`None` = no live mode updates).
     pub(in crate::acp) mode_map: Option<ModeConfigMap>,
     pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
-    pub(in crate::acp) child: Arc<Mutex<Option<Child>>>,
-    /// Pid of the provider process, read once at spawn.
-    pub(in crate::acp) pid: Option<u32>,
+    /// The provider process; `close` kills its whole tree.
+    pub(in crate::acp) process: Arc<dyn PipedProcess>,
     /// Prompt capabilities advertised by the agent at `initialize`.
     pub(in crate::acp) prompt_caps: PromptCapabilities,
 }
@@ -86,7 +88,7 @@ impl AgentSession for AcpSession {
     }
 
     fn process_id(&self) -> Option<u32> {
-        self.pid
+        self.process.pid()
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
@@ -126,10 +128,7 @@ impl AgentSession for AcpSession {
             .send(SessionCommand::Close { reply: reply_tx })
             .await;
         let _ = reply_rx.await;
-        let mut guard = self.child.lock().await;
-        if let Some(mut child) = guard.take() {
-            let _ = child.kill().await;
-        }
+        stop_process(self.process.as_ref()).await;
         let mut pending = self.pending.lock().await;
         pending.clear();
         Ok(())

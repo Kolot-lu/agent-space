@@ -5,9 +5,7 @@
 use agent_client_protocol::v1::schema::NewSessionRequest;
 use kas_app::AgentConnector;
 use kas_domain::ProviderId;
-use kas_providers::{
-    AcpConnector, ProviderProfile, ProviderRegistry, session_additional_directories,
-};
+use kas_providers::{ProviderProfile, ProviderRegistry, session_additional_directories};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -32,7 +30,7 @@ async fn check_claude_without_live_env_skips_login() {
         Vec::new(),
         BTreeMap::new(),
     ));
-    let connector = AcpConnector::new(registry);
+    let connector = crate::common::connector(registry);
     let id = ProviderId::new("claude").unwrap();
     let health = connector.check(&id).await;
     crate::common::assert_skipped_login_health(&health, "stub-1.0.0");
@@ -43,7 +41,7 @@ async fn check_fake_still_ok_alongside_claude() {
     let fake_bin = PathBuf::from(env!("CARGO_BIN_EXE_fake-acp-agent"));
     let mut registry = ProviderRegistry::with_claude().expect("claude");
     registry.insert(ProviderProfile::fake(fake_bin).expect("fake"));
-    let connector = AcpConnector::new(registry);
+    let connector = crate::common::connector(registry);
     let fake = ProviderId::new("fake").unwrap();
     let health = connector.check(&fake).await;
     assert!(health.installed);

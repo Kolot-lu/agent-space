@@ -1,13 +1,14 @@
 //! Spawns OS processes with line-streamed stdio and process-tree kill.
 
-use super::kill;
+use super::child::ChildHandle;
 use crate::RuntimeError;
+use kas_app::{OutputMode, StdinMode};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, Command};
-use tokio::sync::{Mutex, mpsc};
+use tokio::process::Command;
+use tokio::sync::mpsc;
 
 /// Which stdio stream a [`ProcessLine`] came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,33 @@ pub struct ProcessLine {
     pub text: String,
 }
 
+/// Stdio choices for [`ProcessRunner::spawn_with`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpawnOptions {
+    stdin: Option<StdinMode>,
+    output: OutputMode,
+}
+
+impl SpawnOptions {
+    /// Explicit stdin connection and output streams.
+    #[must_use]
+    pub fn new(stdin: StdinMode, output: OutputMode) -> Self {
+        Self {
+            stdin: Some(stdin),
+            output,
+        }
+    }
+
+    /// Stdin inherited from the daemon, stdout and stderr merged ([`ProcessRunner::spawn`]).
+    #[must_use]
+    pub fn inherited_stdin_merged() -> Self {
+        Self {
+            stdin: None,
+            output: OutputMode::Merged,
+        }
+    }
+}
+
 /// Spawns supervised child processes.
 ///
 /// On Unix every child is placed in its own process group (`process_group(0)`).
@@ -44,18 +72,45 @@ impl ProcessRunner {
 
     /// Spawns `program` with `args` in `cwd`, applying optional `env` overrides.
     ///
-    /// Stdout and stderr are merged into a line stream on the returned handle.
+    /// Stdout and stderr are merged into a line stream on the returned handle; stdin is
+    /// inherited.
     ///
     /// # Errors
     /// Returns [`RuntimeError`] when the process cannot be started.
-    // Async for a stable awaitable API; `Command::spawn` itself is currently sync.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn spawn<P, A>(
         &self,
         program: P,
         args: &[A],
         cwd: &Path,
         env: &[(&str, &str)],
+    ) -> Result<ChildHandle, RuntimeError>
+    where
+        P: AsRef<OsStr>,
+        A: AsRef<OsStr>,
+    {
+        self.spawn_with(
+            program,
+            args,
+            cwd,
+            env,
+            SpawnOptions::inherited_stdin_merged(),
+        )
+        .await
+    }
+
+    /// Like [`Self::spawn`] with explicit stdin and output choices.
+    ///
+    /// # Errors
+    /// Returns [`RuntimeError`] when the process cannot be started.
+    // Async for a stable awaitable API; `Command::spawn` itself is currently sync.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn spawn_with<P, A>(
+        &self,
+        program: P,
+        args: &[A],
+        cwd: &Path,
+        env: &[(&str, &str)],
+        options: SpawnOptions,
     ) -> Result<ChildHandle, RuntimeError>
     where
         P: AsRef<OsStr>,
@@ -68,6 +123,15 @@ impl ProcessRunner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        match options.stdin {
+            Some(StdinMode::Null) => {
+                command.stdin(Stdio::null());
+            }
+            Some(StdinMode::Piped) => {
+                command.stdin(Stdio::piped());
+            }
+            None => {}
+        }
         for (key, value) in env {
             command.env(key, value);
         }
@@ -88,103 +152,53 @@ impl ProcessRunner {
             .stderr
             .take()
             .ok_or_else(|| RuntimeError::message("child stderr pipe missing"))?;
+        let stdin = child.stdin.take();
         let (tx, rx) = mpsc::channel(256);
-        spawn_line_pump(stdout, StdioKind::Stdout, tx.clone());
-        spawn_line_pump(stderr, StdioKind::Stderr, tx);
-
-        Ok(ChildHandle {
-            pid,
-            inner: Mutex::new(ChildState {
-                child: Some(child),
-                exit: ExitState::Pending,
-            }),
-            lines: Mutex::new(rx),
-        })
-    }
-}
-
-/// Handle to a running (or recently exited) child.
-pub struct ChildHandle {
-    pid: u32,
-    inner: Mutex<ChildState>,
-    lines: Mutex<mpsc::Receiver<ProcessLine>>,
-}
-
-struct ChildState {
-    child: Option<Child>,
-    exit: ExitState,
-}
-
-enum ExitState {
-    Pending,
-    Done(Option<i32>),
-}
-
-impl ChildHandle {
-    /// OS process id of the root child.
-    #[must_use]
-    pub fn pid(&self) -> u32 {
-        self.pid
-    }
-
-    /// Kills the process tree (see [`kill::kill_tree`] / [`crate::KILL_TREE_GRACE`]).
-    ///
-    /// Also signals the root [`Child`] so a failed group kill still reaps the
-    /// process we spawned.
-    ///
-    /// # Errors
-    /// Returns [`RuntimeError`] when the platform kill helper fails.
-    pub async fn kill_tree(&self) -> Result<(), RuntimeError> {
-        kill::kill_tree(self.pid).await?;
-        let mut inner = self.inner.lock().await;
-        if let Some(child) = inner.child.as_mut() {
-            let _ = child.start_kill();
+        match options.output {
+            OutputMode::Merged => spawn_line_pump(stderr, StdioKind::Stderr, tx.clone()),
+            OutputMode::Stdout => spawn_drain(stderr),
         }
-        Ok(())
-    }
+        spawn_line_pump(stdout, StdioKind::Stdout, tx);
 
-    /// Waits for the root child to exit and returns its exit code.
-    ///
-    /// `None` means the process was terminated by a signal (Unix) or the code
-    /// was otherwise unavailable.
-    ///
-    /// # Errors
-    /// Returns [`RuntimeError`] when waiting on the OS process fails.
-    pub async fn wait(&self) -> Result<Option<i32>, RuntimeError> {
-        let mut inner = self.inner.lock().await;
-        if let ExitState::Done(code) = inner.exit {
-            return Ok(code);
-        }
-        let mut child = inner
-            .child
-            .take()
-            .ok_or_else(|| RuntimeError::message("child handle already consumed"))?;
-        let status = child
-            .wait()
-            .await
-            .map_err(|source| RuntimeError::io("wait for child", source))?;
-        let code = status.code();
-        inner.exit = ExitState::Done(code);
-        Ok(code)
-    }
-
-    /// Next stdout/stderr line; `None` when both streams have closed.
-    pub async fn next_line(&self) -> Option<ProcessLine> {
-        self.lines.lock().await.recv().await
+        Ok(ChildHandle::new(pid, child, stdin, rx))
     }
 }
 
+/// Reads `\n`-separated lines, strips a trailing `\r`, decodes lossily (bad bytes never end
+/// the stream).
 fn spawn_line_pump<R>(reader: R, kind: StdioKind, tx: mpsc::Sender<ProcessLine>)
 where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
 {
     tokio::spawn(async move {
-        let mut lines = BufReader::new(reader).lines();
-        while let Ok(Some(text)) = lines.next_line().await {
+        let mut reader = BufReader::new(reader);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            match reader.read_until(b'\n', &mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if buf.last() == Some(&b'\n') {
+                buf.pop();
+            }
+            if buf.last() == Some(&b'\r') {
+                buf.pop();
+            }
+            let text = String::from_utf8_lossy(&buf).into_owned();
             if tx.send(ProcessLine { stream: kind, text }).await.is_err() {
                 break;
             }
         }
+    });
+}
+
+fn spawn_drain<R>(mut reader: R)
+where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    tokio::spawn(async move {
+        let _ = tokio::io::copy(&mut reader, &mut tokio::io::sink()).await;
     });
 }
 

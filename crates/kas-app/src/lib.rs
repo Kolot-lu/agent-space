@@ -63,6 +63,10 @@ pub use ports::{
     UpdateSettingsStore, UpdateStateFile,
 };
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
+pub use ports::{
+    OutputMode, PROCESS_OUTPUT_CAP, PipedProcess, ProcessOutput, ProcessSpawner, ProcessSpec,
+    StdinMode,
+};
 pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use ports::{PreviewRepo, ScreenshotLink, ScreenshotTaker};
 pub use ports::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};

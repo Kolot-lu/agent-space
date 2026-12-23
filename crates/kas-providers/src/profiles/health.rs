@@ -1,11 +1,16 @@
 //! Shared [`ProviderHealth`] builders for profile doctor checks.
 
+use crate::process::STATUS_PROBE_TIMEOUT;
 use crate::profiles::path_util::resolve_binary;
-use kas_app::ProviderHealth;
+use kas_app::{ProcessSpawner, ProcessSpec, ProviderHealth};
 use kas_domain::ProviderId;
 use std::env;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+/// Boxed future a profile's `HealthCheckFn` returns.
+pub(crate) type HealthFuture = futures::future::BoxFuture<'static, ProviderHealth>;
+/// Spawner handle a profile's `HealthCheckFn` receives for its probes.
+pub(crate) type SharedSpawner = std::sync::Arc<dyn ProcessSpawner>;
 
 /// Env gate for live `claude auth status` / `cursor-agent status` during doctor checks.
 ///
@@ -86,40 +91,32 @@ pub(crate) fn skip_live_login() -> (Option<bool>, Vec<String>, Option<String>) {
     (None, Vec::new(), None)
 }
 
-/// Joins CLI stdout/stderr for auth / status parsers.
-#[must_use]
-pub(crate) fn combined_stdio(stdout: &[u8], stderr: &[u8]) -> String {
-    format!(
-        "{}\n{}",
-        String::from_utf8_lossy(stdout),
-        String::from_utf8_lossy(stderr)
-    )
-}
-
-/// Runs `binary` with `args` on a blocking thread and parses login from combined stdio.
+/// Runs `binary` with `args` (stdout and stderr merged, bounded) and parses login.
 pub(crate) async fn probe_cli_logged_in(
+    spawner: &dyn ProcessSpawner,
     binary: PathBuf,
     args: &'static [&'static str],
     command_label: &str,
     parse: fn(&str) -> Option<bool>,
 ) -> Result<bool, String> {
-    let owned_args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
-    let result =
-        tokio::task::spawn_blocking(move || Command::new(&binary).args(&owned_args).output())
-            .await
-            .map_err(|err| format!("{command_label} join failed: {err}"))?
-            .map_err(|err| format!("failed to run `{command_label}`: {err}"))?;
-    let combined = combined_stdio(&result.stdout, &result.stderr);
-    parse(&combined).ok_or_else(|| {
+    let spec = ProcessSpec::new(binary, env::temp_dir())
+        .args(args.iter().copied())
+        .merged_output();
+    let result = spawner
+        .output(spec, STATUS_PROBE_TIMEOUT)
+        .await
+        .map_err(|err| format!("failed to run `{command_label}`: {err}"))?;
+    parse(&result.text).ok_or_else(|| {
         format!(
-            "could not parse login from `{command_label}` (exit {:?})",
-            result.status.code()
+            "could not parse login from `{command_label}` (exit {})",
+            result.exit_code
         )
     })
 }
 
 /// Version + gated live login probe once the binary path is known.
 pub(crate) async fn health_for_resolved_binary<F, Fut>(
+    spawner: &dyn ProcessSpawner,
     provider: ProviderId,
     resolved: PathBuf,
     login: F,
@@ -131,7 +128,7 @@ where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = Result<bool, String>>,
 {
-    let version = crate::profiles::path_util::probe_version(&resolved);
+    let version = crate::profiles::path_util::probe_version(spawner, &resolved).await;
     let (logged_in, problems, fix_hint) = if live_provider_check_allowed() {
         finish_login_probe(
             login().await,
@@ -147,6 +144,7 @@ where
 
 /// Inputs for [`health_for_cli_binary`] after the binary path is known.
 pub(crate) struct CliBinaryHealthParts<'a> {
+    pub spawner: &'a dyn ProcessSpawner,
     pub provider: &'a ProviderId,
     pub binary: &'a Path,
     pub chosen: Option<&'a Path>,
@@ -177,10 +175,20 @@ pub(crate) async fn health_for_cli_binary(
     let status_argv = parts.status_argv;
     let status_label = parts.status_label;
     let parse = parts.parse;
+    let spawner = parts.spawner;
     health_for_resolved_binary(
+        spawner,
         parts.provider.clone(),
         resolved,
-        move || probe_cli_logged_in(resolved_for_probe, status_argv, status_label, parse),
+        move || {
+            probe_cli_logged_in(
+                spawner,
+                resolved_for_probe,
+                status_argv,
+                status_label,
+                parse,
+            )
+        },
         parts.not_logged_in_problem,
         parts.not_logged_in_hint,
         parts.probe_error_hint,

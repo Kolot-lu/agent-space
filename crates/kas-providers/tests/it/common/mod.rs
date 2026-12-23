@@ -4,9 +4,27 @@
 
 pub(crate) mod sanitize;
 
-use kas_app::ProviderHealth;
-use kas_providers::LIVE_PROVIDER_CHECK_ENV;
+use kas_app::{ProcessSpawner, ProviderHealth};
+use kas_providers::{AcpConnector, LIVE_PROVIDER_CHECK_ENV};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// The real runtime spawner (process groups, tree kill), as the daemon wires it.
+pub(crate) fn spawner() -> Arc<dyn ProcessSpawner> {
+    Arc::new(kas_runtime::ProcessTreeSpawner::new())
+}
+
+/// [`AcpConnector`] over `registry` with the real spawner.
+pub(crate) fn connector(registry: kas_providers::ProviderRegistry) -> AcpConnector {
+    AcpConnector::new(registry.with_spawner(spawner()))
+}
+
+/// The `fake` connector (built `fake-acp-agent`) with the real spawner.
+pub(crate) fn fake_connector() -> AcpConnector {
+    AcpConnector::fake(env!("CARGO_BIN_EXE_fake-acp-agent"))
+        .expect("fake connector")
+        .with_spawner(spawner())
+}
 
 /// Writes a stub that prints `version` when invoked with `--version`.
 ///
@@ -68,4 +86,53 @@ pub(crate) fn assert_skipped_login_health(health: &ProviderHealth, expected_vers
         "fix_hint must not mention env vars, got {:?}",
         health.fix_hint
     );
+}
+
+/// Whether `pid` is alive (`ps -p` lists it). Unix only.
+#[cfg(unix)]
+pub(crate) fn pid_alive(pid: u32) -> bool {
+    let listed = std::process::Command::new("ps")
+        .arg("-o")
+        .arg("stat=")
+        .arg("-p")
+        .arg(pid.to_string())
+        .output();
+    // A zombie (`Z`) has exited; it only waits for its parent to reap it.
+    listed.is_ok_and(|out| {
+        out.status.success()
+            && !String::from_utf8_lossy(&out.stdout)
+                .trim_start()
+                .starts_with('Z')
+    })
+}
+
+/// Polls until `pid` is gone (an orphan is reaped by init shortly after it dies). Unix only.
+#[cfg(unix)]
+pub(crate) async fn assert_gone(pid: u32, within: std::time::Duration) {
+    let deadline = tokio::time::Instant::now() + within;
+    while pid_alive(pid) {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "process {pid} still alive"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+/// Reads the sleeper pid the fake agent wrote (see `FAKE_ACP_SLEEPER_PID_FILE`).
+#[cfg(unix)]
+pub(crate) async fn read_sleeper_pid(path: &Path) -> u32 {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        if let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(pid) = text.trim().parse()
+        {
+            return pid;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "fake agent wrote no sleeper pid"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
 }

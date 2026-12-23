@@ -32,6 +32,7 @@ pub(super) struct AfterRecovery {
     pub limits: Arc<LimitService>,
     pub data_dir: PathBuf,
     pub local_offset: UtcOffset,
+    pub processes: kas_runtime::ProcessTreeSpawner,
 }
 
 /// Loads settings, provider setup, memory, plan and limits after crash recovery.
@@ -59,6 +60,7 @@ pub(super) async fn load_after_recovery(
     graph.stats.bind_settings(&settings);
     let provider_setup = wiring::build_provider_setup(
         &host.deps,
+        &host.processes,
         Arc::clone(&host.settings_repo),
         Arc::clone(&host.secrets),
         host.roots.clone(),
@@ -83,6 +85,7 @@ pub(super) async fn load_after_recovery(
         limits,
         data_dir: config.data_dir.clone(),
         local_offset,
+        processes: host.processes.clone(),
     })
 }
 
@@ -192,6 +195,7 @@ pub(super) fn assemble_services(
             ready.settings,
         )),
         local_offset: ready.local_offset,
+        processes: ready.processes,
     })
 }
 

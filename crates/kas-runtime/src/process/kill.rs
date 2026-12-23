@@ -18,13 +18,22 @@ pub const KILL_TREE_GRACE: Duration = Duration::from_secs(2);
 /// # Errors
 /// Returns [`RuntimeError`] when the platform kill helper cannot be started.
 pub async fn kill_tree(pid: u32) -> Result<(), RuntimeError> {
+    kill_tree_reaping(pid, || {}).await
+}
+
+/// Like [`kill_tree`], calling `reap` before every liveness check so a zombie root of ours
+/// does not keep the tree "alive" for the whole grace.
+pub(crate) async fn kill_tree_reaping<Reap>(pid: u32, reap: Reap) -> Result<(), RuntimeError>
+where
+    Reap: Fn(),
+{
     #[cfg(unix)]
     {
-        kill_process_group(pid).await
+        kill_process_group(pid, reap).await
     }
     #[cfg(windows)]
     {
-        kill_process_tree(pid).await
+        kill_process_tree(pid, reap).await
     }
 }
 
@@ -54,18 +63,26 @@ where
 }
 
 #[cfg(unix)]
-async fn kill_process_group(pid: u32) -> Result<(), RuntimeError> {
+async fn kill_process_group<Reap>(pid: u32, reap: Reap) -> Result<(), RuntimeError>
+where
+    Reap: Fn(),
+{
     soft_then_hard(
         || signal_group(pid, "-TERM"),
         || signal_group(pid, "-KILL"),
-        || pid_alive(pid),
+        || async {
+            reap();
+            group_alive(pid).await
+        },
     )
     .await
 }
 
+/// Whether any member of process group `pgid` is alive. Checks the group, not the root: a
+/// grandchild that ignores SIGTERM must still get SIGKILL after the root exited.
 #[cfg(unix)]
-async fn pid_alive(pid: u32) -> bool {
-    null_status("kill", &["-0", &pid.to_string()])
+async fn group_alive(pgid: u32) -> bool {
+    null_status("kill", &["-0", &format!("-{pgid}")])
         .await
         .is_ok_and(|status| status.success())
 }
@@ -86,11 +103,17 @@ async fn signal_group(pid: u32, signal: &str) -> Result<(), RuntimeError> {
 }
 
 #[cfg(windows)]
-async fn kill_process_tree(pid: u32) -> Result<(), RuntimeError> {
+async fn kill_process_tree<Reap>(pid: u32, reap: Reap) -> Result<(), RuntimeError>
+where
+    Reap: Fn(),
+{
     soft_then_hard(
         || taskkill(pid, false),
         || taskkill(pid, true),
-        || pid_alive(pid),
+        || async {
+            reap();
+            pid_alive(pid).await
+        },
     )
     .await
 }

@@ -5,8 +5,8 @@
 use kas_app::AgentConnector;
 use kas_domain::{PermissionMode, ProviderId};
 use kas_providers::{
-    AcpConnector, LIVE_PROVIDER_CHECK_ENV, LaunchEnvKind, ModeConfigMap, ModelConfigStyle,
-    ProviderProfile, ProviderRegistry, parse_models_from_session_new,
+    LIVE_PROVIDER_CHECK_ENV, LaunchEnvKind, ModeConfigMap, ModelConfigStyle, ProviderProfile,
+    ProviderRegistry, parse_models_from_session_new,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -104,7 +104,7 @@ async fn check_opencode_without_live_env_skips_login() {
         vec!["acp".to_owned()],
         BTreeMap::new(),
     ));
-    let connector = AcpConnector::new(registry);
+    let connector = crate::common::connector(registry);
     let id = ProviderId::new("opencode").unwrap();
     let health = connector.check(&id).await;
     crate::common::assert_skipped_login_health(&health, "stub-opencode-1.19.6");

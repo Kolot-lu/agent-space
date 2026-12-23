@@ -141,7 +141,8 @@ pub trait RunningProcess: Send + Sync {
     /// OS process id when known.
     fn pid(&self) -> Option<u32>;
 
-    /// Next output line (stdout and stderr merged); `None` after both streams close.
+    /// Next output line from the streams chosen at spawn (`CommandRunner`: stdout and stderr
+    /// merged); `None` after the streams close.
     async fn next_line(&self) -> Option<String>;
 
     /// Waits for exit and returns the code (signal deaths map to 128 + signal on Unix).

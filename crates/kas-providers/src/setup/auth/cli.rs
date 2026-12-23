@@ -2,34 +2,38 @@
 
 use super::plan::{LoginArgs, LoginEnv, login_plan, logout_args};
 use super::url::extract_https_url;
-use kas_app::{AppError, AppResult, CancelFlag, ProviderAuth, SignInStart};
+use crate::process::LOGOUT_TIMEOUT;
+use kas_app::{
+    AppError, AppResult, CancelFlag, PipedProcess, ProcessSpawner, ProcessSpec, ProviderAuth,
+    SignInStart,
+};
 use kas_domain::ProviderId;
 use std::path::Path;
-use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, Command};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, timeout};
 
 /// Runs provider login/logout via the real CLI argv (never called against live CLIs in tests).
-#[derive(Debug)]
 pub struct CliProviderAuth {
+    spawner: Arc<dyn ProcessSpawner>,
     url_wait: Duration,
     /// Receiver for the most recent login child's exit code (tests).
     last_exit: Mutex<Option<oneshot::Receiver<Option<i32>>>>,
 }
 
-impl Default for CliProviderAuth {
-    fn default() -> Self {
-        Self::new()
+impl std::fmt::Debug for CliProviderAuth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CliProviderAuth")
+            .field("url_wait", &self.url_wait)
+            .finish_non_exhaustive()
     }
 }
 
 impl Clone for CliProviderAuth {
     fn clone(&self) -> Self {
         Self {
+            spawner: Arc::clone(&self.spawner),
             url_wait: self.url_wait,
             last_exit: Mutex::new(None),
         }
@@ -37,10 +41,11 @@ impl Clone for CliProviderAuth {
 }
 
 impl CliProviderAuth {
-    /// Production waits (15 s for a login URL).
+    /// Production waits (15 s for a login URL); processes start through `spawner`.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(spawner: Arc<dyn ProcessSpawner>) -> Self {
         Self {
+            spawner,
             url_wait: Duration::from_secs(15),
             last_exit: Mutex::new(None),
         }
@@ -81,21 +86,18 @@ impl ProviderAuth for CliProviderAuth {
         cancel: CancelFlag,
     ) -> AppResult<SignInStart> {
         let plan = login_plan(provider, binary, self.url_wait)?;
-        let mut child = spawn_login(binary, plan.args, plan.env)?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| AppError::Runtime("login stdout missing".into()))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| AppError::Runtime("login stderr missing".into()))?;
+        let child = self
+            .spawner
+            .spawn(login_spec(binary, plan.args, plan.env))
+            .await
+            .map_err(|err| AppError::Runtime(format!("spawn login: {err}")))?;
         let (url_tx, url_rx) = oneshot::channel();
-        tokio::spawn(pump_lines(stdout, stderr, url_tx));
+        tokio::spawn(pump_lines(Arc::clone(&child), url_tx));
         let login_url = match wait_for_url(url_rx, &cancel, plan.wait).await {
             Ok(url) => url,
             Err(err) => {
-                let _ = kill_child(&mut child).await;
+                let _ = child.kill_tree().await;
+                let _ = child.wait().await;
                 return Err(map_url_wait_error(err, plan.no_url.as_deref()));
             }
         };
@@ -112,12 +114,19 @@ impl ProviderAuth for CliProviderAuth {
 
     async fn sign_out_everywhere(&self, provider: &ProviderId, binary: &Path) -> AppResult<()> {
         let args = logout_args(provider)?;
-        let binary = binary.to_path_buf();
-        let provider_name = provider.as_str().to_owned();
-        let args: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
-        tokio::task::spawn_blocking(move || run_logout(&binary, &args, &provider_name))
+        let spec = ProcessSpec::new(binary, std::env::temp_dir()).args(args.iter().copied());
+        let output = self
+            .spawner
+            .output(spec, LOGOUT_TIMEOUT)
             .await
-            .map_err(|err| AppError::Runtime(format!("logout join failed: {err}")))?
+            .map_err(|err| AppError::Runtime(format!("spawn logout: {err}")))?;
+        if output.success() {
+            return Ok(());
+        }
+        Err(AppError::Provider(format!(
+            "`{}` logout failed",
+            provider.as_str()
+        )))
     }
 
     fn allows_sign_in_url(&self, provider: &ProviderId, url: &str) -> bool {
@@ -132,34 +141,19 @@ enum UrlWaitError {
     Closed,
 }
 
-fn spawn_login(binary: &Path, args: LoginArgs, env: LoginEnv) -> AppResult<Child> {
-    let mut command = Command::new(binary);
-    command.args(args);
-    command.stdin(Stdio::null());
-    command.stdout(Stdio::piped());
-    command.stderr(Stdio::piped());
-    command.kill_on_drop(true);
-    for &(key, value) in env {
-        command.env(key, value);
-    }
-    command
-        .spawn()
-        .map_err(|source| AppError::Runtime(format!("spawn login: {source}")))
+fn login_spec(binary: &Path, args: LoginArgs, env: LoginEnv) -> ProcessSpec {
+    ProcessSpec::new(binary, std::env::temp_dir())
+        .args(args.iter().copied())
+        .env(env.iter().copied())
+        .merged_output()
 }
 
-/// Reads until both pipes close. Sends the first URL immediately, then keeps draining
-/// (discard, never log) so the CLI does not get SIGPIPE / EPIPE.
-async fn pump_lines(
-    stdout: impl tokio::io::AsyncRead + Unpin + Send + 'static,
-    stderr: impl tokio::io::AsyncRead + Unpin + Send + 'static,
-    url_tx: oneshot::Sender<Option<String>>,
-) {
-    let (line_tx, mut line_rx) = tokio::sync::mpsc::unbounded_channel();
-    tokio::spawn(forward_lines(stdout, line_tx.clone()));
-    tokio::spawn(forward_lines(stderr, line_tx));
+/// Reads until the stream ends. Sends the first URL immediately, then keeps draining
+/// (discard, never log) so the CLI does not block on a full pipe.
+async fn pump_lines(child: Arc<dyn PipedProcess>, url_tx: oneshot::Sender<Option<String>>) {
     let mut url_tx = Some(url_tx);
     let mut found = None;
-    while let Some(line) = line_rx.recv().await {
+    while let Some(line) = child.next_line().await {
         if found.is_none()
             && let Some(url) = extract_https_url(&line)
         {
@@ -171,18 +165,6 @@ async fn pump_lines(
     }
     if let Some(tx) = url_tx.take() {
         let _ = tx.send(found);
-    }
-}
-
-async fn forward_lines(
-    reader: impl tokio::io::AsyncRead + Unpin,
-    tx: tokio::sync::mpsc::UnboundedSender<String>,
-) {
-    let mut lines = BufReader::new(reader).lines();
-    while let Ok(Some(text)) = lines.next_line().await {
-        if tx.send(text).is_err() {
-            break;
-        }
     }
 }
 
@@ -220,19 +202,20 @@ fn map_url_wait_error(err: UrlWaitError, no_url: Option<&str>) -> AppError {
 }
 
 async fn supervise_login(
-    mut child: Child,
+    child: Arc<dyn PipedProcess>,
     cancel: CancelFlag,
     exit_tx: oneshot::Sender<Option<i32>>,
 ) {
     loop {
         if cancel.is_cancelled() {
-            let _ = kill_child(&mut child).await;
+            let _ = child.kill_tree().await;
+            let _ = child.wait().await;
             let _ = exit_tx.send(None);
             return;
         }
         match timeout(Duration::from_millis(100), child.wait()).await {
-            Ok(Ok(status)) => {
-                let _ = exit_tx.send(status.code());
+            Ok(Ok(code)) => {
+                let _ = exit_tx.send(Some(code));
                 return;
             }
             Ok(Err(_)) => {
@@ -242,24 +225,4 @@ async fn supervise_login(
             Err(_) => {}
         }
     }
-}
-
-async fn kill_child(child: &mut Child) -> AppResult<()> {
-    // Same boundary as ACP/headless: kill_on_drop + Child::kill, no process-group shell-out.
-    let _ = child.kill().await;
-    let _ = timeout(Duration::from_secs(2), child.wait()).await;
-    Ok(())
-}
-
-fn run_logout(binary: &Path, args: &[String], provider_name: &str) -> AppResult<()> {
-    let output = std::process::Command::new(binary)
-        .args(args)
-        .output()
-        .map_err(|source| AppError::Runtime(format!("spawn logout: {source}")))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    Err(AppError::Provider(format!(
-        "`{provider_name}` logout failed"
-    )))
 }

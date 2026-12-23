@@ -1,11 +1,12 @@
 //! Runs the provider status commands and parses them with the profile parsers.
 
 use super::auth::{parse_provider_auth, status_args, status_fix_command};
+use crate::process::STATUS_PROBE_TIMEOUT;
 use crate::profiles::probe_version;
-use kas_app::{AccountLabel, AppResult, SetupProblem};
+use kas_app::{AccountLabel, AppResult, ProcessSpawner, ProcessSpec, SetupProblem};
 use kas_domain::ProviderId;
 use std::path::Path;
-use std::process::Command;
+use std::sync::Arc;
 
 /// Result of `binary --version` plus the provider auth-status command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,49 +21,50 @@ pub(super) struct ProbeReport {
     pub problem: Option<SetupProblem>,
 }
 
-/// Spawns the provider CLI. Not used from tests.
-#[derive(Debug, Default, Clone, Copy)]
-pub(super) struct ProcessSetupProbe;
+/// Runs the provider CLI through the injected spawner (bounded, tree kill on timeout).
+#[derive(Clone)]
+pub(super) struct ProcessSetupProbe {
+    spawner: Arc<dyn ProcessSpawner>,
+}
 
 impl ProcessSetupProbe {
+    pub(super) fn new(spawner: Arc<dyn ProcessSpawner>) -> Self {
+        Self { spawner }
+    }
+
     /// Probes `binary` for version and auth status.
     ///
     /// # Errors
-    /// Returns [`kas_app::AppError::Runtime`] when the blocking task cannot be joined.
+    /// Never fails today; a failed status command is reported in [`ProbeReport::problem`].
     pub(super) async fn probe(
         &self,
         provider: &ProviderId,
         binary: &Path,
     ) -> AppResult<ProbeReport> {
-        let binary = binary.to_path_buf();
-        let provider_name = provider.as_str().to_owned();
-        let provider_id = provider.clone();
-        tokio::task::spawn_blocking(move || probe_blocking(&provider_id, &binary, &provider_name))
-            .await
-            .map_err(|err| kas_app::AppError::Runtime(format!("provider probe join failed: {err}")))
+        let spawner = self.spawner.as_ref();
+        let version = probe_version(spawner, binary).await;
+        let provider_name = provider.as_str();
+        let spec = ProcessSpec::new(binary, std::env::temp_dir())
+            .args(status_args(provider).iter().copied())
+            .merged_output();
+        let Ok(output) = spawner.output(spec, STATUS_PROBE_TIMEOUT).await else {
+            return Ok(ProbeReport {
+                version,
+                logged_in: false,
+                account: None,
+                problem: Some(problem(
+                    format!("could not run `{provider_name}` status"),
+                    status_fix_command(provider),
+                )),
+            });
+        };
+        Ok(report_from_status(provider, version, &output.text))
     }
 }
 
-fn probe_blocking(provider: &ProviderId, binary: &Path, provider_name: &str) -> ProbeReport {
-    let version = probe_version(binary);
-    let output = Command::new(binary).args(status_args(provider)).output();
-    let Ok(output) = output else {
-        return ProbeReport {
-            version,
-            logged_in: false,
-            account: None,
-            problem: Some(problem(
-                format!("could not run `{provider_name}` status"),
-                status_fix_command(provider),
-            )),
-        };
-    };
-    let text = format!(
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    match parse_provider_auth(provider, &text) {
+fn report_from_status(provider: &ProviderId, version: Option<String>, text: &str) -> ProbeReport {
+    let provider_name = provider.as_str();
+    match parse_provider_auth(provider, text) {
         Some(auth) => ProbeReport {
             version,
             logged_in: auth.logged_in,

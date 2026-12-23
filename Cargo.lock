@@ -3484,6 +3484,7 @@ dependencies = [
  "insta",
  "kas-app",
  "kas-domain",
+ "kas-runtime",
  "pgp",
  "rand 0.10.5",
  "rand_chacha 0.10.0",

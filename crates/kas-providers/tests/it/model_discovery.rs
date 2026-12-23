@@ -37,8 +37,11 @@ fn discovery_with_script(
     );
     let mut registry = ProviderRegistry::new();
     registry.insert(profile);
-    AcpModelDiscovery::new(registry, Arc::new(NoopLaunchPrep) as Arc<dyn LaunchPrep>)
-        .with_timeout(Duration::from_secs(3))
+    AcpModelDiscovery::new(
+        registry.with_spawner(crate::common::spawner()),
+        Arc::new(NoopLaunchPrep) as Arc<dyn LaunchPrep>,
+    )
+    .with_timeout(Duration::from_secs(3))
 }
 
 #[tokio::test]
@@ -81,4 +84,21 @@ async fn hang_on_session_new_times_out() {
         "{}",
         err
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn discovery_timeout_kills_the_agent_tree() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pid_file = dir.path().join("sleeper.pid");
+    let mut env = BTreeMap::new();
+    env.insert(
+        "FAKE_ACP_SLEEPER_PID_FILE".to_owned(),
+        pid_file.display().to_string(),
+    );
+    let discovery = discovery_with_script("discover-hang.json", env);
+    let provider = ProviderId::new("fake").expect("id");
+    let _ = discovery.discover(&provider).await.expect_err("timeout");
+    let sleeper = crate::common::read_sleeper_pid(&pid_file).await;
+    crate::common::assert_gone(sleeper, Duration::from_secs(5)).await;
 }

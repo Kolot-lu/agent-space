@@ -2,13 +2,15 @@
 
 use crate::catalog::{ModelCatalog, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
+use crate::process::Spawner;
 use crate::profile::ProviderProfile;
 use crate::profiles::setup_spec_for;
-use kas_app::ProviderHealth;
+use kas_app::{ProcessSpawner, ProviderHealth};
 use kas_domain::ProviderId;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use time::UtcOffset;
 
 /// Table of known provider profiles.
@@ -17,6 +19,8 @@ pub struct ProviderRegistry {
     profiles: HashMap<ProviderId, ProviderProfile>,
     /// Host local UTC offset used when parsing clock-of-day limit reset phrases.
     local_offset: UtcOffset,
+    /// Starts every provider process (sessions, discovery, health probes).
+    spawner: Spawner,
 }
 
 impl Default for ProviderRegistry {
@@ -32,7 +36,23 @@ impl ProviderRegistry {
         Self {
             profiles: HashMap::new(),
             local_offset: UtcOffset::UTC,
+            spawner: Spawner::default(),
         }
+    }
+
+    /// Uses `spawner` for every provider process (sessions, discovery, health probes).
+    ///
+    /// Until set, every spawn fails with "process spawner not configured".
+    #[must_use]
+    pub fn with_spawner(mut self, spawner: Arc<dyn ProcessSpawner>) -> Self {
+        self.spawner = Spawner::new(spawner);
+        self
+    }
+
+    /// The configured process spawner.
+    #[must_use]
+    pub fn spawner(&self) -> Arc<dyn ProcessSpawner> {
+        self.spawner.shared()
     }
 
     /// Sets the host local UTC offset for limit-reset clock parsing.
@@ -211,6 +231,7 @@ impl ProviderRegistry {
                             provider.clone(),
                             profile.binary().clone(),
                             chosen.map(std::path::Path::to_path_buf),
+                            self.spawner(),
                         )
                         .await
                     }

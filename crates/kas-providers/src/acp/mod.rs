@@ -20,7 +20,8 @@ pub use discover::{AcpModelDiscovery, DISCOVERY_TIMEOUT};
 use crate::error::into_app_result;
 use crate::registry::ProviderRegistry;
 use kas_app::{
-    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, SettingsRepo,
+    AgentConnector, AgentSession, AppError, AppResult, EventSink, LaunchSpec, ProcessSpawner,
+    SettingsRepo,
 };
 use kas_domain::ProviderId;
 use std::path::PathBuf;
@@ -51,6 +52,13 @@ impl AcpConnector {
     #[must_use]
     pub fn registry(&self) -> ProviderRegistry {
         self.registry.clone()
+    }
+
+    /// Starts provider processes through `spawner` (sets it on the registry).
+    #[must_use]
+    pub fn with_spawner(mut self, spawner: Arc<dyn ProcessSpawner>) -> Self {
+        self.registry = self.registry.with_spawner(spawner);
+        self
     }
 
     /// Uses stored provider binaries when doctor checks resolve a CLI.

@@ -9,8 +9,9 @@
 //! argv or via `FAKE_ACP_SCRIPT`. Use [`AcpConnector::fake`] in tests with
 //! `env!("CARGO_BIN_EXE_fake-acp-agent")`.
 //!
-//! Process spawning for this crate currently uses `tokio::process` directly inside the ACP
-//! connector; a shared process runner will take over later.
+//! Every provider process (sessions, headless turns, discovery, login, probes) is started
+//! through the injected [`kas_app::ProcessSpawner`] (see [`ProviderRegistry::with_spawner`]);
+//! this crate never spawns or kills processes itself.
 
 mod acp;
 mod attachments;
@@ -21,6 +22,7 @@ mod headless;
 mod jsonl;
 mod known;
 mod limits;
+mod process;
 mod profile;
 mod profiles;
 mod registry;

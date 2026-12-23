@@ -2,8 +2,9 @@
 
 use super::{BINARY_NAME, OVERRIDE_ENV, resolve_opencode_binary};
 use crate::profile::{AuthParseResult, LaunchEnvKind, ProviderSetupSpec};
-use crate::profiles::health::{CliBinaryHealthParts, health_for_cli_binary};
-use futures::future::BoxFuture;
+use crate::profiles::health::{
+    CliBinaryHealthParts, HealthFuture, SharedSpawner, health_for_cli_binary,
+};
 use kas_domain::ProviderId;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -34,8 +35,11 @@ fn health_check_opencode(
     provider: ProviderId,
     binary: PathBuf,
     chosen: Option<PathBuf>,
-) -> BoxFuture<'static, kas_app::ProviderHealth> {
-    Box::pin(async move { check_opencode(&provider, &binary, chosen.as_deref()).await })
+    spawner: SharedSpawner,
+) -> HealthFuture {
+    Box::pin(async move {
+        check_opencode(spawner.as_ref(), &provider, &binary, chosen.as_deref()).await
+    })
 }
 
 fn parse_opencode_auth_status(text: &str) -> Option<AuthParseResult> {
@@ -49,12 +53,14 @@ fn parse_opencode_auth_status(text: &str) -> Option<AuthParseResult> {
 /// Health check for the `opencode` profile: binary presence, optional version, gated login.
 #[must_use]
 pub(crate) async fn check_opencode(
+    spawner: &dyn kas_app::ProcessSpawner,
     provider: &ProviderId,
     binary: &Path,
     chosen: Option<&Path>,
 ) -> kas_app::ProviderHealth {
     health_for_cli_binary(
         CliBinaryHealthParts {
+            spawner,
             provider,
             binary,
             chosen,

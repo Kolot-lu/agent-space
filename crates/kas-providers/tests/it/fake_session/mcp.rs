@@ -6,8 +6,7 @@ use std::collections::BTreeMap;
 #[tokio::test]
 async fn session_new_lists_kas_then_extra_stdio_and_http() {
     let log = tempfile::NamedTempFile::new().expect("mcp log");
-    let connector = AcpConnector::fake(fake_bin())
-        .expect("fake connector")
+    let connector = crate::common::fake_connector()
         .with_fake_script(script_path("basic.json"))
         .expect("script");
     let sink = RecordingSink::new();

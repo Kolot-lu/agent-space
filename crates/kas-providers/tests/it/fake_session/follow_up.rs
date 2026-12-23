@@ -42,8 +42,7 @@ impl EventSink for FollowUpSink {
 
 #[tokio::test]
 async fn prompt_sent_on_turn_finished_is_accepted() {
-    let connector = AcpConnector::fake(fake_bin())
-        .expect("fake connector")
+    let connector = crate::common::fake_connector()
         .with_fake_script(script_path("basic.json"))
         .expect("script");
     let (tx, rx) = tokio::sync::oneshot::channel();

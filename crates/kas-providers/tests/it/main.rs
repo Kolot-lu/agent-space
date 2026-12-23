@@ -6,6 +6,8 @@ mod cursor_profile;
 mod fake_session;
 mod limit_classify;
 mod model_discovery;
+mod no_direct_spawn;
 mod opencode_profile;
 mod provider_auth_cli;
 mod sanitize_fixtures;
+mod tree_kill;

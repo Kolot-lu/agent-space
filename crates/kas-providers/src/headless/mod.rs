@@ -77,7 +77,7 @@ impl HeadlessConnector {
             initial,
             spec.extra_env,
             spec.binary_override,
-            self.registry.local_offset(),
+            &self.registry,
         )))
     }
 }

@@ -17,7 +17,7 @@ use kas_providers::{
 };
 use kas_runtime::{
     FsAttachmentFiles, FsEnvGuardFiles, FsProjectAssets, GitFolderScanner, GitWorkspace,
-    HttpArtifactFetcher, SystemUrlOpener,
+    HttpArtifactFetcher, ProcessTreeSpawner, SystemUrlOpener,
 };
 use kas_store::Store;
 use rmcp::transport::StreamableHttpServerConfig;
@@ -32,6 +32,8 @@ pub(super) struct Host {
     pub roots: SearchRoots,
     pub fallback: ModelDefaults,
     pub connector: Arc<AcpConnector>,
+    /// Starts every provider process; [`ProcessTreeSpawner::kill_all`] runs on shutdown.
+    pub processes: ProcessTreeSpawner,
     pub mcp_tokens: Arc<TokenRegistry>,
     pub deps: Deps,
     pub preview_ports: Option<kas_app::PreviewPorts>,
@@ -57,12 +59,14 @@ pub(super) fn prepare_host(
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
     let fake_bin = opts.fake_binary.unwrap_or_else(resolve_fake_binary);
     let script = resolve_fake_script(&config.data_dir, opts.fake_script)?;
+    let processes = ProcessTreeSpawner::new();
     let registry = build_registry(
         fake_bin,
         Some(script),
         opts.local_offset,
         opts.fake_skills_dir,
-    )?;
+    )?
+    .with_spawner(Arc::new(processes.clone()));
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
     let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
@@ -92,6 +96,7 @@ pub(super) fn prepare_host(
         roots,
         fallback,
         connector,
+        processes,
         mcp_tokens,
         deps,
         preview_ports: opts.preview_ports,
@@ -162,6 +167,7 @@ fn wire_worker_completion_gate(app: McpApp, rules: Arc<kas_app::RulesService>) -
 
 pub(super) fn build_provider_setup(
     deps: &Deps,
+    processes: &ProcessTreeSpawner,
     settings_repo: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
@@ -176,7 +182,11 @@ pub(super) fn build_provider_setup(
     Ok(Arc::new(
         ProviderSetupService::new(
             Arc::clone(&deps.connector),
-            Arc::new(ProfileProviderSetup::new(settings_repo.clone(), roots)),
+            Arc::new(ProfileProviderSetup::new(
+                settings_repo.clone(),
+                roots,
+                Arc::new(processes.clone()),
+            )),
             secrets,
             settings_repo,
             Arc::clone(&deps.bus),
@@ -187,7 +197,7 @@ pub(super) fn build_provider_setup(
             },
         )
         .with_auth(ProviderAuthPorts::new(
-            Arc::new(CliProviderAuth::new()),
+            Arc::new(CliProviderAuth::new(Arc::new(processes.clone()))),
             Arc::new(SystemUrlOpener::new()),
         )),
     ))

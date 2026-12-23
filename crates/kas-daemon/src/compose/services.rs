@@ -62,6 +62,7 @@ pub(super) struct AppServices {
     pub(super) data_dir: PathBuf,
     pub(super) coordinator: Arc<CoordinatorService>,
     pub(super) local_offset: UtcOffset,
+    pub(super) processes: kas_runtime::ProcessTreeSpawner,
 }
 
 impl AppServices {
@@ -161,6 +162,7 @@ impl AppServices {
             shutdown,
             update,
             iroh: None,
+            processes: self.processes,
             server,
             mcp,
         }

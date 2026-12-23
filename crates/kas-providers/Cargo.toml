@@ -31,11 +31,11 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
+# No "process": provider processes start only through the injected spawner port.
 tokio = { workspace = true, features = [
     "fs",
     "io-util",
     "macros",
-    "process",
     "rt",
     "rt-multi-thread",
     "sync",
@@ -47,6 +47,7 @@ time = { workspace = true, features = ["parsing"] }
 
 [dev-dependencies]
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
+kas-runtime = { path = "../kas-runtime", version = "0.0.0" }
 insta = { workspace = true, features = ["json"] }
 rand = { workspace = true }
 rand_chacha = { workspace = true }

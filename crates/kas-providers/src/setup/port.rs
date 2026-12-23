@@ -3,8 +3,8 @@
 use super::detect::{SearchRoots, detect_installs};
 use super::probe::{ProbeReport, ProcessSetupProbe};
 use kas_app::{
-    AppResult, AuthMethod, BinarySource, ProviderSetup, ProviderSetupState, ProviderSetupStatus,
-    SettingsRepo, SetupProblem,
+    AppResult, AuthMethod, BinarySource, ProcessSpawner, ProviderSetup, ProviderSetupState,
+    ProviderSetupStatus, SettingsRepo, SetupProblem,
 };
 use kas_domain::ProviderId;
 use std::path::{Path, PathBuf};
@@ -18,12 +18,16 @@ pub struct ProfileProviderSetup {
 }
 
 impl ProfileProviderSetup {
-    /// Production setup: detect on `roots` and probe with the real CLI.
+    /// Production setup: detect on `roots` and probe the real CLI through `spawner`.
     #[must_use]
-    pub fn new(settings: Arc<dyn SettingsRepo>, roots: SearchRoots) -> Self {
+    pub fn new(
+        settings: Arc<dyn SettingsRepo>,
+        roots: SearchRoots,
+        spawner: Arc<dyn ProcessSpawner>,
+    ) -> Self {
         Self {
             roots,
-            probe: ProcessSetupProbe,
+            probe: ProcessSetupProbe::new(spawner),
             settings,
         }
     }

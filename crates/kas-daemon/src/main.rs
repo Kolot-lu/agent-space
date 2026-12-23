@@ -215,6 +215,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);
     let iroh = composed.iroh.clone();
+    let processes = composed.processes.clone();
     let (router, listener) = composed.into_router_and_listener();
     let bound = listener.local_addr()?;
     tracing::info!(%bound, "UI WebSocket and MCP listening on {bound}");
@@ -238,6 +239,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     }
     forge.shutdown();
     commands.shutdown().await;
+    // Agent CLIs and their children; `restart_now` execs without running destructors.
+    processes.kill_all().await;
     if update.restart.is_requested() {
         drop(data_dir_lock);
         return Err(restart_now(&update_options));

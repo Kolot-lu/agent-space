@@ -3,13 +3,14 @@
 use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::headless::parse::{extract_session_id, parse_headless_ndjson_at};
 use crate::profile::ProviderProfile;
-use kas_app::{AgentSession, AppError, AppResult, EventSink, ProcessEnv, PromptInput};
+use crate::registry::ProviderRegistry;
+use kas_app::{
+    AgentSession, AppError, AppResult, EventSink, PipedProcess, ProcessEnv, ProcessSpawner,
+    ProcessSpec, PromptInput, RunningProcess,
+};
 use kas_domain::{AgentEventKind, PermissionMode, PermissionRequestId, SessionId, StopReason};
-use std::process::Stdio as StdStdio;
 use std::sync::{Arc, Mutex as StdMutex};
 use time::{OffsetDateTime, UtcOffset};
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -18,13 +19,16 @@ pub(super) struct HeadlessSession {
     profile: ProviderProfile,
     cwd: std::path::PathBuf,
     sink: Arc<dyn EventSink>,
-    child: Mutex<Option<Child>>,
+    spawner: Arc<dyn ProcessSpawner>,
+    /// The current turn's process; `cancel`/`close` kill its whole tree.
+    child: Mutex<Option<Arc<dyn PipedProcess>>>,
     extra_env: ProcessEnv,
     binary_override: Option<std::path::PathBuf>,
     local_offset: UtcOffset,
 }
 
 impl HeadlessSession {
+    /// `registry` supplies the process spawner and the local UTC offset.
     pub(super) fn new(
         profile: ProviderProfile,
         cwd: std::path::PathBuf,
@@ -32,17 +36,18 @@ impl HeadlessSession {
         initial_session: SessionId,
         extra_env: ProcessEnv,
         binary_override: Option<std::path::PathBuf>,
-        local_offset: UtcOffset,
+        registry: &ProviderRegistry,
     ) -> Self {
         Self {
             session_id: StdMutex::new(initial_session),
             profile,
             cwd,
             sink,
+            spawner: registry.spawner(),
             child: Mutex::new(None),
             extra_env,
             binary_override,
-            local_offset,
+            local_offset: registry.local_offset(),
         }
     }
 
@@ -55,46 +60,27 @@ impl HeadlessSession {
         }
         let override_binary = self.binary_override.clone();
         let binary = override_binary.unwrap_or_else(|| self.profile.headless_binary().clone());
-        let mut command = Command::new(&binary);
-        command
-            .args(self.profile.headless_args())
-            .arg(&prompt)
-            .envs(
+        let mut spec = ProcessSpec::new(binary, &self.cwd)
+            .args(self.profile.headless_args().iter().cloned())
+            .args([prompt])
+            .env(
                 self.profile
                     .env()
                     .iter()
-                    .map(|(key, value)| (key.as_str(), value.as_str())),
+                    .map(|(key, value)| (key.clone(), value.clone())),
             )
-            .envs(self.extra_env.iter())
-            .current_dir(&self.cwd)
-            .stdin(StdStdio::null())
-            .stdout(StdStdio::piped())
-            .stderr(StdStdio::piped())
-            .kill_on_drop(true);
+            .env(self.extra_env.iter());
         if let Some(resume) = self.resume_arg() {
-            command.arg("--resume").arg(resume);
+            spec = spec.args(["--resume".to_owned(), resume]);
         }
-        let mut child = command
-            .spawn()
-            .map_err(|err| ProviderError::runtime(format!("spawn headless process: {err}")))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| ProviderError::runtime("headless stdout pipe missing"))?;
-        if let Some(stderr) = child.stderr.take() {
-            tokio::spawn(async move {
-                let mut lines = BufReader::new(stderr).lines();
-                while let Ok(Some(_line)) = lines.next_line().await {}
-            });
-        }
-        *self.child.lock().await = Some(child);
-        let mut lines = BufReader::new(stdout).lines();
-        let mut collected = String::new();
-        while let Some(line) = lines
-            .next_line()
+        let child = self
+            .spawner
+            .spawn(spec)
             .await
-            .map_err(|err| ProviderError::runtime(format!("read headless stdout: {err}")))?
-        {
+            .map_err(|err| ProviderError::runtime(format!("spawn headless process: {err}")))?;
+        *self.child.lock().await = Some(Arc::clone(&child));
+        let mut collected = String::new();
+        while let Some(line) = child.next_line().await {
             collected.push_str(&line);
             collected.push('\n');
             let dialect = self.profile.capabilities().limit_dialect();
@@ -109,21 +95,20 @@ impl HeadlessSession {
         {
             *guard = parsed;
         }
-        let mut guard = self.child.lock().await;
-        if let Some(mut child) = guard.take() {
-            let status = child
+        let current = self.child.lock().await.take();
+        if current.is_some() {
+            let exit_code = child
                 .wait()
                 .await
                 .map_err(|err| ProviderError::runtime(format!("wait headless process: {err}")))?;
             self.sink
                 .emit(AgentEventKind::Exited {
-                    exit_code: status.code(),
+                    exit_code: Some(exit_code),
                 })
                 .await;
-            if !status.success() {
+            if exit_code != 0 {
                 return Err(ProviderError::provider(format!(
-                    "headless process exited with {:?}",
-                    status.code()
+                    "headless process exited with {exit_code}"
                 )));
             }
         }
@@ -144,9 +129,10 @@ impl HeadlessSession {
     }
 
     async fn kill_child(&self) -> ProviderResult<()> {
-        let mut guard = self.child.lock().await;
-        if let Some(mut child) = guard.take() {
-            let _ = child.kill().await;
+        let current = self.child.lock().await.take();
+        if let Some(child) = current {
+            let _ = child.kill_tree().await;
+            let _ = child.wait().await;
         }
         Ok(())
     }
@@ -172,7 +158,7 @@ impl AgentSession for HeadlessSession {
         self.child
             .try_lock()
             .ok()
-            .and_then(|guard| guard.as_ref().and_then(Child::id))
+            .and_then(|guard| guard.as_ref().and_then(RunningProcess::pid))
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {

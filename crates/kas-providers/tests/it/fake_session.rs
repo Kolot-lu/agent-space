@@ -9,7 +9,6 @@ pub(crate) use kas_domain::{
     AccountUsage, AgentEventKind, AgentId, ModelChoice, ModelId, PermissionMode,
     PermissionRequestId, ProviderId, SessionId, StopReason, UsageMeterKind,
 };
-pub(crate) use kas_providers::AcpConnector;
 pub(crate) use std::collections::VecDeque;
 pub(crate) use std::path::PathBuf;
 pub(crate) use std::sync::Arc;
@@ -144,16 +143,24 @@ pub(crate) async fn start_session(
     Arc<RecordingSink>,
     Arc<dyn AgentConnector>,
 ) {
-    let connector = AcpConnector::fake(fake_bin())
-        .expect("fake connector")
+    let connector = crate::common::fake_connector()
         .with_fake_script(script_path(script))
         .expect("script");
+    let (session, sink) = start_on(&connector, launch_spec()).await;
+    (session, sink, Arc::new(connector))
+}
+
+/// Starts `spec` on `connector` with a fresh recording sink.
+pub(crate) async fn start_on(
+    connector: &dyn AgentConnector,
+    spec: LaunchSpec,
+) -> (Arc<dyn AgentSession>, Arc<RecordingSink>) {
     let sink = RecordingSink::new();
     let session = connector
-        .start(launch_spec(), Arc::clone(&sink) as Arc<dyn EventSink>)
+        .start(spec, Arc::clone(&sink) as Arc<dyn EventSink>)
         .await
         .expect("start session");
-    (session, sink, Arc::new(connector))
+    (session, sink)
 }
 
 /// Starts a fake ACP session with a config-option log file (for permission-mode tests).
@@ -193,7 +200,7 @@ pub(crate) async fn start_logged_fake(
     }
     let mut registry = kas_providers::ProviderRegistry::new();
     registry.insert(profile);
-    let connector = AcpConnector::new(registry);
+    let connector = crate::common::connector(registry);
     let sink = RecordingSink::new();
     let mut spec = launch_spec();
     spec.model.provider = ProviderId::new(provider).expect("provider id");

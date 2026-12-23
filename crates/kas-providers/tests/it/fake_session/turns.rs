@@ -60,7 +60,7 @@ async fn fake_session_cancel() {
 
 #[tokio::test]
 async fn check_fake_and_unknown() {
-    let connector = AcpConnector::fake(fake_bin()).expect("fake connector");
+    let connector = crate::common::fake_connector();
     let fake = ProviderId::new("fake").unwrap();
     let health = connector.check(&fake).await;
     assert!(health.installed);

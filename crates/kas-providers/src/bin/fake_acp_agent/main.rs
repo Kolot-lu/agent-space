@@ -3,11 +3,12 @@
 //! # Script path
 //!
 //! Pass a JSON file as the first argv, or set `FAKE_ACP_SCRIPT` to its path.
-//! See [`script`] for the JSON schema.
+//! See [`script`] for the JSON schema. See [`sleeper`] for the tree-kill test hook.
 
 mod compaction;
 mod quota;
 mod script;
+mod sleeper;
 mod turn;
 
 use agent_client_protocol::v1::schema::{
@@ -27,6 +28,7 @@ use turn::{AgentState, run_prompt_turn};
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    sleeper::start_if_requested();
     let script_path = match resolve_script_path() {
         Ok(path) => path,
         Err(message) => {

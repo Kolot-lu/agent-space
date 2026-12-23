@@ -3,10 +3,10 @@
 use super::{BINARY_NAME, CLAUDE_CODE_EXECUTABLE_ENV, resolve_claude_acp_binary};
 use crate::profile::{AuthParseResult, LaunchEnvKind, ProviderSetupSpec};
 use crate::profiles::health::{
-    health_for_resolved_binary, missing_binary_health, probe_cli_logged_in,
+    HealthFuture, SharedSpawner, health_for_resolved_binary, missing_binary_health,
+    probe_cli_logged_in,
 };
 use crate::profiles::path_util::{find_on_path, resolve_binary};
-use futures::future::BoxFuture;
 use kas_domain::ProviderId;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -41,8 +41,11 @@ fn health_check_claude(
     provider: ProviderId,
     binary: PathBuf,
     chosen: Option<PathBuf>,
-) -> BoxFuture<'static, kas_app::ProviderHealth> {
-    Box::pin(async move { check_claude(&provider, &binary, chosen.as_deref()).await })
+    spawner: SharedSpawner,
+) -> HealthFuture {
+    Box::pin(
+        async move { check_claude(spawner.as_ref(), &provider, &binary, chosen.as_deref()).await },
+    )
 }
 
 fn parse_claude_auth_status(text: &str) -> Option<AuthParseResult> {
@@ -59,6 +62,7 @@ fn parse_claude_auth_status(text: &str) -> Option<AuthParseResult> {
 /// spawning the Claude CLI; login runs only when live checks are allowed.
 #[must_use]
 pub(crate) async fn check_claude(
+    spawner: &dyn kas_app::ProcessSpawner,
     provider: &ProviderId,
     binary: &Path,
     chosen: Option<&Path>,
@@ -73,6 +77,7 @@ pub(crate) async fn check_claude(
     };
     let cli = crate::setup::resolve_chosen_or_existing(chosen, find_on_path("claude"));
     health_for_resolved_binary(
+        spawner,
         provider.clone(),
         adapter,
         || async move {
@@ -80,6 +85,7 @@ pub(crate) async fn check_claude(
                 return Err("`claude` CLI not found on PATH (needed for auth status)".to_owned());
             };
             probe_cli_logged_in(
+                spawner,
                 claude,
                 &["auth", "status"],
                 "claude auth status",

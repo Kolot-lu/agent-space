@@ -1,8 +1,9 @@
 //! Shared PATH / version helpers for provider profiles.
 
+use crate::process::VERSION_PROBE_TIMEOUT;
+use kas_app::{ProcessSpawner, ProcessSpec};
 use std::env;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Locates `name` on `PATH`.
 #[must_use]
@@ -31,15 +32,14 @@ pub(crate) fn resolve_override_or_path(override_env: &str, binary_name: &str) ->
     resolve_env_override(override_env).or_else(|| find_on_path(binary_name))
 }
 
-/// Runs `binary --version` and returns the first stdout line when successful.
-#[must_use]
-pub(crate) fn probe_version(binary: &Path) -> Option<String> {
-    let output = Command::new(binary).arg("--version").output().ok()?;
-    if !output.status.success() {
+/// Runs `binary --version` (stdout only, bounded) and returns the first line when successful.
+pub(crate) async fn probe_version(spawner: &dyn ProcessSpawner, binary: &Path) -> Option<String> {
+    let spec = ProcessSpec::new(binary, env::temp_dir()).args(["--version"]);
+    let output = spawner.output(spec, VERSION_PROBE_TIMEOUT).await.ok()?;
+    if !output.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text.lines().next().unwrap_or("").trim();
+    let line = output.text.lines().next().unwrap_or("").trim();
     if line.is_empty() {
         None
     } else {

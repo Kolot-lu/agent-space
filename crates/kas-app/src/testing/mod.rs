@@ -51,8 +51,8 @@ pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace, Pu
 pub use attachment_files::FakeAttachmentFiles;
 pub use backup_store::FakeBackupStore;
 pub use commands::{
-    FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProgressParser, FakeProgressParsers,
-    FakeRunLogStore, FakeSystemMonitor,
+    FakeCommandRunner, FakeProcess, FakeProcessScript, FakeProcessSpawner, FakeProgressParser,
+    FakeProgressParsers, FakeRunLogStore, FakeSystemMonitor,
 };
 pub use context::fake_context_service;
 pub use delivery::RecordingDeliverer;

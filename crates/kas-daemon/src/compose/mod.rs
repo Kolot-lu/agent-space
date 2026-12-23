@@ -119,6 +119,8 @@ pub struct Composed {
     pub update: crate::update::UpdateRuntime,
     /// The iroh endpoint when the daemon runs with `--iroh`; `None` means none was opened.
     pub iroh: Option<kas_remote::IrohAcceptor>,
+    /// Spawner of every provider process; `kill_all` before exit or restart.
+    pub processes: kas_runtime::ProcessTreeSpawner,
     pub(super) server: UiServer,
     pub(super) mcp: McpSurface,
 }

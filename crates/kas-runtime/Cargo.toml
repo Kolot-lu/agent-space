@@ -137,6 +137,10 @@ name = "command_runner"
 path = "tests/command_runner.rs"
 
 [[test]]
+name = "process_spawner"
+path = "tests/process_spawner.rs"
+
+[[test]]
 name = "artifact_fetch"
 path = "tests/artifact_fetch.rs"
 required-features = ["testing"]

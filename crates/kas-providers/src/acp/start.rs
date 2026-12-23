@@ -5,7 +5,7 @@ use super::map;
 use super::permission::handle_permission_request;
 use super::quota;
 use super::session::{
-    AcpSession, LimitContext, SessionCommand, SessionLoopCtx, session_command_loop,
+    AcpSession, LimitContext, SessionCommand, SessionLoopCtx, session_command_loop, stop_process,
 };
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
@@ -49,10 +49,8 @@ pub(super) async fn start_session(
         &[spec.extra_dirs.as_slice(), spec.read_dirs.as_slice()].concat(),
     );
     let local_offset = registry.local_offset();
-    let spawned = spawn_provider(&plan)?;
-    let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);
-    let pid = spawned.child.id();
-    let child = spawned.child;
+    let process = spawn_provider(registry.spawner().as_ref(), &plan).await?;
+    let transport = stdio::process_lines(&process);
     let (ready_tx, ready_rx) =
         oneshot::channel::<ProviderResult<(SessionId, PromptCapabilities)>>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
@@ -66,8 +64,7 @@ pub(super) async fn start_session(
     let mcp_servers = super::mcp::session_mcp_servers(&spec);
     let model = spec.model.clone();
     let permission_mode = spec.permission_mode;
-    let child = Arc::new(Mutex::new(Some(child)));
-    let child_for_task = Arc::clone(&child);
+    let process_for_task = Arc::clone(&process);
     let provider_for_task = provider_name.clone();
     tokio::spawn(async move {
         let run = run_connection(
@@ -90,10 +87,7 @@ pub(super) async fn start_session(
         )
         .await;
         if let Err(_err) = run {
-            let mut guard = child_for_task.lock().await;
-            if let Some(mut child) = guard.take() {
-                let _ = child.kill().await;
-            }
+            stop_process(process_for_task.as_ref()).await;
         }
     });
     let (session_id, prompt_caps) = ready_rx
@@ -104,8 +98,7 @@ pub(super) async fn start_session(
         mode_map,
         cmd_tx,
         pending,
-        child,
-        pid,
+        process,
         prompt_caps,
     }))
 }

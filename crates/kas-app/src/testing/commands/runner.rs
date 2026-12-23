@@ -1,6 +1,6 @@
 //! Scripted [`CommandRunner`] and [`RunningProcess`] fakes.
 
-use crate::ports::{CommandRunner, RunningProcess};
+use crate::ports::{CommandRunner, PipedProcess, RunningProcess};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use std::collections::VecDeque;
@@ -58,6 +58,8 @@ struct FakeProcessInner {
     rss_bytes: Option<u64>,
     pid: Option<u32>,
     killed: bool,
+    stdin: Vec<u8>,
+    stdin_closed: bool,
 }
 
 /// Scripted [`RunningProcess`] used by [`FakeCommandRunner`].
@@ -67,7 +69,7 @@ pub struct FakeProcess {
 }
 
 impl FakeProcess {
-    fn from_script(script: FakeProcessScript) -> Self {
+    pub(crate) fn from_script(script: FakeProcessScript) -> Self {
         Self {
             inner: Mutex::new(FakeProcessInner {
                 lines: script.lines.into(),
@@ -76,6 +78,8 @@ impl FakeProcess {
                 rss_bytes: script.rss_bytes,
                 pid: script.pid,
                 killed: false,
+                stdin: Vec::new(),
+                stdin_closed: false,
             }),
             notify: Notify::new(),
         }
@@ -85,6 +89,18 @@ impl FakeProcess {
     #[must_use]
     pub fn was_killed(&self) -> bool {
         lock(&self.inner).killed
+    }
+
+    /// Bytes written through [`PipedProcess::write_stdin`] so far.
+    #[must_use]
+    pub fn stdin_bytes(&self) -> Vec<u8> {
+        lock(&self.inner).stdin.clone()
+    }
+
+    /// Whether [`PipedProcess::close_stdin`] was called.
+    #[must_use]
+    pub fn stdin_closed(&self) -> bool {
+        lock(&self.inner).stdin_closed
     }
 
     /// Overrides the reported resident-set size.
@@ -113,7 +129,10 @@ impl RunningProcess for FakeProcess {
 
     async fn wait(&self) -> AppResult<i32> {
         let delay = lock(&self.inner).delay;
-        if let Some(delay) = delay {
+        let killed = lock(&self.inner).killed;
+        if let Some(delay) = delay
+            && !killed
+        {
             tokio::select! {
                 () = tokio::time::sleep(delay) => {}
                 () = self.notify.notified() => {}
@@ -138,6 +157,23 @@ impl RunningProcess for FakeProcess {
 
     fn tree_rss_bytes(&self) -> Option<u64> {
         lock(&self.inner).rss_bytes
+    }
+}
+
+#[async_trait::async_trait]
+impl PipedProcess for FakeProcess {
+    async fn write_stdin(&self, bytes: &[u8]) -> AppResult<()> {
+        let mut inner = lock(&self.inner);
+        if inner.stdin_closed || inner.killed {
+            return Err(AppError::Runtime("fake process stdin is closed".to_owned()));
+        }
+        inner.stdin.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    async fn close_stdin(&self) -> AppResult<()> {
+        lock(&self.inner).stdin_closed = true;
+        Ok(())
     }
 }
 
@@ -209,11 +245,21 @@ impl CommandRunner for FakeCommandRunner {
         if let Some(gate) = gate {
             gate.notified().await;
         }
-        let script = lock(&self.scripts).pop_front().ok_or_else(|| {
-            AppError::Runtime("fake command runner has no script queued".to_owned())
-        })?;
-        let process = Arc::new(FakeProcess::from_script(script));
-        lock(&self.spawned).push(Arc::clone(&process));
+        let process = next_scripted(&self.scripts, &self.spawned, "fake command runner")?;
         Ok(Box::new(process))
     }
+}
+
+/// Pops the next queued script into a [`FakeProcess`] and records it as spawned.
+pub(super) fn next_scripted(
+    scripts: &Mutex<VecDeque<FakeProcessScript>>,
+    spawned: &Mutex<Vec<Arc<FakeProcess>>>,
+    who: &str,
+) -> AppResult<Arc<FakeProcess>> {
+    let script = lock(scripts)
+        .pop_front()
+        .ok_or_else(|| AppError::Runtime(format!("{who} has no script queued")))?;
+    let process = Arc::new(FakeProcess::from_script(script));
+    lock(spawned).push(Arc::clone(&process));
+    Ok(process)
 }

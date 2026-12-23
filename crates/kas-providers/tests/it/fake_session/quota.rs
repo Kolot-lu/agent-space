@@ -30,12 +30,7 @@ async fn fake_session_without_quota_skips_usage_and_status() {
         "FAKE_ACP_SCRIPT",
         script_path("basic.json").display().to_string(),
     );
-    let connector = AcpConnector::fake(fake_bin()).expect("fake connector");
-    let sink = RecordingSink::new();
-    let session = connector
-        .start(spec, Arc::clone(&sink) as Arc<dyn EventSink>)
-        .await
-        .expect("start session");
+    let (session, sink) = start_on(&crate::common::fake_connector(), spec).await;
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(sink.usages().await.len(), 0);
     let log = std::fs::read_to_string(quota_log.path()).unwrap_or_default();

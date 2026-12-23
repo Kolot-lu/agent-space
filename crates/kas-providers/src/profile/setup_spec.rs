@@ -1,9 +1,10 @@
 //! Setup / detect / launch / auth data carried on a provider profile.
 
 use futures::future::BoxFuture;
-use kas_app::ProviderHealth;
+use kas_app::{ProcessSpawner, ProviderHealth};
 use kas_domain::ProviderId;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Parsed CLI auth-status fields. Callers must not log the email.
@@ -21,8 +22,14 @@ pub struct AuthParseResult {
 pub type AuthParseFn = fn(&str) -> Option<AuthParseResult>;
 
 /// Runs the Doctor health / login probe for one provider (owned paths for `'static` futures).
-pub type HealthCheckFn =
-    fn(ProviderId, PathBuf, Option<PathBuf>) -> BoxFuture<'static, ProviderHealth>;
+///
+/// Arguments: provider, profile binary, user-chosen binary, and the spawner for probes.
+pub type HealthCheckFn = fn(
+    ProviderId,
+    PathBuf,
+    Option<PathBuf>,
+    Arc<dyn ProcessSpawner>,
+) -> BoxFuture<'static, ProviderHealth>;
 
 /// How [`crate::ProviderLaunchPrep`] injects the resolved CLI and API key.
 ///

@@ -48,8 +48,8 @@ pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace};
 pub use net::{OsListeningPorts, SysinfoProcessInfo};
 pub use process::{
-    ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, SshForward, SshForwardSet,
-    SshForwardSpec, StdioKind, control_path_template, kill_tree,
+    ChildHandle, KILL_TREE_GRACE, ProcessLine, ProcessRunner, ProcessTreeSpawner, SpawnOptions,
+    SshForward, SshForwardSet, SshForwardSpec, StdioKind, control_path_template, kill_tree,
 };
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;

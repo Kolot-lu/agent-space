@@ -1,7 +1,8 @@
 //! An `ssh -N -L` port forward held as a supervised child process.
 
 use super::ProcessRunner;
-use super::runner::{ChildHandle, StdioKind};
+use super::child::ChildHandle;
+use super::runner::StdioKind;
 use crate::RuntimeError;
 use std::ffi::OsStr;
 use std::net::Ipv4Addr;

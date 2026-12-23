@@ -12,7 +12,7 @@ use std::time::Duration;
 #[tokio::test]
 async fn fake_cli_prints_url_then_waits() {
     let script = fixture("print_url_then_wait.sh");
-    let auth = CliProviderAuth::new().with_url_wait(Duration::from_secs(2));
+    let auth = CliProviderAuth::new(crate::common::spawner()).with_url_wait(Duration::from_secs(2));
     let cancel = CancelFlag::new();
     let started = auth
         .start_sign_in(&provider("cursor"), &script, cancel.clone())
@@ -28,7 +28,8 @@ async fn fake_cli_prints_url_then_waits() {
 #[tokio::test]
 async fn timeout_without_url_returns_terminal_hint() {
     let script = fixture("print_nothing_then_wait.sh");
-    let auth = CliProviderAuth::new().with_url_wait(Duration::from_millis(200));
+    let auth =
+        CliProviderAuth::new(crate::common::spawner()).with_url_wait(Duration::from_millis(200));
     let cancel = CancelFlag::new();
     let err = auth
         .start_sign_in(&provider("claude"), &script, cancel)
@@ -46,7 +47,7 @@ async fn timeout_without_url_returns_terminal_hint() {
 #[tokio::test]
 async fn keeps_draining_so_cli_exits_zero_after_url() {
     let script = fixture("print_url_then_exit.sh");
-    let auth = CliProviderAuth::new().with_url_wait(Duration::from_secs(2));
+    let auth = CliProviderAuth::new(crate::common::spawner()).with_url_wait(Duration::from_secs(2));
     let cancel = CancelFlag::new();
     let started = auth
         .start_sign_in(&provider("cursor"), &script, cancel)
