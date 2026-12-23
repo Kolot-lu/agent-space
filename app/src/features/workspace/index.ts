@@ -1,3 +1,4 @@
+export type { WorkspaceDevice } from "./agent-side-panel";
 export { WorkspaceScreen, type WorkspaceScreenProps } from "./workspace-screen";
 export {
   AgentsSidebar,

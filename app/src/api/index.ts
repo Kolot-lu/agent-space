@@ -42,6 +42,16 @@ export {
   DEFAULT_TAIL_EVENTS_LIMIT,
 } from "./agents";
 export { listLimits, resumeAgentNow } from "./limits";
+export {
+  capturePreviewScreenshot,
+  getPreviewSettings,
+  listPreviewScreenshots,
+  listPreviewServers,
+  onPreviewServersChanged,
+  setPreviewSettings,
+  watchPreview,
+  type CaptureOptions,
+} from "./preview";
 export { listAccountUsage } from "./account-usage";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
 export { listFeed, listReports } from "./feed";

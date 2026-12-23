@@ -31,6 +31,7 @@ import {
   syncUnreadFromMessages,
   type WorkspaceSignals,
 } from "./workspace-data";
+import type { WorkspaceDevice } from "./agent-side-panel";
 import { WorkspacePanes } from "./workspace-panes";
 import { createWorkspaceNav } from "./workspace-nav";
 
@@ -65,6 +66,8 @@ export type WorkspaceScreenProps = {
   /** When true, open the Memory pane (from Settings › Data). */
   readonly openMemory?: boolean;
   readonly onOpenMemoryApplied?: () => void;
+  /** Remote device of this session; omitted on this device. */
+  readonly device?: WorkspaceDevice;
 };
 
 /**
@@ -256,6 +259,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         providers={catalog.providers() ?? []}
       />
       <WorkspacePanes
+        device={props.device}
         project={props.project}
         client={props.client}
         store={store}

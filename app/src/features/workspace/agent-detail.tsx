@@ -25,6 +25,7 @@ import { AgentOpenQuestion } from "./agent-open-question";
 import { createAgentQuestions } from "./agent-question";
 import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
+import { AgentSidePanel, type AgentSideOptions } from "./agent-side-panel";
 import { agentActionFlags } from "./agent-actions";
 import type { AgentActionHandlers } from "./agent-actions-props";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
@@ -63,6 +64,8 @@ export type AgentDetailProps = {
   readonly nowMs?: number;
   /** Project agents, used to name an answering agent on a question. */
   readonly agents?: readonly Agent[];
+  /** Device name, view-only flag and test hooks of the Details / Preview column. */
+  readonly side?: AgentSideOptions;
 } & AgentActionHandlers;
 
 /**
@@ -132,7 +135,7 @@ export function AgentDetail(props: AgentDetailProps) {
   }
 
   return (
-    <View testID="workspace-detail" class="flex-1 bg-background min-w-0 relative">
+    <View testID="workspace-detail" class="flex-1 flex-row bg-background min-w-0 relative">
       <If
         when={props.agent}
         else={
@@ -161,9 +164,15 @@ export function AgentDetail(props: AgentDetailProps) {
               providerLabel(),
               props.nowMs ?? Date.now(),
             );
+          const modelText = () =>
+            modelLabel(
+              agentSig().model.model,
+              catalog?.modelsFor(agentSig().model.provider) ?? null,
+            );
           const showLimit = () =>
             isWaitingLimit(agentSig().status) && activeLimit() != null;
           return (
+          <View class="flex-1 flex-row min-w-0 min-h-0">
           <ChatDropHost
             enabled={
               props.client != null &&
@@ -186,10 +195,7 @@ export function AgentDetail(props: AgentDetailProps) {
               commandHint={commandHint()}
               onSelectCommands={props.onSelectCommands}
               providerLabel={providerLabel()}
-              modelLabel={modelLabel(
-                agentSig().model.model,
-                catalog?.modelsFor(agentSig().model.provider) ?? null,
-              )}
+              modelLabel={modelText()}
               modeBusy={modeChange.busy()}
               modeError={modeChange.error()}
               onChangeMode={(mode) => changeMode(agentSig(), mode)}
@@ -276,6 +282,14 @@ export function AgentDetail(props: AgentDetailProps) {
               />
             </View>
           </ChatDropHost>
+          <AgentSidePanel
+            agent={agentSig()}
+            client={props.client}
+            providerLabel={providerLabel()}
+            modelLabel={modelText()}
+            {...props.side}
+          />
+          </View>
           );
         }}
       </If>

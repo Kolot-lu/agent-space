@@ -1,6 +1,6 @@
 import { signal } from "nsh";
 import type { DaemonClient, DeviceOps, SidecarClient } from "../../api";
-import type { DeviceRecord, DeviceStatus, Event, Outcome } from "../../generated";
+import type { DevicePermission, DeviceRecord, DeviceStatus, Event, Outcome } from "../../generated";
 import {
   LOCAL_DEVICE,
   linkState,
@@ -164,7 +164,12 @@ export function createDeviceRegistry(options: DeviceRegistryOptions) {
     }
   }
 
-  return { entries, entry, client, attach, reload, dispose, tracker: (id: string) => live.get(id)?.tracker ?? null };
+  /** Permission the device granted this laptop, or null for this device / unknown ids. */
+  function permissionOf(id: string): DevicePermission | null {
+    return records().find((r) => r.id === id)?.permission ?? null;
+  }
+
+  return { entries, entry, permissionOf, client, attach, reload, dispose, tracker: (id: string) => live.get(id)?.tracker ?? null };
 }
 
 export type DeviceRegistry = ReturnType<typeof createDeviceRegistry>;

@@ -9,6 +9,7 @@ import { reviewChangesetId } from "../features/changesets";
 import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
 import { ChangesetReviewHost } from "./changeset-review-host";
+import { currentDevice } from "./devices/current-device";
 import { DevicesNeedsYou } from "./devices/device-bar";
 import { openNeedsYouItem } from "./devices/open-item";
 import { createNotifySettingsHost } from "./notifications";
@@ -85,6 +86,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                       <WorkspaceScreen
                         project={project()}
                         client={client()}
+                        device={currentDevice(session.devices.registry, client())}
                         iconCache={session.iconCache() ?? undefined}
                         commandsStore={session.commands}
                         onBack={session.goToProjects}

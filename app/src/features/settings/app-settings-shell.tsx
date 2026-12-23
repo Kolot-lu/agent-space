@@ -12,6 +12,7 @@ import {
 } from "./data";
 import { DevicesSettings, type DevicesSettingsProps } from "./devices";
 import { NotificationsSettings, type NotifySettingsHost } from "./notifications";
+import { PreviewSettings } from "./preview";
 import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
@@ -42,7 +43,7 @@ export type AppSettingsShellProps = {
 };
 
 /**
- * App Settings: left nav (Models · Model stats · Usage & limits · Resources · Data · Devices) and the active page.
+ * App Settings: left nav (Models · Model stats · Usage & limits · Resources · Data · Devices · Preview) and the active page.
  */
 export function AppSettingsShell(props: AppSettingsShellProps) {
   return (
@@ -100,6 +101,9 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             projects={props.projects}
             currentProject={props.currentProject}
           />
+        </If>
+        <If when={props.section === "preview"}>
+          <PreviewSettings client={props.client} />
         </If>
         <If when={props.section === "devices"}>
           <DevicesSettings

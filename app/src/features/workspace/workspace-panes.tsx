@@ -24,6 +24,7 @@ import {
 } from "../settings";
 import { TasksScreen } from "../tasks";
 import { AgentDetail } from "./agent-detail";
+import type { WorkspaceDevice } from "./agent-side-panel";
 import type { WorkspaceSelection } from "./agents-sidebar";
 import { FeedScreen } from "./feed";
 import {
@@ -71,6 +72,8 @@ export type WorkspacePanesProps = {
   readonly limits?: readonly LimitState[];
   readonly limitsNowMs?: number;
   readonly projectSettingsSection?: ProjectSettingsSection | null;
+  /** Remote device of this session; omitted on this device. */
+  readonly device?: WorkspaceDevice;
 };
 
 /**
@@ -192,6 +195,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
             controlAgent(props.client, props.flags, agent, "stop")
           }
           providers={props.providers}
+          side={{ deviceName: props.device?.name, viewOnly: props.device?.viewOnly }}
           limits={props.limits}
           nowMs={props.limitsNowMs}
           onSend={(agent, text, attachments) =>
