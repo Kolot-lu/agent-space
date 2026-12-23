@@ -24,8 +24,9 @@ test("Feed with coordinator shows its activity stream", async () => {
 
 test("Feed without coordinator sends Full auto as permission_mode", async () => {
   const app = await openHarness("./tests/test-permission-mode.tsx");
-  await app.waitFor("id:feed-permission-mode-control-auto");
-  await app.press("id:feed-permission-mode-control-auto");
+  await app.press("id:composer-permission-mode");
+  await app.waitFor("id:composer-permission-mode-option-auto");
+  await app.press("id:composer-permission-mode-option-auto");
   await app.type("id:feed-composer", "go auto");
   await app.press("id:feed-send");
   await app.waitUntil(() => screenTexts(app).some((t) => t.includes("|go auto|auto")));
@@ -47,8 +48,9 @@ test("Feed with coordinator sends set_permission_mode and updates on agent_saved
   const app = await openHarness("./tests/test-permission-mode.tsx");
   await app.waitFor("id:perm-mode-load-workers");
   await app.press("id:perm-mode-load-workers");
-  await app.waitFor("id:feed-permission-mode-control-auto");
-  await app.press("id:feed-permission-mode-control-auto");
+  await app.press("id:composer-permission-mode");
+  await app.waitFor("id:composer-permission-mode-option-auto");
+  await app.press("id:composer-permission-mode-option-auto");
   await app.waitUntil(() =>
     screenTexts(app).some((t) => t.includes("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|auto")),
   );
@@ -64,9 +66,10 @@ test("Feed set_permission_mode failure keeps old value and shows error", async (
   await app.press("id:perm-mode-load-workers");
   await app.waitFor("id:perm-mode-fail-next");
   await app.press("id:perm-mode-fail-next");
-  await app.waitFor("id:feed-permission-mode-control-auto");
-  await app.press("id:feed-permission-mode-control-auto");
-  await app.waitFor("id:feed-permission-mode-error");
+  await app.press("id:composer-permission-mode");
+  await app.waitFor("id:composer-permission-mode-option-auto");
+  await app.press("id:composer-permission-mode-option-auto");
+  await app.waitFor("id:composer-permission-mode-error");
   expect(screenTexts(app)).toContain("permission mode update failed");
   expect(screenTexts(app)).toContain("Ask me");
 });

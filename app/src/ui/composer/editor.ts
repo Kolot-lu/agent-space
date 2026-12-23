@@ -10,6 +10,7 @@ import {
   starterKeymap,
   undo,
   type RichEditorSession,
+  type RichPluginSpec,
 } from "nsh/base";
 import { composerKeyAction } from "../composer-keys";
 import { classifyPaste, fenceMarkdown } from "./paste";
@@ -43,6 +44,7 @@ export type ComposerEditor = {
 export function createComposerEditor(
   initialMarkdown: string,
   handlers: ComposerEditorHandlers,
+  leadingPlugins: readonly RichPluginSpec[] = [],
 ): ComposerEditor {
   let editor!: RichEditorSession;
 
@@ -106,6 +108,7 @@ export function createComposerEditor(
     content: initialMarkdown,
     format: "markdown",
     plugins: [
+      ...leadingPlugins,
       history(),
       keysPlugin,
       escapePlugin,

@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod files;
 mod support;
 
 use kas_app::{AppError, RuleFilter};

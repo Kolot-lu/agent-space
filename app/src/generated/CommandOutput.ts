@@ -576,7 +576,11 @@ affected_runs: Array<CommandId>, } | { "type": "repo_statuses",
 /**
  * Status rows in project repo order.
  */
-statuses: Array<RepoStatusDto>, } | { "type": "restarted_commands", 
+statuses: Array<RepoStatusDto>, } | { "type": "repo_files", 
+/**
+ * Repo-relative paths, best match first.
+ */
+paths: Array<string>, } | { "type": "restarted_commands", 
 /**
  * Restarted runs.
  */

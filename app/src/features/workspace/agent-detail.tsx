@@ -4,21 +4,18 @@ import type {
   Agent,
   AttachmentId,
   LimitState,
-  PermissionMode,
   PermissionRequest,
   ProviderInfo,
 } from "../../generated";
 import { agentCommandHintFor, type CommandsStore } from "../commands";
-import {
-  createPermissionModeChange,
-  type AnswerPermissionFn,
-} from "../permissions";
+import type { AnswerPermissionFn } from "../permissions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
 import { EmptyState, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { AgentChatComposer } from "./agent-chat-composer";
 import { AgentDetailHeader } from "./agent-detail-header";
 import { ChatDropHost } from "./chat-drop-host";
+import { ComposerToolbar } from "./composer-toolbar";
 import type { PickChatFilesFn } from "./pick-chat-files";
 import type { ComposerHandle } from "../../ui";
 import { AgentOpenQuestion } from "./agent-open-question";
@@ -75,7 +72,6 @@ export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
-  const modeChange = createPermissionModeChange();
   const catalog = props.client != null ? createModelCatalog(props.client) : null;
   const asked = createAgentQuestions({
     client: () => props.client,
@@ -89,12 +85,6 @@ export function AgentDetail(props: AgentDetailProps) {
     }
     void catalog.loadModels(agent.model.provider).catch(() => undefined);
   });
-
-  function changeMode(agent: Agent, mode: PermissionMode): void {
-    if (props.client != null) {
-      void modeChange.apply(props.client, agent, mode);
-    }
-  }
 
   async function runAction(
     action: ((agent: Agent) => void | Promise<void>) | undefined,
@@ -187,7 +177,6 @@ export function AgentDetail(props: AgentDetailProps) {
             <AgentDetailHeader
               agent={agentSig()}
               busy={props.busy}
-              clientPresent={props.client != null}
               showLimit={showLimit()}
               waitLabel={asked.waitLabel()}
               limit={activeLimit()}
@@ -196,9 +185,6 @@ export function AgentDetail(props: AgentDetailProps) {
               onSelectCommands={props.onSelectCommands}
               providerLabel={providerLabel()}
               modelLabel={modelText()}
-              modeBusy={modeChange.busy()}
-              modeError={modeChange.error()}
-              onChangeMode={(mode) => changeMode(agentSig(), mode)}
               onPause={props.onPause}
               onResume={props.onResume}
               onStop={props.onStop}
@@ -279,6 +265,15 @@ export function AgentDetail(props: AgentDetailProps) {
                 }}
                 onReady={props.onComposerReady}
                 onBindPasteImage={props.onBindPasteImage}
+                agents={props.agents}
+                toolbar={
+                  <ComposerToolbar
+                    agent={agentSig()}
+                    client={props.client}
+                    providers={props.providers}
+                    disabled={props.busy === true}
+                  />
+                }
               />
             </View>
           </ChatDropHost>

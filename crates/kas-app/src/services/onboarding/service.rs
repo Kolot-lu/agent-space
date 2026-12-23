@@ -22,11 +22,11 @@ pub struct Onboarding {
 /// Scans a project's repos and builds the onboarding changeset.
 pub struct OnboardingService {
     notes: Arc<dyn MessageDeliverer>,
-    files: Arc<dyn RepoFiles>,
+    pub(super) files: Arc<dyn RepoFiles>,
     onboarding: Arc<dyn OnboardingRepo>,
     detector: Arc<dyn RepoDetector>,
     changesets: Arc<ChangesetService>,
-    deps: Deps,
+    pub(super) deps: Deps,
 }
 
 impl OnboardingService {

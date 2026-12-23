@@ -93,6 +93,28 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn list_repo_files(
+        &self,
+        project: kas_protocol::ProjectId,
+        query: Option<String>,
+        limit: Option<u32>,
+    ) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            let limit = limit.and_then(|n| usize::try_from(n).ok());
+            match self
+                .onboarding
+                .search_files(id, query.as_deref().unwrap_or(""), limit)
+                .await
+            {
+                Ok(paths) => Outcome::Success {
+                    output: CommandOutput::RepoFiles { paths },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
     pub(super) async fn get_repo_status(&self, project: kas_protocol::ProjectId) -> Outcome {
         self.with_project_id(project, |id| async move {
             match self.projects.repo_statuses(id).await {

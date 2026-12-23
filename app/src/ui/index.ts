@@ -26,11 +26,16 @@ export {
 } from "./composer";
 export {
   AttachmentChip,
+  ComposerChip,
   DropOverlay,
   formatAttachmentClock,
   screenshotAttachmentName,
+  type CommandEntry,
   type ComposerAttachmentChip,
+  type ComposerChipProps,
   type DropOverlayProps,
+  type MentionAgent,
+  type SuggestionSources,
 } from "./composer";
 export { formatByteSize } from "./format-size";
 export {

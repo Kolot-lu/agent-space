@@ -122,6 +122,20 @@ pub enum Command {
         /// Project whose repositories to inspect.
         project: ProjectId,
     },
+    /// Tracked files of the project's primary repository that match a query, best match first.
+    /// UI-only. Returns [`CommandOutput::RepoFiles`](crate::CommandOutput::RepoFiles).
+    ListRepoFiles {
+        /// Project whose primary repository to search.
+        project: ProjectId,
+        /// Case-insensitive text matched against paths; empty or absent lists files in path order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        query: Option<String>,
+        /// Maximum number of paths to return; the daemon caps it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
     /// Updates project name, description, icon and/or storage-zone path.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
     /// `description: null` clears the description; `storage_path: null` clears the override.

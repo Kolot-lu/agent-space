@@ -2,14 +2,12 @@ import { Text, View } from "nsh";
 import type { PermissionMode } from "../../generated";
 import { SegmentedControl } from "../../ui";
 import { PERMISSION_MODE_OPTIONS } from "./permission-mode";
+import { PermissionModeChip, type PermissionModeChipProps } from "./permission-mode-chip";
 
-export type PermissionModeSelectProps = {
-  readonly value: PermissionMode;
-  readonly onChange: (mode: PermissionMode) => void;
-  readonly disabled?: boolean;
-  readonly busy?: boolean;
-  readonly error?: string | null;
+export type PermissionModeSelectProps = Omit<PermissionModeChipProps, "testID"> & {
   readonly testID?: string;
+  /** `chip` is the compact composer-toolbar pill; default is the segmented control. */
+  readonly variant?: "segmented" | "chip";
 };
 
 /**
@@ -17,6 +15,18 @@ export type PermissionModeSelectProps = {
  */
 export function PermissionModeSelect(props: PermissionModeSelectProps) {
   const testID = props.testID ?? "permission-mode";
+  if (props.variant === "chip") {
+    return (
+      <PermissionModeChip
+        testID={testID}
+        value={props.value}
+        onChange={props.onChange}
+        disabled={props.disabled}
+        busy={props.busy}
+        error={props.error}
+      />
+    );
+  }
   return (
     <View class="gap-1 self-start" testID={testID}>
       <SegmentedControl

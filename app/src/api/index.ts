@@ -274,6 +274,7 @@ export {
   type RecordVersion,
   type MemoryRecordView,
 } from "./memory";
+export { listRepoFiles } from "./repo-files";
 export {
   getPlanOverview,
   getPlanNode,

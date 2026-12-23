@@ -1,4 +1,4 @@
-import { Text, View, token } from "nsh";
+import { Text, View, token, type JSX } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import { Button } from "../button";
 import { IconButton } from "../icon-button";
@@ -21,6 +21,7 @@ export type ComposerChromeProps = {
   readonly onSend: () => void;
   readonly onUndoCodePaste: () => void;
   readonly onAttach?: () => void;
+  readonly toolbar?: JSX.Element;
 };
 
 /**
@@ -54,6 +55,7 @@ export function ComposerChrome(props: ComposerChromeProps) {
             onPress={() => props.onAttach?.()}
           />
         </If>
+        {props.toolbar}
         <View class="flex-1 min-w-0" />
         <If when={props.showStop}>
           <NshButton

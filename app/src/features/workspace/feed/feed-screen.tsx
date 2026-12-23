@@ -11,14 +11,13 @@ import type {
   PermissionMode,
   PermissionRequest,
   Project,
+  ProviderInfo,
   Task,
   TaskId,
 } from "../../../generated";
 import {
-  createPermissionModeChange,
   DEFAULT_PERMISSION_MODE,
   NeedsYouInbox,
-  PermissionModeSelect,
   type AnswerPermissionFn,
 } from "../../permissions";
 import {
@@ -37,6 +36,7 @@ import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
 import { FeedQuestionStack } from "./feed-question-stack";
 import { FeedQuestionSummary } from "./feed-question-summary";
+import { ComposerToolbar } from "../composer-toolbar";
 import { FeedComposer, FeedDropHost } from "./feed-composer";
 import { FeedStream } from "./feed-stream";
 
@@ -46,6 +46,7 @@ export type FeedScreenProps = {
   /** Coordinator agent when it exists; null until the first message starts it. */
   readonly coordinator: Agent | null;
   readonly agents: readonly Agent[];
+  readonly providers?: readonly ProviderInfo[];
   readonly tasks?: readonly Task[] | null;
   readonly pending: readonly PermissionRequest[];
   readonly answeringId?: string | null;
@@ -71,7 +72,6 @@ export function FeedScreen(props: FeedScreenProps) {
   const optimistic = signal(false);
   const localError = signal<string | null>(null);
   const localMode = signal<PermissionMode>(DEFAULT_PERMISSION_MODE);
-  const modeChange = createPermissionModeChange();
   const feed = createFeedController({
     client: () => props.client,
     project: () => props.project,
@@ -83,20 +83,6 @@ export function FeedScreen(props: FeedScreenProps) {
     client: () => props.client,
     projectId: () => props.project.id,
   });
-
-  function selectedMode(): PermissionMode {
-    return props.coordinator?.permission_mode ?? localMode();
-  }
-
-  function changeMode(mode: PermissionMode): void {
-    const coord = props.coordinator;
-    if (coord == null) {
-      localMode.set(mode);
-      modeChange.clearError();
-      return;
-    }
-    void modeChange.apply(props.client, coord, mode);
-  }
 
   async function submit(
     raw: string,
@@ -195,14 +181,6 @@ export function FeedScreen(props: FeedScreenProps) {
               onPause={() => void autonomyOf()?.pause(props.client)}
             />
           </View>
-          <PermissionModeSelect
-            testID="feed-permission-mode"
-            value={selectedMode()}
-            onChange={(mode) => changeMode(mode)}
-            disabled={isSending()}
-            busy={modeChange.busy()}
-            error={modeChange.error()}
-          />
         </View>
 
         <AutonomyStoppedBanner
@@ -267,6 +245,17 @@ export function FeedScreen(props: FeedScreenProps) {
           onBindDrop={(add) => {
             dropPaths = add;
           }}
+          agents={props.agents}
+          toolbar={
+            <ComposerToolbar
+              agent={props.coordinator ?? undefined}
+              client={props.client}
+              providers={props.providers}
+              disabled={isSending()}
+              pendingMode={localMode()}
+              onPendingMode={(mode) => localMode.set(mode)}
+            />
+          }
         />
       </View>
       </FeedDropHost>

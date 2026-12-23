@@ -173,11 +173,12 @@ fn usage_ui_only(command: &Command) -> Option<Parity> {
         | Command::ListTaskReviews { .. } => Some(Parity::UiOnly(
             "reviewer policy and stored findings are user controls; agents use get_review",
         )),
-        Command::AddRepo { .. } | Command::RemoveRepo { .. } | Command::GetRepoStatus { .. } => {
-            Some(Parity::UiOnly(
-                "repository add, remove and status are user flows",
-            ))
-        }
+        Command::AddRepo { .. }
+        | Command::RemoveRepo { .. }
+        | Command::GetRepoStatus { .. }
+        | Command::ListRepoFiles { .. } => Some(Parity::UiOnly(
+            "repository add, remove, status and file lookup are user flows",
+        )),
         Command::GetNotifySettings | Command::SetNotifyEvent { .. } => Some(Parity::UiOnly(
             "OS notification switches are a user setting",
         )),
@@ -569,6 +570,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::AddRepo { .. } => "AddRepo",
         Command::RemoveRepo { .. } => "RemoveRepo",
         Command::GetRepoStatus { .. } => "GetRepoStatus",
+        Command::ListRepoFiles { .. } => "ListRepoFiles",
         Command::ListPairedClients => "ListPairedClients",
         Command::RevokeClient { .. } => "RevokeClient",
         Command::SetDevicePermission { .. } => "SetDevicePermission",

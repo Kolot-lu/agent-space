@@ -26,3 +26,9 @@ export {
   composeComposerMarkdown,
   type LongPasteChip,
 } from "./value";
+export { ComposerChip, type ComposerChipProps } from "./composer-chip";
+export {
+  type CommandEntry,
+  type MentionAgent,
+  type SuggestionSources,
+} from "./suggestion-items";

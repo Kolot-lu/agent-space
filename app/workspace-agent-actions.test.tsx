@@ -48,16 +48,17 @@ test("agent detail shows permission mode for running and hides for stopped", asy
   await app.press("id:perm-mode-load-workers");
   await app.waitFor("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
-  await app.waitFor("id:agent-permission-mode-control-auto");
-  await app.press("id:agent-permission-mode-control-auto");
+  await app.press("id:composer-permission-mode");
+  await app.waitFor("id:composer-permission-mode-option-auto");
+  await app.press("id:composer-permission-mode-option-auto");
   await app.waitUntil(() =>
     screenTexts(app).some((t) => t.includes("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|auto")),
   );
   expect(screenTexts(app).some((t) => t.includes("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|auto"))).toBe(
     true,
   );
-  await app.waitFor("id:agent-permission-mode");
+  await app.waitFor("id:composer-permission-mode");
   await app.press("id:workspace-stop");
-  await app.waitFor("id:agent-permission-mode", { state: "gone" });
-  expect(app.shows("id:agent-permission-mode")).toBe(false);
+  await app.waitFor("id:composer-permission-mode", { state: "gone" });
+  expect(app.shows("id:composer-permission-mode")).toBe(false);
 });

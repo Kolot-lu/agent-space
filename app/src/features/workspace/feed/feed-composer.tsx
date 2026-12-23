@@ -1,28 +1,29 @@
 import { Text, View, type JSX } from "nsh";
 import type { DaemonClient } from "../../../api";
-import type { AttachmentId, ProjectId } from "../../../generated";
-import { AgentChatComposer } from "../agent-chat-composer";
+import type { ProjectId } from "../../../generated";
+import {
+  AgentChatComposer,
+  type AgentChatComposerProps,
+} from "../agent-chat-composer";
 import { ChatDropHost } from "../chat-drop-host";
-import type { PickChatFilesFn } from "../pick-chat-files";
 
-export type FeedComposerProps = {
+export type FeedComposerProps = Pick<
+  AgentChatComposerProps,
+  | "draft"
+  | "onDraft"
+  | "onSend"
+  | "sending"
+  | "working"
+  | "onStop"
+  | "pickFiles"
+  | "onBindDrop"
+  | "agents"
+  | "toolbar"
+> & {
   readonly client: DaemonClient;
   readonly projectId: ProjectId;
-  readonly draft: string;
-  readonly onDraft: (value: string) => void;
-  readonly onSend: (
-    text: string,
-    attachments: readonly AttachmentId[],
-  ) => void | Promise<void>;
-  readonly sending: boolean;
   readonly sendingVisible: boolean;
-  readonly working: boolean;
   readonly errorText: string | null;
-  readonly onStop: () => void;
-  readonly pickFiles?: PickChatFilesFn;
-  readonly onBindDrop: (
-    addPaths: (paths: readonly string[]) => Promise<void>,
-  ) => void;
 };
 
 /**
@@ -65,6 +66,8 @@ export function FeedComposer(props: FeedComposerProps) {
           placeholder="Tell the coordinator what to change…"
           accessibilityLabel="Message the coordinator"
           targetName="coordinator"
+          agents={props.agents}
+          toolbar={props.toolbar}
         />
       </View>
     </View>

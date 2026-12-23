@@ -1,9 +1,8 @@
 import { View, cleanup, effect, signal } from "nsh";
-import { RichEditor } from "nsh/base";
-import { type ComposerAttachmentChip } from "./attachment-chip";
 import { AttachmentChipRow } from "./attachment-chip-row";
 import { bindComposerKeys } from "./composer-bindings";
-import { COMPOSER_EDITOR_CLASSES, COMPOSER_EDITOR_STYLES } from "./classes";
+import { ComposerEditorView } from "./composer-editor-view";
+import type { ComposerProps } from "./composer-props";
 import { ComposerChrome, ComposerFooter } from "./composer-chrome";
 import { pasteComposerClipboard } from "./composer-paste";
 import {
@@ -12,6 +11,8 @@ import {
   type ComposerEditor,
 } from "./editor";
 import { countLines } from "./paste";
+import { SuggestionPopup } from "./suggestion-popup";
+import { createComposerSuggestions } from "./suggestions";
 import {
   composeComposerMarkdown,
   type LongPasteChip,
@@ -19,48 +20,7 @@ import {
 
 const DEFAULT_MAX_INPUT_HEIGHT = 280;
 
-/** Imperative helpers for harness tests (same path as clipboard paste). */
-export type ComposerHandle = {
-  readonly pasteSmart: (text: string) => boolean;
-  readonly pasteMedia: () => Promise<boolean>;
-};
-
-export type ComposerProps = {
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly onSend: () => void;
-  readonly placeholder?: string;
-  readonly accessibilityLabel?: string;
-  readonly disabled?: boolean;
-  readonly sending?: boolean;
-  /** Agent / coordinator is working; Stop replaces Send when `onStop` is set. */
-  readonly working?: boolean;
-  /** Interrupt the in-flight turn (wired to pause/cancel by the screen). */
-  readonly onStop?: () => void;
-  /** Name used in working copy and Stop’s accessibility label (e.g. agent name). */
-  readonly targetName?: string;
-  /** Called once with paste helpers (headless paste may skip RichEditor hooks). */
-  readonly onReady?: (handle: ComposerHandle) => void;
-  readonly testID?: string;
-  readonly sendTestID?: string;
-  readonly stopTestID?: string;
-  /** Cap for the growing field (~40% of a typical pane). */
-  readonly maxHeight?: number;
-  /** Pending attachment chips shown above the editor. */
-  readonly attachments?: readonly ComposerAttachmentChip[];
-  readonly onRemoveAttachment?: (id: string) => void;
-  /** Paperclip: open the native file picker. Hidden when omitted. */
-  readonly onAttach?: () => void;
-  /** Pasted screenshot bytes. Return true when the paste was consumed. */
-  readonly onPasteImage?: (
-    bytes: Uint8Array,
-    mime: string,
-  ) => void | Promise<void>;
-  /** Pasted or dropped file paths. Return true when the paste was consumed. */
-  readonly onPasteFiles?: (paths: readonly string[]) => void | Promise<void>;
-  /** Ready attachment ids exist, so Send may fire with empty text. */
-  readonly canSendAttachments?: boolean;
-};
+export type { ComposerHandle, ComposerProps } from "./composer-props";
 
 /** Shared Feed / agent chat composer. */
 export function Composer(props: ComposerProps) {
@@ -79,6 +39,7 @@ export function Composer(props: ComposerProps) {
   let skipNextSync = false;
   let pasteSeq = 0;
 
+  const suggest = createComposerSuggestions(() => props.suggestions);
   const session: ComposerEditor = createComposerEditor(props.value, {
     send: () => trySend(),
     stop: () => {
@@ -105,8 +66,9 @@ export function Composer(props: ComposerProps) {
       }
       emitFromEditor();
     },
-  });
+  }, suggest.plugins);
   const editor = session.editor;
+  suggest.attach(editor);
 
   async function pasteMedia(): Promise<boolean> {
     return pasteComposerClipboard(session, {
@@ -246,28 +208,27 @@ export function Composer(props: ComposerProps) {
 
   return (
     <View class="gap-1.5 flex-none">
+      <SuggestionPopup
+        testID={testID()}
+        view={suggest.view()}
+        onPick={suggest.pick}
+        onHighlight={suggest.highlight}
+      />
       <View class="rounded-(--radius) border border-input bg-card overflow-hidden focus-within:outline-2 focus-within:outline-ring">
         <AttachmentChipRow
           testID={testID()}
           chips={chips()}
           onRemove={props.onRemoveAttachment}
         />
-        <RichEditor
+        <ComposerEditorView
           testID={testID()}
           editor={editor}
           placeholder={editorPlaceholder()}
           accessibilityLabel={props.accessibilityLabel}
           editable={props.disabled !== true}
-          autoCorrect={false}
-          classes={COMPOSER_EDITOR_CLASSES}
-          styles={COMPOSER_EDITOR_STYLES}
+          maxHeight={maxHeight()}
           onFocus={() => focused.set(true)}
           onBlur={() => focused.set(false)}
-          style={{
-            minHeight: 40,
-            maxHeight: maxHeight(),
-          }}
-          class="min-w-0 w-full"
         />
         <ComposerChrome
           testID={testID()}
@@ -285,6 +246,7 @@ export function Composer(props: ComposerProps) {
           onSend={trySend}
           onUndoCodePaste={undoCodePaste}
           onAttach={props.onAttach}
+          toolbar={props.toolbar}
         />
       </View>
       <ComposerFooter

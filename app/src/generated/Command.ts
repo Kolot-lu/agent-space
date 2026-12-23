@@ -164,7 +164,19 @@ repo: RepoId, } | { "type": "get_repo_status",
 /**
  * Project whose repositories to inspect.
  */
-project: ProjectId, } | { "type": "update_project", 
+project: ProjectId, } | { "type": "list_repo_files", 
+/**
+ * Project whose primary repository to search.
+ */
+project: ProjectId, 
+/**
+ * Case-insensitive text matched against paths; empty or absent lists files in path order.
+ */
+query?: string, 
+/**
+ * Maximum number of paths to return; the daemon caps it.
+ */
+limit?: number, } | { "type": "update_project", 
 /**
  * Project to update.
  */

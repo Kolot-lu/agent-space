@@ -91,6 +91,7 @@ classify!(
         ListSecrets { .. },
         ListSecretUses { .. },
         GetRepoStatus { .. },
+        ListRepoFiles { .. },
         ListQuestions { .. },
         GetQuestion { .. },
         ListChangesets { .. },

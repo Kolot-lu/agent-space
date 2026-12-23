@@ -70,6 +70,11 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::GetRepoStatus {
             project: project.clone(),
         },
+        Command::ListRepoFiles {
+            project: project.clone(),
+            query: Some("main".into()),
+            limit: Some(10),
+        },
         Command::UpdateProject {
             id: project.clone(),
             name: None,

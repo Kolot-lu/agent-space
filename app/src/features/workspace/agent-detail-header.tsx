@@ -1,15 +1,13 @@
 import { Text, View } from "nsh";
-import type { Agent, LimitState, PermissionMode } from "../../generated";
+import type { Agent, LimitState } from "../../generated";
 import {
   AgentCommandLine,
   type AgentCommandHint,
 } from "../commands";
-import { PermissionModeSelect } from "../permissions";
 import { Badge, Chip, ProviderModelChip } from "../../ui";
 import { AgentDetailActions } from "./agent-detail-actions";
 import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 import { AgentLimitPill } from "./agent-limit-pill";
-import { isTerminalAgentStatus } from "./agent-actions";
 import { mapAgentStatus } from "./agent-status";
 import {
   formatTokenCount,
@@ -20,7 +18,6 @@ import {
 export type AgentDetailHeaderProps = {
   readonly agent: Agent;
   readonly busy?: boolean;
-  readonly clientPresent: boolean;
   readonly waitLabel?: string | null;
   readonly showLimit: boolean;
   readonly limit: LimitState | null;
@@ -29,14 +26,11 @@ export type AgentDetailHeaderProps = {
   readonly onSelectCommands?: () => void;
   readonly providerLabel: string;
   readonly modelLabel: string;
-  readonly modeBusy: boolean;
-  readonly modeError: string | null;
-  readonly onChangeMode: (mode: PermissionMode) => void;
   readonly runAction: AgentRunAction;
 } & AgentActionHandlers;
 
 /**
- * Agent name, status, permission mode, and pause/resume/stop in the chat header.
+ * Agent name, status, and pause/resume/stop in the chat header.
  */
 export function AgentDetailHeader(props: AgentDetailHeaderProps) {
   return (
@@ -79,16 +73,6 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
           )}
         </If>
         <View class="flex-1" />
-        <If when={!isTerminalAgentStatus(props.agent.status)}>
-          <PermissionModeSelect
-            testID="agent-permission-mode"
-            value={props.agent.permission_mode}
-            onChange={props.onChangeMode}
-            disabled={props.busy === true || !props.clientPresent}
-            busy={props.modeBusy}
-            error={props.modeError}
-          />
-        </If>
         <AgentDetailActions
           agent={props.agent}
           busy={props.busy}

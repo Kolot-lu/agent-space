@@ -105,6 +105,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           coordinator={props.coordinator}
           agents={props.agents}
+          providers={props.providers}
           tasks={props.tasks}
           pending={props.pending}
           answeringId={props.answeringId}

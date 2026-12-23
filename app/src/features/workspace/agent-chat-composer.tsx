@@ -2,8 +2,10 @@ import {
   createAttachmentCache,
   type DaemonClient,
 } from "../../api";
+import type { JSX } from "nsh";
 import type { Agent, AttachmentId, ProjectId } from "../../generated";
 import { Composer, type ComposerHandle } from "../../ui";
+import { createComposerSources } from "./composer-suggestions";
 import { createComposerAttachments } from "./composer-attachments";
 import {
   defaultPickChatFiles,
@@ -38,6 +40,10 @@ export type AgentChatComposerProps = {
   readonly placeholder?: string;
   readonly accessibilityLabel?: string;
   readonly targetName?: string;
+  /** Toolbar chips (model, effort, permission mode). */
+  readonly toolbar?: JSX.Element;
+  /** Project agents offered by `@`. */
+  readonly agents?: readonly Agent[];
 };
 
 /**
@@ -51,6 +57,11 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
     client: () => props.client,
     project: () => props.agent?.project_id ?? props.projectId,
     cache: () => cache,
+  });
+  const sources = createComposerSources({
+    client: () => props.client,
+    project: () => props.agent?.project_id ?? props.projectId,
+    agents: () => props.agents ?? [],
   });
   const pickFiles = props.pickFiles ?? defaultPickChatFiles;
   const canAttach = () => props.client != null && props.disabled !== true;
@@ -89,6 +100,8 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       sending={props.sending}
       working={props.working}
       onStop={props.onStop}
+      toolbar={props.toolbar}
+      suggestions={sources}
       attachments={attachments.chips()}
       canSendAttachments={attachments.canSend()}
       onRemoveAttachment={(id) => attachments.remove(id)}

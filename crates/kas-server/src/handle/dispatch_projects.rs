@@ -57,6 +57,14 @@ impl Handler {
                 self.remove_repo(project.clone(), repo.clone()).await
             }
             Command::GetRepoStatus { project } => self.get_repo_status(project.clone()).await,
+            Command::ListRepoFiles {
+                project,
+                query,
+                limit,
+            } => {
+                self.list_repo_files(project.clone(), query.clone(), *limit)
+                    .await
+            }
             Command::UpdateProject {
                 id,
                 name,

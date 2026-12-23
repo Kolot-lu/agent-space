@@ -28,6 +28,21 @@ impl FakeRepoFiles {
         *lock(&self.tracked) = files;
     }
 
+    /// Replaces the tracked-file list with `paths`, all sharing one blob id.
+    ///
+    /// # Errors
+    /// Never in practice: the shared blob id is a valid constant.
+    pub fn set_tracked_paths(&self, paths: &[&str]) -> AppResult<()> {
+        let blob = BlobHash::new("a".repeat(40))?;
+        self.set_tracked(
+            paths
+                .iter()
+                .map(|path| ((*path).to_owned(), blob.clone()))
+                .collect(),
+        );
+        Ok(())
+    }
+
     /// Sets file contents for [`RepoFiles::read`].
     pub fn set_content(&self, path: impl Into<String>, content: impl Into<String>) {
         lock(&self.contents).insert(path.into(), content.into());

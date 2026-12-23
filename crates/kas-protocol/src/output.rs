@@ -549,6 +549,11 @@ pub enum CommandOutput {
         /// Status rows in project repo order.
         statuses: Vec<dto::RepoStatusDto>,
     },
+    /// Repository paths matching a file search.
+    RepoFiles {
+        /// Repo-relative paths, best match first.
+        paths: Vec<String>,
+    },
     /// Command runs after restart.
     RestartedCommands {
         /// Restarted runs.

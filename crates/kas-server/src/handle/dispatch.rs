@@ -26,6 +26,7 @@ impl Handler {
             | Command::AddRepo { .. }
             | Command::RemoveRepo { .. }
             | Command::GetRepoStatus { .. }
+            | Command::ListRepoFiles { .. }
             | Command::UpdateProject { .. }
             | Command::SetProjectIconImage { .. }
             | Command::GetProjectIcon { .. }

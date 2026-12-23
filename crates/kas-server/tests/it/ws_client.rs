@@ -237,6 +237,8 @@ mod plan;
 mod preview;
 #[path = "ws_client/questions.rs"]
 mod questions;
+#[path = "ws_client/repo_files.rs"]
+mod repo_files;
 #[path = "ws_client/resources.rs"]
 mod resources;
 #[path = "ws_client/rules/mod.rs"]
