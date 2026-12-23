@@ -9,6 +9,8 @@ export type ComposerAttachmentChip = {
   readonly kind: "image" | "file";
   readonly previewSrc?: string | null;
   readonly uploading?: boolean;
+  /** Whole percent of a chunked upload; omitted or `null` shows `Uploading…`. */
+  readonly progressPercent?: number | null;
   readonly error?: string | null;
 };
 
@@ -26,7 +28,8 @@ export function AttachmentChip(props: AttachmentChipProps) {
   const chip = () => props.chip;
   const sizeText = () => {
     if (chip().uploading === true) {
-      return "Uploading…";
+      const percent = chip().progressPercent;
+      return percent == null ? "Uploading…" : `Uploading ${percent} %`;
     }
     return chip().sizeLabel;
   };

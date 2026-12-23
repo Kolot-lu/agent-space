@@ -6,6 +6,8 @@ import { getAttachmentContent, getAttachments } from "./attachments";
  * In-memory attachment metadata and image data-URLs, keyed by id.
  */
 export type AttachmentCache = {
+  /** The daemon client the cache reads from (also used to download attachments). */
+  client: DaemonClient;
   /** Metadata for `ids`, fetching any that are not cached yet. */
   getMeta: (ids: readonly AttachmentId[]) => Promise<AttachmentDto[]>;
   /** `data:` URL for an image attachment, or `null` when preview failed. */
@@ -52,5 +54,5 @@ export function createAttachmentCache(client: DaemonClient): AttachmentCache {
     return load;
   }
 
-  return { getMeta, getImageSrc };
+  return { client, getMeta, getImageSrc };
 }

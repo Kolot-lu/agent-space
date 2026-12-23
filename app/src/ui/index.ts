@@ -33,6 +33,11 @@ export {
   type DropOverlayProps,
 } from "./composer";
 export { formatByteSize } from "./format-size";
+export {
+  AttachmentDownload,
+  type AttachmentDownloadProps,
+  type AttachmentDownloadState,
+} from "./attachment-download";
 export { formatClockHm } from "./format-clock";
 export { ImageLightbox, type ImageLightboxProps } from "./image-lightbox";
 export {

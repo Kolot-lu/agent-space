@@ -1,7 +1,9 @@
 import type { AttachmentDto, AttachmentId, ProjectId } from "../generated";
 import { bytesToBase64 } from "./bytes-base64";
 import type { DaemonClient } from "./client";
+import { isRemoteClient } from "./device-client";
 import { expectOutput } from "./expect-output";
+import { uploadChunked, type ChunkSource, type UploadOptions } from "./transfer";
 
 /**
  * Uploads attachment bytes (`add_attachment`), used for pasted screenshots.
@@ -74,19 +76,53 @@ export async function getAttachmentContent(
   return { mime: output.mime, data_base64: output.data_base64 };
 }
 
+/** Files over this many bytes go in chunks even on this device (the daemon's one-shot limit). */
+export const CHUNKED_THRESHOLD_BYTES = 20 * 1024 * 1024;
+
+/** A laptop file opened for chunked reading; `close` frees the handle. */
+export type LaptopFile = {
+  readonly source: ChunkSource;
+  close(): Promise<void>;
+};
+
+/** Laptop file access, injected so the API layer stays free of native modules. */
+export type LaptopFiles = {
+  /** Size in bytes. */
+  size(path: string): Promise<number>;
+  /** Opens the file and hashes it for {@link ChunkSource.sha256}. */
+  open(path: string): Promise<LaptopFile>;
+};
+
+/** Size of the file, or 0 when it cannot be read: the daemon then reports the real problem. */
+async function sizeOrZero(files: LaptopFiles, path: string): Promise<number> {
+  try {
+    return await files.size(path);
+  } catch {
+    return 0;
+  }
+}
+
 /**
- * Uploads a file the user picked on this laptop. Remote devices only get bytes
- * (`add_attachment`): the laptop path means nothing there and is never sent.
+ * Adds a file the user picked on this laptop. Remote devices, and any file over
+ * 20 MiB, go through the chunked upload (the laptop path is never sent); smaller
+ * files on this device are copied from the path.
  */
 export async function addAttachmentFromFile(
   client: DaemonClient,
   project: ProjectId,
   path: string,
-  readBytes: (path: string) => Promise<Uint8Array>,
+  files: LaptopFiles,
+  opts: UploadOptions = {},
 ): Promise<AttachmentDto> {
-  if (client.device == null) {
+  const remote = isRemoteClient(client);
+  if (!remote && (await sizeOrZero(files, path)) <= CHUNKED_THRESHOLD_BYTES) {
     return addAttachmentFromPath(client, project, path);
   }
   const name = path.split(/[/\\]/).pop() ?? path;
-  return addAttachmentBytes(client, project, name, undefined, await readBytes(path));
+  const file = await files.open(path);
+  try {
+    return await uploadChunked(client, project, name, undefined, file.source, opts);
+  } finally {
+    await file.close().catch(() => undefined);
+  }
 }

@@ -1,4 +1,3 @@
-import fs from "fs/promises";
 import { signal } from "nsh";
 import {
   addAttachmentBytes,
@@ -7,6 +6,7 @@ import {
   errorMessage,
   type AttachmentCache,
   type DaemonClient,
+  type LaptopFiles,
 } from "../../api";
 import type { AttachmentDto, AttachmentId, ProjectId } from "../../generated";
 import {
@@ -15,6 +15,7 @@ import {
   type ComposerAttachmentChip,
 } from "../../ui";
 import { fileNameFromPath } from "../../ui/composer";
+import { laptopFiles } from "./laptop-files";
 
 type DraftAttachment = {
   readonly localId: string;
@@ -25,10 +26,13 @@ type DraftAttachment = {
   readonly status: "uploading" | "ready" | "error";
   readonly error: string | null;
   readonly attachment: AttachmentDto | null;
+  /** Whole percent of a chunked upload; `null` before the first progress. */
+  readonly progress: number | null;
 };
 
-async function readLaptopFile(path: string): Promise<Uint8Array> {
-  return await fs.readFile(path);
+/** Whole percent of `done` in `total`, never 100 before the end. */
+function wholePercent(done: number, total: number): number {
+  return total <= 0 ? 100 : Math.min(100, Math.floor((done / total) * 100));
 }
 
 /**
@@ -38,8 +42,12 @@ export function createComposerAttachments(options: {
   readonly client: () => DaemonClient | undefined;
   readonly project: () => ProjectId | undefined;
   readonly cache: () => AttachmentCache | null;
+  /** Laptop file access; tests inject fakes. */
+  readonly files?: LaptopFiles;
 }) {
   const items = signal<readonly DraftAttachment[]>([]);
+  const uploads = new Map<string, AbortController>();
+  const files = options.files ?? laptopFiles;
   let seq = 0;
 
   function chips(): ComposerAttachmentChip[] {
@@ -51,6 +59,7 @@ export function createComposerAttachments(options: {
       kind: item.kind,
       previewSrc: item.previewSrc,
       uploading: item.status === "uploading",
+      progressPercent: item.progress,
       error: item.error,
     }));
   }
@@ -70,10 +79,16 @@ export function createComposerAttachments(options: {
   }
 
   function remove(localId: string): void {
+    uploads.get(localId)?.abort();
+    uploads.delete(localId);
     items.set(items().filter((item) => item.localId !== localId));
   }
 
   function clear(): void {
+    for (const upload of uploads.values()) {
+      upload.abort();
+    }
+    uploads.clear();
     items.set([]);
   }
 
@@ -91,6 +106,7 @@ export function createComposerAttachments(options: {
   ): Promise<void> {
     try {
       const attachment = await uploaded;
+      uploads.delete(localId);
       let previewSrc = items().find((item) => item.localId === localId)
         ?.previewSrc ?? null;
       if (attachment.kind === "image" && previewSrc == null) {
@@ -104,8 +120,10 @@ export function createComposerAttachments(options: {
         kind: attachment.kind === "image" ? "image" : "file",
         previewSrc,
         error: null,
+        progress: null,
       });
     } catch (err) {
+      uploads.delete(localId);
       patch(localId, {
         status: "error",
         error: errorMessage(err),
@@ -114,7 +132,7 @@ export function createComposerAttachments(options: {
   }
 
   function begin(
-    partial: Omit<DraftAttachment, "localId" | "status" | "error" | "attachment">,
+    partial: Omit<DraftAttachment, "localId" | "status" | "error" | "attachment" | "progress">,
   ): string {
     seq += 1;
     const localId = `att-${seq}`;
@@ -126,6 +144,7 @@ export function createComposerAttachments(options: {
         status: "uploading",
         error: null,
         attachment: null,
+        progress: null,
       },
     ]);
     return localId;
@@ -175,9 +194,14 @@ export function createComposerAttachments(options: {
       kind: image ? "image" : "file",
       previewSrc: null,
     });
+    const controller = new AbortController();
+    uploads.set(localId, controller);
     await finish(
       localId,
-      addAttachmentFromFile(ready.client, ready.project, path, readLaptopFile),
+      addAttachmentFromFile(ready.client, ready.project, path, files, {
+        signal: controller.signal,
+        onProgress: (done, total) => patch(localId, { progress: wholePercent(done, total) }),
+      }),
     );
   }
 

@@ -192,6 +192,9 @@ export {
   type ProjectIconCache,
 } from "./project-icon-cache";
 export {
+  CHUNKED_THRESHOLD_BYTES,
+  type LaptopFile,
+  type LaptopFiles,
   addAttachmentBytes,
   addAttachmentFromPath,
   getAttachments,
@@ -201,7 +204,7 @@ export {
   createAttachmentCache,
   type AttachmentCache,
 } from "./attachment-cache";
-export { bytesToBase64 } from "./bytes-base64";
+export { base64ToBytes, bytesToBase64 } from "./bytes-base64";
 export {
   getStorage,
   cleanupStorage,
@@ -370,3 +373,13 @@ export {
 } from "./device-client";
 export { addAttachmentFromFile } from "./attachments";
 export { browseDirs, cloneRepo, type DirListing } from "./browse";
+export {
+  downloadChunked,
+  isAbortError,
+  uploadChunked,
+  type ChunkSource,
+  type DownloadOptions,
+  type DownloadSink,
+  type RetryPolicy,
+  type UploadOptions,
+} from "./transfer";

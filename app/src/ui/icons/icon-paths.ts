@@ -42,6 +42,7 @@ export const ICON_NAMES = [
   "cpu",
   "database",
   "diff",
+  "download",
   "doctor",
   "external",
   "eye",
@@ -148,6 +149,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M11 18H8a2 2 0 0 1-2-2V9"),
   ],
   doctor: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("m9 12 2 2 4-4")],
+  download: [
+    path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"),
+    path("m7 10 5 5 5-5"),
+    path("M12 15V3"),
+  ],
   external: [
     path("M15 3h6v6"),
     path("M10 14 21 3"),

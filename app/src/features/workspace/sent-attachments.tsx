@@ -1,13 +1,22 @@
 import { Image, Text, View, effect, signal } from "nsh";
-import type { AttachmentCache } from "../../api";
+import { isRemoteClient, type AttachmentCache } from "../../api";
 import type { AttachmentDto, AttachmentId } from "../../generated";
-import { Icon, formatByteSize } from "../../ui";
+import {
+  AttachmentDownload,
+  Icon,
+  formatByteSize,
+  type AttachmentDownloadState,
+} from "../../ui";
+import { downloadAttachment } from "./download-attachment";
+import { laptopDownloadFiles, type DownloadFiles } from "./laptop-files";
 
 export type SentAttachmentsProps = {
   readonly ids: readonly AttachmentId[];
   readonly cache: AttachmentCache;
   readonly testID: string;
   readonly onOpenImage: (item: AttachmentDto, src: string) => void;
+  /** Laptop file operations for downloads; tests inject fakes. */
+  readonly downloadFiles?: DownloadFiles;
 };
 
 /**
@@ -16,6 +25,34 @@ export type SentAttachmentsProps = {
 export function SentAttachments(props: SentAttachmentsProps) {
   const items = signal<readonly AttachmentDto[]>([]);
   const thumbs = signal<Readonly<Record<string, string>>>({});
+  const downloads = signal<Readonly<Record<string, AttachmentDownloadState>>>({});
+  // Files of a remote device are not on this laptop; local ones already are.
+  const remote = () => isRemoteClient(props.cache.client);
+
+  function setDownload(id: string, state: AttachmentDownloadState | null): void {
+    const { [id]: _previous, ...rest } = downloads();
+    downloads.set(state == null ? rest : { ...rest, [id]: state });
+  }
+
+  function download(item: AttachmentDto): void {
+    void downloadAttachment(
+      props.cache.client,
+      item,
+      props.downloadFiles ?? laptopDownloadFiles,
+      (state) => setDownload(item.id, state),
+    );
+  }
+
+  const control = (item: AttachmentDto) => (
+    <If when={remote()}>
+      <AttachmentDownload
+        testID={`${props.testID}-download-${item.id}`}
+        name={item.name}
+        state={downloads()[item.id] ?? null}
+        onPress={() => download(item)}
+      />
+    </If>
+  );
 
   effect(() => {
     const ids = props.ids;
@@ -58,17 +95,22 @@ export function SentAttachments(props: SentAttachmentsProps) {
             <If
               when={item().kind === "image"}
               else={
-                <View
-                  testID={`${props.testID}-file-${item().id}`}
-                  class="flex-row items-center gap-1.5 rounded-(--radius-panel) border border-term-line bg-term-fill px-2 py-1"
-                >
-                  <Icon name="file" size={12} color="term-fg" decorative />
-                  <Text class="text-[12px] leading-[16px] text-term-fg">
-                    {`${item().name} · ${formatByteSize(item().size)}`}
-                  </Text>
+                <View class="flex-row items-center gap-1.5">
+                  {control(item())}
+                  <View
+                    testID={`${props.testID}-file-${item().id}`}
+                    class="flex-row items-center gap-1.5 rounded-(--radius-panel) border border-term-line bg-term-fill px-2 py-1"
+                  >
+                    <Icon name="file" size={12} color="term-fg" decorative />
+                    <Text class="text-[12px] leading-[16px] text-term-fg">
+                      {`${item().name} · ${formatByteSize(item().size)}`}
+                    </Text>
+                  </View>
                 </View>
               }
             >
+              <View class="flex-row items-end gap-1.5">
+              {control(item())}
               <View
                 testID={`${props.testID}-thumb-${item().id}`}
                 accessibilityLabel={`Open image ${item().name}`}
@@ -87,6 +129,7 @@ export function SentAttachments(props: SentAttachmentsProps) {
                     style={{ width: 168, height: 112, objectFit: "cover" }}
                   />
                 </If>
+              </View>
               </View>
             </If>
           )}
