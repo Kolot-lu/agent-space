@@ -362,6 +362,7 @@ export {
   type EnsureSidecarResult,
 } from "./sidecar";
 export { deviceOps, type DeviceOps } from "./sidecar-ops";
+export { forwardOps, type ForwardOps } from "./forwards";
 export { remoteAccess, type RemoteAccessApi } from "./remote-access";
 export {
   isEndpointId,

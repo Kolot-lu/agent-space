@@ -10,7 +10,7 @@ import type { SidecarClient } from "./sidecar-client";
 
 type OutputOfType<T extends ControlOutput["type"]> = Extract<ControlOutput, { type: T }>;
 
-async function expectControl<T extends ControlOutput["type"]>(
+export async function expectControl<T extends ControlOutput["type"]>(
   outcome: Promise<ControlOutcome>,
   type: T,
 ): Promise<OutputOfType<T>> {

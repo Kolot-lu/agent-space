@@ -2,10 +2,11 @@ import process from "process";
 import { Text, View, mount, signal, untracked } from "nsh";
 import { Window } from "nsh/desktop";
 import type { Command, CommandOutput, Outcome } from "../../generated";
+import { createFakeSidecar, forwardOps } from "../../api";
 import { createFakeDevice } from "../../shell/devices/fake-device";
 import { SAMPLE_AGENTS } from "../workspace/sample-agents";
 import { AgentDetail } from "../workspace/agent-detail";
-import { THREE_SERVERS, THREE_SHOTS, PREVIEW_AGENT, shot } from "./fixtures";
+import { THREE_SERVERS, THREE_SHOTS, PREVIEW_AGENT, REMOTE_DEVICE, forward, server, shot } from "./fixtures";
 import { MOCK_ERROR_PAGE_PNG, MOCK_PAGE_PNG } from "./shot-images";
 
 /** What the fake daemon and device show. */
@@ -14,6 +15,10 @@ export type PreviewMode =
   | "empty"
   | "capture-error"
   | "remote"
+  | "remote-forwarded"
+  | "remote-opening"
+  | "remote-error"
+  | "remote-view-only"
   | "view-only"
   | "load-error"
   | "details";
@@ -21,12 +26,35 @@ export type PreviewMode =
 const NO_BROWSER =
   "No Chrome, Chromium or Edge found on this laptop. Install one or set Preview → Browser path.";
 
+const isRemote = (mode: PreviewMode): boolean => mode.startsWith("remote");
+
+function startingForwards(mode: PreviewMode) {
+  switch (mode) {
+    case "remote-forwarded":
+      return [forward({ remote_port: 5173 }), forward({ remote_port: 8080 })];
+    case "remote-opening":
+      return [forward({ remote_port: 5173, state: "opening" })];
+    default:
+      return [];
+  }
+}
+
+const DATABASE = server({ port: 5432, kind: "database", label: "Postgres", command: "postgres", pid: 103 });
+
+function serversFor(mode: PreviewMode) {
+  if (mode === "empty") {
+    return [];
+  }
+  const all = mode === "remote" ? [...THREE_SERVERS, DATABASE] : THREE_SERVERS;
+  return all.map((s) => ({ ...s }));
+}
+
 function answer(mode: PreviewMode, command: Command, captured: boolean): CommandOutput {
   switch (command.type) {
     case "list_preview_servers":
       return {
         type: "preview_servers",
-        servers: mode === "empty" ? [] : THREE_SERVERS.map((s) => ({ ...s })),
+        servers: serversFor(mode),
       };
     case "list_preview_screenshots":
       return {
@@ -67,7 +95,7 @@ export function mountPreviewHarness(mode: PreviewMode, initialTab: "details" | "
     const note = (line: string) => log.set(`${untracked(log)}${line}\n`);
     let captured = false;
     const device = createFakeDevice({
-      device: mode === "remote" ? "dev-vps" : undefined,
+      device: isRemote(mode) ? REMOTE_DEVICE : undefined,
       answer: (command) => {
         note(JSON.stringify(command));
         captured = captured || command.type === "capture_preview_screenshot";
@@ -85,6 +113,11 @@ export function mountPreviewHarness(mode: PreviewMode, initialTab: "details" | "
       }
       return real(command);
     };
+    const sidecar = createFakeSidecar({
+      forwards: startingForwards(mode),
+      forwardError: mode === "remote-error" ? "this connection cannot forward ports" : undefined,
+      onRequest: (request) => note(JSON.stringify(request)),
+    });
     device.client.start();
     const ready = signal(false);
     setTimeout(() => {
@@ -101,8 +134,9 @@ export function mountPreviewHarness(mode: PreviewMode, initialTab: "details" | "
           providers={[]}
           side={{
             initialTab: mode === "details" ? "details" : initialTab,
-            deviceName: mode === "remote" ? "vps-hetzner" : undefined,
-            viewOnly: mode === "view-only",
+            deviceName: isRemote(mode) ? "vps-hetzner" : undefined,
+            viewOnly: mode === "view-only" || mode === "remote-view-only",
+            forwards: isRemote(mode) ? forwardOps(sidecar) : undefined,
             onOpenUrl: (url) => note(`open ${url}`),
             onCopyText: (text) => note(`copy ${text}`),
           }}

@@ -1,4 +1,4 @@
-import type { DaemonClient } from "../../api";
+import type { DaemonClient, ForwardOps } from "../../api";
 import type { WorkspaceDevice } from "../../features/workspace";
 import type { DeviceRegistry } from "./registry";
 
@@ -9,11 +9,12 @@ import type { DeviceRegistry } from "./registry";
 export function currentDevice(
   registry: Pick<DeviceRegistry, "entry" | "permissionOf">,
   client: DaemonClient,
+  forwards?: ForwardOps,
 ): WorkspaceDevice | undefined {
   const id = client.device;
   const entry = id == null ? undefined : registry.entry(id);
   if (id == null || entry == null) {
     return undefined;
   }
-  return { name: entry.name, viewOnly: registry.permissionOf(id) === "view_only" };
+  return { name: entry.name, viewOnly: registry.permissionOf(id) === "view_only", forwards };
 }

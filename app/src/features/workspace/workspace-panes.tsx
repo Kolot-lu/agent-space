@@ -195,7 +195,11 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
             controlAgent(props.client, props.flags, agent, "stop")
           }
           providers={props.providers}
-          side={{ deviceName: props.device?.name, viewOnly: props.device?.viewOnly }}
+          side={{
+            deviceName: props.device?.name,
+            viewOnly: props.device?.viewOnly,
+            forwards: props.device?.forwards,
+          }}
           limits={props.limits}
           nowMs={props.limitsNowMs}
           onSend={(agent, text, attachments) =>

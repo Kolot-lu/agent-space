@@ -4,9 +4,11 @@ import {
   createRemoteClient,
   defaultDaemonDataDir,
   deviceOps,
+  forwardOps,
   errorMessage,
   hasStoredDevices,
   type DaemonClient,
+  type ForwardOps,
   type SidecarClient,
 } from "../../api";
 import { readSidecarToken } from "../../api";
@@ -57,6 +59,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   const watched = new Map<string, () => void>();
   let token = "";
   let sidecar: SidecarClient | null = null;
+  const forwards = signal<ForwardOps | undefined>(undefined);
 
   const registry: DeviceRegistry = createDeviceRegistry({
     localName: options.localName,
@@ -140,6 +143,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
         return;
       }
       sidecar = link.sidecar;
+      forwards.set(forwardOps(link.sidecar));
       token = link.token;
       linkError.set(null);
       await registry.attach(link.sidecar, deviceOps(link.sidecar));
@@ -165,6 +169,8 @@ export function createDeviceSession(options: DeviceSessionOptions) {
 
   return {
     registry,
+    /** Forward requests once the sidecar is connected. */
+    forwards,
     filter,
     notes,
     linkError,

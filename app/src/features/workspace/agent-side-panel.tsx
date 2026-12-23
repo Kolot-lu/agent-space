@@ -1,5 +1,5 @@
 import { Scroll, View, signal, windowSize } from "nsh";
-import type { DaemonClient } from "../../api";
+import type { DaemonClient, ForwardOps } from "../../api";
 import type { Agent } from "../../generated";
 import { SegmentedControl } from "../../ui";
 import { PreviewPanel, type PreviewPanelProps } from "../preview";
@@ -13,6 +13,8 @@ export type WorkspaceDevice = {
   readonly name: string;
   /** The daemon granted this laptop view-only access. */
   readonly viewOnly: boolean;
+  /** Port forwarding through the sidecar, when it is running. */
+  readonly forwards?: ForwardOps;
 };
 
 /** Tabs of the agent side column. */
@@ -21,7 +23,7 @@ export type SideTab = "details" | "preview";
 /** What the host may set on the column: device facts, start tab, test hooks. */
 export type AgentSideOptions = Pick<
   AgentSidePanelProps,
-  "deviceName" | "viewOnly" | "initialTab" | "onOpenUrl" | "onCopyText"
+  "deviceName" | "viewOnly" | "initialTab" | "onOpenUrl" | "onCopyText" | "forwards"
 >;
 
 export type AgentSidePanelProps = {
@@ -35,7 +37,7 @@ export type AgentSidePanelProps = {
   readonly viewOnly?: boolean;
   /** Tab to start on. */
   readonly initialTab?: SideTab;
-} & Pick<PreviewPanelProps, "onOpenUrl" | "onCopyText">;
+} & Pick<PreviewPanelProps, "onOpenUrl" | "onCopyText" | "forwards">;
 
 /**
  * Right column of the agent view: a Details / Preview switch and the chosen tab
@@ -76,6 +78,7 @@ export function AgentSidePanel(props: AgentSidePanelProps) {
             active
             deviceName={props.deviceName}
             viewOnly={props.viewOnly}
+            forwards={props.forwards}
             onOpenUrl={props.onOpenUrl}
             onCopyText={props.onCopyText}
           />

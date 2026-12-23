@@ -1,4 +1,4 @@
-import type { AttachmentDto, PreviewServerDto } from "../../generated";
+import type { AttachmentDto, ForwardRecord, PreviewServerDto } from "../../generated";
 import { formatClockHm } from "../../ui";
 
 /** Up servers first, then by port. Does not change the input. */
@@ -18,9 +18,14 @@ export type AddressContext = {
   readonly remote: boolean;
   /** Name of the remote device; used only when `remote`. */
   readonly deviceName?: string;
+  /** This server's forward on this laptop, if the sidecar knows one. */
+  readonly forward?: ForwardRecord;
 };
 
-/** `localhost:<port>` here; `<device>:<port> · not forwarded` on a remote device. */
+/**
+ * `localhost:<port>` here. On a remote device: `<device>:<port> → forwarded to localhost:<local>`,
+ * `… · forwarding…`, the forward's error, or `… · not forwarded`.
+ */
 export function addressLine(
   server: PreviewServerDto,
   ctx: AddressContext,
@@ -28,7 +33,31 @@ export function addressLine(
   if (!ctx.remote) {
     return `localhost:${server.port}`;
   }
-  return `${ctx.deviceName ?? "remote device"}:${server.port} · not forwarded`;
+  const remote = `${ctx.deviceName ?? "remote device"}:${server.port}`;
+  const forward = ctx.forward;
+  if (forward?.error != null && forward.error !== "") {
+    return forward.error;
+  }
+  switch (forward?.state) {
+    case "open":
+      return `${remote} → forwarded to localhost:${forward.local_port}`;
+    case "opening":
+      return `${remote} · forwarding…`;
+    default:
+      return `${remote} · not forwarded`;
+  }
+}
+
+/** `localhost:<port>` here, `<device>:<port>` on a remote device (no forward state). */
+export function hostPort(server: PreviewServerDto, ctx: AddressContext): string {
+  return ctx.remote
+    ? `${ctx.deviceName ?? "remote device"}:${server.port}`
+    : `localhost:${server.port}`;
+}
+
+/** True when the forward's own error replaces the address line. */
+export function hasForwardError(ctx: AddressContext): boolean {
+  return ctx.remote && ctx.forward?.error != null && ctx.forward.error !== "";
 }
 
 /** The text that "Copy address" puts on the clipboard. */
@@ -36,9 +65,12 @@ export function copyableAddress(
   server: PreviewServerDto,
   ctx: AddressContext,
 ): string {
-  return ctx.remote
-    ? `${ctx.deviceName ?? "remote device"}:${server.port}`
-    : `http://localhost:${server.port}`;
+  if (!ctx.remote) {
+    return `http://localhost:${server.port}`;
+  }
+  return ctx.forward?.state === "open"
+    ? `localhost:${ctx.forward.local_port}`
+    : `${ctx.deviceName ?? "remote device"}:${server.port}`;
 }
 
 /** `last run HH:MM` for a stopped server. */

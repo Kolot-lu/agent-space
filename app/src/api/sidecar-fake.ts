@@ -6,6 +6,7 @@ import type {
   DevicePermission,
   DeviceRecord,
   DeviceStatus,
+  ForwardRecord,
 } from "../generated";
 import type { ConnStatus } from "./client";
 import type { SidecarClient } from "./sidecar-client";
@@ -17,6 +18,10 @@ export type FakeSidecarOptions = {
   readonly addError?: string;
   /** Permission the daemon grants a newly added device. */
   readonly grant?: DevicePermission;
+  /** Forwards that exist from the start. */
+  readonly forwards?: readonly ForwardRecord[];
+  /** Makes `open_forward` / `close_forward` fail with this sidecar-style message. */
+  readonly forwardError?: string;
   /** Called for every request, with pairing codes redacted. */
   readonly onRequest?: (request: ControlRequest) => void;
 };
@@ -29,6 +34,9 @@ export type FakeSidecar = SidecarClient & {
   /** Simulates the control socket dropping or coming back. */
   readonly setLink: (up: boolean) => void;
   readonly devices: () => readonly DeviceRecord[];
+  readonly forwards: () => readonly ForwardRecord[];
+  /** Replaces the forwards without an event; emit `forwards_changed` to tell subscribers. */
+  readonly setForwards: (next: readonly ForwardRecord[]) => void;
 };
 
 const ok = (output: ControlOutput): ControlOutcome => ({ status: "success", output });
@@ -41,6 +49,7 @@ const fail = (message: string): ControlOutcome => ({
 export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar {
   let devices = [...(options.devices ?? [])];
   const statuses = new Map(Object.entries(options.statuses ?? {}));
+  let forwards = [...(options.forwards ?? [])];
   const log: ControlRequest[] = [];
   const events = new Set<(event: ControlEvent) => void>();
   const links = new Set<(up: boolean) => void>();
@@ -97,9 +106,33 @@ export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar
       case "reconnect_device":
         statuses.set(request.device, { state: "connecting" });
         return ok({ type: "done" });
-      default:
-        // Forwards are not simulated here yet.
-        return fail("not supported by the fake sidecar");
+      case "list_forwards":
+        return ok({
+          type: "forwards",
+          forwards: forwards.filter((f) => request.device == null || f.device === request.device),
+        });
+      case "open_forward": {
+        if (options.forwardError != null) {
+          return fail(options.forwardError);
+        }
+        const local_port = request.local_port ?? request.port;
+        const forward: ForwardRecord = {
+          device: request.device,
+          remote_port: request.port,
+          local_port,
+          state: "open",
+        };
+        forwards = [...forwards.filter((f) => f.local_port !== local_port), forward];
+        return ok({ type: "forward", forward });
+      }
+      case "close_forward":
+        if (options.forwardError != null) {
+          return fail(options.forwardError);
+        }
+        forwards = forwards.filter(
+          (f) => !(f.device === request.device && f.local_port === request.local_port),
+        );
+        return ok({ type: "done" });
     }
   };
 
@@ -133,6 +166,10 @@ export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar
     },
     log: () => log,
     devices: () => devices,
+    forwards: () => forwards,
+    setForwards: (next) => {
+      forwards = [...next];
+    },
     setLink: (up) => {
       status = up ? "open" : "closed";
       links.forEach((h) => h(up));

@@ -1,4 +1,4 @@
-import type { AttachmentDto, PreviewServerDto } from "../../generated";
+import type { AttachmentDto, ForwardRecord, PreviewServerDto } from "../../generated";
 
 /** Agent used by preview tests and screenshots. */
 export const PREVIEW_AGENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -51,3 +51,11 @@ export const THREE_SHOTS: readonly AttachmentDto[] = [
   shot("s2", 5173, 1),
   shot("s3", 8080, 26),
 ];
+
+/** Remote device used by the forwarding tests and screenshots. */
+export const REMOTE_DEVICE = "dev-vps";
+
+/** A forward of `port` on the remote device. */
+export function forward(over: Partial<ForwardRecord> & { remote_port: number }): ForwardRecord {
+  return { device: REMOTE_DEVICE, local_port: over.remote_port, state: "open", ...over };
+}

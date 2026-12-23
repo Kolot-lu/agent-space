@@ -113,3 +113,76 @@ test("the tab opening watches, closing it stops the watch", async () => {
   expect(app.shows("id:preview-panel")).toBe(false);
   expect(app.shows("id:agent-details")).toBe(true);
 });
+
+test("a remote server offers Forward; it opens and shows the forwarded address", async () => {
+  const app = await openPanel("./harness-remote.tsx");
+  await app.waitFor("id:preview-server-5173-forward");
+  expect(app.shows("id:preview-server-5173-open")).toBe(false);
+  expect(has(app, "vps-hetzner:5173 · not forwarded")).toBe(true);
+  await app.press("id:preview-server-5173-forward");
+  await app.waitFor("id:preview-server-5173-stop-forward");
+  expect(has(app, "vps-hetzner:5173 → forwarded to localhost:5173")).toBe(true);
+  expect(logOf(app)).toContain('"type":"open_forward"');
+  expect(app.shows("id:preview-server-5173-forward")).toBe(false);
+  await app.press("id:preview-server-5173-open");
+  await app.press("id:preview-server-5173-copy");
+  await app.waitUntil(() => logOf(app).includes("copy localhost:5173"));
+  expect(logOf(app)).toContain("open http://localhost:5173");
+});
+
+test("forwards that exist show when the tab opens; Stop forwarding ends one", async () => {
+  const app = await openPanel("./harness-remote-forwarded.tsx");
+  await app.waitFor("id:preview-server-5173-stop-forward");
+  expect(has(app, "vps-hetzner:8080 → forwarded to localhost:8080")).toBe(true);
+  await app.press("id:preview-server-5173-stop-forward");
+  await app.waitFor("id:preview-server-5173-forward");
+  expect(has(app, "vps-hetzner:5173 · not forwarded")).toBe(true);
+  expect(has(app, "vps-hetzner:8080 → forwarded to localhost:8080")).toBe(true);
+  expect(logOf(app)).toContain('"type":"close_forward"');
+});
+
+test("a forward that is opening says so", async () => {
+  const app = await openPanel("./harness-remote-opening.tsx");
+  await app.waitFor("id:preview-server-5173-stop-forward");
+  expect(has(app, "vps-hetzner:5173 · forwarding…")).toBe(true);
+});
+
+test("a refused forward shows the sidecar message on the row", async () => {
+  const app = await openPanel("./harness-remote-error.tsx");
+  await app.waitFor("id:preview-server-5173-forward");
+  await app.press("id:preview-server-5173-forward");
+  await app.waitFor("id:preview-server-5173-forward-error");
+  expect(has(app, "this connection cannot forward ports")).toBe(true);
+  expect(app.shows("id:preview-server-5173-forward")).toBe(true);
+});
+
+test("a view-only device cannot forward", async () => {
+  const app = await openPanel("./harness-remote-view-only.tsx");
+  await app.waitFor("id:preview-server-5173-forward");
+  await expect(app.press("id:preview-server-5173-forward")).rejects.toMatchObject({
+    code: "ERR_NSH_TEST_DISABLED",
+  });
+  expect(logOf(app)).not.toContain("open_forward");
+});
+
+test("databases never forward; this device has no forward controls", async () => {
+  const remote = await openPanel("./harness-remote.tsx");
+  await remote.waitFor("id:preview-server-5432");
+  expect(remote.shows("id:preview-server-5432-forward")).toBe(false);
+  expect(remote.shows("id:preview-server-5432-copy")).toBe(true);
+  expect(remote.shows("id:preview-server-6006-forward")).toBe(false);
+  expect(remote.shows("id:preview-server-5173-forward")).toBe(true);
+  const local = await openPanel("./harness-three.tsx");
+  await local.waitFor("id:preview-server-5173");
+  expect(local.shows("id:preview-server-5173-forward")).toBe(false);
+  expect(has(local, "localhost:5173")).toBe(true);
+});
+
+test("a stopped server names the host it ran on", async () => {
+  const remote = await openPanel("./harness-remote.tsx");
+  await remote.waitFor("id:preview-server-6006");
+  expect(has(remote, "vps-hetzner:6006 · last run 11:20")).toBe(true);
+  const local = await openPanel("./harness-three.tsx");
+  await local.waitFor("id:preview-server-6006");
+  expect(has(local, "localhost:6006 · last run 11:20")).toBe(true);
+});

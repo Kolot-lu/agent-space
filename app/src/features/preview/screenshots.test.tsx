@@ -32,6 +32,20 @@ test("screenshots of the Preview column", async () => {
     await failed.waitFor("id:preview-server-5173-error");
     await failed.screenshot(shot("capture-error"));
 
+    const forwarded = await launch("./harness-remote-forwarded.tsx", scheme, "id:preview-server-5173-stop-forward");
+    await forwarded.screenshot(shot("remote-forwarded"));
+
+    const opening = await launch("./harness-remote-opening.tsx", scheme, "id:preview-server-5173-stop-forward");
+    await opening.screenshot(shot("remote-forwarding"));
+
+    const refused = await launch("./harness-remote-error.tsx", scheme, "id:preview-server-5173-forward");
+    await refused.press("id:preview-server-5173-forward");
+    await refused.waitFor("id:preview-server-5173-forward-error");
+    await refused.screenshot(shot("remote-error"));
+
+    const viewOnly = await launch("./harness-remote-view-only.tsx", scheme, "id:preview-server-5173-forward");
+    await viewOnly.screenshot(shot("remote-view-only"));
+
     const details = await launch("./harness-details.tsx", scheme, "id:agent-details");
     await details.screenshot(shot("details"));
 

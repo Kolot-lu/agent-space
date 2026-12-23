@@ -86,7 +86,11 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                       <WorkspaceScreen
                         project={project()}
                         client={client()}
-                        device={currentDevice(session.devices.registry, client())}
+                        device={currentDevice(
+                          session.devices.registry,
+                          client(),
+                          session.devices.forwards(),
+                        )}
                         iconCache={session.iconCache() ?? undefined}
                         commandsStore={session.commands}
                         onBack={session.goToProjects}
