@@ -34,6 +34,7 @@ pub(super) struct Host {
     pub connector: Arc<AcpConnector>,
     pub mcp_tokens: Arc<TokenRegistry>,
     pub deps: Deps,
+    pub preview_ports: Option<kas_app::PreviewPorts>,
 }
 
 /// Builds secrets, the provider registry, MCP access and application [`Deps`].
@@ -93,6 +94,7 @@ pub(super) fn prepare_host(
         connector,
         mcp_tokens,
         deps,
+        preview_ports: opts.preview_ports,
     })
 }
 

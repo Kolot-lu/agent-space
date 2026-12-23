@@ -12,4 +12,8 @@ device: string,
 /**
  * New status.
  */
-status: DeviceStatus, };
+status: DeviceStatus, } | { "type": "forwards_changed", 
+/**
+ * Device id.
+ */
+device: string, };

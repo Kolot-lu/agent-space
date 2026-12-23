@@ -4,6 +4,7 @@
 
 mod access;
 mod fake_daemon;
+mod forward;
 mod iroh;
 mod pairing_proxy;
 mod status;

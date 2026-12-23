@@ -1,21 +1,24 @@
 //! The device registry: stored records, their links and the `/control` request handlers.
 
 use super::error::{ConnectError, LinkError};
-use super::link::{Link, LinkContext};
+use super::forward::Forwards;
+use super::link::{Endpoint, Link, LinkContext};
 use super::session;
 use super::status::{StatusBoard, now_millis};
 use super::store::DeviceStore;
 use super::transport::{TransportError, check_transport as check};
 use crate::{DeviceId, DeviceKeys};
-use kas_domain::ClientKey;
 use kas_protocol::{
-    ApiError, Command, ControlOutcome, ControlOutput, ControlRequest, DeviceRecord, ErrorCode,
+    ApiError, ControlOutcome, ControlOutput, ControlRequest, DeviceRecord, ErrorCode,
     SensitiveString, Transport,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 const NAME_LIMIT: usize = 64;
+
+mod forwarding;
+mod revoke;
 
 type Reply = Result<ControlOutput, ApiError>;
 
@@ -24,6 +27,8 @@ pub(crate) struct Registry {
     ctx: Arc<LinkContext>,
     links: Mutex<HashMap<String, Link>>,
     client_name: String,
+    forwards: Arc<Forwards>,
+    watcher: tokio::task::JoinHandle<()>,
 }
 
 fn failure(code: ErrorCode, message: impl Into<String>) -> ApiError {
@@ -58,17 +63,24 @@ fn check_transport(transport: &Transport) -> Result<(), ApiError> {
 }
 
 impl Registry {
-    /// Starts a link for every stored device.
-    pub(crate) fn start(ctx: Arc<LinkContext>, client_name: String) -> Self {
+    /// Starts a link for every stored device. `avoid` lists the local ports forwards never use.
+    pub(crate) fn start(ctx: Arc<LinkContext>, client_name: String, avoid: Vec<u16>) -> Self {
         let records = lock(&ctx.store).all();
         let links = records
             .into_iter()
             .map(|record| (record.id.clone(), Link::spawn(record, Arc::clone(&ctx))))
             .collect();
+        let forwards = Arc::new(Forwards::new(Arc::clone(&ctx.board), avoid));
+        let watcher = tokio::spawn(forwarding::close_when_offline(
+            ctx.board.subscribe(),
+            Arc::clone(&forwards),
+        ));
         Self {
             ctx,
             links: Mutex::new(links),
             client_name,
+            forwards,
+            watcher,
         }
     }
 
@@ -92,15 +104,23 @@ impl Registry {
 
     /// Where to dial `device`, waiting up to `wait` for its transport to come up.
     pub(crate) async fn dial_url(&self, device: &str, wait: std::time::Duration) -> Option<String> {
+        self.endpoint(device, wait)
+            .await
+            .map(|endpoint| endpoint.url)
+    }
+
+    async fn endpoint(&self, device: &str, wait: std::time::Duration) -> Option<Endpoint> {
         let watch = {
             let links = self.links();
             links.get(device)?.watcher()
         };
-        watch.get(wait).await.map(|endpoint| endpoint.url)
+        watch.get(wait).await
     }
 
     /// Stops every link and closes every transport.
     pub(crate) async fn shutdown(&self) {
+        self.watcher.abort();
+        self.forwards.close_all();
         let links: Vec<Link> = {
             let mut map = self.links();
             map.drain().map(|(_, link)| link).collect()
@@ -130,6 +150,18 @@ impl Registry {
                 revoke_remote,
             } => self.remove(&device, revoke_remote).await,
             ControlRequest::ReconnectDevice { device } => self.reconnect(&device),
+            ControlRequest::OpenForward {
+                device,
+                port,
+                local_port,
+            } => self.open_forward(&device, port, local_port).await,
+            ControlRequest::CloseForward { device, local_port } => self
+                .forwards
+                .close(&device, local_port)
+                .map(|forward| ControlOutput::Forward { forward }),
+            ControlRequest::ListForwards { device } => Ok(ControlOutput::Forwards {
+                forwards: self.forwards.list(device.as_deref()),
+            }),
         };
         match result {
             Ok(output) => ControlOutcome::Success { output },
@@ -204,6 +236,7 @@ impl Registry {
             .update(device, |record| record.transport = transport)
             .map_err(|err| internal(&err))?;
         let record = updated.ok_or_else(not_found)?;
+        self.forwards.close_device(device);
         self.stop_link(device).await;
         self.start_link(record.clone());
         Ok(ControlOutput::Device { device: record })
@@ -218,6 +251,7 @@ impl Registry {
     async fn remove(&self, device: &str, revoke_remote: bool) -> Reply {
         let record = self.record(device).ok_or_else(not_found)?;
         let revoked = revoke_remote && self.revoke_remote(&record).await;
+        self.forwards.close_device(device);
         self.stop_link(device).await;
         self.ctx.board.forget(device);
         lock(&self.ctx.store)
@@ -226,37 +260,6 @@ impl Registry {
         Ok(ControlOutput::Removed {
             revoked_remote: revoked,
         })
-    }
-
-    /// Asks the daemon to revoke this laptop's key, then proves it by failing a fresh handshake.
-    async fn revoke_remote(&self, record: &DeviceRecord) -> bool {
-        let Ok(pinned) = ClientKey::from_b64(&record.daemon_key) else {
-            return false;
-        };
-        let live = self.dial_url(&record.id, std::time::Duration::ZERO).await;
-        let (url, _guard) = match live {
-            Some(url) => (url, None),
-            None => match self.ctx.opener.open(&record.transport).await {
-                Ok(opened) => (opened.url().to_owned(), Some(opened)),
-                Err(_) => return false,
-            },
-        };
-        match session::open_device(&url, &self.ctx.keys, pinned).await {
-            Err(LinkError::Unauthorized) => return true,
-            Err(_) => return false,
-            Ok(mut conn) => {
-                let command = Command::RevokeClient {
-                    key: self.ctx.keys.public_key().to_b64(),
-                };
-                // The daemon may drop this session before the answer arrives; the fresh
-                // handshake below is the proof either way.
-                let _ = session::request(&mut conn.ws, command).await;
-            }
-        }
-        matches!(
-            session::open_device(&url, &self.ctx.keys, pinned).await,
-            Err(LinkError::Unauthorized)
-        )
     }
 
     fn start_link(&self, record: DeviceRecord) {

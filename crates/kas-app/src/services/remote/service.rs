@@ -156,6 +156,17 @@ impl RemoteAccessService {
         self.active(key).await.map(|client| client.permission())
     }
 
+    /// Name and current permission of an active client.
+    ///
+    /// # Errors
+    /// [`Unauthorized`] for unknown, revoked or unreadable clients (identical for all).
+    pub async fn session_of(&self, key: &ClientKey) -> Result<DeviceSession, Unauthorized> {
+        self.active(key).await.map(|client| DeviceSession {
+            name: client.name().to_owned(),
+            permission: client.permission(),
+        })
+    }
+
     async fn active(&self, key: &ClientKey) -> Result<PairedClient, Unauthorized> {
         match self.clients.get(key).await {
             Ok(Some(client)) if !client.is_revoked() => Ok(client),

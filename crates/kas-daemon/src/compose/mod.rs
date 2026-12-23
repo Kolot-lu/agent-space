@@ -59,6 +59,9 @@ pub struct ComposeOptions {
     pub local_offset: UtcOffset,
     /// When true, the fake provider materializes skills into `.claude/skills`.
     pub fake_skills_dir: bool,
+    /// Socket and process sources for Preview. Tests inject fakes; production leaves this
+    /// `None` and scans the operating system.
+    pub preview_ports: Option<kas_app::PreviewPorts>,
 }
 
 /// Optional compose inputs used while building the host adapters.
@@ -68,6 +71,7 @@ pub(crate) struct HostOpts {
     pub secrets: Option<Arc<dyn SecretStore>>,
     pub local_offset: UtcOffset,
     pub fake_skills_dir: bool,
+    pub preview_ports: Option<kas_app::PreviewPorts>,
 }
 
 /// Wired dependency bundle and services, ready to mount and serve.
@@ -157,6 +161,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         secrets: secrets_override,
         local_offset,
         fake_skills_dir,
+        preview_ports,
     } = options;
     let opened = startup::bind_and_open_store(&config).await?;
     let host = wiring::prepare_host(
@@ -169,6 +174,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
             secrets: secrets_override,
             local_offset,
             fake_skills_dir,
+            preview_ports,
         },
     )?;
     let governor = commands::build_resource_governor(
@@ -256,6 +262,7 @@ async fn finish_compose(
         governor,
         ready,
         host.deps.clone(),
+        host.preview_ports.clone(),
         settings::SettingsWire {
             secrets: Arc::clone(&secrets),
             questions,

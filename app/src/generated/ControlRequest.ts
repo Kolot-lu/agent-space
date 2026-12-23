@@ -45,4 +45,28 @@ revoke_remote: boolean, } | { "type": "reconnect_device",
 /**
  * Device id.
  */
-device: string, } | { "type": "device_status_now" };
+device: string, } | { "type": "device_status_now" } | { "type": "open_forward", 
+/**
+ * Device id.
+ */
+device: string, 
+/**
+ * Port on the device; it must be a server a live agent there has up.
+ */
+port: number, 
+/**
+ * Wanted local port; the same as `port` when free, else an ephemeral one.
+ */
+local_port?: number, } | { "type": "close_forward", 
+/**
+ * Device id.
+ */
+device: string, 
+/**
+ * Local port of the forward.
+ */
+local_port: number, } | { "type": "list_forwards", 
+/**
+ * Only this device's forwards when set.
+ */
+device?: string, };

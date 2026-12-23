@@ -104,3 +104,95 @@ fn add_device_hides_the_pair_code_in_debug() {
     let value = serde_json::to_value(&request).unwrap();
     assert_eq!(value["pair_code"], "ABCDE-FGHJK");
 }
+
+#[test]
+fn forward_requests_outputs_and_events() {
+    assert_wire(
+        &ControlRequest::OpenForward {
+            device: "abc".into(),
+            port: 5173,
+            local_port: None,
+        },
+        json!({"type": "open_forward", "device": "abc", "port": 5173}),
+    );
+    assert_wire(
+        &ControlRequest::OpenForward {
+            device: "abc".into(),
+            port: 5173,
+            local_port: Some(5174),
+        },
+        json!({"type": "open_forward", "device": "abc", "port": 5173, "local_port": 5174}),
+    );
+    assert_wire(
+        &ControlRequest::CloseForward {
+            device: "abc".into(),
+            local_port: 5173,
+        },
+        json!({"type": "close_forward", "device": "abc", "local_port": 5173}),
+    );
+    assert_wire(
+        &ControlRequest::ListForwards { device: None },
+        json!({"type": "list_forwards"}),
+    );
+    let record = ForwardRecord {
+        device: "abc".into(),
+        remote_port: 5173,
+        local_port: 5174,
+        state: ForwardState::Open,
+        error: None,
+    };
+    assert_wire(
+        &ControlOutput::Forward {
+            forward: record.clone(),
+        },
+        json!({"type": "forward", "forward": {
+            "device": "abc", "remote_port": 5173, "local_port": 5174, "state": "open"}}),
+    );
+    assert_wire(
+        &ControlOutput::Forwards {
+            forwards: vec![ForwardRecord {
+                state: ForwardState::Closed,
+                error: Some("device went offline".into()),
+                ..record
+            }],
+        },
+        json!({"type": "forwards", "forwards": [{
+            "device": "abc", "remote_port": 5173, "local_port": 5174, "state": "closed",
+            "error": "device went offline"}]}),
+    );
+    assert_wire(
+        &ControlEvent::ForwardsChanged {
+            device: "abc".into(),
+        },
+        json!({"type": "forwards_changed", "device": "abc"}),
+    );
+}
+
+#[test]
+fn forward_header_and_status_bytes() {
+    assert_wire(
+        &ForwardHeader {
+            port: 5173,
+            open: false,
+        },
+        json!({"port": 5173}),
+    );
+    assert_wire(
+        &ForwardHeader {
+            port: 5173,
+            open: true,
+        },
+        json!({"port": 5173, "open": true}),
+    );
+    let statuses = [
+        (ForwardStatus::Ok, 0),
+        (ForwardStatus::Refused, 1),
+        (ForwardStatus::NotListed, 2),
+        (ForwardStatus::DialFailed, 3),
+    ];
+    for (status, byte) in statuses {
+        assert_eq!(status.byte(), byte);
+        assert_eq!(ForwardStatus::from_byte(byte), status);
+    }
+    assert_eq!(ForwardStatus::from_byte(200), ForwardStatus::Refused);
+}

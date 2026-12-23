@@ -41,11 +41,17 @@ impl Exclusions {
     }
 
     pub(super) fn excludes(&self, pid: u32, port: u16) -> bool {
-        port < PRIVILEGED_BELOW || self.ports.contains(&port) || self.own_pid == Some(pid)
+        self.reserves(port) || self.own_pid == Some(pid)
+    }
+
+    /// Ports no agent server may use: privileged ones and the daemon's own.
+    pub(super) fn reserves(&self, port: u16) -> bool {
+        port < PRIVILEGED_BELOW || self.ports.contains(&port)
     }
 }
 
 /// The OS-facing ports the service scans with.
+#[derive(Clone)]
 pub struct PreviewPorts {
     /// Listening TCP sockets.
     pub listening: Arc<dyn ListeningPorts>,
@@ -65,8 +71,8 @@ struct Running {
 pub struct PreviewService {
     pub(super) deps: Deps,
     ports: PreviewPorts,
-    exclusions: Exclusions,
-    table: Mutex<Table>,
+    pub(super) exclusions: Exclusions,
+    pub(super) table: Mutex<Table>,
     running: Mutex<Running>,
     watches: Mutex<HashSet<(u64, AgentId)>>,
     scanning: AtomicBool,

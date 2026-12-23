@@ -1,6 +1,7 @@
 //! Frames of the sidecar `/control` WebSocket.
 
 use super::device::{DeviceRecord, DeviceStatus, Transport};
+use super::forward::ForwardRecord;
 use crate::command::SensitiveString;
 use crate::error::ApiError;
 use crate::ids::RequestId;
@@ -74,6 +75,31 @@ pub enum ControlRequest {
     },
     /// Current status of every device. Returns [`ControlOutput::Statuses`].
     DeviceStatusNow,
+    /// Forwards a device port to this laptop's loopback. Returns [`ControlOutput::Forward`].
+    OpenForward {
+        /// Device id.
+        device: String,
+        /// Port on the device; it must be a server a live agent there has up.
+        port: u16,
+        /// Wanted local port; the same as `port` when free, else an ephemeral one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        local_port: Option<u16>,
+    },
+    /// Stops one forward. Returns [`ControlOutput::Forward`] with the closed record.
+    CloseForward {
+        /// Device id.
+        device: String,
+        /// Local port of the forward.
+        local_port: u16,
+    },
+    /// Lists open forwards. Returns [`ControlOutput::Forwards`].
+    ListForwards {
+        /// Only this device's forwards when set.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        device: Option<String>,
+    },
 }
 
 /// Successful request results.
@@ -99,6 +125,16 @@ pub enum ControlOutput {
     Removed {
         /// Whether the daemon confirmed that this laptop's key is revoked.
         revoked_remote: bool,
+    },
+    /// One forward.
+    Forward {
+        /// The record after the change.
+        forward: ForwardRecord,
+    },
+    /// Open forwards.
+    Forwards {
+        /// One record per forward.
+        forwards: Vec<ForwardRecord>,
     },
     /// Nothing to report.
     Done,
@@ -139,6 +175,11 @@ pub enum ControlEvent {
         device: String,
         /// New status.
         status: DeviceStatus,
+    },
+    /// A device's forwards changed; list them again.
+    ForwardsChanged {
+        /// Device id.
+        device: String,
     },
 }
 

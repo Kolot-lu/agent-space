@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 
 pub(crate) const GOOD_CODE: &str = "ABCDE-FGHJK";
 
@@ -48,8 +49,13 @@ pub(crate) async fn start(seed: u8, behaviour: Behaviour, pong_delay: Duration) 
             let keys = Arc::clone(&keys);
             let log = Arc::clone(&log);
             tokio::spawn(async move {
-                if let Ok(ws) = tokio_tungstenite::accept_async(stream).await {
-                    serve(ws, &keys, behaviour, pong_delay, log).await;
+                let mut target = String::new();
+                let note = |request: &Request, response: Response| {
+                    target = request.uri().to_string();
+                    Ok(response)
+                };
+                if let Ok(ws) = tokio_tungstenite::accept_hdr_async(stream, note).await {
+                    serve(ws, &target, &keys, behaviour, pong_delay, log).await;
                 }
             });
         }
@@ -95,6 +101,7 @@ fn rejected(code: ErrorCode, message: &str) -> ServerMessage {
 
 async fn serve(
     mut ws: Ws,
+    target: &str,
     keys: &DeviceKeys,
     behaviour: Behaviour,
     pong_delay: Duration,
@@ -127,7 +134,12 @@ async fn serve(
                 return;
             }
             handshake(&mut ws, keys, &client_key, &nonce_c).await;
-            session(&mut ws, pong_delay, &log).await;
+            if target.starts_with("/forward/") {
+                log.lock().unwrap().push(format!("forward {target}"));
+                echo(&mut ws).await;
+            } else {
+                session(&mut ws, pong_delay, &log).await;
+            }
         }
         _ => {}
     }
@@ -157,6 +169,24 @@ pub(crate) fn welcome() -> ServerMessage {
         daemon_version: "fake-1".into(),
         build_id: Some("abc".into()),
         permission: Some(DevicePermission::Full),
+    }
+}
+
+/// A forward: the status byte `Ok`, then every binary frame sent back.
+async fn echo(ws: &mut Ws) {
+    if ws.send(Message::Binary(vec![0].into())).await.is_err() {
+        return;
+    }
+    while let Some(Ok(frame)) = ws.next().await {
+        match frame {
+            Message::Binary(_) => {
+                if ws.send(frame).await.is_err() {
+                    return;
+                }
+            }
+            Message::Close(_) => return,
+            _ => {}
+        }
     }
 }
 

@@ -123,6 +123,7 @@ pub(super) fn assemble_services(
     governor: Arc<ResourceGovernor>,
     ready: AfterRecovery,
     deps: Deps,
+    preview_ports: Option<kas_app::PreviewPorts>,
     wired: super::settings::SettingsWire,
 ) -> anyhow::Result<AppServices> {
     let transfer = super::transfer::build(store, &deps, &ready.data_dir)?;
@@ -145,7 +146,7 @@ pub(super) fn assemble_services(
         governor,
         storage: graph.storage,
         overlap: graph.overlap,
-        preview: super::preview::build(&deps, &graph.agents, store),
+        preview: super::preview::build(&deps, &graph.agents, store, preview_ports),
         notify: wired.notify,
         templates,
         panic: graph.panic,

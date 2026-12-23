@@ -3,8 +3,12 @@
 use super::remote::DEVICE_KEY_FILE;
 use crate::iroh_info;
 use kas_app::RemoteAccessService;
-use kas_remote::{DeviceKeys, IrohAcceptor, IrohSettings, PairingWindow, RepoGate};
-use kas_server::UiServer;
+use kas_domain::ClientKey;
+use kas_protocol::ForwardStatus;
+use kas_remote::{
+    DeviceKeys, ForwardGate, IrohAcceptor, IrohSettings, PairingWindow, RepoGate, Revocation,
+};
+use kas_server::{ForwardAdmission, UiServer};
 use kas_store::Store;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -50,11 +54,26 @@ pub(super) async fn start(
     });
     let window: PairingWindow = Arc::new(move || remote.pairing_open());
     let gate = Arc::new(RepoGate::new(Arc::new(store.paired_clients()), window));
-    let acceptor = IrohAcceptor::start(&keys, settings, gate, ui_addr)
+    let forward = Arc::new(AdmissionGate(server.forward_admission()));
+    let acceptor = IrohAcceptor::start_with_forwards(&keys, settings, gate, ui_addr, forward)
         .await
         .map_err(|err| anyhow::anyhow!("{err}"))?;
     advertise(&acceptor, data_dir.to_path_buf()).await;
     Ok(Some(acceptor))
+}
+
+/// Lets the iroh endpoint ask the server's forward rules about each stream.
+struct AdmissionGate(Arc<ForwardAdmission>);
+
+#[async_trait::async_trait]
+impl ForwardGate for AdmissionGate {
+    async fn admit(&self, key: &ClientKey, port: u16, open: bool) -> ForwardStatus {
+        self.0.admit(key, port, open).await
+    }
+
+    fn revocation(&self, key: ClientKey) -> Revocation {
+        self.0.revocation(key)
+    }
 }
 
 /// Writes the endpoint id at once and the relay as soon as the endpoint has one.

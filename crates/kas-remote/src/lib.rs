@@ -14,13 +14,15 @@ mod keys;
 pub mod testing;
 
 pub use connect::{
-    ConnectError, DEFAULT_LISTEN, DirectOpener, IrohOpener, LinkError, OpenedTransport, Sidecar,
-    SidecarOptions, TransportError, TransportOpener,
+    ConnectError, DEFAULT_LISTEN, DirectOpener, ForwardAuth, ForwardError, ForwardRequest,
+    ForwardTransport, IrohOpener, LinkError, OpenedForward, OpenedTransport, Sidecar,
+    SidecarOptions, TransportError, TransportOpener, Tunnel,
 };
 pub use crypto::Ed25519DeviceCrypto;
 pub use device_id::{DeviceId, fingerprint};
 pub use endpoint::{
-    ALPN, IrohAcceptor, IrohError, IrohHints, IrohSettings, PairingWindow, PeerGate, RepoGate,
+    ALPN, FORWARD_ALPN, ForwardGate, IrohAcceptor, IrohError, IrohHints, IrohSettings,
+    PairingWindow, PeerGate, RepoGate, Revocation,
 };
 pub use handshake::{ClientHandshake, HandshakeError};
 pub use keys::{DeviceKeys, KeyError};

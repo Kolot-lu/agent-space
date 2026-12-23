@@ -97,6 +97,9 @@ export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar
       case "reconnect_device":
         statuses.set(request.device, { state: "connecting" });
         return ok({ type: "done" });
+      default:
+        // Forwards are not simulated here yet.
+        return fail("not supported by the fake sidecar");
     }
   };
 
@@ -123,7 +126,9 @@ export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar
       };
     },
     emit: (event) => {
-      statuses.set(event.device, event.status);
+      if (event.type === "device_status_changed") {
+        statuses.set(event.device, event.status);
+      }
       events.forEach((h) => h(event));
     },
     log: () => log,

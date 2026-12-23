@@ -5,6 +5,7 @@ mod control;
 mod direct;
 mod error;
 mod files;
+mod forward;
 mod iroh_opener;
 mod iroh_target;
 mod link;
@@ -18,6 +19,9 @@ mod transport;
 
 pub use direct::DirectOpener;
 pub use error::{ConnectError, LinkError};
+pub use forward::{
+    ForwardAuth, ForwardError, ForwardRequest, ForwardTransport, OpenedForward, Tunnel,
+};
 pub use iroh_opener::IrohOpener;
 pub use server::{DEFAULT_LISTEN, Sidecar, SidecarOptions};
 pub use transport::{OpenedTransport, TransportError, TransportOpener};

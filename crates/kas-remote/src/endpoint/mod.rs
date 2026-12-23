@@ -1,11 +1,14 @@
 //! The iroh transport: the daemon's accepting endpoint and the settings both sides share.
 
 mod accept;
+mod forward;
 mod gate;
 pub(crate) mod path;
 mod settings;
 
+pub(crate) use accept::refuse_unless_allowed;
 pub use accept::{ALPN, IrohAcceptor, IrohHints};
+pub use forward::{FORWARD_ALPN, ForwardGate, Revocation};
 pub use gate::{PairingWindow, PeerGate, RepoGate};
 pub use settings::{IrohError, IrohSettings};
 pub(crate) use settings::{Tune, parse_relay};

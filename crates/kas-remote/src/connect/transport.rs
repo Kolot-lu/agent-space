@@ -1,9 +1,11 @@
 //! How the sidecar reaches a daemon: a small port implemented per transport.
 
 use super::direct::ui_url;
+use super::forward::ForwardTransport;
 use super::iroh_target::IrohTarget;
 use kas_protocol::{ConnectPath, Transport};
 use std::any::Any;
+use std::sync::Arc;
 use tokio::sync::watch;
 
 /// Failure to open a transport. The text is safe to show.
@@ -17,6 +19,7 @@ pub struct TransportError(pub String);
 pub struct OpenedTransport {
     url: String,
     path: PathSource,
+    forwarder: Option<Arc<dyn ForwardTransport>>,
     _guard: Box<dyn Any + Send + Sync>,
 }
 
@@ -33,6 +36,7 @@ impl OpenedTransport {
         Self {
             url,
             path: PathSource::Fixed(path),
+            forwarder: None,
             _guard: Box::new(guard),
         }
     }
@@ -46,8 +50,22 @@ impl OpenedTransport {
         Self {
             url,
             path: PathSource::Live(path),
+            forwarder: None,
             _guard: Box::new(guard),
         }
+    }
+
+    /// Lets the link forward device ports through `forwarder`. A transport that cannot (ssh
+    /// for now) leaves it unset.
+    #[must_use]
+    pub fn with_forwarder(mut self, forwarder: Arc<dyn ForwardTransport>) -> Self {
+        self.forwarder = Some(forwarder);
+        self
+    }
+
+    /// How this transport forwards device ports, when it can.
+    pub(crate) fn forwarder(&self) -> Option<Arc<dyn ForwardTransport>> {
+        self.forwarder.clone()
     }
 
     /// The `/ui` WebSocket address to dial.

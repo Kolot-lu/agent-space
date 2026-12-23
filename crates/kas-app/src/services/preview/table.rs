@@ -2,7 +2,7 @@
 
 use super::scan::Observed;
 use super::types::{PreviewServer, ServerState};
-use kas_domain::{AgentId, label_server};
+use kas_domain::{AgentId, ServerKind, label_server};
 use std::collections::{HashMap, HashSet};
 use time::OffsetDateTime;
 
@@ -33,6 +33,15 @@ impl Table {
             .collect();
         list.sort_by_key(|server| (server.port, server.pid));
         list
+    }
+
+    /// Whether some agent has a live, non-database server on `port`.
+    pub(super) fn serves(&self, port: u16) -> bool {
+        self.entries.values().any(|server| {
+            server.port == port
+                && server.state == ServerState::Up
+                && server.kind != ServerKind::Database
+        })
     }
 
     /// Applies one scan and returns the agents whose list changed (not counting `last_seen`).

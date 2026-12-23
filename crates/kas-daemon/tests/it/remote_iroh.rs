@@ -5,7 +5,7 @@
 use crate::common::compose_options;
 use crate::remote_sidecar::{
     Daemon, assert_mutation_forbidden, assert_relay_matches_local, assert_welcome_permission,
-    local_response, local_session, pairing_code, start_daemon_with,
+    local_response, local_session, pairing_code, start_daemon_listing, start_daemon_with,
 };
 use clap::Parser;
 use kas_daemon::{Cli, Commands, PairCliArgs, compose, run_pair_io};
@@ -22,12 +22,12 @@ use kas_remote::{DeviceKeys, IrohAcceptor};
 use kas_server::testing::{connect, recv_server, send_client, send_request};
 use std::time::{Duration, Instant};
 
-struct Paired {
-    daemon: Daemon,
-    acceptor: IrohAcceptor,
-    rig: Rig,
-    control: Control,
-    device: String,
+pub(crate) struct Paired {
+    pub(crate) daemon: Daemon,
+    pub(crate) acceptor: IrohAcceptor,
+    pub(crate) rig: Rig,
+    pub(crate) control: Control,
+    pub(crate) device: String,
     transport: Transport,
 }
 
@@ -45,7 +45,16 @@ fn iroh_target(daemon: &Daemon, lab: &IrohLab) -> (ClientKey, Transport) {
 }
 
 async fn pair_over_iroh(lab: &IrohLab, permission: DevicePermission) -> Paired {
-    let (daemon, acceptor) = start_daemon_with(Some(lab.relayed())).await;
+    pair_over_iroh_listing(lab, permission, None).await
+}
+
+/// Pairs a sidecar with an iroh daemon whose Preview sees the servers in `ports`.
+pub(crate) async fn pair_over_iroh_listing(
+    lab: &IrohLab,
+    permission: DevicePermission,
+    ports: Option<kas_app::PreviewPorts>,
+) -> Paired {
+    let (daemon, acceptor) = start_daemon_listing(Some(lab.relayed()), ports).await;
     let acceptor = acceptor.expect("iroh is on");
     let rig = IrohLab::rig(&lab.relay_only()).await;
     let code = pairing_code(&daemon, permission).await;

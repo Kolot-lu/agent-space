@@ -8,7 +8,10 @@
     clippy::unwrap_used
 )]
 
+mod forward;
 pub mod lab;
+
+pub use forward::{failure_of, forward_of, free_port, held_port};
 
 use crate::{DirectOpener, Sidecar, SidecarOptions, TransportOpener};
 use futures_util::{SinkExt, StreamExt};
@@ -243,7 +246,9 @@ impl Control {
     ) -> T {
         let seen = std::mem::take(&mut self.events);
         for (index, event) in seen.iter().enumerate() {
-            let ControlEvent::DeviceStatusChanged { device: d, status } = event;
+            let ControlEvent::DeviceStatusChanged { device: d, status } = event else {
+                continue;
+            };
             if d == device
                 && let Some(hit) = pick(status)
             {

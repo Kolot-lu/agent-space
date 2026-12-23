@@ -117,6 +117,8 @@ export * from "./ForgeRepoMapDto";
 export * from "./ForgeSettingsDto";
 export * from "./ForgeViewDto";
 export * from "./FormatUpgrade";
+export * from "./ForwardRecord";
+export * from "./ForwardState";
 export * from "./HostFacts";
 export * from "./IconColor";
 export * from "./ImportChoice";

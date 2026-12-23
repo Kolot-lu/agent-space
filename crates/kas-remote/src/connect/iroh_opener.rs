@@ -1,6 +1,7 @@
 //! The sidecar side of iroh: a loopback listener that pipes every connection into a new stream.
 
 use super::files::CLIENT_KEY_FILE;
+use super::forward::{IrohDial, TunnelForwards};
 use super::iroh_target::IrohTarget;
 use super::server::create_private_dir;
 use super::transport::{OpenedTransport, TransportError, TransportOpener};
@@ -70,26 +71,20 @@ impl TransportOpener for IrohOpener {
             .bind()
             .await
             .map_err(|err| TransportError(format!("could not start iroh: {err}")))?;
-        let result = dial(&endpoint, target).await;
+        let addr = target.addr();
+        let result = dial(&endpoint, addr.clone()).await;
         if result.is_err() {
             endpoint.close().await;
         }
         let (conn, listener) = result?;
-        Ok(serve(endpoint, conn, listener))
+        Ok(serve(endpoint, addr, conn, listener))
     }
 }
 
 async fn dial(
     endpoint: &Endpoint,
-    target: IrohTarget,
+    addr: EndpointAddr,
 ) -> Result<(Connection, TcpListener), TransportError> {
-    let mut addr = EndpointAddr::new(target.id);
-    if let Some(relay) = target.relay {
-        addr = addr.with_relay_url(relay);
-    }
-    for ip in target.addrs {
-        addr = addr.with_ip_addr(ip);
-    }
     let conn = tokio::time::timeout(CONNECT_TIMEOUT, endpoint.connect(addr, ALPN))
         .await
         .map_err(|_| TransportError("the daemon did not answer over iroh in time".into()))?
@@ -100,7 +95,12 @@ async fn dial(
     Ok((conn, listener))
 }
 
-fn serve(endpoint: Endpoint, conn: Connection, listener: TcpListener) -> OpenedTransport {
+fn serve(
+    endpoint: Endpoint,
+    addr: EndpointAddr,
+    conn: Connection,
+    listener: TcpListener,
+) -> OpenedTransport {
     let port = listener.local_addr().map_or(0, |addr| addr.port());
     let (path_tx, path_rx) = watch::channel(path::current_path(&conn));
     let tasks = vec![
@@ -108,15 +108,13 @@ fn serve(endpoint: Endpoint, conn: Connection, listener: TcpListener) -> OpenedT
         tokio::spawn(follow_path(conn.clone(), path_tx)),
     ];
     let url = format!("ws://127.0.0.1:{port}/ui");
-    OpenedTransport::live(
-        url,
-        path_rx,
-        Guard {
-            endpoint,
-            conn,
-            tasks,
-        },
-    )
+    let forwarder = TunnelForwards::new(IrohDial::new(endpoint.clone(), addr));
+    let guard = Guard {
+        endpoint,
+        conn,
+        tasks,
+    };
+    OpenedTransport::live(url, path_rx, guard).with_forwarder(Arc::new(forwarder))
 }
 
 /// Pipes each local connection into its own bidirectional stream.

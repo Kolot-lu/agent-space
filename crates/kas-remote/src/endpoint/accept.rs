@@ -1,5 +1,6 @@
 //! The daemon side: an endpoint that pipes each paired peer's streams to the local `/ui`.
 
+use super::forward::{self, FORWARD_ALPN, ForwardGate};
 use super::gate::PeerGate;
 use super::settings::{IrohError, IrohSettings};
 use crate::DeviceKeys;
@@ -32,6 +33,13 @@ pub struct IrohAcceptor {
     ui_addr: SocketAddr,
 }
 
+/// What every accepted peer is served with.
+struct Serving {
+    gate: Arc<dyn PeerGate>,
+    ui: SocketAddr,
+    forward: Option<Arc<dyn ForwardGate>>,
+}
+
 impl IrohAcceptor {
     /// Starts accepting. Peers the `gate` refuses are closed before any data is read; every
     /// other bidirectional stream is piped to the loopback `/ui` listener at `ui_addr`.
@@ -44,13 +52,47 @@ impl IrohAcceptor {
         gate: Arc<dyn PeerGate>,
         ui_addr: SocketAddr,
     ) -> Result<Self, IrohError> {
-        let builder = settings.builder(keys, vec![ALPN.to_vec()]);
-        let endpoint = builder
+        Self::launch(keys, settings, gate, ui_addr, None).await
+    }
+
+    /// Like [`Self::start`], and also serves port forwards on [`FORWARD_ALPN`], each stream
+    /// judged by `forward`.
+    ///
+    /// # Errors
+    /// [`IrohError::Bind`] when the endpoint cannot start.
+    pub async fn start_with_forwards(
+        keys: &DeviceKeys,
+        settings: &IrohSettings,
+        gate: Arc<dyn PeerGate>,
+        ui_addr: SocketAddr,
+        forward: Arc<dyn ForwardGate>,
+    ) -> Result<Self, IrohError> {
+        Self::launch(keys, settings, gate, ui_addr, Some(forward)).await
+    }
+
+    async fn launch(
+        keys: &DeviceKeys,
+        settings: &IrohSettings,
+        gate: Arc<dyn PeerGate>,
+        ui_addr: SocketAddr,
+        forward: Option<Arc<dyn ForwardGate>>,
+    ) -> Result<Self, IrohError> {
+        let mut alpns = vec![ALPN.to_vec()];
+        if forward.is_some() {
+            alpns.push(FORWARD_ALPN.to_vec());
+        }
+        let endpoint = settings
+            .builder(keys, alpns)
             .bind()
             .await
             .map_err(|err| IrohError::Bind(err.to_string()))?;
         let ui_addr = loopback_of(ui_addr);
-        tokio::spawn(accept_loop(endpoint.clone(), gate, ui_addr));
+        let serving = Arc::new(Serving {
+            gate,
+            ui: ui_addr,
+            forward,
+        });
+        tokio::spawn(accept_loop(endpoint.clone(), serving));
         Ok(Self { endpoint, ui_addr })
     }
 
@@ -107,11 +149,11 @@ fn loopback_of(bound: SocketAddr) -> SocketAddr {
     SocketAddr::new(ip, bound.port())
 }
 
-async fn accept_loop(endpoint: Endpoint, gate: Arc<dyn PeerGate>, ui: SocketAddr) {
+async fn accept_loop(endpoint: Endpoint, serving: Arc<Serving>) {
     while let Some(incoming) = endpoint.accept().await {
-        let gate = Arc::clone(&gate);
+        let serving = Arc::clone(&serving);
         tokio::spawn(async move {
-            if let Err(reason) = serve_peer(incoming, gate.as_ref(), ui).await {
+            if let Err(reason) = serve_peer(incoming, &serving).await {
                 tracing::debug!(reason, "iroh peer ended");
             }
         });
@@ -122,11 +164,19 @@ fn key_of(conn: &Connection) -> ClientKey {
     ClientKey::from_bytes(*conn.remote_id().as_bytes())
 }
 
-async fn serve_peer(incoming: Incoming, gate: &dyn PeerGate, ui: SocketAddr) -> Result<(), String> {
+async fn serve_peer(incoming: Incoming, serving: &Serving) -> Result<(), String> {
     let conn = incoming.await.map_err(|err| err.to_string())?;
     let key = key_of(&conn);
+    let gate = serving.gate.as_ref();
     // The door: a refused peer never gets to open a stream.
     refuse_unless_allowed(&conn, gate, &key).await?;
+    if conn.alpn() == FORWARD_ALPN {
+        let Some(forward) = &serving.forward else {
+            return Err("forwarding is off".into());
+        };
+        return forward::serve(conn, key, gate, Arc::clone(forward)).await;
+    }
+    let ui = serving.ui;
     loop {
         let Ok((send, recv)) = conn.accept_bi().await else {
             return Ok(());
@@ -143,7 +193,7 @@ async fn serve_peer(incoming: Incoming, gate: &dyn PeerGate, ui: SocketAddr) -> 
     }
 }
 
-async fn refuse_unless_allowed(
+pub(crate) async fn refuse_unless_allowed(
     conn: &Connection,
     gate: &dyn PeerGate,
     key: &ClientKey,

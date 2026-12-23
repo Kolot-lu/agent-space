@@ -1,5 +1,6 @@
 //! Preview: the TCP servers each agent's processes are listening on.
 
+mod forward;
 mod roots;
 mod scan;
 mod screenshots;

@@ -45,7 +45,9 @@ export function createDevicesController(
     });
 
   const stopEvents = sidecar.subscribe((event) => {
-    statuses.set({ ...statuses(), [event.device]: event.status });
+    if (event.type === "device_status_changed") {
+      statuses.set({ ...statuses(), [event.device]: event.status });
+    }
   });
   const stopLink = sidecar.onLink((up) => {
     linkUp.set(up);

@@ -2,6 +2,7 @@
 
 use super::backoff::Backoff;
 use super::error::LinkError;
+use super::forward::ForwardTransport;
 use super::session::{open_device, ping};
 use super::status::{StatusBoard, now_millis};
 use super::store::DeviceStore;
@@ -25,10 +26,11 @@ pub(crate) struct LinkContext {
     pub(crate) ping_interval: Duration,
 }
 
-/// Where the proxy can dial while the transport is up.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Where the proxy can dial, and how to forward ports, while the transport is up.
+#[derive(Clone)]
 pub(crate) struct Endpoint {
     pub(crate) url: String,
+    pub(crate) forwarder: Option<Arc<dyn ForwardTransport>>,
 }
 
 /// Handle to a device's link task. Dropping it stops the task and closes the transport.
@@ -145,6 +147,7 @@ async fn attempt(
     };
     let _ = endpoint.send(Some(Endpoint {
         url: opened.url().to_owned(),
+        forwarder: opened.forwarder(),
     }));
     let mut conn = match open_device(opened.url(), &ctx.keys, pinned).await {
         Ok(conn) => conn,

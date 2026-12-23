@@ -3,12 +3,14 @@
 mod auth_device;
 mod auth_token;
 mod authenticate;
+mod forward;
 mod frames;
 
 use crate::DaemonIdentity;
 use crate::MemoryService;
 use crate::ShutdownHandle;
 use crate::doctor::DoctorRunner;
+use crate::forward::ForwardAdmission;
 use crate::handle::{Handler, Session};
 use crate::mapping;
 use axum::Router;
@@ -75,6 +77,7 @@ pub(crate) struct UiState {
     pub(crate) reviewer: Arc<ReviewerService>,
     pub(crate) transfer: Arc<TransferService>,
     pub(crate) remote: Arc<RemoteAccessService>,
+    pub(crate) forward: Arc<ForwardAdmission>,
     pub(crate) folders: Arc<crate::DeviceFolders>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
     pub(crate) get_semantic_search: crate::GetSemanticSearch,
@@ -85,10 +88,11 @@ pub(crate) struct UiState {
     pub(crate) token: Arc<str>,
 }
 
-/// Builds the axum router exposing `GET /ui` as a WebSocket upgrade.
+/// Builds the axum router: `GET /ui` and `GET /forward/<port>`, both WebSocket upgrades.
 pub(crate) fn router(state: UiState) -> Router {
     Router::new()
         .route("/ui", get(upgrade_ui))
+        .route("/forward/{port}", get(forward::upgrade))
         .with_state(state)
 }
 
@@ -96,15 +100,19 @@ pub(crate) fn router(state: UiState) -> Router {
 #[derive(Clone, Copy)]
 struct Bridged;
 
-/// Like [`router`], but every connection counts as remote: the local token `Hello` is refused
-/// and only the device handshake works.
+/// Like [`router`] without `/forward`, but every connection counts as remote: the local token `Hello` is
+/// refused and only the device handshake works. It has no `/forward` route: forwards reach the
+/// daemon through their own transport entries.
 pub(crate) fn bridge_router(state: UiState) -> Router {
-    router(state).layer(axum::middleware::map_request(
-        |mut request: axum::extract::Request| async move {
-            request.extensions_mut().insert(Bridged);
-            request
-        },
-    ))
+    Router::new()
+        .route("/ui", get(upgrade_ui))
+        .with_state(state)
+        .layer(axum::middleware::map_request(
+            |mut request: axum::extract::Request| async move {
+                request.extensions_mut().insert(Bridged);
+                request
+            },
+        ))
 }
 
 async fn upgrade_ui(

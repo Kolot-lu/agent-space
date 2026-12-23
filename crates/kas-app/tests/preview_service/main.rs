@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod cadence;
+mod forward;
 mod screenshots;
 mod support;
 

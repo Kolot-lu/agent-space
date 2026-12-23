@@ -145,7 +145,13 @@ export function createDeviceRegistry(options: DeviceRegistryOptions) {
   /** Follows the sidecar: device list, status events, control-link resets. */
   async function attach(sidecar: SidecarClient, deviceOps: DeviceOps): Promise<void> {
     ops = deviceOps;
-    stops.push(sidecar.subscribe((event) => setStatus(event.device, event.status)));
+    stops.push(
+      sidecar.subscribe((event) => {
+        if (event.type === "device_status_changed") {
+          setStatus(event.device, event.status);
+        }
+      }),
+    );
     stops.push(
       sidecar.onLink((up) => {
         if (up) {

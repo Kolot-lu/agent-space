@@ -81,6 +81,7 @@ pub(crate) fn compose_options_with_script(
         secrets: Some(Arc::new(InMemorySecretStore::new())),
         local_offset: time::UtcOffset::UTC,
         fake_skills_dir: false,
+        preview_ports: None,
     }
 }
 

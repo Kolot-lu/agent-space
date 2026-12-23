@@ -23,6 +23,7 @@ mod project_identity_ws;
 mod provider_setup_ws;
 mod redaction_e2e;
 mod remote_access;
+mod remote_forward;
 mod remote_iroh;
 mod remote_sidecar;
 mod review_corrections_ws;

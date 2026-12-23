@@ -23,7 +23,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-tungstenite = { workspace = true, optional = true }
 tracing = { workspace = true }
 

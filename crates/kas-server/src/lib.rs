@@ -8,6 +8,7 @@ mod auth;
 mod doctor;
 mod error;
 mod folders;
+mod forward;
 mod handle;
 mod loopback;
 mod mapping;
@@ -21,6 +22,7 @@ pub mod testing;
 pub use doctor::DoctorRunner;
 pub use error::ServerError;
 pub use folders::DeviceFolders;
+pub use forward::{ForwardAdmission, Revocation};
 pub use loopback::require_loopback;
 pub use memory::{GetSemanticSearch, SetSemanticSearch};
 pub use shutdown::ShutdownHandle;
@@ -270,8 +272,19 @@ impl UiServer {
         ui_ws::bridge_router(self.clone().state())
     }
 
+    /// The checks every forward stream passes; the iroh path of the daemon uses the same ones.
+    #[must_use]
+    pub fn forward_admission(&self) -> Arc<ForwardAdmission> {
+        Arc::new(ForwardAdmission::new(
+            Arc::clone(&self.remote),
+            Arc::clone(&self.preview),
+            Arc::clone(&self.deps.bus),
+        ))
+    }
+
     fn state(self) -> UiState {
         UiState {
+            forward: self.forward_admission(),
             deps: self.deps,
             agents: self.agents,
             mailbox: self.mailbox,

@@ -182,6 +182,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         secrets: None,
         local_offset,
         fake_skills_dir: false,
+        preview_ports: None,
     })
     .await?;
     let shutdown = composed.shutdown.clone();

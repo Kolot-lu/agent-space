@@ -10,15 +10,21 @@ use kas_store::Store;
 use std::sync::Arc;
 
 /// Builds the service. Every socket of this process (UI, MCP, iroh) is excluded by pid.
-pub(super) fn build(deps: &Deps, agents: &Arc<AgentService>, store: &Store) -> Arc<PreviewService> {
+pub(super) fn build(
+    deps: &Deps,
+    agents: &Arc<AgentService>,
+    store: &Store,
+    injected: Option<PreviewPorts>,
+) -> Arc<PreviewService> {
     let repo: Arc<dyn PreviewRepo> = Arc::new(store.preview());
+    let ports = injected.unwrap_or_else(|| PreviewPorts {
+        listening: Arc::new(OsListeningPorts::new()),
+        procs: Arc::new(SysinfoProcessInfo::new()),
+        roots: Arc::new(AgentRootsFromAgents::new(deps.clone(), Arc::clone(agents))),
+    });
     let service = PreviewService::new(
         deps.clone(),
-        PreviewPorts {
-            listening: Arc::new(OsListeningPorts::new()),
-            procs: Arc::new(SysinfoProcessInfo::new()),
-            roots: Arc::new(AgentRootsFromAgents::new(deps.clone(), Arc::clone(agents))),
-        },
+        ports,
         Exclusions::new(Some(std::process::id()), []),
     );
     service.attach_screenshots(ScreenshotPorts {

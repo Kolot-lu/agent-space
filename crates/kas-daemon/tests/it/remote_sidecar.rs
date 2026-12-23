@@ -31,9 +31,18 @@ async fn start_daemon() -> Daemon {
 pub(crate) async fn start_daemon_with(
     iroh: Option<IrohSettings>,
 ) -> (Daemon, Option<IrohAcceptor>) {
+    start_daemon_listing(iroh, None).await
+}
+
+/// Like [`start_daemon_with`], with the servers Preview sees set by the test.
+pub(crate) async fn start_daemon_listing(
+    iroh: Option<IrohSettings>,
+    preview_ports: Option<kas_app::PreviewPorts>,
+) -> (Daemon, Option<IrohAcceptor>) {
     let data = tempfile::tempdir().expect("data");
     let mut options = compose_options(&data, UI_TOKEN);
     options.config.iroh = iroh;
+    options.preview_ports = preview_ports;
     let composed = compose(options).await.expect("compose");
     let acceptor = composed.iroh.clone();
     let (router, listener) = composed.into_router_and_listener();
@@ -63,7 +72,11 @@ pub(crate) async fn pairing_code(daemon: &Daemon, permission: DevicePermission) 
     }
 }
 
-async fn pair(daemon: &Daemon, rig: &Rig, permission: DevicePermission) -> (Control, String) {
+pub(crate) async fn pair(
+    daemon: &Daemon,
+    rig: &Rig,
+    permission: DevicePermission,
+) -> (Control, String) {
     let code = pairing_code(daemon, permission).await;
     let mut control = rig.control().await;
     let url = format!("ws://{}", daemon.addr);

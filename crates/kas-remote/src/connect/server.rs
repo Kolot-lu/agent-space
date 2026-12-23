@@ -32,6 +32,8 @@ use tokio::sync::watch;
 pub const DEFAULT_LISTEN: SocketAddr =
     SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 7430);
 
+/// The daemon's usual port; forwards never take it on the laptop.
+const DAEMON_PORT: u16 = 7420;
 const DEFAULT_PING_INTERVAL: Duration = Duration::from_secs(15);
 
 /// Settings for [`Sidecar::bind`].
@@ -96,6 +98,10 @@ impl Sidecar {
         let listener = TcpListener::bind(options.listen)
             .await
             .map_err(|source| ConnectError::io("bind the sidecar port", source))?;
+        let own_port = listener
+            .local_addr()
+            .map_err(|source| ConnectError::io("read the sidecar address", source))?
+            .port();
         let ctx = Arc::new(LinkContext {
             keys,
             opener: options.opener,
@@ -107,7 +113,11 @@ impl Sidecar {
         Ok(Self {
             listener,
             state: ConnectState {
-                registry: Arc::new(Registry::start(ctx, options.client_name)),
+                registry: Arc::new(Registry::start(
+                    ctx,
+                    options.client_name,
+                    vec![own_port, DAEMON_PORT, DEFAULT_LISTEN.port()],
+                )),
                 token: Arc::from(token),
                 closing: closing_rx,
             },

@@ -2,7 +2,7 @@
 
 use super::transport::TransportError;
 use crate::endpoint::parse_relay;
-use iroh::{EndpointId, RelayUrl};
+use iroh::{EndpointAddr, EndpointId, RelayUrl};
 use kas_domain::ClientKey;
 use kas_protocol::Transport;
 use std::net::SocketAddr;
@@ -19,6 +19,18 @@ fn invalid(what: &str) -> TransportError {
 }
 
 impl IrohTarget {
+    /// The address iroh dials: the id with the relay and the known sockets.
+    pub(crate) fn addr(&self) -> EndpointAddr {
+        let mut addr = EndpointAddr::new(self.id);
+        if let Some(relay) = &self.relay {
+            addr = addr.with_relay_url(relay.clone());
+        }
+        for ip in &self.addrs {
+            addr = addr.with_ip_addr(*ip);
+        }
+        addr
+    }
+
     /// Validates the key, the relay (https only) and every address.
     pub(crate) fn parse(transport: &Transport) -> Result<Self, TransportError> {
         let Transport::Iroh {

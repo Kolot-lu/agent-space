@@ -43,6 +43,11 @@ impl StatusBoard {
         }
     }
 
+    /// Pushes an event that is not a status change.
+    pub(crate) fn publish(&self, event: ControlEvent) {
+        let _ = self.events.send(event);
+    }
+
     pub(crate) fn get(&self, device: &str) -> Option<DeviceStatus> {
         let map = self
             .statuses

@@ -1,8 +1,10 @@
 //! The direct transport: a `ws(s)://host:port` link over a VPN or LAN.
 
+use super::forward::{DirectDial, TunnelForwards};
 use super::transport::{OpenedTransport, TransportError, TransportOpener};
 use kas_protocol::{ConnectPath, Transport};
 use std::net::{Ipv4Addr, Ipv6Addr};
+use std::sync::Arc;
 use url::{Host, Url};
 
 /// Opens `Direct` transports and refuses everything else.
@@ -15,7 +17,9 @@ impl TransportOpener for DirectOpener {
         match transport {
             Transport::Direct { url } => {
                 let url = ui_url(url)?;
-                Ok(OpenedTransport::new(url, ConnectPath::Direct, ()))
+                let forwarder = TunnelForwards::new(DirectDial::new(&url));
+                let opened = OpenedTransport::new(url, ConnectPath::Direct, ());
+                Ok(opened.with_forwarder(Arc::new(forwarder)))
             }
             Transport::Ssh { .. } => Err(TransportError(
                 "ssh transport is not available in this build".into(),

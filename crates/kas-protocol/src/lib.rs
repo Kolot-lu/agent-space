@@ -98,7 +98,7 @@ pub use output::CommandOutput;
 pub use remote::{
     ConnectPath, ControlClientMessage, ControlEvent, ControlOutcome, ControlOutput, ControlRequest,
     ControlServerMessage, DEFAULT_REMOTE_PORT, DeviceRecord, DeviceStatus, DeviceStatusEntry,
-    Transport,
+    FORWARD_HEADER_LIMIT, ForwardHeader, ForwardRecord, ForwardState, ForwardStatus, Transport,
 };
 
 /// Wire protocol version spoken by this crate.
