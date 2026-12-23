@@ -14,20 +14,151 @@ into (for example Claude Code and Cursor). A coordinator agent plans work
 and delegates to worker agents that talk to each other through the app,
 with full visibility and control over every session.
 
-## Status
+![The project feed: a coordinator reports on its workers](.github/assets/readme/workspace-feed.png)
 
-Early development — **not usable yet**. Nothing is installable from this
-repository today.
+- **Projects** with their own folders, context and set of agents.
+- **A coordinator** that plans tasks, starts workers, and can pause, resume or stop them.
+- **A task board and review flow:** every task ends in a report you approve or send back.
+- **Your own subscriptions:** agents run through the CLIs installed on your machine; KAS
+  does not proxy or resell model access.
+- **Everything stays local:** a daemon on your computer owns state and processes.
 
-Planned goals:
+| Task board and review | Provider setup | Updates and backups |
+| --- | --- | --- |
+| ![Task board with a task in review](.github/assets/readme/tasks-review.png) | ![Provider cards: install, sign in, ready](.github/assets/readme/providers.png) | ![Settings: updates and backups](.github/assets/readme/updates-settings.png) |
 
-- Projects with their own folder, context, and set of agents
-- A coordinator that plans tasks, starts workers, and can pause, resume,
-  or stop them
-- Support for installed agent CLIs (Claude Code, Cursor, and others via a
-  provider registry)
-- Cross-platform desktop builds (macOS, Windows, Linux) once the core is
-  ready
+## Requirements
+
+| | Desktop app | `kas` daemon |
+| --- | --- | --- |
+| macOS | Apple Silicon (arm64) and Intel (x86_64) | arm64 and x86_64 |
+| Windows | x64 | x64 |
+| Linux | x86_64 | x86_64 and arm64 |
+
+- **git** on your `PATH`; KAS gives every worker its own git worktree.
+- **At least one agent CLI**, installed and signed in: Claude Code or Cursor Agent
+  (opencode is supported too). The app can detect an existing install, download a
+  supported CLI for you and guide the sign-in; `kas doctor` prints what it finds.
+- Linux: the desktop app needs the GTK 4 and WebKitGTK 6 runtime libraries.
+
+Releases are stable-only: pre-releases are not published and the updater never offers
+them.
+
+## Install
+
+The app package does **not** contain the daemon yet, so install two things: the
+`kas` daemon, then the desktop app. The app starts `kas` itself; it looks for it on
+your `PATH`.
+
+### 1. Install the daemon (`kas`)
+
+macOS and Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Kolot-lu/agent-space/main/scripts/install.sh -o install.sh
+sh install.sh
+```
+
+This downloads the archive for your system from the
+[latest release](https://github.com/Kolot-lu/agent-space/releases/latest), verifies it
+against `SHA256SUMS` and installs `kas` into `~/.local/bin`. Set `KAS_INSTALL_DIR` to
+use another folder and `KAS_VERSION` to pin a version. If the folder is not on your
+`PATH`, the script prints the line to add.
+
+Windows (PowerShell):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Kolot-lu/agent-space/main/scripts/install.ps1 -OutFile install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+This installs `kas.exe` into `%LOCALAPPDATA%\kas\bin` and tells you if that folder needs
+adding to `PATH`.
+
+Check it with `kas --version` and `kas doctor`.
+
+### 2. Install the desktop app
+
+Download the package for your system from the
+[latest release](https://github.com/Kolot-lu/agent-space/releases/latest):
+
+| System | File |
+| --- | --- |
+| macOS, Apple Silicon | `kas-app-<version>-macos-aarch64.tar.gz` |
+| macOS, Intel | `kas-app-<version>-macos-x86_64.tar.gz` |
+| Windows, x64 | `kas-app-<version>-windows-x86_64.zip` |
+| Linux, x86_64 | `kas-app-<version>-linux-x86_64.tar.gz` |
+
+Unpack it and move the app to where you keep applications (on macOS, `/Applications`).
+Optionally check the download against `SHA256SUMS` from the same release.
+
+### The app is not signed yet
+
+Releases are not signed with an Apple or Windows certificate, so the operating system
+warns before the first launch. The files are built by the public release workflow and
+listed in `SHA256SUMS`.
+
+**macOS (Gatekeeper).** Pick one:
+
+- Right-click (or Control-click) the app and choose **Open**, then **Open** again.
+- Or open it once, then go to **System Settings → Privacy & Security** and click
+  **Open Anyway** next to the message about the app.
+- Or remove the quarantine flag in a terminal:
+  `xattr -dr com.apple.quarantine "/Applications/Kolot Agent Space.app"`
+
+**Windows (SmartScreen).** In the "Windows protected your PC" dialog click
+**More info**, then **Run anyway**.
+
+## Quick start
+
+1. Open **Kolot Agent Space**. On first start it launches the daemon.
+2. Open the provider setup and make sure at least one provider shows **Ready**. A card
+   offers the next step: install the CLI, sign in, or use the copy it found.
+3. **Add a project:** pick the folder (a git repository) your agents should work in.
+4. **Start a coordinator** in the project and choose its provider and model.
+5. **Give it a task** in the feed, for example "add search to the product list". The
+   coordinator plans, starts workers, and reports back; review each result on the task
+   board and approve it or send it back with a comment.
+
+If you need to stop everything at once, use the Panic button in the app or run
+`kas panic --yes`.
+
+### If the app cannot start the daemon
+
+The app reports that it failed to spawn or reach `kas` when the daemon is not
+installed or not on the `PATH` the app sees. Apps started from the Finder or the Start
+menu may not see the `PATH` of your shell. Install `kas` into a folder that is on the
+system `PATH` (for example `KAS_INSTALL_DIR=/usr/local/bin sh install.sh`), or set
+`KAS_BINARY` to the full path of the binary when you start the app.
+
+## Updates
+
+- **In the app:** a banner offers a new version. By default it installs when no agent
+  is busy, or when you click **Update now**; in Settings you can turn the check off or
+  install only on request. The database is backed up before each install, and a failed
+  update rolls back by itself.
+- **From a terminal:** `kas update` checks for a newer release and installs it
+  (`kas update --check` only reports; `--yes` skips the prompt).
+- The app and the daemon are released together under one version, and each updates
+  itself. Update checks need network access to GitHub.
+
+## Command line
+
+`kas --help` lists everything. The ones you will use most:
+
+| Command | What it does |
+| --- | --- |
+| `kas doctor` | Provider and git health checks. |
+| `kas update` | Check for a newer release and install it. |
+| `kas panic --yes` | Stop all agent commands and pause every agent. |
+| `kas backup` | List or restore database backups (works offline). |
+| `kas export` / `kas import` | Move projects through a `.agentspace` file. |
+| `kas service install` | Run the daemon as a service at boot or login (for a server or VPS). |
+| `kas pair` / `kas connect` | Control a daemon on another machine from this one. |
+| `kas exec` | Run a program with agent secrets resolved and output masked. |
+
+App data lives in macOS `~/Library/Application Support/lu.kolot.kas`, Linux
+`~/.local/share/kas`, Windows `%APPDATA%\kolot\kas\data`.
 
 ## Architecture at a glance
 
