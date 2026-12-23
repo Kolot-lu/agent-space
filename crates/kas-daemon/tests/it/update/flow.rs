@@ -30,6 +30,12 @@ impl Rig {
     pub(crate) fn previous(&self) -> PathBuf {
         self.exe.with_file_name("kas.prev")
     }
+
+    /// A failed download leaves neither the staged binary nor the download folder behind.
+    pub(crate) fn assert_nothing_staged(&self) {
+        assert!(!self.staged().exists());
+        assert!(!self.data.path().join("updates").join(NEXT).exists());
+    }
 }
 
 pub(crate) fn options_for(
@@ -153,8 +159,7 @@ async fn a_wrong_archive_hash_ends_in_failed_and_cleans_up() {
     let status = check(&rig).await;
     assert_eq!(status.phase, UpdatePhase::Available);
     assert_failed(&status);
-    assert!(!rig.staged().exists());
-    assert!(!rig.data.path().join("updates").join(NEXT).exists());
+    rig.assert_nothing_staged();
 }
 
 #[tokio::test]
@@ -165,7 +170,7 @@ async fn an_oversized_archive_is_refused_while_downloading() {
     let status = check(&rig).await;
     assert_failed(&status);
     assert!(status.error.expect("error").contains("too large"));
-    assert!(!rig.data.path().join("updates").join(NEXT).exists());
+    rig.assert_nothing_staged();
 }
 
 #[tokio::test]

@@ -1,0 +1,49 @@
+name: Update end to end
+
+# Real daemons update themselves from a local release feed (no GitHub release, no real signing key):
+# swap, restart, health confirmation, rollback and refusals. Slow (builds the daemon three times),
+# so it runs on demand and weekly, not on every push.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 5 * * 1"
+
+concurrency:
+  group: update-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update-e2e:
+    name: update e2e (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 / master, 2026-12-10
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # The test builds live under target/update-e2e/cargo; cache them too.
+          cache-directories: target/update-e2e/cargo
+
+      - name: cargo xtask update-e2e
+        run: cargo xtask update-e2e

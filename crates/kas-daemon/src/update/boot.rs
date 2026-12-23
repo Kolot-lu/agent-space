@@ -78,10 +78,13 @@ async fn restore_previous(
     tokio::task::spawn_blocking(move || rollback(&exe, os))
         .await?
         .map_err(|err| anyhow::anyhow!("restore the previous binary: {err}"))?;
-    let (dir, backup) = (data_dir.to_path_buf(), record.backup.clone());
-    tokio::task::spawn_blocking(move || SqliteBackupStore::offline(dir).stage_restore(&backup))
-        .await?
-        .map_err(|err| anyhow::anyhow!("stage the backup {}: {err}", record.backup))?;
+    // An update of a host that had no database has no backup to put back.
+    if !record.backup.is_empty() {
+        let (dir, backup) = (data_dir.to_path_buf(), record.backup.clone());
+        tokio::task::spawn_blocking(move || SqliteBackupStore::offline(dir).stage_restore(&backup))
+            .await?
+            .map_err(|err| anyhow::anyhow!("stage the backup {}: {err}", record.backup))?;
+    }
     mark_rolled_back(&state, reason)
         .await
         .map_err(|err| anyhow::anyhow!("{err}"))?;

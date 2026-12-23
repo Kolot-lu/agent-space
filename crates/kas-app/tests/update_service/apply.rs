@@ -2,8 +2,8 @@
 
 use super::support::{CURRENT, NEXT, fixture};
 use kas_app::{
-    AppError, BackupReason, BackupStore, InstallMode, ProjectScope, RecordPhase, UpdatePhase,
-    UpdateSettings,
+    AppError, BackupReason, BackupStore, InstallMode, ProjectScope, RecordPhase, UpdateOutcome,
+    UpdatePhase, UpdateSettings,
 };
 
 #[tokio::test]
@@ -48,15 +48,19 @@ async fn backup_failure_aborts_and_returns_to_ready() {
 }
 
 #[tokio::test]
-async fn swap_failure_restores_and_leaves_no_applying_record() {
+async fn swap_failure_leaves_the_executable_and_no_applying_record() {
     let fx = fixture().await;
     fx.ready().await;
     fx.installer.fail_swap(true);
     assert!(fx.service.apply(NEXT, false).await.is_err());
     assert_eq!(
         fx.calls(),
-        ["state:Applying", "swap:1.2.0", "rollback", "state:cleared"]
+        ["state:Applying", "swap:1.2.0", "state:cleared"]
     );
+    assert!(matches!(
+        fx.service.status().last_result.map(|result| result.outcome),
+        Some(UpdateOutcome::Failed { .. })
+    ));
     fx.assert_apply_undone();
 }
 

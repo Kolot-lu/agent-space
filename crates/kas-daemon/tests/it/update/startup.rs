@@ -47,14 +47,17 @@ async fn an_applying_record_is_counted_and_watched() {
 async fn a_third_failed_start_rolls_back() {
     let data = tempfile::tempdir().expect("data");
     let state = JsonStateFile::new(data.path());
-    state
-        .save(&record(RecordPhase::Applying, 2, "b.db"))
-        .await
-        .unwrap();
-    assert!(matches!(
-        begin_update(data.path()).await,
-        StartupAction::Rollback { .. }
-    ));
+    // Two failed starts are tolerated; the third, and any later one in a long crash loop, is not.
+    for attempts in [2, 7] {
+        state
+            .save(&record(RecordPhase::Applying, attempts, "b.db"))
+            .await
+            .unwrap();
+        assert!(matches!(
+            begin_update(data.path()).await,
+            StartupAction::Rollback { .. }
+        ));
+    }
 }
 
 #[tokio::test]

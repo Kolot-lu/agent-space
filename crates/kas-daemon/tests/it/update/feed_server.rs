@@ -20,6 +20,8 @@ pub(crate) struct Files {
     pub(crate) archive: Vec<u8>,
     /// Serve an endless archive instead of `archive`.
     pub(crate) endless_archive: bool,
+    /// Promise a long archive, send a little and break the connection.
+    pub(crate) truncated_archive: bool,
 }
 
 pub(crate) struct FeedServer {
@@ -64,6 +66,16 @@ async fn archive(
         );
         return Response::builder()
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .body(Body::from_stream(chunks))
+            .unwrap();
+    }
+    if files.truncated_archive {
+        let chunks = futures_util::stream::iter([
+            Ok(vec![0_u8; 4096]),
+            Err(std::io::Error::other("connection cut")),
+        ]);
+        return Response::builder()
+            .header(header::CONTENT_LENGTH, 1_000_000)
             .body(Body::from_stream(chunks))
             .unwrap();
     }
@@ -113,5 +125,6 @@ pub(crate) fn release_of(
         signature,
         archive,
         endless_archive: false,
+        truncated_archive: false,
     }
 }

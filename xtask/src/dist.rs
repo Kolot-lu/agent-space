@@ -6,7 +6,8 @@ mod sums;
 
 use crate::args::default_jobs;
 use crate::run::{Error, cargo_with_jobs, run_command, tool_is_available};
-use pack::{app_archive_name, daemon_archive_name, fail, fresh_dir, io_error, pack, sha256_hex};
+pub(crate) use pack::daemon_archive_name;
+use pack::{app_archive_name, fail, fresh_dir, io_error, pack, sha256_hex};
 use stamp::Stamped;
 use std::env;
 use std::fs;
@@ -24,10 +25,28 @@ pub(crate) struct DistOptions {
     pub(crate) version: Option<String>,
     /// Package the desktop app instead of the daemon.
     pub(crate) app: bool,
+    /// Allow a build that trusts the throwaway key named by `KAS_UPDATE_TEST_KEY`.
+    pub(crate) test_key: bool,
+}
+
+/// The build-time variable that adds a throwaway update key to the daemon.
+pub(crate) const TEST_KEY_ENV: &str = "KAS_UPDATE_TEST_KEY";
+
+/// A release build must never carry the test key: refuse unless the caller asked for it.
+fn check_test_key(variable_set: bool, allowed: bool) -> Result<(), Error> {
+    if variable_set && !allowed {
+        return Err(fail(format!(
+            "{TEST_KEY_ENV} is set; a release build must not trust a test key \
+             (unset it, or pass --test-key for an update test build)"
+        )));
+    }
+    Ok(())
 }
 
 /// Builds the requested release file and records its checksum in `<out>/SHA256SUMS`.
 pub(crate) fn run_dist(options: &DistOptions) -> Result<(), Error> {
+    let key_set = env::var_os(TEST_KEY_ENV).is_some_and(|value| !value.is_empty());
+    check_test_key(key_set, options.test_key)?;
     let triple = match &options.target {
         Some(triple) => triple.clone(),
         None => host_triple()?,
@@ -176,7 +195,7 @@ fn record_checksum(out: &Path, archive: &str) -> Result<(), Error> {
     fs::write(&path, sums::upsert(&existing, &hash, archive)).map_err(io_error)
 }
 
-fn host_triple() -> Result<String, Error> {
+pub(crate) fn host_triple() -> Result<String, Error> {
     let output = Command::new("rustc")
         .arg("-vV")
         .output()
@@ -188,10 +207,23 @@ fn host_triple() -> Result<String, Error> {
         .ok_or_else(|| fail("could not read the host triple from `rustc -vV`"))
 }
 
-fn workspace_dir() -> PathBuf {
+pub(crate) fn workspace_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
 fn target_dir(workspace: &Path) -> PathBuf {
     env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_test_key;
+
+    #[test]
+    fn a_test_key_needs_the_explicit_flag() {
+        assert!(check_test_key(false, false).is_ok());
+        assert!(check_test_key(false, true).is_ok());
+        assert!(check_test_key(true, true).is_ok());
+        assert!(check_test_key(true, false).is_err());
+    }
 }

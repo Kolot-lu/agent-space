@@ -12,6 +12,7 @@ mod dist;
 mod gen_ts;
 mod run;
 mod steps;
+mod update_e2e;
 
 use args::{XtaskCommand, parse_args};
 use run::{Error, format_duration, run_command};
@@ -58,6 +59,10 @@ fn execute(command: XtaskCommand) -> Result<ExitCode, Error> {
         }
         XtaskCommand::Dist(options) => {
             dist::run_dist(&options)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        XtaskCommand::UpdateE2e { only } => {
+            update_e2e::run(only.as_deref())?;
             Ok(ExitCode::SUCCESS)
         }
         XtaskCommand::Run { release } => dev::run_app(release),

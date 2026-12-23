@@ -137,9 +137,29 @@ async fn yes_installs_the_release_on_this_host() {
 }
 
 #[tokio::test]
-async fn a_failing_backup_leaves_the_binary_untouched() {
-    // No database in the data directory: nothing can be backed up.
+async fn a_host_without_a_database_updates_with_no_backup() {
+    // No database in the data directory: there is nothing to back up or to restore.
     let host = host();
+    let run = offline_on(&host, files_for(NEXT), 1, false, true).await;
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(
+        std::fs::read_to_string(&host.exe)
+            .expect("exe")
+            .contains(NEXT)
+    );
+    let record: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(host.data.path().join("update-state.json")).expect("record"),
+    )
+    .expect("json");
+    assert_eq!(record["phase"], "applying");
+    assert_eq!(record["backup"], "");
+}
+
+#[tokio::test]
+async fn a_failing_backup_leaves_the_binary_untouched() {
+    // A database that cannot be opened is a real failure, not an absent one.
+    let host = host();
+    std::fs::write(host.data.path().join("kas.db"), "not a database").expect("db");
     let run = offline_on(&host, files_for(NEXT), 1, false, true).await;
     assert_eq!(run.code, 1);
     assert!(run.err.contains("back up"), "{}", run.err);

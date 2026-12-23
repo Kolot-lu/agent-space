@@ -1,6 +1,6 @@
 //! Apply: drain, backup, state record, swap, restart; and cancel.
 
-use super::{UpdatePhase, UpdateService, UpdateStatus};
+use super::{UpdateOutcome, UpdatePhase, UpdateResult, UpdateService, UpdateStatus};
 use crate::AppResult;
 use crate::ports::{RECORD_FORMAT, RecordPhase, StagedUpdate, UpdateRecord};
 use crate::services::lock;
@@ -87,6 +87,7 @@ impl UpdateService {
         }
         if let Err(err) = self.ports.installer.swap(&staged).await {
             self.undo_swap().await;
+            self.record_failed_swap(&staged.version, &err);
             return self.abort_apply(err);
         }
         if let Err(err) = self.ports.installer.restart().await {
@@ -114,14 +115,27 @@ impl UpdateService {
         self.ports.state.save(&record).await
     }
 
-    /// A failed swap must not leave an `applying` record behind.
+    /// A failed swap must not leave an `applying` record behind. The swap itself leaves the
+    /// executable as it found it, so nothing is restored here: another daemon may already have
+    /// installed the new version, and putting the previous binary back would undo that.
     async fn undo_swap(&self) {
-        if let Err(err) = self.ports.installer.rollback().await {
-            tracing::warn!(%err, "restoring the previous binary after a failed swap failed");
-        }
         if let Err(err) = self.ports.state.clear().await {
             tracing::warn!(%err, "could not remove the update record after a failed swap");
         }
+    }
+
+    fn record_failed_swap(&self, to: &str, err: &crate::AppError) {
+        let (from, to, at) = (self.current.clone(), to.to_owned(), self.now_secs());
+        let reason = err.to_string();
+        self.update(|inner| {
+            inner.last_result = Some(UpdateResult {
+                from,
+                to,
+                outcome: UpdateOutcome::Failed { reason },
+                at,
+                not_resumed: Vec::new(),
+            });
+        });
     }
 
     fn abort_apply(&self, err: crate::AppError) -> AppResult<UpdateStatus> {

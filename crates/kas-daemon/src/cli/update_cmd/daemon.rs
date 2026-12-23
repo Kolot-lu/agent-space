@@ -20,6 +20,10 @@ async fn ask(bind: SocketAddr, token: &str, command: Command) -> Result<UpdateSt
 
 pub(super) async fn run(bind: SocketAddr, token: &str, check: bool, io: &mut Io<'_>) -> u8 {
     let status = match ask(bind, token, Command::CheckForUpdate).await {
+        Ok(status) => settle(bind, token, status, io).await,
+        Err(message) => Err(message),
+    };
+    let status = match status {
         Ok(status) => status,
         Err(message) => return io.fail(&message),
     };
@@ -53,6 +57,36 @@ pub(super) async fn run(bind: SocketAddr, token: &str, check: bool, io: &mut Io<
     }
     io.say("installing; the daemon restarts when it is done...");
     wait_for(bind, token, &next, io).await
+}
+
+/// A check or download that was already running (the one at daemon start) decides what is on
+/// offer; wait for it instead of reporting "up to date" or applying a half-downloaded update.
+async fn settle(
+    bind: SocketAddr,
+    token: &str,
+    mut status: UpdateStatus,
+    io: &mut Io<'_>,
+) -> Result<UpdateStatus, String> {
+    let started = Instant::now();
+    let mut seen = None;
+    while matches!(
+        status.phase,
+        UpdatePhase::Checking | UpdatePhase::Downloading
+    ) {
+        if started.elapsed() > GIVE_UP {
+            return Err("timed out waiting for the daemon to finish its update check".to_owned());
+        }
+        if seen != Some(status.phase) {
+            seen = Some(status.phase);
+            io.say(match status.phase {
+                UpdatePhase::Checking => "the daemon is checking for updates...",
+                _ => "the daemon is downloading the update...",
+            });
+        }
+        tokio::time::sleep(POLL).await;
+        status = ask(bind, token, Command::GetUpdateStatus).await?;
+    }
+    Ok(status)
 }
 
 /// Polls until the daemon runs `next`. The connection drops during the restart; that is expected.

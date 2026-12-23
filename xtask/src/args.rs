@@ -23,6 +23,11 @@ pub(crate) enum XtaskCommand {
     },
     /// Build a release archive of the daemon or the app and record its checksum.
     Dist(DistOptions),
+    /// Update the installed daemon across two real releases on a local feed.
+    UpdateE2e {
+        /// Run only the scenarios whose name contains this text.
+        only: Option<String>,
+    },
     /// Build daemon binaries and start the nsh app.
     Run {
         /// Build and run with Cargo's release profile.
@@ -47,6 +52,13 @@ pub(crate) fn parse_args(args: &[String]) -> Result<XtaskCommand, String> {
         "gen-ts" => parse_gen_ts_args(&args[1..]),
         "run" => parse_run_args(&args[1..]),
         "dist" => parse_dist_args(&args[1..]),
+        "update-e2e" => match &args[1..] {
+            [] => Ok(XtaskCommand::UpdateE2e { only: None }),
+            [only] => Ok(XtaskCommand::UpdateE2e {
+                only: Some(only.clone()),
+            }),
+            _ => Err("update-e2e takes at most one scenario filter".to_owned()),
+        },
         "help" | "-h" | "--help" => Err(usage().to_owned()),
         other => Err(format!("unknown subcommand `{other}`\n{}", usage())),
     }
@@ -103,8 +115,12 @@ fn parse_dist_args(args: &[String]) -> Result<XtaskCommand, String> {
     let mut index = 0;
     while index < args.len() {
         let flag = args[index].as_str();
-        if flag == "--app" {
-            options.app = true;
+        if flag == "--app" || flag == "--test-key" {
+            if flag == "--app" {
+                options.app = true;
+            } else {
+                options.test_key = true;
+            }
             index += 1;
             continue;
         }
@@ -137,7 +153,7 @@ fn jobs_from_env_value(value: Option<&str>) -> u32 {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release] | dist [--target T] [--out DIR] [--version V] [--app]>"
+    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release] | dist [--target T] [--out DIR] [--version V] [--app] [--test-key] | update-e2e [FILTER]>"
 }
 
 #[cfg(test)]
@@ -207,6 +223,27 @@ mod tests {
         assert_eq!(options.version.as_deref(), Some("v1"));
         assert!(options.app);
         assert!(parse_args(&["dist".to_owned(), "--out".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn parse_dist_test_key_and_update_e2e() {
+        let XtaskCommand::Dist(options) =
+            parse_args(&["dist".to_owned(), "--test-key".to_owned()]).expect("dist --test-key")
+        else {
+            panic!("not dist");
+        };
+        assert!(options.test_key && !options.app);
+        assert_eq!(
+            parse_args(&["update-e2e".to_owned()]).expect("update-e2e"),
+            XtaskCommand::UpdateE2e { only: None }
+        );
+        assert_eq!(
+            parse_args(&["update-e2e".to_owned(), "rollback".to_owned()]).expect("filter"),
+            XtaskCommand::UpdateE2e {
+                only: Some("rollback".to_owned())
+            }
+        );
+        assert!(parse_args(&["update-e2e".to_owned(), "a".to_owned(), "b".to_owned()]).is_err());
     }
 
     #[test]

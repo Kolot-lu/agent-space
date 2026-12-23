@@ -28,7 +28,7 @@ fn is_windows(triple: &str) -> bool {
 }
 
 /// Daemon archive name: `kas-<version>-<triple>.tar.gz` (`.zip` on Windows).
-pub(super) fn daemon_archive_name(version: &str, triple: &str) -> String {
+pub(crate) fn daemon_archive_name(version: &str, triple: &str) -> String {
     let ext = if is_windows(triple) { "zip" } else { "tar.gz" };
     format!("kas-{version}-{triple}.{ext}")
 }
@@ -57,6 +57,8 @@ pub(super) fn pack(stage: &Path, entries: &[&str], archive: &Path) -> Result<(),
     } else {
         Command::new("tar")
     };
+    // macOS tar adds `._name` entries for files with extended attributes; the daemon refuses them.
+    command.env("COPYFILE_DISABLE", "1");
     command.arg(if zip { "-acf" } else { "-czf" });
     command.arg(archive).arg("-C").arg(stage).args(entries);
     run_command(STEP, command)?;

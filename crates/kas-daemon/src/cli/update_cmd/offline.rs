@@ -80,7 +80,6 @@ pub(super) async fn run(
     }
     let state = JsonStateFile::new(data_dir);
     if let Err(error) = installer.swap(&staged).await {
-        let _ = installer.rollback().await;
         let _ = state.clear().await;
         return io.fail(&error.to_string());
     }
@@ -95,11 +94,16 @@ async fn record_before_swap(
     data_dir: &Path,
     staged: &StagedUpdate,
 ) -> Result<(), String> {
-    let data = offline_data_service(data_dir).map_err(|error| error.to_string())?;
-    let backup = data
-        .create_before_update()
-        .await
-        .map_err(|error| error.to_string())?;
+    // A host that never ran a daemon has no database: there is nothing to back up or to restore.
+    let backup = if data_dir.join("kas.db").is_file() {
+        let data = offline_data_service(data_dir).map_err(|error| error.to_string())?;
+        data.create_before_update()
+            .await
+            .map_err(|error| error.to_string())?
+            .name
+    } else {
+        String::new()
+    };
     let started_at = time::OffsetDateTime::now_utc().unix_timestamp();
     let record = UpdateRecord {
         format: RECORD_FORMAT,
@@ -107,7 +111,7 @@ async fn record_before_swap(
         to: staged.version.clone(),
         phase: RecordPhase::Applying,
         attempts: 0,
-        backup: backup.name,
+        backup,
         resume: Vec::new(),
         started_at,
         reason: None,
