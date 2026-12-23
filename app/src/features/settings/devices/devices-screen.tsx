@@ -17,6 +17,7 @@ import { DeviceCard } from "./device-card";
 import { ChangeConnectionDialog, RemoveDeviceDialog } from "./device-dialogs";
 import { createDevicesController, type DevicesController } from "./devices-controller";
 import { ThisDevice } from "./this-device";
+import type { UpdateHub } from "../../updates";
 
 export type DevicesSettingsProps = {
   /** The local daemon: "This device" talks to it. */
@@ -29,6 +30,9 @@ export type DevicesSettingsProps = {
   readonly nowMs?: number;
   /** Combined "needs you" list of all devices, shown under the cards. */
   readonly extra?: JSX.Element;
+  /** Update stores, with the client of each remote device, for the update row of its card. */
+  readonly updateHub?: UpdateHub;
+  readonly clientOfDevice?: (deviceId: string) => DaemonClient | null;
 };
 
 function DevicesBody(props: {
@@ -36,6 +40,8 @@ function DevicesBody(props: {
   readonly access: RemoteAccessApi;
   readonly nowMs?: number;
   readonly extra?: JSX.Element;
+  readonly updateHub?: UpdateHub;
+  readonly clientOfDevice?: (deviceId: string) => DaemonClient | null;
 }) {
   const ops = deviceOps(props.sidecar);
   const devices: DevicesController = createDevicesController(props.sidecar, ops);
@@ -102,20 +108,24 @@ function DevicesBody(props: {
       >
         <View testID="devices-grid" class="flex-row flex-wrap gap-3">
           <Each of={devices.devices()} key={(d) => d.id}>
-            {(device) => (
-              <DeviceCard
-                device={device()}
-                status={devices.statuses()[device().id]}
-                nowMs={now()}
-                error={failure(device().id)}
-                onRename={(name) => devices.rename(device().id, name)}
-                onReconnect={() => {
-                  void devices.reconnect(device().id);
-                }}
-                onChange={() => changing.set(device())}
-                onRemove={() => removing.set(device())}
-              />
-            )}
+            {(device) => {
+              const updateStore = props.updateHub?.of(device().id, props.clientOfDevice?.(device().id) ?? null) ?? null;
+              return (
+                <DeviceCard
+                  device={device()}
+                  status={devices.statuses()[device().id]}
+                  nowMs={now()}
+                  error={failure(device().id)}
+                  updateStore={updateStore}
+                  onRename={(name) => devices.rename(device().id, name)}
+                  onReconnect={() => {
+                    void devices.reconnect(device().id);
+                  }}
+                  onChange={() => changing.set(device())}
+                  onRemove={() => removing.set(device())}
+                />
+              );
+            }}
           </Each>
         </View>
       </If>
@@ -179,6 +189,8 @@ export function DevicesSettings(props: DevicesSettingsProps) {
               access={props.access ?? remoteAccess(props.client)}
               nowMs={props.nowMs}
               extra={props.extra}
+              updateHub={props.updateHub}
+              clientOfDevice={props.clientOfDevice}
             />
           )}
         </If>

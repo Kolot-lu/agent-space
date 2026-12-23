@@ -11,6 +11,7 @@ import {
   TextInput,
   displayHomePath,
 } from "../../../ui";
+import { UpdatesSettings, type UpdatesController } from "../../updates";
 import { FieldError } from "../field-error";
 import { SettingsPage } from "../settings-page";
 import { BackupTable } from "./backup-table";
@@ -38,6 +39,8 @@ export type DataSettingsProps = {
   /** Injected controllers for tests and screenshots. */
   readonly exportController?: ExportController;
   readonly importController?: ImportController;
+  /** Update status and install settings (shell and screenshots). */
+  readonly updates?: UpdatesController;
 };
 
 /**
@@ -95,6 +98,10 @@ export function DataSettings(props: DataSettingsProps) {
             {() => controller.reconnected() ?? ""}
           </Text>
         </Banner>
+      </If>
+
+      <If when={props.updates}>
+        {(updates) => <UpdatesSettings controller={updates()} nowMs={controller.nowMs()} />}
       </If>
 
       <If when={controller.loading() && controller.list() == null}>

@@ -13,6 +13,11 @@ import {
 } from "./constants";
 import { DaemonError } from "./errors";
 import { createEventHub } from "./event-hub";
+import {
+  createMaintenanceSession,
+  isMaintenanceFrame,
+  type MaintenanceSession,
+} from "./maintenance";
 import { createPendingRequests } from "./pending-requests";
 import { createReconnectScheduler } from "./reconnect";
 
@@ -66,18 +71,21 @@ export function createDaemonClient(options: DaemonClientOptions) {
   let generation = 0;
   let nextRequestId = 1;
   const events = createEventHub();
+  let maintenance = createMaintenanceSession(sendRaw);
 
   function setStatus(next: ConnStatus): void {
     status = next;
     options.onStatus?.(next);
   }
 
-  function sendJson(message: ClientMessage): void {
+  function sendRaw(text: string): void {
     if (socket === null || socket.readyState !== WebSocket.OPEN) {
       throw new DaemonError("disconnected", "socket is not open");
     }
-    socket.send(JSON.stringify(message));
+    socket.send(text);
   }
+
+  const sendJson = (message: ClientMessage): void => sendRaw(JSON.stringify(message));
 
   const pending = createPendingRequests({
     isOpen: () => status === "open",
@@ -101,7 +109,12 @@ export function createDaemonClient(options: DaemonClientOptions) {
   function handleServerMessage(raw: string): void {
     let message: ServerMessage;
     try {
-      message = JSON.parse(raw) as ServerMessage;
+      const parsed: unknown = JSON.parse(raw);
+      if (isMaintenanceFrame(parsed)) {
+        maintenance.onFrame(parsed);
+        return;
+      }
+      message = parsed as ServerMessage;
     } catch (error) {
       const err = new DaemonError("bad_frame", "invalid server JSON", { cause: error });
       options.onError?.(err);
@@ -122,6 +135,9 @@ export function createDaemonClient(options: DaemonClientOptions) {
         setStatus("error");
         options.onError?.(err);
         wanted = autoReconnect;
+        if (err.kind === "version_mismatch") {
+          break; // the daemon keeps this socket open for a maintenance session
+        }
         try {
           socket?.close();
         } catch {
@@ -153,6 +169,8 @@ export function createDaemonClient(options: DaemonClientOptions) {
       }
       socket = null;
     }
+    maintenance.close();
+    maintenance = createMaintenanceSession(sendRaw);
     setStatus("connecting");
     let ws: WebSocket;
     try {
@@ -189,6 +207,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
         return;
       }
       socket = null;
+      maintenance.close();
       pending.failAll(new DaemonError("disconnected", "connection closed"));
       if (status !== "error") {
         setStatus("closed");
@@ -266,6 +285,10 @@ export function createDaemonClient(options: DaemonClientOptions) {
     },
     get url(): string {
       return url;
+    },
+    /** Maintenance session of the current socket (live after a version mismatch). */
+    get maintenance(): MaintenanceSession {
+      return maintenance;
     },
     /** Remote device id, or undefined for this device. */
     get device(): string | undefined {

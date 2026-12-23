@@ -171,6 +171,20 @@ export {
   type PanicReport,
 } from "./panic";
 export {
+  getUpdateStatus,
+  checkForUpdate,
+  applyUpdate,
+  cancelUpdate,
+  setUpdateSettings,
+  onUpdateStateChanged,
+} from "./update";
+export {
+  createMaintenanceSession,
+  isMaintenanceFrame,
+  type MaintenanceFrame,
+  type MaintenanceSession,
+} from "./maintenance";
+export {
   listBackups,
   createBackup,
   restoreBackup,

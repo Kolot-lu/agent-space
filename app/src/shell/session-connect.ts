@@ -24,6 +24,8 @@ type ConnectState = DoctorLoadState & {
   readonly onEnsureResult?: (result: EnsureDaemonResult) => void;
   /** Spawn/connect failed before a client was opened. */
   readonly onConnectFailed?: (message: string) => void;
+  /** The daemon rejected the hello because the protocols differ. */
+  readonly onMismatch?: (client: DaemonClient) => void;
   readonly onClientReady?: (client: DaemonClient, info: { daemonVersion: string }) => void;
 };
 
@@ -55,6 +57,9 @@ export function connectDaemon(state: ConnectState): Promise<void> {
           state.detail.set(`${error.kind}: ${error.message}`);
           state.doctorError.set(error.message);
           state.projectsError.set(error.message);
+          if (error.kind === "version_mismatch") {
+            state.onMismatch?.(client);
+          }
         },
         onWelcome: (info) => {
           state.detail.set(`daemon ${info.daemonVersion}`);

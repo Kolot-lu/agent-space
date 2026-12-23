@@ -11,9 +11,9 @@ export function wait(ms: number): Promise<void> {
 }
 
 /**
- * Daemon client on a {@link FakeWebSocket}, already past `welcome`.
+ * Daemon client on a {@link FakeWebSocket} that sent its hello and waits for the daemon's answer.
  */
-export async function openedClient(): Promise<{
+export async function startedClient(): Promise<{
   client: DaemonClient;
   socket: FakeWebSocket;
 }> {
@@ -25,6 +25,17 @@ export async function openedClient(): Promise<{
   });
   client.start();
   await wait(20);
+  return { client, socket };
+}
+
+/**
+ * Daemon client on a {@link FakeWebSocket}, already past `welcome`.
+ */
+export async function openedClient(): Promise<{
+  client: DaemonClient;
+  socket: FakeWebSocket;
+}> {
+  const { client, socket } = await startedClient();
   socket.simulateMessage(
     JSON.stringify({
       type: "welcome",

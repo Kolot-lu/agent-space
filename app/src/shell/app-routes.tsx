@@ -167,6 +167,8 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                   />
                 ),
               }}
+              updates={{ controller: session.updates.controller, hub: session.updates.hub }}
+              clientOfDevice={(id) => session.devices.registry.client(id)}
               notifications={createNotifySettingsHost(session.devices.notifyHost, session.devices)}
               currentProject={session.currentProject()}
               onOpenProjectStorage={session.openProjectStorage}

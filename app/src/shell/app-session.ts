@@ -23,6 +23,7 @@ import { createAccountUsageSession } from "./account-usage-session";
 import { createUsageSession } from "./usage-session";
 import { createLimitsSession } from "./limits-session";
 import { createOutdatedDaemonController } from "./outdated-daemon";
+import { createUpdatesSession } from "./updates-session";
 import { applyProjectSessionEvent } from "./project-session-events";
 import { createPendingBindings } from "./pending-bindings";
 import { createClientBinding } from "./client-binding";
@@ -110,6 +111,7 @@ export function createAppSession() {
     reconnect: () => connectSession(),
     getClient: () => localClient(),
   });
+  const updates = createUpdatesSession();
   const pending = createPendingBindings((provider) => limits.firstAgentId(provider));
   const pendingPermissionCount = pending.count;
   const quickSwitcherOpen = signal(false);
@@ -225,8 +227,13 @@ export function createAppSession() {
       onConnectFailed: (message) => {
         outdatedDaemon.applyConnectFailed(message);
       },
+      onMismatch: (client) => {
+        void updates.mismatch.begin(client);
+      },
       onClientReady: (client, info) => {
         localVersion.set(info.daemonVersion);
+        updates.mismatch.clear();
+        updates.hub.local.bind(client);
         clientBinding.reset();
         if (activeDevice() === LOCAL_DEVICE) {
           clientRef.set(client);
@@ -279,6 +286,7 @@ export function createAppSession() {
     clientRef,
     iconCache,
     outdatedDaemon,
+    updates,
     pendingPermissionCount,
     quickSwitcherOpen,
     setPendingPermissionCount: pending.setCount,

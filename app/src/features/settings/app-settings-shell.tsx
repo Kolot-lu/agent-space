@@ -17,6 +17,7 @@ import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
 import { StatsSettings } from "../stats";
+import type { UpdateHub, UpdatesController } from "../updates";
 import { UsageSettings } from "../usage";
 
 export type AppSettingsShellProps = {
@@ -40,6 +41,10 @@ export type AppSettingsShellProps = {
   readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra">;
   /** Notification switches: per-device OS state of this laptop and per-daemon events. */
   readonly notifications?: NotifySettingsHost;
+  /** Update status of this device (Data page) and of remote devices (Devices page). */
+  readonly updates?: { readonly controller: UpdatesController; readonly hub: UpdateHub };
+  /** Client of a remote device, for its update row. */
+  readonly clientOfDevice?: DevicesSettingsProps["clientOfDevice"];
 };
 
 /**
@@ -90,6 +95,7 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             controller={props.dataController}
             currentProject={props.currentProject ?? null}
             onOpenProjectMemory={props.onOpenProjectMemory}
+            updates={props.updates?.controller}
           />
         </If>
         <If when={props.section === "notifications" && props.notifications != null}>
@@ -112,6 +118,8 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             sidecar={props.devices?.sidecar}
             access={props.devices?.access}
             extra={props.devices?.extra}
+            updateHub={props.updates?.hub}
+            clientOfDevice={props.clientOfDevice}
           />
         </If>
       </View>

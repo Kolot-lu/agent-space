@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import { signal } from "nsh";
 import type { DeviceRecord, DeviceStatus } from "../../../generated";
 import { Button, Chip, Icon, Panel, StatusPill, TextInput } from "../../../ui";
+import { DeviceUpdateRow, REMOTE_MISMATCH_TEXT, type UpdateStore } from "../../updates";
 import {
   connectionLabel,
   permissionLabel,
@@ -14,6 +15,8 @@ export type DeviceCardProps = {
   readonly status: DeviceStatus | undefined;
   readonly nowMs: number;
   readonly error: string | null;
+  /** Update status of this device's daemon, when its connection is open. */
+  readonly updateStore?: UpdateStore | null;
   readonly onRename: (name: string) => Promise<boolean>;
   readonly onReconnect: () => void;
   readonly onChange: () => void;
@@ -112,6 +115,16 @@ export function DeviceCard(props: DeviceCardProps) {
         <Text testID={`device-detail-${id}`} class="text-[12.5px] leading-[17px] text-muted-foreground">
           {view().detail ?? ""}
         </Text>
+      </If>
+      <If when={props.status?.state === "incompatible"}>
+        <Text testID={`device-mismatch-${id}`} class="text-[12.5px] leading-[17px] text-s-wait">
+          {REMOTE_MISMATCH_TEXT}
+        </Text>
+      </If>
+      <If when={props.updateStore}>
+        {(store) => (
+          <DeviceUpdateRow deviceId={id} store={store()} permission={props.device.permission} />
+        )}
       </If>
       <If when={props.error != null}>
         <Text testID={`device-error-${id}`} class="text-[12px] leading-[16px] text-destructive">

@@ -1,0 +1,33 @@
+import { expect, test } from "nsh/test";
+import { allTexts as texts, openShot } from "./test-support";
+
+test("an older daemon: its version, Update daemon, and the reconnect wait after pressing it", async () => {
+  const app = await openShot("mismatch-older", "id:mismatch-update-daemon");
+  await app.waitUntil(() => texts(app).includes("This device runs 0.7.4. Update it to continue."));
+  await app.press("id:mismatch-update-daemon");
+  expect(app.shows("id:mismatch-banner")).toBe(true);
+});
+
+test("a newer daemon asks for an app update", async () => {
+  const app = await openShot("mismatch-newer", "id:mismatch-update-app");
+  expect(texts(app)).toContain("Update the app to continue.");
+});
+
+test("a Full control device has an Update action that applies the update", async () => {
+  const app = await openShot("device-full", "id:device-update-dev-build");
+  expect(texts(app)).toContain("Daemon 0.7.4 · 0.8.0 ready");
+  await app.press("id:device-update-dev-build");
+  await app.waitUntil(() => texts(app).includes('"apply_update","version":"0.8.0","force":false'));
+});
+
+test("a View-only device cannot be updated", async () => {
+  const app = await openShot("device-view-only", "id:device-update-dev-home");
+  await expect(app.press("id:device-update-dev-home")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(texts(app)).not.toContain("apply_update");
+});
+
+test("an incompatible remote device explains how to update it", async () => {
+  const app = await openShot("device-incompatible", "id:device-mismatch-dev-old");
+  expect(texts(app)).toContain("kas update");
+  expect(app.shows("id:device-update-dev-old")).toBe(false);
+});

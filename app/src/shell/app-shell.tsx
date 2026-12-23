@@ -30,6 +30,12 @@ import {
   UpdateAvailableNotes,
 } from "./devices/device-banners";
 import { TopBar } from "./top-bar";
+import {
+  ForceUpdateSheet,
+  MismatchBanner,
+  RemoteMismatchNote,
+  UpdateBanner,
+} from "../features/updates";
 
 /**
  * Top bar on every screen + routed content + Panic dialog (daemon preview/confirm).
@@ -51,6 +57,8 @@ export function AppShell(props: { readonly session: AppSession }) {
     getClient: () => session.clientRef(),
     getProjects: () => session.projects(),
   });
+
+  cleanup(session.updates.app.start());
 
   const unbindPanic = keymap.bind(
     { "mod+shift+escape": () => void panic.openDialog() },
@@ -144,6 +152,17 @@ export function AppShell(props: { readonly session: AppSession }) {
       <UpdateAvailableNotes
         devices={session.devices.registry.entries().filter((e) => e.updateAvailable)}
       />
+      <MismatchBanner controller={session.updates.mismatch} />
+      <Each
+        of={session.devices.registry.entries().filter((e) => e.state === "incompatible")}
+        key={(e) => e.id}
+      >
+        {(device) => <RemoteMismatchNote deviceName={device().name} />}
+      </Each>
+      <UpdateBanner
+        controller={session.updates.controller}
+        onOpenAgent={(id) => session.openAgent(id)}
+      />
       <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <MemoryWarnBanner controller={memoryGuard} />
       <DiskStorageBanner
@@ -166,6 +185,7 @@ export function AppShell(props: { readonly session: AppSession }) {
       </If>
       <AppRoutes session={session} />
       <OutdatedDaemonConfirmSheet controller={session.outdatedDaemon} />
+      <ForceUpdateSheet controller={session.updates.controller} />
       <PanicDialog
         open={panic.open()}
         preview={panic.preview()}
