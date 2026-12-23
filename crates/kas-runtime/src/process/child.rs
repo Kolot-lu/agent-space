@@ -2,11 +2,11 @@
 
 use super::kill;
 use super::runner::ProcessLine;
+use super::stdin::StdinPipe;
 use crate::RuntimeError;
 use std::process::ExitStatus;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{Mutex, mpsc};
 
@@ -21,7 +21,7 @@ pub struct ChildHandle {
     pid: u32,
     inner: Mutex<ChildState>,
     lines: Mutex<mpsc::Receiver<ProcessLine>>,
-    stdin: Mutex<Option<ChildStdin>>,
+    stdin: StdinPipe,
     tree_killed: AtomicBool,
 }
 
@@ -44,7 +44,7 @@ impl ChildHandle {
                 exit: None,
             }),
             lines: Mutex::new(lines),
-            stdin: Mutex::new(stdin),
+            stdin: StdinPipe::new(stdin),
             tree_killed: AtomicBool::new(false),
         }
     }
@@ -134,25 +134,12 @@ impl ChildHandle {
     /// # Errors
     /// Returns [`RuntimeError`] when stdin is not piped, already closed, or the pipe broke.
     pub async fn write_stdin(&self, bytes: &[u8]) -> Result<(), RuntimeError> {
-        let mut guard = self.stdin.lock().await;
-        let stdin = guard
-            .as_mut()
-            .ok_or_else(|| RuntimeError::message("child stdin is not piped or already closed"))?;
-        stdin
-            .write_all(bytes)
-            .await
-            .map_err(|source| RuntimeError::io("write child stdin", source))?;
-        stdin
-            .flush()
-            .await
-            .map_err(|source| RuntimeError::io("flush child stdin", source))
+        self.stdin.write(bytes).await
     }
 
     /// Closes the child's stdin (EOF). Idempotent.
     pub async fn close_stdin(&self) {
-        if let Some(mut stdin) = self.stdin.lock().await.take() {
-            let _ = stdin.shutdown().await;
-        }
+        self.stdin.close().await;
     }
 
     /// Whether the root has been reaped (exit status known).
