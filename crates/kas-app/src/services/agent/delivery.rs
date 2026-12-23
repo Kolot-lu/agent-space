@@ -12,13 +12,15 @@ use kas_domain::{
     PermissionRequest, PermissionRequestId, TokenUsage, ToolCallStatus, ToolKind,
 };
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 pub(super) struct AgentEventSink {
     pub(super) agent_id: AgentId,
     pub(super) deps: Deps,
     pub(super) mailbox: Arc<MailboxService>,
-    pub(super) sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+    /// Weak: the sessions map owns the session that owns this sink, so a strong handle would
+    /// keep every live session alive after the service is dropped.
+    pub(super) sessions: Weak<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
     pub(super) reports: Option<Arc<crate::ReportService>>,
     pub(super) usage: Option<Arc<crate::UsageService>>,
     pub(super) context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
@@ -174,7 +176,10 @@ impl EventSink for AgentEventSink {
         }
         let mode = agent.permission_mode();
         if let Some(option_id) = policy_auto_option(mode, &prompt) {
-            resolve_permission(&self.deps, &self.sessions, id, option_id, Answerer::Policy).await?;
+            let Some(sessions) = self.sessions.upgrade() else {
+                return Ok(());
+            };
+            resolve_permission(&self.deps, &sessions, id, option_id, Answerer::Policy).await?;
         }
         Ok(())
     }
@@ -209,9 +214,12 @@ impl AgentEventSink {
         let Some(refusal) = read_only_refusal(&project, agent, prompt) else {
             return Ok(false);
         };
+        let Some(sessions) = self.sessions.upgrade() else {
+            return Ok(false);
+        };
         resolve_permission(
             &self.deps,
-            &self.sessions,
+            &sessions,
             id,
             refusal.option_id,
             Answerer::Policy,

@@ -148,7 +148,7 @@ impl AgentService {
             agent_id,
             deps: self.deps.clone(),
             mailbox: Arc::clone(&self.mailbox),
-            sessions: Arc::clone(&self.sessions),
+            sessions: Arc::downgrade(&self.sessions),
             reports: self.reports(),
             usage: self.usage(),
             context: Arc::clone(&self.context),

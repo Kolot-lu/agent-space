@@ -35,7 +35,7 @@ pub struct ReportService {
     tasks: TaskService,
     pub(super) autonomy: Arc<std::sync::Mutex<Option<Arc<AutonomyService>>>>,
     pub(super) usage: Arc<std::sync::Mutex<Option<Arc<UsageService>>>>,
-    pub(super) reviewer: Arc<std::sync::Mutex<Option<Arc<crate::ReviewerService>>>>,
+    pub(super) reviewer: Arc<std::sync::Mutex<Option<std::sync::Weak<crate::ReviewerService>>>>,
 }
 
 impl ReportService {
@@ -126,7 +126,7 @@ impl ReportService {
             )
             .await?;
         let report = self.submit(draft).await?;
-        let reviewer = crate::services::lock(&self.reviewer).clone();
+        let reviewer = self.reviewer();
         if outcome == ReportOutcome::Completed
             && let Some(reviewer) = reviewer
             && let Err(err) = reviewer.on_task_in_review(&task, agent).await
@@ -149,7 +149,7 @@ impl ReportService {
         crashed: bool,
     ) -> AppResult<Option<Report>> {
         let loaded = self.load_agent(agent).await?;
-        let reviewer = crate::services::lock(&self.reviewer).clone();
+        let reviewer = self.reviewer();
         if let Some(reviewer) = reviewer
             && let Err(err) = reviewer.on_reviewer_failed(agent).await
         {

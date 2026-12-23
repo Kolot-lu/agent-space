@@ -19,7 +19,16 @@ impl ReportService {
 
     /// Binds the optional reviewer so completed tasks can be queued for review.
     pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
-        *crate::services::lock(&self.reviewer) = Some(reviewer);
+        *crate::services::lock(&self.reviewer) = Some(Arc::downgrade(&reviewer));
+        // Only a weak edge is kept: the reviewer owns the services that call back into it.
+        drop(reviewer);
+    }
+
+    /// The bound reviewer, or `None` when unbound or already dropped (shutting down).
+    pub(super) fn reviewer(&self) -> Option<Arc<crate::ReviewerService>> {
+        crate::services::lock(&self.reviewer)
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade)
     }
 
     /// Runs report and budget stop checks after a report is stored.
@@ -54,7 +63,7 @@ impl ReportService {
                 body.push_str(&line);
             }
         }
-        let reviewer = crate::services::lock(&self.reviewer).clone();
+        let reviewer = self.reviewer();
         if let Some(reviewer) = reviewer
             && let Some(line) = reviewer.reviewer_wait_line(report.project()).await
         {

@@ -9,7 +9,7 @@ use crate::{AppError, AppResult, Deps, ProjectScope};
 use kas_domain::{
     AgentId, ProjectId, RoleName, Task, TaskCommand, TaskId, TaskSpec, TaskStatus, TaskTitle,
 };
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 /// Creates and advances tasks within a project.
 #[derive(Clone)]
@@ -17,7 +17,7 @@ pub struct TaskService {
     deps: Deps,
     gate: Option<Arc<dyn CompletionGate>>,
     agents: Arc<Mutex<Option<Arc<AgentService>>>>,
-    reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
+    reviewer: Arc<Mutex<Option<Weak<crate::ReviewerService>>>>,
 }
 
 impl TaskService {
@@ -46,7 +46,9 @@ impl TaskService {
 
     /// Binds the optional reviewer so leaving Review cancels an open record.
     pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
-        *crate::services::lock(&self.reviewer) = Some(reviewer);
+        *crate::services::lock(&self.reviewer) = Some(Arc::downgrade(&reviewer));
+        // Only a weak edge is kept: the reviewer owns the services that call back into it.
+        drop(reviewer);
     }
 
     /// Creates a todo task after ensuring the project exists.
@@ -136,7 +138,9 @@ impl TaskService {
         let was_review = matches!(task.status(), TaskStatus::Review);
         task.apply_at(command, self.deps.clock.now())?;
         let task = self.save_task(task).await?;
-        let reviewer = crate::services::lock(&self.reviewer).clone();
+        let reviewer = crate::services::lock(&self.reviewer)
+            .as_ref()
+            .and_then(Weak::upgrade);
         if was_review
             && !matches!(task.status(), TaskStatus::Review)
             && let Some(reviewer) = reviewer

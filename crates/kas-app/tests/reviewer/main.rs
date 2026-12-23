@@ -8,6 +8,7 @@
 )]
 
 mod fx;
+mod teardown;
 
 use fx::{
     complete, complete_args, enable, finish_turn, fixture, mark_ready, reviewer_id, spawn_worker,

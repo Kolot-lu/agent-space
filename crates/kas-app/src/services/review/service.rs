@@ -11,7 +11,7 @@ use crate::{
 use kas_domain::{
     MessageKind, ProjectId, Recipient, Sender, Task, TaskCommand, TaskId, TaskStatus,
 };
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 const SEND_BACK_COMMENT_MAX: usize = 4000;
 
@@ -22,7 +22,7 @@ pub struct ReviewService {
     pub(crate) checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
     pub(crate) autonomy: Option<Arc<AutonomyService>>,
-    reviewer: Arc<Mutex<Option<Arc<crate::ReviewerService>>>>,
+    reviewer: Arc<Mutex<Option<Weak<crate::ReviewerService>>>>,
     pub(crate) merge_queue: Arc<Mutex<Option<Arc<crate::MergeQueueService>>>>,
     pub(crate) forge: Arc<Mutex<Option<Arc<crate::ForgeService>>>>,
 }
@@ -81,11 +81,15 @@ impl ReviewService {
 
     /// Binds the optional reviewer so approve/send-back can gate and cancel reviews.
     pub fn bind_reviewer(&self, reviewer: Arc<crate::ReviewerService>) {
-        *crate::services::lock(&self.reviewer) = Some(reviewer);
+        *crate::services::lock(&self.reviewer) = Some(Arc::downgrade(&reviewer));
+        // Only a weak edge is kept: the reviewer owns the services that call back into it.
+        drop(reviewer);
     }
 
     async fn reviewer_gate(&self, scope: ProjectScope, task: TaskId) -> AppResult<()> {
-        let bound = crate::services::lock(&self.reviewer).clone();
+        let bound = crate::services::lock(&self.reviewer)
+            .as_ref()
+            .and_then(Weak::upgrade);
         let Some(reviewer) = bound else {
             return Ok(());
         };
