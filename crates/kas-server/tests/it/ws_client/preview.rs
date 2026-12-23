@@ -147,3 +147,91 @@ async fn closing_the_connection_drops_its_watch() {
     }
     panic!("watch outlived the connection");
 }
+
+fn capture(agent: &WireAgent, port: u16, path: Option<&str>, width: Option<u32>) -> Command {
+    Command::CapturePreviewScreenshot {
+        agent: agent.clone(),
+        port,
+        path: path.map(str::to_owned),
+        width,
+        height: None,
+        wait_ms: None,
+    }
+}
+
+async fn settings(
+    ws: &mut kas_server::testing::WsStream,
+    id: u32,
+    command: Command,
+) -> Option<String> {
+    send_request(ws, RequestId(id), command).await;
+    let Outcome::Success {
+        output: CommandOutput::PreviewSettings { browser_path },
+    } = expect_success(ws, RequestId(id)).await
+    else {
+        panic!("expected settings");
+    };
+    browser_path
+}
+
+#[tokio::test]
+async fn screenshots_round_trip() {
+    let (mut ws, harness) = connect_welcomed("tok").await;
+    let agent = seed_agent(&harness).await;
+    serve_one(&harness, agent, 5173);
+    let wire = WireAgent::new(agent.to_string());
+    send_request(
+        &mut ws,
+        RequestId(1),
+        capture(&wire, 5173, Some("/docs"), Some(800)),
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::Attachment { attachment },
+    } = expect_success(&mut ws, RequestId(1)).await
+    else {
+        panic!("expected an attachment");
+    };
+    assert!(attachment.name.starts_with("preview-5173-"));
+    assert_eq!(
+        harness.preview_fakes.taker.captures(),
+        vec![("http://127.0.0.1:5173/docs".to_owned(), (800, 900), 1500)]
+    );
+    let list = Command::ListPreviewScreenshots {
+        agent: wire.clone(),
+        limit: 5,
+    };
+    send_request(&mut ws, RequestId(2), list).await;
+    let Outcome::Success {
+        output: CommandOutput::Attachments { attachments },
+    } = expect_success(&mut ws, RequestId(2)).await
+    else {
+        panic!("expected attachments");
+    };
+    assert_eq!(attachments[0].id, attachment.id);
+    send_request(&mut ws, RequestId(3), capture(&wire, 4000, None, None)).await;
+    assert!(matches!(
+        expect_success(&mut ws, RequestId(3)).await,
+        Outcome::Failure { .. }
+    ));
+}
+
+#[tokio::test]
+async fn preview_settings_round_trip() {
+    let (mut ws, _harness) = connect_welcomed("tok").await;
+    assert_eq!(
+        settings(&mut ws, 1, Command::GetPreviewSettings).await,
+        None
+    );
+    let set = Command::SetPreviewSettings {
+        browser_path: Some("/opt/chrome".into()),
+    };
+    assert_eq!(
+        settings(&mut ws, 2, set).await.as_deref(),
+        Some("/opt/chrome")
+    );
+    let got = settings(&mut ws, 3, Command::GetPreviewSettings).await;
+    assert_eq!(got.as_deref(), Some("/opt/chrome"));
+    let clear = Command::SetPreviewSettings { browser_path: None };
+    assert_eq!(settings(&mut ws, 4, clear).await, None);
+}

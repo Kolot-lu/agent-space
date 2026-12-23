@@ -4,9 +4,9 @@ use crate::format::{map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{parse_agent_id, project_scope, require_coord_caller};
-use crate::tools::args::AgentRefArgs;
-use kas_app::{PreviewServer, ServerState};
-use kas_domain::{BindScope, ServerKind};
+use crate::tools::args::{AgentRefArgs, CapturePreviewArgs};
+use kas_app::{PreviewServer, PreviewService, ProjectScope, ScreenshotRequest, ServerState};
+use kas_domain::{AgentId, BindScope, ServerKind};
 
 const UNAVAILABLE: &str = "server detection is not available";
 
@@ -21,15 +21,56 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_agent_id(&args.agent)?;
-        let Some(preview) = self.app.preview() else {
+        let Some((scope, id, preview)) = self.preview_target(&ctx, &args.agent)? else {
             return Ok(text_err(UNAVAILABLE));
         };
-        let listed = preview.list(project_scope(&caller), id).await;
+        let listed = preview.list(scope, id).await;
         Ok(map_app_result(listed, |servers| {
             text_ok(format_servers(&servers))
         }))
+    }
+
+    /// Takes a screenshot of a server an agent started.
+    #[tool(
+        description = "Take a PNG screenshot of a web server an agent started (port from list_preview_servers, optional path such as /settings). Returns the attachment id, which send_message can forward"
+    )]
+    async fn capture_preview_screenshot(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<CapturePreviewArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let Some((scope, id, preview)) = self.preview_target(&ctx, &args.agent)? else {
+            return Ok(text_err(UNAVAILABLE));
+        };
+        let request = ScreenshotRequest {
+            port: args.port,
+            path: args.path,
+            ..ScreenshotRequest::default()
+        };
+        let shot = preview.capture(scope, id, request).await;
+        Ok(map_app_result(shot, |attachment| {
+            text_ok(format!(
+                "screenshot saved: attachment {} ({})",
+                attachment.id(),
+                attachment.name()
+            ))
+        }))
+    }
+}
+
+impl McpHandler {
+    /// The caller's scope, the agent and the service; `None` when Preview is not wired.
+    fn preview_target(
+        &self,
+        ctx: &RequestContext<RoleServer>,
+        agent: &str,
+    ) -> Result<Option<(ProjectScope, AgentId, &PreviewService)>, McpError> {
+        let caller = require_coord_caller(ctx, &self.tokens)?;
+        let id = parse_agent_id(agent)?;
+        Ok(self
+            .app
+            .preview()
+            .map(|preview| (project_scope(&caller), id, preview)))
     }
 }
 

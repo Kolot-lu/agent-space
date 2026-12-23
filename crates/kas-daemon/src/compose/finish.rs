@@ -145,7 +145,7 @@ pub(super) fn assemble_services(
         governor,
         storage: graph.storage,
         overlap: graph.overlap,
-        preview: super::preview::build(&deps, &graph.agents),
+        preview: super::preview::build(&deps, &graph.agents, store),
         notify: wired.notify,
         templates,
         panic: graph.panic,

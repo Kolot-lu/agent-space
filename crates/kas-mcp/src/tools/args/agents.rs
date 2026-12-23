@@ -34,6 +34,18 @@ pub(crate) struct AgentRefArgs {
     pub agent: String,
 }
 
+/// `capture_preview_screenshot` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct CapturePreviewArgs {
+    /// Agent id (uuid).
+    pub agent: String,
+    /// Port of one of the agent's detected servers.
+    pub port: u16,
+    /// Page path starting with `/`; `/` when omitted.
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
 /// `send_input` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct SendInputArgs {

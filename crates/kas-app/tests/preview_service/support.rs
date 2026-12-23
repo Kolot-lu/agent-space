@@ -3,11 +3,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, dead_code)]
 
 use kas_app::testing::{
-    FakeAgentRoots, FakeListening, FakeProcesses, FixedClock, RecordingEventBus, save_named_agent,
+    FakeAgentRoots, FakeListening, FakeProcesses, FakeScreenshotTaker, FixedClock,
+    InMemoryPreviewRepo, RecordingEventBus, save_named_agent,
 };
 use kas_app::{
-    AgentRoot, AppEvent, EventBus, Exclusions, ListeningSocket, PreviewPorts, PreviewServer,
-    PreviewService, ProjectScope,
+    AgentRoot, AppEvent, Deps, EventBus, Exclusions, ListeningSocket, PreviewPorts, PreviewServer,
+    PreviewService, ProjectScope, ScreenshotPorts,
 };
 use kas_domain::{
     AgentId, AgentKind, BindScope, CommandClass, CommandId, CommandOrigin, CommandRun, CommandStep,
@@ -27,6 +28,9 @@ pub(crate) struct Fx {
     pub clock: Arc<FixedClock>,
     pub a: AgentId,
     pub b: AgentId,
+    pub deps: Deps,
+    pub taker: Arc<FakeScreenshotTaker>,
+    pub repo: Arc<InMemoryPreviewRepo>,
     rooted: std::sync::Mutex<Vec<AgentRoot>>,
 }
 
@@ -41,8 +45,10 @@ pub(crate) async fn fixture() -> Fx {
     let listening = Arc::new(FakeListening::default());
     let procs = Arc::new(FakeProcesses::default());
     let roots = Arc::new(FakeAgentRoots::default());
+    let taker = Arc::new(FakeScreenshotTaker::new(b"\x89PNG fake"));
+    let repo = Arc::new(InMemoryPreviewRepo::new());
     let service = PreviewService::new(
-        deps,
+        deps.clone(),
         PreviewPorts {
             listening: Arc::clone(&listening) as _,
             procs: Arc::clone(&procs) as _,
@@ -50,6 +56,11 @@ pub(crate) async fn fixture() -> Fx {
         },
         Exclusions::new(Some(150), [7777]),
     );
+    service.attach_screenshots(ScreenshotPorts {
+        repo: Arc::clone(&repo) as _,
+        taker: Arc::clone(&taker) as _,
+        device_name: "test-device".into(),
+    });
     Fx {
         service,
         listening,
@@ -59,6 +70,9 @@ pub(crate) async fn fixture() -> Fx {
         clock,
         a,
         b,
+        deps,
+        taker,
+        repo,
         rooted: std::sync::Mutex::new(Vec::new()),
     }
 }

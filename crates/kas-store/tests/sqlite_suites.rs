@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod common;
+
 use kas_app::testing::suites;
 use kas_app::{ChangesetRepo, ProjectRepo, QuestionRepo};
 use kas_domain::test_support::abs_path;
@@ -340,4 +342,39 @@ async fn open_twice_keeps_schema() {
     let store = kas_store::open(&path).expect("second open");
     suites::project_repo::run(&store.projects()).await;
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn preview_repo_suite() {
+    use kas_app::{AgentRepo, AttachmentRepo};
+    use kas_domain::Attachment;
+    let store = memory_store();
+    let project = ProjectId::from_uuid(Uuid::from_u128(1));
+    let row = common::sample_project(project, "preview-suite");
+    store.projects().save(&row).await.expect("project");
+    let agents = store.agents();
+    let attachments = store.attachments();
+    suites::preview_repo::run(&store.preview(), |agent, attachment| {
+        let agents = agents.clone();
+        let attachments = attachments.clone();
+        async move {
+            if agents.get(agent).await.expect("get").is_none() {
+                let name = format!("a{}", agent.as_uuid().as_u128());
+                let row = common::sample_worker(agent, project, &name);
+                agents.save(&row).await.expect("agent");
+            }
+            let shot = Attachment::new(
+                attachment,
+                project,
+                "shot.png".into(),
+                "image/png".into(),
+                1,
+                format!("{:064x}", attachment.as_uuid().as_u128()),
+                OffsetDateTime::UNIX_EPOCH,
+            )
+            .expect("attachment");
+            attachments.save(&shot).await.expect("save attachment");
+        }
+    })
+    .await;
 }

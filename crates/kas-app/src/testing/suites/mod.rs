@@ -25,6 +25,7 @@ pub mod onboarding_repo;
 pub mod output_bytes_repo;
 pub mod permission_repo;
 pub mod plan_repo;
+pub mod preview_repo;
 pub mod project_repo;
 pub mod question_repo;
 pub mod remote_repos;

@@ -31,6 +31,8 @@ classify!(
         GetOverlaps { .. },
         ListPreviewServers { .. },
         WatchPreview { .. },
+        ListPreviewScreenshots { .. },
+        GetPreviewSettings,
         GetNotifySettings,
         ListTemplates,
         GetTemplate { .. },
@@ -105,6 +107,8 @@ classify!(
         ListTaskReviews { .. },
     ],
     false => [
+        CapturePreviewScreenshot { .. },
+        SetPreviewSettings { .. },
         SetNotifyEvent { .. },
         CreateProject { .. },
         InspectFolder { .. },

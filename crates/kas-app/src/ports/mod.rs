@@ -114,7 +114,10 @@ pub use model_catalog::{
 pub use onboarding::{OnboardingRepo, RepoDetector};
 pub use output_bytes::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use plan::PlanRepo;
-pub use preview::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};
+pub use preview::{
+    AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, PreviewRepo, ProcessInfo,
+    ScreenshotLink, ScreenshotTaker,
+};
 pub use project_assets::ProjectAssets;
 pub use prompt_input::PromptInput;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};

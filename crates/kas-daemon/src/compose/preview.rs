@@ -1,13 +1,18 @@
 //! Preview: server detection over the real socket and process adapters.
 
-use kas_app::{AgentRootsFromAgents, AgentService, Deps, Exclusions, PreviewPorts, PreviewService};
-use kas_runtime::{OsListeningPorts, SysinfoProcessInfo};
+use kas_app::{
+    AgentRootsFromAgents, AgentService, Deps, Exclusions, PreviewPorts, PreviewRepo,
+    PreviewService, ScreenshotPorts,
+};
+use kas_runtime::{ChromeScreenshotTaker, OsListeningPorts, SysinfoProcessInfo};
 use kas_server::ShutdownHandle;
+use kas_store::Store;
 use std::sync::Arc;
 
 /// Builds the service. Every socket of this process (UI, MCP, iroh) is excluded by pid.
-pub(super) fn build(deps: &Deps, agents: &Arc<AgentService>) -> Arc<PreviewService> {
-    PreviewService::new(
+pub(super) fn build(deps: &Deps, agents: &Arc<AgentService>, store: &Store) -> Arc<PreviewService> {
+    let repo: Arc<dyn PreviewRepo> = Arc::new(store.preview());
+    let service = PreviewService::new(
         deps.clone(),
         PreviewPorts {
             listening: Arc::new(OsListeningPorts::new()),
@@ -15,7 +20,13 @@ pub(super) fn build(deps: &Deps, agents: &Arc<AgentService>) -> Arc<PreviewServi
             roots: Arc::new(AgentRootsFromAgents::new(deps.clone(), Arc::clone(agents))),
         },
         Exclusions::new(Some(std::process::id()), []),
-    )
+    );
+    service.attach_screenshots(ScreenshotPorts {
+        taker: Arc::new(ChromeScreenshotTaker::new(Arc::clone(&repo))),
+        repo,
+        device_name: crate::archive_deps::device_name(),
+    });
+    service
 }
 
 /// Starts the scan loop; it ends when shutdown is requested.

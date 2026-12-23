@@ -38,6 +38,13 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::WatchPreview { .. } => Parity::UiOnly(
             "per-connection watch that speeds up the UI's scans; no MCP session state",
         ),
+        Command::CapturePreviewScreenshot { .. } => Parity::Tool("capture_preview_screenshot"),
+        Command::ListPreviewScreenshots { .. } => Parity::UiOnly(
+            "the Preview tab's gallery; capture_preview_screenshot returns the id it needs",
+        ),
+        Command::GetPreviewSettings | Command::SetPreviewSettings { .. } => {
+            Parity::UiOnly("browser path is a user setting")
+        }
         Command::GetMergeQueue { .. } => Parity::Tool("get_merge_queue"),
         Command::CancelMerge { .. } => Parity::Tool("cancel_merge"),
         Command::RetryMerge { .. } => Parity::Tool("retry_merge"),
@@ -401,6 +408,10 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::GetOverlaps { .. } => "GetOverlaps",
         Command::ListPreviewServers { .. } => "ListPreviewServers",
         Command::WatchPreview { .. } => "WatchPreview",
+        Command::CapturePreviewScreenshot { .. } => "CapturePreviewScreenshot",
+        Command::ListPreviewScreenshots { .. } => "ListPreviewScreenshots",
+        Command::GetPreviewSettings => "GetPreviewSettings",
+        Command::SetPreviewSettings { .. } => "SetPreviewSettings",
         Command::GetMergeQueue { .. } => "GetMergeQueue",
         Command::CancelMerge { .. } => "CancelMerge",
         Command::RetryMerge { .. } => "RetryMerge",

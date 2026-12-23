@@ -78,6 +78,11 @@ pub async fn serve_ui_with(
         },
         kas_app::Exclusions::new(None, []),
     );
+    preview.attach_screenshots(kas_app::ScreenshotPorts {
+        repo: Arc::clone(&preview_fakes.repo) as _,
+        taker: Arc::clone(&preview_fakes.taker) as _,
+        device_name: "test-device".into(),
+    });
     let notify = super::test_notify_service(&deps).await;
     let panic = kas_app::PanicService::new(Arc::clone(&agents), Arc::clone(&commands));
     let checkpoints =

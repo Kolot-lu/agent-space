@@ -102,8 +102,9 @@ pub use plan::{
     TaskBrief, TaskPlanInput,
 };
 pub use preview::{
-    AgentRootsFromAgents, Exclusions, IDLE_INTERVAL, PreviewPorts, PreviewServer, PreviewService,
-    ServerState, WATCHED_INTERVAL,
+    AgentRootsFromAgents, DEFAULT_SIZE, DEFAULT_WAIT_MS, Exclusions, IDLE_INTERVAL, PreviewPorts,
+    PreviewServer, PreviewService, ScreenshotPorts, ScreenshotRequest, ServerState,
+    WATCHED_INTERVAL,
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};

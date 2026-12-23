@@ -1,6 +1,7 @@
 //! [`PreviewService`]: scan cadence, watch set, running commands and change events.
 
 use super::scan::{Observed, observe, owners};
+use super::screenshots::ScreenshotPorts;
 use super::table::{Seen, Table};
 use super::types::PreviewServer;
 use crate::ports::{AgentRoot, AgentRoots, ListeningPorts, ProcessInfo};
@@ -11,7 +12,7 @@ use kas_domain::{AgentId, CommandId, CommandStatus};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::sync::Notify;
 
@@ -62,7 +63,7 @@ struct Running {
 
 /// Detects the servers agents started and tells the UI when the set changes.
 pub struct PreviewService {
-    deps: Deps,
+    pub(super) deps: Deps,
     ports: PreviewPorts,
     exclusions: Exclusions,
     table: Mutex<Table>,
@@ -70,6 +71,7 @@ pub struct PreviewService {
     watches: Mutex<HashSet<(u64, AgentId)>>,
     scanning: AtomicBool,
     wake: Notify,
+    pub(super) screenshots: OnceLock<ScreenshotPorts>,
 }
 
 impl PreviewService {
@@ -85,6 +87,7 @@ impl PreviewService {
             watches: Mutex::new(HashSet::new()),
             scanning: AtomicBool::new(false),
             wake: Notify::new(),
+            screenshots: OnceLock::new(),
         })
     }
 

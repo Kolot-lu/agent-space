@@ -19,7 +19,8 @@ pub(crate) use mailbox::{
 };
 
 pub(crate) use agents::{
-    AgentRefArgs, GetAgentOutputArgs, SendInputArgs, SetPermissionModeArgs, SpawnAgentArgs,
+    AgentRefArgs, CapturePreviewArgs, GetAgentOutputArgs, SendInputArgs, SetPermissionModeArgs,
+    SpawnAgentArgs,
 };
 
 pub(crate) use merge_queue::{CancelMergeArgs, MergeCheckArg, RetryMergeArgs, SetMergeChecksArgs};

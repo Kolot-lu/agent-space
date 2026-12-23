@@ -58,6 +58,7 @@ pub(crate) struct Fixture {
     pub preview_listening: Arc<kas_app::testing::FakeListening>,
     pub preview_procs: Arc<kas_app::testing::FakeProcesses>,
     pub preview_roots: Arc<kas_app::testing::FakeAgentRoots>,
+    pub preview_taker: Arc<kas_app::testing::FakeScreenshotTaker>,
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
     pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
     pub forge_client: Arc<kas_app::testing::FakeForge>,
@@ -447,6 +448,12 @@ pub(crate) async fn fixture_with_log_caps(
         },
         kas_app::Exclusions::new(None, []),
     );
+    let preview_taker = Arc::new(kas_app::testing::FakeScreenshotTaker::default());
+    preview.attach_screenshots(kas_app::ScreenshotPorts {
+        repo: Arc::new(kas_app::testing::InMemoryPreviewRepo::new()),
+        taker: Arc::clone(&preview_taker) as _,
+        device_name: "test-device".into(),
+    });
     let app = app
         .with_preview(preview)
         .with_templates(Arc::clone(&templates))
@@ -484,6 +491,7 @@ pub(crate) async fn fixture_with_log_caps(
         preview_listening,
         preview_procs,
         preview_roots,
+        preview_taker,
         merge_entries,
         forge_links,
         forge_client,

@@ -174,7 +174,11 @@ overlaps: Array<Overlap>, } | { "type": "preview_servers",
 /**
  * Detected servers, stopped ones included.
  */
-servers: Array<PreviewServerDto>, } | { "type": "merge_queue", 
+servers: Array<PreviewServerDto>, } | { "type": "preview_settings", 
+/**
+ * Browser binary override for screenshots; absent when the lookup is used.
+ */
+browser_path?: string, } | { "type": "merge_queue", 
 /**
  * Entries oldest first.
  */

@@ -10,6 +10,7 @@ mod cli;
 mod compose;
 mod config;
 mod doctor;
+mod doctor_browser;
 mod doctor_env;
 mod doctor_secrets;
 mod doctor_storage;

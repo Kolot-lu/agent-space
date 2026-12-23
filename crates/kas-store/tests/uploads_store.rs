@@ -5,7 +5,7 @@
 mod common;
 
 use kas_app::{ProjectRepo, UploadRecord, UploadRepo};
-use kas_domain::{Project, ProjectId, ProjectName, UploadId};
+use kas_domain::{ProjectId, UploadId};
 use kas_store::{LATEST, Store};
 use rusqlite::Connection;
 use time::OffsetDateTime;
@@ -34,10 +34,7 @@ fn v37_applies_on_a_v36_database() {
 async fn deleting_a_project_removes_its_unfinished_uploads() {
     let store = Store::open_in_memory().expect("store");
     let project = ProjectId::from_uuid(Uuid::from_u128(1));
-    let name = ProjectName::new("Alpha").expect("name");
-    let mut row = Project::new(project, name, OffsetDateTime::UNIX_EPOCH);
-    row.set_root(kas_domain::test_support::abs_path("uploads-cascade"))
-        .expect("root");
+    let row = common::sample_project(project, "uploads-cascade");
     store.projects().save(&row).await.expect("save project");
     let upload = UploadRecord {
         id: UploadId::from_uuid(Uuid::from_u128(2)),

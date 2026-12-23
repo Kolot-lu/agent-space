@@ -59,6 +59,7 @@ pub use ports::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessI
 pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
+pub use ports::{PreviewRepo, ScreenshotLink, ScreenshotTaker};
 pub use ports::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};
@@ -98,9 +99,10 @@ pub use services::{
     result_prompt, rule_issue_line, run_chain, steps_for, upgrade_row,
 };
 pub use services::{
-    AgentRootsFromAgents, CHUNK_BYTES, DownloadChunk, DownloadInfo, DownloadSource, Exclusions,
-    IDLE_INTERVAL, PreviewPorts, PreviewServer, PreviewService, ServerState, TransferService,
-    UPLOAD_MAX_BYTES, UploadState, WATCHED_INTERVAL,
+    AgentRootsFromAgents, CHUNK_BYTES, DEFAULT_SIZE, DEFAULT_WAIT_MS, DownloadChunk, DownloadInfo,
+    DownloadSource, Exclusions, IDLE_INTERVAL, PreviewPorts, PreviewServer, PreviewService,
+    ScreenshotPorts, ScreenshotRequest, ServerState, TransferService, UPLOAD_MAX_BYTES,
+    UploadState, WATCHED_INTERVAL,
 };
 pub use services::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,

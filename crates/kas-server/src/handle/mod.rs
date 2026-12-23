@@ -23,6 +23,7 @@ mod overlap;
 mod panic;
 mod plan;
 mod preview;
+mod preview_shots;
 mod projects;
 mod provider_setup;
 mod questions;

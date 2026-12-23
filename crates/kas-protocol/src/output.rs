@@ -102,6 +102,13 @@ pub enum CommandOutput {
         /// Detected servers, stopped ones included.
         servers: Vec<dto::PreviewServerDto>,
     },
+    /// The Preview settings.
+    PreviewSettings {
+        /// Browser binary override for screenshots; absent when the lookup is used.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        browser_path: Option<String>,
+    },
     /// Merge-queue entries for a project.
     MergeQueue {
         /// Entries oldest first.

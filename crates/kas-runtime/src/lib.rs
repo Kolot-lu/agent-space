@@ -23,6 +23,7 @@ mod run_log;
 mod run_log_io;
 mod run_log_prune;
 mod run_log_writer;
+mod screenshot;
 pub mod secrets;
 mod skills;
 mod storage;
@@ -51,6 +52,7 @@ pub use process::{
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;
 pub use run_log::FileRunLogStore;
+pub use screenshot::ChromeScreenshotTaker;
 pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
 pub use skills::FsSkillFiles;
 pub use storage::FsStorageScanner;

@@ -182,6 +182,11 @@ path = "tests/notify_service/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "preview_repo_suite"
+path = "tests/preview_repo_suite.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "preview_service"
 path = "tests/preview_service/main.rs"
 required-features = ["testing"]

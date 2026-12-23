@@ -283,6 +283,49 @@ pub enum Command {
         /// `true` to watch, `false` to stop.
         on: bool,
     },
+    /// Takes a PNG screenshot of a live server of an agent and stores it as an attachment.
+    /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
+    CapturePreviewScreenshot {
+        /// Agent that owns the server.
+        agent: AgentId,
+        /// Port of the server.
+        port: u16,
+        /// Page path starting with `/`; `/` when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        path: Option<String>,
+        /// Window width in pixels (320 to 3840); 1440 when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        width: Option<u32>,
+        /// Window height in pixels (240 to 2160); 900 when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        height: Option<u32>,
+        /// Page time to wait before the shot in milliseconds; 1500 when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        wait_ms: Option<u32>,
+    },
+    /// The latest screenshots of an agent's servers, newest first.
+    /// Returns [`CommandOutput::Attachments`](crate::CommandOutput::Attachments).
+    ListPreviewScreenshots {
+        /// Agent whose screenshots to list.
+        agent: AgentId,
+        /// Maximum number of screenshots.
+        limit: u32,
+    },
+    /// Reads the Preview settings.
+    /// Returns [`CommandOutput::PreviewSettings`](crate::CommandOutput::PreviewSettings).
+    GetPreviewSettings,
+    /// Sets the Preview settings; an empty or missing browser path clears the override.
+    /// Returns [`CommandOutput::PreviewSettings`](crate::CommandOutput::PreviewSettings).
+    SetPreviewSettings {
+        /// Path of the Chrome, Chromium or Edge binary to use for screenshots.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        browser_path: Option<String>,
+    },
     /// Lists merge-queue entries for a project.
     /// Returns [`CommandOutput::MergeQueue`](crate::CommandOutput::MergeQueue).
     GetMergeQueue {

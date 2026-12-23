@@ -19,6 +19,10 @@ pub struct PreviewFakes {
     pub procs: Arc<kas_app::testing::FakeProcesses>,
     /// Agent roots.
     pub roots: Arc<kas_app::testing::FakeAgentRoots>,
+    /// Headless browser double.
+    pub taker: Arc<kas_app::testing::FakeScreenshotTaker>,
+    /// Screenshot links and settings.
+    pub repo: Arc<kas_app::testing::InMemoryPreviewRepo>,
 }
 
 /// Live `/ui` test server handles.

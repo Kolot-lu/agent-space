@@ -67,7 +67,8 @@ pub(crate) fn offline_data_service(data_dir: &Path) -> anyhow::Result<Arc<DataSe
     Ok(data)
 }
 
-fn device_name() -> String {
+/// Name of this device, as the archive manifest and Preview screenshots report it.
+pub(crate) fn device_name() -> String {
     ["HOSTNAME", "COMPUTERNAME"]
         .iter()
         .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()))

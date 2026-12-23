@@ -3,6 +3,7 @@
 use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
+use crate::doctor_browser::browser_health;
 use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
@@ -74,15 +75,7 @@ impl AppServices {
         let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
         let shutdown = ShutdownHandle::new();
         super::preview::start(&self.preview, &shutdown);
-        let doctor_connector = Arc::clone(&deps.connector);
-        let doctor_setup = Arc::clone(&self.provider_setup);
-        let doctor: DoctorRunner = Arc::new(move || {
-            let connector = Arc::clone(&doctor_connector);
-            let setup = Arc::clone(&doctor_setup);
-            Box::pin(async move {
-                collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await
-            })
-        });
+        let doctor = doctor_runner(&deps, &self);
         let (set_semantic_search, get_semantic_search) =
             crate::semantic_search::wire_semantic_search(
                 self.data_dir.clone(),
@@ -175,4 +168,21 @@ fn home_dir() -> std::path::PathBuf {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map_or_else(std::path::PathBuf::new, std::path::PathBuf::from)
+}
+
+fn doctor_runner(deps: &Deps, services: &AppServices) -> DoctorRunner {
+    let connector = Arc::clone(&deps.connector);
+    let setup = Arc::clone(&services.provider_setup);
+    let preview = Arc::clone(&services.preview);
+    Arc::new(move || {
+        let connector = Arc::clone(&connector);
+        let setup = Arc::clone(&setup);
+        let preview = Arc::clone(&preview);
+        Box::pin(async move {
+            let mut report =
+                collect_report_with_setup(connector.as_ref(), Some(setup.as_ref())).await;
+            report.tools.push(browser_health(&preview).await);
+            report
+        })
+    })
 }

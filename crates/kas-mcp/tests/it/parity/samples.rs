@@ -143,6 +143,20 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             agent: agent.clone(),
             on: true,
         },
+        Command::CapturePreviewScreenshot {
+            agent: agent.clone(),
+            port: 5173,
+            path: None,
+            width: None,
+            height: None,
+            wait_ms: None,
+        },
+        Command::ListPreviewScreenshots {
+            agent: agent.clone(),
+            limit: 10,
+        },
+        Command::GetPreviewSettings,
+        Command::SetPreviewSettings { browser_path: None },
         Command::GetMergeQueue {
             project: project.clone(),
         },

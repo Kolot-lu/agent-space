@@ -180,10 +180,16 @@ fn pinned_hashes_v13_to_latest() -> &'static [(&'static str, &'static str)] {
 }
 
 fn pinned_hashes_v37_on() -> &'static [(&'static str, &'static str)] {
-    &[(
-        "V37",
-        "da246f9716e26dc5051d7a4fde11ce81000770ecfcc78d2661831dec97897a59",
-    )]
+    &[
+        (
+            "V37",
+            "da246f9716e26dc5051d7a4fde11ce81000770ecfcc78d2661831dec97897a59",
+        ),
+        (
+            "V38",
+            "c9af4603240aa46a294f9b2f50c866e791668d4932417b6a5c10335516adb016",
+        ),
+    ]
 }
 
 #[test]

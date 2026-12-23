@@ -46,6 +46,30 @@ impl Handler {
             Command::GetOverlaps { project_id } => self.get_overlaps(project_id).await,
             Command::ListPreviewServers { agent } => self.list_preview_servers(agent).await,
             Command::WatchPreview { agent, on } => self.watch_preview(agent, on).await,
+            Command::CapturePreviewScreenshot {
+                agent,
+                port,
+                path,
+                width,
+                height,
+                wait_ms,
+            } => {
+                let request = kas_app::ScreenshotRequest {
+                    port,
+                    path,
+                    width,
+                    height,
+                    wait_ms,
+                };
+                self.capture_preview_screenshot(agent, request).await
+            }
+            Command::ListPreviewScreenshots { agent, limit } => {
+                self.list_preview_screenshots(agent, limit).await
+            }
+            Command::GetPreviewSettings => self.get_preview_settings().await,
+            Command::SetPreviewSettings { browser_path } => {
+                self.set_preview_settings(browser_path).await
+            }
             Command::ListTemplates => self.list_templates().await,
             Command::GetTemplate { template } => self.get_template(template).await,
             Command::ImportTemplate { source } => self.import_template(source).await,

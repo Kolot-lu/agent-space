@@ -76,7 +76,7 @@ pub use memory::{
 };
 pub use model_catalog::{FakeModelCatalogRepo, FakeModelDiscovery};
 pub use named::{assign_and_start, create_titled_task, save_named_agent};
-pub use preview::{FakeAgentRoots, FakeListening, FakeProcesses};
+pub use preview::{FakeAgentRoots, FakeListening, FakeProcesses, FakeScreenshotTaker};
 pub use project_assets::FakeProjectAssets;
 pub use provider_auth::{FakeProviderAuth, FakeSignInScript, RecordingUrlOpener};
 pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlanner, sample_plan};
@@ -89,8 +89,9 @@ pub use repos::{
     FakeRuleRepo, FakeScrubber, FakeSecretRepo, FakeSettingsRepo, FakeTemplateRepo,
     FakeToolingRepo, FakeUsageRepo, InMemoryAccountUsageRepo, InMemoryAgentRepo,
     InMemoryAttachmentRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryIdentityUndoRepo,
-    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryProjectDataLinks,
-    InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo, InMemoryUploadRepo,
+    InMemoryLimitTimerRepo, InMemoryMessageRepo, InMemoryPermissionRepo, InMemoryPreviewRepo,
+    InMemoryProjectDataLinks, InMemoryProjectRepo, InMemoryReportRepo, InMemoryTaskRepo,
+    InMemoryUploadRepo,
 };
 pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};

@@ -291,7 +291,43 @@ agent: AgentId,
 /**
  * `true` to watch, `false` to stop.
  */
-on: boolean, } | { "type": "get_merge_queue", 
+on: boolean, } | { "type": "capture_preview_screenshot", 
+/**
+ * Agent that owns the server.
+ */
+agent: AgentId, 
+/**
+ * Port of the server.
+ */
+port: number, 
+/**
+ * Page path starting with `/`; `/` when omitted.
+ */
+path?: string, 
+/**
+ * Window width in pixels (320 to 3840); 1440 when omitted.
+ */
+width?: number, 
+/**
+ * Window height in pixels (240 to 2160); 900 when omitted.
+ */
+height?: number, 
+/**
+ * Page time to wait before the shot in milliseconds; 1500 when omitted.
+ */
+wait_ms?: number, } | { "type": "list_preview_screenshots", 
+/**
+ * Agent whose screenshots to list.
+ */
+agent: AgentId, 
+/**
+ * Maximum number of screenshots.
+ */
+limit: number, } | { "type": "get_preview_settings" } | { "type": "set_preview_settings", 
+/**
+ * Path of the Chrome, Chromium or Edge binary to use for screenshots.
+ */
+browser_path?: string, } | { "type": "get_merge_queue", 
 /**
  * Project whose queue to list.
  */

@@ -27,10 +27,10 @@ pub use repos::{
     SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
     SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo,
     SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo,
-    SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
-    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo,
-    SqliteUploadRepo, SqliteUsageRepo,
+    SqlitePreviewRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo,
+    SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo,
+    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo,
+    SqliteToolingRepo, SqliteUploadRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -177,6 +177,12 @@ impl Store {
     #[must_use]
     pub fn uploads(&self) -> SqliteUploadRepo {
         SqliteUploadRepo::new(self.db.clone())
+    }
+
+    /// Preview screenshots and settings sharing this store's connection.
+    #[must_use]
+    pub fn preview(&self) -> SqlitePreviewRepo {
+        SqlitePreviewRepo::new(self.db.clone())
     }
 
     /// Stored work-report repository sharing this store's connection.
