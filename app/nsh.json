@@ -35,7 +35,8 @@
     },
     "process": {
       "execute": [
-        "kas"
+        "kas",
+        "/bin/sh"
       ],
       "env": [
         "KAS_SCREENSHOT_DIR",

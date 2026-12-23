@@ -6,6 +6,7 @@ import type { ApiError, ErrorCode } from "../generated";
  */
 export type DaemonErrorKind =
   | "spawn_failed"
+  | "daemon_missing"
   | "not_reachable"
   | "unauthorized"
   | "version_mismatch"

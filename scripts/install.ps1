@@ -58,9 +58,27 @@ try {
     Copy-Item -Force $Exe (Join-Path $Dest 'kas.exe')
     Write-Host "Installed $(Join-Path $Dest 'kas.exe')"
 
-    $OnPath = ($env:PATH -split ';') -contains $Dest
-    if (-not $OnPath) {
-        Write-Host "Add it to your PATH:  setx PATH `"$Dest;%PATH%`""
+    # Put the folder on the user's PATH (HKCU\Environment) once, so the app and new terminals find kas.
+    # The raw value is edited (not the expanded one) so entries such as %USERPROFILE%\bin stay as written.
+    $Trimmed = $Dest.TrimEnd('\')
+    $Key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    try {
+        $UserPath = [string]$Key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $Entries = @($UserPath -split ';' | Where-Object { $_ })
+        $Listed = $Entries | Where-Object { $_.TrimEnd('\') -ieq $Trimmed }
+        if (-not $Listed) {
+            $Key.SetValue('Path', (($Entries + $Dest) -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+            # Tell Explorer the environment changed, so apps started from the Start menu see the new PATH.
+            Add-Type -Namespace Kas -Name Native -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Auto)] public static extern System.IntPtr SendMessageTimeout(System.IntPtr hWnd, uint Msg, System.UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out System.UIntPtr lpdwResult);'
+            $Result = [UIntPtr]::Zero
+            [void][Kas.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$Result)
+            Write-Host "Added $Dest to your user PATH. Restart the app and any open terminals so they see it."
+        }
+    } finally {
+        $Key.Close()
+    }
+    if (-not (($env:PATH -split ';') | Where-Object { $_.TrimEnd('\') -ieq $Trimmed })) {
+        $env:PATH = "$Dest;$env:PATH"
     }
     Write-Host ''
     Write-Host 'Next: run `kas service install --iroh`, then `kas pair` to connect your laptop.'

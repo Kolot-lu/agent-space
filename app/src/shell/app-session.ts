@@ -55,6 +55,7 @@ export function createAppSession() {
   const openMemory = signal(false);
   const report = signal<DoctorReport | null>(null);
   const doctorError = signal<string | null>(null);
+  const daemonMissing = signal<string | null>(null);
   const doctorLoading = signal(true);
   const providers = signal<ProviderInfo[] | null>(null);
   const projects = signal<Project[] | null>(null);
@@ -220,6 +221,7 @@ export function createAppSession() {
       ...doctorState,
       status,
       detail,
+      daemonMissing,
       projectsError,
       projectsLoading,
       clientRef: localClient,
@@ -266,6 +268,7 @@ export function createAppSession() {
     clearOpenMemory,
     report,
     doctorError,
+    daemonMissing,
     doctorLoading,
     providers,
     providerSetup,

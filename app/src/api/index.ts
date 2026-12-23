@@ -5,6 +5,7 @@ export {
   RECONNECT_BACKOFF_MS,
   defaultUiUrl,
 } from "./constants";
+export { installCommand } from "./daemon-binary";
 export { DaemonError, errorMessage, type DaemonErrorKind } from "./errors";
 export {
   createDaemonClient,

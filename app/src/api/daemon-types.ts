@@ -11,7 +11,7 @@ export type RunFn = (
 ) => Promise<{ code: number | null; stdout: string; stderr: string }>;
 
 export type EnsureDaemonOptions = {
-  /** Daemon binary; default `kas` (must match `capabilities.process.execute`). */
+  /** Daemon binary; default `KAS_BINARY`, else `kas` from PATH (see `daemonBinary`). */
   binary?: string;
   host?: string;
   port?: number;

@@ -31,8 +31,10 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           catalog={session.providers() ?? undefined}
           doctorReport={session.report()}
           doctorError={session.doctorError()}
+          daemonMissing={session.daemonMissing()}
           doctorLoading={session.doctorLoading()}
           onRecheckDoctor={session.recheckDoctor}
+          onRetryDaemon={() => void session.connectDaemon()}
           onContinue={session.goToProjects}
           onManage={() => session.openSettings("models")}
         />

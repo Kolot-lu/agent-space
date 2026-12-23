@@ -9,7 +9,7 @@ import {
   Panel,
   displayNameOf,
 } from "../../ui";
-import { DoctorScreen } from "../doctor";
+import { DaemonMissing, DoctorScreen } from "../doctor";
 import { ApiKeySheet } from "./api-key-sheet";
 import {
   providersAllowContinue,
@@ -29,10 +29,14 @@ export type ProvidersScreenProps = {
   readonly catalog?: readonly ProviderInfo[];
   readonly doctorReport?: DoctorReport | null;
   readonly doctorError?: string | null;
+  /** Install command when the daemon program was not found; shows the install card instead of setup. */
+  readonly daemonMissing?: string | null;
   readonly doctorLoading?: boolean;
   readonly onContinue?: () => void;
   readonly onManage?: () => void;
   readonly onRecheckDoctor?: () => void;
+  /** Starts the daemon again (the install card's Retry). */
+  readonly onRetryDaemon?: () => void;
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
 };
 
@@ -43,6 +47,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
   const showDoctor = signal(false);
   const apiKeyProvider = signal<string | null>(null);
   const store = props.store;
+  const missing = (): boolean => props.daemonMissing != null;
 
   function statuses(): ProviderSetupStatus[] {
     return store.statuses() ?? [];
@@ -110,7 +115,14 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
 
   return (
     <View testID="providers-root" class="flex-1 bg-background">
-      <If when={showDoctor()}>
+      <If when={missing()}>
+        <DaemonMissing
+          command={props.daemonMissing ?? ""}
+          onRetry={props.onRetryDaemon}
+          writeClipboard={props.writeClipboard}
+        />
+      </If>
+      <If when={!missing() && showDoctor()}>
         <View class="flex-1">
           <View class="px-6 pt-4">
             <Button
@@ -133,7 +145,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
         </View>
       </If>
 
-      <If when={!showDoctor()}>
+      <If when={!missing() && !showDoctor()}>
         <Scroll class="flex-1" contentClass="items-center px-6 py-10">
           <View class="w-full max-w-[980px] gap-5">
             <View class="flex-row items-center gap-3.5">

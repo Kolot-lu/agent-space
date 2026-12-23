@@ -132,6 +132,9 @@ jobs:
         run: |
           mkdir release
           cp parts/*/* release/
+          # The install scripts ship with every release (`.../releases/latest/download/install.sh`);
+          # they are not listed in SHA256SUMS: the daemon updater never downloads them.
+          cp scripts/install.sh scripts/install.ps1 release/
           cat parts/*/SHA256SUMS | LC_ALL=C sort -k2 | uniq > release/SHA256SUMS
           ls -l release
           # Every listed file must exist and match its checksum.

@@ -47,33 +47,36 @@ them.
 ## Install
 
 The app package does **not** contain the daemon yet, so install two things: the
-`kas` daemon, then the desktop app. The app starts `kas` itself; it looks for it on
-your `PATH`.
+`kas` daemon, then the desktop app. The app starts `kas` itself. It looks for it in
+this order: the path in `KAS_BINARY`, `kas` on your `PATH`, then the default install
+folder (`~/.local/bin` on macOS and Linux; `%LOCALAPPDATA%\kas\bin` on Windows via
+`PATH`, see below). If none is found, the app shows a "daemon not found" card with the
+install command.
 
 ### 1. Install the daemon (`kas`)
 
-macOS and Linux:
+The install scripts are files of every release. macOS and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Kolot-lu/agent-space/main/scripts/install.sh -o install.sh
-sh install.sh
+curl -fsSL https://github.com/Kolot-lu/agent-space/releases/latest/download/install.sh | sh
 ```
 
 This downloads the archive for your system from the
 [latest release](https://github.com/Kolot-lu/agent-space/releases/latest), verifies it
 against `SHA256SUMS` and installs `kas` into `~/.local/bin`. Set `KAS_INSTALL_DIR` to
-use another folder and `KAS_VERSION` to pin a version. If the folder is not on your
-`PATH`, the script prints the line to add.
+use another folder and `KAS_VERSION` to pin a version. An app started from the Finder
+or Dock finds `kas` in the default folder even when it is not on your shell `PATH`; in
+a terminal, add the folder to `PATH` (the script prints the line).
 
 Windows (PowerShell):
 
 ```powershell
-Invoke-WebRequest https://raw.githubusercontent.com/Kolot-lu/agent-space/main/scripts/install.ps1 -OutFile install.ps1
-powershell -ExecutionPolicy Bypass -File install.ps1
+irm https://github.com/Kolot-lu/agent-space/releases/latest/download/install.ps1 | iex
 ```
 
-This installs `kas.exe` into `%LOCALAPPDATA%\kas\bin` and tells you if that folder needs
-adding to `PATH`.
+This installs `kas.exe` into `%LOCALAPPDATA%\kas\bin` and adds that folder to your
+user `PATH`. **Restart the app** (and any open terminal) afterwards so it sees the new
+`PATH`.
 
 Check it with `kas --version` and `kas doctor`.
 
@@ -123,13 +126,12 @@ listed in `SHA256SUMS`.
 If you need to stop everything at once, use the Panic button in the app or run
 `kas panic --yes`.
 
-### If the app cannot start the daemon
+### If the app says the daemon was not found
 
-The app reports that it failed to spawn or reach `kas` when the daemon is not
-installed or not on the `PATH` the app sees. Apps started from the Finder or the Start
-menu may not see the `PATH` of your shell. Install `kas` into a folder that is on the
-system `PATH` (for example `KAS_INSTALL_DIR=/usr/local/bin sh install.sh`), or set
-`KAS_BINARY` to the full path of the binary when you start the app.
+The app shows a card with the install command for your system. Run it, then press
+**Retry** (on Windows, restart the app instead). To use a binary in another place, set
+`KAS_BINARY` to its full path when you start the app. If `kas` is installed but the
+app still cannot reach it, run `kas doctor` in a terminal.
 
 ## Updates
 

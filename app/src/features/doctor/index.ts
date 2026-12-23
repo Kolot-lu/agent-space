@@ -11,3 +11,4 @@ export {
   signedInLabel,
   problemSummary,
 } from "./status";
+export { DaemonMissing, type DaemonMissingProps } from "./daemon-missing";

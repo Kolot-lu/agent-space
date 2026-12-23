@@ -5,6 +5,12 @@ import {
   DEFAULT_UI_PORT,
   defaultUiUrl,
 } from "./constants";
+import {
+  daemonBinary,
+  daemonMissingError,
+  isMissingProgram,
+  withFallbackBinary,
+} from "./daemon-binary";
 import { DaemonError } from "./errors";
 import { parseKasVersionBuildId } from "./daemon-identity";
 import { defaultDaemonDataDir, loadOrCreateUiToken } from "./daemon-paths";
@@ -27,12 +33,13 @@ export { defaultDaemonDataDir, loadOrCreateUiToken, parseKasVersionBuildId };
  * Failures are {@link DaemonError} for Doctor.
  */
 export async function ensureDaemonRunning(
-  options: EnsureDaemonOptions,
+  given: EnsureDaemonOptions,
 ): Promise<EnsureDaemonResult> {
+  const options = await withFallbackBinary(given);
   const host = options.host ?? DEFAULT_UI_HOST;
   const port = options.port ?? DEFAULT_UI_PORT;
   const url = defaultUiUrl(host, port);
-  const binary = options.binary ?? process.env.KAS_BINARY ?? "kas";
+  const binary = daemonBinary(options);
   const probe = options.isReachable ?? ((u) => probeWebSocket(u, options.createSocket));
   if (await probe(url)) {
     return ensureCurrentBuild(url, binary, options, spawnAndWait);
@@ -63,6 +70,9 @@ async function spawnAndWait(
   try {
     child = spawnImpl(binary, args, { cwd, lines: true });
   } catch (error) {
+    if (isMissingProgram(error)) {
+      throw daemonMissingError(binary, error);
+    }
     throw new DaemonError("spawn_failed", `failed to spawn ${binary}`, {
       cause: error,
       detail: binary,

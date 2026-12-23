@@ -1,7 +1,10 @@
+import process from "process";
 import {
   createDaemonClient,
   defaultDaemonDataDir,
   ensureDaemonRunning,
+  DaemonError,
+  installCommand,
   errorMessage,
   loadOrCreateUiToken,
   type ConnStatus,
@@ -16,6 +19,8 @@ type ConnectState = DoctorLoadState & {
   readonly projectsError: { set: (value: string | null) => void; (): string | null };
   readonly doctorError: { set: (value: string | null) => void; (): string | null };
   readonly doctorLoading: { set: (value: boolean) => void };
+  /** Install command while the daemon program is missing; null otherwise. */
+  readonly daemonMissing?: { set: (value: string | null) => void };
   readonly projectsLoading: { set: (value: boolean) => void };
   readonly clientRef: {
     set: (value: DaemonClient | null) => void;
@@ -39,6 +44,7 @@ export function connectDaemon(state: ConnectState): Promise<void> {
     try {
       const dataDir = defaultDaemonDataDir();
       const token = await loadOrCreateUiToken(dataDir);
+      state.daemonMissing?.set(null);
       state.detail.set("ensuring daemon");
       const ensureResult = await ensureDaemonRunning({ dataDir, token });
       state.onEnsureResult?.(ensureResult);
@@ -71,6 +77,9 @@ export function connectDaemon(state: ConnectState): Promise<void> {
       client.start();
     } catch (error) {
       state.status.set("error");
+      if (error instanceof DaemonError && error.kind === "daemon_missing") {
+        state.daemonMissing?.set(error.detail ?? installCommand(process.platform));
+      }
       const message = errorMessage(error);
       state.detail.set(message);
       state.doctorError.set(message);
