@@ -8,6 +8,9 @@ mod export_cmd;
 mod import_cmd;
 mod pair_cmd;
 mod panic_cmd;
+mod service_args;
+mod service_cmd;
+mod service_env;
 mod shutdown;
 mod ssh_opener;
 mod ui_client;
@@ -25,6 +28,10 @@ pub use export_cmd::{
 pub use import_cmd::{ImportCliArgs, run_import, run_import_io};
 pub use pair_cmd::{PairCliArgs, run_pair, run_pair_io};
 pub use panic_cmd::{PanicCliArgs, run_panic_cli, run_panic_cli_io};
+pub use service_args::{
+    ServiceArgs, ServiceCommands, ServiceDataArgs, ServiceInstallArgs, ServiceLogsArgs,
+};
+pub use service_cmd::{ServiceContext, run_service, run_service_io};
 
 /// Waits for Ctrl-C or SIGTERM; shared by `kas serve` and `kas connect`.
 pub use shutdown::signal as shutdown_signal;

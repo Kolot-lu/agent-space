@@ -27,6 +27,8 @@ mod remote_iroh;
 mod remote_sidecar;
 mod review_corrections_ws;
 mod reviewer_e2e;
+mod service_cli;
+mod service_install_script;
 mod skills_e2e;
 mod state_block_e2e;
 mod templates_e2e;

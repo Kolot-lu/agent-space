@@ -1,5 +1,6 @@
 //! Command-line definition of the `kas` binary (parsing only; dispatch lives in `main`).
 
+use super::service_args::ServiceArgs;
 use crate::cli::ExecArgs;
 use crate::config::default_bind_addr;
 use clap::{Parser, Subcommand};
@@ -33,6 +34,8 @@ pub enum Commands {
     Pair(PairArgs),
     /// Run the laptop sidecar that connects to remote devices.
     Connect(ConnectArgs),
+    /// Install the daemon as a service that starts at boot or login.
+    Service(ServiceArgs),
     /// Write projects into a `.agentspace` file (works offline).
     Export(ExportArgs),
     /// Read a `.agentspace` file (works offline).
@@ -146,6 +149,9 @@ pub struct ServeArgs {
     /// Do not use the n0 public relays or the n0 address lookup.
     #[arg(long, requires = "iroh")]
     pub iroh_no_default_relays: bool,
+    /// Also append the log to this file (next to stderr).
+    #[arg(long)]
+    pub log_file: Option<PathBuf>,
 }
 
 /// How a client subcommand finds the running daemon.

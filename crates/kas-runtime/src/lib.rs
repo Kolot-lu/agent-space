@@ -25,6 +25,7 @@ mod run_log_prune;
 mod run_log_writer;
 mod screenshot;
 pub mod secrets;
+pub mod service;
 mod skills;
 mod storage;
 mod transfer_files;

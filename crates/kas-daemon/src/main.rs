@@ -8,7 +8,7 @@ use kas_daemon::{
     ConnectCliArgs, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs, PanicCliArgs,
     SchemaTooNewError, ServeArgs, compose, default_data_dir, init_tracing, migrate_legacy_data_dir,
     run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
-    run_import, run_pair, run_panic_cli, shutdown_signal, version_string,
+    run_import, run_pair, run_panic_cli, run_service, shutdown_signal, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -28,7 +28,12 @@ fn main() -> ExitCode {
         Ok(offset) => (offset, false),
         Err(_) => (UtcOffset::UTC, true),
     };
-    if let Err(err) = init_tracing() {
+    let cli = parse_cli();
+    let log_file = match &cli.command {
+        Commands::Serve(args) => args.log_file.as_deref(),
+        _ => None,
+    };
+    if let Err(err) = init_tracing(log_file) {
         // Subscriber may already be set in tests; keep going for the binary.
         eprintln!("tracing: {err}");
     }
@@ -47,16 +52,19 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    runtime.block_on(async_main(local_offset))
+    runtime.block_on(async_main(cli, local_offset))
 }
 
-async fn async_main(local_offset: UtcOffset) -> ExitCode {
+fn parse_cli() -> Cli {
     // Version includes runtime exe mtime/size; clap needs a `'static` string.
     let matches = Cli::command().version(version_static()).get_matches();
-    let cli = match Cli::from_arg_matches(&matches) {
+    match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
         Err(err) => err.exit(),
-    };
+    }
+}
+
+async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
     match cli.command {
         Commands::Serve(args) => match Box::pin(serve(args, local_offset)).await {
             Ok(()) => ExitCode::SUCCESS,
@@ -112,6 +120,7 @@ async fn async_main(local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
+        Commands::Service(args) => run_service(args),
         Commands::Export(args) => {
             run_export(ExportCliArgs {
                 data_dir: args.data_dir,
