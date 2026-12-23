@@ -125,19 +125,32 @@ fn key_of(conn: &Connection) -> ClientKey {
 async fn serve_peer(incoming: Incoming, gate: &dyn PeerGate, ui: SocketAddr) -> Result<(), String> {
     let conn = incoming.await.map_err(|err| err.to_string())?;
     let key = key_of(&conn);
+    // The door: a refused peer never gets to open a stream.
+    refuse_unless_allowed(&conn, gate, &key).await?;
     loop {
-        // Checked again for every stream, so a revoked client loses access at once.
-        if !gate.allows(&key).await {
-            conn.close(CLOSE_UNAUTHORIZED.into(), b"unauthorized");
-            return Err("peer refused".into());
-        }
         let Ok((send, recv)) = conn.accept_bi().await else {
             return Ok(());
         };
+        // Checked again as each stream arrives (not before waiting for it), so a revoked client
+        // loses access at once, and a stranger whose pairing code was just redeemed by the
+        // previous stream is judged after its client was saved, not in between.
+        refuse_unless_allowed(&conn, gate, &key).await?;
         tokio::spawn(async move {
             if let Ok(local) = TcpStream::connect(ui).await {
                 super::pipe(send, recv, local).await;
             }
         });
     }
+}
+
+async fn refuse_unless_allowed(
+    conn: &Connection,
+    gate: &dyn PeerGate,
+    key: &ClientKey,
+) -> Result<(), String> {
+    if gate.allows(key).await {
+        return Ok(());
+    }
+    conn.close(CLOSE_UNAUTHORIZED.into(), b"unauthorized");
+    Err("peer refused".into())
 }
