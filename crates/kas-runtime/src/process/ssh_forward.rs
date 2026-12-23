@@ -25,6 +25,9 @@ pub struct SshForwardSpec {
     pub identity_file: Option<PathBuf>,
     /// Port on the remote machine's loopback to forward to.
     pub remote_port: u16,
+    /// `ControlPath` template (ssh expands `%C`). When set the tunnel is also a multiplexing
+    /// master, so more forwards can be added to it later with `ssh -O forward`.
+    pub control_path: Option<String>,
 }
 
 impl SshForwardSpec {
@@ -47,6 +50,16 @@ impl SshForwardSpec {
             "-o".into(),
             "ServerAliveInterval=15".into(),
         ];
+        if let Some(control) = &self.control_path {
+            args.extend([
+                "-o".into(),
+                "ControlMaster=auto".into(),
+                "-o".into(),
+                format!("ControlPath={control}"),
+                "-o".into(),
+                "ControlPersist=no".into(),
+            ]);
+        }
         if let Some(port) = self.port {
             args.extend(["-p".into(), port.to_string()]);
         }
@@ -96,7 +109,18 @@ impl SshForward {
         program: impl AsRef<OsStr>,
         spec: &SshForwardSpec,
     ) -> Result<Self, RuntimeError> {
-        let local_port = pick_port().await?;
+        Self::open_on(program, spec, pick_port().await?).await
+    }
+
+    /// Like [`SshForward::open_program`] on a local port the caller already chose.
+    ///
+    /// # Errors
+    /// See [`SshForward::open`].
+    pub async fn open_on(
+        program: impl AsRef<OsStr>,
+        spec: &SshForwardSpec,
+        local_port: u16,
+    ) -> Result<Self, RuntimeError> {
         let args = spec.args(local_port)?;
         let child = ProcessRunner::new()
             .spawn(program, &args, &std::env::temp_dir(), &[])
@@ -192,7 +216,29 @@ mod tests {
             port: None,
             identity_file: None,
             remote_port: 7420,
+            control_path: None,
         }
+    }
+
+    #[test]
+    fn the_master_options_follow_the_keepalive_and_precede_the_target() {
+        let master = SshForwardSpec {
+            control_path: Some("/run/kas/cm-%C".into()),
+            ..spec()
+        };
+        let args = master.args(41000).expect("args");
+        assert_eq!(
+            args[9..],
+            [
+                "-o",
+                "ControlMaster=auto",
+                "-o",
+                "ControlPath=/run/kas/cm-%C",
+                "-o",
+                "ControlPersist=no",
+                "user@example.invalid",
+            ]
+        );
     }
 
     #[test]

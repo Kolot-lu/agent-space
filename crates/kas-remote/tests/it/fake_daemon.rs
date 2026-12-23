@@ -22,6 +22,8 @@ pub(crate) const GOOD_CODE: &str = "ABCDE-FGHJK";
 pub(crate) enum Behaviour {
     Normal,
     VersionMismatch,
+    /// A device that may only read.
+    ViewOnly,
 }
 
 pub(crate) struct FakeDaemon {
@@ -133,7 +135,11 @@ async fn serve(
                 send(&mut ws, &rejected(ErrorCode::VersionMismatch, text)).await;
                 return;
             }
-            handshake(&mut ws, keys, &client_key, &nonce_c).await;
+            let permission = match behaviour {
+                Behaviour::ViewOnly => DevicePermission::ViewOnly,
+                _ => DevicePermission::Full,
+            };
+            handshake(&mut ws, keys, &client_key, &nonce_c, permission).await;
             if target.starts_with("/forward/") {
                 log.lock().unwrap().push(format!("forward {target}"));
                 echo(&mut ws).await;
@@ -145,7 +151,13 @@ async fn serve(
     }
 }
 
-async fn handshake(ws: &mut Ws, keys: &DeviceKeys, client_key: &str, nonce_c: &str) {
+async fn handshake(
+    ws: &mut Ws,
+    keys: &DeviceKeys,
+    client_key: &str,
+    nonce_c: &str,
+    permission: DevicePermission,
+) {
     let client = ClientKey::from_b64(client_key).expect("client key");
     let nonce_c: [u8; 32] = STANDARD.decode(nonce_c).unwrap().try_into().unwrap();
     let nonce_s = [7u8; 32];
@@ -160,15 +172,19 @@ async fn handshake(ws: &mut Ws, keys: &DeviceKeys, client_key: &str, nonce_c: &s
     )
     .await;
     let _proof = next_client(ws).await;
-    send(ws, &welcome()).await;
+    send(ws, &welcome_for(permission)).await;
 }
 
 pub(crate) fn welcome() -> ServerMessage {
+    welcome_for(DevicePermission::Full)
+}
+
+fn welcome_for(permission: DevicePermission) -> ServerMessage {
     ServerMessage::Welcome {
         protocol_version: 1,
         daemon_version: "fake-1".into(),
         build_id: Some("abc".into()),
-        permission: Some(DevicePermission::Full),
+        permission: Some(permission),
     }
 }
 
@@ -196,14 +212,16 @@ async fn session(ws: &mut Ws, pong_delay: Duration, log: &Mutex<Vec<String>>) {
         match ws.next().await {
             Some(Ok(Message::Text(text))) => {
                 log.lock().unwrap().push(text.as_str().to_owned());
-                if let Ok(ClientMessage::Request { id, .. }) = serde_json::from_str(text.as_str()) {
+                if let Ok(ClientMessage::Request { id, command }) =
+                    serde_json::from_str(text.as_str())
+                {
+                    let output =
+                        super::preview_fake::answer(&command).unwrap_or(CommandOutput::Done);
                     send(
                         ws,
                         &ServerMessage::Response {
                             id,
-                            outcome: Outcome::Success {
-                                output: CommandOutput::Done,
-                            },
+                            outcome: Outcome::Success { output },
                         },
                     )
                     .await;

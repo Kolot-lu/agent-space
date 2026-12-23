@@ -16,7 +16,7 @@ pub mod testing;
 pub use connect::{
     ConnectError, DEFAULT_LISTEN, DirectOpener, ForwardAuth, ForwardError, ForwardRequest,
     ForwardTransport, IrohOpener, LinkError, OpenedForward, OpenedTransport, Sidecar,
-    SidecarOptions, TransportError, TransportOpener, Tunnel,
+    SidecarOptions, SshForwards, SshPortForwarder, TransportError, TransportOpener, Tunnel,
 };
 pub use crypto::Ed25519DeviceCrypto;
 pub use device_id::{DeviceId, fingerprint};

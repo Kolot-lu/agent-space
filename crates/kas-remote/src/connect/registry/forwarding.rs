@@ -4,7 +4,7 @@ use super::{Registry, Reply, failure, not_found};
 use crate::connect::forward::{ForwardAuth, ForwardError, Forwards};
 use crate::connect::link::Endpoint;
 use kas_domain::ClientKey;
-use kas_protocol::{ControlEvent, ControlOutput, DeviceStatus, ErrorCode, Transport};
+use kas_protocol::{ControlEvent, ControlOutput, DeviceStatus, ErrorCode};
 use std::sync::Arc;
 
 impl Registry {
@@ -28,10 +28,7 @@ impl Registry {
             ));
         };
         let Some(forwarder) = forwarder else {
-            let unsupported = match record.transport {
-                Transport::Ssh { .. } => "Forwarding over SSH arrives in a later update.",
-                _ => "this connection cannot forward ports",
-            };
+            let unsupported = "this connection cannot forward ports";
             return Err(ForwardError::Unsupported(unsupported.into()).api());
         };
         let pinned = ClientKey::from_b64(&record.daemon_key)

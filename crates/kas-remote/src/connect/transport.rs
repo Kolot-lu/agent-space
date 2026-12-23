@@ -55,8 +55,8 @@ impl OpenedTransport {
         }
     }
 
-    /// Lets the link forward device ports through `forwarder`. A transport that cannot (ssh
-    /// for now) leaves it unset.
+    /// Lets the link forward device ports through `forwarder`. A transport that cannot leaves
+    /// it unset.
     #[must_use]
     pub fn with_forwarder(mut self, forwarder: Arc<dyn ForwardTransport>) -> Self {
         self.forwarder = Some(forwarder);

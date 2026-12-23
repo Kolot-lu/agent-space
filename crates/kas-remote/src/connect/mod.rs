@@ -20,7 +20,8 @@ mod transport;
 pub use direct::DirectOpener;
 pub use error::{ConnectError, LinkError};
 pub use forward::{
-    ForwardAuth, ForwardError, ForwardRequest, ForwardTransport, OpenedForward, Tunnel,
+    ForwardAuth, ForwardError, ForwardRequest, ForwardTransport, OpenedForward, SshForwards,
+    SshPortForwarder, Tunnel,
 };
 pub use iroh_opener::IrohOpener;
 pub use server::{DEFAULT_LISTEN, Sidecar, SidecarOptions};

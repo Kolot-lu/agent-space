@@ -10,6 +10,7 @@ fn spec(target: &str) -> SshForwardSpec {
         port: None,
         identity_file: None,
         remote_port: 7420,
+        control_path: None,
     }
 }
 

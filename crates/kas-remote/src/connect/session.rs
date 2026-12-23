@@ -26,6 +26,8 @@ pub(crate) struct DeviceConn {
     pub(crate) ws: Ws,
     /// The daemon's `Welcome` frame exactly as received.
     pub(crate) welcome_text: String,
+    /// What the device allows this laptop; `None` when the daemon did not say.
+    pub(crate) permission: Option<DevicePermission>,
 }
 
 /// What a successful pairing returned.
@@ -194,7 +196,11 @@ pub(crate) async fn open_device(
     )
     .await?;
     match recv(&mut ws).await? {
-        (welcome_text, ServerMessage::Welcome { .. }) => Ok(DeviceConn { ws, welcome_text }),
+        (welcome_text, ServerMessage::Welcome { permission, .. }) => Ok(DeviceConn {
+            ws,
+            welcome_text,
+            permission,
+        }),
         (_, ServerMessage::Rejected { error }) => Err(rejected(&error)),
         _ => Err(LinkError::Protocol("expected a welcome".into())),
     }

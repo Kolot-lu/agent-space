@@ -7,4 +7,6 @@ mod fake_daemon;
 mod forward;
 mod iroh;
 mod pairing_proxy;
+mod preview_fake;
+mod ssh_forward;
 mod status;

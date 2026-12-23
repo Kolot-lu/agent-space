@@ -208,7 +208,7 @@ async fn stopping_the_sidecar_closes_every_listener() {
     assert_refused(forward.local_port).await;
 }
 
-/// An ssh-like opener: a transport with no forwarding, pointing at the scripted daemon.
+/// An opener whose transport has no forwarder, pointing at the scripted daemon.
 struct NoForward(String);
 
 #[async_trait::async_trait]
@@ -223,7 +223,7 @@ impl TransportOpener for NoForward {
 }
 
 #[tokio::test]
-async fn an_ssh_device_gets_the_later_update_message() {
+async fn a_connection_without_a_forwarder_cannot_forward() {
     let fake = start(2, Behaviour::Normal, core::time::Duration::from_millis(1)).await;
     let rig = Rig::start_with({
         let url = fake.url();
@@ -240,10 +240,7 @@ async fn an_ssh_device_gets_the_later_update_message() {
     let record = device_of(control.add_over("vps", transport, GOOD_CODE).await);
     control.online(&record.id).await;
     let error = failure_of(try_open(&mut control, &record.id, 5173, None).await);
-    assert_eq!(
-        error.message,
-        "Forwarding over SSH arrives in a later update."
-    );
+    assert_eq!(error.message, "this connection cannot forward ports");
     rig.stop().await;
 }
 
