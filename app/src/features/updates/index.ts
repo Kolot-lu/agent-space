@@ -6,10 +6,12 @@ export { DeviceUpdateRow, type DeviceUpdateRowProps } from "./device-row";
 export { ForceUpdateSheet } from "./force-sheet";
 export {
   createMismatchController,
+  createRemoteMismatches,
   REMOTE_MISMATCH_TEXT,
   type MismatchController,
+  type RemoteMismatches,
   type MismatchState,
 } from "./mismatch";
-export { MismatchBanner, RemoteMismatchNote } from "./mismatch-banner";
+export { MismatchBanner, RemoteMismatchActions, RemoteMismatchNote } from "./mismatch-banner";
 export { UpdatesSettings, type UpdatesSettingsProps } from "./settings-card";
 export { createUpdateHub, createUpdateStore, type UpdateHub, type UpdateStore } from "./store";

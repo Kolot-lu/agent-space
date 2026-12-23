@@ -1,7 +1,8 @@
 //! `/devices/<id>/ui`: terminates the app's connection and relays frames to the device's daemon.
 
+use super::maintenance::{self, Opened};
 use super::server::{ConnectState, check_hello};
-use super::session::{DeviceConn, Ws, open_device};
+use super::session::Ws;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
 use kas_domain::ClientKey;
@@ -26,18 +27,38 @@ fn error(code: ErrorCode, message: &str) -> ApiError {
 }
 
 pub(super) async fn serve(mut socket: WebSocket, device: String, state: ConnectState) {
-    let Some(conn) = connect(&mut socket, &device, &state).await else {
-        return;
+    let (daemon, first, mode) = match connect(&mut socket, &device, &state).await {
+        Some(Opened::Ready(conn)) => (conn.ws, vec![conn.welcome_text], Mode::Session),
+        Some(Opened::Maintenance(m)) => (
+            m.ws,
+            vec![m.rejection_text, m.hello_text],
+            Mode::Maintenance,
+        ),
+        None => return,
     };
-    let welcome = Message::Text(conn.welcome_text.as_str().into());
-    if socket.send(welcome).await.is_err() {
-        return;
+    for text in first {
+        if socket
+            .send(Message::Text(text.as_str().into()))
+            .await
+            .is_err()
+        {
+            return;
+        }
     }
-    relay(socket, conn.ws, state.closing.clone()).await;
+    relay(socket, daemon, state.closing.clone(), mode).await;
+}
+
+/// What the relay lets through.
+#[derive(Clone, Copy)]
+enum Mode {
+    /// Requests go up, everything else comes down.
+    Session,
+    /// Only the frozen maintenance frames pass; anything else ends the session.
+    Maintenance,
 }
 
 /// Authenticates the app, then opens the device session. `None` after a rejection was sent.
-async fn connect(socket: &mut WebSocket, device: &str, state: &ConnectState) -> Option<DeviceConn> {
+async fn connect(socket: &mut WebSocket, device: &str, state: &ConnectState) -> Option<Opened> {
     let first = tokio::time::timeout(HELLO_TIMEOUT, socket.recv()).await;
     let Ok(Some(Ok(Message::Text(text)))) = first else {
         return None;
@@ -76,7 +97,7 @@ async fn connect(socket: &mut WebSocket, device: &str, state: &ConnectState) -> 
         .await;
         return None;
     };
-    match open_device(&url, state.registry.keys(), pinned).await {
+    match maintenance::open(&url, state.registry.keys(), pinned).await {
         Ok(conn) => Some(conn),
         Err(err) => {
             reject(socket, err.api()).await;
@@ -90,13 +111,14 @@ async fn relay(
     mut app: WebSocket,
     mut daemon: Ws,
     mut closing: tokio::sync::watch::Receiver<bool>,
+    mode: Mode,
 ) {
     loop {
         tokio::select! {
-            frame = app.recv() => if !to_daemon(frame, &mut daemon).await {
+            frame = app.recv() => if !to_daemon(frame, &mut daemon, mode).await {
                 break;
             },
-            frame = daemon.next() => if !to_app(frame, &mut app).await {
+            frame = daemon.next() => if !to_app(frame, &mut app, mode).await {
                 break;
             },
             _ = closing.changed() => break,
@@ -107,17 +129,28 @@ async fn relay(
 }
 
 /// Passes one frame from the app up. `false` ends the relay.
-async fn to_daemon(frame: Option<Result<Message, axum::Error>>, daemon: &mut Ws) -> bool {
+async fn to_daemon(
+    frame: Option<Result<Message, axum::Error>>,
+    daemon: &mut Ws,
+    mode: Mode,
+) -> bool {
     match frame {
         // Only requests go up; a second hello or device frame is not the app's to send.
-        Some(Ok(Message::Text(text))) => {
-            let is_request = matches!(
-                serde_json::from_str(text.as_str()),
-                Ok(ClientMessage::Request { .. })
-            );
-            !is_request || daemon.send(Upstream::text(text.as_str())).await.is_ok()
-        }
+        Some(Ok(Message::Text(text))) => match mode {
+            Mode::Session => {
+                let is_request = matches!(
+                    serde_json::from_str(text.as_str()),
+                    Ok(ClientMessage::Request { .. })
+                );
+                !is_request || daemon.send(Upstream::text(text.as_str())).await.is_ok()
+            }
+            Mode::Maintenance => {
+                maintenance::is_request(text.as_str())
+                    && daemon.send(Upstream::text(text.as_str())).await.is_ok()
+            }
+        },
         Some(Ok(Message::Close(_)) | Err(_)) | None => false,
+        Some(Ok(Message::Binary(_))) => !matches!(mode, Mode::Maintenance),
         Some(Ok(_)) => true,
     }
 }
@@ -126,10 +159,12 @@ async fn to_daemon(frame: Option<Result<Message, axum::Error>>, daemon: &mut Ws)
 async fn to_app(
     frame: Option<Result<Upstream, tokio_tungstenite::tungstenite::Error>>,
     app: &mut WebSocket,
+    mode: Mode,
 ) -> bool {
     match frame {
         Some(Ok(Upstream::Text(text))) => {
-            app.send(Message::Text(text.as_str().into())).await.is_ok()
+            let allowed = matches!(mode, Mode::Session) || maintenance::is_reply(text.as_str());
+            allowed && app.send(Message::Text(text.as_str().into())).await.is_ok()
         }
         Some(Ok(Upstream::Close(_)) | Err(_)) | None => false,
         Some(Ok(_)) => true,

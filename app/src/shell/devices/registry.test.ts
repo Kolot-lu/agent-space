@@ -111,3 +111,35 @@ test("remote clients are built only through the sidecar url, so no local daemon 
   expect(isRemoteClient(registry.client(LOCAL_DEVICE))).toBe(false);
   registry.dispose();
 });
+
+test("a protocol mismatch reaches the mismatch hook and a later welcome clears it", async () => {
+  const sidecar = createFakeSidecar({ devices: [VPS], statuses: { [VPS.id]: { state: "incompatible" } } });
+  const seen: string[] = [];
+  const fakes = new Map<string, FakeDevice>();
+  const registry = createDeviceRegistry({
+    localName: "This Mac",
+    localClient: () => null,
+    localVersion: () => "1.0.0",
+    onMismatch: (id, client) => seen.push(`mismatch ${id} ${client.device}`),
+    onMatch: (id) => seen.push(`match ${id}`),
+    createClient: (device, hooks) => {
+      const fake = createFakeDevice({
+        device: device.id,
+        answer: () => ({ type: "done" }),
+        onWelcome: hooks.onWelcome,
+        onError: hooks.onError,
+      });
+      fakes.set(device.id, fake);
+      return fake.client;
+    },
+    onReconnected: () => undefined,
+  });
+  await registry.attach(sidecar, deviceOps(sidecar));
+  fakes.get(VPS.id)!.mismatch();
+  await wait(10);
+  expect(seen).toEqual([`mismatch ${VPS.id} ${VPS.id}`]);
+  fakes.get(VPS.id)!.welcome();
+  await wait(10);
+  expect(seen[1]).toBe(`match ${VPS.id}`);
+  registry.dispose();
+});

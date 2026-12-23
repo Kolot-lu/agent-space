@@ -11,6 +11,7 @@ import {
 } from "../../api";
 import type { UpdateSettings, UpdateStatus } from "../../generated";
 import type { StoragePort } from "../../shell/notifications/ports";
+import { createRemoteMismatches, type MismatchControllerOptions } from "./mismatch";
 
 export type UpdateAction = "check" | "apply" | "cancel" | "settings";
 
@@ -146,7 +147,7 @@ export function createUpdateStore(options: UpdateStoreOptions = {}) {
 export type UpdateStore = ReturnType<typeof createUpdateStore>;
 
 /** One store per connected daemon: this device plus each remote device on demand. */
-export function createUpdateHub(storage?: StoragePort) {
+export function createUpdateHub(storage?: StoragePort, mismatch?: MismatchControllerOptions) {
   const local = createUpdateStore({ storage, key: "local" });
   const remote = new Map<string, { store: UpdateStore; client: DaemonClient }>();
 
@@ -173,7 +174,9 @@ export function createUpdateHub(storage?: StoragePort) {
     remote.clear();
   }
 
-  return { local, of, dispose };
+  const mismatches = createRemoteMismatches(mismatch ?? { updateApp: async () => undefined });
+
+  return { local, of, dispose, mismatches };
 }
 
 export type UpdateHub = ReturnType<typeof createUpdateHub>;

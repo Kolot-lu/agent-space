@@ -9,6 +9,7 @@ mod forward;
 mod iroh_opener;
 mod iroh_target;
 mod link;
+mod maintenance;
 mod proxy;
 mod registry;
 mod server;

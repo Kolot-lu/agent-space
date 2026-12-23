@@ -32,6 +32,10 @@ export type DeviceSessionOptions = {
   /** Test seam: replaces starting `kas connect`. */
   readonly connect?: () => Promise<{ sidecar: SidecarClient; token: string } | null>;
   readonly createClient?: Parameters<typeof createDeviceRegistry>[0]["createClient"];
+  /** A remote daemon rejected the hello for a protocol mismatch and offers a maintenance session. */
+  readonly onMismatch?: (device: string, client: DaemonClient) => void;
+  /** A remote daemon welcomed the app again: the protocols match. */
+  readonly onMatch?: (device: string) => void;
   /** Called whenever the set of online clients may have changed. */
   readonly onSync?: () => void;
   /** Called when the session starts (once the local daemon is connected). */
@@ -66,6 +70,8 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     localClient: options.localClient,
     localVersion: options.localVersion,
     onChange: () => sync(),
+    onMismatch: options.onMismatch,
+    onMatch: options.onMatch,
     createClient:
       options.createClient ??
       ((device, hooks) =>
@@ -74,6 +80,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
           token,
           onOutcome: hooks.onOutcome,
           onWelcome: hooks.onWelcome,
+          onError: hooks.onError,
         })),
     onReconnected: (device, client, tracker) => {
       void resyncDevice(client, device, tracker).then(

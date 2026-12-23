@@ -99,3 +99,23 @@ export function createMismatchController(options: MismatchControllerOptions) {
 }
 
 export type MismatchController = ReturnType<typeof createMismatchController>;
+
+/** One mismatch flow per remote device, created on first use (the sidecar relays maintenance frames). */
+export function createRemoteMismatches(options: MismatchControllerOptions) {
+  const controllers = new Map<string, MismatchController>();
+  function of(device: string): MismatchController {
+    let found = controllers.get(device);
+    if (found == null) {
+      found = createMismatchController(options);
+      controllers.set(device, found);
+    }
+    return found;
+  }
+  return {
+    of,
+    begin: (device: string, client: DaemonClient) => of(device).begin(client),
+    clear: (device: string) => of(device).clear(),
+  };
+}
+
+export type RemoteMismatches = ReturnType<typeof createRemoteMismatches>;

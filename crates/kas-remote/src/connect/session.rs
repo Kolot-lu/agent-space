@@ -70,7 +70,7 @@ pub(crate) async fn recv(ws: &mut Ws) -> Result<(String, ServerMessage), LinkErr
 }
 
 /// Next frame; pings are answered on the way, a close or error is [`LinkError::Closed`].
-async fn next_frame(ws: &mut Ws) -> Result<Message, LinkError> {
+pub(crate) async fn next_frame(ws: &mut Ws) -> Result<Message, LinkError> {
     loop {
         match ws.next().await {
             Some(Ok(Message::Ping(payload))) => pong(ws, payload).await?,
@@ -97,7 +97,7 @@ pub(crate) async fn send(ws: &mut Ws, message: &ClientMessage) -> Result<(), Lin
         .map_err(|_| LinkError::Closed)
 }
 
-fn rejected(error: &ApiError) -> LinkError {
+pub(crate) fn rejected(error: &ApiError) -> LinkError {
     match error.code {
         ErrorCode::Unauthorized => LinkError::Unauthorized,
         ErrorCode::RateLimited => LinkError::RateLimited,
@@ -160,6 +160,24 @@ pub(crate) async fn open_device(
     keys: &DeviceKeys,
     pinned: ClientKey,
 ) -> Result<DeviceConn, LinkError> {
+    let mut ws = prove(url, keys, pinned).await?;
+    match recv(&mut ws).await? {
+        (welcome_text, ServerMessage::Welcome { permission, .. }) => Ok(DeviceConn {
+            ws,
+            welcome_text,
+            permission,
+        }),
+        (_, ServerMessage::Rejected { error }) => Err(rejected(&error)),
+        _ => Err(LinkError::Protocol("expected a welcome".into())),
+    }
+}
+
+/// Dials `url` and sends the signed proof; the daemon's verdict is the next frame.
+pub(crate) async fn prove(
+    url: &str,
+    keys: &DeviceKeys,
+    pinned: ClientKey,
+) -> Result<Ws, LinkError> {
     let mut ws = dial(url).await?;
     let attempt = ClientHandshake::new(keys, pinned)
         .map_err(|_| LinkError::Protocol("system random source failed".into()))?;
@@ -195,15 +213,7 @@ pub(crate) async fn open_device(
         },
     )
     .await?;
-    match recv(&mut ws).await? {
-        (welcome_text, ServerMessage::Welcome { permission, .. }) => Ok(DeviceConn {
-            ws,
-            welcome_text,
-            permission,
-        }),
-        (_, ServerMessage::Rejected { error }) => Err(rejected(&error)),
-        _ => Err(LinkError::Protocol("expected a welcome".into())),
-    }
+    Ok(ws)
 }
 
 /// One WebSocket ping; returns the round trip in milliseconds.

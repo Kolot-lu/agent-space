@@ -11,7 +11,13 @@ import { createMismatchController } from "./mismatch";
 import { MismatchBanner } from "./mismatch-banner";
 import { createUpdateStore } from "./store";
 
-export type PartsView = "mismatch-older" | "mismatch-newer" | "device-full" | "device-view-only" | "device-incompatible";
+export type PartsView =
+  | "mismatch-older"
+  | "mismatch-newer"
+  | "device-full"
+  | "device-view-only"
+  | "device-incompatible"
+  | "device-incompatible-relayed";
 
 const OLDER = 1;
 const NEWER = 9;
@@ -60,6 +66,7 @@ const DEVICE: Record<string, { record: DeviceRecord; status: DeviceStatus }> = {
   "device-full": { record: DEVICE_VPS, status: STATUSES["dev-build"]! },
   "device-view-only": { record: { ...DEVICE_HOME, last_seen: NOW - 60_000 }, status: STATUSES["dev-build"]! },
   "device-incompatible": { record: DEVICE_OLD, status: STATUSES["dev-old"]! },
+  "device-incompatible-relayed": { record: DEVICE_OLD, status: STATUSES["dev-old"]! },
 };
 
 /** Mounts the mismatch banner or a device card with its update row. */
@@ -76,8 +83,8 @@ export function mountPartsHarness(view: PartsView): void {
       untracked(() => {
         ready.set(true);
         store.bind(fake.client);
-        if (view.startsWith("mismatch")) {
-          const client = mismatchedClient(view === "mismatch-older" ? OLDER : NEWER);
+        if (view.startsWith("mismatch") || view === "device-incompatible-relayed") {
+          const client = mismatchedClient(view === "mismatch-newer" ? NEWER : OLDER);
           client.start();
           void mismatch.begin(client);
         }
@@ -97,7 +104,8 @@ export function mountPartsHarness(view: PartsView): void {
               status={device!.status}
               nowMs={NOW}
               error={null}
-              updateStore={view === "device-incompatible" ? null : store}
+              updateStore={view.startsWith("device-incompatible") ? null : store}
+              mismatch={view === "device-incompatible-relayed" ? mismatch : undefined}
               onRename={async () => true}
               onReconnect={() => undefined}
               onChange={() => undefined}

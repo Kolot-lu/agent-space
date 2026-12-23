@@ -157,7 +157,12 @@ export function AppShell(props: { readonly session: AppSession }) {
         of={session.devices.registry.entries().filter((e) => e.state === "incompatible")}
         key={(e) => e.id}
       >
-        {(device) => <RemoteMismatchNote deviceName={device().name} />}
+        {(device) => (
+          <RemoteMismatchNote
+            deviceName={device().name}
+            controller={session.updates.hub.mismatches.of(device().id)}
+          />
+        )}
       </Each>
       <UpdateBanner
         controller={session.updates.controller}

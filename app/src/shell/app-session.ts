@@ -79,6 +79,8 @@ export function createAppSession() {
     localName: process.platform === "darwin" ? "This Mac" : "This computer",
     localClient: () => localClient(),
     localVersion: () => localVersion(),
+    onMismatch: (id, client) => void updates.hub.mismatches.begin(id, client),
+    onMatch: (id) => updates.hub.mismatches.clear(id),
   }, () => ({ projects, projectDeviceNote: projectDevices.note, openProject: openWorkspace,
     openAgent: pending.openAgent, openDevices: () => openSettings("devices") }));
   const projectDevices = createProjectDevices({

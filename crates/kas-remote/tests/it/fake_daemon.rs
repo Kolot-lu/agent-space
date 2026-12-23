@@ -24,6 +24,10 @@ pub(crate) enum Behaviour {
     VersionMismatch,
     /// A device that may only read.
     ViewOnly,
+    /// Another protocol; the device is authenticated and gets a maintenance session.
+    Maintenance(DevicePermission),
+    /// Another protocol; the device's proof is refused.
+    MismatchUnauthorized,
 }
 
 pub(crate) struct FakeDaemon {
@@ -69,9 +73,9 @@ pub(crate) async fn start(seed: u8, behaviour: Behaviour, pong_delay: Duration) 
     }
 }
 
-type Ws = tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>;
+pub(super) type Ws = tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>;
 
-async fn send(ws: &mut Ws, message: &ServerMessage) {
+pub(super) async fn send(ws: &mut Ws, message: &ServerMessage) {
     let text = serde_json::to_string(message).expect("json");
     let _ = ws.send(Message::text(text)).await;
 }
@@ -135,6 +139,16 @@ async fn serve(
                 send(&mut ws, &rejected(ErrorCode::VersionMismatch, text)).await;
                 return;
             }
+            if let Behaviour::Maintenance(permission) = behaviour {
+                authenticate(&mut ws, keys, &client_key, &nonce_c).await;
+                super::maintenance_fake::serve(&mut ws, permission, &log).await;
+                return;
+            }
+            if matches!(behaviour, Behaviour::MismatchUnauthorized) {
+                authenticate(&mut ws, keys, &client_key, &nonce_c).await;
+                send(&mut ws, &rejected(ErrorCode::Unauthorized, "unauthorized")).await;
+                return;
+            }
             let permission = match behaviour {
                 Behaviour::ViewOnly => DevicePermission::ViewOnly,
                 _ => DevicePermission::Full,
@@ -158,6 +172,12 @@ async fn handshake(
     nonce_c: &str,
     permission: DevicePermission,
 ) {
+    authenticate(ws, keys, client_key, nonce_c).await;
+    send(ws, &welcome_for(permission)).await;
+}
+
+/// Challenge and proof; the verdict frame is left to the caller.
+pub(super) async fn authenticate(ws: &mut Ws, keys: &DeviceKeys, client_key: &str, nonce_c: &str) {
     let client = ClientKey::from_b64(client_key).expect("client key");
     let nonce_c: [u8; 32] = STANDARD.decode(nonce_c).unwrap().try_into().unwrap();
     let nonce_s = [7u8; 32];
@@ -172,7 +192,6 @@ async fn handshake(
     )
     .await;
     let _proof = next_client(ws).await;
-    send(ws, &welcome_for(permission)).await;
 }
 
 pub(crate) fn welcome() -> ServerMessage {

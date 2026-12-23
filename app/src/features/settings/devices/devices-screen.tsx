@@ -117,6 +117,7 @@ function DevicesBody(props: {
                   nowMs={now()}
                   error={failure(device().id)}
                   updateStore={updateStore}
+                  mismatch={props.updateHub?.mismatches.of(device().id)}
                   onRename={(name) => devices.rename(device().id, name)}
                   onReconnect={() => {
                     void devices.reconnect(device().id);

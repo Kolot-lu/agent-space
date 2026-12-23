@@ -31,3 +31,10 @@ test("an incompatible remote device explains how to update it", async () => {
   expect(texts(app)).toContain("kas update");
   expect(app.shows("id:device-update-dev-old")).toBe(false);
 });
+
+test("a remote mismatch the sidecar relays offers Update daemon instead of the fallback text", async () => {
+  const app = await openShot("device-incompatible-relayed", "id:device-update-daemon-dev-old");
+  await app.waitUntil(() => texts(app).includes("Daemon 0.7.4 is older than this app."));
+  await app.press("id:device-update-daemon-dev-old");
+  expect(texts(app)).not.toContain("kas update");
+});

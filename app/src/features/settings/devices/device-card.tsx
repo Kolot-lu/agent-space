@@ -2,7 +2,7 @@ import { Text, View } from "nsh";
 import { signal } from "nsh";
 import type { DeviceRecord, DeviceStatus } from "../../../generated";
 import { Button, Chip, Icon, Panel, StatusPill, TextInput } from "../../../ui";
-import { DeviceUpdateRow, REMOTE_MISMATCH_TEXT, type UpdateStore } from "../../updates";
+import { DeviceUpdateRow, RemoteMismatchActions, type MismatchController, type UpdateStore } from "../../updates";
 import {
   connectionLabel,
   permissionLabel,
@@ -17,6 +17,8 @@ export type DeviceCardProps = {
   readonly error: string | null;
   /** Update status of this device's daemon, when its connection is open. */
   readonly updateStore?: UpdateStore | null;
+  /** Version-mismatch flow of this device (maintenance session through the sidecar). */
+  readonly mismatch?: MismatchController;
   readonly onRename: (name: string) => Promise<boolean>;
   readonly onReconnect: () => void;
   readonly onChange: () => void;
@@ -117,9 +119,7 @@ export function DeviceCard(props: DeviceCardProps) {
         </Text>
       </If>
       <If when={props.status?.state === "incompatible"}>
-        <Text testID={`device-mismatch-${id}`} class="text-[12.5px] leading-[17px] text-s-wait">
-          {REMOTE_MISMATCH_TEXT}
-        </Text>
+        <RemoteMismatchActions deviceId={id} controller={props.mismatch} />
       </If>
       <If when={props.updateStore}>
         {(store) => (

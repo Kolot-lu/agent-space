@@ -1,4 +1,4 @@
-import { createDaemonClient, type DaemonClient } from "../../api";
+import { createDaemonClient, type DaemonClient, type DaemonError } from "../../api";
 import { PROTOCOL_VERSION, deviceUiUrl } from "../../api/constants";
 import { FakeWebSocket } from "../../api/fake-socket";
 import type { Command, CommandOutput, Outcome } from "../../generated";
@@ -10,6 +10,7 @@ export type FakeDeviceOptions = {
   readonly answer: (command: Command) => CommandOutput;
   readonly onWelcome?: (info: { daemonVersion: string }) => void;
   readonly onOutcome?: (outcome: Outcome) => void;
+  readonly onError?: (error: DaemonError) => void;
 };
 
 export type FakeDevice = {
@@ -18,6 +19,8 @@ export type FakeDevice = {
   readonly sent: () => Command[];
   /** Completes the handshake of the newest socket. */
   readonly welcome: () => void;
+  /** The daemon rejects the hello for a protocol mismatch and keeps the socket open. */
+  readonly mismatch: () => void;
   /** Closes the newest socket; the client reconnects on its own. */
   readonly drop: () => void;
   /** Pushes an event as the daemon. */
@@ -51,6 +54,7 @@ export function createFakeDevice(options: FakeDeviceOptions): FakeDevice {
     url: options.device == null ? undefined : deviceUiUrl(options.device),
     createSocket,
     onOutcome: options.onOutcome,
+    onError: options.onError,
     onWelcome: (info) => options.onWelcome?.({ daemonVersion: info.daemonVersion }),
   });
   const newest = (): FakeWebSocket => sockets[sockets.length - 1]!;
@@ -64,6 +68,10 @@ export function createFakeDevice(options: FakeDeviceOptions): FakeDevice {
           protocol_version: PROTOCOL_VERSION,
           daemon_version: options.version ?? "1.0.0",
         }),
+      ),
+    mismatch: () =>
+      newest().simulateMessage(
+        JSON.stringify({ type: "rejected", error: { code: "version_mismatch", message: "protocol differs" } }),
       ),
     drop: () => newest().close(),
     push: (event) => newest().simulateMessage(JSON.stringify({ type: "event", event })),

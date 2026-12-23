@@ -12,7 +12,7 @@ import { nshStorage } from "./notifications";
  * updater, the banner controller and the version-mismatch flow.
  */
 export function createUpdatesSession(app: AppUpdater = createAppUpdater()) {
-  const hub = createUpdateHub(nshStorage);
+  const hub = createUpdateHub(nshStorage, { updateApp: () => app.installNow() });
   const controller = createUpdatesController({ store: hub.local, app });
   const mismatch = createMismatchController({ updateApp: () => app.installNow() });
   return { hub, app, controller, mismatch };

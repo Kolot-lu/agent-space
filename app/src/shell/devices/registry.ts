@@ -1,5 +1,5 @@
 import { signal } from "nsh";
-import type { DaemonClient, DeviceOps, SidecarClient } from "../../api";
+import type { DaemonClient, DaemonError, DeviceOps, SidecarClient } from "../../api";
 import type { DevicePermission, DeviceRecord, DeviceStatus, Event, Outcome } from "../../generated";
 import {
   LOCAL_DEVICE,
@@ -10,6 +10,7 @@ import {
 import { createSeqTracker, type SeqTracker } from "./seq-tracker";
 
 export type RemoteHooks = {
+  readonly onError: (error: DaemonError) => void;
   readonly onWelcome: (info: { daemonVersion: string }) => void;
   readonly onOutcome: (outcome: Outcome) => void;
 };
@@ -23,6 +24,10 @@ export type DeviceRegistryOptions = {
   /** Builds the client for one remote device; never starts it. */
   readonly createClient: (device: DeviceRecord, hooks: RemoteHooks) => DaemonClient;
   /** A remote link came back after having been up before. */
+  /** The device's daemon rejected the hello for a protocol mismatch (its socket stays open). */
+  readonly onMismatch?: (device: string, client: DaemonClient) => void;
+  /** The device's daemon welcomed the app. */
+  readonly onMatch?: (device: string) => void;
   /** Called whenever the device list, a status or a link changes. */
   readonly onChange?: () => void;
   readonly onReconnected: (device: DeviceEntry, client: DaemonClient, tracker: SeqTracker) => void;
@@ -92,9 +97,15 @@ export function createDeviceRegistry(options: DeviceRegistryOptions) {
   function open(record: DeviceRecord): void {
     const tracker = createSeqTracker();
     const state = { welcomed: false } as { welcomed: boolean };
-    const created = options.createClient(record, {
+    const created: DaemonClient = options.createClient(record, {
       onOutcome: tracker.observeOutcome,
+      onError: (error) => {
+        if (error.kind === "version_mismatch") {
+          options.onMismatch?.(record.id, created);
+        }
+      },
       onWelcome: (info) => {
+        options.onMatch?.(record.id);
         versions.set({ ...versions(), [record.id]: info.daemonVersion });
         const again = state.welcomed;
         queueMicrotask(() => options.onChange?.());
