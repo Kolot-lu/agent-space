@@ -152,6 +152,17 @@ pub struct ServeArgs {
     /// Also append the log to this file (next to stderr).
     #[arg(long)]
     pub log_file: Option<PathBuf>,
+    /// How the daemon was started.
+    #[command(flatten)]
+    pub mode: ServeMode,
+}
+
+/// How `kas serve` was started.
+#[derive(Debug, Clone, Copy, Default, clap::Args)]
+pub struct ServeMode {
+    /// Set by `kas service` units; restart after an update by exiting with code 75.
+    #[arg(long)]
+    pub supervised: bool,
 }
 
 /// How a client subcommand finds the running daemon.

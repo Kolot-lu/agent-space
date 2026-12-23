@@ -1,6 +1,7 @@
 //! Pure text rendering of the launchd plist, systemd unit and Task Scheduler XML.
 
 use super::{LAUNCHD_LABEL, ServiceSpec, TASK_NAME, unix_join};
+use crate::update::SUPERVISED_FLAG;
 
 /// Escapes text for an XML element body.
 pub(super) fn xml_escape(text: &str) -> String {
@@ -18,9 +19,19 @@ pub(super) fn xml_escape(text: &str) -> String {
     out
 }
 
+/// The arguments the unit runs: the spec's own, plus the flag that tells the daemon a unit
+/// supervises it (so it restarts after an update by exiting with code 75).
+fn unit_args(spec: &ServiceSpec) -> Vec<String> {
+    let mut args = spec.args.clone();
+    if !args.iter().any(|arg| arg == SUPERVISED_FLAG) {
+        args.push(SUPERVISED_FLAG.to_owned());
+    }
+    args
+}
+
 fn words(spec: &ServiceSpec) -> Vec<String> {
     std::iter::once(spec.exe.to_string_lossy().into_owned())
-        .chain(spec.args.iter().cloned())
+        .chain(unit_args(spec))
         .collect()
 }
 
@@ -139,8 +150,7 @@ fn windows_arg(arg: &str) -> String {
 }
 
 pub(super) fn task_xml(spec: &ServiceSpec) -> String {
-    let arguments = spec
-        .args
+    let arguments = unit_args(spec)
         .iter()
         .map(|arg| windows_arg(arg))
         .collect::<Vec<_>>()

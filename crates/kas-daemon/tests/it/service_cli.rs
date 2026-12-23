@@ -284,3 +284,17 @@ fn windows_task_passes_log_file_and_logs_reads_it() {
     assert!(out.contains("b\nc") && !out.contains("\na\n"), "{out}");
     assert!(exec.calls.borrow().is_empty());
 }
+
+#[test]
+fn serve_accepts_the_supervised_flag_units_pass() {
+    let serve = |args: &[&str]| {
+        let mut argv = vec!["kas", "serve"];
+        argv.extend_from_slice(args);
+        match Cli::try_parse_from(argv).expect("parse").command {
+            Commands::Serve(serve) => serve,
+            _ => panic!("expected serve"),
+        }
+    };
+    assert!(serve(&["--supervised"]).mode.supervised);
+    assert!(!serve(&[]).mode.supervised);
+}

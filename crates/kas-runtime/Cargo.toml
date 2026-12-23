@@ -17,6 +17,7 @@ kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 aes-gcm = { workspace = true }
 async-trait = { workspace = true }
+ed25519-dalek = { workspace = true }
 flate2 = { workspace = true }
 getrandom = { workspace = true }
 futures-util = { workspace = true }

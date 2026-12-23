@@ -17,7 +17,7 @@ mod ui_client;
 
 pub use args::{
     BackupArgs, BackupCommands, Cli, Commands, ConnectArgs, DaemonTarget, ExportArgs,
-    ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs, ServeArgs,
+    ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs, ServeArgs, ServeMode,
 };
 pub use backup_cmd::{BackupCliArgs, run_backup_list, run_backup_restore};
 pub use connect_cmd::{ConnectCliArgs, run_connect};

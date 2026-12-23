@@ -28,6 +28,7 @@ fn plist_text_escapes_space_and_ampersand() {
 \t\t<string>serve</string>
 \t\t<string>--data-dir</string>
 \t\t<string>/data/a &amp; b</string>
+\t\t<string>--supervised</string>
 \t</array>
 \t<key>RunAtLoad</key>
 \t<true/>
@@ -52,7 +53,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=\"/opt/my apps/kas\" \"serve\" \"--data-dir\" \"/data/a & b\"
+ExecStart=\"/opt/my apps/kas\" \"serve\" \"--data-dir\" \"/data/a & b\" \"--supervised\"
 EnvironmentFile=-/data/a\\x20&\\x20b/service.env
 Restart=on-failure
 RestartSec=5
@@ -75,7 +76,10 @@ fn systemd_word_escapes_quote_percent_and_dollar() {
     let mut spec = spec();
     spec.args = vec!["a\"b".into(), "50%".into(), "$HOME".into()];
     let text = ServiceKind::SystemdUser.render(&spec, "me");
-    assert!(text.contains("\"a\\\"b\" \"50%%\" \"$$HOME\""), "{text}");
+    assert!(
+        text.contains("\"a\\\"b\" \"50%%\" \"$$HOME\" \"--supervised\""),
+        "{text}"
+    );
 }
 
 #[test]
@@ -111,7 +115,7 @@ fn task_xml_text_escapes_space_and_ampersand() {
 <Actions Context=\"Author\">
 <Exec>
 <Command>/opt/my apps/kas</Command>
-<Arguments>serve --data-dir &quot;/data/a &amp; b&quot;</Arguments>
+<Arguments>serve --data-dir &quot;/data/a &amp; b&quot; --supervised</Arguments>
 </Exec>
 </Actions>
 </Task>
@@ -157,4 +161,29 @@ fn systemd_unit_carries_the_path_environment() {
 fn task_xml_ignores_the_environment() {
     let plain = ServiceKind::TaskScheduler.render(&spec(), "me");
     assert_eq!(ServiceKind::TaskScheduler.render(&with_path(), "me"), plain);
+}
+
+#[test]
+fn every_unit_runs_the_daemon_with_the_supervised_flag_once() {
+    let mut spec = spec();
+    for kind in [
+        ServiceKind::Launchd,
+        ServiceKind::SystemdUser,
+        ServiceKind::SystemdSystem,
+        ServiceKind::TaskScheduler,
+    ] {
+        assert_eq!(
+            kind.render(&spec, "me").matches("--supervised").count(),
+            1,
+            "{kind:?}"
+        );
+    }
+    spec.args.push("--supervised".into());
+    assert_eq!(
+        ServiceKind::SystemdUser
+            .render(&spec, "me")
+            .matches("--supervised")
+            .count(),
+        1
+    );
 }

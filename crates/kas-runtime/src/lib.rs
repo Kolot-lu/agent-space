@@ -31,6 +31,7 @@ mod storage;
 mod transfer_files;
 mod transfer_path;
 mod transfer_zip;
+pub mod update;
 mod url_opener;
 mod user_presence;
 
