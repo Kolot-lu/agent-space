@@ -40,7 +40,7 @@ impl McpHandler {
                     .settings()
                     .record_last_used(caller.project_id, agent.model().clone())
                     .await;
-                Ok(text_ok(format!("spawned {}", format_agent(&agent))))
+                Ok(text_ok(spawned_text(&self.app, &agent)))
             }
             Err(err) => Ok(app_err(&err)),
         }
@@ -117,4 +117,26 @@ impl McpHandler {
         let control = AgentControl::Stop;
         run_agent_control(self, &ctx, &args, control).await
     }
+
+    /// Closes an idle agent's session; it keeps its history and wakes on the next message.
+    #[tool(
+        description = "Close an idle agent's session to free memory; it keeps its history and wakes on the next message"
+    )]
+    async fn sleep_agent(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(target): Parameters<AgentRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        run_agent_control(self, &ctx, &target, AgentControl::Sleep).await
+    }
+}
+
+/// Spawn result; a spawn that waits for a session slot says so.
+fn spawned_text(app: &crate::app::McpApp, agent: &kas_domain::Agent) -> String {
+    let spawned = format!("spawned {}", format_agent(agent));
+    if !matches!(agent.status(), kas_domain::AgentStatus::Created) {
+        return spawned;
+    }
+    let (live, cap, _) = app.agents().slots_snapshot();
+    format!("{spawned}\nqueued: {live}/{cap} live sessions; starts when a slot frees")
 }

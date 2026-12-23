@@ -126,6 +126,9 @@ impl Handler {
             Command::PauseAgent { agent } => self.pause_agent(agent).await,
             Command::ResumeAgent { agent } => self.resume_agent(agent).await,
             Command::StopAgent { agent } => self.stop_agent(agent).await,
+            Command::SleepAgent { agent } => self.sleep_agent(agent).await,
+            Command::WakeAgent { agent } => self.wake_agent(agent).await,
+            Command::StartQueuedNow { agent } => self.start_queued_now(agent).await,
             Command::AnswerPermission { request, option_id } => {
                 self.answer_permission(request, option_id).await
             }
@@ -301,6 +304,9 @@ impl Handler {
             Command::GetResources => self.get_resources(),
             Command::SetDeviceProfile { profile } => self.set_device_profile(profile).await,
             Command::UseAutomaticLimits => self.use_automatic_limits().await,
+            Command::GetSessionPolicy => self.get_session_policy(),
+            Command::SetSessionPolicy { policy } => self.set_session_policy(policy).await,
+            Command::GetSessionSlots => self.get_session_slots().await,
             Command::GetStorage { project_id } => self.get_storage(project_id).await,
             Command::CleanupStorage {
                 project_id,

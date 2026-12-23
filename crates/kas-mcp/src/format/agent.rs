@@ -10,12 +10,24 @@ pub(crate) fn format_agent(agent: &Agent) -> String {
     format_agent_at(agent, None, UtcOffset::UTC)
 }
 
+/// Session facts `list_agents` adds to the status: queue position or a closed limit wait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SessionNote {
+    /// Nothing to add.
+    None,
+    /// Waiting for a session slot at this 1-based position.
+    Queued(usize),
+    /// Waiting on a limit with its session closed.
+    LimitAsleep,
+}
+
 /// One-line agent summary with limit wait times from active timers.
 #[must_use]
 pub(crate) fn format_agent_with_limits(
     agent: &Agent,
     limits: &[LimitState],
     local_offset: UtcOffset,
+    session: SessionNote,
 ) -> String {
     let next_check = match agent.status() {
         AgentStatus::WaitingLimit { provider, .. } => limits
@@ -24,7 +36,21 @@ pub(crate) fn format_agent_with_limits(
             .map(|state| state.next_check_at),
         _ => None,
     };
-    format_agent_at(agent, next_check, local_offset)
+    let line = format_agent_at(agent, next_check, local_offset);
+    let status = format_agent_status(agent.status(), next_check, local_offset);
+    let noted = match (session, agent.status()) {
+        (SessionNote::Queued(position), AgentStatus::Created | AgentStatus::Asleep) => {
+            format!("queued for a session slot (#{position})")
+        }
+        (SessionNote::LimitAsleep, AgentStatus::WaitingLimit { .. }) => {
+            format!(
+                "{} · asleep",
+                status.replace("waiting_limit", "waiting for limit")
+            )
+        }
+        _ => return line,
+    };
+    line.replacen(&format!("status={status} "), &format!("status={noted} "), 1)
 }
 
 fn format_agent_at(

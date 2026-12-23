@@ -7,22 +7,7 @@ async fn send_input_records_one_user_message_event() {
     let path = git.path().to_string_lossy().into_owned();
     let agent = create_spawn_and_list_idle(&mut ws, path, sample_new_agent()).await;
 
-    send_request(
-        &mut ws,
-        RequestId(22),
-        Command::SendInput {
-            agent: agent.id.clone(),
-            text: "typed in agent chat".into(),
-            attachments: Vec::new(),
-        },
-    )
-    .await;
-    let Outcome::Success {
-        output: CommandOutput::Done,
-    } = expect_success(&mut ws, RequestId(22)).await
-    else {
-        panic!("expected SendInput Done");
-    };
+    send_input_sent(&mut ws, 22, &agent.id, "typed in agent chat", Vec::new()).await;
 
     send_request(
         &mut ws,

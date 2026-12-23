@@ -4,7 +4,7 @@ use super::sample::sample;
 use super::support::open_paired;
 use kas_domain::DevicePermission as Domain;
 use kas_protocol::{Command, CommandOutput, ErrorCode, Outcome, RequestId};
-use kas_server::testing::{expect_success, send_request};
+use kas_server::testing::{expect_success, request_outcome as call, send_request};
 
 #[tokio::test]
 async fn every_non_read_only_command_is_forbidden_for_a_view_only_device() {
@@ -57,11 +57,6 @@ async fn permission_change_applies_to_a_live_session() {
         Outcome::Failure { error } => assert_eq!(error.code, ErrorCode::Forbidden),
         Outcome::Success { .. } => panic!("downgrade ignored"),
     }
-}
-
-async fn call(ws: &mut kas_server::testing::WsStream, id: u32, command: Command) -> Outcome {
-    send_request(ws, RequestId(id), command).await;
-    expect_success(ws, RequestId(id)).await
 }
 
 async fn first_template(ws: &mut kas_server::testing::WsStream, id: u32) -> String {

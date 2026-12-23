@@ -138,6 +138,8 @@ pub(super) fn assemble_services(
         &wired.secrets,
         &wired.changesets,
     );
+    let preview = super::preview::build(&deps, &graph.agents, store, preview_ports);
+    graph.agents.bind_preview(&preview);
     Ok(AppServices {
         transfer,
         changesets: wired.changesets,
@@ -149,7 +151,8 @@ pub(super) fn assemble_services(
         governor,
         storage: graph.storage,
         overlap: graph.overlap,
-        preview: super::preview::build(&deps, &graph.agents, store, preview_ports),
+        preview,
+        sessions: graph.sessions,
         notify: wired.notify,
         templates,
         panic: graph.panic,

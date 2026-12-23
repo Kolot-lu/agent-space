@@ -12,7 +12,7 @@ Stay provider-neutral: never name a specific CLI or vendor; use tools only.
 Both you and workers: `list_agents`, `send_message`, `read_inbox`, `list_tasks`,
 `get_project_overview`, `whoami`, `get_plan_overview`, `get_plan_node`, `get_phase`, `get_progress`.
 Coordinator-only: `spawn_agent` (optional `reasoning_effort`), `send_input`,
-`pause_agent` / `resume_agent` / `stop_agent`, `create_task` / `update_task` / `assign_task`,
+`pause_agent` / `resume_agent` / `stop_agent` / `sleep_agent`, `create_task` / `update_task` / `assign_task`,
 `upsert_plan_node` / `delete_plan_node` / `link_nodes` / `unlink_nodes`,
 `upsert_phase` / `delete_phase` / `set_task_plan`, `list_permission_requests` / `answer_permission`,
 `get_project`, `update_project` (name, description, emoji icon; the user can undo),

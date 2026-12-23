@@ -5,6 +5,7 @@ import type {
   AttachmentId,
   NewAgent,
   PermissionMode,
+  PromptDelivery,
   PermissionRequest,
   PermissionRequestId,
   ProjectId,
@@ -72,22 +73,24 @@ export async function stopAgent(
 
 /**
  * Sends prompt text to an agent (`send_input`), with optional attachment ids.
+ * Resolves to whether the prompt was sent or queued for a session slot.
  */
 export async function sendInput(
   client: DaemonClient,
   agent: AgentId,
   text: string,
   attachments: readonly AttachmentId[] = [],
-): Promise<void> {
-  expectDone(
+): Promise<PromptDelivery> {
+  return expectOutput(
     await client.request({
       type: "send_input",
       agent,
       text,
       attachments: [...attachments],
     }),
+    "prompt_delivery",
     "send_input",
-  );
+  ).delivery;
 }
 
 /**

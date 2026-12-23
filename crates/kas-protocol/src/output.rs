@@ -385,6 +385,23 @@ pub enum CommandOutput {
         /// Facts, budget, limits and background gate.
         view: dto::ResourceView,
     },
+    /// Agent session policy of this device.
+    SessionPolicy {
+        /// Stored policy.
+        policy: dto::SessionPolicy,
+        /// The live-session cap Auto resolves to on this device.
+        auto_cap: u32,
+    },
+    /// Live agent sessions, the cap and the start queue.
+    SessionSlots {
+        /// Slots snapshot.
+        slots: dto::SessionSlots,
+    },
+    /// What happened to a prompt.
+    PromptDelivery {
+        /// Sent now or queued for a session slot.
+        delivery: dto::PromptDelivery,
+    },
     /// Cached project storage report.
     Storage {
         /// Accounting snapshot.

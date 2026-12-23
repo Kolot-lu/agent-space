@@ -14,6 +14,7 @@ mod registry;
 mod remote;
 mod runtime;
 mod services;
+mod sessions;
 mod settings;
 mod startup;
 mod templates;
@@ -292,6 +293,7 @@ async fn finish_compose(
         .await
         .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
+    sessions::start(&services.sessions, &services.agents);
     let update = build_update(&config, &store, &host, &services).await?;
     let mut composed = services.into_composed(
         host.deps,

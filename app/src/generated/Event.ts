@@ -97,7 +97,7 @@ project?: ProjectId, } | { "type": "command_saved",
 /**
  * Command run snapshot after the change.
  */
-run: CommandRun, } | { "type": "system_load", 
+run: CommandRun, } | { "type": "session_slots_changed" } | { "type": "system_load", 
 /**
  * Latest load sample.
  */

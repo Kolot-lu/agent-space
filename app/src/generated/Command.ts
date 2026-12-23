@@ -53,6 +53,7 @@ import type { SearchKind } from "./SearchKind";
 import type { SecretId } from "./SecretId";
 import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SensitiveString } from "./SensitiveString";
+import type { SessionPolicy } from "./SessionPolicy";
 import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { StatsWindowDto } from "./StatsWindowDto";
@@ -259,6 +260,18 @@ agent: AgentId, } | { "type": "resume_agent",
 agent: AgentId, } | { "type": "stop_agent", 
 /**
  * Agent to stop.
+ */
+agent: AgentId, } | { "type": "sleep_agent", 
+/**
+ * Agent to put to sleep.
+ */
+agent: AgentId, } | { "type": "wake_agent", 
+/**
+ * Agent to wake.
+ */
+agent: AgentId, } | { "type": "start_queued_now", 
+/**
+ * Queued agent.
  */
 agent: AgentId, } | { "type": "tail_events", 
 /**
@@ -877,7 +890,11 @@ enabled: boolean, } | { "type": "get_semantic_search" } | { "type": "get_resourc
 /**
  * Profile override, or `null` to detect.
  */
-profile: DeviceProfile | null, } | { "type": "use_automatic_limits" } | { "type": "get_storage", 
+profile: DeviceProfile | null, } | { "type": "use_automatic_limits" } | { "type": "get_session_policy" } | { "type": "set_session_policy", 
+/**
+ * New policy.
+ */
+policy: SessionPolicy, } | { "type": "get_session_slots" } | { "type": "get_storage", 
 /**
  * Project whose zone to describe.
  */

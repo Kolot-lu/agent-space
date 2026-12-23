@@ -7,9 +7,9 @@ use crate::storage_jobs::spawn_storage_jobs;
 use kas_app::{
     AgentService, AutonomyService, CheckpointService, CommandService, DataService, Deps,
     MailboxNotifier, MailboxService, MergeQueueService, MessageDeliverer, OverlapService,
-    PanicService, ReportService, ResourceGovernor, ReviewService, ReviewerService, SettingsRepo,
-    StatsService, StorageDeps, StorageMarks, StorageScanner, StorageService, TaskService,
-    TimelineService, UsageService, build_agent_graph,
+    PanicService, ReportService, ResourceGovernor, ReviewService, ReviewerService, SessionService,
+    SettingsRepo, StatsService, StorageDeps, StorageMarks, StorageScanner, StorageService,
+    TaskService, TimelineService, UsageService, build_agent_graph,
 };
 use kas_runtime::FsStorageScanner;
 use kas_store::Store;
@@ -35,6 +35,7 @@ pub(super) struct RuntimeGraph {
     pub reviewer: Arc<ReviewerService>,
     pub data: Arc<DataService>,
     pub merge_queue: Arc<MergeQueueService>,
+    pub sessions: Arc<SessionService>,
 }
 
 /// Inputs for [`wire_runtime`].
@@ -129,6 +130,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         input.deps.redaction.get().cloned(),
         Arc::clone(&input.deps.bus),
     )?;
+    let sessions = super::sessions::build(&input, &agents, &mailbox).await?;
     Ok(RuntimeGraph {
         agents,
         mailbox,
@@ -146,6 +148,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         reviewer,
         data,
         merge_queue,
+        sessions,
     })
 }
 

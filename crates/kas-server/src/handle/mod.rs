@@ -39,6 +39,7 @@ mod secrets;
 mod secrets_grants;
 mod secrets_rotate;
 mod session_guard;
+mod sessions;
 mod settings;
 mod shutdown;
 mod stats;
@@ -62,7 +63,7 @@ use kas_app::{
     ForgeService, LimitService, MailboxService, MergeQueueService, ModelCatalogService,
     NotifyService, OnboardingService, OverlapService, PanicService, PlanService, PreviewService,
     ProjectService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
-    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
+    ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService, SessionService,
     SettingsService, StatsService, StorageService, TaskService, TemplateService, TimelineService,
     ToolingService, TransferService, UpdateService, UsageService,
 };
@@ -107,6 +108,7 @@ pub(crate) struct Handler {
     rules: Arc<RulesService>,
     context: Arc<ContextService>,
     governor: Arc<ResourceGovernor>,
+    sessions: Arc<SessionService>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     preview: Arc<PreviewService>,
@@ -173,6 +175,7 @@ impl Handler {
             rules: host.rules,
             context: host.context,
             governor: host.governor,
+            sessions: host.sessions,
             storage: host.storage,
             overlap: host.overlap,
             preview: host.preview,

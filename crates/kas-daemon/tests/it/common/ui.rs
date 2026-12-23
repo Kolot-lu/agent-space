@@ -101,7 +101,7 @@ pub(crate) async fn send_and_capture_echo(
                 id,
                 outcome:
                     Outcome::Success {
-                        output: CommandOutput::Done,
+                        output: CommandOutput::Done | CommandOutput::PromptDelivery { .. },
                     },
             } => {
                 assert_eq!(id, request_id);

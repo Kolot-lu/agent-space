@@ -248,6 +248,7 @@ pub async fn serve_ui_with(
             rules: Arc::clone(&rules),
             context: Arc::clone(&context),
             governor: Arc::clone(&governor),
+            sessions: super::test_sessions(&deps, &agents, &mailbox, &governor).await,
             storage: Arc::clone(&storage),
             overlap,
             preview: Arc::clone(&preview),

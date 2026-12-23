@@ -136,22 +136,14 @@ async fn add_from_path_list_skips_unknown_and_preview_rules() {
 async fn send_input_records_attachment_and_prompts_session() {
     let (mut ws, harness, _git, agent) = connect_with_idle_agent("secret").await;
     let attachment = add_png(&mut ws, agent.project_id.clone()).await;
-    send_request(
+    send_input_sent(
         &mut ws,
-        RequestId(51),
-        Command::SendInput {
-            agent: agent.id.clone(),
-            text: "see file".into(),
-            attachments: vec![attachment.id.clone()],
-        },
+        51,
+        &agent.id,
+        "see file",
+        vec![attachment.id.clone()],
     )
     .await;
-    let Outcome::Success {
-        output: CommandOutput::Done,
-    } = expect_success(&mut ws, RequestId(51)).await
-    else {
-        panic!("expected SendInput Done");
-    };
     let recorded = user_message_attachments(&mut ws, &agent.id, "see file").await;
     assert_eq!(recorded, Some(vec![attachment.id.clone()]));
     let domain_id = parse_domain_agent_id(&agent.id);

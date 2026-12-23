@@ -38,6 +38,7 @@ mod reviewer;
 mod rules;
 mod rules_import;
 mod secrets;
+mod sessions;
 mod settings;
 mod stats;
 mod storage;
@@ -115,6 +116,7 @@ pub(crate) use rules_import::{
 pub(crate) use secrets::{
     create_in, finding, import_in, imported, opt_env, secret, secret_id, secret_use, update_in,
 };
+pub(crate) use sessions::{prompt_delivery, session_policy, session_policy_in, session_slots};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,
 };

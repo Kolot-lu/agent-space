@@ -31,6 +31,7 @@ mod resources;
 mod reviewer;
 mod rules;
 mod secrets;
+mod sessions;
 mod settings;
 mod stats;
 mod storage;
@@ -135,6 +136,9 @@ pub use rules::{
 pub use secrets::{
     EnvFindingDto, EnvImportItemDto, EnvKeyDto, RepoStatusDto, SecretDto, SecretScopeDto,
     SecretUseDto, SecretUseOutcomeDto,
+};
+pub use sessions::{
+    LiveCap, PromptDelivery, QueuedStart, QueuedStartKind, SessionPolicy, SessionSlots,
 };
 pub use settings::{
     ModelDefaults, ModelOption, ModelSettings, ProviderAvailability, ProviderInfo, RoleModel,

@@ -12,6 +12,7 @@ pub(crate) enum Parity {
 pub(crate) fn classify(command: &Command) -> Parity {
     classify_tool(command)
         .or_else(|| transfer_ui_only(command))
+        .or_else(|| sessions_ui_only(command))
         .unwrap_or_else(|| classify_ui_only(command))
 }
 
@@ -30,6 +31,7 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::ResumeAgent { .. } => Parity::Tool("resume_agent"),
         Command::ResumeAgentNow { .. } => Parity::Tool("resume_agent_now"),
         Command::StopAgent { .. } => Parity::Tool("stop_agent"),
+        Command::SleepAgent { .. } => Parity::Tool("sleep_agent"),
         Command::TailEvents { .. } => Parity::Tool("get_agent_output"),
         Command::SetPermissionMode { .. } => Parity::Tool("set_permission_mode"),
         Command::ListTasks { .. } => Parity::Tool("list_tasks"),
@@ -215,6 +217,18 @@ fn rules_ui_only(command: &Command) -> Option<Parity> {
         }
         Command::ExportRules { .. } => Parity::UiOnly("user export"),
         Command::SetRuleChecks { .. } => Parity::UiOnly("changing enforcement needs the user"),
+        _ => return None,
+    })
+}
+
+fn sessions_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::WakeAgent { .. } | Command::StartQueuedNow { .. } => {
+            Parity::UiOnly("user overrides; agents wake by send_input and queue automatically")
+        }
+        Command::GetSessionPolicy | Command::SetSessionPolicy { .. } | Command::GetSessionSlots => {
+            Parity::UiOnly("session settings; agents read slots via get_system_load")
+        }
         _ => return None,
     })
 }
@@ -412,6 +426,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ResumeAgent { .. } => "ResumeAgent",
         Command::ResumeAgentNow { .. } => "ResumeAgentNow",
         Command::StopAgent { .. } => "StopAgent",
+        Command::SleepAgent { .. } => "SleepAgent",
+        Command::WakeAgent { .. } => "WakeAgent",
+        Command::StartQueuedNow { .. } => "StartQueuedNow",
         Command::TailEvents { .. } => "TailEvents",
         Command::SetPermissionMode { .. } => "SetPermissionMode",
         Command::SendToCoordinator { .. } => "SendToCoordinator",
@@ -515,6 +532,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::GetResources => "GetResources",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::UseAutomaticLimits => "UseAutomaticLimits",
+        Command::GetSessionPolicy => "GetSessionPolicy",
+        Command::SetSessionPolicy { .. } => "SetSessionPolicy",
+        Command::GetSessionSlots => "GetSessionSlots",
         Command::GetStorage { .. } => "GetStorage",
         Command::CleanupStorage { .. } => "CleanupStorage",
         Command::RescanStorage { .. } => "RescanStorage",

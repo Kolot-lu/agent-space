@@ -127,6 +127,15 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::StopAgent {
             agent: agent.clone(),
         },
+        Command::SleepAgent {
+            agent: agent.clone(),
+        },
+        Command::WakeAgent {
+            agent: agent.clone(),
+        },
+        Command::StartQueuedNow {
+            agent: agent.clone(),
+        },
         Command::TailEvents {
             agent: agent.clone(),
             after_seq: 0,
@@ -480,6 +489,16 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),
         },
         Command::UseAutomaticLimits,
+        Command::GetSessionPolicy,
+        Command::SetSessionPolicy {
+            policy: kas_protocol::SessionPolicy {
+                worker_idle_minutes: 10,
+                coordinator_idle_minutes: 30,
+                sleep_on_task_done: true,
+                live_cap: kas_protocol::LiveCap::Auto,
+            },
+        },
+        Command::GetSessionSlots,
         Command::GetStorage {
             project_id: project.clone(),
         },

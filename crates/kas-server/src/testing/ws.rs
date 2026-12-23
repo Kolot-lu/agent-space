@@ -101,6 +101,12 @@ pub async fn expect_success(ws: &mut WsStream, request_id: RequestId) -> Outcome
     }
 }
 
+/// Sends `command` as request `id` and returns its outcome (success or failure).
+pub async fn request_outcome(ws: &mut WsStream, id: u32, command: Command) -> Outcome {
+    send_request(ws, RequestId(id), command).await;
+    expect_success(ws, RequestId(id)).await
+}
+
 /// Waits for a successful CreateProject (or Project) response for `request_id`.
 pub async fn expect_project_response(
     ws: &mut WsStream,

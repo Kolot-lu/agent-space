@@ -219,6 +219,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
         rules: test_rules(&deps),
         context: test_context(&deps, Arc::clone(&mailbox)),
         governor: Arc::clone(&governor),
+        sessions: kas_server::testing::test_sessions(&deps, &agents, &mailbox, &governor).await,
         storage: kas_server::testing::test_storage_service(&deps, Arc::clone(&governor)).service,
         overlap: kas_app::OverlapService::new(deps.clone(), Arc::new(kas_app::NoopDeliverer)),
         preview: kas_app::PreviewService::new(

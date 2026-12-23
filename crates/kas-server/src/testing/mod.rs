@@ -20,6 +20,7 @@ mod merge_queue;
 mod notify;
 mod reviewer;
 mod semantic;
+mod sessions;
 mod templates;
 mod transfer;
 mod update;
@@ -47,8 +48,8 @@ use std::sync::Arc;
 pub use ws::{
     CreateListResult, WsStream, connect, create_project_and_await_list, create_spawn_and_list_idle,
     expect_agent_response, expect_agents_list_contains, expect_project_response, expect_success,
-    expect_welcome, hello_message, recv_server, recv_server_timeout, sample_new_agent, send_client,
-    send_request,
+    expect_welcome, hello_message, recv_server, recv_server_timeout, request_outcome,
+    sample_new_agent, send_client, send_request,
 };
 
 /// Builds the same shared [`AgentService`]/[`MailboxService`]/[`CoordinatorService`] and
@@ -296,6 +297,7 @@ pub use harness_state::{PreviewFakes, UiHarness};
 pub use merge_queue::test_merge_queue;
 pub use notify::test_notify_service;
 pub use reviewer::test_reviewer_service;
+pub use sessions::test_sessions;
 pub use templates::{TestTemplateDeps, test_template_service};
 pub use transfer::test_transfer_service;
 pub use update::{CURRENT_VERSION as UPDATE_TEST_VERSION, UpdateFakes, test_update_service};

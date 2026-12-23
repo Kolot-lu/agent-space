@@ -95,17 +95,22 @@ impl SessionService {
     pub fn live_cap(&self) -> u32 {
         match self.policy().live_cap {
             LiveCap::Manual { cap } => cap,
-            LiveCap::Auto => {
-                let view = self.ports.governor.view();
-                auto_live_cap(&view.facts, view.budget.profile)
-            }
+            LiveCap::Auto => self.auto_cap(),
         }
     }
 
-    /// Live sessions, cap, queue, limit waits without a session and agents kept awake.
+    /// The cap Auto resolves to on this device.
+    #[must_use]
+    pub fn auto_cap(&self) -> u32 {
+        let view = self.ports.governor.view();
+        auto_live_cap(&view.facts, view.budget.profile)
+    }
+
+    /// Live sessions, cap, queue, asleep count, limit waits without a session and agents kept
+    /// awake.
     ///
     /// # Errors
-    /// Storage failures while loading idle agents.
+    /// Storage failures while loading agents.
     pub async fn slots_view(&self) -> AppResult<SessionSlotsView> {
         let (live, cap, queued) = self.ports.agents.slots_snapshot();
         let mut asleep_with_limit = Vec::new();
@@ -121,10 +126,20 @@ impl SessionService {
                 kept_awake.push(id);
             }
         }
+        let mut asleep = 0u32;
+        for project in self.ports.deps.projects.list().await? {
+            let agents = self.ports.deps.agents.list_by_project(project.id()).await?;
+            let count = agents
+                .iter()
+                .filter(|agent| matches!(agent.status(), AgentStatus::Asleep))
+                .count();
+            asleep = asleep.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
+        }
         Ok(SessionSlotsView {
             live,
             cap,
             queued,
+            asleep,
             asleep_with_limit,
             kept_awake,
         })

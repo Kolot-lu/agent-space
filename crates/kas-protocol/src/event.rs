@@ -102,6 +102,9 @@ pub enum Event {
         /// Command run snapshot after the change.
         run: CommandRun,
     },
+    /// Live agent sessions, the cap or the start queue changed. Clients refetch with
+    /// [`Command::GetSessionSlots`](crate::Command::GetSessionSlots).
+    SessionSlotsChanged,
     /// System load sample while commands are queued/running.
     SystemLoad {
         /// Latest load sample.

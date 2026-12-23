@@ -50,6 +50,7 @@ pub struct McpApp {
     forge: Option<Arc<ForgeService>>,
     templates: Option<Arc<TemplateService>>,
     preview: Option<Arc<PreviewService>>,
+    sessions: Option<Arc<kas_app::SessionService>>,
 }
 
 impl Clone for McpApp {
@@ -86,6 +87,7 @@ impl Clone for McpApp {
             onboarding: self.onboarding.clone(),
             templates: self.templates.clone(),
             preview: self.preview.clone(),
+            sessions: self.sessions.clone(),
             questions: self.questions.clone(),
             reviewer: self.reviewer.clone(),
             forge: self.forge.clone(),
@@ -153,6 +155,7 @@ impl McpApp {
             onboarding: None,
             templates: None,
             preview: None,
+            sessions: None,
             questions: None,
             reviewer: None,
             forge: None,
@@ -238,6 +241,13 @@ impl McpApp {
     #[must_use]
     pub fn with_preview(mut self, preview: Arc<PreviewService>) -> Self {
         self.preview = Some(preview);
+        self
+    }
+
+    /// Attaches the agent session service (the sessions line of `get_system_load`).
+    #[must_use]
+    pub fn with_sessions(mut self, sessions: Arc<kas_app::SessionService>) -> Self {
+        self.sessions = Some(sessions);
         self
     }
 
@@ -445,6 +455,12 @@ impl McpApp {
     #[must_use]
     pub fn preview(&self) -> Option<&PreviewService> {
         self.preview.as_deref()
+    }
+
+    /// Agent session policy and slots, when wired.
+    #[must_use]
+    pub fn sessions(&self) -> Option<&kas_app::SessionService> {
+        self.sessions.as_deref()
     }
 
     /// Project templates, when wired.

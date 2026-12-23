@@ -39,7 +39,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let _caller = caller_from_ctx(&ctx, &self.tokens)?;
-        Ok(text_ok(load_text(self)))
+        Ok(text_ok(load_text(self).await))
     }
 
     /// Enqueues or starts a command for the calling agent.
@@ -214,21 +214,34 @@ impl McpHandler {
             limits.memory_policy = parsed;
         }
         match self.app.commands().set_limits(limits).await {
-            Ok(()) => Ok(text_ok(load_text(self))),
+            Ok(()) => Ok(text_ok(load_text(self).await)),
             Err(err) => Ok(app_err(&err)),
         }
     }
 }
 
-fn load_text(handler: &McpHandler) -> String {
+async fn load_text(handler: &McpHandler) -> String {
     let (load, running_heavy, limits) = handler.app.commands().load();
-    format_system_load(
+    let text = format_system_load(
         &load,
         running_heavy,
         &limits,
         queued_len(handler),
         &handler.app.governor().view(),
-    )
+    );
+    let Some(sessions) = handler.app.sessions() else {
+        return text;
+    };
+    match sessions.slots_view().await {
+        Ok(slots) => format!(
+            "{text}\nAgent sessions: {}/{} live, {} queued, {} asleep",
+            slots.live,
+            slots.cap,
+            slots.queued.len(),
+            slots.asleep
+        ),
+        Err(_) => text,
+    }
 }
 
 fn queued_len(handler: &McpHandler) -> u32 {

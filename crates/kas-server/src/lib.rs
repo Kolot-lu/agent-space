@@ -34,8 +34,9 @@ use kas_app::{
     MailboxService, MergeQueueService, ModelCatalogService, NotifyService, OnboardingService,
     OverlapService, PanicService, PlanService, PreviewService, ProviderSetupService,
     QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
-    ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TemplateService, TimelineService, ToolingService, TransferService, UpdateService, UsageService,
+    ReviewerService, RulesService, SecretsService, SessionService, SettingsService, StatsService,
+    StorageService, TemplateService, TimelineService, ToolingService, TransferService,
+    UpdateService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -90,6 +91,8 @@ pub struct UiHost {
     pub context: Arc<ContextService>,
     /// Device profile, budget and Auto/Manual limits.
     pub governor: Arc<ResourceGovernor>,
+    /// Agent session policy, idle sleep and the live-session cap.
+    pub sessions: Arc<SessionService>,
     /// Project storage zone, cached reports and cleanup.
     pub storage: Arc<StorageService>,
     /// Overlap detection across active tasks.
@@ -166,6 +169,7 @@ pub struct UiServer {
     rules: Arc<RulesService>,
     context: Arc<ContextService>,
     governor: Arc<ResourceGovernor>,
+    sessions: Arc<SessionService>,
     storage: Arc<StorageService>,
     overlap: Arc<OverlapService>,
     preview: Arc<PreviewService>,
@@ -234,6 +238,7 @@ impl UiServer {
             rules: host.rules,
             context: host.context,
             governor: host.governor,
+            sessions: host.sessions,
             storage: host.storage,
             overlap: host.overlap,
             preview: host.preview,
@@ -308,6 +313,7 @@ impl UiServer {
             rules: self.rules,
             context: self.context,
             governor: self.governor,
+            sessions: self.sessions,
             storage: self.storage,
             overlap: self.overlap,
             preview: self.preview,

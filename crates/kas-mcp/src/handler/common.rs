@@ -1,7 +1,8 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    format_agent_with_limits, format_message, map_app_list, map_app_result, text_err, text_ok,
+    SessionNote, format_agent_with_limits, format_message, map_app_list, map_app_result, text_err,
+    text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -30,10 +31,21 @@ impl McpHandler {
             }
         };
         let offset = self.app.local_offset();
+        let agents = self.app.agents();
+        let (_, _, queued) = agents.slots_snapshot();
+        let note = |agent: &kas_domain::Agent| {
+            if let Some(index) = queued.iter().position(|start| start.agent == agent.id()) {
+                SessionNote::Queued(index + 1)
+            } else if !agents.has_live_session(agent.id()) {
+                SessionNote::LimitAsleep
+            } else {
+                SessionNote::None
+            }
+        };
         Ok(map_app_list(
-            self.app.agents().list(project).await,
+            agents.list(project).await,
             "(no agents)",
-            |agent| format_agent_with_limits(agent, &limits, offset),
+            |agent| format_agent_with_limits(agent, &limits, offset, note(agent)),
         ))
     }
 

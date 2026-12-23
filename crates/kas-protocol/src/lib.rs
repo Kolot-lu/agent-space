@@ -81,6 +81,7 @@ pub use dto::{
     DailyTokensDto,
 };
 pub use dto::{DownloadDto, DownloadSource, UploadDto};
+pub use dto::{LiveCap, PromptDelivery, QueuedStart, QueuedStartKind, SessionPolicy, SessionSlots};
 pub use dto::{
     TemplateApplyReportDto, TemplateAutonomyDto, TemplateChangeDto, TemplateChangeOpDto,
     TemplateCountsDto, TemplateDto, TemplateItemKindDto, TemplateOriginDto, TemplatePreviewDto,

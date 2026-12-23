@@ -59,6 +59,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProjectRepo } from "./ProjectRepo";
 import type { ProjectSettingsDto } from "./ProjectSettingsDto";
+import type { PromptDelivery } from "./PromptDelivery";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionDto } from "./QuestionDto";
@@ -80,6 +81,8 @@ import type { SecretDto } from "./SecretDto";
 import type { SecretUseDto } from "./SecretUseDto";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SensitiveString } from "./SensitiveString";
+import type { SessionPolicy } from "./SessionPolicy";
+import type { SessionSlots } from "./SessionSlots";
 import type { SkillViewDto } from "./SkillViewDto";
 import type { StaleRule } from "./StaleRule";
 import type { StorageReport } from "./StorageReport";
@@ -428,7 +431,23 @@ status: SemanticSearchStatus, } | { "type": "resources",
 /**
  * Facts, budget, limits and background gate.
  */
-view: ResourceView, } | { "type": "storage", 
+view: ResourceView, } | { "type": "session_policy", 
+/**
+ * Stored policy.
+ */
+policy: SessionPolicy, 
+/**
+ * The live-session cap Auto resolves to on this device.
+ */
+auto_cap: number, } | { "type": "session_slots", 
+/**
+ * Slots snapshot.
+ */
+slots: SessionSlots, } | { "type": "prompt_delivery", 
+/**
+ * Sent now or queued for a session slot.
+ */
+delivery: PromptDelivery, } | { "type": "storage", 
 /**
  * Accounting snapshot.
  */

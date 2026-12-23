@@ -82,7 +82,11 @@ impl Handler {
                 .send_user_input(ProjectScope::Owner, id, text, parsed)
                 .await
             {
-                Ok(_) => done(),
+                Ok(delivery) => Outcome::Success {
+                    output: CommandOutput::PromptDelivery {
+                        delivery: mapping::prompt_delivery(delivery),
+                    },
+                },
                 Err(err) => failure(err),
             }
         })

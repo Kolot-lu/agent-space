@@ -55,6 +55,28 @@ pub(crate) fn allow_options() -> Vec<PermissionOption> {
     ]
 }
 
+/// Sends prompt text to `agent` and asserts it was delivered to the live session, not queued.
+pub(crate) async fn send_input_sent(
+    ws: &mut kas_server::testing::WsStream,
+    id: u32,
+    agent: &kas_protocol::AgentId,
+    text: &str,
+    attachments: Vec<kas_protocol::AttachmentId>,
+) {
+    let command = Command::SendInput {
+        agent: agent.clone(),
+        text: text.into(),
+        attachments,
+    };
+    send_request(ws, RequestId(id), command).await;
+    match expect_success(ws, RequestId(id)).await {
+        Outcome::Success {
+            output: CommandOutput::PromptDelivery { delivery },
+        } => assert_eq!(delivery, kas_protocol::PromptDelivery::Sent),
+        other => panic!("expected PromptDelivery, got {other:?}"),
+    }
+}
+
 pub(crate) async fn assert_rejected(ws: &mut kas_server::testing::WsStream, code: ErrorCode) {
     let ServerMessage::Rejected { error } = recv_server(ws).await else {
         panic!("expected Rejected frame");
@@ -245,6 +267,8 @@ mod resources;
 mod rules;
 #[path = "ws_client/secrets.rs"]
 mod secrets;
+#[path = "ws_client/sessions.rs"]
+mod sessions;
 #[path = "ws_client/shutdown.rs"]
 mod shutdown;
 #[path = "ws_client/stats.rs"]

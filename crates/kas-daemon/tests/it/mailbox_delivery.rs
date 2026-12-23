@@ -4,8 +4,8 @@
 
 use axum::http::StatusCode;
 use kas_mcp::{McpCaller, ToolsetKind};
-use kas_protocol::{AgentKind, Command, CommandOutput, Outcome, RequestId, ServerMessage};
-use kas_server::testing::{expect_agent_response, recv_server, send_request};
+use kas_protocol::{AgentKind, Command, RequestId};
+use kas_server::testing::{expect_agent_response, send_request};
 use std::str::FromStr;
 
 /// Writes a two-turn fake-agent script: the first turn finishes `delay_ms` after being
@@ -28,29 +28,6 @@ fn write_relay_script(path: &std::path::Path, start_marker: &str, inbox_marker: 
         ],
     });
     crate::common::write_script(path, &script);
-}
-
-async fn await_done(ws: &mut kas_server::testing::WsStream, request_id: RequestId) {
-    loop {
-        match recv_server(ws).await {
-            ServerMessage::Response {
-                id,
-                outcome:
-                    Outcome::Success {
-                        output: CommandOutput::Done,
-                    },
-            } => {
-                assert_eq!(id, request_id);
-                return;
-            }
-            ServerMessage::Response {
-                outcome: Outcome::Failure { error },
-                ..
-            } => panic!("command failed: {error:?}"),
-            ServerMessage::Event { .. } => {}
-            other => panic!("expected Done response, got {other:?}"),
-        }
-    }
 }
 
 /// Creates a project and spawns coordinator agent A and worker agent B in it. Keeps the
@@ -114,17 +91,8 @@ async fn put_agent_mid_turn(
     agent: &kas_protocol::Agent,
     text: &str,
 ) {
-    send_request(
-        ws,
-        RequestId(4),
-        Command::SendInput {
-            agent: agent.id.clone(),
-            text: text.into(),
-            attachments: Vec::new(),
-        },
-    )
-    .await;
-    await_done(ws, RequestId(4)).await;
+    let mut backlog = std::collections::VecDeque::new();
+    crate::common::send_input_done(ws, agent, text, RequestId(4), &mut backlog).await;
 }
 
 /// Calls MCP `send_message` as `tok-a`, addressed to `agent`, with `inbox_marker` as the

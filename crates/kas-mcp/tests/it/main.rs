@@ -26,6 +26,7 @@ mod reviewer;
 mod secrets;
 mod settings;
 mod skills;
+mod sleep;
 mod stats;
 mod storage;
 mod templates;

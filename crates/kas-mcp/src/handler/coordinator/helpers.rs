@@ -19,6 +19,7 @@ pub(super) enum AgentControl {
     Pause,
     Resume,
     Stop,
+    Sleep,
 }
 
 impl AgentControl {
@@ -27,6 +28,7 @@ impl AgentControl {
             Self::Pause => "paused",
             Self::Resume => "resumed",
             Self::Stop => "stopped",
+            Self::Sleep => "put to sleep",
         }
     }
 }
@@ -44,6 +46,7 @@ pub(super) async fn run_agent_control(
         AgentControl::Pause => handler.app.agents().pause(scope, id).await,
         AgentControl::Resume => handler.app.agents().resume(scope, id).await,
         AgentControl::Stop => handler.app.agents().stop(scope, id).await,
+        AgentControl::Sleep => handler.app.agents().sleep(scope, id).await,
     };
     Ok(map_formatted_agent(control.verb(), result))
 }

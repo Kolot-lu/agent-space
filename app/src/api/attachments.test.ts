@@ -96,7 +96,7 @@ test("sendInput includes attachment ids", async () => {
   const pending = sendInput(client, AGENT, "", [ATT.id]);
   const command = await exchange(socket, pending, {
     status: "success",
-    output: { type: "done" },
+    output: { type: "prompt_delivery", delivery: { type: "sent" } },
   });
   expect(command).toEqual({
     type: "send_input",

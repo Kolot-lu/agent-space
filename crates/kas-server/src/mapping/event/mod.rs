@@ -17,7 +17,7 @@ use super::task::task;
 pub(crate) use agent::agent_event;
 
 // Events with no wire counterpart.
-use AppEvent::{RemoteClientRevoked, RemoteClientsChanged, SessionSlotsChanged};
+use AppEvent::{RemoteClientRevoked, RemoteClientsChanged};
 
 /// Maps an application event onto a wire push event.
 #[must_use]
@@ -79,11 +79,6 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
             limits: command_limits(&limits),
         },
         AppEvent::MemoryChanged { project } => memory_changed(project),
-        AppEvent::MemoryIndexProgress {
-            project,
-            embedded,
-            total,
-        } => memory_index_progress(project, embedded, total),
         AppEvent::ResourcesChanged { view } => Event::ResourcesChanged {
             view: super::resource_view(&view),
         },
@@ -117,9 +112,11 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::SecretUsed { project, .. } => secret_used(project),
         pushed @ (AppEvent::ExportProgress { .. }
         | AppEvent::ImportProgress { .. }
-        | AppEvent::PreviewServersChanged { .. }) => return pushed_event(pushed),
+        | AppEvent::PreviewServersChanged { .. }
+        | AppEvent::MemoryIndexProgress { .. }
+        | AppEvent::SessionSlotsChanged) => return pushed_event(pushed),
         AppEvent::NoticeRaised(notice) => Event::NoticeRaised(super::notice(&notice)),
-        RemoteClientRevoked(_) | RemoteClientsChanged | SessionSlotsChanged => return None,
+        RemoteClientRevoked(_) | RemoteClientsChanged => return None,
     }
     .into()
 }
@@ -158,6 +155,12 @@ fn pushed_event(event: AppEvent) -> Option<Event> {
             bytes,
         }),
         AppEvent::ImportProgress { done, total } => Some(Event::ImportProgress { done, total }),
+        AppEvent::MemoryIndexProgress {
+            project,
+            embedded,
+            total,
+        } => Some(memory_index_progress(project, embedded, total)),
+        AppEvent::SessionSlotsChanged => Some(Event::SessionSlotsChanged),
         _ => None,
     }
 }

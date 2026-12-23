@@ -114,6 +114,8 @@ pub struct SessionSlotsView {
     pub cap: u32,
     /// Queued starts, first to start first.
     pub queued: Vec<QueuedStartView>,
+    /// Agents whose session is closed (`Asleep`).
+    pub asleep: u32,
     /// Agents waiting on a provider limit whose session is closed.
     pub asleep_with_limit: Vec<AgentId>,
     /// Idle agents not put to sleep because a preview server runs in their workspace.

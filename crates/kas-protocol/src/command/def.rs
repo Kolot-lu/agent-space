@@ -215,7 +215,8 @@ pub enum Command {
         /// Spawn parameters.
         agent: NewAgent,
     },
-    /// Sends text input to an agent. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    /// Sends text input to an agent; an asleep agent wakes first.
+    /// Returns [`CommandOutput::PromptDelivery`](crate::CommandOutput::PromptDelivery).
     SendInput {
         /// Target agent.
         agent: AgentId,
@@ -240,6 +241,24 @@ pub enum Command {
     /// Stops an agent. Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
     StopAgent {
         /// Agent to stop.
+        agent: AgentId,
+    },
+    /// Closes an idle agent's session; it keeps its history and wakes on the next message.
+    /// Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    SleepAgent {
+        /// Agent to put to sleep.
+        agent: AgentId,
+    },
+    /// Starts an asleep agent's session without a prompt (queued when the cap is full). UI-only.
+    /// Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    WakeAgent {
+        /// Agent to wake.
+        agent: AgentId,
+    },
+    /// Starts a queued agent now, over the live-session cap. UI-only.
+    /// Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    StartQueuedNow {
+        /// Queued agent.
         agent: AgentId,
     },
     /// Tails agent events with `seq > after_seq`, ascending.
@@ -1004,6 +1023,18 @@ pub enum Command {
     /// Switches command limits back to automatic. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     UseAutomaticLimits,
+    /// Reads the device's agent session policy. UI-only.
+    /// Returns [`CommandOutput::SessionPolicy`](crate::CommandOutput::SessionPolicy).
+    GetSessionPolicy,
+    /// Validates, stores and applies the device's agent session policy. UI-only.
+    /// Returns [`CommandOutput::SessionPolicy`](crate::CommandOutput::SessionPolicy).
+    SetSessionPolicy {
+        /// New policy.
+        policy: crate::SessionPolicy,
+    },
+    /// Reads live agent sessions, the cap and the start queue. UI-only.
+    /// Returns [`CommandOutput::SessionSlots`](crate::CommandOutput::SessionSlots).
+    GetSessionSlots,
     /// Cached storage report for a project.
     /// Returns [`CommandOutput::Storage`](crate::CommandOutput::Storage).
     GetStorage {

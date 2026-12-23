@@ -181,3 +181,50 @@ fn fx_notes(s: &Sessions, to: AgentId) -> Vec<String> {
         .map(|(_, text)| text)
         .collect()
 }
+
+/// A [`kas_app::PreviewService`] that sees one dev server owned by `agent`'s process tree.
+async fn serving_preview(s: &Sessions, agent: AgentId) -> Arc<kas_app::PreviewService> {
+    use kas_app::testing::{FakeAgentRoots, FakeListening, FakeProcesses};
+    let roots = Arc::new(FakeAgentRoots::default());
+    roots.set(vec![kas_app::AgentRoot {
+        agent,
+        pids: vec![100],
+        dirs: Vec::new(),
+    }]);
+    let procs = Arc::new(FakeProcesses::default());
+    procs.set(100, 1, None, &["agent"]);
+    procs.set(300, 100, None, &["node", "/p/.bin/vite", "--port", "5173"]);
+    let listening = Arc::new(FakeListening::default());
+    listening.set(vec![kas_app::ListeningSocket {
+        pid: 300,
+        port: 5173,
+        bind: kas_domain::BindScope::Loopback,
+    }]);
+    let preview = kas_app::PreviewService::new(
+        s.fx.deps.clone(),
+        kas_app::PreviewPorts {
+            listening: listening as _,
+            procs: procs as _,
+            roots: roots as _,
+        },
+        kas_app::Exclusions::new(None, []),
+    );
+    assert!(preview.scan().await.unwrap());
+    preview
+}
+
+#[tokio::test]
+async fn idle_timeout_keeps_an_agent_with_a_preview_server_awake() {
+    let s = sessions().await;
+    let serving = spawn_named(&s, "serving", AgentKind::Worker).await;
+    let plain = spawn_named(&s, "plain", AgentKind::Worker).await;
+    let preview = serving_preview(&s, serving.id()).await;
+    s.agents.bind_preview(&preview);
+    s.clock.advance(Duration::from_mins(16));
+    s.service.tick().await;
+    assert_eq!(status(&s, serving.id()).await, AgentStatus::Idle);
+    assert_eq!(status(&s, plain.id()).await, AgentStatus::Asleep);
+    let slots = s.service.slots_view().await.unwrap();
+    assert_eq!(slots.kept_awake, vec![serving.id()]);
+    assert_eq!(slots.asleep, 1);
+}

@@ -5,22 +5,7 @@ async fn list_pending_permissions_then_gone_after_answer() {
     let (mut ws, harness, _git, agent) = connect_with_idle_agent("secret").await;
     let project_id = agent.project_id.clone();
     let domain_agent = parse_domain_agent_id(&agent.id);
-    send_request(
-        &mut ws,
-        RequestId(39),
-        Command::SendInput {
-            agent: agent.id.clone(),
-            text: "need tool".into(),
-            attachments: Vec::new(),
-        },
-    )
-    .await;
-    let Outcome::Success {
-        output: CommandOutput::Done,
-    } = expect_success(&mut ws, RequestId(39)).await
-    else {
-        panic!("expected SendInput Done");
-    };
+    send_input_sent(&mut ws, 39, &agent.id, "need tool", Vec::new()).await;
     let request_id = harness
         .connector
         .session(domain_agent)
