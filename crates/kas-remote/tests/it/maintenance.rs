@@ -2,7 +2,7 @@
 
 use super::fake_daemon::{Behaviour, FakeDaemon, GOOD_CODE, start};
 use super::maintenance_fake::HELLO;
-use kas_protocol::{DevicePermission, DeviceRecord, ErrorCode, ServerMessage};
+use kas_protocol::{DevicePermission, DeviceRecord, DeviceStatus, ErrorCode, ServerMessage};
 use kas_remote::testing::{Rig, Ws, device_of, recv_text, send_text};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -78,6 +78,27 @@ async fn anything_but_a_maintenance_request_closes_the_session() {
 #[tokio::test]
 async fn an_unauthenticated_device_gets_the_plain_rejection() {
     let (_fake, rig, mut app, first) = open(Behaviour::MismatchUnauthorized).await;
+    assert!(
+        matches!(first, ServerMessage::Rejected { error } if error.code == ErrorCode::Unauthorized)
+    );
+    assert_eq!(recv_text(&mut app).await, None);
+    rig.stop().await;
+}
+
+/// The link has already given up on the device when the app asks: the answer must not wait
+/// for a transport that is not coming back.
+#[tokio::test]
+async fn a_device_that_refused_the_link_is_rejected_at_once() {
+    let fake = start(2, Behaviour::MismatchUnauthorized, Duration::from_millis(1)).await;
+    let rig = Rig::start().await;
+    let mut control = rig.control().await;
+    let record: DeviceRecord = device_of(control.add("vps", &fake.url(), GOOD_CODE).await);
+    control
+        .status_where(&record.id, |status| {
+            matches!(status, DeviceStatus::Unauthorized).then_some(())
+        })
+        .await;
+    let (mut app, first) = rig.proxy(&record.id, &rig.token).await;
     assert!(
         matches!(first, ServerMessage::Rejected { error } if error.code == ErrorCode::Unauthorized)
     );

@@ -87,10 +87,12 @@ async fn connect(socket: &mut WebSocket, device: &str, state: &ConnectState) -> 
         reject(socket, error(ErrorCode::NotFound, "no such device")).await;
         return None;
     };
-    let Some(url) = state.registry.dial_url(device, TRANSPORT_WAIT).await else {
-        let message = "the device is not reachable right now";
-        reject(socket, error(ErrorCode::ProviderUnavailable, message)).await;
-        return None;
+    let url = match state.registry.dial_or_refuse(device, TRANSPORT_WAIT).await {
+        Ok(url) => url,
+        Err(refusal) => {
+            reject(socket, refusal).await;
+            return None;
+        }
     };
     let Ok(pinned) = ClientKey::from_b64(&record.daemon_key) else {
         reject(

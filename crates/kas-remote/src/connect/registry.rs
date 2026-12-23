@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 const NAME_LIMIT: usize = 64;
 
+mod dial;
 mod forwarding;
 mod revoke;
 
