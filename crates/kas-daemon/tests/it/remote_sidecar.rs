@@ -3,9 +3,8 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use crate::common::{
-    await_response, compose_options, create_project, hello_and_welcome, spawn_router,
+    await_response, compose, compose_options, create_project, hello_and_welcome, spawn_router,
 };
-use kas_daemon::compose;
 use kas_protocol::{
     Command, CommandOutput, ControlOutcome, ControlOutput, ControlRequest, DevicePermission,
     ErrorCode, Outcome, RequestId, ServerMessage,

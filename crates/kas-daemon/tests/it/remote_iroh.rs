@@ -2,13 +2,13 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use crate::common::compose_options;
+use crate::common::{compose, compose_options};
 use crate::remote_sidecar::{
     Daemon, assert_mutation_forbidden, assert_relay_matches_local, assert_welcome_permission,
     local_response, local_session, pairing_code, start_daemon_listing, start_daemon_with,
 };
 use clap::Parser;
-use kas_daemon::{Cli, Commands, PairCliArgs, compose, run_pair_io};
+use kas_daemon::{Cli, Commands, PairCliArgs, run_pair_io};
 use kas_protocol::{
     ClientMessage, Command, ConnectPath, ControlOutcome, DevicePermission, DeviceStatus, ErrorCode,
     PROTOCOL_VERSION, RequestId, ServerMessage, Transport,

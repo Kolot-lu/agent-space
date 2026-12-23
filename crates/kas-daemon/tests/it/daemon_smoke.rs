@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use kas_daemon::compose;
+use crate::common::compose;
 use kas_protocol::{AgentKind, AgentStatus, ClientMessage, NewAgent, PROTOCOL_VERSION, RequestId};
 use kas_server::testing::{
     connect, create_project_and_await_list, create_spawn_and_list_idle, expect_welcome, send_client,

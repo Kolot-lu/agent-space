@@ -1,7 +1,7 @@
 //! Relay daemon bootstrap helpers for `kas-daemon` integration tests.
 
 use kas_app::testing::InMemorySecretStore;
-use kas_daemon::{ComposeOptions, Config, compose};
+use kas_daemon::{ComposeOptions, Composed, Config};
 use kas_protocol::{
     AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
     RequestId,
@@ -30,6 +30,23 @@ pub(crate) fn fake_binary() -> PathBuf {
         return candidate;
     }
     PathBuf::from(name)
+}
+
+/// Live agent sessions every test daemon may run at once. Fixed so results do not depend on the
+/// host's RAM (the automatic cap is as low as 2 on a small CI runner).
+const TEST_LIVE_CAP: u32 = 16;
+
+/// Composes a daemon like [`kas_daemon::compose`], with the live-session cap pinned to
+/// [`TEST_LIVE_CAP`] by storing the policy before the daemon starts.
+pub(crate) async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
+    let settings = kas_store::Store::try_open(&options.config.data_dir.join("kas.db"))?.settings();
+    let policy = kas_app::SessionPolicy {
+        live_cap: kas_app::LiveCap::Manual { cap: TEST_LIVE_CAP },
+        ..kas_app::SessionPolicy::default()
+    };
+    kas_app::SettingsRepo::save_session_policy(&settings, &policy).await?;
+    drop(settings);
+    kas_daemon::compose(options).await
 }
 
 pub(crate) fn make_git_dir() -> tempfile::TempDir {

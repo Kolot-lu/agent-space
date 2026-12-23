@@ -2,7 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use kas_daemon::{ExecArgs, compose, run_exec_io};
+use crate::common::compose;
+use kas_daemon::{ExecArgs, run_exec_io};
 use kas_mcp::{McpCaller, ToolsetKind};
 use kas_protocol::{
     AgentKind, Command, CommandOutput, Outcome, PermissionMode, ProjectId, RequestId,

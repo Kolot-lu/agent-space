@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used)]
 
-use kas_daemon::compose;
+use crate::common::compose;
 
 #[tokio::test]
 async fn forge_service_is_idle_without_connections() {
