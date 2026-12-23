@@ -29,12 +29,12 @@ use kas_app::{
     OverlapService, PanicService, PlanService, PreviewService, ProviderSetupService,
     QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
     ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TemplateService, TimelineService, ToolingService, TransferService, UsageService,
+    TemplateService, TimelineService, ToolingService, TransferService, UpdateService, UsageService,
 };
 use kas_protocol::{ClientMessage, ServerMessage};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 
 /// Shared state for the UI WebSocket route.
 #[derive(Clone)]
@@ -77,6 +77,7 @@ pub(crate) struct UiState {
     pub(crate) reviewer: Arc<ReviewerService>,
     pub(crate) transfer: Arc<TransferService>,
     pub(crate) remote: Arc<RemoteAccessService>,
+    pub(crate) update: Arc<UpdateService>,
     pub(crate) forward: Arc<ForwardAdmission>,
     pub(crate) folders: Arc<crate::DeviceFolders>,
     pub(crate) set_semantic_search: crate::SetSemanticSearch,
@@ -181,6 +182,7 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
             reviewer: Arc::clone(&state.reviewer),
             transfer: Arc::clone(&state.transfer),
             remote: Arc::clone(&state.remote),
+            update: Arc::clone(&state.update),
             folders: Arc::clone(&state.folders),
             set_semantic_search: Arc::clone(&state.set_semantic_search),
             get_semantic_search: Arc::clone(&state.get_semantic_search),
@@ -191,7 +193,24 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
         Arc::clone(&state.archive_jobs),
     ));
     let mut events = Some(state.deps.bus.subscribe());
-    serve_authenticated(&mut sender, &mut receiver, handler, session, &mut events).await;
+    let mut updates = Some(state.update.subscribe());
+    serve_authenticated(
+        &mut sender,
+        &mut receiver,
+        handler,
+        session,
+        Streams {
+            events: &mut events,
+            updates: &mut updates,
+        },
+    )
+    .await;
+}
+
+/// Server-push sources of one connection.
+struct Streams<'a> {
+    events: &'a mut Option<Box<dyn kas_app::EventStream>>,
+    updates: &'a mut Option<broadcast::Receiver<kas_app::UpdateStatus>>,
 }
 
 async fn serve_authenticated(
@@ -199,8 +218,9 @@ async fn serve_authenticated(
     receiver: &mut SplitStream<WebSocket>,
     handler: Arc<Handler>,
     session: Session,
-    events: &mut Option<Box<dyn kas_app::EventStream>>,
+    streams: Streams<'_>,
 ) {
+    let Streams { events, updates } = streams;
     // Serialize all outbound frames on this task, but run request handlers concurrently so one
     // slow provider call (for example set_permission_mode) never stalls list_agents / tail.
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<ServerMessage>();
@@ -229,6 +249,17 @@ async fn serve_authenticated(
                     break;
                 }
             }
+            status = next_update(updates) => {
+                match status {
+                    Some(status) => {
+                        let event = kas_protocol::Event::UpdateStateChanged(mapping::update_status(&status));
+                        if out_tx.send(ServerMessage::Event { event }).is_err() {
+                            break;
+                        }
+                    }
+                    None => *updates = None,
+                }
+            }
             event = next_bus_event(events) => {
                 match event {
                     Some(app_event) => {
@@ -249,6 +280,23 @@ async fn serve_authenticated(
                     }
                 }
             }
+        }
+    }
+}
+
+/// The next update status; `None` once the service is gone. A lagged receiver skips ahead:
+/// every message carries the whole status.
+async fn next_update(
+    updates: &mut Option<broadcast::Receiver<kas_app::UpdateStatus>>,
+) -> Option<kas_app::UpdateStatus> {
+    let Some(receiver) = updates.as_mut() else {
+        return std::future::pending().await;
+    };
+    loop {
+        match receiver.recv().await {
+            Ok(status) => return Some(status),
+            Err(broadcast::error::RecvError::Lagged(_)) => {}
+            Err(broadcast::error::RecvError::Closed) => return None,
         }
     }
 }

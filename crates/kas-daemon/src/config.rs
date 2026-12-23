@@ -1,5 +1,6 @@
 //! Process configuration loaded once at startup.
 
+use crate::update::UpdateOptions;
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -45,6 +46,8 @@ pub struct Config {
     pub allow_remote: bool,
     /// Accept paired devices over iroh when set (`--iroh`); no TCP port is opened for it.
     pub iroh: Option<IrohSettings>,
+    /// Self-update wiring; the default checks nothing (see [`UpdateOptions::from_env`]).
+    pub update: UpdateOptions,
 }
 
 impl Config {
@@ -63,6 +66,7 @@ impl Config {
             provider_default,
             allow_remote: false,
             iroh: None,
+            update: UpdateOptions::disabled(),
         }
     }
 
@@ -77,6 +81,13 @@ impl Config {
     #[must_use]
     pub fn with_iroh(mut self, iroh: Option<IrohSettings>) -> Self {
         self.iroh = iroh;
+        self
+    }
+
+    /// Returns the config with the given self-update wiring.
+    #[must_use]
+    pub fn with_update(mut self, update: UpdateOptions) -> Self {
+        self.update = update;
         self
     }
 

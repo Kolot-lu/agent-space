@@ -6,9 +6,10 @@ use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
     ConnectCliArgs, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs, PanicCliArgs,
-    SchemaTooNewError, ServeArgs, compose, default_data_dir, init_tracing, migrate_legacy_data_dir,
-    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
-    run_import, run_pair, run_panic_cli, run_service, shutdown_signal, version_string,
+    SchemaTooNewError, ServeArgs, UpdateOptions, compose_with_rollback, default_data_dir,
+    init_tracing, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
+    run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair, run_panic_cli,
+    run_service, shutdown_signal, start_background, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -174,8 +175,10 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         .transpose()?;
     let config = Config::new(data_dir, ui_token, args.bind, args.provider)
         .with_allow_remote(args.allow_remote)
-        .with_iroh(iroh);
-    let composed = compose(ComposeOptions {
+        .with_iroh(iroh)
+        .with_update(UpdateOptions::from_env());
+    let update_options = config.update.clone();
+    let (composed, startup) = compose_with_rollback(ComposeOptions {
         config,
         fake_binary: None,
         fake_script: None,
@@ -185,6 +188,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         preview_ports: None,
     })
     .await?;
+    let update = composed.update.clone();
+    start_background(&update, &startup).await;
     let shutdown = composed.shutdown.clone();
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);
@@ -212,6 +217,9 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     }
     forge.shutdown();
     commands.shutdown().await;
+    if update.restart.is_requested() {
+        return Err(restart_now(&update_options));
+    }
     Ok(())
 }
 

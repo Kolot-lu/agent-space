@@ -8,7 +8,7 @@ use crate::dto::{
     NoticeKindDto, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
     RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto,
     SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto,
-    TemplateSourceDto, UsageGroupDto, UsageWindowDto,
+    TemplateSourceDto, UpdateSettings, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
@@ -700,6 +700,30 @@ pub enum Command {
     SetBackupKeepDaily {
         /// Number of daily backups to retain.
         keep: u32,
+    },
+    /// Current daemon update status. UI-only.
+    /// Returns [`CommandOutput::UpdateStatus`](crate::CommandOutput::UpdateStatus).
+    GetUpdateStatus,
+    /// Asks the release feed now. UI-only.
+    /// Returns [`CommandOutput::UpdateStatus`](crate::CommandOutput::UpdateStatus).
+    CheckForUpdate,
+    /// Applies the ready update: drains agents, backs up, swaps and restarts the daemon.
+    /// `version` must be the offered one. `force` pauses running agents instead of waiting.
+    /// UI-only. Returns [`CommandOutput::UpdateStatus`](crate::CommandOutput::UpdateStatus).
+    ApplyUpdate {
+        /// The offered version.
+        version: String,
+        /// Pause running agents instead of waiting for their turns.
+        force: bool,
+    },
+    /// Leaves the drain and returns to the ready state. UI-only.
+    /// Returns [`CommandOutput::UpdateStatus`](crate::CommandOutput::UpdateStatus).
+    CancelUpdate,
+    /// Stores the update settings. UI-only.
+    /// Returns [`CommandOutput::UpdateSettings`](crate::CommandOutput::UpdateSettings).
+    SetUpdateSettings {
+        /// New settings.
+        settings: UpdateSettings,
     },
     /// Writes the chosen projects into a `.agentspace` file on the daemon machine, with
     /// `export_progress` events. One export runs at a time. UI-only.

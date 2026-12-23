@@ -47,6 +47,7 @@ mod time;
 mod timeline;
 mod tooling;
 mod transfer;
+mod update;
 mod usage;
 
 pub(crate) use account_usage::account_usage;
@@ -129,6 +130,7 @@ pub(crate) use tooling::{
     skill_input_in, skill_name_in, skill_view, write_in,
 };
 pub(crate) use transfer::{download, download_source, parse_download_id, parse_upload_id, upload};
+pub(crate) use update::{update_settings, update_settings_in, update_status};
 pub(crate) use usage::{
     budget_input_in, budget_status, group_in, parse_budget_id, token_budget, usage_summary,
     window_in,

@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    // The target triple names the release archive this binary updates itself from.
+    let target = std::env::var("TARGET").unwrap_or_else(|_| "unknown".to_owned());
+    println!("cargo:rustc-env=KAS_TARGET_TRIPLE={target}");
     println!("cargo:rerun-if-env-changed=KAS_BUILD_ID");
     if let Ok(forced) = std::env::var("KAS_BUILD_ID")
         && !forced.is_empty()

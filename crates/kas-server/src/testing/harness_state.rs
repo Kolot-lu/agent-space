@@ -27,6 +27,8 @@ pub struct PreviewFakes {
 
 /// Live `/ui` test server handles.
 pub struct UiHarness {
+    /// Self-update service and its scripted ports.
+    pub update: super::update::UpdateFakes,
     /// Preview service shared with the server (tests call `scan` to simulate a tick).
     pub preview: Arc<kas_app::PreviewService>,
     /// Scripted Preview ports.

@@ -115,6 +115,8 @@ pub struct Composed {
     pub forge: Arc<ForgeService>,
     /// Cloneable signal for UI-triggered graceful shutdown; await [`ShutdownHandle::wait`].
     pub shutdown: ShutdownHandle,
+    /// Self-update service and the restart flag its installer raises.
+    pub update: crate::update::UpdateRuntime,
     /// The iroh endpoint when the daemon runs with `--iroh`; `None` means none was opened.
     pub iroh: Option<kas_remote::IrohAcceptor>,
     pub(super) server: UiServer,
@@ -288,12 +290,14 @@ async fn finish_compose(
         .await
         .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
+    let update = build_update(&config, &store, &host, &services).await?;
     let mut composed = services.into_composed(
         host.deps,
         host.mcp_tokens,
         listener,
         config.ui_token,
         remote,
+        update,
     );
     composed.iroh = Box::pin(iroh::start(
         iroh_settings.as_ref(),
@@ -304,4 +308,21 @@ async fn finish_compose(
     ))
     .await?;
     Ok(composed)
+}
+
+async fn build_update(
+    config: &Config,
+    store: &kas_store::Store,
+    host: &Host,
+    services: &services::AppServices,
+) -> anyhow::Result<crate::update::UpdateRuntime> {
+    crate::update::build(crate::update::Inputs {
+        options: &config.update,
+        data_dir: &config.data_dir,
+        store,
+        clock: Arc::clone(&host.deps.clock),
+        agents: Arc::clone(&services.agents),
+        data: Arc::clone(&services.data),
+    })
+    .await
 }

@@ -291,6 +291,16 @@ pub enum CommandOutput {
         /// Stored keep count.
         keep: u32,
     },
+    /// Daemon update status.
+    UpdateStatus {
+        /// Status after the command.
+        status: dto::UpdateStatus,
+    },
+    /// Stored update settings.
+    UpdateSettings {
+        /// Settings after the command.
+        settings: dto::UpdateSettings,
+    },
     /// Result of an export.
     ExportReport {
         /// Report.

@@ -42,6 +42,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true, features = [
+    "fs",
     "io-std",
     "io-util",
     "macros",
@@ -60,6 +61,11 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+ed25519-dalek = { workspace = true }
+flate2 = { workspace = true }
+hex = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
 kas-app = { path = "../kas-app", version = "0.0.0", features = ["testing"] }
 kas-embed = { path = "../kas-embed", version = "0.0.0", features = ["testing"] }
 kas-protocol = { path = "../kas-protocol", version = "0.0.0" }

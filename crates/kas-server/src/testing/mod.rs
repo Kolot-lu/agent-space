@@ -22,6 +22,7 @@ mod reviewer;
 mod semantic;
 mod templates;
 mod transfer;
+mod update;
 mod ws;
 
 use crate::DoctorRunner;
@@ -297,6 +298,7 @@ pub use notify::test_notify_service;
 pub use reviewer::test_reviewer_service;
 pub use templates::{TestTemplateDeps, test_template_service};
 pub use transfer::test_transfer_service;
+pub use update::{CURRENT_VERSION as UPDATE_TEST_VERSION, UpdateFakes, test_update_service};
 
 /// Connects, sends hello, and waits for welcome.
 pub async fn connect_welcomed(url: &str, token: &str, client: &str) -> ws::WsStream {

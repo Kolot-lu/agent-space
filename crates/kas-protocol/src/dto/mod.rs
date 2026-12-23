@@ -42,6 +42,7 @@ mod templates;
 mod timeline;
 mod tooling;
 mod transfer;
+mod update;
 mod usage;
 
 pub use account_usage::{
@@ -165,6 +166,10 @@ pub use tooling::{
     McpServerSourceDto, McpServerViewDto, McpServerWriteDto, McpTransportWriteDto, SkillViewDto,
 };
 pub use transfer::{DownloadDto, DownloadSource, UploadDto};
+pub use update::{
+    InstallMode, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult, UpdateSettings,
+    UpdateStatus,
+};
 pub use usage::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,
     DailyTokensDto, TokenBudgetDto, UsageGroupDto, UsageRowDto, UsageSummaryDto, UsageWindowDto,

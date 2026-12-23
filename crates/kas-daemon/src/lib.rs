@@ -31,6 +31,7 @@ mod storage_jobs;
 mod summary_jobs;
 mod system;
 mod tracing_init;
+mod update;
 
 pub use cli::{
     BackupArgs, BackupCliArgs, BackupCommands, Cli, Commands, ConnectArgs, ConnectCliArgs,
@@ -53,3 +54,9 @@ pub use identity::{
 pub use kas_app::ArchiveOptions;
 pub use migrate::migrate_legacy_data_dir;
 pub use tracing_init::init_tracing;
+pub use update::{
+    DEFAULT_FEED, ExeInstaller, FEED_ENV, HEALTH_DELAY, HttpReleaseFeed, JsonStateFile,
+    RestartRequest, STATE_FILE, StoreUnavailable, UPDATE_KEYS, UpdateOptions, UpdateRuntime,
+    after_recovery, begin as begin_update, compose_with_rollback, restart_now,
+    rollback_and_restart, spawn_scheduler, start_background, store_failed, watch_health,
+};

@@ -44,7 +44,8 @@ pub(super) async fn bind_and_open_store(config: &Config) -> anyhow::Result<Bound
         .local_addr()
         .map_err(|err| anyhow::anyhow!("resolve bound address: {err}"))?;
     data::apply_staged_restore(&config.data_dir)?;
-    let store = data::open_store(&config.db_path())?;
+    let store = data::open_store(&config.db_path())
+        .map_err(|err| err.context(crate::update::StoreUnavailable))?;
     Ok(BoundStore {
         listener,
         bound_addr,

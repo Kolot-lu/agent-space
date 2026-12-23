@@ -260,5 +260,6 @@ mod tooling_json;
 mod tooling_skills;
 #[path = "ws_client/transfer.rs"]
 mod transfer;
+mod update;
 #[path = "ws_client/usage.rs"]
 mod usage;

@@ -1,8 +1,7 @@
 //! UI `Shutdown` command: refuse when agents are busy, otherwise signal graceful stop.
 
 use super::{Handler, done, failure};
-use kas_app::AppResult;
-use kas_domain::AgentStatus;
+use kas_app::{AppResult, is_busy_status};
 use kas_protocol::{ApiError, ErrorCode, Outcome};
 
 impl Handler {
@@ -32,15 +31,4 @@ impl Handler {
         }
         Ok(false)
     }
-}
-
-fn is_busy_status(status: &AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::Starting
-            | AgentStatus::Running
-            | AgentStatus::WaitingPermission
-            | AgentStatus::WaitingLimit { .. }
-            | AgentStatus::Pausing
-    )
 }

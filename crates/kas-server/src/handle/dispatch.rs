@@ -216,6 +216,11 @@ impl Handler {
             Command::CreateBackup => self.create_backup().await,
             Command::RestoreBackup { name } => self.restore_backup(name).await,
             Command::SetBackupKeepDaily { keep } => self.set_backup_keep_daily(keep).await,
+            Command::GetUpdateStatus => self.get_update_status(),
+            Command::CheckForUpdate => self.check_for_update().await,
+            Command::ApplyUpdate { version, force } => self.apply_update(version, force).await,
+            Command::CancelUpdate => self.cancel_update(),
+            Command::SetUpdateSettings { settings } => self.set_update_settings(settings).await,
             Command::ExportProjects {
                 projects,
                 options,

@@ -4,6 +4,7 @@ use super::Composed;
 use super::wiring::build_mcp_surface;
 use crate::doctor::collect_report_with_setup;
 use crate::doctor_browser::browser_health;
+use crate::update::UpdateRuntime;
 use kas_app::services::{ContextService, MemoryService, RulesService};
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, CheckpointService, CommandService,
@@ -14,7 +15,7 @@ use kas_app::{
 };
 use kas_embed::SwitchableEmbedder;
 use kas_mcp::TokenRegistry;
-use kas_server::{DaemonIdentity, DoctorRunner, ShutdownHandle, UiHost, UiServer};
+use kas_server::{DaemonIdentity, DoctorRunner, UiHost, UiServer};
 use std::path::PathBuf;
 use std::sync::Arc;
 use time::UtcOffset;
@@ -71,9 +72,10 @@ impl AppServices {
         listener: TcpListener,
         ui_token: String,
         remote: Arc<kas_app::RemoteAccessService>,
+        update: UpdateRuntime,
     ) -> Composed {
+        let shutdown = update.shutdown.clone();
         let mcp = build_mcp_surface(Arc::clone(&mcp_tokens), &deps, &self);
-        let shutdown = ShutdownHandle::new();
         super::preview::start(&self.preview, &shutdown);
         let doctor = doctor_runner(&deps, &self);
         let (set_semantic_search, get_semantic_search) =
@@ -122,6 +124,7 @@ impl AppServices {
                 stats: Arc::clone(&self.stats),
                 reviewer: Arc::clone(&self.reviewer),
                 remote,
+                update: Arc::clone(&update.service),
                 folders: Arc::new(
                     kas_server::DeviceFolders::new(home_dir())
                         .with_cloner(Arc::new(kas_runtime::GitRepoCloner::new())),
@@ -156,6 +159,7 @@ impl AppServices {
             mcp_tokens,
             listener,
             shutdown,
+            update,
             iroh: None,
             server,
             mcp,

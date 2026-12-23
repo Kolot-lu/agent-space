@@ -353,6 +353,19 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             name: "kas-20200101-000000-manual-v9.db".into(),
         },
         Command::SetBackupKeepDaily { keep: 7 },
+        Command::GetUpdateStatus,
+        Command::CheckForUpdate,
+        Command::ApplyUpdate {
+            version: "1.2.0".into(),
+            force: false,
+        },
+        Command::CancelUpdate,
+        Command::SetUpdateSettings {
+            settings: kas_protocol::UpdateSettings {
+                check: true,
+                install: kas_protocol::InstallMode::WhenIdle,
+            },
+        },
         Command::ExportProjects {
             projects: vec![project.clone()],
             options: kas_protocol::ArchiveOptions {

@@ -328,6 +328,13 @@ fn data_ui_only(command: &Command) -> Option<Parity> {
         | Command::SetBackupKeepDaily { .. } => {
             Parity::UiOnly("device-wide data; restore replaces every project")
         }
+        Command::GetUpdateStatus
+        | Command::CheckForUpdate
+        | Command::ApplyUpdate { .. }
+        | Command::CancelUpdate
+        | Command::SetUpdateSettings { .. } => {
+            Parity::UiOnly("replaces the daemon binary; the user decides in the app")
+        }
         Command::ExportProjects { .. }
         | Command::CancelExport
         | Command::InspectArchive { .. }
@@ -472,6 +479,11 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CreateBackup => "CreateBackup",
         Command::RestoreBackup { .. } => "RestoreBackup",
         Command::SetBackupKeepDaily { .. } => "SetBackupKeepDaily",
+        Command::GetUpdateStatus => "GetUpdateStatus",
+        Command::CheckForUpdate => "CheckForUpdate",
+        Command::ApplyUpdate { .. } => "ApplyUpdate",
+        Command::CancelUpdate => "CancelUpdate",
+        Command::SetUpdateSettings { .. } => "SetUpdateSettings",
         Command::ExportProjects { .. } => "ExportProjects",
         Command::CancelExport => "CancelExport",
         Command::InspectArchive { .. } => "InspectArchive",

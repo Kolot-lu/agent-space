@@ -225,6 +225,7 @@ pub async fn serve_ui_with(
         Arc::clone(&deps.bus),
     ));
     let shutdown = ShutdownHandle::new();
+    let update = super::update::test_update_service(&agents, &data);
     let remote = remote_options.service(&deps);
     let app = UiServer::new(
         deps.clone(),
@@ -270,6 +271,7 @@ pub async fn serve_ui_with(
                 Arc::clone(&autonomy),
             ),
             remote: Arc::clone(&remote),
+            update: Arc::clone(&update.service),
             folders: remote_options.folders(),
             set_semantic_search,
             get_semantic_search,
@@ -332,6 +334,7 @@ pub async fn serve_ui_with(
         forge_links,
         archive,
         remote,
+        update,
         templates,
         template_cloner,
         transfer_files,

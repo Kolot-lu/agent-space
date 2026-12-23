@@ -35,7 +35,7 @@ use kas_app::{
     OverlapService, PanicService, PlanService, PreviewService, ProviderSetupService,
     QuestionService, RemoteAccessService, ReportService, ResourceGovernor, ReviewService,
     ReviewerService, RulesService, SecretsService, SettingsService, StatsService, StorageService,
-    TemplateService, TimelineService, ToolingService, TransferService, UsageService,
+    TemplateService, TimelineService, ToolingService, TransferService, UpdateService, UsageService,
 };
 use std::sync::Arc;
 use ui_ws::UiState;
@@ -128,6 +128,8 @@ pub struct UiHost {
     pub transfer: Arc<TransferService>,
     /// Remote device pairing, permissions and audit.
     pub remote: Arc<RemoteAccessService>,
+    /// Daemon self-update status and commands.
+    pub update: Arc<UpdateService>,
     /// Folder browsing and cloning on this device.
     pub folders: Arc<DeviceFolders>,
     /// Persists the semantic-search flag and flips the embedder switch.
@@ -183,6 +185,7 @@ pub struct UiServer {
     reviewer: Arc<ReviewerService>,
     transfer: Arc<TransferService>,
     remote: Arc<RemoteAccessService>,
+    update: Arc<UpdateService>,
     folders: Arc<DeviceFolders>,
     set_semantic_search: SetSemanticSearch,
     get_semantic_search: GetSemanticSearch,
@@ -250,6 +253,7 @@ impl UiServer {
             reviewer: host.reviewer,
             transfer: host.transfer,
             remote: host.remote,
+            update: host.update,
             folders: host.folders,
             set_semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
@@ -323,6 +327,7 @@ impl UiServer {
             reviewer: self.reviewer,
             transfer: self.transfer,
             remote: self.remote,
+            update: self.update,
             folders: self.folders,
             set_semantic_search: self.set_semantic_search,
             get_semantic_search: self.get_semantic_search,

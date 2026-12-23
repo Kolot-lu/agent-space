@@ -58,6 +58,7 @@ import type { SkillInputDto } from "./SkillInputDto";
 import type { StatsWindowDto } from "./StatsWindowDto";
 import type { TaskId } from "./TaskId";
 import type { TemplateSourceDto } from "./TemplateSourceDto";
+import type { UpdateSettings } from "./UpdateSettings";
 import type { UploadId } from "./UploadId";
 import type { UsageGroupDto } from "./UsageGroupDto";
 import type { UsageWindowDto } from "./UsageWindowDto";
@@ -616,7 +617,19 @@ name: string, } | { "type": "set_backup_keep_daily",
 /**
  * Number of daily backups to retain.
  */
-keep: number, } | { "type": "export_projects", 
+keep: number, } | { "type": "get_update_status" } | { "type": "check_for_update" } | { "type": "apply_update", 
+/**
+ * The offered version.
+ */
+version: string, 
+/**
+ * Pause running agents instead of waiting for their turns.
+ */
+force: boolean, } | { "type": "cancel_update" } | { "type": "set_update_settings", 
+/**
+ * New settings.
+ */
+settings: UpdateSettings, } | { "type": "export_projects", 
 /**
  * Projects to write; must not be empty.
  */

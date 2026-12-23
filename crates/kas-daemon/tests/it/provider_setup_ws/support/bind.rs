@@ -202,7 +202,9 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
             changesets: Arc::clone(&bind_changesets.changesets),
         })
         .0;
+    let update = kas_server::testing::test_update_service(&agents, &data).service;
     let host = UiHost {
+        update,
         commands,
         panic,
         review,

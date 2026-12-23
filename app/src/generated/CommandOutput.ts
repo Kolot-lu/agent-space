@@ -96,6 +96,8 @@ import type { TemplatePreviewDto } from "./TemplatePreviewDto";
 import type { TemplateSummaryDto } from "./TemplateSummaryDto";
 import type { TokenBudgetDto } from "./TokenBudgetDto";
 import type { UnixMillis } from "./UnixMillis";
+import type { UpdateSettings } from "./UpdateSettings";
+import type { UpdateStatus } from "./UpdateStatus";
 import type { UploadDto } from "./UploadDto";
 import type { UsageSummaryDto } from "./UsageSummaryDto";
 
@@ -346,7 +348,15 @@ outcome: RestoreOutcome, } | { "type": "backup_keep_daily",
 /**
  * Stored keep count.
  */
-keep: number, } | { "type": "export_report", 
+keep: number, } | { "type": "update_status", 
+/**
+ * Status after the command.
+ */
+status: UpdateStatus, } | { "type": "update_settings", 
+/**
+ * Settings after the command.
+ */
+settings: UpdateSettings, } | { "type": "export_report", 
 /**
  * Report.
  */

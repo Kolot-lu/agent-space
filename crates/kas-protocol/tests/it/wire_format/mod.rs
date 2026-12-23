@@ -34,4 +34,5 @@ mod stats;
 mod storage;
 mod templates;
 mod transfer;
+mod update;
 mod usage;

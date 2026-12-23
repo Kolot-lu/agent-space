@@ -24,6 +24,7 @@ import type { SemanticSearchStatus } from "./SemanticSearchStatus";
 import type { SystemLoad } from "./SystemLoad";
 import type { Task } from "./Task";
 import type { TaskId } from "./TaskId";
+import type { UpdateStatus } from "./UpdateStatus";
 
 /**
  * Push notification delivered to authenticated UI connections.
@@ -268,4 +269,4 @@ done: number,
 /**
  * Projects that will be written.
  */
-total: number, } | { "type": "notice_raised" } & NoticeDto;
+total: number, } | { "type": "notice_raised" } & NoticeDto | { "type": "update_state_changed" } & UpdateStatus;

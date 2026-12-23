@@ -48,6 +48,7 @@ mod timeline;
 mod tooling;
 mod tooling_skills;
 mod transfer;
+mod update;
 mod usage;
 
 use crate::MemoryService;
@@ -63,7 +64,7 @@ use kas_app::{
     ProjectService, ProviderSetupService, QuestionService, RemoteAccessService, ReportService,
     ResourceGovernor, ReviewService, ReviewerService, RulesService, SecretsService,
     SettingsService, StatsService, StorageService, TaskService, TemplateService, TimelineService,
-    ToolingService, TransferService, UsageService,
+    ToolingService, TransferService, UpdateService, UsageService,
 };
 use kas_domain::{Agent, AgentId, TaskId};
 use kas_protocol::{CommandOutput, Outcome};
@@ -125,6 +126,7 @@ pub(crate) struct Handler {
     stats: Arc<StatsService>,
     reviewer: Arc<ReviewerService>,
     remote: Arc<RemoteAccessService>,
+    update: Arc<UpdateService>,
     folders: Arc<crate::DeviceFolders>,
     semantic_search: crate::SetSemanticSearch,
     get_semantic_search: crate::GetSemanticSearch,
@@ -190,6 +192,7 @@ impl Handler {
             stats: host.stats,
             reviewer: host.reviewer,
             remote: host.remote,
+            update: host.update,
             folders: host.folders,
             semantic_search: host.set_semantic_search,
             get_semantic_search: host.get_semantic_search,
