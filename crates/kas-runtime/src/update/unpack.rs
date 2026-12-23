@@ -172,7 +172,9 @@ fn write_staged(reader: &mut impl Read, dest: &Path, max: u64) -> Result<(), Run
         return Err(RuntimeError::message("unpacked binary is too large"));
     }
     out.sync_all().map_err(io_err("sync staged binary"))?;
-    make_executable(&out)
+    #[cfg(unix)]
+    make_executable(&out)?;
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -180,9 +182,4 @@ fn make_executable(file: &File) -> Result<(), RuntimeError> {
     use std::os::unix::fs::PermissionsExt;
     file.set_permissions(fs::Permissions::from_mode(0o755))
         .map_err(io_err("set staged binary mode"))
-}
-
-#[cfg(not(unix))]
-fn make_executable(_file: &File) -> Result<(), RuntimeError> {
-    Ok(())
 }
