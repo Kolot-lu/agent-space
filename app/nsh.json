@@ -4,6 +4,10 @@
   "version": "0.1.0",
   "build": 1,
   "nsh": ">=0.9",
+  "updater": {
+    "github": "Kolot-lu/agent-space",
+    "publicKey": "7qKCiCF/+ID0JcijVdFfLJZqgurC6iyuod7Ji27Ugnc="
+  },
   "theme": "src/ui/theme.json",
   "icon": "assets/logo/app-icon-dark-1024.png",
   "window": {

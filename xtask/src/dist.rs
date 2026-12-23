@@ -1,11 +1,13 @@
 //! `cargo xtask dist`: release archives of the daemon and, with `--app`, the desktop app package.
 
 mod pack;
+mod stamp;
 mod sums;
 
 use crate::args::default_jobs;
 use crate::run::{Error, cargo_with_jobs, run_command, tool_is_available};
 use pack::{app_archive_name, daemon_archive_name, fail, fresh_dir, io_error, pack, sha256_hex};
+use stamp::Stamped;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -66,6 +68,8 @@ fn package_daemon(
     version: &str,
     triple: &str,
 ) -> Result<String, Error> {
+    // The binary reports the version its manifests carry; keep them stamped until it is built.
+    let stamped = Stamped::apply(workspace, version)?;
     let mut build = cargo_with_jobs(
         [
             "build",
@@ -81,6 +85,7 @@ fn package_daemon(
     );
     build.current_dir(workspace);
     run_command("build", build)?;
+    drop(stamped);
     let file = if triple.contains("windows") {
         "kas.exe"
     } else {

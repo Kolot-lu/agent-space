@@ -33,10 +33,18 @@ pub(super) fn daemon_archive_name(version: &str, triple: &str) -> String {
     format!("kas-{version}-{triple}.{ext}")
 }
 
-/// App package name: `kas-app-<version>-<triple>.<ext>`.
+/// App package name: `kas-app-<version>-<os>-<arch>.<ext>`, the shape `nsh update-manifest` reads
+/// (`macos`/`linux`/`windows`, `aarch64`/`x86_64`).
 pub(super) fn app_archive_name(version: &str, triple: &str) -> String {
-    let ext = if is_windows(triple) { "zip" } else { "tar.gz" };
-    format!("kas-app-{version}-{triple}.{ext}")
+    let arch = triple.split('-').next().unwrap_or(triple);
+    let (os, ext) = if is_windows(triple) {
+        ("windows", "zip")
+    } else if triple.contains("apple") {
+        ("macos", "tar.gz")
+    } else {
+        ("linux", "tar.gz")
+    };
+    format!("kas-app-{version}-{os}-{arch}.{ext}")
 }
 
 /// Packs `entries` of `stage` into `archive` (an absolute path): zip for `.zip`, else gzip tar.
@@ -120,11 +128,19 @@ mod tests {
     fn app_archive_name_per_triple() {
         assert_eq!(
             app_archive_name("1.2.3", "aarch64-apple-darwin"),
-            "kas-app-1.2.3-aarch64-apple-darwin.tar.gz"
+            "kas-app-1.2.3-macos-aarch64.tar.gz"
+        );
+        assert_eq!(
+            app_archive_name("1.2.3", "x86_64-apple-darwin"),
+            "kas-app-1.2.3-macos-x86_64.tar.gz"
+        );
+        assert_eq!(
+            app_archive_name("1.2.3", "x86_64-unknown-linux-gnu"),
+            "kas-app-1.2.3-linux-x86_64.tar.gz"
         );
         assert_eq!(
             app_archive_name("1.2.3", "x86_64-pc-windows-msvc"),
-            "kas-app-1.2.3-x86_64-pc-windows-msvc.zip"
+            "kas-app-1.2.3-windows-x86_64.zip"
         );
     }
 }

@@ -119,6 +119,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Download every part
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -133,6 +136,65 @@ jobs:
           ls -l release
           # Every listed file must exist and match its checksum.
           (cd release && sha256sum --check SHA256SUMS)
+
+      # Key B signs the exact bytes of SHA256SUMS; the daemon updater verifies it. The signature file is
+      # not listed in SHA256SUMS (it covers that file itself).
+      - name: Sign the checksums
+        env:
+          SIGNING_KEY: ${{ secrets.KAS_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::KAS_UPDATE_SIGNING_KEY is not set"
+              exit 1
+            fi
+            echo "::warning::KAS_UPDATE_SIGNING_KEY is not set: SHA256SUMS.sig is skipped"
+            exit 0
+          fi
+          key="$RUNNER_TEMP/update-signing.pem"
+          trap 'rm -f "$key" "$key.pub"' EXIT
+          (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$key")
+          openssl pkeyutl -sign -rawin -inkey "$key" -in release/SHA256SUMS -out release/SHA256SUMS.sig
+          test "$(wc -c < release/SHA256SUMS.sig)" -eq 64
+          openssl pkey -in "$key" -pubout -out "$key.pub"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$key.pub" -in release/SHA256SUMS -sigfile release/SHA256SUMS.sig
+
+      # Key A signs latest.json, which the installed app reads. It is written for tag runs only: the
+      # archive versions of a manual run are not release versions.
+      - name: Install the nsh CLI
+        if: github.ref_type == 'tag'
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      # nsh reads the app's own version from nsh.json, so a copy carrying the release version stands in
+      # for the entry folder.
+      - name: Write the app update manifest
+        if: github.ref_type == 'tag'
+        env:
+          APP_UPDATE_KEY: ${{ secrets.KAS_APP_UPDATE_KEY }}
+        run: |
+          if [ -z "$APP_UPDATE_KEY" ]; then
+            echo "::error::KAS_APP_UPDATE_KEY is not set"
+            exit 1
+          fi
+          shopt -s nullglob
+          archives=(release/kas-app-*)
+          if [ "${#archives[@]}" -eq 0 ]; then
+            echo "::error::no app archives to list in latest.json"
+            exit 1
+          fi
+          entry="$RUNNER_TEMP/app-entry"
+          key="$RUNNER_TEMP/app-update.secret"
+          trap 'rm -rf "$key" "$entry"' EXIT
+          mkdir "$entry"
+          jq --arg v "${GITHUB_REF_NAME#v}" '.version = $v' app/nsh.json > "$entry/nsh.json"
+          touch "$entry/App.tsx"
+          (umask 077 && printf '%s\n' "$APP_UPDATE_KEY" > "$key")
+          nsh update-manifest "${archives[@]}" --entry "$entry" --key "$key" \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
+            --out release
+          ls -l release/latest.json release/latest.json.sig
 
       # Manual runs end here: this bundle is the result. A tag run hands it to the draft job.
       - name: Upload the merged files
