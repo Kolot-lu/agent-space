@@ -79,6 +79,7 @@ async fn repo_queue_is_fifo_and_repos_are_independent() {
             cwd: std::path::PathBuf::from("/wt-b"),
             repo: app,
             others: Vec::<RepoCheckout>::new(),
+            read_only: Vec::new(),
         }),
     )
     .await;
@@ -114,6 +115,7 @@ async fn two_repos_run_independently() {
             cwd: std::path::PathBuf::from("/wt-web"),
             repo: web,
             others: Vec::new(),
+            read_only: Vec::new(),
         }),
     )
     .await;
@@ -155,6 +157,7 @@ async fn failed_check_keeps_sent_back_and_cancels_sibling() {
                 repo: web,
                 path: std::path::PathBuf::from("/wt/web"),
             }],
+            read_only: Vec::new(),
         }),
     )
     .await;

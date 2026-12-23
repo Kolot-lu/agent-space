@@ -20,6 +20,7 @@ pub(super) fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::SetSecretRoles { .. } => "set_secret_roles",
         ChangeKind::CopyAttachment { .. } => "copy_attachment",
         ChangeKind::SetRepoRoles { .. } => "set_repo_roles",
+        ChangeKind::SetRepoAccess { .. } => "set_repo_access",
         ChangeKind::SetPrimaryRepo { .. } => "set_primary_repo",
     }
 }

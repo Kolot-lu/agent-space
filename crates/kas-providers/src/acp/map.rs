@@ -5,15 +5,13 @@
 //! lose required fields emit [`AgentEventKind::Error`] with a short message.
 
 use super::compaction;
+pub(crate) use super::map_permission::map_permission_prompt;
 use agent_client_protocol::v1::schema::{
-    ContentBlock, PermissionOptionKind as AcpOptionKind, PlanEntryStatus as AcpPlanStatus,
-    RequestPermissionRequest, SessionUpdate, StopReason as AcpStopReason,
+    ContentBlock, PlanEntryStatus as AcpPlanStatus, SessionUpdate, StopReason as AcpStopReason,
     ToolCallStatus as AcpStatus, ToolKind as AcpToolKind, Usage,
 };
-use kas_app::PermissionPrompt;
 use kas_domain::{
-    AgentEventKind, PermissionOption, PermissionOptionKind, PlanEntry, PlanEntryStatus, StopReason,
-    TokenUsage, ToolCallStatus, ToolKind,
+    AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, TokenUsage, ToolCallStatus, ToolKind,
 };
 
 /// Maps one ACP session update into zero or more domain events.
@@ -107,63 +105,6 @@ pub(crate) fn map_stop_reason(reason: AcpStopReason) -> StopReason {
     }
 }
 
-/// Builds a port permission prompt from an ACP permission request.
-#[must_use]
-pub(crate) fn map_permission_prompt(request: &RequestPermissionRequest) -> PermissionPrompt {
-    let tool_title = request
-        .tool_call
-        .fields
-        .title
-        .clone()
-        .unwrap_or_else(|| "tool".to_owned());
-    let description = request
-        .tool_call
-        .fields
-        .raw_input
-        .as_ref()
-        .and_then(|value| {
-            value
-                .get("description")
-                .and_then(|item| item.as_str())
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| tool_title.clone());
-    let options = request
-        .options
-        .iter()
-        .map(|option| PermissionOption {
-            id: option.option_id.0.to_string(),
-            label: option.name.clone(),
-            kind: map_option_kind(option.kind),
-        })
-        .collect();
-    let mcp_server = request
-        .tool_call
-        .fields
-        .name
-        .as_deref()
-        .and_then(mcp_server_from_tool_name);
-    PermissionPrompt {
-        tool_title,
-        description,
-        options,
-        mcp_server,
-    }
-}
-
-/// Extracts the MCP server id from a structured tool name such as `mcp__kas__list_agents`.
-///
-/// Returns `None` when the name is not an MCP tool identity (never uses the display title).
-#[must_use]
-pub(crate) fn mcp_server_from_tool_name(name: &str) -> Option<String> {
-    let rest = name.strip_prefix("mcp__")?;
-    let (server, tool) = rest.split_once("__")?;
-    if server.is_empty() || tool.is_empty() {
-        return None;
-    }
-    Some(server.to_owned())
-}
-
 fn text_from_block(block: &ContentBlock) -> Option<String> {
     match block {
         ContentBlock::Text(text) => Some(text.text.clone()),
@@ -218,16 +159,6 @@ fn map_plan_status(status: &AcpPlanStatus) -> PlanEntryStatus {
     }
 }
 
-fn map_option_kind(kind: AcpOptionKind) -> PermissionOptionKind {
-    match kind {
-        AcpOptionKind::AllowOnce => PermissionOptionKind::AllowOnce,
-        AcpOptionKind::AllowAlways => PermissionOptionKind::AllowAlways,
-        AcpOptionKind::RejectAlways => PermissionOptionKind::RejectAlways,
-        // `RejectOnce` and future non_exhaustive variants.
-        _ => PermissionOptionKind::RejectOnce,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,20 +207,5 @@ mod tests {
                 cache_write: 4,
             }
         );
-    }
-
-    #[test]
-    fn mcp_server_from_structured_tool_name() {
-        assert_eq!(
-            mcp_server_from_tool_name("mcp__kas__list_agents").as_deref(),
-            Some("kas")
-        );
-        assert_eq!(
-            mcp_server_from_tool_name("mcp__github__list_issues").as_deref(),
-            Some("github")
-        );
-        assert_eq!(mcp_server_from_tool_name("Write"), None);
-        assert_eq!(mcp_server_from_tool_name("mcp__kas"), None);
-        assert_eq!(mcp_server_from_tool_name("kas: list_agents"), None);
     }
 }

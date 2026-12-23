@@ -4,6 +4,7 @@ import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { McpServerInputDto } from "./McpServerInputDto";
 import type { ModelChoice } from "./ModelChoice";
+import type { RepoAccess } from "./RepoAccess";
 import type { RepoId } from "./RepoId";
 import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleInput } from "./RuleInput";
@@ -142,7 +143,27 @@ target: string,
 /**
  * When true, existing files under `target` may be replaced.
  */
-overwrite: boolean, } | { "type": "set_repo_roles", 
+overwrite: boolean, } | { "type": "set_repo_access", 
+/**
+ * Repository whose access changes.
+ */
+repo: RepoId, 
+/**
+ * Repo name, when already filled.
+ */
+name?: string, 
+/**
+ * Role whose access changes.
+ */
+role: string, 
+/**
+ * Access at propose time, when already filled.
+ */
+from?: RepoAccess, 
+/**
+ * Requested access.
+ */
+access: RepoAccess, } | { "type": "set_repo_roles", 
 /**
  * Repository whose roles change.
  */

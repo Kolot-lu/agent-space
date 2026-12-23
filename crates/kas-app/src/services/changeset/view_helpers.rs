@@ -28,6 +28,11 @@ pub(super) fn section_repos(project: &Project, section: SettingsSection) -> Opti
                 primary: project
                     .primary_repo()
                     .is_some_and(|primary| primary.id() == repo.id()),
+                readers: repo
+                    .readers()
+                    .iter()
+                    .map(|role| role.as_str().to_owned())
+                    .collect(),
                 remote: repo.remote().map(str::to_owned),
             })
             .collect()

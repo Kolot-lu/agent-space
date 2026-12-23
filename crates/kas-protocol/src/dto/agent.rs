@@ -147,5 +147,10 @@ pub enum AgentWorkspace {
         /// Additional checkouts besides the cwd repo. Missing on older payloads and loaded empty.
         #[serde(default)]
         others: Vec<RepoCheckout>,
+        /// Read-only snapshots. Missing on older payloads and loaded empty; omitted when empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<RepoCheckout>>")]
+        #[ts(optional)]
+        read_only: Vec<RepoCheckout>,
     },
 }

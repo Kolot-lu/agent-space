@@ -3,7 +3,7 @@
 use kas_domain::{self as domain};
 use kas_protocol::{
     self as wire, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
-    ProjectRepo,
+    ProjectRepo, RepoAccess,
 };
 
 use super::time::unix_millis;
@@ -119,6 +119,24 @@ fn icon_color_in(color: IconColor) -> domain::IconColor {
         .unwrap_or(domain::IconColor::Gray)
 }
 
+/// Wire access → domain access.
+pub(crate) fn repo_access_in(access: RepoAccess) -> domain::RepoAccess {
+    match access {
+        RepoAccess::Write => domain::RepoAccess::Write,
+        RepoAccess::Read => domain::RepoAccess::Read,
+        RepoAccess::None => domain::RepoAccess::None,
+    }
+}
+
+/// Domain access → wire access.
+pub(crate) fn repo_access_out(access: domain::RepoAccess) -> RepoAccess {
+    match access {
+        domain::RepoAccess::Write => RepoAccess::Write,
+        domain::RepoAccess::Read => RepoAccess::Read,
+        domain::RepoAccess::None => RepoAccess::None,
+    }
+}
+
 pub(crate) fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>) -> ProjectRepo {
     ProjectRepo {
         id: wire::RepoId::new(repo.id().to_string()),
@@ -131,6 +149,11 @@ pub(crate) fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>)
             .map(|role| role.as_str().to_owned())
             .collect(),
         primary: primary == Some(repo.id()),
+        readers: repo
+            .readers()
+            .iter()
+            .map(|role| role.as_str().to_owned())
+            .collect(),
         remote: repo.remote().map(str::to_owned),
         merge_checks: repo
             .merge_checks()

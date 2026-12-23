@@ -6,6 +6,9 @@ use kas_app::{AppError, AppResult};
 use std::ffi::OsStr;
 use std::path::Path;
 
+/// Directory suffix of a detached read-only snapshot worktree (`<repo dir>.ro`).
+pub(crate) const SNAPSHOT_SUFFIX: &str = ".ro";
+
 /// Current branch name of a worktree (`rev-parse --abbrev-ref HEAD`).
 pub(crate) async fn current_branch(cwd: &Path, extra_env: &[(&str, &OsStr)]) -> AppResult<String> {
     let name = git_with_env(cwd, &["rev-parse", "--abbrev-ref", "HEAD"], extra_env)

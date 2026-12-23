@@ -49,6 +49,12 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
             roles: vec!["core".into()],
         },
+        Command::SetRepoAccess {
+            project: project.clone(),
+            repo: RepoId::new("00000000-0000-0000-0000-000000000003"),
+            role: "ui".into(),
+            access: kas_protocol::RepoAccess::Read,
+        },
         Command::SetPrimaryRepo {
             project: project.clone(),
             repo: RepoId::new("00000000-0000-0000-0000-000000000003"),

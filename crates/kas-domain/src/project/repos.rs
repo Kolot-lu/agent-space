@@ -1,7 +1,7 @@
 //! Primary-repo and role lookups on a [`Project`].
 
 use super::Project;
-use crate::{DomainError, Repo, RepoId, RoleName};
+use crate::{DomainError, Repo, RepoAccess, RepoId, RoleName};
 
 impl Project {
     /// The flagged primary repo, or the first repo in list order.
@@ -48,6 +48,17 @@ impl Project {
             matched.insert(0, flagged);
         }
         matched
+    }
+
+    /// Repos `role` may only read: its Read repos minus those it already gets via [`Self::repos_for_role`].
+    #[must_use]
+    pub fn read_repos_for_role(&self, role: &RoleName) -> Vec<&Repo> {
+        let assigned = self.repos_for_role(role);
+        self.repos()
+            .iter()
+            .filter(|repo| repo.access_of(role) == RepoAccess::Read)
+            .filter(|repo| assigned.iter().all(|item| item.id() != repo.id()))
+            .collect()
     }
 
     /// First repo of [`Self::repos_for_role`].

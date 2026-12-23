@@ -48,6 +48,7 @@ fn known_kind(kind: &str) -> bool {
             | "set_secret_roles"
             | "copy_attachment"
             | "set_repo_roles"
+            | "set_repo_access"
             | "set_primary_repo"
     )
 }
@@ -128,6 +129,17 @@ mod tests {
         assert!(matches!(
             repo_roles.as_slice(),
             [ChangeKind::SetRepoRoles { .. }]
+        ));
+        let access = parse_change_items(&[json!({
+            "type": "set_repo_access",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "role": "ui",
+            "access": "read"
+        })])
+        .expect("repo access");
+        assert!(matches!(
+            access.as_slice(),
+            [ChangeKind::SetRepoAccess { .. }]
         ));
         let primary = parse_change_items(&[json!({
             "type": "set_primary_repo",

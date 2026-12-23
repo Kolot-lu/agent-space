@@ -80,6 +80,18 @@ pub enum Command {
         /// Requested roles.
         roles: Vec<String>,
     },
+    /// Sets one role's access (write, read, none) to a project repository.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    SetRepoAccess {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository whose access changes.
+        repo: RepoId,
+        /// Role whose access changes.
+        role: String,
+        /// Requested access.
+        access: crate::dto::RepoAccess,
+    },
     /// Makes a repository the project's primary repo.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
     SetPrimaryRepo {

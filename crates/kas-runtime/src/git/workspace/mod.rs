@@ -4,13 +4,14 @@ mod create;
 mod first_commit;
 mod leftover;
 mod remove;
+mod snapshot;
 mod sync;
 
 use crate::RuntimeError;
 use kas_app::{
     AdvanceOutcome, AppResult, BranchReview, CandidateOutcome, Checkpoint, CheckpointList,
-    FileChange, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SyncOutcome, Workspace,
-    WorktreeRemoval,
+    FileChange, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
+    Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -74,6 +75,16 @@ impl Workspace for GitWorkspace {
         base: &str,
     ) -> AppResult<PathBuf> {
         create::create_worktree_on_inner(zone, agent, repo, branch, base).await
+    }
+
+    async fn create_snapshot(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        branch: &str,
+    ) -> AppResult<SnapshotCheckout> {
+        snapshot::create_snapshot_inner(zone, agent, repo, branch).await
     }
 
     async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome> {

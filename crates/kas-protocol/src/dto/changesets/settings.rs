@@ -88,6 +88,11 @@ pub struct RepoSettingsViewDto {
     #[ts(as = "Option<bool>")]
     #[ts(optional)]
     pub primary: bool,
+    /// Roles with read-only access.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub readers: Vec<String>,
     /// Optional remote URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

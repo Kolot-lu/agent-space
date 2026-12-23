@@ -166,6 +166,7 @@ async fn answer_permission_hides_foreign_request_as_missing() {
             description: "run ls".into(),
             options: allow_options(),
             mcp_server: None,
+            paths: Vec::new(),
         })
         .await
         .unwrap();

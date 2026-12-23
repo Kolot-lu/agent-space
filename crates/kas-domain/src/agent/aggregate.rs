@@ -244,6 +244,7 @@ impl<'de> Deserialize<'de> for Agent {
                         cwd,
                         repo: RepoId::from_uuid(uuid::Uuid::nil()),
                         others: Vec::new(),
+                        read_only: Vec::new(),
                     })
                 });
                 Ok(Agent {

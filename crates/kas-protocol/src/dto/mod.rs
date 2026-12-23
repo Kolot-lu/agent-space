@@ -105,7 +105,7 @@ pub use plan::{
 pub use preview::{BindScopeDto, PreviewServerDto, ServerKindDto, ServerStateDto};
 pub use project::{
     DetectedRepo, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
-    ProjectRepo,
+    ProjectRepo, RepoAccess,
 };
 pub use provider_setup::{
     AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderBinary,

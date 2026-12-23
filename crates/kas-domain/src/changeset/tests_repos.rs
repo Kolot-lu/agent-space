@@ -2,7 +2,7 @@
 
 use super::test_helpers::policy;
 use super::{ChangeClass, ChangeKind};
-use crate::{AutonomyMode, RepoId, RoleName};
+use crate::{AutonomyMode, RepoAccess, RepoId, RoleName};
 use uuid::Uuid;
 
 #[test]
@@ -41,5 +41,29 @@ fn repo_role_subset_is_safe_and_primary_is_sensitive() {
     ];
     for (kind, class) in cases {
         assert_eq!(kind.class(&current), class);
+    }
+}
+
+#[test]
+fn repo_access_is_safe_only_when_narrower() {
+    let current = policy(AutonomyMode::Semi, 3, Some(1_000), Some(30));
+    let repo = RepoId::from_uuid(Uuid::from_u128(3));
+    let role = RoleName::new("ui").expect("role");
+    let kind = |from, access| ChangeKind::SetRepoAccess {
+        repo,
+        name: "shared".into(),
+        role: role.clone(),
+        from,
+        access,
+    };
+    let cases = [
+        (RepoAccess::Write, RepoAccess::Read, ChangeClass::Safe),
+        (RepoAccess::Read, RepoAccess::None, ChangeClass::Safe),
+        (RepoAccess::None, RepoAccess::Read, ChangeClass::Sensitive),
+        (RepoAccess::Read, RepoAccess::Write, ChangeClass::Sensitive),
+        (RepoAccess::Read, RepoAccess::Read, ChangeClass::Sensitive),
+    ];
+    for (from, access, class) in cases {
+        assert_eq!(kind(from, access).class(&current), class);
     }
 }

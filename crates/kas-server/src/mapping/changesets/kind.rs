@@ -123,7 +123,9 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
             target: target.to_string_lossy().into_owned(),
             overwrite: *overwrite,
         },
-        ChangeKind::SetRepoRoles { .. } | ChangeKind::SetPrimaryRepo { .. } => repo_kind_out(kind),
+        ChangeKind::SetRepoRoles { .. }
+        | ChangeKind::SetRepoAccess { .. }
+        | ChangeKind::SetPrimaryRepo { .. } => repo_kind_out(kind),
     }
 }
 
@@ -140,6 +142,22 @@ fn repo_kind_out(kind: &ChangeKind) -> ChangeKindDto {
             name: name.clone(),
             from: Some(from.iter().map(|role| role.as_str().to_owned()).collect()),
             roles: roles.iter().map(|role| role.as_str().to_owned()).collect(),
+        };
+    }
+    if let ChangeKind::SetRepoAccess {
+        repo,
+        name,
+        role,
+        from,
+        access,
+    } = kind
+    {
+        return ChangeKindDto::SetRepoAccess {
+            repo: wire::RepoId::new(repo.to_string()),
+            name: name.clone(),
+            role: role.as_str().to_owned(),
+            from: Some(crate::mapping::repo_access_out(*from)),
+            access: crate::mapping::repo_access_out(*access),
         };
     }
     let ChangeKind::SetPrimaryRepo { repo, name, from } = kind else {

@@ -264,6 +264,8 @@ mod lifecycle;
 mod permission_mode;
 #[path = "agent_service/permissions.rs"]
 mod permissions;
+#[path = "agent_service/read_only.rs"]
+mod read_only;
 #[path = "agent_service/recover.rs"]
 mod recover;
 #[path = "support/same_missing.rs"]

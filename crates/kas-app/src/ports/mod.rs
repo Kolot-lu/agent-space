@@ -24,6 +24,7 @@ mod forge_types;
 mod gate;
 mod launch_mcp;
 mod launch_prep;
+mod launch_spec;
 mod limit_timers;
 mod mcp_access;
 mod memory;
@@ -161,7 +162,7 @@ pub use transfer::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSum
 pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
 pub use user_presence::{UserPresence, UserPresenceOutcome};
 pub use workspace::{
-    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, RepoGitStatus, SyncOutcome,
-    Workspace, WorktreeRemoval,
+    BranchReview, Checkpoint, CheckpointList, FileChange, MergeOutcome, RepoGitStatus,
+    SnapshotCheckout, SyncOutcome, Workspace, WorktreeRemoval,
 };
 pub use workspace_types::{AdvanceOutcome, CandidateOutcome, PushAuth, PushOutcome};

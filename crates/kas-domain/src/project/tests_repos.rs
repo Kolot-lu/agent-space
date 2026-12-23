@@ -1,7 +1,7 @@
 //! Primary repo, role assignment and the unflagged fallback.
 
 use super::*;
-use crate::{ProjectId, ProjectName, Repo, RepoId, RepoName, RoleName};
+use crate::{ProjectId, ProjectName, Repo, RepoAccess, RepoId, RepoName, RoleName};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -110,4 +110,26 @@ fn repos_for_role_assigned_unassigned_and_primary_first() {
         project.repo_by_name("backend").unwrap().id(),
         RepoId::from_uuid(Uuid::from_u128(1))
     );
+}
+
+#[test]
+fn read_repos_exclude_assigned_and_primary_fallback() {
+    let mut project = blank_project();
+    let id = project.id();
+    let ui = role("ui");
+    let mut backend = named_repo(id, 1, "backend", Vec::new());
+    backend.set_access(&ui, RepoAccess::Read);
+    let mut shared = named_repo(id, 2, "shared", Vec::new());
+    shared.set_access(&ui, RepoAccess::Read);
+    let frontend = named_repo(id, 3, "frontend", vec![ui.clone()]);
+    project.set_repos(vec![backend, shared, frontend]).unwrap();
+    let names: Vec<_> = project
+        .read_repos_for_role(&ui)
+        .iter()
+        .map(|repo| repo.name().as_str().to_owned())
+        .collect();
+    assert_eq!(names, ["backend", "shared"]);
+    // Read never counts as assigned: a role with only Read still falls back to primary.
+    let docs = role("docs");
+    assert_eq!(project.repos_for_role(&docs).len(), 1);
 }

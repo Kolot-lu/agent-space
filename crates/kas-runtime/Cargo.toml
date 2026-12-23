@@ -88,6 +88,11 @@ path = "tests/workspace_git.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "workspace_snapshot"
+path = "tests/workspace_snapshot.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "branch_review_merge"
 path = "tests/branch_review_merge.rs"
 required-features = ["testing"]

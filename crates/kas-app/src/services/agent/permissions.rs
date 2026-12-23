@@ -88,8 +88,11 @@ impl AgentService {
     ) -> AppResult<Agent> {
         let mut agent = self.load_scoped_agent(scope, id).await?;
         agent.set_permission_mode(mode);
+        let guarded = agent
+            .workspace()
+            .is_some_and(|workspace| !workspace.read_only_checkouts().is_empty());
         self.save_agent(agent).await?;
-        apply_policy_to_pending(&self.deps, &self.sessions, id, mode).await?;
+        apply_policy_to_pending(&self.deps, &self.sessions, id, mode, guarded).await?;
         if let Some(session) = session_from_map(&self.sessions, id)
             && let Err(err) = session.set_permission_mode(mode).await
         {
@@ -133,11 +136,14 @@ pub(super) async fn resolve_permission(
 }
 
 /// Re-runs [`policy_auto_option`] over this agent's pending requests (Manual answers none).
+///
+/// With `guarded` (the agent holds read-only snapshots) edit-like requests stay pending.
 async fn apply_policy_to_pending(
     deps: &Deps,
     sessions: &Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>,
     agent_id: AgentId,
     mode: PermissionMode,
+    guarded: bool,
 ) -> AppResult<()> {
     if matches!(mode, PermissionMode::Manual) {
         return Ok(());
@@ -145,6 +151,10 @@ async fn apply_policy_to_pending(
     let pending = deps.permissions.list_pending(&[agent_id]).await?;
     for request in pending {
         let prompt = prompt_from_request(&request);
+        // Pending rows keep no paths, so an edit cannot be checked against read-only snapshots.
+        if guarded && looks_like_edit(&prompt) {
+            continue;
+        }
         let Some(option_id) = policy_auto_option(mode, &prompt) else {
             continue;
         };
@@ -160,6 +170,7 @@ fn prompt_from_request(request: &PermissionRequest) -> PermissionPrompt {
         options: request.options().to_vec(),
         // Pending rows do not store MCP identity; only live prompts carry it.
         mcp_server: None,
+        paths: Vec::new(),
     }
 }
 
@@ -201,7 +212,7 @@ fn first_allow_option(prompt: &PermissionPrompt) -> Option<String> {
 
 const EDIT_MARKERS: [&str; 3] = ["edit", "write", "apply_patch"];
 
-fn looks_like_edit(prompt: &PermissionPrompt) -> bool {
+pub(super) fn looks_like_edit(prompt: &PermissionPrompt) -> bool {
     let title = prompt.tool_title.to_ascii_lowercase();
     let description = prompt.description.to_ascii_lowercase();
     EDIT_MARKERS

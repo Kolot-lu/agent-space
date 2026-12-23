@@ -48,11 +48,11 @@ pub use ports::{
     RepoDetector, ReportRepo, ResourceBudget, ResourceView, RestoreOutcome, ReviewRepo, RunLogLine,
     RunLogSize, RunLogStore, RunLogWriter, RunningProcess, ScanSnapshot, ScannedNode, SecretRepo,
     SecretStore, SettingsRepo, SetupProblem, SignInProgress, SignInStart, SkillFiles, SkillText,
-    StorageMarks, StorageScanner, StoredFile, StoredModelCatalog, StoredResources, StoredSettings,
-    SyncOutcome, SystemLoad, SystemMonitor, TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo,
-    Timestamp, ToolHealth, Unpack, UnpackSummary, UrlOpener, UsageFilter, UsageRepo, UserPresence,
-    UserPresenceOutcome, Verify, Workspace, WorktreeRemoval, search_numbered_lines,
-    validate_version,
+    SnapshotCheckout, StorageMarks, StorageScanner, StoredFile, StoredModelCatalog,
+    StoredResources, StoredSettings, SyncOutcome, SystemLoad, SystemMonitor,
+    TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo, Timestamp, ToolHealth, Unpack,
+    UnpackSummary, UrlOpener, UsageFilter, UsageRepo, UserPresence, UserPresenceOutcome, Verify,
+    Workspace, WorktreeRemoval, search_numbered_lines, validate_version,
 };
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};

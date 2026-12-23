@@ -89,7 +89,9 @@ pub(super) async fn apply_kind(
                 .await?;
             Ok(None)
         }
-        ChangeKind::SetRepoRoles { .. } | ChangeKind::SetPrimaryRepo { .. } => {
+        ChangeKind::SetRepoRoles { .. }
+        | ChangeKind::SetRepoAccess { .. }
+        | ChangeKind::SetPrimaryRepo { .. } => {
             super::apply_repo::apply_repo(deps, project, kind).await
         }
     }

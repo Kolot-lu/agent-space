@@ -68,7 +68,7 @@ async fn refuse_if_dirty(zone: &Path, path: &Path) -> AppResult<()> {
     )))
 }
 
-async fn clear_unknown_path(zone: &Path, path: &Path) -> AppResult<()> {
+pub(super) async fn clear_unknown_path(zone: &Path, path: &Path) -> AppResult<()> {
     if is_empty_dir(path).await? {
         tokio::fs::remove_dir(path).await.map_err(|source| {
             AppError::from(RuntimeError::io(
@@ -91,7 +91,7 @@ fn zone_relative(zone: &Path, path: &Path) -> String {
     )
 }
 
-struct ListedWorktree {
+pub(super) struct ListedWorktree {
     path: PathBuf,
     branch: Option<String>,
 }
@@ -125,7 +125,10 @@ fn push_listed(items: &mut Vec<ListedWorktree>, path: Option<PathBuf>, branch: O
     }
 }
 
-async fn registered_worktree(repo: &Path, path: &Path) -> AppResult<Option<ListedWorktree>> {
+pub(super) async fn registered_worktree(
+    repo: &Path,
+    path: &Path,
+) -> AppResult<Option<ListedWorktree>> {
     let listed = list_worktrees(repo).await.map_err(AppError::from)?;
     for item in listed {
         if paths_equal(&item.path, path).await {

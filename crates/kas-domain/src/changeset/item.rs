@@ -2,8 +2,8 @@
 
 use super::kind::{ChangeClass, ChangeKind};
 use crate::{
-    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, RepoId,
-    RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
+    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, RepoAccess,
+    RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -106,6 +106,15 @@ pub enum UndoData {
         repo: RepoId,
         /// Roles before the change.
         previous: Vec<RoleName>,
+    },
+    /// Restore the previous access of one role to a repository.
+    RepoAccess {
+        /// Repository that was changed.
+        repo: RepoId,
+        /// Role whose access was changed.
+        role: RoleName,
+        /// Access before the change.
+        previous: RepoAccess,
     },
     /// Restore the previous primary repository.
     PrimaryRepo {

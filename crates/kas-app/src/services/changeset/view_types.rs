@@ -79,6 +79,8 @@ pub struct RepoView {
     pub roles: Vec<String>,
     /// Whether this is the project's primary repository.
     pub primary: bool,
+    /// Roles with read-only access.
+    pub readers: Vec<String>,
     /// Optional remote URL.
     pub remote: Option<String>,
 }

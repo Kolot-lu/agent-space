@@ -34,6 +34,7 @@ async fn two_checkout_worker(fx: &Fixture) -> Agent {
                 repo: rid(3),
                 path: PathBuf::from("/wt/web"),
             }],
+            read_only: Vec::new(),
         }),
     )
     .await

@@ -21,6 +21,7 @@ impl Handler {
             | Command::SetProjectIsolation { .. }
             | Command::CreateFirstCommit { .. }
             | Command::SetRepoRoles { .. }
+            | Command::SetRepoAccess { .. }
             | Command::SetPrimaryRepo { .. }
             | Command::AddRepo { .. }
             | Command::RemoveRepo { .. }

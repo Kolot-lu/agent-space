@@ -9,6 +9,15 @@ pub enum WorktreeRemoval {
     KeptWithChanges,
 }
 
+/// Result of [`super::Workspace::create_snapshot`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotCheckout {
+    /// Snapshot directory, `<zone>/worktrees/<agent>/<repo dir>.ro`.
+    pub path: std::path::PathBuf,
+    /// An existing snapshot had uncommitted changes and was left as it was.
+    pub kept_dirty: bool,
+}
+
 /// Outcome of [`super::Workspace::sync_worktree`]. History is never rewritten.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncOutcome {

@@ -30,6 +30,7 @@ async fn list_pending_permissions_then_gone_after_answer() {
             description: "run ls".into(),
             options: allow_options(),
             mcp_server: None,
+            paths: Vec::new(),
         })
         .await
         .expect("permission recorded");

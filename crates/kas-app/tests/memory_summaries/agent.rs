@@ -106,6 +106,7 @@ async fn play(script: Script, session: &FakeSession) {
                 description: "read a file".into(),
                 options: Vec::new(),
                 mcp_server: None,
+                paths: Vec::new(),
             };
             let denied = session.request_permission(prompt).await;
             assert!(denied.is_err());

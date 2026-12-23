@@ -63,6 +63,7 @@ async fn worker(state: &StateFx, with_worktree: bool) -> Agent {
             cwd: PathBuf::from("/state-wt"),
             repo: project.primary_repo().expect("repo").id(),
             others: Vec::new(),
+            read_only: Vec::new(),
         });
     }
     fx.deps.agents.save(&agent).await.expect("agent");

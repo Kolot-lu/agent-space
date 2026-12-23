@@ -212,6 +212,7 @@ async fn seed_worktree(
             cwd: PathBuf::from(cwd),
             repo,
             others,
+            read_only: Vec::new(),
         }),
     );
     fx.deps.agents.save(&agent).await.expect("save");

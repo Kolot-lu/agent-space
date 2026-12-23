@@ -31,6 +31,9 @@ pub enum AgentWorkspace {
         /// Additional checkouts besides the cwd repo. Old rows omit this and load empty.
         #[serde(default)]
         others: Vec<RepoCheckout>,
+        /// Detached read-only snapshots of repos the role may only read. Old rows omit this.
+        #[serde(default)]
+        read_only: Vec<RepoCheckout>,
     },
 }
 
@@ -48,7 +51,9 @@ impl AgentWorkspace {
     pub fn checkouts(&self) -> Vec<RepoCheckout> {
         match self {
             Self::InPlace { .. } => Vec::new(),
-            Self::Worktree { cwd, repo, others } => {
+            Self::Worktree {
+                cwd, repo, others, ..
+            } => {
                 let mut checkouts = Vec::with_capacity(1 + others.len());
                 checkouts.push(RepoCheckout {
                     repo: *repo,
@@ -57,6 +62,15 @@ impl AgentWorkspace {
                 checkouts.extend(others.iter().cloned());
                 checkouts
             }
+        }
+    }
+
+    /// Read-only snapshots (never listed by [`Self::checkouts`]). Empty for [`Self::InPlace`].
+    #[must_use]
+    pub fn read_only_checkouts(&self) -> &[RepoCheckout] {
+        match self {
+            Self::InPlace { .. } => &[],
+            Self::Worktree { read_only, .. } => read_only,
         }
     }
 
@@ -69,6 +83,7 @@ impl AgentWorkspace {
                 cwd,
                 repo: held,
                 others,
+                ..
             } => {
                 if *held == repo {
                     return Some(cwd.as_path());
@@ -99,6 +114,10 @@ mod tests {
                 repo: repo(2),
                 path: PathBuf::from("/wt/frontend"),
             }],
+            read_only: vec![RepoCheckout {
+                repo: repo(3),
+                path: PathBuf::from("/wt/shared.ro"),
+            }],
         }
     }
 
@@ -111,6 +130,7 @@ mod tests {
             cwd: path,
             repo: repo(1),
             others: Vec::new(),
+            read_only: Vec::new(),
         };
         assert_eq!(worktree.cwd(), Path::new("/tmp/cwd"));
     }
@@ -126,6 +146,7 @@ mod tests {
                 cwd: PathBuf::from("/wt"),
                 repo: repo(1),
                 others: Vec::new(),
+                read_only: Vec::new(),
             }
         );
     }
@@ -156,6 +177,8 @@ mod tests {
             Some(Path::new("/wt/frontend"))
         );
         assert_eq!(worktree.checkout_of(repo(3)), None);
+        assert_eq!(worktree.read_only_checkouts()[0].repo, repo(3));
+        assert_eq!(worktree.checkouts().len(), 2);
         let in_place = AgentWorkspace::InPlace {
             cwd: PathBuf::from("/proj"),
         };

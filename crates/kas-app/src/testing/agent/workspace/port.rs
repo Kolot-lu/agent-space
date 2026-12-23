@@ -3,7 +3,8 @@
 use super::FakeWorkspace;
 use crate::ports::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SyncOutcome, Workspace, WorktreeRemoval,
+    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome, Workspace,
+    WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -37,6 +38,26 @@ impl Workspace for FakeWorkspace {
         let _ = std::fs::create_dir_all(&path);
         lock(&self.created).push((zone.to_path_buf(), agent.as_str().to_owned(), path.clone()));
         Ok(path)
+    }
+
+    async fn create_snapshot(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        branch: &str,
+    ) -> AppResult<SnapshotCheckout> {
+        let name = repo
+            .file_name()
+            .map_or_else(|| "repo".into(), |name| name.to_string_lossy().into_owned());
+        let path = zone
+            .join("worktrees")
+            .join(agent.as_str())
+            .join(format!("{name}.ro"));
+        let _ = std::fs::create_dir_all(&path);
+        lock(&self.snapshots.calls).push((repo.to_path_buf(), branch.to_owned()));
+        let kept_dirty = std::mem::take(&mut *lock(&self.snapshots.dirty));
+        Ok(SnapshotCheckout { path, kept_dirty })
     }
 
     async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome> {

@@ -20,4 +20,8 @@ repo: string,
 /**
  * Additional checkouts besides the cwd repo. Missing on older payloads and loaded empty.
  */
-others: Array<RepoCheckout>, };
+others: Array<RepoCheckout>, 
+/**
+ * Read-only snapshots. Missing on older payloads and loaded empty; omitted when empty.
+ */
+read_only?: Array<RepoCheckout>, };

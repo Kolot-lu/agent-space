@@ -31,6 +31,10 @@ roles?: Array<string>,
  */
 primary?: boolean, 
 /**
+ * Roles with read-only access.
+ */
+readers?: Array<string>, 
+/**
  * Optional remote URL.
  */
 remote?: string, 

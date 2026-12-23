@@ -242,6 +242,7 @@ export * from "./Reconciliation";
 export * from "./RecordStatus";
 export * from "./RecordVersion";
 export * from "./RemoteAuditDto";
+export * from "./RepoAccess";
 export * from "./RepoCheckout";
 export * from "./RepoCheckpoints";
 export * from "./RepoChoice";

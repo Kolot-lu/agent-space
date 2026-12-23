@@ -105,6 +105,7 @@ fn checkout_matches(workspace: &AgentWorkspace, path: &Path) -> bool {
     workspace
         .checkouts()
         .iter()
+        .chain(workspace.read_only_checkouts())
         .any(|checkout| checkout.path == path)
 }
 

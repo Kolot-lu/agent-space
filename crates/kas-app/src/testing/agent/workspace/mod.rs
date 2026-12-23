@@ -2,6 +2,7 @@
 
 mod port;
 mod push;
+mod snapshot;
 
 use crate::AppResult;
 use crate::ports::{
@@ -55,6 +56,7 @@ pub struct FakeWorkspace {
     pub(super) candidate_gate: Mutex<Option<Arc<Notify>>>,
     pub(super) advance_gate: Mutex<Option<Arc<Notify>>>,
     pushes: push::PushScript,
+    snapshots: snapshot::SnapshotScript,
 }
 
 impl FakeWorkspace {
@@ -93,6 +95,7 @@ impl FakeWorkspace {
             candidate_gate: Mutex::new(None),
             advance_gate: Mutex::new(None),
             pushes: push::PushScript::default(),
+            snapshots: snapshot::SnapshotScript::default(),
         }
     }
 

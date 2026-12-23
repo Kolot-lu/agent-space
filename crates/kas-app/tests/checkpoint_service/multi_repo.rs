@@ -44,6 +44,7 @@ async fn multi_worker(fx: &Fixture) -> Agent {
             repo: second,
             path: PathBuf::from("/wt/web"),
         }],
+        read_only: Vec::new(),
     });
     fx.deps.agents.save(&agent).await.expect("save");
     agent

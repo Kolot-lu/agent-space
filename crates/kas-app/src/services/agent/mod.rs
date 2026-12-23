@@ -9,6 +9,7 @@ mod lifecycle;
 mod limit_resume;
 mod pause;
 mod permissions;
+mod read_guard;
 mod repos_line;
 mod send_user;
 mod spawn_workspace;

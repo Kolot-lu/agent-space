@@ -4,6 +4,18 @@ use crate::ids::{ProjectId, RepoId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// What a role may do with a repository (wire form of the Write / Read / None matrix cell).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RepoAccess {
+    /// Own branch in the repo, reviewed and merged.
+    Write,
+    /// Read-only snapshot.
+    Read,
+    /// No access.
+    None,
+}
+
 /// A git repository attached to a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProjectRepo {
@@ -25,6 +37,11 @@ pub struct ProjectRepo {
     #[ts(as = "Option<bool>")]
     #[ts(optional)]
     pub primary: bool,
+    /// Roles with read-only access.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub readers: Vec<String>,
     /// Optional remote URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

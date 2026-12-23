@@ -92,7 +92,11 @@ impl AgentService {
         }
         let project = self.load_project(entity.project_id()).await?;
         let released = released_checkouts(&project, &workspace, repo)?;
-        entity.set_workspace(workspace_after_release(&workspace, repo, project.root()));
+        let next = workspace_after_release(&workspace, repo, project.root());
+        if matches!(next, AgentWorkspace::InPlace { .. }) {
+            self.remove_snapshots(&project, &workspace).await;
+        }
+        entity.set_workspace(next);
         self.save_agent(entity).await?;
         self.schedule_storage_scan(project.id());
         Ok(released)
@@ -134,6 +138,23 @@ impl AgentService {
             });
         }
         Ok(outcomes)
+    }
+
+    /// Removes the agent's read-only snapshots. A snapshot with local changes stays on disk.
+    async fn remove_snapshots(&self, project: &kas_domain::Project, workspace: &AgentWorkspace) {
+        let Ok(zone) = self.zone_for(project).await else {
+            return;
+        };
+        for snapshot in workspace.read_only_checkouts() {
+            if let Err(err) = self
+                .deps
+                .workspace
+                .remove_worktree(&zone, &snapshot.path)
+                .await
+            {
+                tracing::warn!(%err, path = %snapshot.path.display(), "could not remove read-only snapshot");
+            }
+        }
     }
 
     async fn create_requested_worktree(

@@ -7,6 +7,7 @@ mod volume;
 mod walk;
 
 use crate::RuntimeError;
+use crate::git::helpers::SNAPSHOT_SUFFIX;
 use kas_app::{AppError, AppResult, RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageScanner};
 use kas_domain::StorageItemKind;
 use std::path::Path;
@@ -80,8 +81,14 @@ async fn fill_worktree_facts(items: &mut [ScannedNode], branches: &[RepoDefaultB
         let branch = branch_for_worktree(&item.abs_path, branches);
         let (dirty, unmerged) = facts::worktree_facts(&item.abs_path, branch).await;
         item.dirty = dirty;
-        item.unmerged = unmerged;
+        // A detached read-only snapshot has no branch of its own, so it never holds unmerged work.
+        item.unmerged = unmerged && !is_snapshot(&item.abs_path);
     }
+}
+
+fn is_snapshot(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().ends_with(SNAPSHOT_SUFFIX))
 }
 
 fn branch_for_worktree<'a>(worktree: &Path, branches: &'a [RepoDefaultBranch]) -> Option<&'a str> {

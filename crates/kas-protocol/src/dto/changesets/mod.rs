@@ -162,6 +162,24 @@ pub enum ChangeKindDto {
         /// When true, existing files under `target` may be replaced.
         overwrite: bool,
     },
+    /// Change one role's access to a repository. `from` may be omitted; the service fills it.
+    SetRepoAccess {
+        /// Repository whose access changes.
+        repo: RepoId,
+        /// Repo name, when already filled.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        #[ts(as = "Option<String>")]
+        #[ts(optional)]
+        name: String,
+        /// Role whose access changes.
+        role: String,
+        /// Access at propose time, when already filled.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        from: Option<crate::dto::RepoAccess>,
+        /// Requested access.
+        access: crate::dto::RepoAccess,
+    },
     /// Change the roles assigned to a repository. `from` may be omitted; the service fills it.
     SetRepoRoles {
         /// Repository whose roles change.

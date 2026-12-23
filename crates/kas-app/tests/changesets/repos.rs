@@ -1,7 +1,7 @@
-//! Applying `SetRepoRoles` and `SetPrimaryRepo`, and failing a stale `from`.
+//! Applying `SetRepoRoles`, `SetRepoAccess` and `SetPrimaryRepo`, and failing a stale `from`.
 
 use super::support::{agent_author, fixture, propose};
-use kas_domain::{ChangeAuthor, ChangeClass, ChangeKind, ItemStatus, RoleName};
+use kas_domain::{ChangeAuthor, ChangeClass, ChangeKind, ItemStatus, RepoAccess, RoleName};
 
 fn core() -> RoleName {
     RoleName::new("core").expect("role")
@@ -104,4 +104,60 @@ async fn narrowing_repo_roles_is_safe_and_stale_from_fails() {
         ItemStatus::Failed { error } => assert!(error.contains("from"), "{error}"),
         other => panic!("expected Failed, got {other:?}"),
     }
+}
+
+fn access_kind(repo: kas_domain::RepoId, access: RepoAccess) -> ChangeKind {
+    ChangeKind::SetRepoAccess {
+        repo,
+        name: String::new(),
+        role: core(),
+        from: RepoAccess::None,
+        access,
+    }
+}
+
+#[tokio::test]
+async fn repo_access_moves_role_between_write_read_and_none() {
+    let fx = fixture().await;
+    let write = propose(
+        &fx,
+        ChangeAuthor::User,
+        "write",
+        vec![access_kind(fx.repo, RepoAccess::Write)],
+    )
+    .await;
+    assert!(matches!(write.items()[0].status(), ItemStatus::Applied));
+    assert_eq!(stored_roles(&fx).await, vec![core()]);
+    let read = propose(
+        &fx,
+        agent_author(&fx),
+        "narrow to read",
+        vec![access_kind(fx.repo, RepoAccess::Read)],
+    )
+    .await;
+    assert_eq!(read.items()[0].class(), ChangeClass::Safe);
+    assert!(matches!(read.items()[0].status(), ItemStatus::Applied));
+    assert_eq!(stored_roles(&fx).await, Vec::<RoleName>::new());
+    let widen = propose(
+        &fx,
+        agent_author(&fx),
+        "widen to write",
+        vec![access_kind(fx.repo, RepoAccess::Write)],
+    )
+    .await;
+    assert_eq!(widen.items()[0].class(), ChangeClass::Sensitive);
+    assert!(matches!(widen.items()[0].status(), ItemStatus::Pending));
+    kas_app::ProjectService::new(fx.deps.clone())
+        .set_repo_access(fx.project, fx.repo, &core(), RepoAccess::None)
+        .await
+        .expect("mutate");
+    let decided = fx
+        .service
+        .approve(fx.project, widen.id(), None)
+        .await
+        .expect("approve");
+    assert!(matches!(
+        decided.items()[0].status(),
+        ItemStatus::Failed { .. }
+    ));
 }

@@ -44,8 +44,10 @@ pub(super) async fn start_session(
     let profile = registry.get(&spec.model.provider)?;
     let mode_map = profile.mode_config();
     let model_style = profile.model_config();
-    let additional_directories =
-        crate::profile::session_additional_directories(profile, &spec.extra_dirs);
+    let additional_directories = crate::profile::session_additional_directories(
+        profile,
+        &[spec.extra_dirs.as_slice(), spec.read_dirs.as_slice()].concat(),
+    );
     let local_offset = registry.local_offset();
     let spawned = spawn_provider(&plan)?;
     let transport = stdio::child_byte_streams(spawned.stdin, spawned.stdout);

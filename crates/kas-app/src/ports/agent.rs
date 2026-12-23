@@ -1,10 +1,11 @@
 //! Agent provider connector and live session ports.
 
+pub use super::launch_spec::LaunchSpec;
 use super::prompt_input::PromptInput;
 use crate::AppResult;
 use kas_domain::{
-    AccountUsage, AgentEventKind, AgentId, AttachmentId, AttachmentKind, ModelChoice, ModelId,
-    PermissionMode, PermissionOption, PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
+    AccountUsage, AgentEventKind, AttachmentId, AttachmentKind, ModelId, PermissionMode,
+    PermissionOption, PermissionRequestId, ProviderId, ReasoningEffort, SessionId,
 };
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter};
@@ -71,31 +72,6 @@ impl Debug for ProcessEnv {
     }
 }
 
-/// Parameters required to start or resume an agent session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LaunchSpec {
-    /// Agent being launched.
-    pub agent_id: AgentId,
-    /// Model selection (provider routing uses `model.provider`).
-    pub model: ModelChoice,
-    /// Permission handling mode for the session.
-    pub permission_mode: PermissionMode,
-    /// Working directory for the agent process.
-    pub cwd: PathBuf,
-    /// Existing session id to resume, if any.
-    pub resume_session: Option<SessionId>,
-    /// Optional MCP endpoint to inject at session start.
-    pub mcp: Option<McpEndpoint>,
-    /// Replaces the profile executable when set (stored user binary).
-    pub binary_override: Option<PathBuf>,
-    /// Extra environment for the provider process (API keys, CLI path).
-    pub extra_env: ProcessEnv,
-    /// Extra MCP servers besides [`OWN_MCP_SERVER`]. Values are resolved at launch.
-    pub extra_mcp: Vec<crate::ports::LaunchMcpServer>,
-    /// Checkouts other than [`Self::cwd`], passed to providers that support extra directories.
-    pub extra_dirs: Vec<PathBuf>,
-}
-
 /// One attachment delivered with a prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PromptAttachment {
@@ -125,6 +101,8 @@ pub struct PermissionPrompt {
     /// MCP server name when the tool is from an MCP server (for example `"kas"`), parsed from the
     /// structured tool identity — never from the display title.
     pub mcp_server: Option<String>,
+    /// Paths the tool call touches (ACP `locations`); empty when the provider gave none.
+    pub paths: Vec<PathBuf>,
 }
 
 /// MCP server name under which Kolot Agent Space exposes its own tools to agents.

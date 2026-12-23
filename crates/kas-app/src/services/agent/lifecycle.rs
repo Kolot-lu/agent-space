@@ -141,7 +141,10 @@ impl AgentService {
         };
         let project = self.load_project(agent.project_id()).await?;
         input.text = super::repos_line::with_repos_line(
-            super::repos_line::repos_line(&project, workspace),
+            &[
+                super::repos_line::repos_line(&project, workspace),
+                super::repos_line::read_only_line(&project, workspace, agent.role()),
+            ],
             input.text,
         );
         Ok(input)

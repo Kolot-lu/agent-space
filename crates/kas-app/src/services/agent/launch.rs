@@ -51,6 +51,7 @@ fn launch_spec(
         extra_env: crate::ports::ProcessEnv::new(),
         extra_mcp: Vec::new(),
         extra_dirs: extra_dirs(agent, cwd),
+        read_dirs: read_dirs(agent),
     }
 }
 
@@ -61,6 +62,16 @@ fn extra_dirs(agent: &Agent, cwd: &Path) -> Vec<PathBuf> {
             .into_iter()
             .filter(|checkout| checkout.path != cwd)
             .map(|checkout| checkout.path)
+            .collect()
+    })
+}
+
+fn read_dirs(agent: &Agent) -> Vec<PathBuf> {
+    agent.workspace().map_or_default(|workspace| {
+        workspace
+            .read_only_checkouts()
+            .iter()
+            .map(|checkout| checkout.path.clone())
             .collect()
     })
 }

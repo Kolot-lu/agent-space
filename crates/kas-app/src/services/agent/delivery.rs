@@ -2,13 +2,14 @@
 //! commands, mailbox delivery and permission auto-resolution.
 
 use super::permissions::{policy_auto_option, resolve_permission};
+use super::read_guard::read_only_refusal;
 use super::turn_time::{TurnClock, add_assignee_active_time};
 use super::{load_agent, save_agent};
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
     AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
-    PermissionRequest, PermissionRequestId, TokenUsage,
+    PermissionRequest, PermissionRequestId, TokenUsage, ToolCallStatus, ToolKind,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -186,9 +187,11 @@ impl EventSink for AgentEventSink {
                 .publish(AppEvent::AgentEventAppended { event });
         }
         apply_command(&self.deps, self.agent_id, AgentCommand::PermissionRequested).await?;
-        let mode = load_agent(&self.deps, self.agent_id)
-            .await?
-            .permission_mode();
+        let agent = load_agent(&self.deps, self.agent_id).await?;
+        if self.refuse_read_only_edit(&agent, id, &prompt).await? {
+            return Ok(());
+        }
+        let mode = agent.permission_mode();
         if let Some(option_id) = policy_auto_option(mode, &prompt) {
             resolve_permission(&self.deps, &self.sessions, id, option_id, Answerer::Policy).await?;
         }
@@ -212,6 +215,55 @@ impl EventSink for AgentEventSink {
 }
 
 impl AgentEventSink {
+    /// Rejects an edit inside a read-only snapshot in every mode; returns whether it did.
+    async fn refuse_read_only_edit(
+        &self,
+        agent: &Agent,
+        id: PermissionRequestId,
+        prompt: &PermissionPrompt,
+    ) -> AppResult<bool> {
+        let Some(project) = self.deps.projects.get(agent.project_id()).await? else {
+            return Ok(false);
+        };
+        let Some(refusal) = read_only_refusal(&project, agent, prompt) else {
+            return Ok(false);
+        };
+        resolve_permission(
+            &self.deps,
+            &self.sessions,
+            id,
+            refusal.option_id,
+            Answerer::Policy,
+        )
+        .await?;
+        self.record_refusal(id, &refusal.message).await;
+        Ok(true)
+    }
+
+    async fn record_refusal(&self, id: PermissionRequestId, message: &str) {
+        let call_id = format!("refused-{id}");
+        let kinds = [
+            AgentEventKind::ToolCall {
+                call_id: call_id.clone(),
+                title: message.to_owned(),
+                tool_kind: ToolKind::Edit,
+            },
+            AgentEventKind::ToolResult {
+                call_id,
+                status: ToolCallStatus::Failed,
+                output: Some(message.to_owned()),
+            },
+        ];
+        for kind in kinds {
+            let at = self.deps.clock.now();
+            if let Ok(event) = self.deps.event_log.append(self.agent_id, at, kind).await {
+                self.deps
+                    .bus
+                    .publish(AppEvent::AgentEventAppended { event });
+            }
+        }
+    }
+
     async fn record_usage(&self, tokens: TokenUsage, at: time::OffsetDateTime) {
         let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
             return;

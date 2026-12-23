@@ -81,6 +81,19 @@ async fn normalize_one(
                 roles,
             })
         }
+        ChangeKind::SetRepoAccess {
+            repo, role, access, ..
+        } => {
+            let loaded = load_project(deps, project).await?;
+            let found = find_repo(&loaded, repo)?;
+            Ok(ChangeKind::SetRepoAccess {
+                repo,
+                name: found.name().as_str().to_owned(),
+                from: found.access_of(&role),
+                role,
+                access,
+            })
+        }
         ChangeKind::SetPrimaryRepo { repo, .. } => {
             let loaded = load_project(deps, project).await?;
             let found = find_repo(&loaded, repo)?;

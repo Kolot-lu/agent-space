@@ -83,17 +83,24 @@ fn agent_workspace(workspace: &domain::AgentWorkspace) -> AgentWorkspace {
         domain::AgentWorkspace::InPlace { cwd } => AgentWorkspace::InPlace {
             cwd: cwd.to_string_lossy().into_owned(),
         },
-        domain::AgentWorkspace::Worktree { cwd, repo, others } => AgentWorkspace::Worktree {
+        domain::AgentWorkspace::Worktree {
+            cwd,
+            repo,
+            others,
+            read_only,
+        } => AgentWorkspace::Worktree {
             cwd: cwd.to_string_lossy().into_owned(),
             repo: repo.to_string(),
-            others: others
-                .iter()
-                .map(|checkout| wire::RepoCheckout {
-                    repo: checkout.repo.to_string(),
-                    path: checkout.path.to_string_lossy().into_owned(),
-                })
-                .collect(),
+            others: others.iter().map(checkout_dto).collect(),
+            read_only: read_only.iter().map(checkout_dto).collect(),
         },
+    }
+}
+
+fn checkout_dto(checkout: &domain::RepoCheckout) -> wire::RepoCheckout {
+    wire::RepoCheckout {
+        repo: checkout.repo.to_string(),
+        path: checkout.path.to_string_lossy().into_owned(),
     }
 }
 

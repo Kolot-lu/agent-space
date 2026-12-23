@@ -111,6 +111,7 @@ test("task repo mapping prefers checkout, then role, then primary", () => {
         cwd: "/tmp/wt",
         repo: FRONTEND.id,
         others: [],
+        read_only: [],
       },
     },
   ];

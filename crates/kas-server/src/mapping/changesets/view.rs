@@ -174,6 +174,7 @@ fn repo_view(view: &RepoView) -> RepoSettingsViewDto {
         path: view.path.to_string_lossy().into_owned(),
         roles: view.roles.clone(),
         primary: view.primary,
+        readers: view.readers.clone(),
         remote: view.remote.clone(),
     }
 }

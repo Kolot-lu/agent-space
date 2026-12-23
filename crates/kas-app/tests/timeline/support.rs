@@ -130,6 +130,7 @@ pub(crate) async fn seed_worker(fx: &Fixture, project: kas_domain::ProjectId, na
         cwd,
         repo,
         others: Vec::new(),
+        read_only: Vec::new(),
     });
     fx.deps.agents.save(&agent).await.expect("save");
     agent

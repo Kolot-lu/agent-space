@@ -132,7 +132,7 @@ pub use remote::{
     AuditOutcome, ClientKey, DevicePermission, PairedClient, PairingCode, RemoteAuditEntry,
     RestorePairedClient, client_message, ct_eq, server_message,
 };
-pub use repo::Repo;
+pub use repo::{Repo, RepoAccess};
 pub use repo_path::{RepoPath, format_repo_path, parse_repo_path, repo_prefix};
 pub use report::{FeedEntry, FeedKind, NewReport, Report, ReportOutcome};
 pub use review::{ReviewState, ReviewVerdict, TaskReviewRecord};

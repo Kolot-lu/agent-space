@@ -15,6 +15,7 @@ async fn prompt_permission(
             description: description.into(),
             options: allow_options(),
             mcp_server,
+            paths: Vec::new(),
         })
         .await
         .unwrap()

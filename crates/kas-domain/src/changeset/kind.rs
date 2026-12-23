@@ -3,14 +3,13 @@
 use super::copy_target::{target_has_hidden_component, validate_copy_target};
 use crate::{
     AgentId, AttachmentId, AutonomyMode, AutonomyPolicy, DomainError, McpServerInput,
-    McpServerName, ModelChoice, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId,
-    SecretImportItem, SecretName, SkillInput, SkillName, TaskId,
+    McpServerName, ModelChoice, RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv,
+    SecretId, SecretImportItem, SecretName, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub use super::copy_target::is_repo_relative_target;
-
 /// Who proposed a changeset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -167,6 +166,21 @@ pub enum ChangeKind {
         /// Requested roles.
         roles: Vec<RoleName>,
     },
+    /// Change one role's access to a repository. Safe when the new access is narrower.
+    SetRepoAccess {
+        /// Repository whose access changes.
+        repo: RepoId,
+        /// Repo name at propose time, used in labels.
+        #[serde(default)]
+        name: String,
+        /// Role whose access changes.
+        role: RoleName,
+        /// Access stored when the item was proposed. Filled by the service.
+        #[serde(default)]
+        from: RepoAccess,
+        /// Requested access.
+        access: RepoAccess,
+    },
     /// Choose the project's primary repository. Sensitive.
     SetPrimaryRepo {
         /// Repository that becomes primary.
@@ -208,6 +222,13 @@ impl ChangeKind {
             Self::SetMcpServerRoles { from, roles, .. }
             | Self::SetSkillRoles { from, roles, .. } => roles_class(from, roles),
             Self::SetRepoRoles { from, roles, .. } => repo_roles_class(from, roles),
+            Self::SetRepoAccess { from, access, .. } => {
+                if access.is_narrower_than(*from) {
+                    ChangeClass::Safe
+                } else {
+                    ChangeClass::Sensitive
+                }
+            }
             Self::CopyAttachment {
                 overwrite, target, ..
             } => {

@@ -82,6 +82,7 @@ pub(crate) async fn fx() -> Fx {
             cwd: worktree.clone(),
             repo: repo_id(&deps, project).await,
             others: Vec::new(),
+            read_only: Vec::new(),
         },
     )
     .await;

@@ -125,22 +125,16 @@ pub(crate) fn script_path(name: &str) -> PathBuf {
 }
 
 pub(crate) fn launch_spec() -> LaunchSpec {
-    LaunchSpec {
-        agent_id: AgentId::from_uuid(Uuid::nil()),
-        model: ModelChoice {
+    LaunchSpec::new(
+        AgentId::from_uuid(Uuid::nil()),
+        ModelChoice {
             provider: ProviderId::new("fake").expect("fake id"),
             model: ModelId::new("fake-model").expect("model id"),
             reasoning_effort: None,
         },
-        permission_mode: PermissionMode::Manual,
-        cwd: std::env::temp_dir(),
-        resume_session: None,
-        mcp: None,
-        binary_override: None,
-        extra_env: kas_app::ProcessEnv::new(),
-        extra_mcp: Vec::new(),
-        extra_dirs: Vec::new(),
-    }
+        PermissionMode::Manual,
+        std::env::temp_dir(),
+    )
 }
 
 pub(crate) async fn start_session(

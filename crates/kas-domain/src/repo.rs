@@ -1,5 +1,8 @@
 //! Repository attached to a project.
 
+mod access;
+pub use access::RepoAccess;
+
 use crate::merge::{MergeCheck, validate_merge_checks};
 use crate::{DomainError, ProjectId, RepoId, RepoName, RoleName};
 use serde::{Deserialize, Serialize};
@@ -21,6 +24,9 @@ pub struct Repo {
     /// Old JSON rows omit this field and load with no merge checks.
     #[serde(default)]
     merge_checks: Vec<MergeCheck>,
+    /// Roles with read-only access. Old JSON rows omit this field and load empty.
+    #[serde(default)]
+    readers: Vec<RoleName>,
 }
 
 impl Repo {
@@ -51,6 +57,7 @@ impl Repo {
             roles: dedupe_roles(roles),
             primary: false,
             merge_checks: Vec::new(),
+            readers: Vec::new(),
         })
     }
 

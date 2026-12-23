@@ -161,6 +161,7 @@ fn repo_settings_view_wire_shape() {
         path: "/tmp/backend".into(),
         roles: vec!["core".into()],
         primary: true,
+        readers: vec!["docs".into()],
         remote: None,
     };
     assert_wire(
@@ -170,7 +171,8 @@ fn repo_settings_view_wire_shape() {
             "name": "backend",
             "path": "/tmp/backend",
             "roles": ["core"],
-            "primary": true
+            "primary": true,
+            "readers": ["docs"]
         }),
     );
 }

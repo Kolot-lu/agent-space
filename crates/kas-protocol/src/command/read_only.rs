@@ -116,6 +116,7 @@ classify!(
         SetProjectIsolation { .. },
         CreateFirstCommit { .. },
         SetRepoRoles { .. },
+        SetRepoAccess { .. },
         SetPrimaryRepo { .. },
         UpdateProject { .. },
         SetProjectIconImage { .. },

@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 pub use super::workspace_types::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SyncOutcome, WorktreeRemoval,
+    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
+    WorktreeRemoval,
 };
 
 /// Creates and removes agent worktrees outside the user's repository.
@@ -51,6 +52,24 @@ pub trait Workspace: Send + Sync {
         branch: &str,
         base: &str,
     ) -> AppResult<PathBuf>;
+
+    /// Creates a detached, read-only snapshot of `repo` at the head of `branch`, at
+    /// `<zone>/worktrees/<agent>/<repo dir>.ro`. It has no branch of its own.
+    ///
+    /// An existing clean snapshot is moved to the current head; a dirty one is left untouched
+    /// and reported through [`SnapshotCheckout::kept_dirty`]. Never deletes files. Remove it
+    /// with [`Self::remove_worktree`].
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when `branch` is unknown or the target path holds
+    /// unknown files; or [`crate::AppError::Runtime`] when git or filesystem operations fail.
+    async fn create_snapshot(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repo: &Path,
+        branch: &str,
+    ) -> AppResult<SnapshotCheckout>;
 
     /// Brings `worktree` in line with `target` without rewriting history.
     ///

@@ -4,7 +4,7 @@ use super::normalize::find_repo;
 use crate::services::ProjectService;
 use crate::services::lookup::{load_project, not_found};
 use crate::{AppError, AppResult, Deps};
-use kas_domain::{ChangeKind, ProjectId, RepoId, RoleName, UndoData};
+use kas_domain::{ChangeKind, ProjectId, RepoAccess, RepoId, RoleName, UndoData};
 
 pub(super) async fn apply_repo(
     deps: &Deps,
@@ -15,6 +15,13 @@ pub(super) async fn apply_repo(
         ChangeKind::SetRepoRoles {
             repo, from, roles, ..
         } => apply_roles(deps, project, *repo, from, roles).await,
+        ChangeKind::SetRepoAccess {
+            repo,
+            role,
+            from,
+            access,
+            ..
+        } => apply_access(deps, project, *repo, role, *from, *access).await,
         ChangeKind::SetPrimaryRepo { repo, from, .. } => {
             apply_primary(deps, project, *repo, *from).await
         }
@@ -28,6 +35,16 @@ pub(super) async fn undo_repo(deps: &Deps, project: ProjectId, undo: &UndoData) 
         UndoData::RepoRoles { repo, previous } => {
             projects
                 .set_repo_roles(project, *repo, previous.clone())
+                .await?;
+            Ok(true)
+        }
+        UndoData::RepoAccess {
+            repo,
+            role,
+            previous,
+        } => {
+            projects
+                .set_repo_access(project, *repo, role, *previous)
                 .await?;
             Ok(true)
         }
@@ -61,6 +78,31 @@ async fn apply_roles(
         .set_repo_roles(project, repo, roles.to_vec())
         .await?;
     Ok(Some(UndoData::RepoRoles { repo, previous }))
+}
+
+async fn apply_access(
+    deps: &Deps,
+    project: ProjectId,
+    repo: RepoId,
+    role: &RoleName,
+    from: RepoAccess,
+    access: RepoAccess,
+) -> AppResult<Option<UndoData>> {
+    let loaded = load_project(deps, project).await?;
+    let previous = find_repo(&loaded, repo)?.access_of(role);
+    if previous != from {
+        return Err(AppError::Validation(
+            "stored repo access no longer matches `from`".into(),
+        ));
+    }
+    ProjectService::new(deps.clone())
+        .set_repo_access(project, repo, role, access)
+        .await?;
+    Ok(Some(UndoData::RepoAccess {
+        repo,
+        role: role.clone(),
+        previous,
+    }))
 }
 
 async fn apply_primary(

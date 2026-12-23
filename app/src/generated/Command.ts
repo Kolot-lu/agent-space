@@ -41,6 +41,7 @@ import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { QuestionId } from "./QuestionId";
 import type { RecordStatus } from "./RecordStatus";
+import type { RepoAccess } from "./RepoAccess";
 import type { RepoId } from "./RepoId";
 import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleCheck } from "./RuleCheck";
@@ -118,7 +119,23 @@ repo: RepoId,
 /**
  * Requested roles.
  */
-roles: Array<string>, } | { "type": "set_primary_repo", 
+roles: Array<string>, } | { "type": "set_repo_access", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository whose access changes.
+ */
+repo: RepoId, 
+/**
+ * Role whose access changes.
+ */
+role: string, 
+/**
+ * Requested access.
+ */
+access: RepoAccess, } | { "type": "set_primary_repo", 
 /**
  * Project that owns the repository.
  */

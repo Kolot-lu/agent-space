@@ -13,6 +13,7 @@ fn worktree_workspace_round_trips_repo_and_others() {
             repo: "repo-frontend".into(),
             path: "/wt/frontend".into(),
         }],
+        read_only: Vec::new(),
     };
     assert_wire(
         &workspace,
@@ -38,6 +39,7 @@ fn worktree_workspace_without_new_fields_still_loads() {
             cwd: "/wt".into(),
             repo: String::new(),
             others: Vec::new(),
+            read_only: Vec::new(),
         }
     );
 }

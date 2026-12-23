@@ -57,6 +57,7 @@ async fn attach_front_and_checkout(fx: &super::support::Fx, front_wt: PathBuf) {
             repo: front_id,
             path: front_wt,
         }],
+        read_only: Vec::new(),
     });
     fx.deps.agents.save(&agent).await.expect("save");
 }

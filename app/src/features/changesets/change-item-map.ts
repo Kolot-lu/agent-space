@@ -70,6 +70,7 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
       return "rules";
     case "set_role_model":
     case "set_repo_roles":
+    case "set_repo_access":
     case "set_primary_repo":
       return "roles";
     case "import_secrets":
@@ -142,6 +143,8 @@ function labelOf(kind: ChangeKindDto): string {
       return copyAttachmentLabel(kind.name, kind.repo, kind.target, kind.overwrite);
     case "set_repo_roles":
       return `Set repo ${kind.name || kind.repo} roles`;
+    case "set_repo_access":
+      return `Set ${kind.role} access to repo ${kind.name || kind.repo}: ${kind.access}`;
     case "set_primary_repo":
       return `Set primary repo ${kind.name || kind.repo}`;
   }
@@ -177,6 +180,7 @@ function sourceOf(kind: ChangeKindDto): string {
     case "copy_attachment":
       return kind.target;
     case "set_repo_roles":
+    case "set_repo_access":
     case "set_primary_repo":
       return kind.name || kind.repo;
   }

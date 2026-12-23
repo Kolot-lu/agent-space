@@ -73,6 +73,16 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
+    async fn create_snapshot(
+        &self,
+        _zone: &Path,
+        _agent: &AgentName,
+        _repo: &Path,
+        _branch: &str,
+    ) -> AppResult<crate::ports::SnapshotCheckout> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
     async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
         Err(AppError::Runtime("stub".into()))
     }

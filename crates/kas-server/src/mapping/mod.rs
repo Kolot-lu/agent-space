@@ -90,7 +90,10 @@ pub(crate) use plan::{
     task_plan_in,
 };
 pub(crate) use preview::preview_server;
-pub(crate) use project::{folder_scan, isolation_mode_in, project, project_icon_in, project_repo};
+pub(crate) use project::{
+    folder_scan, isolation_mode_in, project, project_icon_in, project_repo, repo_access_in,
+    repo_access_out,
+};
 pub(crate) use provider_setup::{install_progress, provider_setup_status};
 pub(crate) use questions::{parse_question_id, question, save_as_in};
 pub(crate) use remote::{

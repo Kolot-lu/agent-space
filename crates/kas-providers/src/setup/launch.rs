@@ -96,25 +96,18 @@ pub(crate) fn test_launch_spec(
     provider: &str,
     permission_mode: kas_domain::PermissionMode,
 ) -> LaunchSpec {
-    use kas_app::ProcessEnv;
     use kas_domain::{AgentId, ModelChoice, ModelId};
     use uuid::Uuid;
-    LaunchSpec {
-        agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
-        model: ModelChoice {
+    LaunchSpec::new(
+        AgentId::from_uuid(Uuid::from_u128(1)),
+        ModelChoice {
             provider: ProviderId::new(provider).expect("provider"),
             model: ModelId::new("model").expect("model"),
             reasoning_effort: None,
         },
         permission_mode,
-        cwd: std::env::temp_dir(),
-        resume_session: None,
-        mcp: None,
-        binary_override: None,
-        extra_env: ProcessEnv::new(),
-        extra_mcp: Vec::new(),
-        extra_dirs: Vec::new(),
-    }
+        std::env::temp_dir(),
+    )
 }
 
 #[cfg(test)]

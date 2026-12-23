@@ -44,16 +44,51 @@ impl AgentService {
         let others = self
             .create_other_checkouts(&zone, agent_name, &others_repos)
             .await?;
-        let warning = skip_warning(&skipped);
+        let (read_only, dirty) = self
+            .create_read_snapshots(project, &zone, agent_name, role, &scan)
+            .await?;
+        let warning = join_warnings([skip_warning(&skipped), dirty_warning(&dirty)]);
         Ok((
             AgentWorkspace::Worktree {
                 cwd: cwd.clone(),
                 repo: cwd_repo.id(),
                 others,
+                read_only,
             },
             cwd,
             warning,
         ))
+    }
+
+    /// Detached snapshots of the repos `role` may only read. Returns the dirty ones' names too.
+    async fn create_read_snapshots(
+        &self,
+        project: &Project,
+        zone: &std::path::Path,
+        agent_name: &AgentName,
+        role: &RoleName,
+        scan: &crate::ports::FolderScan,
+    ) -> AppResult<(Vec<RepoCheckout>, Vec<String>)> {
+        let mut snapshots = Vec::new();
+        let mut dirty = Vec::new();
+        for repo in project.read_repos_for_role(role) {
+            if !repo_has_commits(repo, scan) {
+                continue;
+            }
+            let made = self
+                .deps
+                .workspace
+                .create_snapshot(zone, agent_name, repo.path(), repo.default_branch())
+                .await?;
+            if made.kept_dirty {
+                dirty.push(repo.name().as_str().to_owned());
+            }
+            snapshots.push(RepoCheckout {
+                repo: repo.id(),
+                path: made.path,
+            });
+        }
+        Ok((snapshots, dirty))
     }
 
     async fn create_other_checkouts(
@@ -162,4 +197,19 @@ fn skip_warning(skipped: &[&Repo]) -> Option<String> {
         .collect::<Vec<_>>()
         .join(", ");
     Some(format!("skipped repos without commits: {names}"))
+}
+
+fn dirty_warning(dirty: &[String]) -> Option<String> {
+    if dirty.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "read-only snapshot has local changes and was not refreshed: {}",
+        dirty.join(", ")
+    ))
+}
+
+fn join_warnings(parts: [Option<String>; 2]) -> Option<String> {
+    let text = parts.into_iter().flatten().collect::<Vec<_>>().join("; ");
+    (!text.is_empty()).then_some(text)
 }

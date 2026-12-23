@@ -4,7 +4,7 @@ use super::spawn::{SpawnPlan, spawn_provider};
 use crate::catalog::parse_models_from_session_new;
 use crate::error::{ProviderError, into_app_result};
 use crate::registry::ProviderRegistry;
-use kas_app::{AppResult, LaunchPrep, LaunchSpec, ModelDiscovery, ModelOption, ProcessEnv};
+use kas_app::{AppResult, LaunchPrep, LaunchSpec, ModelDiscovery, ModelOption};
 use kas_domain::{AgentId, ModelChoice, ModelId, PermissionMode, ProviderId};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -204,22 +204,16 @@ async fn wait_for_result(
 fn discovery_launch_spec(provider: &ProviderId, cwd: PathBuf) -> Result<LaunchSpec, ProviderError> {
     let model = ModelId::new("discovery")
         .map_err(|err| ProviderError::provider(format!("invalid discovery model id: {err}")))?;
-    Ok(LaunchSpec {
-        agent_id: AgentId::from_uuid(Uuid::nil()),
-        model: ModelChoice {
+    Ok(LaunchSpec::new(
+        AgentId::from_uuid(Uuid::nil()),
+        ModelChoice {
             provider: provider.clone(),
             model,
             reasoning_effort: None,
         },
-        permission_mode: PermissionMode::Manual,
+        PermissionMode::Manual,
         cwd,
-        resume_session: None,
-        mcp: None,
-        binary_override: None,
-        extra_env: ProcessEnv::new(),
-        extra_mcp: Vec::new(),
-        extra_dirs: Vec::new(),
-    })
+    ))
 }
 
 /// `initialize` params for discovery; advertises `session.compaction` like a real session.

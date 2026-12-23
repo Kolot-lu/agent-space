@@ -132,9 +132,20 @@ fn format_repo_line(project: &Project, repo: &kas_domain::Repo, has_commits: boo
     } else {
         ""
     };
+    let read = read_suffix(repo.readers().iter().map(kas_domain::RoleName::as_str));
     format!(
-        "{} path={} has_commits={has_commits} roles={roles}{primary}",
+        "{} path={} has_commits={has_commits} roles={roles}{read}{primary}",
         repo.name(),
         repo.path().display()
     )
+}
+
+/// ` read: a, b` for roles with read-only access, empty when there are none.
+pub(super) fn read_suffix<'a>(readers: impl Iterator<Item = &'a str>) -> String {
+    let names: Vec<&str> = readers.collect();
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!(" read: {}", names.join(", "))
+    }
 }

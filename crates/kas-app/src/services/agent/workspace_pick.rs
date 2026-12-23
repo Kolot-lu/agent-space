@@ -45,6 +45,7 @@ pub(super) fn attach_checkout(
             cwd,
             repo: held,
             others,
+            read_only,
         }) => {
             let mut others = others.clone();
             others.push(RepoCheckout { repo, path });
@@ -52,12 +53,14 @@ pub(super) fn attach_checkout(
                 cwd: cwd.clone(),
                 repo: *held,
                 others,
+                read_only: read_only.clone(),
             }
         }
         _ => AgentWorkspace::Worktree {
             cwd: path,
             repo,
             others: Vec::new(),
+            read_only: Vec::new(),
         },
     }
 }
@@ -76,6 +79,7 @@ pub(super) fn workspace_after_release(
             cwd: first.path.clone(),
             repo: first.repo,
             others: rest.to_vec(),
+            read_only: workspace.read_only_checkouts().to_vec(),
         },
     }
 }

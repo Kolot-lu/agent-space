@@ -122,6 +122,7 @@ async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, proj
         cwd: PathBuf::from("/tmp/wt"),
         repo: RepoId::from_uuid(Uuid::from_u128(42)),
         others: Vec::new(),
+        read_only: Vec::new(),
     });
     let Some(loaded) = save_and_load(repo, &worktree, id_worktree).await else {
         return;

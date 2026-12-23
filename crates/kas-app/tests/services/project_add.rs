@@ -122,6 +122,7 @@ async fn remove_repo_refuses_while_an_agent_holds_a_checkout() {
         cwd: extra.clone(),
         repo: extra_id,
         others: Vec::new(),
+        read_only: Vec::new(),
     });
     deps.agents.save(&agent).await.unwrap();
     let err = projects

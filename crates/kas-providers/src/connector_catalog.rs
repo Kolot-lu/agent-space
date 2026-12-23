@@ -246,22 +246,16 @@ mod tests {
     #[tokio::test]
     async fn start_planned_provider_is_rejected() {
         let connector = connector_with_builtins_and_fake();
-        let spec = LaunchSpec {
-            agent_id: AgentId::from_uuid(Uuid::from_u128(1)),
-            model: ModelChoice {
+        let spec = LaunchSpec::new(
+            AgentId::from_uuid(Uuid::from_u128(1)),
+            ModelChoice {
                 provider: ProviderId::new("codex").expect("id"),
                 model: ModelId::new("gpt-5").expect("model"),
                 reasoning_effort: None,
             },
-            permission_mode: PermissionMode::Manual,
-            cwd: PathBuf::from("."),
-            resume_session: None,
-            mcp: None,
-            binary_override: None,
-            extra_env: kas_app::ProcessEnv::new(),
-            extra_mcp: Vec::new(),
-            extra_dirs: Vec::new(),
-        };
+            PermissionMode::Manual,
+            PathBuf::from("."),
+        );
         let Err(err) = connector.start(spec, Arc::new(NoopSink)).await else {
             panic!("planned provider must not start");
         };

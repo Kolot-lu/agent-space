@@ -1,8 +1,8 @@
 //! One-shot, tool-less [`Summarizer`] over [`AgentConnector`].
 
 use crate::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, PermissionPrompt, ProcessEnv, PromptInput,
-    Summarizer, SummaryRequest,
+    AgentConnector, AgentSession, EventSink, LaunchSpec, PermissionPrompt, PromptInput, Summarizer,
+    SummaryRequest,
 };
 use crate::services::SettingsService;
 use crate::services::lookup::load_project;
@@ -88,18 +88,12 @@ impl AgentSummarizer {
             .ok_or_else(|| AppError::Provider("project has no repository".into()))?;
         let role = RoleName::new(SUMMARIZER_ROLE).map_err(AppError::Domain)?;
         let model = self.settings.resolve(false, request.project, &role, None);
-        Ok(LaunchSpec {
-            agent_id: AgentId::from_uuid(Uuid::now_v7()),
+        Ok(LaunchSpec::new(
+            AgentId::from_uuid(Uuid::now_v7()),
             model,
-            permission_mode: PermissionMode::Manual,
+            PermissionMode::Manual,
             cwd,
-            resume_session: None,
-            mcp: None,
-            binary_override: None,
-            extra_env: ProcessEnv::new(),
-            extra_mcp: Vec::new(),
-            extra_dirs: Vec::new(),
-        })
+        ))
     }
 
     async fn run_turn(

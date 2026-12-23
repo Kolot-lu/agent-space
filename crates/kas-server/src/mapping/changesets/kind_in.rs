@@ -88,6 +88,12 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             target,
             overwrite,
         } => super::kind_import::copy_in(&attachment, name, &repo, target, overwrite),
+        other => repo_kind_in(other),
+    }
+}
+
+fn repo_kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
+    match kind {
         ChangeKindDto::SetRepoRoles {
             repo,
             name,
@@ -99,6 +105,19 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             from: role_names_in(from.unwrap_or_default())?,
             roles: role_names_in(roles)?,
         }),
+        ChangeKindDto::SetRepoAccess {
+            repo,
+            name,
+            role,
+            from,
+            access,
+        } => Ok(ChangeKind::SetRepoAccess {
+            repo: crate::mapping::ids::parse_repo_id(&repo)?,
+            name,
+            role: role_name_in(role)?,
+            from: crate::mapping::repo_access_in(from.unwrap_or(kas_protocol::RepoAccess::None)),
+            access: crate::mapping::repo_access_in(access),
+        }),
         ChangeKindDto::SetPrimaryRepo { repo, name, from } => Ok(ChangeKind::SetPrimaryRepo {
             repo: crate::mapping::ids::parse_repo_id(&repo)?,
             name,
@@ -106,6 +125,10 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
                 .as_ref()
                 .map(crate::mapping::ids::parse_repo_id)
                 .transpose()?,
+        }),
+        _ => Err(ApiError {
+            code: kas_protocol::ErrorCode::BadRequest,
+            message: "unexpected change kind".into(),
         }),
     }
 }

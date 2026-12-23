@@ -4,6 +4,7 @@ mod compaction;
 mod config;
 mod discover;
 mod map;
+mod map_permission;
 mod mcp;
 mod permission;
 mod quota;
