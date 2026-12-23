@@ -91,6 +91,7 @@ impl IrohSettings {
         self
     }
 
+    #[cfg(feature = "testing")]
     pub(crate) fn tune(&self) -> Option<Tune> {
         self.tune.clone()
     }
