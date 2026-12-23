@@ -13,9 +13,12 @@ use tokio_tungstenite::tungstenite::Message as Upstream;
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 const TRANSPORT_WAIT: Duration = Duration::from_secs(10);
 
+/// Sends the rejection, then a close frame so the app sees a clean end instead of a dropped stream.
 async fn reject(socket: &mut WebSocket, error: ApiError) {
-    if let Ok(text) = serde_json::to_string(&ServerMessage::Rejected { error }) {
-        let _ = socket.send(Message::Text(text.into())).await;
+    if let Ok(text) = serde_json::to_string(&ServerMessage::Rejected { error })
+        && socket.send(Message::Text(text.into())).await.is_ok()
+    {
+        let _ = socket.send(Message::Close(None)).await;
     }
 }
 
