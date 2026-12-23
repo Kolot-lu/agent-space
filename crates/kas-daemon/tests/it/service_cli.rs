@@ -269,7 +269,8 @@ fn windows_task_passes_log_file_and_logs_reads_it() {
     let ctx = context(ServiceKind::TaskScheduler, &exec, dir.path(), None);
     let (code, out, err) = run("service install --dry-run", &ctx);
     assert_eq!(code, 0, "{err}");
-    let log = dir.path().join("data/logs/kas.log");
+    // Built like the daemon builds it (host separators): a Task Scheduler path keeps the host form.
+    let log = dir.path().join("data").join("logs").join("kas.log");
     assert!(out.contains("--log-file"), "{out}");
     assert!(
         out.contains(&log.to_string_lossy().replace('&', "&amp;")),

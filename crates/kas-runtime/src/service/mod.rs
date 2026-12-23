@@ -26,6 +26,15 @@ pub const SYSTEMD_UNIT: &str = "kas.service";
 /// Task Scheduler task name.
 pub const TASK_NAME: &str = "KAS daemon";
 
+/// `base` + `/` + `rest`, always with `/`, whatever the host separator is.
+///
+/// launchd and systemd files describe a unix machine, so their paths must not take the host's
+/// separator (`PathBuf::join` would put `\\` there on a Windows host, e.g. for a dry run).
+pub(crate) fn unix_join(base: &Path, rest: &str) -> PathBuf {
+    let base = base.to_string_lossy();
+    PathBuf::from(format!("{}/{rest}", base.trim_end_matches(['/', '\\'])))
+}
+
 /// What the service runs and where it keeps its files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceSpec {
@@ -84,12 +93,14 @@ impl ServiceKind {
     #[must_use]
     pub fn unit_path(self, env: &ServiceEnv, data_dir: &Path) -> PathBuf {
         match self {
-            Self::Launchd => env
-                .home
-                .join("Library/LaunchAgents")
-                .join(format!("{LAUNCHD_LABEL}.plist")),
-            Self::SystemdUser => env.config_home.join("systemd/user").join(SYSTEMD_UNIT),
-            Self::SystemdSystem => PathBuf::from("/etc/systemd/system").join(SYSTEMD_UNIT),
+            Self::Launchd => unix_join(
+                &env.home,
+                &format!("Library/LaunchAgents/{LAUNCHD_LABEL}.plist"),
+            ),
+            Self::SystemdUser => {
+                unix_join(&env.config_home, &format!("systemd/user/{SYSTEMD_UNIT}"))
+            }
+            Self::SystemdSystem => PathBuf::from(format!("/etc/systemd/system/{SYSTEMD_UNIT}")),
             Self::TaskScheduler => data_dir.join("kas-task.xml"),
         }
     }

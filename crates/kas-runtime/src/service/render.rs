@@ -1,6 +1,6 @@
 //! Pure text rendering of the launchd plist, systemd unit and Task Scheduler XML.
 
-use super::{LAUNCHD_LABEL, ServiceSpec, TASK_NAME};
+use super::{LAUNCHD_LABEL, ServiceSpec, TASK_NAME, unix_join};
 
 /// Escapes text for an XML element body.
 pub(super) fn xml_escape(text: &str) -> String {
@@ -47,7 +47,7 @@ pub(super) fn plist(spec: &ServiceSpec) -> String {
             });
         format!("\t<key>EnvironmentVariables</key>\n\t<dict>\n{pairs}\t</dict>\n")
     };
-    let log = |name: &str| xml_escape(&spec.log_dir.join(name).to_string_lossy());
+    let log = |name: &str| xml_escape(&unix_join(&spec.log_dir, name).to_string_lossy());
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
@@ -96,9 +96,7 @@ pub(super) fn systemd(spec: &ServiceSpec, system_user: Option<&str>) -> String {
         .map(|word| systemd_word(word))
         .collect::<Vec<_>>()
         .join(" ");
-    let env_file = spec
-        .data_dir
-        .join("service.env")
+    let env_file = unix_join(&spec.data_dir, "service.env")
         .to_string_lossy()
         .replace('%', "%%")
         .replace(' ', "\\x20");
