@@ -20,7 +20,7 @@ use setup::World;
 
 #[tokio::test]
 async fn agents_of_a_cannot_reach_project_b() {
-    let mut world = World::boot().await;
+    let mut world = Box::pin(World::boot()).await;
     let agents = agents::cases(&world);
     run_cases(&mut world, agents).await;
     let tasks = tasks::cases(&world);
