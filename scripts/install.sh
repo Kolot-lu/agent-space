@@ -56,11 +56,12 @@ trap 'rm -rf "$work"' EXIT INT TERM
 say "Downloading checksums ($target)..."
 download "$base/SHA256SUMS" "$work/SHA256SUMS" || fail "could not download $base/SHA256SUMS"
 
-# Lines look like "<sha256>  kas-<version>-<target>.tar.gz"; the version may be pinned.
+# Lines look like "<sha256>  kas-<version>-<target>.tar.gz"; the version starts with a digit (so
+# "kas-app-..." never matches) and may be pinned.
 if [ -n "${KAS_VERSION:-}" ]; then pattern="kas-${KAS_VERSION#v}-"; else pattern="kas-"; fi
 line="$(awk -v target="$target" -v prefix="$pattern" '
   { name = $2; sub(/^\*/, "", name) }
-  index(name, prefix) == 1 && name ~ ("-" target "\\.tar\\.gz$") { print $1 " " name; exit }
+  index(name, prefix) == 1 && name ~ /^kas-[0-9]/ && name ~ ("-" target "\\.tar\\.gz$") { print $1 " " name; exit }
 ' "$work/SHA256SUMS")"
 [ -n "$line" ] || fail "no release archive for $target in SHA256SUMS"
 expected="${line%% *}"

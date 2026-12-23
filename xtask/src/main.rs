@@ -8,6 +8,7 @@
 
 mod args;
 mod dev;
+mod dist;
 mod gen_ts;
 mod run;
 mod steps;
@@ -53,6 +54,10 @@ fn execute(command: XtaskCommand) -> Result<ExitCode, Error> {
             } else {
                 gen_ts::generate()?;
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        XtaskCommand::Dist(options) => {
+            dist::run_dist(&options)?;
             Ok(ExitCode::SUCCESS)
         }
         XtaskCommand::Run { release } => dev::run_app(release),

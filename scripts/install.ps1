@@ -36,7 +36,7 @@ try {
         if ($Parts.Count -eq 2) {
             [pscustomobject]@{ Hash = $Parts[0]; Name = $Parts[1].TrimStart('*') }
         }
-    } | Where-Object { $_.Name.StartsWith($Prefix) -and $_.Name.EndsWith("-$Target.zip") } |
+    } | Where-Object { $_.Name.StartsWith($Prefix) -and $_.Name -match '^kas-\d' -and $_.Name.EndsWith("-$Target.zip") } |
         Select-Object -First 1
     if (-not $Entry) { throw "no release archive for $Target in SHA256SUMS" }
 

@@ -1,0 +1,167 @@
+name: Release
+
+# A tag `v<version>` builds every release file and creates a DRAFT release. Nothing here publishes it.
+# `workflow_dispatch` builds the same files and keeps them as one workflow artifact only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NSH_VERSION: v0.9.0
+
+jobs:
+  build:
+    name: build (${{ matrix.triple }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux arm64 uses GitHub's native arm64 runner, free for public repositories.
+          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, app: true }
+          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, app: false }
+          - { os: macos-15, triple: aarch64-apple-darwin, app: true }
+          - { os: macos-15-intel, triple: x86_64-apple-darwin, app: true }
+          - { os: windows-2025, triple: x86_64-pc-windows-msvc, app: true }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 / master, 2026-12-10
+        with:
+          toolchain: stable
+          targets: ${{ matrix.triple }}
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Release version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "args=--version ${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the daemon archive
+        run: cargo xtask dist --target ${{ matrix.triple }} --out dist ${{ steps.version.outputs.args }}
+
+      - name: Install the nsh CLI (Linux dependencies)
+        if: matrix.app && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev clang
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: Install the nsh CLI (macOS)
+        if: matrix.app && runner.os == 'macOS'
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: Install the nsh CLI (Windows)
+        if: matrix.app && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:LOCALAPPDATA\nsh\bin"
+
+      # Optional: sign the macOS app when a Developer ID certificate is configured.
+      # Without these secrets the app is built unsigned (ad hoc).
+      - name: Import the signing certificate
+        if: matrix.app && runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ] || [ -z "$MACOS_SIGN_IDENTITY" ]; then
+            echo "No signing secrets: the app is built unsigned."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "" "$keychain"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "KAS_SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the app package
+        if: matrix.app
+        run: cargo xtask dist --app --target ${{ matrix.triple }} --out dist ${{ steps.version.outputs.args }}
+
+      - name: Upload the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.triple }}
+          path: dist/
+          if-no-files-found: error
+
+  assemble:
+    name: assemble
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download every part
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: parts
+
+      - name: Merge the files and checksums
+        run: |
+          mkdir release
+          cp parts/*/* release/
+          cat parts/*/SHA256SUMS | LC_ALL=C sort -k2 | uniq > release/SHA256SUMS
+          ls -l release
+          # Every listed file must exist and match its checksum.
+          (cd release && sha256sum --check SHA256SUMS)
+
+      # Manual runs end here: this bundle is the result. A tag run hands it to the draft job.
+      - name: Upload the merged files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+
+  draft:
+    name: draft release
+    if: github.ref_type == 'tag'
+    needs: assemble
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Draft created by the release workflow. Review the files, then publish it by hand."

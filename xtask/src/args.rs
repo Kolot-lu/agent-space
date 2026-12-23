@@ -1,10 +1,13 @@
 //! CLI argument parsing for `cargo xtask`.
 
+use crate::dist::DistOptions;
+use std::path::PathBuf;
+
 /// Default parallel job count when `CARGO_BUILD_JOBS` is unset (shared machines).
 pub(crate) const DEFAULT_JOBS: u32 = 4;
 
 /// Subcommands understood by `cargo xtask`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum XtaskCommand {
     /// Full quality gate.
     Ci {
@@ -18,6 +21,8 @@ pub(crate) enum XtaskCommand {
         /// When true, compare against checked-in files instead of writing them.
         check: bool,
     },
+    /// Build a release archive of the daemon or the app and record its checksum.
+    Dist(DistOptions),
     /// Build daemon binaries and start the nsh app.
     Run {
         /// Build and run with Cargo's release profile.
@@ -41,6 +46,7 @@ pub(crate) fn parse_args(args: &[String]) -> Result<XtaskCommand, String> {
         }
         "gen-ts" => parse_gen_ts_args(&args[1..]),
         "run" => parse_run_args(&args[1..]),
+        "dist" => parse_dist_args(&args[1..]),
         "help" | "-h" | "--help" => Err(usage().to_owned()),
         other => Err(format!("unknown subcommand `{other}`\n{}", usage())),
     }
@@ -92,6 +98,31 @@ fn parse_run_args(args: &[String]) -> Result<XtaskCommand, String> {
     Ok(XtaskCommand::Run { release })
 }
 
+fn parse_dist_args(args: &[String]) -> Result<XtaskCommand, String> {
+    let mut options = DistOptions::default();
+    let mut index = 0;
+    while index < args.len() {
+        let flag = args[index].as_str();
+        if flag == "--app" {
+            options.app = true;
+            index += 1;
+            continue;
+        }
+        let value = args
+            .get(index + 1)
+            .ok_or_else(|| format!("missing value for {flag}"))?
+            .clone();
+        match flag {
+            "--target" => options.target = Some(value),
+            "--out" => options.out = Some(PathBuf::from(value)),
+            "--version" => options.version = Some(value),
+            other => return Err(format!("unknown dist argument `{other}`")),
+        }
+        index += 2;
+    }
+    Ok(XtaskCommand::Dist(options))
+}
+
 /// Resolve the default `--jobs` value from the environment or [`DEFAULT_JOBS`].
 pub(crate) fn default_jobs() -> u32 {
     jobs_from_env_value(std::env::var("CARGO_BUILD_JOBS").ok().as_deref())
@@ -106,7 +137,7 @@ fn jobs_from_env_value(value: Option<&str>) -> u32 {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release]>"
+    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release] | dist [--target T] [--out DIR] [--version V] [--app]>"
 }
 
 #[cfg(test)]
@@ -151,6 +182,31 @@ mod tests {
             parse_args(&["gen-ts".to_owned(), "--check".to_owned()]).expect("gen-ts --check"),
             XtaskCommand::GenTs { check: true }
         );
+    }
+
+    #[test]
+    fn parse_dist_flags() {
+        let args: Vec<String> = [
+            "dist",
+            "--target",
+            "t",
+            "--out",
+            "o",
+            "--version",
+            "v1",
+            "--app",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let XtaskCommand::Dist(options) = parse_args(&args).expect("dist") else {
+            panic!("not dist");
+        };
+        assert_eq!(options.target.as_deref(), Some("t"));
+        assert_eq!(options.out, Some(std::path::PathBuf::from("o")));
+        assert_eq!(options.version.as_deref(), Some("v1"));
+        assert!(options.app);
+        assert!(parse_args(&["dist".to_owned(), "--out".to_owned()]).is_err());
     }
 
     #[test]

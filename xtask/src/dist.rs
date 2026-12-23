@@ -1,0 +1,192 @@
+//! `cargo xtask dist`: release archives of the daemon and, with `--app`, the desktop app package.
+
+mod pack;
+mod sums;
+
+use crate::args::default_jobs;
+use crate::run::{Error, cargo_with_jobs, run_command, tool_is_available};
+use pack::{app_archive_name, daemon_archive_name, fail, fresh_dir, io_error, pack, sha256_hex};
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Options of `cargo xtask dist`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct DistOptions {
+    /// Rust target triple; the host triple when absent.
+    pub(crate) target: Option<String>,
+    /// Output folder; `<workspace>/dist` when absent.
+    pub(crate) out: Option<PathBuf>,
+    /// Release version; the workspace package version when absent.
+    pub(crate) version: Option<String>,
+    /// Package the desktop app instead of the daemon.
+    pub(crate) app: bool,
+}
+
+/// Builds the requested release file and records its checksum in `<out>/SHA256SUMS`.
+pub(crate) fn run_dist(options: &DistOptions) -> Result<(), Error> {
+    let triple = match &options.target {
+        Some(triple) => triple.clone(),
+        None => host_triple()?,
+    };
+    let version = options
+        .version
+        .as_deref()
+        .map_or(env!("CARGO_PKG_VERSION"), |v| {
+            v.strip_prefix('v').unwrap_or(v)
+        });
+    if version.is_empty()
+        || !version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
+    {
+        return Err(fail(format!("invalid version `{version}`")));
+    }
+    let workspace = workspace_dir();
+    let out = options
+        .out
+        .clone()
+        .unwrap_or_else(|| workspace.join("dist"));
+    fs::create_dir_all(&out).map_err(io_error)?;
+    let out = out.canonicalize().map_err(io_error)?;
+    let archive = if options.app {
+        package_app(&workspace, &out, version, &triple)?
+    } else {
+        package_daemon(&workspace, &out, version, &triple)?
+    };
+    record_checksum(&out, &archive)?;
+    println!("wrote {}", out.join(&archive).display());
+    Ok(())
+}
+
+fn package_daemon(
+    workspace: &Path,
+    out: &Path,
+    version: &str,
+    triple: &str,
+) -> Result<String, Error> {
+    let mut build = cargo_with_jobs(
+        [
+            "build",
+            "--release",
+            "-p",
+            "kas-daemon",
+            "--bin",
+            "kas",
+            "--target",
+            triple,
+        ],
+        default_jobs(),
+    );
+    build.current_dir(workspace);
+    run_command("build", build)?;
+    let file = if triple.contains("windows") {
+        "kas.exe"
+    } else {
+        "kas"
+    };
+    let binary = target_dir(workspace)
+        .join(triple)
+        .join("release")
+        .join(file);
+    let stage = out.join(format!(".stage-{triple}"));
+    fresh_dir(&stage)?;
+    fs::copy(&binary, stage.join(file)).map_err(io_error)?;
+    let name = daemon_archive_name(version, triple);
+    pack(&stage, &[file], &out.join(&name))?;
+    fs::remove_dir_all(&stage).map_err(io_error)?;
+    Ok(name)
+}
+
+fn package_app(workspace: &Path, out: &Path, version: &str, triple: &str) -> Result<String, Error> {
+    if triple != host_triple()? {
+        return Err(fail(
+            "the app can only be packaged for the host target (nsh packages on its own OS)",
+        ));
+    }
+    if !tool_is_available("nsh") {
+        return Err(Error::MissingTool {
+            tool: "nsh".to_owned(),
+            install: crate::run::install_hint("nsh"),
+        });
+    }
+    let os = env::consts::OS;
+    if !matches!(os, "macos" | "linux" | "windows") {
+        return Err(Error::UnsupportedOs { os: os.to_owned() });
+    }
+    let stage = out.join(format!(".app-{triple}"));
+    fresh_dir(&stage)?;
+    let mut package = Command::new("nsh");
+    package.args(["package", "--target", os, "--app-version", version, "-o"]);
+    package.arg(&stage).current_dir(workspace.join("app"));
+    // Optional macOS signing identity; without it nsh signs ad hoc.
+    let identity = env::var("KAS_SIGN_IDENTITY").ok().filter(|v| !v.is_empty());
+    if let (Some(identity), "macos") = (identity, os) {
+        package.args(["--sign", &identity]);
+    }
+    run_command("nsh package", package)?;
+    let name = app_archive_name(version, triple);
+    let target = out.join(&name);
+    if os == "macos" {
+        let bundle = find_with_extension(&stage, "app")?;
+        pack(&stage, &[&bundle], &target)?;
+    } else {
+        let ext = if os == "windows" { "zip" } else { "tar.gz" };
+        let produced = find_with_extension(&stage, ext)?;
+        fs::copy(stage.join(produced), &target).map_err(io_error)?;
+    }
+    fs::remove_dir_all(&stage).map_err(io_error)?;
+    Ok(name)
+}
+
+/// The single entry of `dir` whose name ends in `.<ext>`.
+fn find_with_extension(dir: &Path, ext: &str) -> Result<String, Error> {
+    let suffix = format!(".{ext}");
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).map_err(io_error)? {
+        let name = entry
+            .map_err(io_error)?
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        if name.ends_with(&suffix) {
+            found.push(name);
+        }
+    }
+    match <[String; 1]>::try_from(found) {
+        Ok([name]) => Ok(name),
+        Err(other) => Err(fail(format!(
+            "expected one *{suffix} in {}, found {}",
+            dir.display(),
+            other.len()
+        ))),
+    }
+}
+
+fn record_checksum(out: &Path, archive: &str) -> Result<(), Error> {
+    let hash = sha256_hex(&out.join(archive))?;
+    let path = out.join("SHA256SUMS");
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    fs::write(&path, sums::upsert(&existing, &hash, archive)).map_err(io_error)
+}
+
+fn host_triple() -> Result<String, Error> {
+    let output = Command::new("rustc")
+        .arg("-vV")
+        .output()
+        .map_err(io_error)?;
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("host: "))
+        .map(str::to_owned)
+        .ok_or_else(|| fail("could not read the host triple from `rustc -vV`"))
+}
+
+fn workspace_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn target_dir(workspace: &Path) -> PathBuf {
+    env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from)
+}

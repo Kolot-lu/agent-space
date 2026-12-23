@@ -144,6 +144,22 @@ fn arm64_and_pinned_version_pick_the_right_archive() {
 }
 
 #[test]
+fn app_package_listed_first_is_never_taken_for_the_daemon() {
+    let dir = tempfile::tempdir().unwrap();
+    let release = fake_release(dir.path(), &[("1.2.3", TARGET)]);
+    let sums = release.join("SHA256SUMS");
+    let daemon_line = std::fs::read_to_string(&sums).unwrap();
+    let app_line = format!("{}  kas-app-1.2.3-{TARGET}.tar.gz\n", "a".repeat(64));
+    std::fs::write(&sums, format!("{app_line}{daemon_line}")).unwrap();
+    let out = install(dir.path(), &release, "x86_64", &[]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let run = Command::new(dir.path().join("home/.local/bin/kas"))
+        .output()
+        .unwrap();
+    assert_eq!(text(&run.stdout).trim(), "fake kas 1.2.3");
+}
+
+#[test]
 fn unsupported_system_is_refused_clearly() {
     let dir = tempfile::tempdir().unwrap();
     let release = fake_release(dir.path(), &[("1.2.3", TARGET)]);
