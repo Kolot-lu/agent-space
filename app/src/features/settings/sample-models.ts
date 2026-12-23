@@ -30,7 +30,7 @@ export const SAMPLE_PROVIDERS: readonly ProviderInfo[] = [
 /** Full catalog fixture for the gallery (display names from the daemon). */
 export const SAMPLE_CATALOG_PROVIDERS: readonly ProviderInfo[] = [
   ...SAMPLE_PROVIDERS,
-  provider("opencode", "opencode", "planned", false),
+  provider("opencode", "opencode", "available", false),
   provider("antigravity", "Antigravity CLI", "planned", false),
   provider("kimi", "Kimi Code", "planned", false),
   provider("grok", "Grok Build", "planned", false),

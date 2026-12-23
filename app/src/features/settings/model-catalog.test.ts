@@ -123,7 +123,7 @@ test("normalizeChoice leaves the choice when the catalog is empty", () => {
 test("provider select list height hits the design max with the full catalog", () => {
   const available = availableProviders(SAMPLE_CATALOG_PROVIDERS).length;
   const planned = plannedProviders(SAMPLE_CATALOG_PROVIDERS).length;
-  expect(planned).toBe(10);
+  expect(planned).toBe(9);
   expect(estimateProviderListHeight(available, planned)).toBe(PROVIDER_SELECT_MAX_HEIGHT);
   expect(estimateProviderListHeight(2, 1)).toBeLessThan(PROVIDER_SELECT_MAX_HEIGHT);
 });

@@ -12,6 +12,7 @@ import type {
 import type { CommandsStore } from "../commands";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
+import type { ProviderSetupStore } from "../providers";
 import { createModelCatalog, type ProjectSettingsSection } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
 import { QuickSwitcher } from "../switcher";
@@ -47,6 +48,8 @@ export type WorkspaceScreenProps = {
   readonly onCommands?: () => void;
   /** From the provider setup store for Models / New agent chips. */
   readonly isReady?: (provider: string) => boolean;
+  /** Provider setup store: inline sign-in in the New agent sheet. */
+  readonly providerSetup?: ProviderSetupStore;
   /** Controlled quick switcher open state (top bar ⌘K). */
   readonly switcherOpen?: boolean;
   readonly onSwitcherOpenChange?: (open: boolean) => void;
@@ -311,6 +314,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onCreated={onAgentCreated}
         onSetupProvider={props.onProviders}
         isReady={props.isReady}
+        providerSetup={props.providerSetup}
       />
     </View>
   );

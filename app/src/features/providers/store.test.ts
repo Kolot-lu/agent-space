@@ -69,3 +69,68 @@ test("store applies provider_state_changed and install progress events", async (
   unsubProgress();
   client.dispose();
 });
+
+type Sent = { type: string; provider?: string };
+
+/** Client stub that records commands and answers every one with a `provider_status`. */
+function recordingClient(statuses: ProviderSetupStatus[], sent: Sent[]) {
+  return {
+    subscribe: () => () => undefined,
+    request: async (command: Sent) => {
+      sent.push(command);
+      if (command.type === "provider_statuses") {
+        return { status: "success", output: { type: "provider_statuses", statuses } };
+      }
+      return {
+        status: "success",
+        output: {
+          type: "provider_status",
+          status: statuses.find((row) => row.provider === command.provider)!,
+        },
+      };
+    },
+  } as unknown as Parameters<ReturnType<typeof createProviderSetupStore>["load"]>[0];
+}
+
+/** Loads a recording client with `statuses`, runs `run`, returns the commands after the load. */
+async function commandsOf(
+  statuses: ProviderSetupStatus[],
+  run: (store: ReturnType<typeof createProviderSetupStore>) => Promise<unknown>,
+): Promise<Sent[]> {
+  const sent: Sent[] = [];
+  const store = createProviderSetupStore();
+  await store.load(recordingClient(statuses, sent));
+  await run(store);
+  return sent.slice(1);
+}
+
+const types = (sent: Sent[]): string[] => sent.map((c) => c.type);
+
+test("reinstall removes the app copy, then installs again", async () => {
+  const sent = await commandsOf([SAMPLE_SETUP_STATUSES.ready!], (s) => s.reinstall("claude"));
+  expect(types(sent)).toEqual(["provider_remove", "provider_install"]);
+});
+
+test("switch account signs out everywhere, then starts a new sign-in", async () => {
+  const sent = await commandsOf([SAMPLE_SETUP_STATUSES.ready!], (s) => s.switchAccount("claude"));
+  expect(types(sent)).toEqual(["provider_sign_out_everywhere", "provider_sign_in"]);
+});
+
+test("sign out forgets an API key", async () => {
+  const keyed: ProviderSetupStatus = { ...SAMPLE_SETUP_STATUSES.ready!, auth: "api_key" };
+  const sent = await commandsOf([keyed], (s) => s.signOut("claude"));
+  expect(types(sent)).toEqual(["provider_sign_out"]);
+});
+
+test("sign out of a subscription runs the CLI logout", async () => {
+  const sent = await commandsOf([SAMPLE_SETUP_STATUSES.ready!], (s) => s.signOut("claude"));
+  expect(types(sent)).toEqual(["provider_sign_out_everywhere"]);
+});
+
+test("update and remove send their commands", async () => {
+  const sent = await commandsOf([SAMPLE_SETUP_STATUSES.ready!], async (s) => {
+    await s.update("claude");
+    await s.remove("claude");
+  });
+  expect(types(sent)).toEqual(["provider_update", "provider_remove"]);
+});

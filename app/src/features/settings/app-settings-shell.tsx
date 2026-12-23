@@ -1,6 +1,6 @@
 import { View } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Project } from "../../generated";
+import type { DoctorReport, Project, ProviderInfo } from "../../generated";
 import type { CommandsStore } from "../commands";
 import {
   AppSettingsNav,
@@ -16,6 +16,9 @@ import { PreviewSettings } from "./preview";
 import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings } from "./resources-settings";
+import { DoctorScreen } from "../doctor";
+import type { ProviderSetupStore } from "../providers";
+import { ProvidersSettings } from "./providers-settings";
 import { StatsSettings } from "../stats";
 import type { UpdateHub, UpdatesController } from "../updates";
 import { UsageSettings } from "../usage";
@@ -45,6 +48,18 @@ export type AppSettingsShellProps = {
   readonly updates?: { readonly controller: UpdatesController; readonly hub: UpdateHub };
   /** Client of a remote device, for its update row. */
   readonly clientOfDevice?: DevicesSettingsProps["clientOfDevice"];
+  /** Provider setup store (Providers page). */
+  readonly providerSetup?: ProviderSetupStore;
+  /** Provider catalog for display names. */
+  readonly catalog?: readonly ProviderInfo[];
+  /** Doctor payload for the Diagnostics page. */
+  readonly diagnostics?: {
+    readonly report: DoctorReport | null;
+    readonly error?: string | null;
+    readonly loading?: boolean;
+    readonly onRecheck?: () => void;
+  };
+  readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
 };
 
 /**
@@ -63,6 +78,24 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             client={props.client}
             isReady={props.isReady}
             onSetupProvider={props.onSetupProvider}
+          />
+        </If>
+        <If when={props.section === "providers" && props.providerSetup != null}>
+          <ProvidersSettings
+            store={props.providerSetup!}
+            catalog={props.catalog}
+            writeClipboard={props.writeClipboard}
+          />
+        </If>
+        <If when={props.section === "diagnostics"}>
+          <DoctorScreen
+            variant="diagnostics"
+            report={props.diagnostics?.report ?? null}
+            error={props.diagnostics?.error}
+            loading={props.diagnostics?.loading}
+            onRecheck={props.diagnostics?.onRecheck}
+            providers={props.catalog}
+            writeClipboard={props.writeClipboard}
           />
         </If>
         <If when={props.section === "stats"}>

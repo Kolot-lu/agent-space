@@ -27,6 +27,8 @@ export type DoctorScreenProps = {
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
   /** Catalog rows for display names; ids are used when omitted. */
   readonly providers?: readonly ProviderInfo[];
+  /** `diagnostics`: the Settings page (own heading, no welcome text or Continue). */
+  readonly variant?: "welcome" | "diagnostics";
 };
 
 /**
@@ -71,7 +73,14 @@ export function DoctorScreen(props: DoctorScreenProps) {
   function canContinue(): boolean {
     return doctorAllowsContinue(report());
   }
+  const diagnostics = (): boolean => props.variant === "diagnostics";
+  function title(): string {
+    return diagnostics() ? "Diagnostics" : `Welcome to ${PRODUCT_NAME}`;
+  }
   function subtitle(): string {
+    if (diagnostics()) {
+      return "Developer details: what we found on this computer, versions, paths and the commands we run. You don't need this page to use Agent Space; set up providers on the Providers page.";
+    }
     if (loading() && report() == null) {
       return "Checking this machine for AI coding CLIs and git. You need at least one working provider to continue.";
     }
@@ -83,13 +92,15 @@ export function DoctorScreen(props: DoctorScreenProps) {
       <Scroll class="flex-1" contentClass="items-center px-6 py-10">
         <View class="w-full max-w-[860px] gap-5">
           <View class="flex-row items-center gap-3.5">
-            <AppIconTile testID="doctor-app-icon" />
+            <If when={!diagnostics()}>
+              <AppIconTile testID="doctor-app-icon" />
+            </If>
             <View class="flex-1 gap-1 min-w-0">
               <Text
                 testID="doctor-title"
                 class="text-[20px] leading-[26px] font-semibold text-foreground"
               >
-                {`Welcome to ${PRODUCT_NAME}`}
+                {title()}
               </Text>
               <Text
                 testID="doctor-subtitle"
@@ -186,7 +197,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
               <Text class="text-[12px] text-fg-3 flex-1 min-w-[160px]">
                 Providers stays available; re-run it any time.
               </Text>
-              <If when={canContinue() && props.onContinue != null}>
+              <If when={canContinue() && props.onContinue != null && !diagnostics()}>
                 <Button
                   label="Continue"
                   variant="primary"

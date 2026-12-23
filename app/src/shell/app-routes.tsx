@@ -36,7 +36,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
           onRecheckDoctor={session.recheckDoctor}
           onRetryDaemon={() => void session.connectDaemon()}
           onContinue={session.goToProjects}
-          onManage={() => session.openSettings("models")}
+          onManage={() => session.openSettings("providers")}
         />
       </If>
       <If when={session.screen() === "projects"}>
@@ -104,6 +104,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                             session.providerSetup.statusOf(provider),
                           )
                         }
+                        providerSetup={session.providerSetup}
                         switcherOpen={session.quickSwitcherOpen()}
                         onSwitcherOpenChange={(open) =>
                           session.quickSwitcherOpen.set(open)
@@ -159,6 +160,14 @@ export function AppRoutes(props: { readonly session: AppSession }) {
                 setupProviderIsReady(session.providerSetup.statusOf(provider))
               }
               onSetupProvider={() => session.screen.set("doctor")}
+              providerSetup={session.providerSetup}
+              catalog={session.providers() ?? undefined}
+              diagnostics={{
+                report: session.report(),
+                error: session.doctorError(),
+                loading: session.doctorLoading(),
+                onRecheck: session.recheckDoctor,
+              }}
               reconnectDaemon={() => session.connectDaemon()}
               projects={session.projects()}
               devices={{

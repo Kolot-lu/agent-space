@@ -7,10 +7,9 @@ import {
   EmptyState,
   PRODUCT_NAME,
   Panel,
-  displayNameOf,
 } from "../../ui";
 import { DaemonMissing, DoctorScreen } from "../doctor";
-import { ApiKeySheet } from "./api-key-sheet";
+import { StoreApiKeySheet } from "./store-api-key-sheet";
 import {
   providersAllowContinue,
   readyProviderCount,
@@ -18,11 +17,12 @@ import {
 import { GitToolRow } from "./git-tool-row";
 import { ProviderCard } from "./provider-card";
 import {
-  COMING_SOON_PROVIDER_IDS,
-  SETUP_PROVIDER_IDS,
-  providerMeta,
-} from "./provider-meta";
-import type { ProviderAction, ProviderSetupStore } from "./store";
+  comingSoonProviderIds,
+  providerNameOf,
+  setupCardStatuses,
+  storeCardActions,
+} from "./provider-lists";
+import type { ProviderSetupStore } from "./store";
 
 export type ProvidersScreenProps = {
   readonly store: ProviderSetupStore;
@@ -54,14 +54,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
   }
 
   function setupCards(): ProviderSetupStatus[] {
-    const byId = new Map(statuses().map((row) => [row.provider, row]));
-    return SETUP_PROVIDER_IDS.map((id) => {
-      const existing = byId.get(id);
-      if (existing != null) {
-        return existing;
-      }
-      return { provider: id, state: "not_installed", found: [] };
-    });
+    return setupCardStatuses(props.catalog, statuses());
   }
 
   function gitTool() {
@@ -72,16 +65,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
     return report.tools.find((tool) => tool.name === "git") ?? null;
   }
 
-  function nameOf(id: string): string {
-    if (props.catalog != null && props.catalog.length > 0) {
-      return displayNameOf(id, props.catalog);
-    }
-    return providerMeta(id).displayName;
-  }
-
-  function busyOf(id: string): boolean {
-    return store.busy()[id] != null;
-  }
+  const nameOf = (id: string): string => providerNameOf(id, props.catalog);
 
   function canContinue(): boolean {
     return providersAllowContinue(store.statuses());
@@ -92,25 +76,8 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
     if (store.loading() && list.length === 0) {
       return "Checking…";
     }
-    const ready = readyProviderCount(list.filter((row) => SETUP_PROVIDER_IDS.includes(row.provider)));
-    return `${ready} of ${SETUP_PROVIDER_IDS.length} ready`;
-  }
-
-  async function saveApiKey(key: string): Promise<void> {
-    const provider = apiKeyProvider();
-    if (provider == null) {
-      return;
-    }
-    const result = await store.setApiKey(provider, key);
-    if (result != null) {
-      apiKeyProvider.set(null);
-    }
-  }
-
-  function primaryFix(status: ProviderSetupStatus): void {
-    if (status.state === "problem") {
-      void store.signIn(status.provider);
-    }
+    const cards = setupCards();
+    return `${readyProviderCount(cards)} of ${cards.length} ready`;
   }
 
   return (
@@ -193,17 +160,11 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                       <ProviderCard
                         status={status()}
                         displayName={nameOf(status().provider)}
-                        busy={busyOf(status().provider)}
+                        {...storeCardActions(store, status().provider, () =>
+                          apiKeyProvider.set(status().provider),
+                        )}
                         testID={`provider-card-${status().provider}`}
-                        onInstall={() => void store.install(status().provider)}
-                        onCancelInstall={() => void store.cancelInstall(status().provider)}
-                        onUseBinary={(path) => void store.useBinary(status().provider, path)}
-                        onSignIn={() => void store.signIn(status().provider)}
-                        onApiKey={() => apiKeyProvider.set(status().provider)}
-                        onReopen={() => void store.signInReopen(status().provider)}
-                        onCancelSignIn={() => void store.signInCancel(status().provider)}
                         onManage={props.onManage}
-                        onFix={() => primaryFix(status())}
                         writeClipboard={props.writeClipboard}
                       />
                     </View>
@@ -220,7 +181,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                 </Text>
               </View>
               <View class="flex-row flex-wrap gap-2 items-stretch">
-                <Each of={[...COMING_SOON_PROVIDER_IDS]}>
+                <Each of={comingSoonProviderIds(props.catalog)}>
                   {(id) => (
                     <View class="w-[18%] min-w-[168px] grow self-stretch">
                       <ProviderCard
@@ -282,16 +243,10 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
         </Scroll>
       </If>
 
-      <ApiKeySheet
-        open={apiKeyProvider() != null}
+      <StoreApiKeySheet
+        store={store}
         provider={apiKeyProvider()}
-        error={apiKeyProvider() != null ? store.actionError()[apiKeyProvider()!] : null}
-        busy={
-          apiKeyProvider() != null &&
-          store.busy()[apiKeyProvider()!] === ("set_api_key" satisfies ProviderAction)
-        }
         onClose={() => apiKeyProvider.set(null)}
-        onSave={(key) => void saveApiKey(key)}
       />
     </View>
   );

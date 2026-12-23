@@ -85,6 +85,7 @@ export function ProviderCard(props: ProviderCardProps) {
           onCancelSignIn={props.onCancelSignIn}
           onManage={props.onManage}
           onFix={props.onFix}
+          settings={props.settings}
           writeClipboard={props.writeClipboard}
           testID={testID}
         />

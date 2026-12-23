@@ -14,23 +14,6 @@ export type ProviderMeta = {
   readonly apiKeyHelp: string;
 };
 
-/** Usable providers shown as full setup cards (fixed order). */
-export const SETUP_PROVIDER_IDS: readonly string[] = ["claude", "cursor"];
-
-/** Coming-soon tile order from the design (H2). */
-export const COMING_SOON_PROVIDER_IDS: readonly string[] = [
-  "codex",
-  "opencode",
-  "antigravity",
-  "kimi",
-  "grok",
-  "pi",
-  "devin",
-  "muse",
-  "cline",
-  "copilot",
-];
-
 const META: Record<string, ProviderMeta> = {
   claude: {
     id: "claude",

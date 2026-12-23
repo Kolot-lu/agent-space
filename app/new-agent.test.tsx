@@ -128,3 +128,15 @@ test("Cmd+K New agent opens the sheet", async () => {
   await app.waitFor("id:new-agent-sheet");
   expect(app.shows("id:new-agent-name")).toBe(true);
 });
+
+test("a signed-out provider shows a banner and signs in without leaving the sheet", async () => {
+  const app = await openSheet();
+  await app.type("id:new-agent-role", "backend");
+  await app.waitFor("id:provider-blocked-banner");
+  await app.press("id:provider-blocked-setup");
+  await app.waitFor("id:provider-sign-in-dialog");
+  await app.press("id:sign-in-card-claude-sign-in");
+  await app.waitUntil(() => !app.shows("id:provider-sign-in-dialog"));
+  expect(app.shows("id:provider-blocked-banner")).toBe(false);
+  expect(app.shows("id:new-agent-sheet")).toBe(true);
+});

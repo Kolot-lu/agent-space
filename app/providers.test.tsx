@@ -13,7 +13,7 @@ test("each setup state shows its primary action", async () => {
 test("Continue is present while no provider is ready", async () => {
   const app = await openHarness("./tests/test-providers.tsx", { width: 1200, height: 900 });
   expect(app.shows("id:providers-continue")).toBe(true);
-  expect(screenTexts(app)).toContain("0 of 2 ready");
+  expect(screenTexts(app)).toContain("0 of 3 ready");
 });
 
 test("Continue enables when a provider is ready", async () => {
@@ -21,7 +21,7 @@ test("Continue enables when a provider is ready", async () => {
     width: 1200,
     height: 900,
   });
-  expect(screenTexts(app)).toContain("2 of 2 ready");
+  expect(screenTexts(app)).toContain("2 of 3 ready");
   await app.press("id:providers-continue");
 });
 

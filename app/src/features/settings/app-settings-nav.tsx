@@ -1,8 +1,8 @@
 import { Text, View } from "nsh";
-import { Button } from "../../ui";
+import { Button, type IconName } from "../../ui";
 
 /** App-level settings sections that exist today. */
-export type AppSettingsSection = "models" | "stats" | "usage" | "resources" | "data" | "devices" | "preview" | "notifications" | "templates";
+export type AppSettingsSection = "models" | "providers" | "stats" | "usage" | "resources" | "data" | "devices" | "preview" | "notifications" | "templates" | "diagnostics";
 
 export type AppSettingsNavProps = {
   readonly section: AppSettingsSection;
@@ -12,9 +12,10 @@ export type AppSettingsNavProps = {
 const SECTIONS: readonly {
   readonly id: AppSettingsSection;
   readonly label: string;
-  readonly icon: "grid" | "kanban" | "activity" | "cpu" | "list" | "message" | "layers" | "eye";
+  readonly icon: IconName;
 }[] = [
   { id: "models", label: "Models", icon: "grid" },
+  { id: "providers", label: "Providers", icon: "refresh" },
   { id: "stats", label: "Model stats", icon: "kanban" },
   { id: "usage", label: "Usage & limits", icon: "activity" },
   { id: "templates", label: "Templates", icon: "layers" },
@@ -23,6 +24,7 @@ const SECTIONS: readonly {
   { id: "devices", label: "Devices", icon: "cpu" },
   { id: "preview", label: "Preview", icon: "eye" },
   { id: "notifications", label: "Notifications", icon: "message" },
+  { id: "diagnostics", label: "Diagnostics", icon: "doctor" },
 ];
 
 /**

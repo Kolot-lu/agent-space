@@ -19,6 +19,11 @@ import type {
   CommandOutput,
   ServerMessage,
 } from "../src/generated";
+import {
+  SAMPLE_SETUP_STATUSES,
+  createProviderSetupStore,
+  setupProviderIsReady,
+} from "../src/features/providers";
 import { Button } from "../src/ui";
 
 const NEW_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
@@ -143,6 +148,14 @@ function Harness() {
 
   client.start();
 
+  // Claude is signed out; the sign-in button of the card signs it in without a daemon.
+  const providerSetup = createProviderSetupStore();
+  providerSetup.seed([SAMPLE_SETUP_STATUSES.needs_sign_in!]);
+  providerSetup.signIn = async () => {
+    providerSetup.seed([SAMPLE_SETUP_STATUSES.ready!]);
+    return SAMPLE_SETUP_STATUSES.ready!;
+  };
+
   return (
     <View class="flex-1 bg-background">
       <View class="flex-row items-center gap-2 px-2 py-1 border-b border-border flex-none">
@@ -163,7 +176,14 @@ function Harness() {
       </View>
       <If when={ready()}>
         <View class="flex-1 min-h-0">
-          <WorkspaceScreen client={client} project={SAMPLE_WORKSPACE_PROJECT} />
+          <WorkspaceScreen
+            client={client}
+            project={SAMPLE_WORKSPACE_PROJECT}
+            providerSetup={providerSetup}
+            isReady={(provider) =>
+              setupProviderIsReady(providerSetup.statusOf(provider))
+            }
+          />
         </View>
       </If>
     </View>

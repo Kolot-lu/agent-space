@@ -5,11 +5,15 @@ import {
   onProviderStateChanged,
   providerCancelInstall,
   providerInstall,
+  providerRemove,
   providerSetApiKey,
   providerSignIn,
   providerSignInCancel,
   providerSignInReopen,
+  providerSignOut,
+  providerSignOutEverywhere,
   providerStatuses,
+  providerUpdate,
   providerUseBinary,
   type DaemonClient,
 } from "../../api";
@@ -22,7 +26,12 @@ export type ProviderAction =
   | "sign_in"
   | "sign_in_reopen"
   | "sign_in_cancel"
-  | "set_api_key";
+  | "set_api_key"
+  | "update"
+  | "remove"
+  | "reinstall"
+  | "sign_out"
+  | "switch_account";
 
 type Sig<T> = {
   (): T;
@@ -178,6 +187,39 @@ export function createProviderSetupStore() {
     );
   }
 
+  function update(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "update", (client) => providerUpdate(client, provider));
+  }
+
+  function remove(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "remove", (client) => providerRemove(client, provider));
+  }
+
+  /** Removes the app-managed copy, then installs it again. */
+  function reinstall(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "reinstall", async (client) => {
+      await providerRemove(client, provider);
+      return providerInstall(client, provider);
+    });
+  }
+
+  /** Subscription: CLI logout. API key: forget the stored key. */
+  function signOut(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "sign_out", (client) =>
+      statusOf(provider)?.auth === "api_key"
+        ? providerSignOut(client, provider)
+        : providerSignOutEverywhere(client, provider),
+    );
+  }
+
+  /** Signs the current account out, then starts a fresh browser sign-in. */
+  function switchAccount(provider: string): Promise<ProviderSetupStatus | null> {
+    return runAction(provider, "switch_account", async (client) => {
+      await providerSignOutEverywhere(client, provider);
+      return providerSignIn(client, provider);
+    });
+  }
+
   function statusOf(provider: string): ProviderSetupStatus | null {
     return statuses()?.find((row) => row.provider === provider) ?? null;
   }
@@ -204,6 +246,11 @@ export function createProviderSetupStore() {
     signInReopen,
     signInCancel,
     setApiKey,
+    update,
+    remove,
+    reinstall,
+    signOut,
+    switchAccount,
     statusOf,
     seed,
     upsertStatus,

@@ -7,6 +7,11 @@ import {
 } from "../../api";
 import type { Agent, ModelChoice, ProjectId } from "../../generated";
 import { AppDialog } from "../../ui";
+import {
+  ProviderBlockedBanner,
+  ProviderSignInDialog,
+  type ProviderSetupStore,
+} from "../providers";
 import { copyChoice, createModelCatalog } from "../settings";
 import { NewAgentFields, NewAgentFooter, DEFAULT_PERMISSION_MODE } from "./new-agent-fields";
 import {
@@ -27,6 +32,8 @@ export type NewAgentSheetProps = {
   readonly onSetupProvider?: () => void;
   /** From the provider setup store; when omitted, every provider looks ready. */
   readonly isReady?: (provider: string) => boolean;
+  /** Provider setup store: enables the inline sign-in sheet instead of the Providers screen. */
+  readonly providerSetup?: ProviderSetupStore;
 };
 
 /**
@@ -42,6 +49,7 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
   const submitted = signal(false);
   const submitting = signal(false);
   const submitError = signal<string | null>(null);
+  const signInProvider = signal<string | null>(null);
   let resolveGen = 0;
   let applyingResolved = false;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -71,6 +79,7 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
     submitted.set(false);
     submitting.set(false);
     submitError.set(null);
+    signInProvider.set(null);
     resolveGen += 1;
   }
 
@@ -199,6 +208,22 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
   }
 
   const providers = () => catalog.providers() ?? [];
+  const blocked = () => {
+    const provider = choice()?.provider;
+    const store = props.providerSetup;
+    if (provider == null || store == null || props.isReady == null || props.isReady(provider)) {
+      return null;
+    }
+    return store.statusOf(provider) ?? { provider, state: "not_installed" as const, found: [] };
+  };
+  function setUp(): void {
+    const provider = choice()?.provider ?? null;
+    if (props.providerSetup != null && provider != null) {
+      signInProvider.set(provider);
+      return;
+    }
+    props.onSetupProvider?.();
+  }
   const models = () => {
     const current = choice();
     if (current == null) {
@@ -208,6 +233,7 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
   };
 
   return (
+    <>
     <AppDialog
       open={props.open}
       animation="fade"
@@ -242,9 +268,12 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
           onModelChange={onModelChange}
           onProviderChange={(provider) => void catalog.loadModels(provider)}
           isReady={props.isReady}
-          onSetup={props.onSetupProvider}
+          onSetup={setUp}
           onPermissionModeChange={(mode) => permissionMode.set(mode)}
         />
+        <If when={blocked() != null}>
+          <ProviderBlockedBanner status={blocked()} onSetup={setUp} />
+        </If>
         <NewAgentFooter
           submitting={submitting()}
           error={submitError()}
@@ -253,5 +282,14 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
         />
       </View>
     </AppDialog>
+    <If when={props.providerSetup != null}>
+      <ProviderSignInDialog
+        open={signInProvider() != null}
+        provider={signInProvider()}
+        store={props.providerSetup!}
+        onClose={() => signInProvider.set(null)}
+      />
+    </If>
+    </>
   );
 }
