@@ -65,7 +65,7 @@ impl HttpReleaseFeed {
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(net("read"))? {
             if body.len() + chunk.len() > MAX_SUMS_BYTES {
-                return Err(AppError::Runtime(format!("{name} is too large")));
+                return Err(AppError::Validation(format!("{name} is too large")));
             }
             body.extend_from_slice(&chunk);
         }
@@ -164,9 +164,10 @@ impl ReleaseFeed for HttpReleaseFeed {
     async fn latest_after(&self, current: &str) -> AppResult<Option<ReleaseCandidate>> {
         let sums = self.get_small("SHA256SUMS").await?;
         let signature = self.get_small("SHA256SUMS.sig").await?;
-        verify_signature(&sums, &signature, &self.keys).map_err(|err| runtime(&err))?;
+        verify_signature(&sums, &signature, &self.keys)
+            .map_err(|err| AppError::Validation(err.to_string()))?;
         let text = String::from_utf8(sums)
-            .map_err(|_| AppError::Runtime("SHA256SUMS is not text".into()))?;
+            .map_err(|_| AppError::Validation("SHA256SUMS is not text".into()))?;
         let Some(file) = pick_archive(&text, &self.triple) else {
             return Ok(None);
         };

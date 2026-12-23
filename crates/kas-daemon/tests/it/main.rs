@@ -35,6 +35,8 @@ mod state_block_e2e;
 mod templates_e2e;
 mod tooling_e2e;
 mod transfer_e2e;
+// These build a `.tar.gz` holding a shell script and run it; the Windows path (zip, `kas.exe`) is
+// covered end to end by QA.
 #[cfg(unix)]
 mod update;
 mod usage_e2e;

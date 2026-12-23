@@ -37,7 +37,8 @@ pub trait ReleaseFeed: Send + Sync {
     /// Latest release for this host that is newer than `current`, if any.
     ///
     /// # Errors
-    /// Network, signature or parse failures as [`crate::AppError::Runtime`].
+    /// Network or parse failures as [`crate::AppError::Runtime`]; a bad signature or checksum
+    /// list as [`crate::AppError::Validation`] (the release is untrusted).
     async fn latest_after(&self, current: &str) -> AppResult<Option<ReleaseCandidate>>;
 
     /// Downloads, verifies, unpacks and stages `candidate`, reporting progress.

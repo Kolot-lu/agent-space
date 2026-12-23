@@ -11,6 +11,7 @@ mod error;
 mod event;
 mod export;
 mod ids;
+mod maintenance;
 mod output;
 mod remote;
 mod serde_opt;
@@ -94,6 +95,9 @@ pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
     QuestionId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis, UploadId,
+};
+pub use maintenance::{
+    MaintenanceDaemon, MaintenanceHello, MaintenanceReply, MaintenanceRequest, MaintenanceStatus,
 };
 pub use output::CommandOutput;
 pub use remote::{

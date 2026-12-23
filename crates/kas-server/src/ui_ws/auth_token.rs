@@ -1,11 +1,12 @@
 //! Local token handshake: loopback peers only.
 
-use super::frames::{Sender, reject, send_json};
+use super::frames::{Sender, announce_mismatch, reject, send_json};
 use crate::DaemonIdentity;
 use crate::auth;
 use kas_protocol::{ErrorCode, PROTOCOL_VERSION, ServerMessage};
 
-/// Checks a token `Hello`. Returns whether the session is now authenticated.
+/// Checks a token `Hello`. `Some(true)` when the session is authenticated but the protocol
+/// differs (maintenance only), `Some(false)` for a normal session, `None` when refused.
 pub(super) async fn accept(
     sender: &mut Sender,
     protocol_version: u32,
@@ -13,19 +14,21 @@ pub(super) async fn accept(
     expected: &str,
     peer_is_loopback: bool,
     identity: &DaemonIdentity,
-) -> bool {
-    if protocol_version != PROTOCOL_VERSION {
-        let message = format!("client protocol {protocol_version}, server {PROTOCOL_VERSION}");
-        let _ = reject(sender, ErrorCode::VersionMismatch, &message).await;
-        return false;
-    }
+) -> Option<bool> {
     // Same text for a wrong token and a remote peer, so the answer never says which applied.
     let token_ok = auth::token_matches(expected, token);
     if !(peer_is_loopback && token_ok) {
         let _ = reject(sender, ErrorCode::Unauthorized, "invalid ui token").await;
-        return false;
+        return None;
     }
-    send_json(sender, &welcome(identity, None)).await.is_ok()
+    if protocol_version != PROTOCOL_VERSION {
+        announce_mismatch(sender, protocol_version, identity)
+            .await
+            .ok()?;
+        return Some(true);
+    }
+    send_json(sender, &welcome(identity, None)).await.ok()?;
+    Some(false)
 }
 
 /// Builds the `Welcome` frame; `permission` is set on device sessions only.

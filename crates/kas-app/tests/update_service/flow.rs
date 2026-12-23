@@ -88,6 +88,20 @@ async fn feed_failure_keeps_the_previous_status() {
 }
 
 #[tokio::test]
+async fn an_untrusted_release_is_reported_and_keeps_the_phase() {
+    let fx = fixture().await;
+    fx.feed.reject_signature(true);
+    let status = fx.service.check().await.unwrap();
+    assert_eq!(status.phase, UpdatePhase::Idle);
+    assert_eq!(status.available, None);
+    assert_eq!(status.last_result, None);
+    assert_eq!(
+        status.error.as_deref(),
+        Some("release signature check failed: signature does not match")
+    );
+}
+
+#[tokio::test]
 async fn failed_download_is_reported_and_not_retried() {
     let fx = fixture().await;
     fx.feed.fail_download(true);

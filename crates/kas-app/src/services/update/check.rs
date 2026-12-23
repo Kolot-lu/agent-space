@@ -31,7 +31,19 @@ impl UpdateService {
             Ok(found) => found,
             Err(err) => {
                 tracing::warn!(%err, "update check failed");
-                self.update(|inner| inner.phase = before);
+                // A rejected signature or checksum list means the release is untrusted: say so.
+                let untrusted = match &err {
+                    crate::AppError::Validation(reason) => {
+                        Some(format!("release signature check failed: {reason}"))
+                    }
+                    _ => None,
+                };
+                self.update(|inner| {
+                    inner.phase = before;
+                    if untrusted.is_some() {
+                        inner.error = untrusted;
+                    }
+                });
                 return Ok(self.status());
             }
         };

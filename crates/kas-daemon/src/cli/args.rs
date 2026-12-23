@@ -40,6 +40,8 @@ pub enum Commands {
     Export(ExportArgs),
     /// Read a `.agentspace` file (works offline).
     Import(ImportArgs),
+    /// Check for a newer release and install it.
+    Update(UpdateArgs),
 }
 
 /// Arguments of `kas connect`.
@@ -186,6 +188,20 @@ pub struct PanicArgs {
     /// Running daemon to talk to.
     pub daemon: DaemonTarget,
     /// Skip the confirmation prompt.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+/// Arguments of `kas update`.
+#[derive(Debug, clap::Args)]
+pub struct UpdateArgs {
+    #[command(flatten)]
+    /// Running daemon to talk to; without one the update runs on this host.
+    pub daemon: DaemonTarget,
+    /// Only report whether a newer release exists (exit 0 if so, 2 if not).
+    #[arg(long)]
+    pub check: bool,
+    /// Install without asking.
     #[arg(long)]
     pub yes: bool,
 }

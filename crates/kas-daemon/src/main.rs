@@ -5,11 +5,12 @@
 use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
-    ConnectCliArgs, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs, PanicCliArgs,
-    SchemaTooNewError, ServeArgs, UpdateOptions, compose_with_rollback, default_data_dir,
-    init_tracing, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
-    run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair, run_panic_cli,
-    run_service, shutdown_signal, start_background, version_string,
+    ConnectCliArgs, DataDirLock, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs,
+    PanicCliArgs, SchemaTooNewError, ServeArgs, UpdateArgs, UpdateCliArgs, UpdateOptions,
+    compose_with_rollback, default_data_dir, init_tracing, migrate_legacy_data_dir, restart_now,
+    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
+    run_import, run_pair, run_panic_cli, run_service, run_update_cli, shutdown_signal,
+    start_background, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -151,7 +152,22 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
+        Commands::Update(args) => update(args).await,
     }
+}
+
+async fn update(args: UpdateArgs) -> ExitCode {
+    run_update_cli(
+        UpdateCliArgs {
+            bind: args.daemon.bind,
+            token: args.daemon.token,
+            data_dir: args.daemon.data_dir,
+            check: args.check,
+            yes: args.yes,
+        },
+        UpdateOptions::from_env(),
+    )
+    .await
 }
 
 async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
@@ -173,6 +189,11 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         .iroh
         .then(|| IrohSettings::new(args.iroh_relay.as_deref(), args.iroh_no_default_relays))
         .transpose()?;
+    // Lets an offline `kas update` see that a daemon owns this directory.
+    let data_dir_lock = DataDirLock::acquire(&data_dir)?;
+    if data_dir_lock.is_none() {
+        tracing::warn!("another process holds {}", data_dir.display());
+    }
     let config = Config::new(data_dir, ui_token, args.bind, args.provider)
         .with_allow_remote(args.allow_remote)
         .with_iroh(iroh)
@@ -218,6 +239,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     forge.shutdown();
     commands.shutdown().await;
     if update.restart.is_requested() {
+        drop(data_dir_lock);
         return Err(restart_now(&update_options));
     }
     Ok(())

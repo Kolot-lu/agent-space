@@ -1,6 +1,9 @@
 //! Programmatic TypeScript binding export for the UI protocol.
 
-use crate::{ClientMessage, ControlClientMessage, ControlServerMessage, ServerMessage};
+use crate::{
+    ClientMessage, ControlClientMessage, ControlServerMessage, MaintenanceHello, MaintenanceReply,
+    MaintenanceRequest, ServerMessage,
+};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -39,6 +42,9 @@ pub fn export_typescript(out_dir: &Path) -> Result<(), ExportError> {
     ServerMessage::export_all(&config)?;
     ControlClientMessage::export_all(&config)?;
     ControlServerMessage::export_all(&config)?;
+    MaintenanceRequest::export_all(&config)?;
+    MaintenanceReply::export_all(&config)?;
+    MaintenanceHello::export_all(&config)?;
     write_index(out_dir)?;
     Ok(())
 }

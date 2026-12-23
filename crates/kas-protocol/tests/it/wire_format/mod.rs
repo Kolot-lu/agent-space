@@ -16,6 +16,7 @@ mod events;
 mod forge;
 mod helpers;
 mod limits;
+mod maintenance;
 mod memory;
 mod merge_queue;
 mod notify;

@@ -218,6 +218,7 @@ mod forge;
 mod handshake;
 #[path = "ws_client/limits.rs"]
 mod limits;
+pub(crate) mod maintenance;
 #[path = "ws_client/memory.rs"]
 mod memory;
 #[path = "ws_client/merge_queue.rs"]

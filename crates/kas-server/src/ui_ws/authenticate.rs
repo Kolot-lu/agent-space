@@ -38,7 +38,11 @@ pub(super) async fn device_only(
     state: &UiState,
 ) -> Option<Session> {
     let first = first_frame(sender, receiver).await?;
-    device(sender, receiver, state, first).await
+    match device(sender, receiver, state, first).await? {
+        (session, false) => Some(session),
+        // Port forwards have no maintenance mode.
+        (_, true) => None,
+    }
 }
 
 /// Runs the handshake when `first` is a `DeviceHello`, and refuses anything else.
@@ -47,7 +51,7 @@ async fn device(
     receiver: &mut SplitStream<WebSocket>,
     state: &UiState,
     first: ClientMessage,
-) -> Option<Session> {
+) -> Option<(Session, bool)> {
     let ClientMessage::DeviceHello {
         protocol_version,
         client_key,
@@ -67,13 +71,14 @@ async fn device(
     auth_device::handshake(sender, receiver, &state.remote, &state.identity, hello).await
 }
 
-/// Reads the first frame and runs the matching handshake. `None` means the connection ends.
+/// Reads the first frame and runs the matching handshake. `None` means the connection ends;
+/// the flag marks an authenticated peer whose protocol differs (maintenance only).
 pub(super) async fn authenticate(
     sender: &mut Sender,
     receiver: &mut SplitStream<WebSocket>,
     peer_is_loopback: bool,
     state: &UiState,
-) -> Option<Session> {
+) -> Option<(Session, bool)> {
     match first_frame(sender, receiver).await? {
         ClientMessage::Hello {
             protocol_version,
@@ -89,7 +94,7 @@ pub(super) async fn authenticate(
                 &state.identity,
             )
             .await;
-            accepted.then_some(Session::Local)
+            accepted.map(|mismatch| (Session::Local, mismatch))
         }
         first @ ClientMessage::DeviceHello { .. } => device(sender, receiver, state, first).await,
         ClientMessage::PairRequest {

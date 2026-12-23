@@ -117,12 +117,36 @@ pub(crate) async fn device_connect(
     keys: &DeviceKeys,
     pinned: ClientKey,
 ) -> Result<Opened, Box<ServerMessage>> {
+    device_connect_with(harness, keys, pinned, PROTOCOL_VERSION).await
+}
+
+/// Like [`device_connect`], announcing protocol version `protocol_version`.
+pub(crate) async fn device_connect_with(
+    harness: &UiHarness,
+    keys: &DeviceKeys,
+    pinned: ClientKey,
+    protocol_version: u32,
+) -> Result<Opened, Box<ServerMessage>> {
+    let (ws, proof, first) = handshake_frames(harness, keys, pinned, protocol_version).await;
+    match first {
+        welcome @ ServerMessage::Welcome { .. } => Ok(Opened { ws, welcome, proof }),
+        other => Err(Box::new(other)),
+    }
+}
+
+/// Runs the handshake and returns the socket, the proof and the frame that follows it.
+pub(crate) async fn handshake_frames(
+    harness: &UiHarness,
+    keys: &DeviceKeys,
+    pinned: ClientKey,
+    protocol_version: u32,
+) -> (WsStream, String, ServerMessage) {
     let mut ws = connect(&harness.url).await;
     let attempt = ClientHandshake::new(keys, pinned).expect("nonce");
     send_client(
         &mut ws,
         &ClientMessage::DeviceHello {
-            protocol_version: PROTOCOL_VERSION,
+            protocol_version,
             client_key: attempt.client_key().to_b64(),
             nonce_c: b64(&attempt.nonce_c()),
             client: "kas-server-test".into(),
@@ -153,10 +177,8 @@ pub(crate) async fn device_connect(
         },
     )
     .await;
-    match recv_server(&mut ws).await {
-        welcome @ ServerMessage::Welcome { .. } => Ok(Opened { ws, welcome, proof }),
-        other => Err(Box::new(other)),
-    }
+    let first = recv_server(&mut ws).await;
+    (ws, proof, first)
 }
 
 pub(crate) fn permission_of(welcome: &ServerMessage) -> Option<DevicePermission> {

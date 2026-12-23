@@ -1,7 +1,7 @@
 //! Device handshake (signed challenge) and the pairing exchange.
 
 use super::auth_token::welcome;
-use super::frames::{Sender, reject, reject_with, send_json};
+use super::frames::{Sender, announce_mismatch, reject, reject_with, send_json};
 use crate::DaemonIdentity;
 use crate::handle::Session;
 use crate::mapping;
@@ -35,27 +35,26 @@ async fn version_ok(sender: &mut Sender, protocol_version: u32, identity: &Daemo
     false
 }
 
-async fn bad_request(sender: &mut Sender, message: &str) -> Option<Session> {
+async fn bad_request<T>(sender: &mut Sender, message: &str) -> Option<T> {
     let _ = reject(sender, ErrorCode::BadRequest, message).await;
     None
 }
 
-async fn denied(sender: &mut Sender) -> Option<Session> {
+async fn denied<T>(sender: &mut Sender) -> Option<T> {
     let _ = reject_with(sender, mapping::unauthorized()).await;
     None
 }
 
-/// Runs `DeviceHello` → `DeviceChallenge` → `DeviceProof` → `Welcome`.
+/// Runs `DeviceHello` → `DeviceChallenge` → `DeviceProof` → `Welcome`. The flag is true when
+/// the protocol differs: the device is authenticated but may only use maintenance.
 pub(super) async fn handshake(
     sender: &mut Sender,
     receiver: &mut Receiver,
     remote: &RemoteAccessService,
     identity: &DaemonIdentity,
     hello: DeviceHello,
-) -> Option<Session> {
-    if !version_ok(sender, hello.protocol_version, identity).await {
-        return None;
-    }
+) -> Option<(Session, bool)> {
+    let mismatch = hello.protocol_version != PROTOCOL_VERSION;
     let key = decode::<32>(&hello.client_key).map(ClientKey::from_bytes);
     let nonce_c = decode::<32>(&hello.nonce_c);
     let (Some(key), Some(nonce_c)) = (key, nonce_c) else {
@@ -74,14 +73,21 @@ pub(super) async fn handshake(
     let Ok(session) = remote.verify_proof(&key, &challenge.nonce_s, &sig_c).await else {
         return denied(sender).await;
     };
+    let opened = Session::Device {
+        key,
+        name: session.name,
+    };
+    if mismatch {
+        announce_mismatch(sender, hello.protocol_version, identity)
+            .await
+            .ok()?;
+        return Some((opened, true));
+    }
     let permission = Some(mapping::permission_to_wire(session.permission));
     send_json(sender, &welcome(identity, permission))
         .await
         .ok()?;
-    Some(Session::Device {
-        key,
-        name: session.name,
-    })
+    Some((opened, false))
 }
 
 async fn read_proof(receiver: &mut Receiver) -> Option<[u8; 64]> {

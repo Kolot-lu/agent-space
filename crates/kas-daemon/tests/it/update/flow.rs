@@ -94,6 +94,22 @@ async fn a_signed_newer_release_is_downloaded_and_made_ready() {
     );
 }
 
+fn assert_failed(status: &UpdateStatus) {
+    let result = status.last_result.as_ref().expect("a failed result");
+    assert!(
+        matches!(result.outcome, UpdateOutcome::Failed { .. }),
+        "{result:?}"
+    );
+}
+
+fn assert_untrusted(status: &UpdateStatus) {
+    let error = status.error.as_deref();
+    assert!(
+        error.is_some_and(|e| e.starts_with("release signature check failed")),
+        "{error:?}"
+    );
+}
+
 #[tokio::test]
 async fn the_same_or_an_older_release_is_not_offered() {
     let files = release(CURRENT, &triple(), &key(1));
@@ -109,6 +125,8 @@ async fn a_checksum_list_signed_by_another_key_is_refused() {
     let status = check(&rig).await;
     assert_eq!(status.phase, UpdatePhase::Idle);
     assert_eq!(status.available, None);
+    assert_eq!(status.last_result, None);
+    assert_untrusted(&status);
     assert!(!rig.staged().exists());
     let feed = HttpReleaseFeed::new(
         &rig.feed.base,
@@ -134,11 +152,7 @@ async fn a_wrong_archive_hash_ends_in_failed_and_cleans_up() {
     let rig = rig(files).await;
     let status = check(&rig).await;
     assert_eq!(status.phase, UpdatePhase::Available);
-    let result = status.last_result.expect("a failed result");
-    assert!(
-        matches!(result.outcome, UpdateOutcome::Failed { .. }),
-        "{result:?}"
-    );
+    assert_failed(&status);
     assert!(!rig.staged().exists());
     assert!(!rig.data.path().join("updates").join(NEXT).exists());
 }
@@ -149,11 +163,7 @@ async fn an_oversized_archive_is_refused_while_downloading() {
     files.endless_archive = true;
     let rig = rig(files).await;
     let status = check(&rig).await;
-    let result = status.last_result.expect("a failed result");
-    assert!(
-        matches!(result.outcome, UpdateOutcome::Failed { .. }),
-        "{result:?}"
-    );
+    assert_failed(&status);
     assert!(status.error.expect("error").contains("too large"));
     assert!(!rig.data.path().join("updates").join(NEXT).exists());
 }
@@ -166,6 +176,7 @@ async fn an_oversized_checksum_list_is_refused() {
     let status = check(&rig).await;
     assert_eq!(status.phase, UpdatePhase::Idle);
     assert_eq!(status.available, None);
+    assert_untrusted(&status);
 }
 
 #[tokio::test]
@@ -178,11 +189,7 @@ async fn a_binary_that_reports_another_version_fails_the_smoke_test() {
     );
     let rig = rig(files).await;
     let status = check(&rig).await;
-    let result = status.last_result.expect("a failed result");
-    assert!(
-        matches!(result.outcome, UpdateOutcome::Failed { .. }),
-        "{result:?}"
-    );
+    assert_failed(&status);
     assert!(!rig.staged().exists());
 }
 

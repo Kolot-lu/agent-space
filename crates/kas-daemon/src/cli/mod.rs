@@ -14,10 +14,12 @@ mod service_env;
 mod shutdown;
 mod ssh_opener;
 mod ui_client;
+mod update_cmd;
 
 pub use args::{
     BackupArgs, BackupCommands, Cli, Commands, ConnectArgs, DaemonTarget, ExportArgs,
     ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs, ServeArgs, ServeMode,
+    UpdateArgs,
 };
 pub use backup_cmd::{BackupCliArgs, run_backup_list, run_backup_restore};
 pub use connect_cmd::{ConnectCliArgs, run_connect};
@@ -32,6 +34,7 @@ pub use service_args::{
     ServiceArgs, ServiceCommands, ServiceDataArgs, ServiceInstallArgs, ServiceLogsArgs,
 };
 pub use service_cmd::{ServiceContext, run_service, run_service_io};
+pub use update_cmd::{UpdateCliArgs, run_update_cli, run_update_cli_io};
 
 /// Waits for Ctrl-C or SIGTERM; shared by `kas serve` and `kas connect`.
 pub use shutdown::signal as shutdown_signal;

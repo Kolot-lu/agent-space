@@ -5,6 +5,7 @@
 mod audit;
 mod folders;
 mod handshake;
+mod maintenance;
 mod sample;
 mod support;
 mod view_only;
