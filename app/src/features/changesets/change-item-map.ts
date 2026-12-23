@@ -144,7 +144,7 @@ function labelOf(kind: ChangeKindDto): string {
     case "set_repo_roles":
       return `Set repo ${kind.name || kind.repo} roles`;
     case "set_repo_access":
-      return `Set ${kind.role} access to repo ${kind.name || kind.repo}: ${kind.access}`;
+      return repoAccessLabel(kind);
     case "set_primary_repo":
       return `Set primary repo ${kind.name || kind.repo}`;
   }
@@ -200,9 +200,29 @@ function secretKeysOf(kind: ChangeKindDto): readonly string[] {
   return kind.items.map((item) => item.name);
 }
 
+const ACCESS_NAME = { write: "Write", read: "Read", none: "None" } as const;
+const ACCESS_RANK = { write: 2, read: 1, none: 0 } as const;
+
+type RepoAccessKind = Extract<ChangeKindDto, { type: "set_repo_access" }>;
+
+/** "<role>: <repo> access Write → Read" (old → new when the old one is known). */
+function repoAccessLabel(kind: RepoAccessKind): string {
+  const from = kind.from == null ? "" : `${ACCESS_NAME[kind.from]} → `;
+  return `${kind.role}: ${kind.name || kind.repo} access ${from}${ACCESS_NAME[kind.access]}`;
+}
+
+/** Narrowing access never needs approval, so the daemon applies it as safe. */
+function isSafeNarrowing(kind: ChangeKindDto): boolean {
+  return (
+    kind.type === "set_repo_access" &&
+    kind.from != null &&
+    ACCESS_RANK[kind.access] < ACCESS_RANK[kind.from]
+  );
+}
+
 function badgeOf(item: ChangeItemDto): string {
   if (item.status === "applied") {
-    return "Applied";
+    return isSafeNarrowing(item.kind) ? "Applied · safe" : "Applied";
   }
   if (item.status === "pending") {
     return "Needs approval · sensitive";

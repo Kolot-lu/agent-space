@@ -10,7 +10,7 @@ import {
   removeRepo,
   setMergeChecks,
   setPrimaryRepo,
-  setRepoRoles,
+  setRepoAccess,
   type DaemonClient,
   type PrModeRepos,
 } from "../../api";
@@ -20,6 +20,7 @@ import type {
   RepoId,
   RepoStatusDto,
 } from "../../generated";
+import { accessOf, nextAccess } from "./repo-access";
 import { checksToDto, type MergeCheckDraft } from "./merge-checks";
 import { runGuardedLoad } from "../settings/guarded-load";
 
@@ -41,7 +42,8 @@ export type RepositoriesController = {
   readonly askRemove: (repo: RepoId) => void;
   readonly cancelRemove: () => void;
   readonly confirmRemove: () => Promise<void>;
-  readonly toggleRole: (repo: RepoId, role: string) => Promise<void>;
+  /** Moves the role's cell to the next of Write → Read → None. */
+  readonly cycleAccess: (repo: RepoId, role: string) => Promise<void>;
   readonly makePrimary: (repo: RepoId) => Promise<void>;
   readonly saveChecks: (
     repo: RepoId,
@@ -150,17 +152,21 @@ export function createRepositoriesController(
         actionError.set(errorMessage(caught));
       }
     },
-    toggleRole: async (repoId, role) => {
+    cycleAccess: async (repoId, role) => {
       const repo = project().repos.find((item) => item.id === repoId);
       if (repo == null) {
         return;
       }
-      const current = repo.roles ?? [];
-      const next = current.includes(role)
-        ? current.filter((item) => item !== role)
-        : [...current, role];
       try {
-        applyProject(await setRepoRoles(client, initial.id, repoId, next));
+        applyProject(
+          await setRepoAccess(
+            client,
+            initial.id,
+            repoId,
+            role,
+            nextAccess(accessOf(repo, role)),
+          ),
+        );
       } catch (caught) {
         actionError.set(errorMessage(caught));
       }

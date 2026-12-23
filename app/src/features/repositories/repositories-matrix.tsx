@@ -1,8 +1,10 @@
 import { Text, View } from "nsh";
 import { Chip } from "../../ui";
+import { ACCESS_ICON, ACCESS_LABEL, accessOf } from "./repo-access";
+import type { RepoAccess } from "../../generated";
 import type { RepositoriesController } from "./repositories-controller";
 
-/** Role ↔ repository Write/None matrix. Read access is not in this release. */
+/** Role ↔ repository matrix: each cell cycles Write → Read → None. */
 export function RepositoriesMatrix(props: {
   readonly controller: RepositoriesController;
 }) {
@@ -14,7 +16,7 @@ export function RepositoriesMatrix(props: {
           Roles ↔ repositories
         </Text>
         <Text class="text-[12px] text-muted-foreground">
-          Click a cell to switch Write or None
+          Click a cell to switch Write · Read · None
         </Text>
       </View>
       <View class="bg-card border border-border rounded-(--radius-panel) overflow-hidden">
@@ -42,7 +44,7 @@ export function RepositoriesMatrix(props: {
                     role={role()}
                     repoId={repo().id}
                     repoName={repo().name}
-                    write={(repo().roles ?? []).includes(role())}
+                    access={accessOf(repo(), role())}
                     controller={controller}
                   />
                 )}
@@ -51,6 +53,12 @@ export function RepositoriesMatrix(props: {
           )}
         </Each>
       </View>
+      <Text
+        testID="repositories-matrix-note"
+        class="text-[12px] text-muted-foreground"
+      >
+        Changes apply to agents started after the change.
+      </Text>
     </View>
   );
 }
@@ -59,20 +67,20 @@ function MatrixCell(props: {
   readonly role: string;
   readonly repoId: string;
   readonly repoName: string;
-  readonly write: boolean;
+  readonly access: RepoAccess;
   readonly controller: RepositoriesController;
 }) {
-  const label = () => (props.write ? "Write" : "None");
+  const label = () => ACCESS_LABEL[props.access];
   return (
     <View class="flex-1">
       <Chip
         label={label()}
-        icon={props.write ? "pencil" : "minus"}
-        selected={props.write}
+        icon={ACCESS_ICON[props.access]}
+        selected={props.access === "write"}
         testID={`repositories-cell-${props.role}-${props.repoName}`}
         accessibilityLabel={`${props.role} access to ${props.repoName}: ${label()}`}
         onPress={() => {
-          void props.controller.toggleRole(props.repoId, props.role);
+          void props.controller.cycleAccess(props.repoId, props.role);
         }}
       />
     </View>

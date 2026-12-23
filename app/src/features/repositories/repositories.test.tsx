@@ -74,11 +74,40 @@ test("remove error names the checkout holder", async () => {
   await app.waitFor("id:repositories-action-error");
 });
 
-test("role cell toggles write access", async () => {
+test("matrix cells show Write, Read and None from roles and readers", async () => {
   const app = await openRepos("./shop-harness-repositories.tsx");
-  await app.waitFor("id:repositories-cell-frontend-backend");
-  await app.press("id:repositories-cell-frontend-backend");
-  await app.waitUntil(() => commandLog(app).includes('"type":"set_repo_roles"'));
+  await app.waitFor("id:repositories-cell-coordinator-backend");
+  expect(app.texts().join("\n")).toContain("Click a cell to switch Write · Read · None");
+  expect(app.texts().join("\n")).toContain(
+    "Changes apply to agents started after the change.",
+  );
+  expect(app.shows("id:repositories-reader-backend-coordinator")).toBe(true);
+});
+
+test("role cell cycles Write → Read → None → Write with set_repo_access", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  const cell = "id:repositories-cell-backend-backend";
+  await app.waitFor(cell);
+  const steps = ["read", "none", "write"];
+  for (const [index, access] of steps.entries()) {
+    await app.press(cell);
+    await app.waitUntil(() => commandLog(app).split('"type":"set_repo_access"').length === index + 2);
+    expect(commandLog(app)).toContain(`"access":"${access}"`);
+    await app.waitUntil(
+      () => app.shows("id:repositories-reader-backend-backend") === (access === "read"),
+    );
+  }
+  expect(commandLog(app)).toContain('"role":"backend"');
+  expect(commandLog(app)).not.toContain('"type":"set_repo_roles"');
+});
+
+test("a failed access change leaves the cell and shows the error", async () => {
+  const app = await openRepos("./shop-harness-repositories-access-error.tsx");
+  await app.waitFor("id:repositories-cell-backend-backend");
+  await app.press("id:repositories-cell-backend-backend");
+  await app.waitFor("id:repositories-action-error");
+  expect(app.shows("id:repositories-reader-backend-backend")).toBe(false);
+  expect(commandLog(app)).toContain('"type":"set_repo_access"');
 });
 
 test("make primary calls set_primary_repo", async () => {

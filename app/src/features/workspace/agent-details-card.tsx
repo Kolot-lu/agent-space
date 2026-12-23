@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { Agent } from "../../generated";
 import { displayProjectPath } from "../../ui";
+import { ReadOnlyCheckouts, readOnlyCheckouts } from "./read-only-checkouts";
 import { formatTokenUsageDetail } from "./token-format";
 
 export type AgentDetailsCardProps = {
@@ -47,6 +48,12 @@ export function AgentDetailsCard(props: AgentDetailsCardProps) {
           </View>
         )}
       </Each>
+      <If when={readOnlyCheckouts(props.agent).length > 0}>
+        <ReadOnlyCheckouts
+          checkouts={readOnlyCheckouts(props.agent)}
+          remoteDevice={props.remoteDevice}
+        />
+      </If>
     </View>
   );
 }

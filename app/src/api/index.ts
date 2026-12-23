@@ -197,6 +197,7 @@ export {
   type CreateProjectParams,
   type UpdateProjectParams,
 } from "./projects";
+export { setRepoAccess } from "./repo-access";
 export {
   createProjectIconCache,
   type ProjectIconCache,

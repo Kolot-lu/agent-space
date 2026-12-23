@@ -22,6 +22,7 @@ import {
   shopStatuses,
   shopUses,
 } from "./sample-fixtures";
+import { patchRepo, setAccess } from "./shop-fake-access";
 
 export type ShopFake = {
   readonly client: DaemonClient;
@@ -35,6 +36,7 @@ export type ShopFakeOptions = {
   readonly loadError?: string;
   readonly addError?: string;
   readonly removeError?: string;
+  readonly accessError?: string;
   readonly revealError?: string;
   readonly revealValue?: string;
   readonly grant?: boolean;
@@ -106,7 +108,9 @@ function answer(command: Command, state: State): FakeReply {
     case "remove_repo":
       return removeRepo(state, command.repo);
     case "set_repo_roles":
-      return patchRepo(state, command.repo, { roles: command.roles });
+      return patchRepo(state.project, command.repo, { roles: command.roles });
+    case "set_repo_access":
+      return setAccess(state.project, state.options.accessError, command);
     case "set_primary_repo":
       return setPrimary(state, command.repo);
     case "set_merge_checks":
@@ -182,21 +186,6 @@ function removeRepo(state: State, repo: string): FakeReply {
   const next = {
     ...state.project(),
     repos: state.project().repos.filter((item) => item.id !== repo),
-  };
-  state.project.set(next);
-  return { type: "project", project: next };
-}
-
-function patchRepo(
-  state: State,
-  repo: string,
-  patch: { roles: string[] },
-): FakeReply {
-  const next = {
-    ...state.project(),
-    repos: state.project().repos.map((item) =>
-      item.id === repo ? { ...item, roles: patch.roles } : item,
-    ),
   };
   state.project.set(next);
   return { type: "project", project: next };

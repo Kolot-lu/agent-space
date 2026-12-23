@@ -73,8 +73,17 @@ function RepoRow(props: {
         {repo.remote ?? "—"}
       </Text>
       <View class="w-[22%] flex-none flex-row flex-wrap gap-1">
-        <Each of={repo.roles ?? []}>
+        <Each of={props.repo.roles ?? []} key={(role) => role}>
           {(role) => <Chip label={role()} />}
+        </Each>
+        <Each of={props.repo.readers ?? []} key={(role) => role}>
+          {(role) => (
+            <Chip
+              label={role()}
+              icon="eye"
+              testID={`repositories-reader-${repo.name}-${role()}`}
+            />
+          )}
         </Each>
       </View>
       <View class="w-[140px] flex-none flex-row justify-end gap-1">

@@ -9,6 +9,7 @@ export type ShopHarnessMode =
   | "repositories-empty"
   | "repositories-error"
   | "repositories-remove-error"
+  | "repositories-access-error"
   | "repositories-pr"
   | "secrets"
   | "secrets-empty"
@@ -66,6 +67,9 @@ function optionsOf(mode: ShopHarnessMode): ShopFakeOptions {
       removeError: "backend still has a checkout in backend",
       grant: false,
     };
+  }
+  if (mode === "repositories-access-error") {
+    return { accessError: "role is not in this project", grant: false };
   }
   if (mode === "secrets-empty") {
     return { emptySecrets: true, grant: false };
