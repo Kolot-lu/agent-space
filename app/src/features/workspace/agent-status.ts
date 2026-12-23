@@ -48,6 +48,8 @@ export function mapAgentStatus(status: AgentStatus): AgentStatusView {
       return view("paused", "Pausing", "pausing");
     case "paused":
       return view("paused", "Paused", "paused");
+    case "asleep":
+      return view("idle", "Asleep", "asleep");
     case "stopped":
       return view("idle", "Stopped", "stopped");
     case "failed":

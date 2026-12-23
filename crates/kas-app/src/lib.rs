@@ -62,6 +62,10 @@ pub use ports::{
     ResumeEntry, StagedUpdate, StoredUpdate, UpdateInstaller, UpdateRecord, UpdateSettings,
     UpdateSettingsStore, UpdateStateFile,
 };
+pub use ports::{
+    LiveCap, MAX_IDLE_MINUTES, MAX_LIVE_CAP, PromptDelivery, QueuedKind, QueuedStartView,
+    SessionPolicy, SessionSlotsView,
+};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use ports::{
     OutputMode, PROCESS_OUTPUT_CAP, PipedProcess, ProcessOutput, ProcessSpawner, ProcessSpec,
@@ -98,14 +102,15 @@ pub use services::{
     ReviewerService, RoleModelSource, RoleModelView, RollbackOutcome, RuleCounts, RuleFilter,
     RuleGate, RuleInput, RulePairIssue, RuleView, RulesService, RunCommandRequest, SaveAs,
     SecretNameView, SecretOutcome, SecretRedaction, SecretRequest, SecretsService,
-    SemanticModelInfo, SemanticSearchStatus, SettingsSection, SettingsService, SkillView,
-    StatsService, StopAllCommands, StorageDeps, StorageService, TaskBrief, TaskCheckpoints,
-    TaskPlanInput, TaskReview, TaskService, TaskTimeline, TimelineEntry, TimelineLane, TimelineRef,
-    TimelineService, TokioDelay, ToolingService, TransportView, UnpackedAttachment, UpgradeStep,
-    UsageService, UsageSummary, admit, append_prompt_fallback, background_gate, build_agent_graph,
-    derive_budget, derived_limits, detect_profile, event_tokens, format_human_size, guard_decision,
-    list_catalog, next_wait, parse_mcp_json, project_skills_root, resolve_model, resolve_zone,
-    result_prompt, rule_issue_line, run_chain, steps_for, upgrade_row,
+    SemanticModelInfo, SemanticSearchStatus, SessionPorts, SessionService, SettingsSection,
+    SettingsService, SkillView, StatsService, StopAllCommands, StorageDeps, StorageService,
+    TaskBrief, TaskCheckpoints, TaskPlanInput, TaskReview, TaskService, TaskTimeline,
+    TimelineEntry, TimelineLane, TimelineRef, TimelineService, TokioDelay, ToolingService,
+    TransportView, UnpackedAttachment, UpgradeStep, UsageService, UsageSummary, admit,
+    append_prompt_fallback, background_gate, build_agent_graph, derive_budget, derived_limits,
+    detect_profile, event_tokens, format_human_size, guard_decision, list_catalog, next_wait,
+    parse_mcp_json, project_skills_root, resolve_model, resolve_zone, result_prompt,
+    rule_issue_line, run_chain, steps_for, upgrade_row,
 };
 pub use services::{
     AgentRootsFromAgents, CHUNK_BYTES, DEFAULT_SIZE, DEFAULT_WAIT_MS, DownloadChunk, DownloadInfo,

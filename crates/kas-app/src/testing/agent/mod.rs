@@ -1,6 +1,7 @@
 //! In-memory [`AgentConnector`] / [`AgentSession`] / [`Workspace`] doubles for service tests.
 
 mod connector;
+mod resume;
 mod session;
 mod workspace;
 

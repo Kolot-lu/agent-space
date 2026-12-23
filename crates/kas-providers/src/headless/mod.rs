@@ -43,6 +43,10 @@ impl AgentConnector for HeadlessConnector {
         self.start_inner(spec, sink).map_err(AppError::from)
     }
 
+    fn supports_resume(&self, provider: &kas_domain::ProviderId) -> bool {
+        self.registry.get(provider).is_ok()
+    }
+
     async fn check(&self, provider: &kas_domain::ProviderId) -> kas_app::ProviderHealth {
         if let Some(health) = crate::connector_catalog::planned_check(provider) {
             return health;
@@ -115,6 +119,14 @@ impl AgentConnector for RoutingConnector {
             crate::AcpConnector::new(self.registry.clone())
                 .start(spec, sink)
                 .await
+        }
+    }
+
+    fn supports_resume(&self, provider: &kas_domain::ProviderId) -> bool {
+        match self.registry.get(provider) {
+            Ok(profile) if profile.uses_headless() => true,
+            Ok(profile) => profile.supports_load(),
+            Err(_) => false,
         }
     }
 

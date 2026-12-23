@@ -29,6 +29,7 @@ pub struct FakeConnector {
     launches: Mutex<Vec<LaunchSpec>>,
     /// Snapshot published to the sink after a successful [`AgentConnector::start`].
     usage_on_start: Mutex<Option<AccountUsage>>,
+    pub(super) resume: super::resume::ResumeKnobs,
 }
 
 impl FakeConnector {
@@ -190,21 +191,27 @@ impl AgentConnector for FakeConnector {
         if let Some(usage) = usage {
             sink.account_usage(usage).await;
         }
-        let n = self.next_session.fetch_add(1, Ordering::SeqCst) + 1;
-        let id = SessionId::new(format!("fake-session-{n}"))
-            .map_err(|err| AppError::Provider(err.to_string()))?;
+        let resumed = spec.resume_session.clone();
+        let agent_id = spec.agent_id;
+        lock(&self.launches).push(spec);
+        self.resume.check(resumed.is_some())?;
+        let id = if let Some(id) = resumed {
+            id
+        } else {
+            let n = self.next_session.fetch_add(1, Ordering::SeqCst) + 1;
+            SessionId::new(format!("fake-session-{n}"))
+                .map_err(|err| AppError::Provider(err.to_string()))?
+        };
         let session = Arc::new(FakeSession {
             id,
             sink,
             record: Mutex::new(FakeSessionRecord::default()),
-            pid: Mutex::new(None),
+            pid: Mutex::new(self.resume.next_pid()),
             fail_next_prompt: Mutex::new(false),
             fail_next_cancel: Mutex::new(false),
             fail_next_set_permission_mode: Mutex::new(false),
             delay_next_set_permission_mode: Mutex::new(None),
         });
-        let agent_id = spec.agent_id;
-        lock(&self.launches).push(spec);
         lock(&self.sessions).insert(agent_id, Arc::clone(&session));
         Ok(session as Arc<dyn AgentSession>)
     }
@@ -241,6 +248,10 @@ impl AgentConnector for FakeConnector {
 
     fn compaction_signal(&self, provider: &ProviderId) -> bool {
         lock(&self.compaction).contains(provider)
+    }
+
+    fn supports_resume(&self, provider: &ProviderId) -> bool {
+        self.resume.supports(provider)
     }
 
     fn providers(&self) -> Vec<ProviderInfo> {

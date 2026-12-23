@@ -2,7 +2,7 @@
 
 use crate::format::agent::format_tokens;
 use crate::format::summary::truncate;
-use kas_domain::{AgentEvent, AgentEventKind, StopReason, ToolCallStatus, ToolKind};
+use kas_domain::{AgentEvent, AgentEventKind, SleepReason, StopReason, ToolCallStatus, ToolKind};
 
 /// One-line agent timeline event.
 #[must_use]
@@ -65,6 +65,22 @@ pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
             None => "exited".into(),
         },
         AgentEventKind::Compacted => "context compacted".into(),
+        AgentEventKind::SessionClosed { reason } => {
+            format!("session closed ({})", format_sleep_reason(*reason))
+        }
+        AgentEventKind::SessionResumed { fresh: false } => "session resumed".into(),
+        AgentEventKind::SessionResumed { fresh: true } => "fresh session started".into(),
+    }
+}
+
+fn format_sleep_reason(reason: SleepReason) -> String {
+    match reason {
+        SleepReason::TaskDone => "task approved".into(),
+        SleepReason::IdleTimeout { minutes } => format!("idle {minutes} min"),
+        SleepReason::LowMemory { used_percent } => format!("memory at {used_percent} %"),
+        SleepReason::SlotNeeded => "slot needed".into(),
+        SleepReason::Manual => "on request".into(),
+        SleepReason::DaemonRestart => "after restart".into(),
     }
 }
 

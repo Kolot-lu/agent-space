@@ -118,6 +118,9 @@ pub enum AppEvent {
         /// Chunks in the project's search index.
         total: u64,
     },
+    /// Live agent sessions, the live-session cap or the start queue changed. Clients refetch
+    /// the slot snapshot.
+    SessionSlotsChanged,
     /// Device profile, budget, limits mode or background gate changed.
     ResourcesChanged {
         /// Snapshot after the change.

@@ -1,7 +1,7 @@
 //! Persistence port for model settings, command limits and resource settings.
 
 use crate::AppResult;
-use crate::ports::{CommandLimits, StoredResources};
+use crate::ports::{CommandLimits, SessionPolicy, StoredResources};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use std::path::Path;
 
@@ -119,4 +119,16 @@ pub trait SettingsRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()>;
+
+    /// Loads the agent session policy, if persisted.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn load_session_policy(&self) -> AppResult<Option<SessionPolicy>>;
+
+    /// Upserts the agent session policy.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn save_session_policy(&self, policy: &SessionPolicy) -> AppResult<()>;
 }

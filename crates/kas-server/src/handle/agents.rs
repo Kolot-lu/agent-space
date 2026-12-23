@@ -82,7 +82,7 @@ impl Handler {
                 .send_user_input(ProjectScope::Owner, id, text, parsed)
                 .await
             {
-                Ok(()) => done(),
+                Ok(_) => done(),
                 Err(err) => failure(err),
             }
         })

@@ -166,5 +166,6 @@ fn agent_status(status: &domain::AgentStatus) -> AgentStatus {
         domain::AgentStatus::Failed { reason } => AgentStatus::Failed {
             reason: reason.clone(),
         },
+        domain::AgentStatus::Asleep => AgentStatus::Asleep,
     }
 }

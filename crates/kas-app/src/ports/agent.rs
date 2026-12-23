@@ -229,6 +229,12 @@ pub trait AgentConnector: Send + Sync {
         false
     }
 
+    /// Whether `start` with `LaunchSpec::resume_session = Some(id)` can reload the provider
+    /// session `id` (history kept). Defaults to `false`: the app then starts a fresh session.
+    fn supports_resume(&self, _provider: &ProviderId) -> bool {
+        false
+    }
+
     /// Known providers in catalog display order (planned ones included).
     fn providers(&self) -> Vec<ProviderInfo>;
 

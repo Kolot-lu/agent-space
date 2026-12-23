@@ -5,11 +5,14 @@ mod command_limits;
 mod notify;
 mod resources;
 mod rows;
+mod session_policy;
 
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, collect_rows, execute_unit};
-use kas_app::{AppResult, CommandLimits, SettingsRepo, StoredResources, StoredSettings};
+use kas_app::{
+    AppResult, CommandLimits, SessionPolicy, SettingsRepo, StoredResources, StoredSettings,
+};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use rows::{
     DEFAULTS_CONFLICT_SET, choice_row, defaults_row, map_defaults, map_last_used,
@@ -278,5 +281,13 @@ impl SettingsRepo for SqliteSettingsRepo {
 
     async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()> {
         backup_keep::save(&self.db, keep).await
+    }
+
+    async fn load_session_policy(&self) -> AppResult<Option<SessionPolicy>> {
+        session_policy::load(&self.db).await
+    }
+
+    async fn save_session_policy(&self, policy: &SessionPolicy) -> AppResult<()> {
+        session_policy::save(&self.db, *policy).await
     }
 }

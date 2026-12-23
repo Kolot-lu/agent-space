@@ -18,34 +18,12 @@ pub(super) struct AgentEventSink {
     pub(super) agent_id: AgentId,
     pub(super) deps: Deps,
     pub(super) mailbox: Arc<MailboxService>,
-    sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
-    reports: Option<Arc<crate::ReportService>>,
-    usage: Option<Arc<crate::UsageService>>,
+    pub(super) sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
+    pub(super) reports: Option<Arc<crate::ReportService>>,
+    pub(super) usage: Option<Arc<crate::UsageService>>,
     pub(super) context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
-    turn: TurnClock,
-}
-
-impl AgentEventSink {
-    pub(super) fn new(
-        agent_id: AgentId,
-        deps: Deps,
-        mailbox: Arc<MailboxService>,
-        sessions: Arc<Mutex<HashMap<AgentId, Arc<dyn AgentSession>>>>,
-        reports: Option<Arc<crate::ReportService>>,
-        usage: Option<Arc<crate::UsageService>>,
-        context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
-    ) -> Self {
-        Self {
-            agent_id,
-            deps,
-            mailbox,
-            sessions,
-            reports,
-            usage,
-            context,
-            turn: TurnClock::new(),
-        }
-    }
+    pub(super) liveness: Arc<super::liveness::Liveness>,
+    pub(super) turn: TurnClock,
 }
 
 #[async_trait::async_trait]
@@ -74,7 +52,7 @@ impl EventSink for AgentEventSink {
                 {
                     return;
                 }
-                let _ = apply_command(&self.deps, self.agent_id, AgentCommand::TurnFinished).await;
+                let _ = self.apply_command(AgentCommand::TurnFinished).await;
                 // Detached: delivery may itself prompt this agent's session, which is this
                 // live-session task's own caller for `TurnFinished` — awaiting it inline here
                 // would self-deadlock-guard against that re-entrant prompt. Errors are logged,
@@ -88,18 +66,14 @@ impl EventSink for AgentEventSink {
                 });
             }
             AgentEventKind::PermissionRequested { .. } => {
-                let _ = apply_command(&self.deps, self.agent_id, AgentCommand::PermissionRequested)
-                    .await;
+                let _ = self.apply_command(AgentCommand::PermissionRequested).await;
             }
             AgentEventKind::Error { message } => {
                 let reason = message.clone();
-                if apply_command(
-                    &self.deps,
-                    self.agent_id,
-                    AgentCommand::Fail { reason: message },
-                )
-                .await
-                .is_ok()
+                if self
+                    .apply_command(AgentCommand::Fail { reason: message })
+                    .await
+                    .is_ok()
                 {
                     self.note_agent_failed(reason, false).await;
                 }
@@ -117,23 +91,27 @@ impl EventSink for AgentEventSink {
                     return;
                 }
                 let provider = agent.model().provider.clone();
-                let _ = apply_command(
-                    &self.deps,
-                    self.agent_id,
-                    AgentCommand::LimitHit {
+                let _ = self
+                    .apply_command(AgentCommand::LimitHit {
                         provider,
                         resets_at,
-                    },
-                )
-                .await;
+                    })
+                    .await;
             }
             AgentEventKind::Exited { exit_code } => {
+                // A session the daemon closed on purpose exits as expected.
+                if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
+                    && matches!(agent.status(), AgentStatus::Asleep | AgentStatus::Stopped)
+                {
+                    return;
+                }
                 let reason = match exit_code {
                     Some(code) => format!("process exited with code {code}"),
                     None => "process exited".to_owned(),
                 };
                 let fail_reason = reason.clone();
-                if apply_command(&self.deps, self.agent_id, AgentCommand::Fail { reason })
+                if self
+                    .apply_command(AgentCommand::Fail { reason })
                     .await
                     .is_ok()
                 {
@@ -141,7 +119,9 @@ impl EventSink for AgentEventSink {
                 }
             }
             AgentEventKind::Compacted => self.on_compacted().await,
-            AgentEventKind::UserMessage { .. }
+            AgentEventKind::SessionClosed { .. }
+            | AgentEventKind::SessionResumed { .. }
+            | AgentEventKind::UserMessage { .. }
             | AgentEventKind::Started
             | AgentEventKind::AssistantText { .. }
             | AgentEventKind::Thought { .. }
@@ -186,7 +166,8 @@ impl EventSink for AgentEventSink {
                 .bus
                 .publish(AppEvent::AgentEventAppended { event });
         }
-        apply_command(&self.deps, self.agent_id, AgentCommand::PermissionRequested).await?;
+        self.apply_command(AgentCommand::PermissionRequested)
+            .await?;
         let agent = load_agent(&self.deps, self.agent_id).await?;
         if self.refuse_read_only_edit(&agent, id, &prompt).await? {
             return Ok(());
@@ -289,10 +270,12 @@ impl AgentEventSink {
             tracing::warn!(agent_id = %self.agent_id, %err, "agent failure report failed");
         }
     }
-}
 
-async fn apply_command(deps: &Deps, id: AgentId, command: AgentCommand) -> AppResult<Agent> {
-    let mut agent = load_agent(deps, id).await?;
-    agent.apply(command)?;
-    save_agent(deps, agent).await
+    async fn apply_command(&self, command: AgentCommand) -> AppResult<Agent> {
+        let mut agent = load_agent(&self.deps, self.agent_id).await?;
+        agent.apply(command)?;
+        let saved = save_agent(&self.deps, agent).await?;
+        self.liveness.observe(&saved, self.deps.clock.now());
+        Ok(saved)
+    }
 }

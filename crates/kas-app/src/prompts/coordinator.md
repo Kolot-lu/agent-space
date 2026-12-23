@@ -43,7 +43,8 @@ Create or change roles with `set_role_model` using the project's worker model fr
 3. `assign_task` so the worker has ownership; keep one owner per file area.
 4. On `list_permission_requests`, answer with a safe choice or escalate to the user via the app.
 5. When a worker reports or asks, reply via `send_message` or task updates; prefer facts over fluff.
-6. Keep loops short: if a worker stalls, pause/stop and reassign rather than flooding prompts.
+6. Keep loops short: if a worker stalls, pause it and reassign rather than flooding prompts.
+   Approved and idle workers fall asleep, keep their history and wake on your next message: reuse them before spawning, stop an agent only when it is no longer needed, and if `spawn_agent` says queued, spawn no more.
 7. Your replies are shown to the user in Feed; `send_message` is only for other agents.
 8. Tests, e2e, builds and linters: `run_command` with `wait="notify"`, then end the turn; the result is a bounded digest — more via `search_command_output` / `read_command_output`. Ask workers for summaries, not logs; prefer `get_code_map` / `search_memory` and line-range reads. Call `get_system_load` before starting several.
 

@@ -1,6 +1,9 @@
 //! Pure profile detection, budget derivation and derived command limits.
 
-use super::profile_table::{BYTES_PER_GIB, policy_for};
+use super::profile_table::{
+    BYTES_PER_GIB, LIVE_CAP_DEDICATED_NUM, LIVE_CAP_DEN, LIVE_CAP_MAX, LIVE_CAP_MIN,
+    LIVE_CAP_PERSONAL_NUM, policy_for,
+};
 use crate::ports::{CommandLimits, DeviceProfile, HostFacts, ProfileSource, ResourceBudget};
 
 /// `Personal` when the machine has a battery or a desktop session; otherwise `Dedicated`.
@@ -49,6 +52,21 @@ pub fn derived_limits(budget: &ResourceBudget, facts: &HostFacts) -> CommandLimi
         act_ram_percent: policy.act_ram,
         memory_policy: policy.memory_policy,
     }
+}
+
+/// Live agent-session cap for `LiveCap::Auto`: about 600 MB per session, two fifths of the
+/// RAM on a personal machine and four fifths on a dedicated one, clamped to `2..=32`.
+#[must_use]
+pub fn auto_live_cap(facts: &HostFacts, profile: DeviceProfile) -> u32 {
+    let (num, den) = match profile {
+        DeviceProfile::Personal => (LIVE_CAP_PERSONAL_NUM, LIVE_CAP_DEN),
+        DeviceProfile::Dedicated => (LIVE_CAP_DEDICATED_NUM, LIVE_CAP_DEN),
+    };
+    clamp_u32(
+        ram_gib(facts).saturating_mul(num) / den,
+        LIVE_CAP_MIN,
+        LIVE_CAP_MAX,
+    )
 }
 
 fn cpu_count(facts: &HostFacts) -> u32 {
@@ -145,5 +163,24 @@ mod tests {
         let budget = derive_budget(&host, DeviceProfile::Personal, ProfileSource::Detected);
         assert_eq!(budget.heavy_cap, 1);
         assert_eq!(budget.background_threads, 2);
+    }
+
+    #[test]
+    fn auto_live_cap_table() {
+        let cases = [
+            (DeviceProfile::Personal, 8, 3),
+            (DeviceProfile::Personal, 16, 6),
+            (DeviceProfile::Personal, 32, 12),
+            (DeviceProfile::Personal, 2, 2),
+            (DeviceProfile::Dedicated, 16, 12),
+            (DeviceProfile::Dedicated, 128, 32),
+        ];
+        for (profile, ram, cap) in cases {
+            assert_eq!(
+                auto_live_cap(&facts(8, ram), profile),
+                cap,
+                "{profile:?} {ram} GB"
+            );
+        }
     }
 }

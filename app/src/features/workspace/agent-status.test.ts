@@ -15,6 +15,7 @@ const ALL_STATUSES: readonly AgentStatus[] = [
   { type: "waiting_limit", provider: "claude", resets_at: RESET },
   { type: "pausing" },
   { type: "paused" },
+  { type: "asleep" },
   { type: "stopped" },
   { type: "failed", reason: "boom" },
 ];
@@ -31,6 +32,7 @@ test("mapAgentStatus covers every AgentStatus variant", () => {
     "Limit",
     "Pausing",
     "Paused",
+    "Asleep",
     "Stopped",
     "Failed",
   ]);

@@ -6,16 +6,17 @@
 //! See [`script`] for the JSON schema. See [`sleeper`] for the tree-kill test hook.
 
 mod compaction;
+mod load;
 mod quota;
 mod script;
 mod sleeper;
 mod turn;
 
 use agent_client_protocol::v1::schema::{
-    AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse, McpServer,
-    NewSessionRequest, NewSessionResponse, PromptCapabilities, PromptRequest, PromptResponse,
-    QuotaStatusRequest, SessionConfigOption, SessionId, SetSessionConfigOptionRequest,
-    SetSessionConfigOptionResponse, Usage,
+    AgentCapabilities, CancelNotification, InitializeRequest, InitializeResponse,
+    LoadSessionRequest, McpServer, NewSessionRequest, NewSessionResponse, PromptCapabilities,
+    PromptRequest, PromptResponse, QuotaStatusRequest, SessionConfigOption, SessionId,
+    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, Usage,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
 use script::{load_script, resolve_script_path};
@@ -70,22 +71,17 @@ async fn main() -> Result<()> {
             async move |request: NewSessionRequest,
                         responder,
                         cx: agent_client_protocol::v1::ConnectionTo<Client>| {
-                *state_new.mcp_bearer_token.lock().await = extract_bearer_token(&request);
-                record_session_mcp(&request);
-                if state_new.script.hang_on_session_new {
-                    std::future::pending::<()>().await;
-                }
-                let session_id = SessionId::new(state_new.script.session_id.as_str());
-                let mut response = NewSessionResponse::new(session_id);
-                if let Some(extra) = &state_new.script.session_new
-                    && let Some(options) = extra.get("configOptions")
-                    && let Ok(parsed) =
-                        serde_json::from_value::<Vec<SessionConfigOption>>(options.clone())
-                {
-                    response = response.config_options(parsed);
-                }
-                responder.respond(response)?;
-                quota::send_update_after_session_new(&state_new.script, &cx)
+                handle_new_session(&state_new, request, responder, &cx).await
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: LoadSessionRequest,
+                        responder,
+                        cx: agent_client_protocol::v1::ConnectionTo<Client>| {
+                record_session_mcp(&request.mcp_servers);
+                record_session_dirs("load", &request.additional_directories);
+                load::handle_load(&request, responder, &cx)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -112,6 +108,7 @@ async fn main() -> Result<()> {
                         responder,
                         cx: agent_client_protocol::v1::ConnectionTo<Client>| {
                 append_prompt_log();
+                load::record_prompt(&request.session_id.0, &turn::prompt_text(&request));
                 // Run outside the receive handler so cancel/permission can be dispatched.
                 let state = Arc::clone(&state_prompt);
                 let connection = cx.clone();
@@ -131,6 +128,31 @@ async fn main() -> Result<()> {
         )
         .connect_to(Stdio::new())
         .await
+}
+
+async fn handle_new_session(
+    state: &AgentState,
+    request: NewSessionRequest,
+    responder: agent_client_protocol::v1::Responder<NewSessionResponse>,
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+) -> Result<()> {
+    *state.mcp_bearer_token.lock().await = extract_bearer_token(&request);
+    record_session_mcp(&request.mcp_servers);
+    record_session_dirs("new", &request.additional_directories);
+    if state.script.hang_on_session_new {
+        std::future::pending::<()>().await;
+    }
+    load::record_session(&state.script.session_id);
+    let session_id = SessionId::new(state.script.session_id.as_str());
+    let mut response = NewSessionResponse::new(session_id);
+    if let Some(extra) = &state.script.session_new
+        && let Some(options) = extra.get("configOptions")
+        && let Ok(parsed) = serde_json::from_value::<Vec<SessionConfigOption>>(options.clone())
+    {
+        response = response.config_options(parsed);
+    }
+    responder.respond(response)?;
+    quota::send_update_after_session_new(&state.script, cx)
 }
 
 fn prompt_response(
@@ -154,7 +176,7 @@ fn prompt_response(
 }
 
 fn agent_capabilities(script: &script::Script) -> AgentCapabilities {
-    let mut capabilities = AgentCapabilities::new();
+    let mut capabilities = AgentCapabilities::new().load_session(load::enabled());
     if let Some(prompt) = &script.prompt_capabilities {
         capabilities = capabilities.prompt_capabilities(
             PromptCapabilities::new()
@@ -207,9 +229,9 @@ fn append_config_log(config_id: &str, value: &str) {
     append_env_bytes("FAKE_ACP_CONFIG_LOG", line.as_bytes());
 }
 
-/// Records `session/new` MCP servers for tests.
-fn record_session_mcp(request: &NewSessionRequest) {
-    let line = match serde_json::to_string(&request.mcp_servers) {
+/// Records `session/new` and `session/load` MCP servers for tests.
+fn record_session_mcp(servers: &[McpServer]) {
+    let line = match serde_json::to_string(servers) {
         Ok(text) => format!("{text}\n"),
         Err(_) => return,
     };
@@ -217,6 +239,12 @@ fn record_session_mcp(request: &NewSessionRequest) {
     if let Some(path) = data_dir_mcp_log() {
         append_path_bytes(&path, line.as_bytes());
     }
+}
+
+/// When `FAKE_ACP_DIRS_LOG` is set, appends `<method> <json dirs>` per session setup request.
+fn record_session_dirs(method: &str, dirs: &[PathBuf]) {
+    let json = serde_json::to_string(dirs).unwrap_or_default();
+    append_env_bytes("FAKE_ACP_DIRS_LOG", format!("{method} {json}\n").as_bytes());
 }
 
 /// Daemon tests keep the fake script next to `kas.db`; write the MCP log there.

@@ -193,6 +193,10 @@ fn pinned_hashes_v37_on() -> &'static [(&'static str, &'static str)] {
             "V39",
             "265c7ab5db9d10bcf26d673dc368dfc29d686beeb91fa7820eeb42b5d1b6d4f2",
         ),
+        (
+            "V40",
+            "983d72719a534e31007c2067095af00c61561622a8edf2e2ba42b2b9494bfe73",
+        ),
     ]
 }
 

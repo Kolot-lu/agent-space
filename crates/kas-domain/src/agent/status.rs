@@ -36,6 +36,9 @@ pub enum AgentStatus {
         /// Human-readable failure reason.
         reason: String,
     },
+    /// Session closed to free resources; history, provider session id and workspace are kept.
+    /// The next prompt or mailbox delivery starts the session again.
+    Asleep,
 }
 
 /// Commands that drive [`AgentStatus`] transitions.
@@ -76,6 +79,8 @@ pub enum AgentCommand {
         /// Failure reason.
         reason: String,
     },
+    /// Close the session of an idle agent (Idle → Asleep).
+    Sleep,
 }
 
 impl AgentStatus {
@@ -85,7 +90,10 @@ impl AgentStatus {
     /// Returns [`DomainError::InvalidTransition`] when the command is not allowed.
     pub fn transition(&self, command: AgentCommand) -> Result<Self, DomainError> {
         match (self, command) {
-            (Self::Created | Self::Stopped, AgentCommand::Start) => Ok(Self::Starting),
+            (Self::Created | Self::Stopped | Self::Asleep, AgentCommand::Start) => {
+                Ok(Self::Starting)
+            }
+            (Self::Idle, AgentCommand::Sleep) => Ok(Self::Asleep),
             (Self::Starting, AgentCommand::SessionReady)
             | (Self::Running, AgentCommand::TurnFinished) => Ok(Self::Idle),
             (Self::Starting | Self::Idle, AgentCommand::TurnStarted)
@@ -140,6 +148,7 @@ impl AgentStatus {
             Self::Paused => "paused",
             Self::Stopped => "stopped",
             Self::Failed { .. } => "failed",
+            Self::Asleep => "asleep",
         }
     }
 
@@ -168,6 +177,7 @@ impl AgentCommand {
             Self::Resume => "resume",
             Self::Stop => "stop",
             Self::Fail { .. } => "fail",
+            Self::Sleep => "sleep",
         }
     }
 }
@@ -208,6 +218,10 @@ mod tests {
             (AgentStatus::Idle, AgentCommand::Stop, AgentStatus::Stopped),
             (AgentStatus::Running, AgentCommand::Fail { reason: "boom".into() }, AgentStatus::Failed { reason: "boom".into() }),
             (AgentStatus::Stopped, AgentCommand::Fail { reason: "late".into() }, AgentStatus::Failed { reason: "late".into() }),
+            (AgentStatus::Idle, AgentCommand::Sleep, AgentStatus::Asleep),
+            (AgentStatus::Asleep, AgentCommand::Start, AgentStatus::Starting),
+            (AgentStatus::Asleep, AgentCommand::Stop, AgentStatus::Stopped),
+            (AgentStatus::Asleep, AgentCommand::Fail { reason: "x".into() }, AgentStatus::Failed { reason: "x".into() }),
         ];
         for (from, command, expected) in cases {
             assert_eq!(from.transition(command).unwrap(), expected);
@@ -230,6 +244,17 @@ mod tests {
             (AgentStatus::Starting, AgentCommand::PauseCompleted),
             (AgentStatus::WaitingPermission, AgentCommand::TurnFinished),
             (failed, AgentCommand::Stop),
+            (AgentStatus::Asleep, AgentCommand::TurnStarted),
+            (AgentStatus::Asleep, AgentCommand::Pause),
+            (AgentStatus::Asleep, AgentCommand::Resume),
+            (AgentStatus::Asleep, AgentCommand::Sleep),
+            (AgentStatus::Asleep, AgentCommand::SessionReady),
+            (AgentStatus::Running, AgentCommand::Sleep),
+            (AgentStatus::WaitingPermission, AgentCommand::Sleep),
+            (AgentStatus::Pausing, AgentCommand::Sleep),
+            (AgentStatus::Paused, AgentCommand::Sleep),
+            (limit(None), AgentCommand::Sleep),
+            (AgentStatus::Starting, AgentCommand::Sleep),
         ];
         for (from, command) in &cases {
             assert_eq!(

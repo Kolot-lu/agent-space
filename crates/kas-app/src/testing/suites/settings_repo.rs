@@ -1,6 +1,8 @@
 //! Behaviour suite for [`SettingsRepo`].
 
-use crate::ports::{Clock, IdGen, ProjectRepo, SettingsRepo, StoredSettings};
+use crate::ports::{
+    Clock, IdGen, LiveCap, ProjectRepo, SessionPolicy, SettingsRepo, StoredSettings,
+};
 use crate::testing::suites::helpers::unwrap_ok;
 use crate::testing::{FixedClock, SequentialIdGen};
 use kas_domain::{
@@ -18,6 +20,7 @@ use time::OffsetDateTime;
 /// Panics when an assertion fails (the port violated the contract).
 pub async fn run(projects: &dyn ProjectRepo, settings: &dyn SettingsRepo) {
     check_global_round_trip(settings).await;
+    check_session_policy_round_trip(settings).await;
     let Some(project) = insert_project(projects).await else {
         return;
     };
@@ -86,6 +89,25 @@ fn assert_project_scope(
         &[(project, role.clone(), role_choice.clone())]
     );
     assert_eq!(&loaded.last_used, &[(project, last.clone())]);
+}
+
+async fn check_session_policy_round_trip(settings: &dyn SettingsRepo) {
+    assert_eq!(unwrap_ok(settings.load_session_policy().await), Some(None));
+    for policy in [
+        SessionPolicy::default(),
+        SessionPolicy {
+            worker_idle_minutes: 0,
+            coordinator_idle_minutes: 120,
+            sleep_on_task_done: false,
+            live_cap: LiveCap::Manual { cap: 4 },
+        },
+    ] {
+        assert!(settings.save_session_policy(&policy).await.is_ok());
+        assert_eq!(
+            unwrap_ok(settings.load_session_policy().await),
+            Some(Some(policy))
+        );
+    }
 }
 
 async fn check_provider_binary_round_trip(settings: &dyn SettingsRepo) {

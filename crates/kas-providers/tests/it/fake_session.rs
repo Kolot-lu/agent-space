@@ -48,11 +48,11 @@ impl RecordingSink {
         .unwrap_or_else(Vec::new)
     }
 
-    async fn events(&self) -> Vec<AgentEventKind> {
+    pub(crate) async fn events(&self) -> Vec<AgentEventKind> {
         self.events.lock().await.clone()
     }
 
-    async fn wait_for(
+    pub(crate) async fn wait_for(
         &self,
         predicate: impl Fn(&[AgentEventKind]) -> bool,
         timeout: Duration,
@@ -173,6 +173,34 @@ pub(crate) async fn start_logged_fake(
     Arc<RecordingSink>,
     tempfile::NamedTempFile,
 ) {
+    let (connector, config_log) = logged_fake_connector(provider, script, &[]);
+    let sink = RecordingSink::new();
+    let session = connector
+        .start(
+            logged_spec(provider, model),
+            Arc::clone(&sink) as Arc<dyn EventSink>,
+        )
+        .await
+        .expect("start session");
+    (session, sink, config_log)
+}
+
+/// Launch spec for the provider/model pair used by [`logged_fake_connector`].
+pub(crate) fn logged_spec(provider: &str, model: &str) -> LaunchSpec {
+    let mut spec = launch_spec();
+    spec.model.provider = ProviderId::new(provider).expect("provider id");
+    spec.model.model = ModelId::new(model).expect("model");
+    spec.permission_mode = PermissionMode::Manual;
+    spec
+}
+
+/// Connector over a fake-agent profile carrying `provider`'s model/mode mapping, logging every
+/// `session/set_config_option` to the returned file. `extra_env` is added to the agent's env.
+pub(crate) fn logged_fake_connector(
+    provider: &str,
+    script: &str,
+    extra_env: &[(&str, String)],
+) -> (kas_providers::AcpConnector, tempfile::NamedTempFile) {
     let config_log = tempfile::NamedTempFile::new().expect("config log");
     let mut env = std::collections::BTreeMap::new();
     env.insert(
@@ -183,12 +211,19 @@ pub(crate) async fn start_logged_fake(
         "FAKE_ACP_CONFIG_LOG".to_owned(),
         config_log.path().display().to_string(),
     );
+    for (key, value) in extra_env {
+        env.insert((*key).to_owned(), value.clone());
+    }
     let mut profile = kas_providers::ProviderProfile::new(
         ProviderId::new(provider).expect("provider id"),
         fake_bin(),
         Vec::new(),
         env,
-    );
+    )
+    .with_supports_load(true);
+    profile = profile
+        .clone()
+        .with_capabilities((*profile.capabilities()).with_extra_dirs(true));
     // Carry ACP mode/model mapping data from the real provider profile (not a name match in acp/).
     if let Some(template) = builtin_session_config(provider) {
         if let Some(mode) = template.mode_config() {
@@ -200,17 +235,7 @@ pub(crate) async fn start_logged_fake(
     }
     let mut registry = kas_providers::ProviderRegistry::new();
     registry.insert(profile);
-    let connector = crate::common::connector(registry);
-    let sink = RecordingSink::new();
-    let mut spec = launch_spec();
-    spec.model.provider = ProviderId::new(provider).expect("provider id");
-    spec.model.model = ModelId::new(model).expect("model");
-    spec.permission_mode = PermissionMode::Manual;
-    let session = connector
-        .start(spec, Arc::clone(&sink) as Arc<dyn EventSink>)
-        .await
-        .expect("start session");
-    (session, sink, config_log)
+    (crate::common::connector(registry), config_log)
 }
 
 fn builtin_session_config(provider: &str) -> Option<kas_providers::ProviderProfile> {

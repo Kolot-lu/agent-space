@@ -20,7 +20,7 @@ impl ReviewerService {
         if let Some(existing) = listed.iter().find(|agent| {
             agent.role().as_str() == REVIEWER_ROLE && agent.kind() == AgentKind::Worker
         }) {
-            if matches!(existing.status(), AgentStatus::Idle) {
+            if matches!(existing.status(), AgentStatus::Idle | AgentStatus::Asleep) {
                 return Ok(Some(existing.clone()));
             }
             if matches!(existing.status(), AgentStatus::Stopped) {

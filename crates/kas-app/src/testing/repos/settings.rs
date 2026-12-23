@@ -1,6 +1,8 @@
 //! In-memory [`SettingsRepo`].
 
-use crate::ports::{CommandLimits, LimitsMode, SettingsRepo, StoredResources, StoredSettings};
+use crate::ports::{
+    CommandLimits, LimitsMode, SessionPolicy, SettingsRepo, StoredResources, StoredSettings,
+};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
@@ -26,6 +28,7 @@ struct SettingsTables {
     command_limits: Option<CommandLimits>,
     resources: Option<StoredResources>,
     backup_keep_daily: Option<u32>,
+    session_policy: Option<SessionPolicy>,
 }
 
 impl FakeSettingsRepo {
@@ -185,6 +188,16 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).backup_keep_daily = Some(keep);
+        Ok(())
+    }
+
+    async fn load_session_policy(&self) -> AppResult<Option<SessionPolicy>> {
+        Ok(lock(&self.state).session_policy)
+    }
+
+    async fn save_session_policy(&self, policy: &SessionPolicy) -> AppResult<()> {
+        self.fail_if_needed()?;
+        lock(&self.state).session_policy = Some(*policy);
         Ok(())
     }
 }

@@ -113,6 +113,12 @@ impl PreviewService {
         Ok(lock(&self.table).for_agent(agent))
     }
 
+    /// Agents with a server in the last scan (no new scan).
+    #[must_use]
+    pub fn serving_agents(&self) -> std::collections::HashSet<AgentId> {
+        lock(&self.table).agents()
+    }
+
     /// Starts or stops one client's watch of an agent's preview and rescans on start.
     pub fn watch(&self, client: u64, agent: AgentId, on: bool) {
         let changed = {

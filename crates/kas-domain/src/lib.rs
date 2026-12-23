@@ -57,6 +57,7 @@ pub use account_usage::{
 };
 pub use agent::{
     Agent, AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode, RepoCheckout,
+    SleepReason,
 };
 pub use attachment::{Attachment, AttachmentKind};
 pub use autonomy::{

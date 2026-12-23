@@ -62,6 +62,25 @@ fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
             exit_code: *exit_code,
         },
         domain::AgentEventKind::Compacted => AgentEventKind::Compacted,
+        domain::AgentEventKind::SessionClosed { reason } => AgentEventKind::SessionClosed {
+            reason: sleep_reason(*reason),
+        },
+        domain::AgentEventKind::SessionResumed { fresh } => {
+            AgentEventKind::SessionResumed { fresh: *fresh }
+        }
+    }
+}
+
+fn sleep_reason(reason: domain::SleepReason) -> wire::SleepReason {
+    match reason {
+        domain::SleepReason::TaskDone => wire::SleepReason::TaskDone,
+        domain::SleepReason::IdleTimeout { minutes } => wire::SleepReason::IdleTimeout { minutes },
+        domain::SleepReason::LowMemory { used_percent } => {
+            wire::SleepReason::LowMemory { used_percent }
+        }
+        domain::SleepReason::SlotNeeded => wire::SleepReason::SlotNeeded,
+        domain::SleepReason::Manual => wire::SleepReason::Manual,
+        domain::SleepReason::DaemonRestart => wire::SleepReason::DaemonRestart,
     }
 }
 

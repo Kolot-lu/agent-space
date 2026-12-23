@@ -35,6 +35,11 @@ impl Table {
         list
     }
 
+    /// Agents that have at least one server.
+    pub(super) fn agents(&self) -> std::collections::HashSet<AgentId> {
+        self.entries.values().map(|server| server.agent).collect()
+    }
+
     /// Whether some agent has a live, non-database server on `port`.
     pub(super) fn serves(&self, port: u16) -> bool {
         self.entries.values().any(|server| {

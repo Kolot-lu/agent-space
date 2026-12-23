@@ -36,6 +36,7 @@ mod review;
 mod reviewer;
 mod rules;
 mod secrets;
+mod sessions;
 mod settings;
 mod stats;
 mod storage;
@@ -117,7 +118,8 @@ pub use remote::{
 };
 pub use report::{CompleteArgs, ReportService};
 pub use resources::{
-    DiskLevel, ResourceGovernor, background_gate, derive_budget, derived_limits, detect_profile,
+    DiskLevel, ResourceGovernor, auto_live_cap, background_gate, derive_budget, derived_limits,
+    detect_profile,
 };
 pub use review::{
     ApproveOutcome, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewService, ReviewTarget,
@@ -133,6 +135,7 @@ pub use secrets::{
     RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo, ResolvedSecrets, SecretOutcome,
     SecretRedaction, SecretRequest, SecretsService,
 };
+pub use sessions::{SessionPorts, SessionService};
 pub use settings::{SettingsService, resolve_model};
 pub use stats::StatsService;
 pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};

@@ -1,6 +1,6 @@
 //! Domain events emitted by an agent session.
 
-use crate::{AgentId, AttachmentId, PermissionRequestId, TokenUsage};
+use crate::{AgentId, AttachmentId, PermissionRequestId, SleepReason, TokenUsage};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -191,6 +191,17 @@ pub enum AgentEventKind {
     },
     /// The provider finished compacting the agent's context (live signal only).
     Compacted,
+    /// The daemon closed the agent's session; the agent sleeps until the next prompt.
+    SessionClosed {
+        /// Why the session was closed.
+        reason: SleepReason,
+    },
+    /// The session was started again. `fresh`: the provider could not reload it, so a new
+    /// session got the context state block instead of the old history.
+    SessionResumed {
+        /// Whether a new provider session replaced the old one.
+        fresh: bool,
+    },
 }
 
 impl AgentEventKind {

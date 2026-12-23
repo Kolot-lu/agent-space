@@ -2,6 +2,7 @@
 import type { AttachmentId } from "./AttachmentId";
 import type { PermissionRequestId } from "./PermissionRequestId";
 import type { PlanEntry } from "./PlanEntry";
+import type { SleepReason } from "./SleepReason";
 import type { StopReason } from "./StopReason";
 import type { TokenUsage } from "./TokenUsage";
 import type { ToolCallStatus } from "./ToolCallStatus";
@@ -87,4 +88,12 @@ message: string, } | { "type": "exited",
 /**
  * Exit code if known.
  */
-exit_code?: number, } | { "type": "compacted" };
+exit_code?: number, } | { "type": "compacted" } | { "type": "session_closed", 
+/**
+ * Why the session was closed.
+ */
+reason: SleepReason, } | { "type": "session_resumed", 
+/**
+ * Whether a new provider session replaced the old one.
+ */
+fresh: boolean, };

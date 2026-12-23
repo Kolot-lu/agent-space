@@ -51,6 +51,7 @@ mod rules;
 mod run_log;
 mod search_index;
 mod secrets;
+mod sessions;
 mod settings_repo;
 mod skill_files;
 mod storage;
@@ -156,6 +157,10 @@ pub use run_log::{
 };
 pub use search_index::SearchIndex;
 pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
+pub use sessions::{
+    LiveCap, MAX_IDLE_MINUTES, MAX_LIVE_CAP, PromptDelivery, QueuedKind, QueuedStartView,
+    SessionPolicy, SessionSlotsView,
+};
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use skill_files::{ImportedSkill, SkillFiles, SkillText};
 pub use storage::{RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};

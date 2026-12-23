@@ -159,7 +159,8 @@ pub use templates::{
     TemplateSummaryDto,
 };
 pub use timeline::{
-    AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus, ToolKind,
+    AgentEvent, AgentEventKind, PlanEntry, PlanEntryStatus, SleepReason, StopReason,
+    ToolCallStatus, ToolKind,
 };
 pub use tooling::{
     McpBindingWriteDto, McpCatalogEntryDto, McpJsonParseDto, McpParsedServerDto,

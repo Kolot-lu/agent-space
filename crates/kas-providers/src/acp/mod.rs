@@ -3,6 +3,7 @@
 mod compaction;
 mod config;
 mod discover;
+mod load;
 mod map;
 mod map_permission;
 mod mcp;
@@ -105,6 +106,12 @@ impl AgentConnector for AcpConnector {
     ) -> AppResult<Arc<dyn AgentSession>> {
         crate::connector_catalog::reject_if_planned(&spec.model.provider)?;
         into_app_result(start::start_session(&self.registry, spec, sink, self.quota_refresh).await)
+    }
+
+    fn supports_resume(&self, provider: &ProviderId) -> bool {
+        self.registry
+            .get(provider)
+            .is_ok_and(|profile| !profile.uses_headless() && profile.supports_load())
     }
 
     async fn check(&self, provider: &ProviderId) -> kas_app::ProviderHealth {

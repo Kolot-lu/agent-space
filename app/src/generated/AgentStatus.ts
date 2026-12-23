@@ -16,4 +16,4 @@ resets_at?: UnixMillis, } | { "type": "pausing" } | { "type": "paused" } | { "ty
 /**
  * Human-readable failure reason.
  */
-reason: string, };
+reason: string, } | { "type": "asleep" };

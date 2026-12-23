@@ -27,7 +27,7 @@ async fn recover_after_crash_stops_running_keeps_session() {
 }
 
 #[tokio::test]
-async fn recover_after_crash_leaves_idle_and_stopped() {
+async fn recover_after_crash_puts_idle_to_sleep_and_leaves_stopped() {
     let fx = fixture();
     let (_git, project) = create_project(&fx).await.unwrap();
     let idle = seed_agent(
@@ -48,15 +48,18 @@ async fn recover_after_crash_leaves_idle_and_stopped() {
     .await;
     let service = agents(&fx);
     let recovered = service.recover_after_crash().await.unwrap();
-    assert_eq!(recovered.as_slice(), &[]);
-    assert_eq!(
-        service
-            .get(ProjectScope::Owner, idle.id())
-            .await
-            .unwrap()
-            .status(),
-        &AgentStatus::Idle
-    );
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].id(), idle.id());
+    let slept = service.get(ProjectScope::Owner, idle.id()).await.unwrap();
+    assert_eq!(slept.status(), &AgentStatus::Asleep);
+    assert_eq!(slept.session_id(), idle.session_id());
+    let events = fx.deps.event_log.tail(idle.id(), 0, 50).await.unwrap();
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        kas_domain::AgentEventKind::SessionClosed {
+            reason: kas_domain::SleepReason::DaemonRestart
+        }
+    )));
     assert_eq!(
         service
             .get(ProjectScope::Owner, stopped.id())

@@ -15,6 +15,9 @@ impl AgentService {
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures.
     pub async fn pause(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
         let mut agent = self.load_scoped_agent(scope, id).await?;
+        if matches!(agent.status(), AgentStatus::Asleep) {
+            return Err(AppError::Validation("agent is asleep".to_owned()));
+        }
         let session = self.require_session(id)?;
         let turn_live = matches!(
             agent.status(),

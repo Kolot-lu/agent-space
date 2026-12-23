@@ -8,17 +8,23 @@ mod exec_env;
 mod launch;
 mod lifecycle;
 mod limit_resume;
+mod liveness;
 mod pause;
 mod permissions;
+mod queue;
 mod read_guard;
+mod recover;
 mod repos_line;
 mod send_user;
+mod sleep;
+mod slots;
 mod spawn_workspace;
 mod state_note;
 mod storage;
 mod tooling_launch;
 mod turn_time;
 mod user_message;
+mod wake;
 mod workspace_ops;
 mod workspace_pick;
 
@@ -58,6 +64,9 @@ pub struct AgentService {
     spawn_warnings: Mutex<HashMap<AgentId, String>>,
     first_prompts: Mutex<HashSet<AgentId>>,
     drain: Mutex<Option<Vec<AgentId>>>,
+    liveness: Arc<liveness::Liveness>,
+    slots: Mutex<slots::Slots>,
+    preview: Mutex<Option<Weak<crate::services::PreviewService>>>,
 }
 
 impl AgentService {
@@ -80,6 +89,9 @@ impl AgentService {
             spawn_warnings: Mutex::new(HashMap::new()),
             first_prompts: Mutex::new(HashSet::new()),
             drain: Mutex::new(None),
+            liveness: Arc::new(liveness::Liveness::default()),
+            slots: Mutex::new(slots::Slots::default()),
+            preview: Mutex::new(None),
         }
     }
 
@@ -132,15 +144,17 @@ impl AgentService {
     }
 
     fn make_sink(&self, agent_id: AgentId) -> Arc<dyn EventSink> {
-        Arc::new(delivery::AgentEventSink::new(
+        Arc::new(delivery::AgentEventSink {
             agent_id,
-            self.deps.clone(),
-            Arc::clone(&self.mailbox),
-            Arc::clone(&self.sessions),
-            self.reports(),
-            self.usage(),
-            Arc::clone(&self.context),
-        ))
+            deps: self.deps.clone(),
+            mailbox: Arc::clone(&self.mailbox),
+            sessions: Arc::clone(&self.sessions),
+            reports: self.reports(),
+            usage: self.usage(),
+            context: Arc::clone(&self.context),
+            liveness: Arc::clone(&self.liveness),
+            turn: turn_time::TurnClock::new(),
+        })
     }
 
     fn insert_session(&self, id: AgentId, session: Arc<dyn AgentSession>) {
@@ -192,7 +206,9 @@ impl AgentService {
     }
 
     async fn save_agent(&self, agent: Agent) -> AppResult<Agent> {
-        save_agent(&self.deps, agent).await
+        let saved = save_agent(&self.deps, agent).await?;
+        self.liveness.observe(&saved, self.deps.clock.now());
+        Ok(saved)
     }
 }
 

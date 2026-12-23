@@ -172,6 +172,40 @@ pub enum AgentEventKind {
     },
     /// The agent's context was compacted.
     Compacted,
+    /// The daemon closed the agent's session; it sleeps until the next message.
+    SessionClosed {
+        /// Why the session was closed.
+        reason: SleepReason,
+    },
+    /// The session was started again; `fresh`: a new session replaced the closed one.
+    SessionResumed {
+        /// Whether a new provider session replaced the old one.
+        fresh: bool,
+    },
+}
+
+/// Why an agent's session was closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SleepReason {
+    /// Its task was approved.
+    TaskDone,
+    /// Idle longer than the idle timeout.
+    IdleTimeout {
+        /// Timeout in minutes.
+        minutes: u32,
+    },
+    /// Free memory was low.
+    LowMemory {
+        /// RAM used percent.
+        used_percent: u8,
+    },
+    /// Evicted so a queued agent could start.
+    SlotNeeded,
+    /// Closed on request.
+    Manual,
+    /// Idle when the daemon started.
+    DaemonRestart,
 }
 
 /// Ordered event in an agent's timeline.

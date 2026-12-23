@@ -53,6 +53,17 @@ pub(super) const RAM_PAUSE_MARGIN: u8 = 10;
 /// Extra RAM headroom required to resume after a pause.
 pub(super) const RAM_RESUME_HEADROOM: u8 = 10;
 
+/// Auto live-session cap: numerator on a personal machine (`ram_gib × num / den`).
+pub(super) const LIVE_CAP_PERSONAL_NUM: u32 = 2;
+/// Auto live-session cap: numerator on a dedicated machine.
+pub(super) const LIVE_CAP_DEDICATED_NUM: u32 = 4;
+/// Auto live-session cap: denominator.
+pub(super) const LIVE_CAP_DEN: u32 = 5;
+/// Auto live-session cap floor.
+pub(super) const LIVE_CAP_MIN: u32 = 2;
+/// Auto live-session cap ceiling.
+pub(super) const LIVE_CAP_MAX: u32 = 32;
+
 /// Bytes in one GiB.
 pub(super) const BYTES_PER_GIB: u64 = 1 << 30;
 

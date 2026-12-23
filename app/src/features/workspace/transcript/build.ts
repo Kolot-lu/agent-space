@@ -64,7 +64,9 @@ export function buildTranscriptItems(
       kind.type === "tool_result" ||
       kind.type === "usage" ||
       kind.type === "turn_finished" ||
-      kind.type === "compacted"
+      kind.type === "compacted" ||
+      kind.type === "session_closed" ||
+      kind.type === "session_resumed"
     ) {
       index += 1;
       continue;

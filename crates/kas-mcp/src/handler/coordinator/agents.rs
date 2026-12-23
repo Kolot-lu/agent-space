@@ -60,7 +60,12 @@ impl McpHandler {
                 .agents()
                 .send_input(project_scope(&caller), id, args.text)
                 .await,
-            |()| text_ok(format!("input sent to {id}")),
+            |delivery| match delivery {
+                kas_app::PromptDelivery::Sent => text_ok(format!("input sent to {id}")),
+                kas_app::PromptDelivery::Queued { position } => text_ok(format!(
+                    "queued (#{position}): {id} wakes when a session slot frees"
+                )),
+            },
         ))
     }
 

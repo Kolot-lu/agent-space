@@ -108,7 +108,7 @@ fn describe_blocks(blocks: &[ContentBlock]) -> String {
     format!("blocks: {kinds}")
 }
 
-fn prompt_text(request: &PromptRequest) -> String {
+pub(crate) fn prompt_text(request: &PromptRequest) -> String {
     let mut out = String::new();
     for block in &request.prompt {
         if let ContentBlock::Text(text) = block {

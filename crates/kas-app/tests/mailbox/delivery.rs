@@ -108,3 +108,26 @@ async fn failed_delivery_leaves_message_unread_for_retry() {
     service.on_turn_finished(agent.id()).await.unwrap();
     assert_inbox_cleared_after_delivery(&fx, &service, agent.id()).await;
 }
+
+#[tokio::test]
+async fn asleep_delivers_immediately_to_wake_it() {
+    let fx = fixture();
+    let mut commands = idle_commands();
+    commands.push(AgentCommand::Sleep);
+    let agent = save_agent(&fx.deps, fx.project, "sleeper", "core", &commands).await;
+    let service = mailbox(&fx);
+    post_note(&service, &fx, agent.id(), "wake", "new work").await;
+    assert_one_delivery_to(&fx, agent.id());
+}
+
+#[tokio::test]
+async fn deliver_pending_sends_unread_notes_to_an_idle_agent() {
+    let fx = fixture();
+    let (agent, service) = running_worker(&fx).await;
+    post_note(&service, &fx, agent.id(), "queued", "after wake").await;
+    let mut idle = fx.deps.agents.get(agent.id()).await.unwrap().unwrap();
+    idle.apply(AgentCommand::TurnFinished).unwrap();
+    fx.deps.agents.save(&idle).await.unwrap();
+    service.deliver_pending(agent.id()).await.unwrap();
+    assert_one_delivery_to(&fx, agent.id());
+}

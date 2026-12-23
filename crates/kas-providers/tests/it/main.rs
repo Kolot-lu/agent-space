@@ -10,4 +10,5 @@ mod no_direct_spawn;
 mod opencode_profile;
 mod provider_auth_cli;
 mod sanitize_fixtures;
+mod session_load;
 mod tree_kill;

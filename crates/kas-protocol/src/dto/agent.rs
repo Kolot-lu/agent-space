@@ -86,6 +86,8 @@ pub enum AgentStatus {
         /// Human-readable failure reason.
         reason: String,
     },
+    /// Session closed to free resources; wakes on the next message.
+    Asleep,
 }
 
 /// Agent snapshot on the wire.

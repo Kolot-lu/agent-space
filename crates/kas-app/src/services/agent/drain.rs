@@ -153,8 +153,13 @@ impl AgentService {
             return Err("provider cannot resume sessions".to_owned());
         }
         self.restart(id).await.map_err(|err| err.to_string())?;
-        self.prompt_session(id, crate::ports::PromptInput::text(UPDATE_RESUME_PROMPT))
-            .await
-            .map_err(|err| err.to_string())
+        self.prompt_session(
+            id,
+            crate::ports::PromptInput::text(UPDATE_RESUME_PROMPT),
+            false,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|err| err.to_string())
     }
 }

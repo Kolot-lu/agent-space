@@ -10,7 +10,7 @@ use kas_domain::{
 
 impl CoordinatorService {
     pub(super) async fn route_to_live(&self, agent: Agent, text: String) -> AppResult<()> {
-        if matches!(agent.status(), AgentStatus::Idle) {
+        if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Asleep) {
             match self
                 .agents
                 .send_input(
@@ -20,7 +20,7 @@ impl CoordinatorService {
                 )
                 .await
             {
-                Ok(()) => return Ok(()),
+                Ok(_) => return Ok(()),
                 // Lost the race: the agent stopped being idle between our check above and the
                 // provider actually accepting the prompt. Fall through to the mailbox instead
                 // of losing the text.

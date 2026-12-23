@@ -1,13 +1,14 @@
 //! Send a human user message with optional attachments to a live agent.
 
 use super::AgentService;
-use crate::ports::{PromptAttachment, PromptInput};
+use crate::ports::{PromptAttachment, PromptDelivery, PromptInput};
 use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
 use kas_domain::{AgentId, Attachment, AttachmentId};
 
 impl AgentService {
-    /// Records a user message with `attachments` and prompts the live session.
+    /// Records a user message with `attachments` and prompts the session (waking an asleep
+    /// agent; queued when the live-session cap is full).
     ///
     /// Every id must exist and belong to the agent's project. Missing or foreign ids
     /// return [`crate::AppError::NotFound`] and record nothing.
@@ -21,7 +22,7 @@ impl AgentService {
         id: AgentId,
         text: String,
         attachments: Vec<AttachmentId>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PromptDelivery> {
         let agent = self.load_scoped_agent(scope, id).await?;
         let loaded = self
             .load_prompt_attachments(agent.project_id(), &attachments)
@@ -39,6 +40,7 @@ impl AgentService {
                 attachments: loaded,
                 redactor,
             },
+            true,
         )
         .await
     }

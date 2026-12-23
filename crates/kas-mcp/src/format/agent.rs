@@ -61,6 +61,7 @@ fn format_agent_status(
         }
         AgentStatus::Stopped => "stopped".into(),
         AgentStatus::Failed { .. } => "failed".into(),
+        AgentStatus::Asleep => "asleep (wakes on next message)".into(),
     }
 }
 

@@ -171,6 +171,30 @@ pub(crate) async fn spawn_coordinator(
     (service, agent)
 }
 
+/// Fixture whose clock tests can move.
+pub(crate) fn clocked_fixture() -> (Fixture, Arc<kas_app::testing::FixedClock>) {
+    let mut fx = fixture();
+    let clock = Arc::new(kas_app::testing::FixedClock::new(
+        time::OffsetDateTime::UNIX_EPOCH,
+    ));
+    fx.deps.clock = Arc::clone(&clock) as Arc<dyn kas_app::Clock>;
+    (fx, clock)
+}
+
+pub(crate) async fn spawn_kind(
+    service: &AgentService,
+    project: kas_domain::ProjectId,
+    name: &str,
+    kind: AgentKind,
+) -> Agent {
+    let (role, model) = (RoleName::new("core").unwrap(), sample_model());
+    let name = AgentName::new(name).unwrap();
+    service
+        .spawn(project, name, role, kind, model, PermissionMode::Manual)
+        .await
+        .unwrap()
+}
+
 pub(crate) async fn agent_row(service: &AgentService, id: AgentId) -> Agent {
     service.get(ProjectScope::Owner, id).await.unwrap()
 }
@@ -192,6 +216,11 @@ pub(crate) async fn seed_agent(
         AgentStatus::Idle => {
             agent.apply(AgentCommand::Start).unwrap();
             agent.apply(AgentCommand::SessionReady).unwrap();
+        }
+        AgentStatus::Asleep => {
+            agent.apply(AgentCommand::Start).unwrap();
+            agent.apply(AgentCommand::SessionReady).unwrap();
+            agent.apply(AgentCommand::Sleep).unwrap();
         }
         AgentStatus::Running => {
             agent.apply(AgentCommand::Start).unwrap();
@@ -266,6 +295,12 @@ mod recover;
 mod same_missing;
 #[path = "agent_service/scope.rs"]
 mod scope;
+#[path = "agent_service/sessions.rs"]
+mod sessions;
+#[path = "agent_service/sleep.rs"]
+mod sleep;
+#[path = "agent_service/slots.rs"]
+mod slots;
 #[path = "agent_service/state_note.rs"]
 mod state_note;
 #[path = "agent_service/usage.rs"]

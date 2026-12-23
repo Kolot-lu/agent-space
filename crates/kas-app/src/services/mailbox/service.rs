@@ -91,8 +91,21 @@ impl MailboxService {
 
     pub(super) async fn try_deliver_on_send(&self, agent: AgentId) -> AppResult<()> {
         let status = self.load_agent(agent).await?.status().clone();
-        // Idle only on send; Running waits for `on_turn_finished`; other statuses hold.
-        if !matches!(status, AgentStatus::Idle) {
+        // Idle or Asleep (delivery wakes it) on send; Running waits for `on_turn_finished`;
+        // other statuses hold.
+        if !matches!(status, AgentStatus::Idle | AgentStatus::Asleep) {
+            return Ok(());
+        }
+        self.deliver_if_allowed(agent).await
+    }
+
+    /// Delivers unread mail to an `Idle` agent (after a queued agent started); other statuses
+    /// keep it. Loop guard applies.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the agent is missing, deliverer or storage failures.
+    pub async fn deliver_pending(&self, agent: AgentId) -> AppResult<()> {
+        if !matches!(self.load_agent(agent).await?.status(), AgentStatus::Idle) {
             return Ok(());
         }
         self.deliver_if_allowed(agent).await
