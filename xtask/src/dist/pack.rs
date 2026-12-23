@@ -1,7 +1,9 @@
 //! Archive names, packing and hashing for release files.
 
 use crate::run::{Error, run_command};
+use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 use std::process::Command;
 
@@ -65,24 +67,18 @@ pub(super) fn pack(stage: &Path, entries: &[&str], archive: &Path) -> Result<(),
     Ok(())
 }
 
-/// SHA-256 of `file` as lowercase hex, from `sha256sum` or `shasum`.
+/// SHA-256 of `file` as lowercase hex.
 pub(super) fn sha256_hex(file: &Path) -> Result<String, Error> {
-    for (program, args) in [("sha256sum", &[][..]), ("shasum", &["-a", "256"][..])] {
-        let output = Command::new(program).args(args).arg(file).output();
-        let Ok(output) = output else { continue };
-        if !output.status.success() {
-            continue;
+    let mut reader = fs::File::open(file).map_err(io_error)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 8 * 1024];
+    loop {
+        let read = reader.read(&mut buffer).map_err(io_error)?;
+        if read == 0 {
+            return Ok(hex::encode(hasher.finalize()));
         }
-        let text = String::from_utf8_lossy(&output.stdout);
-        if let Some(hash) = text
-            .split_whitespace()
-            .next()
-            .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-        {
-            return Ok(hash.to_ascii_lowercase());
-        }
+        hasher.update(&buffer[..read]);
     }
-    Err(fail("sha256sum or shasum is required to write SHA256SUMS"))
 }
 
 /// Replaces `dir` with an empty folder.

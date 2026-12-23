@@ -77,7 +77,10 @@ fn running_host(context: &Context, supervised: bool) -> Result<(Host, Running)> 
 pub(super) fn unsupervised(context: &Context) -> Result {
     let (host, mut daemon) = running_host(context, false)?;
     say("applying through the running daemon");
-    let done = host.update(&["--yes"], true)?.wait(UPDATE_TIMEOUT)?;
+    let done = host
+        .update(&["--yes"], true)?
+        .wait(UPDATE_TIMEOUT)
+        .map_err(|err| fail(format!("{err}\ndaemon output:\n{}", daemon.log_tail())))?;
     assert_updated(&done)?;
     host.wait_listening(None)?;
     if cfg!(windows) {
@@ -112,7 +115,10 @@ fn supervise(
             *daemon = host.serve(true)?;
         }
         if started.elapsed() > UPDATE_TIMEOUT {
-            return Err(fail("the supervised run did not finish in time"));
+            return Err(fail(format!(
+                "the supervised run did not finish in time; daemon output:\n{}",
+                daemon.log_tail()
+            )));
         }
         std::thread::sleep(Duration::from_millis(100));
     }

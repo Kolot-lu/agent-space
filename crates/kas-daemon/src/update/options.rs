@@ -50,8 +50,14 @@ impl UpdateOptions {
             .ok()
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| DEFAULT_FEED.to_owned());
+        // Captured now: once an update has replaced the file, Linux reports the running
+        // executable as `<path> (deleted)` and a restart could no longer find it.
+        let exe = std::env::current_exe()
+            .ok()
+            .map(|exe| resolve_exe(&exe).unwrap_or(exe));
         Self {
             feed_base: Some(base),
+            exe,
             ..Self::disabled()
         }
     }
@@ -65,5 +71,21 @@ impl UpdateOptions {
             .or_else(|| std::env::current_exe().ok())
             .unwrap_or_default();
         resolve_exe(&exe).unwrap_or(exe)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UpdateOptions;
+
+    #[test]
+    fn the_production_options_carry_the_executable_captured_at_construction() {
+        let options = UpdateOptions::from_env();
+        let running = std::env::current_exe().expect("current exe");
+        assert_eq!(
+            options.exe.as_deref(),
+            Some(running.canonicalize().expect("resolve").as_path())
+        );
+        assert_eq!(options.exe_path(), running.canonicalize().expect("resolve"));
     }
 }

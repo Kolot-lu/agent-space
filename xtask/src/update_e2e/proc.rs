@@ -71,9 +71,29 @@ impl Running {
         })
     }
 
+    /// The last lines the process printed.
+    pub(super) fn log_tail(&self) -> String {
+        let text = fs::read_to_string(&self.log).unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        lines[lines.len().saturating_sub(40)..].join("\n")
+    }
+
     /// Waits for the process to end; kills it when `timeout` passes.
     pub(super) fn wait(mut self, timeout: Duration) -> Result<Done> {
-        wait_until("a command to finish", timeout, || self.finished())
+        let started = Instant::now();
+        loop {
+            if let Some(done) = self.finished() {
+                return Ok(done);
+            }
+            if started.elapsed() > timeout {
+                return Err(fail(format!(
+                    "a command did not finish within {}s; its output:\n{}",
+                    timeout.as_secs(),
+                    self.log_tail()
+                )));
+            }
+            std::thread::sleep(POLL);
+        }
     }
 }
 
