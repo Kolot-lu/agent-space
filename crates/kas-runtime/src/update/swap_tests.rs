@@ -1,10 +1,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use super::swap::UpdateLock;
-use super::{
-    LOCK_STALE_AFTER, Os, can_install, cleanup_after_start, previous_path, resolve_exe, rollback,
-    swap,
-};
+use super::{LOCK_STALE_AFTER, Os, can_install, cleanup_after_start, rollback, swap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -94,7 +91,10 @@ fn a_symlinked_exe_swaps_the_target() {
             .file_type()
             .is_symlink()
     );
-    assert_eq!(resolve_exe(&link).unwrap(), fs::canonicalize(&exe).unwrap());
+    assert_eq!(
+        super::resolve_exe(&link).unwrap(),
+        fs::canonicalize(&exe).unwrap()
+    );
     assert!(!links.path().join("kas.prev").exists());
 }
 
@@ -155,5 +155,8 @@ fn can_install_explains_a_read_only_folder() {
     if let Err(reason) = result {
         assert!(reason.contains("package manager"), "{reason}");
     }
-    assert_eq!(previous_path(&exe, Os::Unix), dir.path().join("kas.prev"));
+    assert_eq!(
+        super::previous_path(&exe, Os::Unix),
+        dir.path().join("kas.prev")
+    );
 }
