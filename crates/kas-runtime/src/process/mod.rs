@@ -7,6 +7,7 @@ mod runner;
 mod spawner;
 mod ssh_forward;
 mod ssh_forward_set;
+mod stdin;
 
 pub use child::ChildHandle;
 pub use kill::{KILL_TREE_GRACE, kill_tree};

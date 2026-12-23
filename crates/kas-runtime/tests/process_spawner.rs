@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::process_alive;
+use common::{fixture_path, process_alive};
 #[cfg(unix)]
 use kas_app::PipedProcess;
 use kas_app::{ProcessSpawner, ProcessSpec, RunningProcess};
@@ -228,4 +228,55 @@ async fn windows_kill_tree_stops_the_root() {
     process.kill_tree().await.expect("kill_tree");
     let _ = timeout(STEP, process.wait()).await.expect("wait");
     assert_gone(pid).await;
+}
+
+/// `tests/fixtures/stdin_eof`: prints `ready`, reads stdin to EOF, then writes `marker`.
+fn stdin_eof(marker: &std::path::Path) -> ProcessSpec {
+    let fixture = fixture_path("stdin_eof").display().to_string();
+    let marker = marker.display().to_string();
+    let spec = if cfg!(windows) {
+        ProcessSpec::new("cmd.exe", std::env::temp_dir()).args(["/C".to_owned(), fixture, marker])
+    } else {
+        ProcessSpec::new("sh", std::env::temp_dir()).args([fixture, marker])
+    };
+    spec.piped_stdin()
+}
+
+/// A handle that outlives its runtime (kept by a reference cycle elsewhere) must not keep the
+/// child's stdin open. On Windows the runtime drop then waits on the child's pipe reads, so it
+/// runs on its own thread with a deadline instead of hanging the test.
+#[test]
+fn stdin_closes_when_the_runtime_drops_a_leaked_handle() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let marker = dir.path().join("eof");
+    let spec = stdin_eof(&marker);
+    let (dropped_tx, dropped_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let process = runtime.block_on(async {
+            let process = ProcessTreeSpawner::new().spawn(spec).await.expect("spawn");
+            let ready = timeout(STEP, process.next_line())
+                .await
+                .expect("ready line");
+            assert_eq!(ready.as_deref(), Some("ready"));
+            process
+        });
+        let _leaked = Box::leak(Box::new(process));
+        drop(runtime);
+        let _ = dropped_tx.send(());
+    });
+    dropped_rx
+        .recv_timeout(STEP)
+        .expect("runtime thread failed, or its drop hung on the child's open stdin");
+    let deadline = std::time::Instant::now() + STEP;
+    while !marker.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "child never read EOF on stdin"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
