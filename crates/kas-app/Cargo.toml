@@ -132,6 +132,11 @@ path = "tests/checkpoint_service.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "update_service"
+path = "tests/update_service.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "data_service"
 path = "tests/data_service.rs"
 required-features = ["testing"]

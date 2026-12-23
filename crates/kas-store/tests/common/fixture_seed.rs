@@ -273,6 +273,14 @@ fn seed_settings(conn: &Connection, version: u32) {
         )
         .expect("keep_daily");
     }
+    if version >= 39 {
+        conn.execute(
+            "INSERT INTO update_settings (id, check_enabled, install, skipped_version, last_check_at)
+             VALUES (1, 1, 'when_idle', '1.2.0', 1798000000)",
+            [],
+        )
+        .expect("update_settings");
+    }
     if version >= 12 {
         conn.execute(
             "INSERT INTO account_usage (provider, observed_at, snapshot)

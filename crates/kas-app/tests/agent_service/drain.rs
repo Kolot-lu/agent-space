@@ -1,0 +1,121 @@
+use super::*;
+use kas_app::{AppError, UPDATE_RESUME_PROMPT};
+
+fn is_update_busy(result: &AppResult<impl std::fmt::Debug>) -> bool {
+    matches!(result, Err(AppError::Busy(message)) if message == "update in progress")
+}
+
+#[tokio::test]
+async fn drain_refuses_new_work_and_lets_the_running_turn_finish() {
+    let fx = fixture();
+    let (_git, service, running) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
+    let idle_agent =
+        kas_app::testing::spawn_sample_worker(&service, running.project_id(), "idle").await;
+    let busy = service.begin_drain().await.unwrap();
+    assert_eq!(busy, vec![running.id()]);
+    assert!(service.is_draining());
+    assert_eq!(service.waiting_for().await.unwrap(), vec![running.id()]);
+
+    let send = service
+        .send_input(ProjectScope::Owner, idle_agent.id(), "more".into())
+        .await;
+    assert!(is_update_busy(&send));
+    let spawn = service
+        .spawn(
+            running.project_id(),
+            AgentName::new("late").unwrap(),
+            RoleName::new("core").unwrap(),
+            AgentKind::Worker,
+            sample_model(),
+            PermissionMode::Manual,
+        )
+        .await;
+    assert!(is_update_busy(&spawn));
+
+    // The running turn is untouched and finishes normally.
+    let mut agent = agent_row(&service, running.id()).await;
+    assert_eq!(agent.status(), &AgentStatus::Running);
+    agent.apply(AgentCommand::TurnFinished).unwrap();
+    fx.deps.agents.save(&agent).await.unwrap();
+    assert_eq!(service.waiting_for().await.unwrap().len(), 0);
+}
+
+async fn draining_worker() -> (Fixture, tempfile::TempDir, AgentService, Agent) {
+    let fx = fixture();
+    let (git, service, running) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
+    service.begin_drain().await.unwrap();
+    (fx, git, service, running)
+}
+
+#[tokio::test]
+async fn resume_list_has_busy_and_blocked_agents_and_end_drain_clears_it() {
+    let (_fx, _git, service, running) = draining_worker().await;
+    let list = service.drain_resume_list().await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].agent_id, running.id());
+    assert_eq!(Some(&list[0].session_id), running.session_id());
+
+    service.end_drain();
+    assert!(!service.is_draining());
+    assert_eq!(service.drain_resume_list().await.unwrap().len(), 0);
+    service
+        .send_input(ProjectScope::Owner, running.id(), "again".into())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn blocked_next_turn_joins_the_resume_list() {
+    let fx = fixture();
+    let (_git, service, agent) = spawn_manual_worker(&fx).await;
+    service.begin_drain().await.unwrap();
+    assert_eq!(service.drain_resume_list().await.unwrap().len(), 0);
+    let blocked = service
+        .send_input(ProjectScope::Owner, agent.id(), "next".into())
+        .await;
+    assert!(is_update_busy(&blocked));
+    let list = service.drain_resume_list().await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].agent_id, agent.id());
+}
+
+#[tokio::test]
+async fn pause_all_still_works_while_draining() {
+    let (_fx, _git, service, running) = draining_worker().await;
+    let paused = service.pause_all().await;
+    assert_eq!(paused.paused.len(), 1);
+    assert_eq!(service.waiting_for().await.unwrap().len(), 0);
+    assert_eq!(
+        agent_row(&service, running.id()).await.status(),
+        &AgentStatus::Paused
+    );
+}
+
+#[tokio::test]
+async fn resume_after_update_prompts_stopped_agents_and_lists_the_rest() {
+    let fx = fixture();
+    let (_git, service, stopped) = spawn_manual_worker(&fx).await;
+    service
+        .stop(ProjectScope::Owner, stopped.id())
+        .await
+        .unwrap();
+    let idle = kas_app::testing::spawn_sample_worker(&service, stopped.project_id(), "idle").await;
+    let entry = |agent: &Agent| kas_app::ResumeEntry {
+        agent_id: agent.id(),
+        session_id: agent.session_id().cloned().unwrap(),
+    };
+    let missing = kas_app::ResumeEntry {
+        agent_id: AgentId::from_uuid(fx.deps.ids.next_uuid()),
+        session_id: SessionId::new("gone").unwrap(),
+    };
+    let outcome = service
+        .resume_after_update(&[entry(&stopped), entry(&idle), missing.clone()])
+        .await;
+    assert_eq!(outcome.resumed, vec![stopped.id()]);
+    assert_eq!(outcome.not_resumed, vec![idle.id(), missing.agent_id]);
+    let prompts = fx.connector.session(stopped.id()).unwrap().record().prompts;
+    assert_eq!(
+        prompts.last().map(String::as_str),
+        Some(UPDATE_RESUME_PROMPT)
+    );
+}

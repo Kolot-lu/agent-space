@@ -169,3 +169,26 @@ pub fn sample_worker(id: AgentId, project: ProjectId, name: &str) -> Agent {
         PermissionMode::Manual,
     )
 }
+
+/// Spawns a [`sample_worker`]-style agent through `service`.
+///
+/// # Panics
+/// When the spawn fails (test helper).
+pub async fn spawn_sample_worker(
+    service: &crate::AgentService,
+    project: ProjectId,
+    name: &str,
+) -> Agent {
+    let template = sample_worker(AgentId::from_uuid(uuid::Uuid::nil()), project, name);
+    service
+        .spawn(
+            project,
+            template.name().clone(),
+            template.role().clone(),
+            template.kind(),
+            template.model().clone(),
+            template.permission_mode(),
+        )
+        .await
+        .expect("spawn sample worker")
+}

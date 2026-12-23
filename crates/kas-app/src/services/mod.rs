@@ -44,11 +44,13 @@ mod templates;
 mod timeline;
 mod tooling;
 mod transfer;
+mod update;
 mod usage;
 
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
-    ReleasedCheckout, RepoSyncOutcome, build_agent_graph,
+    ReleasedCheckout, RepoSyncOutcome, UPDATE_RESUME_PROMPT, UpdateResume, build_agent_graph,
+    is_busy_status,
 };
 pub(crate) use attachment::append_path_fallback;
 pub use attachment::{
@@ -150,6 +152,11 @@ pub use tooling::{
 pub use transfer::{
     CHUNK_BYTES, DownloadChunk, DownloadInfo, DownloadSource, TransferService, UPLOAD_MAX_BYTES,
     UploadState,
+};
+pub use update::{
+    CHECK_INTERVAL_SECS, IDLE_BEFORE_APPLY_SECS, MAX_ATTEMPTS, StartupAction, UpdateOutcome,
+    UpdatePhase, UpdatePorts, UpdateProgress, UpdateResult, UpdateService, UpdateStatus,
+    VersionCompare, mark_rolled_back, on_startup, on_store_failure,
 };
 pub use usage::{BudgetInput, UsageService, UsageSummary, event_tokens};
 

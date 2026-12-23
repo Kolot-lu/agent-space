@@ -22,9 +22,10 @@ use crate::ports::{
     AgentRepo, BackupInfo, BackupList, BackupReason, BackupStore, ProjectRepo, RestoreOutcome,
     SettingsRepo,
 };
+use crate::services::is_busy_status;
 use crate::unix_secs::unix_now;
 use crate::{AppError, AppResult};
-use kas_domain::AgentStatus;
+use kas_domain::Agent;
 use std::sync::{Arc, OnceLock};
 
 /// Default number of daily backups to retain.
@@ -97,6 +98,17 @@ impl DataService {
     /// Propagates store failures.
     pub async fn create(&self) -> AppResult<BackupInfo> {
         let info = self.backups.create(BackupReason::Manual).await?;
+        self.apply_retention(&info.name).await?;
+        Ok(info)
+    }
+
+    /// Creates the `before-update` backup taken right before a self-update swap, and applies
+    /// retention.
+    ///
+    /// # Errors
+    /// Propagates store failures; the update must not continue without this backup.
+    pub async fn create_before_update(&self) -> AppResult<BackupInfo> {
+        let info = self.backups.create(BackupReason::BeforeUpdate).await?;
         self.apply_retention(&info.name).await?;
         Ok(info)
     }
@@ -210,26 +222,12 @@ impl DataService {
     }
 
     async fn any_restore_blocking_agent(&self) -> AppResult<bool> {
-        let projects = self.projects.list().await?;
-        for project in projects {
+        for project in self.projects.list().await? {
             let agents = self.agents.list_by_project(project.id()).await?;
-            if agents
-                .iter()
-                .any(|agent| is_restore_blocking(agent.status()))
-            {
+            if agents.iter().map(Agent::status).any(is_busy_status) {
                 return Ok(true);
             }
         }
         Ok(false)
     }
-}
-
-fn is_restore_blocking(status: &AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::Starting
-            | AgentStatus::Running
-            | AgentStatus::WaitingPermission
-            | AgentStatus::Pausing
-    )
 }

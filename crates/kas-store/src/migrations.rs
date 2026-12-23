@@ -434,8 +434,11 @@ pub(crate) const V37: &str = include_str!("migrations/v37.sql");
 /// Schema V38: Preview screenshots and settings.
 pub(crate) const V38: &str = include_str!("migrations/v38.sql");
 
+/// Schema V39: self-update settings.
+pub(crate) const V39: &str = include_str!("migrations/v39.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 38;
+pub const LATEST: u32 = 39;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -482,6 +485,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V36", V36),
         ("V37", V37),
         ("V38", V38),
+        ("V39", V39),
     ]
 }
 
@@ -543,6 +547,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (36, V36),
         (37, V37),
         (38, V38),
+        (39, V39),
     ];
     for &(version, sql) in steps {
         if version > target {

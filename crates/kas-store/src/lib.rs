@@ -30,7 +30,7 @@ pub use repos::{
     SqlitePreviewRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo,
     SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo,
     SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo,
-    SqliteToolingRepo, SqliteUploadRepo, SqliteUsageRepo,
+    SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -183,6 +183,12 @@ impl Store {
     #[must_use]
     pub fn preview(&self) -> SqlitePreviewRepo {
         SqlitePreviewRepo::new(self.db.clone())
+    }
+
+    /// Self-update settings sharing this store's connection.
+    #[must_use]
+    pub fn update_settings(&self) -> SqliteUpdateSettings {
+        SqliteUpdateSettings::new(self.db.clone())
     }
 
     /// Stored work-report repository sharing this store's connection.

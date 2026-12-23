@@ -1,15 +1,16 @@
 //! Writing an archive into the database: the real import.
 
+use super::DataService;
 use super::choices::{
     ImportChoice, ImportMode, ImportProgress, ImportProgressFn, ImportReport, ImportRequest,
     ProjectImportReport, ProjectOutcome,
 };
 use super::import_repos::{ResolvedRepos, resolve};
-use super::{DataService, is_restore_blocking};
 use crate::events::AppEvent;
 use crate::ports::{
     ArchiveManifest, ManifestProject, ProjectImportPlan, UnpackedArchive, WriteMode,
 };
+use crate::services::is_busy_status;
 use crate::{AppError, AppResult};
 use kas_domain::ProjectId;
 
@@ -167,10 +168,7 @@ impl DataService {
             return Ok(());
         }
         let agents = self.agents.list_by_project(choice.project).await?;
-        if agents
-            .iter()
-            .any(|agent| is_restore_blocking(agent.status()))
-        {
+        if agents.iter().any(|agent| is_busy_status(agent.status())) {
             return Err(AppError::Validation(
                 "pause or stop the project's agents before replacing it".to_owned(),
             ));

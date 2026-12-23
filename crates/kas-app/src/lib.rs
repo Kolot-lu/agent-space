@@ -57,6 +57,11 @@ pub use ports::{
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};
 pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
+pub use ports::{
+    DownloadProgress, InstallMode, RECORD_FORMAT, RecordPhase, ReleaseCandidate, ReleaseFeed,
+    ResumeEntry, StagedUpdate, StoredUpdate, UpdateInstaller, UpdateRecord, UpdateSettings,
+    UpdateSettingsStore, UpdateStateFile,
+};
 pub use ports::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use ports::{PreviewRepo, ScreenshotLink, ScreenshotTaker};
@@ -103,6 +108,12 @@ pub use services::{
     DownloadSource, Exclusions, IDLE_INTERVAL, PreviewPorts, PreviewServer, PreviewService,
     ScreenshotPorts, ScreenshotRequest, ServerState, TransferService, UPLOAD_MAX_BYTES,
     UploadState, WATCHED_INTERVAL,
+};
+pub use services::{
+    CHECK_INTERVAL_SECS, IDLE_BEFORE_APPLY_SECS, MAX_ATTEMPTS, StartupAction, UPDATE_RESUME_PROMPT,
+    UpdateOutcome, UpdatePhase, UpdatePorts, UpdateProgress, UpdateResult, UpdateResume,
+    UpdateService, UpdateStatus, VersionCompare, is_busy_status, mark_rolled_back, on_startup,
+    on_store_failure,
 };
 pub use services::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,

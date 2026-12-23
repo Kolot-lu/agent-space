@@ -31,6 +31,7 @@ mod storage_marks;
 mod task;
 mod templates;
 mod tooling;
+mod update_settings;
 mod uploads;
 mod usage;
 
@@ -66,6 +67,7 @@ pub use storage_marks::SqliteStorageMarks;
 pub use task::SqliteTaskRepo;
 pub use templates::SqliteTemplateRepo;
 pub use tooling::SqliteToolingRepo;
+pub use update_settings::SqliteUpdateSettings;
 pub use uploads::SqliteUploadRepo;
 pub use usage::SqliteUsageRepo;
 

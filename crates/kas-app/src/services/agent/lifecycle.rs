@@ -25,6 +25,7 @@ impl AgentService {
         model: ModelChoice,
         permission_mode: PermissionMode,
     ) -> AppResult<Agent> {
+        self.refuse_while_draining(None)?;
         if let Some(info) = self
             .deps
             .connector
@@ -65,6 +66,7 @@ impl AgentService {
     /// has no recorded session or working directory, [`AppError::Domain`] when it is not
     /// `Stopped`, or provider failures.
     pub async fn restart(&self, id: AgentId) -> AppResult<Agent> {
+        self.refuse_while_draining(Some(id))?;
         let mut agent = self.load_agent(id).await?;
         let session_id = agent
             .session_id()
@@ -118,6 +120,7 @@ impl AgentService {
     }
 
     pub(super) async fn prompt_session(&self, id: AgentId, input: PromptInput) -> AppResult<()> {
+        self.refuse_while_draining(Some(id))?;
         let mut agent = self.load_agent(id).await?;
         let session = self.require_session(id)?;
         if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Starting) {

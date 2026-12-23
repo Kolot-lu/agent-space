@@ -40,6 +40,7 @@ impl AgentService {
     /// # Errors
     /// Returns [`AppError::NotFound`] or [`AppError::Domain`].
     pub async fn resume(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        self.refuse_while_draining(Some(id))?;
         let mut agent = self.load_scoped_agent(scope, id).await?;
         agent.apply(AgentCommand::Resume)?;
         self.save_agent(agent).await

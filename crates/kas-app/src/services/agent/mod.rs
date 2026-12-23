@@ -2,6 +2,7 @@
 
 mod activity;
 mod delivery;
+mod drain;
 mod env_guard;
 mod exec_env;
 mod launch;
@@ -21,6 +22,7 @@ mod user_message;
 mod workspace_ops;
 mod workspace_pick;
 
+pub use drain::{UPDATE_RESUME_PROMPT, UpdateResume, is_busy_status};
 pub use workspace_ops::{ReleasedCheckout, RepoSyncOutcome};
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
@@ -55,6 +57,7 @@ pub struct AgentService {
     redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
     spawn_warnings: Mutex<HashMap<AgentId, String>>,
     first_prompts: Mutex<HashSet<AgentId>>,
+    drain: Mutex<Option<Vec<AgentId>>>,
 }
 
 impl AgentService {
@@ -76,6 +79,7 @@ impl AgentService {
             redaction: Mutex::new(None),
             spawn_warnings: Mutex::new(HashMap::new()),
             first_prompts: Mutex::new(HashSet::new()),
+            drain: Mutex::new(None),
         }
     }
 

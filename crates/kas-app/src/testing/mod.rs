@@ -42,6 +42,7 @@ mod stubs;
 pub mod suites;
 mod system;
 mod transfer_files;
+mod update;
 mod user_presence;
 mod util;
 
@@ -57,7 +58,7 @@ pub use context::fake_context_service;
 pub use delivery::RecordingDeliverer;
 pub use deps::{
     main_repo, mark_bare_git_committed, memory_deps, memory_deps_with_mcp, monogram_new_project,
-    rejecting_memory_deps, sample_model, sample_worker, write_bare_git_dir,
+    rejecting_memory_deps, sample_model, sample_worker, spawn_sample_worker, write_bare_git_dir,
 };
 pub use device_crypto::FakeDeviceCrypto;
 pub use env_files::FakeEnvFiles;
@@ -107,4 +108,5 @@ pub use storage::{FakeStorageScanner, InMemoryStorageMarks, scanned};
 pub use stubs::{RejectingConnector, RejectingWorkspace};
 pub use system::{FixedClock, RecordingEventBus, SequentialIdGen};
 pub use transfer_files::FakeTransferFiles;
+pub use update::{FakeInstaller, FakeReleaseFeed, FakeStateFile, FakeUpdateSettings, UpdateLog};
 pub use user_presence::FakeUserPresence;

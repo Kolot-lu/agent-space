@@ -183,15 +183,7 @@ pub(crate) async fn seed_agent(
     session: Option<&str>,
 ) -> Agent {
     let id = AgentId::from_uuid(fx.deps.ids.next_uuid());
-    let mut agent = Agent::new(
-        id,
-        project,
-        AgentName::new(name).unwrap(),
-        RoleName::new("core").unwrap(),
-        AgentKind::Worker,
-        sample_model(),
-        PermissionMode::Manual,
-    );
+    let mut agent = kas_app::testing::sample_worker(id, project, name);
     match status {
         AgentStatus::Created => {}
         AgentStatus::Starting => {
@@ -256,6 +248,8 @@ mod checkouts;
 mod checkouts_ops;
 #[path = "agent_service/delivery_limits.rs"]
 mod delivery_limits;
+#[path = "agent_service/drain.rs"]
+mod drain;
 #[path = "agent_service/exec_env.rs"]
 mod exec_env;
 #[path = "agent_service/lifecycle.rs"]
