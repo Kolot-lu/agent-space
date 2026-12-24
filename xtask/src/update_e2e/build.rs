@@ -44,14 +44,22 @@ fn build_one(root: &Path, triple: &str, test_key_hex: &str, version: &str) -> Re
     let target = root.join("cargo");
     println!("==> building kas {version}");
     let mut dist = Command::new(std::env::current_exe().map_err(io_error)?);
-    dist.args(["dist", "--test-key", "--version", version, "--target", triple, "--out"])
-        .arg(&out)
-        .env("CARGO_TARGET_DIR", &target)
-        .env(TEST_KEY_ENV, test_key_hex)
-        // Speed over size: the update path does not care how fast the daemon runs.
-        .env("CARGO_PROFILE_RELEASE_LTO", "off")
-        .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16")
-        .env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "0");
+    dist.args([
+        "dist",
+        "--test-key",
+        "--version",
+        version,
+        "--target",
+        triple,
+        "--out",
+    ])
+    .arg(&out)
+    .env("CARGO_TARGET_DIR", &target)
+    .env(TEST_KEY_ENV, test_key_hex)
+    // Speed over size: the update path does not care how fast the daemon runs.
+    .env("CARGO_PROFILE_RELEASE_LTO", "off")
+    .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16")
+    .env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "0");
     let status = dist.status().map_err(io_error)?;
     if !status.success() {
         return Err(fail(format!("building kas {version} failed with {status}")));
