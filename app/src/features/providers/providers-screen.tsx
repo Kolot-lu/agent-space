@@ -205,7 +205,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
               </View>
               <View class="flex-row flex-wrap gap-3">
                 <View class="flex-1 min-w-[280px] max-w-[480px]">
-                  <GitToolRow tool={gitTool()} />
+                  <GitToolRow tool={gitTool()} checking={props.doctorLoading === true} />
                 </View>
                 <Panel class="flex-1 min-w-[280px] max-w-[480px] p-3.5 gap-2 border-dashed">
                   <Text class="text-[13px] font-semibold text-foreground">No terminal needed</Text>

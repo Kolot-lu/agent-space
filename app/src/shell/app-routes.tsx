@@ -6,7 +6,7 @@ import { ProjectsScreen } from "../features/projects";
 import { AppSettingsShell } from "../features/settings";
 import { WorkspaceScreen } from "../features/workspace";
 import { reviewChangesetId } from "../features/changesets";
-import { EmptyState } from "../ui";
+import { EmptyState, LoadingIndicator } from "../ui";
 import type { AppSession } from "./app-session";
 import { ChangesetReviewHost } from "./changeset-review-host";
 import { currentDevice } from "./devices/current-device";
@@ -26,6 +26,11 @@ export function AppRoutes(props: { readonly session: AppSession }) {
   const session = props.session;
   return (
     <View class="flex-1">
+      <If when={session.screen() === "starting"}>
+        <View testID="app-starting" class="flex-1 items-center justify-center bg-background">
+          <LoadingIndicator label="Starting" />
+        </View>
+      </If>
       <If when={session.screen() === "doctor"}>
         <ProvidersScreen
           store={session.providerSetup}

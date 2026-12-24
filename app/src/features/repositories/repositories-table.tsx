@@ -15,11 +15,11 @@ export function RepositoriesTable(props: {
       class="bg-card border border-border rounded-(--radius-panel) overflow-hidden"
     >
       <View class="flex-row items-center px-3.5 py-2 border-b border-border gap-2">
-        <Header class="w-[15%] flex-none" label="Name" />
-        <Header class="w-[19%] flex-none" label="Path" />
-        <Header class="w-[15%] flex-none" label="Default branch" />
-        <Header class="flex-1 min-w-0" label="Remote" />
-        <Header class="w-[22%] flex-none" label="Roles using it" />
+        <Header class="w-[13%] flex-none" label="Name" />
+        <Header class="w-[15%] flex-none" label="Path" />
+        <Header class="w-[14%] flex-none" label="Default branch" />
+        <Header class="flex-1 min-w-[80px]" label="Remote" />
+        <Header class="w-[18%] flex-none" label="Roles using it" />
         <View class="w-[140px] flex-none" />
       </View>
       <Each of={controller.repos()} key={(repo) => repo.id}>
@@ -50,18 +50,18 @@ function RepoRow(props: {
   return (
     <View
       testID={`repositories-row-${repo.name}`}
-      class="flex-row items-center px-3.5 py-2 border-b border-border gap-2"
+      class="flex-row items-start px-3.5 py-2 border-b border-border gap-2"
     >
-      <View class="w-[15%] flex-none flex-row items-center gap-1 min-w-0">
+      <View class="w-[13%] flex-none flex-row flex-wrap items-center gap-1 min-w-0">
         <Chip label={repo.name} icon="branch" />
         <If when={repo.primary === true}>
           <Chip label="primary" testID={`repositories-primary-${repo.name}`} />
         </If>
       </View>
-      <Text class="w-[19%] flex-none font-mono text-[12px] text-foreground truncate">
+      <Text class="w-[15%] flex-none font-mono text-[12px] text-foreground truncate">
         {displayHomePath(repo.path)}
       </Text>
-      <View class="w-[15%] flex-none flex-row items-center gap-1 min-w-0">
+      <View class="w-[14%] flex-none flex-row flex-wrap items-center gap-1 min-w-0">
         <Text class="font-mono text-[12px] text-foreground">{repo.default_branch}</Text>
         <StatusPill
           kind={repoStatusKind(status())}
@@ -69,10 +69,10 @@ function RepoRow(props: {
           testID={`repositories-status-${repo.name}`}
         />
       </View>
-      <Text class="flex-1 min-w-0 font-mono text-[12px] text-muted-foreground truncate">
+      <Text class="flex-1 min-w-[80px] font-mono text-[12px] text-muted-foreground truncate">
         {repo.remote ?? "—"}
       </Text>
-      <View class="w-[22%] flex-none flex-row flex-wrap gap-1">
+      <View class="w-[18%] flex-none flex-row flex-wrap gap-1">
         <Each of={props.repo.roles ?? []} key={(role) => role}>
           {(role) => <Chip label={role()} />}
         </Each>

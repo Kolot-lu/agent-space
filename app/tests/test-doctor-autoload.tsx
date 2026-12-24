@@ -28,6 +28,7 @@ function Autoload() {
   const client = fakeDoctorClient();
   session.clientRef.set(client);
   session.status.set("open");
+  session.screen.set("doctor");
   void loadDoctor(
     {
       report: session.report,

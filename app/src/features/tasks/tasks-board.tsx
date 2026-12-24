@@ -64,13 +64,13 @@ export function TasksBoard(props: TasksBoardProps) {
           contentClass="px-5 pb-5"
           horizontal
         >
-          <View class="flex-row gap-2.5 items-start min-h-[560px]">
+          <View class="flex-1 min-h-0 flex-row gap-2.5">
             <Each of={columns()} key={(column: TaskColumn) => column.id}>
               {(column) => (
                 <View
                   testID={`tasks-column-${column().id}`}
                   accessibilityLabel={column().title}
-                  class="w-[220px] flex-none rounded-(--radius) border border-border bg-surface-2 p-2 gap-2 min-h-[560px]"
+                  class="w-[220px] flex-none rounded-(--radius) border border-border bg-surface-2 p-2 gap-2 min-h-0"
                 >
                   <View class="flex-row items-center gap-1.5 px-0.5">
                     <Text class="flex-1 text-[13px] leading-[18px] font-semibold text-foreground">
@@ -85,6 +85,11 @@ export function TasksBoard(props: TasksBoardProps) {
                       </Text>
                     </View>
                   </View>
+                  <Scroll
+                    testID={`tasks-column-${column().id}-scroll`}
+                    class="flex-1 min-h-0"
+                    contentClass="gap-2"
+                  >
                   <Each of={column().tasks} key={(task: Task) => task.id}>
                     {(task) => (
                       <TaskCard
@@ -100,6 +105,7 @@ export function TasksBoard(props: TasksBoardProps) {
                       />
                     )}
                   </Each>
+                  </Scroll>
                 </View>
               )}
             </Each>

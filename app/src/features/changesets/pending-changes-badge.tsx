@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { cleanup, computed, effect, signal, untracked } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import type { DaemonClient } from "../../api";
 import type { ProjectId } from "../../generated";
@@ -17,21 +17,32 @@ export type PendingChangesBadgeProps = {
  * Pressable waiting pill: pending items across open changesets. Hidden at zero.
  */
 export function PendingChangesBadge(props: PendingChangesBadgeProps) {
-  const count = signal(0);
-  const firstId = signal<string | null>(null);
+  // Reports are keyed by the project they came from, so a project switch shows
+  // zero until the new report arrives without writing a signal inside the effect.
+  const report = signal<{
+    readonly projectId: ProjectId;
+    readonly count: number;
+    readonly firstId: string | null;
+  } | null>(null);
+  const current = computed(() => {
+    const projectId = props.projectId ?? null;
+    const last = report();
+    return props.client != null && projectId != null && last?.projectId === projectId
+      ? last
+      : null;
+  });
+  const count = () => current()?.count ?? 0;
+  const firstId = () => current()?.firstId ?? null;
   const testID = () => props.testID ?? "top-bar-pending-changes";
 
   effect(() => {
     const client = props.client ?? null;
     const projectId = props.projectId ?? null;
-    count.set(0);
-    firstId.set(null);
     if (client == null || projectId == null) {
       return;
     }
     const stop = bindPendingChanges(client, projectId, (next) => {
-      count.set(next.count);
-      firstId.set(next.firstId);
+      report.set({ projectId, count: next.count, firstId: next.firstId });
     });
     cleanup(stop);
   });
@@ -42,7 +53,7 @@ export function PendingChangesBadge(props: PendingChangesBadgeProps) {
         testID={testID()}
         accessibilityLabel={pendingChangesLabel(count())}
         onPress={() => {
-          const id = untracked(() => firstId());
+          const id = untracked(firstId);
           if (id != null) {
             openChangesetReview(id);
           }

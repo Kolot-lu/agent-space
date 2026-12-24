@@ -33,10 +33,10 @@ import { LOCAL_DEVICE } from "./devices/model";
 import { createProjectDevices } from "./project-devices";
 import { createSessionConnector } from "./session-connector";
 import { loadDoctor } from "./session-loads";
+import { createStartScreen } from "./start-screen-session";
 import { createBackgroundSession, nshQuitApp, type QuitApp } from "./background";
 
-export type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings" | "commands";
-
+export type AppScreen = "starting" | "doctor" | "projects" | "workspace" | "gallery" | "settings" | "commands";
 export type { AppSettingsSection };
 
 /**
@@ -45,7 +45,7 @@ export type { AppSettingsSection };
 export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const status = signal<ConnStatus>("idle");
   const detail = signal("starting");
-  const screen = signal<AppScreen>("doctor");
+  const screen = signal<AppScreen>("starting");
   const settingsSection = signal<AppSettingsSection>("models");
   const projectSettingsSection = signal<ProjectSettingsSection | null>(null);
   const openMemory = signal(false);
@@ -66,7 +66,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const activeDevice = signal<string>(LOCAL_DEVICE);
   const newProjectDevice = signal<string>(LOCAL_DEVICE);
   const iconCache = signal<ProjectIconCache | null>(null);
-  const providerSetup = createProviderSetupStore();
+  const providerSetup = createProviderSetupStore({ onLoaded: () => start.settle() });
   const commands = createCommandsStore();
   const sessions = createSessionsStore();
   const limits = createLimitsSession();
@@ -122,6 +122,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     app: quitApp,
   });
 
+  const start = createStartScreen({ screen, status, daemonMissing, providerSetup, refreshProjects });
   function requireOpenClient(): DaemonClient | null {
     const client = clientRef();
     if (client == null || client.status !== "open") {
@@ -156,6 +157,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   }
 
   function goToProjects(): void {
+    start.markSeen();
     createFollowUpError.set(null);
     projectSettingsSection.set(null);
     openMemory.set(false);
@@ -220,9 +222,9 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
 
   const connectSession = createSessionConnector({
     doctorState,
-    status,
+    status: start.observe(status),
     detail,
-    daemonMissing,
+    daemonMissing: start.observe(daemonMissing),
     projectsError,
     projectsLoading,
     localClient,

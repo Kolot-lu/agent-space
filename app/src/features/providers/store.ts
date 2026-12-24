@@ -41,7 +41,7 @@ type Sig<T> = {
 /**
  * Loads `provider_statuses` once, then applies push events. One action in flight per provider.
  */
-export function createProviderSetupStore() {
+export function createProviderSetupStore(options: { readonly onLoaded?: () => void } = {}) {
   const statuses = signal<ProviderSetupStatus[] | null>(null);
   const loading = signal(true);
   const error = signal<string | null>(null);
@@ -116,6 +116,7 @@ export function createProviderSetupStore() {
       error.set(errorMessage(err));
     } finally {
       loading.set(false);
+      options.onLoaded?.();
     }
   }
 

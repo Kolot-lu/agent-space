@@ -1,4 +1,4 @@
-import { cleanup, effect, signal } from "nsh";
+import { cleanup, computed, effect, signal } from "nsh";
 import {
   getStorage,
   onStorageChanged,
@@ -19,7 +19,14 @@ export function createDiskBannerController(options: {
   readonly getClient: () => DaemonClient | null;
   readonly getProjects: () => readonly Project[] | null | undefined;
 }) {
-  const model = signal<DiskBannerModel | null>(null);
+  const reported = signal<DiskBannerModel | null>(null);
+  // Nothing to report without a client or projects; derived so the effect that
+  // rebinds never has to write a signal.
+  const model = computed(() =>
+    options.getClient() == null || (options.getProjects() ?? []).length === 0
+      ? null
+      : reported(),
+  );
   let unsub: (() => void) | null = null;
   let alive = true;
 
@@ -32,7 +39,6 @@ export function createDiskBannerController(options: {
     const client = options.getClient();
     const projects = options.getProjects() ?? [];
     if (client == null || projects.length === 0) {
-      model.set(null);
       return;
     }
     await waitUntilOpen(client, () => alive);
@@ -48,7 +54,7 @@ export function createDiskBannerController(options: {
       }
     }
     if (alive) {
-      model.set(bannerFromReports(reports));
+      reported.set(bannerFromReports(reports));
     }
   }
 

@@ -25,7 +25,7 @@ export function ChangeHistoryRow(props: ChangeHistoryRowProps) {
       testID={`change-history-row-${props.sheet.id}`}
       class="min-w-0 overflow-hidden border-b border-border"
     >
-      <View class="flex-row items-center gap-2 min-w-0 px-3 py-2.5">
+      <View class="flex-row flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 px-3 py-2.5">
         <IconButton
           icon={props.expanded ? "chev-down" : "chev-right"}
           size="sm"
@@ -37,7 +37,7 @@ export function ChangeHistoryRow(props: ChangeHistoryRowProps) {
         <Text class="w-[60px] flex-none font-mono text-[12px] text-fg-3">
           {summary().shortId}
         </Text>
-        <Text class="flex-1 min-w-0 truncate text-[13px] leading-[18px] font-medium text-foreground">
+        <Text class="flex-1 min-w-[120px] truncate text-[13px] leading-[18px] font-medium text-foreground">
           {summary().title}
         </Text>
         <View class="w-[120px] flex-none">
@@ -54,14 +54,14 @@ export function ChangeHistoryRow(props: ChangeHistoryRowProps) {
         <Text class="w-20 flex-none text-[12px] text-fg-3 tabular-nums">
           {summary().when}
         </Text>
-        <View class="w-[120px] flex-none">
+        <View class="w-[148px] flex-none min-w-0">
           <StatusPill
             kind={summary().statusKind}
             label={summary().statusLabel}
             testID={`change-history-status-${props.sheet.id}`}
           />
         </View>
-        <View class="w-[84px] flex-none flex-row items-center justify-end gap-2">
+        <View class="min-w-[84px] flex-none flex-row items-center justify-end gap-2 ml-auto">
           <If when={summary().canUndo}>
             <Button
               label="Undo"
