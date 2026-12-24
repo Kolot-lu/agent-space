@@ -53,8 +53,6 @@ pub(super) struct State {
     pub(super) kill_notified: HashSet<CommandId>,
     /// Last progress publish time per running id (throttle ≤ 1/s).
     pub(super) last_progress_at: HashMap<CommandId, Instant>,
-    /// True after a tick while busy; used to emit one load sample after empty.
-    pub(super) was_busy: bool,
     /// Memory-guard warn arming and kill cool-down.
     pub(super) guard: GuardState,
     /// Finish waiters keyed by run id.
@@ -86,7 +84,6 @@ impl State {
             result_notified: HashSet::new(),
             kill_notified: HashSet::new(),
             last_progress_at: HashMap::new(),
-            was_busy: false,
             guard: GuardState::default(),
             finish_tx: HashMap::new(),
             finish_rx: HashMap::new(),
@@ -131,15 +128,6 @@ impl State {
             .count();
         let starting = self.starting.len();
         u32::try_from(running.saturating_add(starting)).unwrap_or(u32::MAX)
-    }
-
-    pub(super) fn is_busy(&self) -> bool {
-        !self.queue.is_empty()
-            || !self.starting.is_empty()
-            || self
-                .runs
-                .values()
-                .any(|run| matches!(run.status(), CommandStatus::Running { .. }))
     }
 
     pub(super) fn push_output_line(&mut self, id: CommandId, line: String) {

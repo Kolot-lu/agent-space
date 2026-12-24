@@ -38,12 +38,17 @@ pub(crate) fn storage_report(
     }
 }
 
-/// Maps a sampled disk level and free percent onto the wire DTO.
+/// Maps a sampled disk level, free percent and needed bytes onto the wire DTO.
 #[must_use]
-pub(crate) fn storage_disk(level: AppDiskLevel, free_percent: u8) -> StorageDisk {
+pub(crate) fn storage_disk(
+    level: AppDiskLevel,
+    free_percent: u8,
+    needed_bytes: u64,
+) -> StorageDisk {
     StorageDisk {
         level: disk_level(level),
         free_percent,
+        needed_bytes,
     }
 }
 

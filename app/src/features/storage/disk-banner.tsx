@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import { Banner, Button } from "../../ui";
-import { formatStorageSize } from "./format";
+import { bannerBody, bannerLead, bannerText } from "./disk-banner-text";
 
 export type DiskBannerLevel = "ok" | "warn" | "pause";
 
@@ -8,6 +8,7 @@ export type DiskBannerModel = {
   readonly level: DiskBannerLevel;
   readonly freePercent: number;
   readonly freeBytes: number;
+  readonly neededBytes: number;
   readonly autoCleanedBytes?: number;
   readonly projectId: string;
 };
@@ -50,26 +51,4 @@ export function DiskStorageBanner(props: DiskStorageBannerProps) {
       </Banner>
     </If>
   );
-}
-
-function bannerLead(disk: DiskBannerModel): string {
-  if (disk.level === "pause") {
-    return "Disk full:";
-  }
-  return `Disk almost full: ${disk.freePercent} % free (${formatStorageSize(disk.freeBytes)}).`;
-}
-
-function bannerBody(disk: DiskBannerModel): string {
-  if (disk.level === "pause") {
-    const extra =
-      disk.autoCleanedBytes != null
-        ? ` Safe space was cleaned automatically (${formatStorageSize(disk.autoCleanedBytes)}).`
-        : "";
-    return `new agent workspaces are paused until 15 % / 20 GB free.${extra}`;
-  }
-  return "Free space in Storage.";
-}
-
-function bannerText(disk: DiskBannerModel): string {
-  return `${bannerLead(disk)} ${bannerBody(disk)}`;
 }

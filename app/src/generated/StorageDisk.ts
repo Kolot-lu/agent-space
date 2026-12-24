@@ -12,4 +12,8 @@ level: DiskLevel,
 /**
  * Free space as a percent of the volume, `0..=100`.
  */
-free_percent: number, };
+free_percent: number, 
+/**
+ * Free bytes the volume needs before it leaves `level`; `0` when `level` is `ok`.
+ */
+needed_bytes: number, };

@@ -139,19 +139,21 @@ async fn scan_fills_volume_bytes_when_the_probe_snapshot_omits_them() {
 async fn disk_banner_reflects_warn_and_pause() {
     let fx = fx().await;
     fx.scanner.set_volume_space(30 * GIB, 50 * GIB);
-    let (level, percent) = fx.storage.disk_banner(fx.project.id()).await;
+    let (level, percent, _) = fx.storage.disk_banner(fx.project.id()).await;
     assert_eq!(level, DiskLevel::Ok);
     assert_eq!(percent, 60);
 
-    fx.scanner.set_volume_space(12 * GIB, 50 * GIB);
+    fx.scanner.set_volume_space(6 * GIB, 50 * GIB);
     fx.storage.check_disk().await;
     assert_eq!(fx.storage.disk_level(fx.project.id()), DiskLevel::Warn);
-    assert_eq!(fx.storage.disk_free_percent(fx.project.id()), 24);
+    assert_eq!(fx.storage.disk_free_percent(fx.project.id()), 12);
 
     fx.scanner.set_volume_space(4 * GIB, 50 * GIB);
     fx.storage.check_disk().await;
     assert_eq!(fx.storage.disk_level(fx.project.id()), DiskLevel::Pause);
     assert_eq!(fx.storage.disk_free_percent(fx.project.id()), 8);
+    let (_, _, needed) = fx.storage.disk_banner(fx.project.id()).await;
+    assert_eq!(needed, 15 * GIB / 2);
 }
 
 #[tokio::test]
@@ -160,7 +162,7 @@ async fn disk_level_change_publishes_storage_changed() {
     fx.scanner.set_volume_space(30 * GIB, 50 * GIB);
     fx.storage.check_disk().await;
     let before = storage_changed(&fx);
-    fx.scanner.set_volume_space(12 * GIB, 50 * GIB);
+    fx.scanner.set_volume_space(6 * GIB, 50 * GIB);
     fx.storage.check_disk().await;
     assert!(storage_changed(&fx) > before);
     let after_warn = storage_changed(&fx);

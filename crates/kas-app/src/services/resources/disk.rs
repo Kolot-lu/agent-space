@@ -1,6 +1,6 @@
 //! Pure disk-space level with warn/pause hysteresis.
 
-use super::profile_table::{DISK_RESUME_GIB, DISK_RESUME_POINTS, disk_policy_for};
+use super::profile_table::{BYTES_PER_GIB, DISK_RESUME_GIB, DISK_RESUME_POINTS, disk_policy_for};
 use crate::ports::DeviceProfile;
 
 /// Free-space severity for one volume.
@@ -16,9 +16,11 @@ pub enum DiskLevel {
 
 /// Maps free/total bytes and the previous level onto [`DiskLevel`].
 ///
-/// Warn and pause trigger when free space is below the profile percent **or** the
-/// GiB floor. Leaving either level needs [`DISK_RESUME_POINTS`] and
-/// [`DISK_RESUME_GIB`] of extra headroom. Unknown volumes (`total == 0`) stay [`DiskLevel::Ok`].
+/// A line is crossed when free space is below the **smaller** of the profile
+/// percent of the volume and the GiB floor, so big disks use the floor and small
+/// disks the percent. Leaving a level needs [`DISK_RESUME_POINTS`] and
+/// [`DISK_RESUME_GIB`] of extra headroom on the same rule. Unknown volumes
+/// (`total == 0`) stay [`DiskLevel::Ok`].
 #[must_use]
 pub(crate) fn disk_level(
     profile: DeviceProfile,
@@ -76,13 +78,41 @@ fn hold_or_recover(
 }
 
 fn below(free: u64, total: u64, percent: u8, floor: u64) -> bool {
-    disk_free_percent(free, total) < percent || free < floor
+    free < line_bytes(total, percent, floor)
 }
 
 fn left_line(free: u64, total: u64, percent: u8, floor: u64) -> bool {
-    let resume_percent = percent.saturating_add(DISK_RESUME_POINTS);
-    let resume_bytes = floor.saturating_add(DISK_RESUME_GIB.saturating_mul(1 << 30));
-    disk_free_percent(free, total) >= resume_percent && free >= resume_bytes
+    free >= resume_bytes(total, percent, floor)
+}
+
+/// Free bytes under which a line is crossed: `min(percent of total, floor)`.
+fn line_bytes(total: u64, percent: u8, floor: u64) -> u64 {
+    percent_bytes(total, percent).min(floor)
+}
+
+/// Free bytes needed to leave a line again (hysteresis on the same min rule).
+fn resume_bytes(total: u64, percent: u8, floor: u64) -> u64 {
+    line_bytes(
+        total,
+        percent.saturating_add(DISK_RESUME_POINTS),
+        floor.saturating_add(DISK_RESUME_GIB.saturating_mul(BYTES_PER_GIB)),
+    )
+}
+
+fn percent_bytes(total: u64, percent: u8) -> u64 {
+    let bytes = u128::from(total) * u128::from(percent) / 100;
+    u64::try_from(bytes).unwrap_or(u64::MAX)
+}
+
+/// Free bytes the volume needs before it leaves `level`; `0` for [`DiskLevel::Ok`].
+#[must_use]
+pub(crate) fn disk_needed_bytes(profile: DeviceProfile, level: DiskLevel, total: u64) -> u64 {
+    let policy = disk_policy_for(profile);
+    match level {
+        DiskLevel::Ok => 0,
+        DiskLevel::Warn => resume_bytes(total, policy.warn_percent, policy.warn_bytes),
+        DiskLevel::Pause => resume_bytes(total, policy.pause_percent, policy.pause_bytes),
+    }
 }
 
 #[cfg(test)]
@@ -106,71 +136,51 @@ mod tests {
     }
 
     #[test]
-    fn dedicated_and_personal_enter_warn_and_pause() {
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 12, 50, DiskLevel::Ok),
-            DiskLevel::Ok
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 6, 50, DiskLevel::Ok),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 4, 50, DiskLevel::Ok),
-            DiskLevel::Pause
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 12, 200, DiskLevel::Ok),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 18, 100, DiskLevel::Ok),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 9, 100, DiskLevel::Ok),
-            DiskLevel::Pause
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 16, 80, DiskLevel::Ok),
-            DiskLevel::Warn
-        );
+    fn small_volumes_use_the_percent_line() {
+        let ok = DiskLevel::Ok;
+        assert_eq!(level(DeviceProfile::Dedicated, 12, 50, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Dedicated, 6, 50, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Dedicated, 4, 50, ok), DiskLevel::Warn);
+        assert_eq!(level(DeviceProfile::Dedicated, 2, 50, ok), DiskLevel::Pause);
+        assert_eq!(level(DeviceProfile::Personal, 16, 64, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Personal, 9, 64, ok), DiskLevel::Warn);
+        assert_eq!(level(DeviceProfile::Personal, 6, 64, ok), DiskLevel::Pause);
+    }
+
+    #[test]
+    fn big_volumes_use_the_gib_floor() {
+        let ok = DiskLevel::Ok;
+        assert_eq!(level(DeviceProfile::Personal, 30, 460, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Personal, 21, 460, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Personal, 15, 460, ok), DiskLevel::Warn);
+        assert_eq!(level(DeviceProfile::Personal, 9, 460, ok), DiskLevel::Pause);
+        assert_eq!(level(DeviceProfile::Dedicated, 12, 200, ok), DiskLevel::Ok);
+        assert_eq!(level(DeviceProfile::Dedicated, 9, 200, ok), DiskLevel::Warn);
     }
 
     #[test]
     fn hysteresis_holds_until_resume_headroom() {
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 7, 50, DiskLevel::Pause),
-            DiskLevel::Pause
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 10, 50, DiskLevel::Pause),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 12, 50, DiskLevel::Warn),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Dedicated, 15, 50, DiskLevel::Warn),
-            DiskLevel::Ok
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 12, 100, DiskLevel::Pause),
-            DiskLevel::Pause
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 15, 100, DiskLevel::Pause),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 24, 100, DiskLevel::Warn),
-            DiskLevel::Warn
-        );
-        assert_eq!(
-            level(DeviceProfile::Personal, 25, 100, DiskLevel::Warn),
-            DiskLevel::Ok
-        );
+        use DiskLevel::{Ok, Pause, Warn};
+        assert_eq!(level(DeviceProfile::Dedicated, 4, 50, Pause), Pause);
+        assert_eq!(level(DeviceProfile::Dedicated, 6, 50, Pause), Warn);
+        assert_eq!(level(DeviceProfile::Dedicated, 7, 50, Warn), Warn);
+        assert_eq!(level(DeviceProfile::Dedicated, 8, 50, Warn), Ok);
+        assert_eq!(level(DeviceProfile::Personal, 12, 100, Pause), Pause);
+        assert_eq!(level(DeviceProfile::Personal, 15, 100, Pause), Warn);
+        assert_eq!(level(DeviceProfile::Personal, 19, 100, Warn), Warn);
+        assert_eq!(level(DeviceProfile::Personal, 20, 100, Warn), Ok);
+        assert_eq!(level(DeviceProfile::Personal, 24, 460, Warn), Warn);
+        assert_eq!(level(DeviceProfile::Personal, 25, 460, Warn), Ok);
+    }
+
+    #[test]
+    fn needed_bytes_follow_the_same_rule() {
+        let personal = DeviceProfile::Personal;
+        let needed = |level, total_gib: u64| disk_needed_bytes(personal, level, total_gib * GIB);
+        assert_eq!(needed(DiskLevel::Ok, 460), 0);
+        assert_eq!(needed(DiskLevel::Pause, 460), 15 * GIB);
+        assert_eq!(needed(DiskLevel::Warn, 460), 25 * GIB);
+        assert_eq!(needed(DiskLevel::Pause, 64), 64 * GIB * 15 / 100);
     }
 
     #[test]

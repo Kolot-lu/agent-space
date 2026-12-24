@@ -20,8 +20,8 @@ export function mountStorageNav(start: "projects" | "resources"): void {
     const project = sampleProject({ root: "/tmp/shop-api" });
     const state: StorageFakeState = {
       report: sampleStorageReport({
-        disk: { level: "warn", free_percent: 8 },
-        volume_free_bytes: 36 * GB,
+        disk: { level: "warn", free_percent: 4, needed_bytes: 25 * GB },
+        volume_free_bytes: 18 * GB,
       }),
       project,
       getStorageCount: 0,

@@ -137,16 +137,16 @@ function reportFor(view: StorageHarnessView) {
   }
   if (view === "warn") {
     return sampleStorageReport({
-      volume_free_bytes: 36 * GB,
+      volume_free_bytes: 18 * GB,
       volume_total_bytes: 460 * GB,
-      disk: { level: "warn", free_percent: 8 },
+      disk: { level: "warn", free_percent: 4, needed_bytes: 25 * GB },
     });
   }
   if (view === "paused" || view === "pausedDedicated") {
     return sampleStorageReport({
-      volume_free_bytes: 14 * GB,
+      volume_free_bytes: 8 * GB,
       volume_total_bytes: 460 * GB,
-      disk: { level: "pause", free_percent: 3 },
+      disk: { level: "pause", free_percent: 2, needed_bytes: 15 * GB },
       last_auto_cleanup:
         view === "pausedDedicated"
           ? { at: Date.parse("2026-12-20T11:50:00Z"), freed_bytes: 4.3 * GB }
@@ -160,24 +160,27 @@ function diskFor(view: StorageHarnessView): DiskBannerModel | null {
   if (view === "warn" || view === "bannerWarn") {
     return {
       level: "warn",
-      freePercent: 8,
-      freeBytes: 36 * GB,
+      freePercent: 4,
+      freeBytes: 18 * GB,
+      neededBytes: 25 * GB,
       projectId: SAMPLE_STORAGE_PROJECT_ID,
     };
   }
   if (view === "paused") {
     return {
       level: "pause",
-      freePercent: 3,
-      freeBytes: 14 * GB,
+      freePercent: 2,
+      freeBytes: 8 * GB,
+      neededBytes: 15 * GB,
       projectId: SAMPLE_STORAGE_PROJECT_ID,
     };
   }
   if (view === "pausedDedicated") {
     return {
       level: "pause",
-      freePercent: 3,
-      freeBytes: 14 * GB,
+      freePercent: 2,
+      freeBytes: 8 * GB,
+      neededBytes: 15 * GB,
       autoCleanedBytes: 4.3 * GB,
       projectId: SAMPLE_STORAGE_PROJECT_ID,
     };
@@ -185,8 +188,9 @@ function diskFor(view: StorageHarnessView): DiskBannerModel | null {
   if (view === "bannerPause") {
     return {
       level: "pause",
-      freePercent: 3,
-      freeBytes: 14 * GB,
+      freePercent: 2,
+      freeBytes: 8 * GB,
+      neededBytes: 15 * GB,
       projectId: SAMPLE_STORAGE_PROJECT_ID,
     };
   }
@@ -195,6 +199,7 @@ function diskFor(view: StorageHarnessView): DiskBannerModel | null {
       level: "ok",
       freePercent: 40,
       freeBytes: 61 * GB,
+      neededBytes: 0,
       projectId: SAMPLE_STORAGE_PROJECT_ID,
     };
   }

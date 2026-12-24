@@ -107,6 +107,7 @@ fn storage_report_and_cleanup_output_shapes() {
         disk: StorageDisk {
             level: DiskLevel::Ok,
             free_percent: 90,
+            needed_bytes: 0,
         },
         last_auto_cleanup: None,
     };
@@ -137,7 +138,7 @@ fn storage_report_and_cleanup_output_shapes() {
                 "volume_free_bytes": 9,
                 "volume_total_bytes": 10,
                 "scanning": false,
-                "disk": { "level": "ok", "free_percent": 90 }
+                "disk": { "level": "ok", "free_percent": 90, "needed_bytes": 0 }
             }
         }),
     );
@@ -172,15 +173,17 @@ fn storage_disk_and_auto_cleanup_shapes() {
         &StorageDisk {
             level: DiskLevel::Warn,
             free_percent: 8,
+            needed_bytes: 5,
         },
-        json!({ "level": "warn", "free_percent": 8 }),
+        json!({ "level": "warn", "free_percent": 8, "needed_bytes": 5 }),
     );
     assert_wire(
         &StorageDisk {
             level: DiskLevel::Pause,
             free_percent: 4,
+            needed_bytes: 6,
         },
-        json!({ "level": "pause", "free_percent": 4 }),
+        json!({ "level": "pause", "free_percent": 4, "needed_bytes": 6 }),
     );
     assert_wire(
         &AutoCleanup {

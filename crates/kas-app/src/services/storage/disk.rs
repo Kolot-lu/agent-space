@@ -15,6 +15,7 @@ use std::path::PathBuf;
 pub(super) struct ProjectDisk {
     pub(super) level: DiskLevel,
     pub(super) free_percent: u8,
+    pub(super) total_bytes: u64,
 }
 
 struct VolumeGroup {
@@ -94,7 +95,11 @@ impl StorageService {
         let (free, total) = self.deps.scanner.volume_space(&group.path).await;
         let profile = self.deps.governor.budget().profile;
         let level = disk_level(profile, free, total, group.previous);
-        self.store_volume(&group.projects, level, disk_free_percent(free, total));
+        self.store_volume(
+            &group.projects,
+            level,
+            (disk_free_percent(free, total), total),
+        );
         if level == group.previous {
             return;
         }
@@ -108,21 +113,26 @@ impl StorageService {
                 .await;
             let (free, total) = self.deps.scanner.volume_space(&group.path).await;
             let recovered = disk_level(profile, free, total, DiskLevel::Pause);
-            self.store_volume(&group.projects, recovered, disk_free_percent(free, total));
+            self.store_volume(
+                &group.projects,
+                recovered,
+                (disk_free_percent(free, total), total),
+            );
             if recovered != level {
                 self.publish_projects(&group.projects);
             }
         }
     }
 
-    fn store_volume(&self, projects: &[Project], level: DiskLevel, free_percent: u8) {
+    fn store_volume(&self, projects: &[Project], level: DiskLevel, sample: (u8, u64)) {
         let mut disk = lock(&self.disk);
         for project in projects {
             disk.insert(
                 project.id(),
                 ProjectDisk {
                     level,
-                    free_percent,
+                    free_percent: sample.0,
+                    total_bytes: sample.1,
                 },
             );
         }

@@ -80,7 +80,7 @@ async fn warn_note_once_then_pause_queues_and_refuses_worktree() {
     volume_at(&fx, &fx.storage, 30, 50).await;
     assert_eq!(fx.deliverer.recorded().len(), 0);
 
-    volume_at(&fx, &fx.storage, 12, 50).await;
+    volume_at(&fx, &fx.storage, 6, 50).await;
     assert_eq!(fx.deliverer.recorded().len(), 1);
     fx.storage.check_disk().await;
     assert_eq!(fx.deliverer.recorded().len(), 1);
@@ -134,7 +134,7 @@ async fn pause_to_warn_sends_no_note() {
     let after_pause = fx.deliverer.recorded().len();
     assert_ne!(after_pause, 0);
 
-    volume_at(&fx, &fx.storage, 16, 50).await;
+    volume_at(&fx, &fx.storage, 8, 50).await;
     assert!(!fx.storage.disk_paused(fx.project.id()));
     assert_eq!(fx.deliverer.recorded().len(), after_pause);
 }
@@ -154,6 +154,6 @@ async fn dedicated_pause_runs_cleanup() {
         10,
     )]);
     storage.scan_now(fx.project.id()).await.unwrap();
-    volume_at(&fx, &storage, 4, 50).await;
+    volume_at(&fx, &storage, 2, 50).await;
     assert_ne!(fx.scanner.removed().len(), 0);
 }

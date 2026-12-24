@@ -1,6 +1,7 @@
 //! Cwd validation, list/load and finished-window eviction.
 
 use super::support::{await_status, fixture, other_req, quick_script, run_heavy};
+use kas_app::testing::FakeSystemMonitor;
 use kas_app::{AppEvent, CommandFilter, ProjectScope};
 use kas_domain::{CommandStatus, WaitMode};
 use std::path::PathBuf;
@@ -89,4 +90,23 @@ async fn finished_window_evicts_old_runs() {
             .is_ok()
     );
     assert!(fx.service.output(ProjectScope::Owner, ids[0], 10).is_err());
+}
+
+#[tokio::test]
+async fn idle_ticks_keep_publishing_fresh_load() {
+    let fx = fixture().await;
+    for ram in [40u8, 55, 70] {
+        fx.monitor.set_load(FakeSystemMonitor::load_with_ram(ram));
+        fx.service.tick().await;
+    }
+    let seen: Vec<u8> = fx
+        .bus
+        .published()
+        .into_iter()
+        .filter_map(|event| match event {
+            AppEvent::SystemLoadSampled { load, .. } => Some(load.ram_used_percent),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(seen, vec![40, 55, 70]);
 }

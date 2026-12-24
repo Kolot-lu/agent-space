@@ -102,6 +102,8 @@ pub struct StorageDisk {
     pub level: DiskLevel,
     /// Free space as a percent of the volume, `0..=100`.
     pub free_percent: u8,
+    /// Free bytes the volume needs before it leaves `level`; `0` when `level` is `ok`.
+    pub needed_bytes: u64,
 }
 
 /// Last Dedicated-profile pause cleanup that freed space for this project.

@@ -155,7 +155,7 @@ export function sampleStorageReport(
     volume_free_bytes: 61 * GB,
     volume_total_bytes: 460 * GB,
     scanning: false,
-    disk: { level: "ok", free_percent: 13 },
+    disk: { level: "ok", free_percent: 13, needed_bytes: 0 },
   };
   return { ...report, ...overrides };
 }

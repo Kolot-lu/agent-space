@@ -3,7 +3,7 @@
 use super::StorageService;
 use super::resolve_zone;
 use crate::services::lock;
-use crate::services::resources::{DiskLevel, disk_free_percent};
+use crate::services::resources::{DiskLevel, disk_free_percent, disk_needed_bytes};
 use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{ProjectId, StorageItem, StorageItemId, StorageReport};
 use std::path::PathBuf;
@@ -71,12 +71,17 @@ impl StorageService {
             .map_or(DiskLevel::Ok, |state| state.level)
     }
 
-    /// Banner disk state: stored level/percent, or `ok` with the volume's real percent.
-    pub async fn disk_banner(&self, project: ProjectId) -> (DiskLevel, u8) {
-        if let Some(state) = lock(&self.disk).get(&project).copied() {
-            return (state.level, state.free_percent);
+    /// Banner disk state: stored level and percent plus the free bytes needed to leave
+    /// that level, or `ok` with the volume's real percent when nothing was sampled yet.
+    pub async fn disk_banner(&self, project: ProjectId) -> (DiskLevel, u8, u64) {
+        let stored = lock(&self.disk).get(&project).copied();
+        if let Some(state) = stored {
+            let profile = self.deps.governor.budget().profile;
+            let needed = disk_needed_bytes(profile, state.level, state.total_bytes);
+            return (state.level, state.free_percent, needed);
         }
-        self.unsampled_banner(project).await
+        let (level, percent) = self.unsampled_banner(project).await;
+        (level, percent, 0)
     }
 
     /// In-memory last Dedicated pause cleanup for `project`, if any.

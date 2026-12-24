@@ -101,6 +101,7 @@ export function bannerFromReports(
     level: worst.disk.level,
     freePercent: worst.disk.free_percent,
     freeBytes: worst.volume_free_bytes,
+    neededBytes: worst.disk.needed_bytes,
     autoCleanedBytes: worst.last_auto_cleanup?.freed_bytes,
     projectId: worst.project_id,
   };

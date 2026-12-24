@@ -80,12 +80,12 @@ impl Handler {
     }
 
     async fn storage_success(&self, project: DomainProjectId, report: AppReport) -> Outcome {
-        let (level, free_percent) = self.storage.disk_banner(project).await;
+        let (level, free_percent, needed_bytes) = self.storage.disk_banner(project).await;
         Outcome::Success {
             output: CommandOutput::Storage {
                 report: mapping::storage_report(
                     &report,
-                    mapping::storage_disk(level, free_percent),
+                    mapping::storage_disk(level, free_percent, needed_bytes),
                     self.storage.last_auto_cleanup(project),
                 ),
             },

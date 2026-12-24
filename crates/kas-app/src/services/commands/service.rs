@@ -88,16 +88,12 @@ impl CommandService {
                     .bus
                     .publish(AppEvent::CommandSaved { run: snapshot });
             }
-            let busy = state.is_busy();
-            if busy || state.was_busy {
-                publish_load(
-                    self.deps.bus.as_ref(),
-                    load.clone(),
-                    state.running_heavy(),
-                    state.limits.clone(),
-                );
-            }
-            state.was_busy = busy;
+            publish_load(
+                self.deps.bus.as_ref(),
+                load.clone(),
+                state.running_heavy(),
+                state.limits.clone(),
+            );
             requeue_waiting(
                 &mut state,
                 &load,

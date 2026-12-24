@@ -192,7 +192,7 @@ test("disk banner levels render warn and pause, hide when ok", async () => {
     height: 200,
   });
   await warn.waitFor("id:storage-disk-banner");
-  expect(joined(warn)).toContain("Disk almost full: 8 % free (36 GB)");
+  expect(joined(warn)).toContain("Disk almost full: 18 GB free.");
 
   const pause = await open("./tests/test-storage-banner-pause.tsx", {
     platform: "macos",
@@ -200,8 +200,8 @@ test("disk banner levels render warn and pause, hide when ok", async () => {
     height: 200,
   });
   await pause.waitFor("id:storage-disk-banner");
-  expect(joined(pause)).toContain("Disk full:");
+  expect(joined(pause)).toContain("Disk full: 8 GB free.");
   expect(joined(pause)).toContain(
-    "new agent workspaces are paused until 15 % / 20 GB free.",
+    "New agent workspaces are paused until 15 GB is free.",
   );
 });
