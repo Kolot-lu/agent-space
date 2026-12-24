@@ -55,7 +55,7 @@ async fn resume_list_has_busy_and_blocked_agents_and_end_drain_clears_it() {
     assert_eq!(list[0].agent_id, running.id());
     assert_eq!(Some(&list[0].session_id), running.session_id());
 
-    service.end_drain();
+    service.end_drain().await;
     assert!(!service.is_draining());
     assert_eq!(service.drain_resume_list().await.unwrap().len(), 0);
     service
@@ -117,5 +117,50 @@ async fn resume_after_update_prompts_stopped_agents_and_lists_the_rest() {
     assert_eq!(
         prompts.last().map(String::as_str),
         Some(UPDATE_RESUME_PROMPT)
+    );
+}
+
+/// Cap 1, drain set, the live agent stopped while a second one waits: `(git, service, queued)`.
+async fn queued_behind_a_stop_while_draining(
+    fx: &Fixture,
+) -> (tempfile::TempDir, AgentService, Agent) {
+    fx.connector.assign_pids();
+    let (git, project) = create_project(fx).await.unwrap();
+    let service = agents(fx);
+    service.set_live_cap(1);
+    let live = spawn_kind(&service, project.id(), "live", AgentKind::Worker).await;
+    let queued = spawn_kind(&service, project.id(), "queued", AgentKind::Worker).await;
+    service.begin_drain().await.unwrap();
+    service.stop(ProjectScope::Owner, live.id()).await.unwrap();
+    (git, service, queued)
+}
+
+fn queued_ids(service: &AgentService) -> Vec<AgentId> {
+    let (_, _, waiting) = service.slots_snapshot();
+    waiting.into_iter().map(|entry| entry.agent).collect()
+}
+
+#[tokio::test]
+async fn a_stop_while_draining_starts_no_queued_agent() {
+    let fx = fixture();
+    let (_git, service, queued) = queued_behind_a_stop_while_draining(&fx).await;
+    assert_eq!(queued_ids(&service), vec![queued.id()]);
+    assert!(fx.connector.session(queued.id()).is_none());
+    assert_eq!(
+        agent_row(&service, queued.id()).await.status(),
+        &AgentStatus::Created
+    );
+}
+
+#[tokio::test]
+async fn ending_the_drain_starts_the_queued_agent() {
+    let fx = fixture();
+    let (_git, service, queued) = queued_behind_a_stop_while_draining(&fx).await;
+    service.end_drain().await;
+    assert_eq!(queued_ids(&service), Vec::<AgentId>::new());
+    assert!(fx.connector.session(queued.id()).is_some());
+    assert_ne!(
+        agent_row(&service, queued.id()).await.status(),
+        &AgentStatus::Created
     );
 }

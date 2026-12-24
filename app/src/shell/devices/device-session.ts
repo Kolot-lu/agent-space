@@ -4,6 +4,7 @@ import {
   createRemoteClient,
   defaultDaemonDataDir,
   deviceOps,
+  ensureSidecarRunning,
   forwardOps,
   errorMessage,
   hasStoredDevices,
@@ -31,6 +32,8 @@ export type DeviceSessionOptions = {
   readonly localVersion: () => string | null;
   /** Test seam: replaces starting `kas connect`. */
   readonly connect?: () => Promise<{ sidecar: SidecarClient; token: string } | null>;
+  /** Test seam: replaces making sure `kas connect` runs again after it exited with its daemon. */
+  readonly ensureSidecar?: () => Promise<unknown>;
   readonly createClient?: Parameters<typeof createDeviceRegistry>[0]["createClient"];
   /** A remote daemon rejected the hello for a protocol mismatch and offers a maintenance session. */
   readonly onMismatch?: (device: string, client: DaemonClient) => void;
@@ -51,6 +54,8 @@ async function connectIfDevices(): Promise<{ sidecar: SidecarClient; token: stri
   return { sidecar, token: await readSidecarToken(dataDir) };
 }
 
+const ensureDefaultSidecar = () => ensureSidecarRunning({ dataDir: defaultDaemonDataDir() });
+
 /**
  * Devices of the app: registry of per-device clients, the switcher filter, the
  * combined "needs you" list and the reconnect notes.
@@ -63,6 +68,8 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   const watched = new Map<string, () => void>();
   let token = "";
   let sidecar: SidecarClient | null = null;
+  let unlink: (() => void) | null = null;
+  let reviving = false;
   const forwards = signal<ForwardOps | undefined>(undefined);
 
   const registry: DeviceRegistry = createDeviceRegistry({
@@ -139,10 +146,30 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     }
   }
 
+  /**
+   * The sidecar follows its daemon and exits a few seconds after it stops. While the
+   * local daemon answers, a sidecar that is gone is started again; the existing client
+   * reconnects to it by itself.
+   */
+  async function revive(): Promise<void> {
+    if (reviving || options.localClient()?.status !== "open") {
+      return;
+    }
+    reviving = true;
+    try {
+      await (options.ensureSidecar ?? ensureDefaultSidecar)();
+      linkError.set(null);
+    } catch (error) {
+      linkError.set(errorMessage(error));
+    } finally {
+      reviving = false;
+    }
+  }
+
   async function start(): Promise<void> {
     options.onStart?.();
     if (sidecar != null) {
-      return;
+      return revive();
     }
     try {
       const link = await (options.connect ?? connectIfDevices)();
@@ -153,6 +180,11 @@ export function createDeviceSession(options: DeviceSessionOptions) {
       forwards.set(forwardOps(link.sidecar));
       token = link.token;
       linkError.set(null);
+      unlink = link.sidecar.onLink((up) => {
+        if (!up) {
+          void revive();
+        }
+      });
       await registry.attach(link.sidecar, deviceOps(link.sidecar));
     } catch (error) {
       linkError.set(errorMessage(error));
@@ -198,6 +230,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
       watched.forEach((stop) => stop());
       watched.clear();
       registry.dispose();
+      unlink?.();
       sidecar?.stop();
     },
     isLocal: (id: string) => id === LOCAL_DEVICE,

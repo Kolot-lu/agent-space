@@ -26,6 +26,8 @@ pub enum Commands {
     Doctor,
     /// Stop all agent commands and pause every pausable agent (UI Panic).
     Panic(PanicArgs),
+    /// Stop the running daemon (and the sidecar that follows it).
+    Stop(StopArgs),
     /// List or restore database backups (works offline).
     Backup(BackupArgs),
     /// Resolve agent secrets and run a program with masked output.
@@ -53,6 +55,9 @@ pub struct ConnectArgs {
     /// Data directory for `devices.json`, `client.key` and `connect.token`.
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
+    /// Exit once the daemon at this address stopped answering (for a sidecar the app starts).
+    #[arg(long)]
+    pub exit_with_daemon: Option<SocketAddr>,
 }
 
 /// Arguments of `kas export`.
@@ -160,11 +165,50 @@ pub struct ServeArgs {
 }
 
 /// How `kas serve` was started.
-#[derive(Debug, Clone, Copy, Default, clap::Args)]
+#[derive(Debug, Clone, Copy, clap::Args)]
 pub struct ServeMode {
     /// Set by `kas service` units; restart after an update by exiting with code 75.
     #[arg(long)]
     pub supervised: bool,
+    /// Who starts the daemon. `app`: it moves to the background (log in `<data dir>/logs`),
+    /// survives the app's exit, and stops by itself after a quiet period with no app.
+    #[arg(long, value_enum)]
+    pub started_by: Option<StartedByArg>,
+    /// Set on the background copy `--started-by app` starts.
+    #[arg(long, hide = true)]
+    pub detached: bool,
+    /// Quiet time before an app-started daemon stops by itself.
+    #[arg(long, hide = true, default_value_t = 600)]
+    pub idle_exit_secs: u64,
+}
+
+/// `--started-by` values of `kas serve`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum StartedByArg {
+    /// The desktop app.
+    App,
+    /// A service unit (same as `--supervised` for the welcome info).
+    Service,
+    /// By hand (the default).
+    Manual,
+}
+
+impl ServeMode {
+    /// Who started the process: `--supervised` means a service unit.
+    #[must_use]
+    pub fn started_by(self) -> kas_server::StartedBy {
+        match (self.supervised, self.started_by) {
+            (true, _) | (false, Some(StartedByArg::Service)) => kas_server::StartedBy::Service,
+            (false, Some(StartedByArg::App)) => kas_server::StartedBy::App,
+            (false, Some(StartedByArg::Manual) | None) => kas_server::StartedBy::Manual,
+        }
+    }
+
+    /// Whether this process should start its background copy and exit.
+    #[must_use]
+    pub fn should_detach(self) -> bool {
+        self.started_by() == kas_server::StartedBy::App && !self.detached
+    }
 }
 
 /// How a client subcommand finds the running daemon.
@@ -190,6 +234,21 @@ pub struct PanicArgs {
     /// Skip the confirmation prompt.
     #[arg(long)]
     pub yes: bool,
+}
+
+/// Arguments of `kas stop`.
+#[derive(Debug, clap::Args)]
+pub struct StopArgs {
+    #[command(flatten)]
+    /// Running daemon to stop.
+    pub daemon: DaemonTarget,
+    /// Also stop working agents (their sessions close cleanly).
+    #[arg(long)]
+    pub force: bool,
+    /// Where the sidecar listens; `kas stop` waits for it to follow the daemon. Without it,
+    /// the default sidecar is waited for only when the default daemon is stopped.
+    #[arg(long)]
+    pub sidecar: Option<SocketAddr>,
 }
 
 /// Arguments of `kas update`.

@@ -1,10 +1,13 @@
-//! Process-wide graceful shutdown signal for the UI WebSocket surface.
+//! Process lifecycle for the UI WebSocket surface: the graceful shutdown signal, the connected UI
+//! clients, and whether the daemon stays up without them.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio::sync::Notify;
 
-/// Cloneable handle that asks the daemon process to stop accepting connections.
+/// Cloneable handle that asks the daemon process to stop accepting connections. It also counts
+/// connected UI clients and holds the "keep running without an app" choice, which the idle exit
+/// of an app-started daemon reads.
 #[derive(Clone, Debug)]
 pub struct ShutdownHandle {
     inner: Arc<Inner>,
@@ -14,6 +17,20 @@ pub struct ShutdownHandle {
 struct Inner {
     requested: AtomicBool,
     notify: Notify,
+    clients: AtomicUsize,
+    keep_running: AtomicBool,
+}
+
+/// Counts one connected UI client until dropped.
+#[derive(Debug)]
+pub(crate) struct ClientGuard {
+    inner: Arc<Inner>,
+}
+
+impl Drop for ClientGuard {
+    fn drop(&mut self) {
+        self.inner.clients.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl ShutdownHandle {
@@ -24,6 +41,8 @@ impl ShutdownHandle {
             inner: Arc::new(Inner {
                 requested: AtomicBool::new(false),
                 notify: Notify::new(),
+                clients: AtomicUsize::new(0),
+                keep_running: AtomicBool::new(false),
             }),
         }
     }
@@ -38,6 +57,35 @@ impl ShutdownHandle {
     #[must_use]
     pub fn is_requested(&self) -> bool {
         self.inner.requested.load(Ordering::SeqCst)
+    }
+
+    /// Counts an authenticated UI client while the guard lives. A local (token) client means the
+    /// app is back, so it clears the keep-running choice.
+    pub(crate) fn client_connected(&self, local: bool) -> ClientGuard {
+        if local {
+            self.set_keep_running(false);
+        }
+        self.inner.clients.fetch_add(1, Ordering::SeqCst);
+        ClientGuard {
+            inner: Arc::clone(&self.inner),
+        }
+    }
+
+    /// Connected UI clients (local apps and paired devices).
+    #[must_use]
+    pub fn clients(&self) -> usize {
+        self.inner.clients.load(Ordering::SeqCst)
+    }
+
+    /// Records whether the daemon stays up while no app is connected.
+    pub fn set_keep_running(&self, keep: bool) {
+        self.inner.keep_running.store(keep, Ordering::SeqCst);
+    }
+
+    /// Whether the user asked to keep the daemon running without an app.
+    #[must_use]
+    pub fn keep_running(&self) -> bool {
+        self.inner.keep_running.load(Ordering::SeqCst)
     }
 
     /// Resolves once [`Self::request`] has been called (including if it already was).
@@ -71,6 +119,24 @@ mod tests {
         handle.request();
         task.await.expect("join");
         assert!(handle.is_requested());
+    }
+
+    #[test]
+    fn clients_are_counted_and_a_local_client_clears_keep_running() {
+        let handle = ShutdownHandle::new();
+        handle.set_keep_running(true);
+        let device = handle.client_connected(false);
+        assert_eq!(handle.clients(), 1);
+        assert!(
+            handle.keep_running(),
+            "a paired device does not clear the choice"
+        );
+        let local = handle.client_connected(true);
+        assert_eq!(handle.clients(), 2);
+        assert!(!handle.keep_running());
+        drop(device);
+        drop(local);
+        assert_eq!(handle.clients(), 0);
     }
 
     #[tokio::test]

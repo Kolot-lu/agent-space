@@ -65,6 +65,10 @@ async function spawnAndWait(
     options.token,
     "--data-dir",
     options.dataDir,
+    // The daemon moves to its own process group, so quitting the app does not kill it; the
+    // app stops it on quit, and it stops by itself after a quiet period with no app.
+    "--started-by",
+    "app",
   ];
   let child: ReturnType<SpawnFn>;
   try {

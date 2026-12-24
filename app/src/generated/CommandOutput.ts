@@ -46,6 +46,7 @@ import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
 import type { Overlap } from "./Overlap";
 import type { PairedClientDto } from "./PairedClientDto";
 import type { PairingCodeDto } from "./PairingCodeDto";
+import type { PendingWork } from "./PendingWork";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PhaseDetail } from "./PhaseDetail";
 import type { PlanDeleted } from "./PlanDeleted";
@@ -315,7 +316,11 @@ agents: Array<AgentId>,
 /**
  * Distinct projects touched, sorted.
  */
-projects: Array<ProjectId>, } | { "type": "panic_report", 
+projects: Array<ProjectId>, } | { "type": "pending_work", 
+/**
+ * The counts.
+ */
+work: PendingWork, } | { "type": "panic_report", 
 /**
  * Running commands killed.
  */

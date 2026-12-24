@@ -27,11 +27,15 @@ async fn hello_create_list_and_event_push() {
             protocol_version,
             daemon_version,
             build_id,
+            started_by,
+            started_at_ms,
             ..
         } => {
             assert_eq!(protocol_version, PROTOCOL_VERSION);
             assert_ne!(daemon_version, "");
             assert_eq!(build_id.as_deref(), Some("test-build"));
+            assert_eq!(started_by, Some(kas_protocol::DaemonStartedBy::Manual));
+            assert_eq!(started_at_ms, Some(kas_protocol::UnixMillis(0)));
         }
         other => panic!("expected welcome, got {other:?}"),
     }

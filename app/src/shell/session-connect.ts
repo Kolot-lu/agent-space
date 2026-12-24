@@ -9,6 +9,7 @@ import {
   loadOrCreateUiToken,
   type ConnStatus,
   type DaemonClient,
+  type DaemonRunInfo,
   type EnsureDaemonResult,
 } from "../api";
 import { loadDoctor, type DoctorLoadState } from "./session-loads";
@@ -31,14 +32,23 @@ type ConnectState = DoctorLoadState & {
   readonly onConnectFailed?: (message: string) => void;
   /** The daemon rejected the hello because the protocols differ. */
   readonly onMismatch?: (client: DaemonClient) => void;
-  readonly onClientReady?: (client: DaemonClient, info: { daemonVersion: string }) => void;
+  readonly onClientReady?: (
+    client: DaemonClient,
+    info: { daemonVersion: string; run: DaemonRunInfo },
+  ) => void;
+};
+
+/** How one (re)connect treats an outdated daemon. */
+export type ConnectOptions = {
+  /** The user confirmed stopping its work: the restart uses a forced shutdown. */
+  readonly forceShutdown?: boolean;
 };
 
 /**
  * Ensure the daemon is up, open a client, and load Doctor + provider setup on welcome.
  * Resolves after ensure + client start (or after a connect failure is reported).
  */
-export function connectDaemon(state: ConnectState): Promise<void> {
+export function connectDaemon(state: ConnectState, connect: ConnectOptions = {}): Promise<void> {
   state.doctorLoading.set(true);
   return (async () => {
     try {
@@ -46,7 +56,11 @@ export function connectDaemon(state: ConnectState): Promise<void> {
       const token = await loadOrCreateUiToken(dataDir);
       state.daemonMissing?.set(null);
       state.detail.set("ensuring daemon");
-      const ensureResult = await ensureDaemonRunning({ dataDir, token });
+      const ensureResult = await ensureDaemonRunning({
+        dataDir,
+        token,
+        forceShutdown: connect.forceShutdown,
+      });
       state.onEnsureResult?.(ensureResult);
       const previous = state.clientRef();
       previous?.dispose();
@@ -70,7 +84,7 @@ export function connectDaemon(state: ConnectState): Promise<void> {
         onWelcome: (info) => {
           state.detail.set(`daemon ${info.daemonVersion}`);
           void loadDoctor(state, client);
-          state.onClientReady?.(client, { daemonVersion: info.daemonVersion });
+          state.onClientReady?.(client, { daemonVersion: info.daemonVersion, run: info.run });
         },
       });
       state.clientRef.set(client);

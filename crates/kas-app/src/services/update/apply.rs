@@ -38,16 +38,16 @@ impl UpdateService {
         self.continue_drain(force).await
     }
 
-    /// Leaves the drain and returns to `Ready`.
+    /// Leaves the drain (queued agents start) and returns to `Ready`.
     ///
     /// # Errors
     /// [`crate::AppError::Validation`] while the update is being applied.
-    pub fn cancel(&self) -> AppResult<UpdateStatus> {
+    pub async fn cancel(&self) -> AppResult<UpdateStatus> {
         let phase = lock(&self.inner).phase;
         match phase {
             UpdatePhase::Applying => Err(Self::invalid("the update is already being applied")),
             UpdatePhase::Draining => {
-                self.agents.end_drain();
+                self.agents.end_drain().await;
                 self.update(|inner| {
                     inner.phase = UpdatePhase::Ready;
                     inner.waiting_for.clear();
@@ -80,15 +80,17 @@ impl UpdateService {
         };
         self.publish();
         let Some(staged) = staged else {
-            return self.abort_apply(Self::invalid("the staged update is missing"));
+            return self
+                .abort_apply(Self::invalid("the staged update is missing"))
+                .await;
         };
         if let Err(err) = self.prepare_record(&staged).await {
-            return self.abort_apply(err);
+            return self.abort_apply(err).await;
         }
         if let Err(err) = self.ports.installer.swap(&staged).await {
             self.undo_swap().await;
             self.record_failed_swap(&staged.version, &err);
-            return self.abort_apply(err);
+            return self.abort_apply(err).await;
         }
         if let Err(err) = self.ports.installer.restart().await {
             // The new binary is installed; a manual restart finishes the update.
@@ -138,8 +140,8 @@ impl UpdateService {
         });
     }
 
-    fn abort_apply(&self, err: crate::AppError) -> AppResult<UpdateStatus> {
-        self.agents.end_drain();
+    async fn abort_apply(&self, err: crate::AppError) -> AppResult<UpdateStatus> {
+        self.agents.end_drain().await;
         self.update(|inner| {
             inner.phase = UpdatePhase::Ready;
             inner.error = Some(err.to_string());

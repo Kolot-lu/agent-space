@@ -204,6 +204,8 @@ fn welcome_for(permission: DevicePermission) -> ServerMessage {
         daemon_version: "fake-1".into(),
         build_id: Some("abc".into()),
         permission: Some(permission),
+        started_by: None,
+        started_at_ms: None,
     }
 }
 

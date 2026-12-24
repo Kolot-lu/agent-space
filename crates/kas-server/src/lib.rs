@@ -10,9 +10,12 @@ mod error;
 mod folders;
 mod forward;
 mod handle;
+mod identity;
+mod idle_exit;
 mod loopback;
 mod mapping;
 mod memory;
+mod pending_work;
 mod shutdown;
 mod ui_ws;
 
@@ -23,6 +26,8 @@ pub use doctor::DoctorRunner;
 pub use error::ServerError;
 pub use folders::DeviceFolders;
 pub use forward::{ForwardAdmission, Revocation};
+pub use identity::{DaemonIdentity, StartedBy};
+pub use idle_exit::IdleExit;
 pub use loopback::require_loopback;
 pub use memory::{GetSemanticSearch, SetSemanticSearch};
 pub use shutdown::ShutdownHandle;
@@ -40,26 +45,6 @@ use kas_app::{
 };
 use std::sync::Arc;
 use ui_ws::UiState;
-
-/// Identity strings shown in the UI handshake and diagnostics.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DaemonIdentity {
-    /// Package version (`CARGO_PKG_VERSION`).
-    pub version: String,
-    /// Full process identity (`<git>+<mtime>:<size>`), compared by the UI to detect stale daemons.
-    pub build_id: String,
-}
-
-impl DaemonIdentity {
-    /// Builds identity strings for tests and local harnesses.
-    #[must_use]
-    pub fn for_tests() -> Self {
-        Self {
-            version: env!("CARGO_PKG_VERSION").to_owned(),
-            build_id: "test-build".to_owned(),
-        }
-    }
-}
 
 /// Daemon-injected pieces the UI socket needs besides the shared services.
 pub struct UiHost {

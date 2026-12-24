@@ -86,6 +86,8 @@ fn server_device_frames() {
             daemon_version: "0.0.0".into(),
             build_id: None,
             permission: Some(DevicePermission::Full),
+            started_by: None,
+            started_at_ms: None,
         },
         json!({
             "type": "welcome",
@@ -123,8 +125,9 @@ fn error_codes_and_commands() {
 fn read_only_classification_is_consistent() {
     assert!(Command::ListProjects.is_read_only());
     assert!(!Command::ListPairedClients.is_read_only());
-    assert!(!Command::Shutdown.is_read_only());
-    assert_eq!(Command::Shutdown.name(), "Shutdown");
+    let shutdown = Command::Shutdown { force: false };
+    assert!(!shutdown.is_read_only());
+    assert_eq!(shutdown.name(), "Shutdown");
     let names: std::collections::HashSet<&str> = Command::CLASSES.iter().map(|c| c.0).collect();
     assert_eq!(names.len(), Command::CLASSES.len(), "variant listed twice");
 }

@@ -9,7 +9,7 @@ use kas_protocol::{
 };
 use std::time::Duration;
 
-async fn create_command_project(
+pub(super) async fn create_command_project(
     ws: &mut kas_server::testing::WsStream,
     root: &std::path::Path,
 ) -> kas_protocol::ProjectId {
@@ -56,7 +56,7 @@ fn long_script() -> FakeProcessScript {
     }
 }
 
-async fn seed_heavy_pair(
+pub(super) async fn seed_heavy_pair(
     harness: &UiHarness,
     project: kas_domain::ProjectId,
 ) -> (kas_domain::CommandRun, kas_domain::CommandRun) {

@@ -72,7 +72,7 @@ impl AppServices {
         deps: Deps,
         mcp_tokens: Arc<TokenRegistry>,
         listener: TcpListener,
-        ui_token: String,
+        handshake: Handshake,
         remote: Arc<kas_app::RemoteAccessService>,
         update: UpdateRuntime,
     ) -> Composed {
@@ -135,13 +135,10 @@ impl AppServices {
                 set_semantic_search,
                 get_semantic_search,
                 doctor,
-                identity: DaemonIdentity {
-                    version: env!("CARGO_PKG_VERSION").to_owned(),
-                    build_id: crate::process_identity(),
-                },
+                identity: handshake.identity,
                 shutdown: shutdown.clone(),
             },
-            ui_token,
+            handshake.ui_token,
         );
         Composed {
             deps,
@@ -193,4 +190,27 @@ fn doctor_runner(deps: &Deps, services: &AppServices) -> DoctorRunner {
             report
         })
     })
+}
+
+/// What the UI handshake checks and announces.
+pub(super) struct Handshake {
+    /// Bearer token UI clients must send.
+    pub(super) ui_token: String,
+    /// Identity in the welcome frame.
+    pub(super) identity: DaemonIdentity,
+}
+
+/// This process's identity for the welcome frame; the start time is now.
+pub(super) fn identity(started_by: kas_server::StartedBy) -> DaemonIdentity {
+    let started_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        });
+    DaemonIdentity {
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        build_id: crate::process_identity(),
+        started_by,
+        started_at_ms,
+    }
 }

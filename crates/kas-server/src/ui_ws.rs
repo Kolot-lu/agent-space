@@ -140,6 +140,9 @@ async fn handle_connection(socket: WebSocket, peer_is_loopback: bool, state: UiS
     else {
         return;
     };
+    let _client = state
+        .shutdown
+        .client_connected(matches!(session, crate::handle::Session::Local));
     if mismatch {
         maintenance::serve(&mut sender, &mut receiver, &state, &session).await;
         return;

@@ -34,6 +34,8 @@ test("ensureSidecarRunning spawns kas connect when unreachable", async () => {
     "127.0.0.1:7430",
     "--data-dir",
     "/data/kas-test",
+    "--exit-with-daemon",
+    "127.0.0.1:7420",
   ]);
 });
 

@@ -48,6 +48,8 @@ pub struct Config {
     pub iroh: Option<IrohSettings>,
     /// Self-update wiring; the default checks nothing (see [`UpdateOptions::from_env`]).
     pub update: UpdateOptions,
+    /// Who started this process (`kas serve --started-by`, `--supervised`).
+    pub started_by: kas_server::StartedBy,
 }
 
 impl Config {
@@ -67,6 +69,7 @@ impl Config {
             allow_remote: false,
             iroh: None,
             update: UpdateOptions::disabled(),
+            started_by: kas_server::StartedBy::Manual,
         }
     }
 
@@ -88,6 +91,13 @@ impl Config {
     #[must_use]
     pub fn with_update(mut self, update: UpdateOptions) -> Self {
         self.update = update;
+        self
+    }
+
+    /// Returns the config with who started the process.
+    #[must_use]
+    pub fn with_started_by(mut self, started_by: kas_server::StartedBy) -> Self {
+        self.started_by = started_by;
         self
     }
 

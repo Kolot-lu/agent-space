@@ -12,7 +12,11 @@ use time::OffsetDateTime;
 impl AgentService {
     /// Starts queued agents while the cap leaves room (evicting long-idle workers when it is
     /// full). Failures are logged; one never blocks the rest.
+    /// While draining nothing starts: the queue waits for the drain to end.
     pub async fn pump_queue(&self) {
+        if self.is_draining() {
+            return;
+        }
         loop {
             let Some(id) = super::lock(&self.slots).front() else {
                 return;

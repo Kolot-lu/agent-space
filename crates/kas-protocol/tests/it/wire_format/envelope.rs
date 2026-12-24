@@ -31,6 +31,8 @@ fn welcome_includes_optional_build_id() {
         daemon_version: "0.0.0".into(),
         build_id: Some("abc123-dirty".into()),
         permission: None,
+        started_by: None,
+        started_at_ms: None,
     };
     assert_wire(
         &with_id,
@@ -57,7 +59,7 @@ fn welcome_includes_optional_build_id() {
 fn shutdown_command_shape() {
     let msg = ClientMessage::Request {
         id: RequestId(1),
-        command: Command::Shutdown,
+        command: Command::Shutdown { force: false },
     };
     assert_wire(
         &msg,
@@ -65,6 +67,39 @@ fn shutdown_command_shape() {
             "type": "request",
             "id": 1,
             "command": { "type": "shutdown" }
+        }),
+    );
+}
+
+#[test]
+fn forced_shutdown_and_keep_running_shapes() {
+    assert_wire(
+        &Command::Shutdown { force: true },
+        json!({ "type": "shutdown", "force": true }),
+    );
+    assert_wire(
+        &Command::SetKeepRunning { keep_running: true },
+        json!({ "type": "set_keep_running", "keep_running": true }),
+    );
+}
+
+#[test]
+fn welcome_says_who_started_the_daemon() {
+    assert_wire(
+        &ServerMessage::Welcome {
+            protocol_version: 1,
+            daemon_version: "0.0.0".into(),
+            build_id: None,
+            permission: None,
+            started_by: Some(DaemonStartedBy::App),
+            started_at_ms: Some(UnixMillis(1_700_000_000_000)),
+        },
+        json!({
+            "type": "welcome",
+            "protocol_version": 1,
+            "daemon_version": "0.0.0",
+            "started_by": "app",
+            "started_at_ms": 1_700_000_000_000_i64
         }),
     );
 }

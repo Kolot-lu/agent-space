@@ -107,7 +107,7 @@ async fn cancel_leaves_the_drain_and_allows_new_work() {
         .send_input(ProjectScope::Owner, agent.id(), "x".into())
         .await;
     assert!(matches!(blocked, Err(AppError::Busy(_))));
-    let status = fx.service.cancel().unwrap();
+    let status = fx.service.cancel().await.unwrap();
     assert_eq!(status.phase, UpdatePhase::Ready);
     assert_eq!(status.waiting_for.len(), 0);
     assert!(!fx.agents.is_draining());

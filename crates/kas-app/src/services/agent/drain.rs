@@ -65,9 +65,10 @@ impl AgentService {
         Ok(busy)
     }
 
-    /// Clears the drain flag and the resume list.
-    pub fn end_drain(&self) {
+    /// Clears the drain flag and the resume list, then starts the agents queued meanwhile.
+    pub async fn end_drain(&self) {
         *super::lock(&self.drain) = None;
+        self.pump_queue().await;
     }
 
     /// Whether the drain flag is set.

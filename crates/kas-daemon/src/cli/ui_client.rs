@@ -2,7 +2,8 @@
 
 use futures_util::{SinkExt, StreamExt};
 use kas_protocol::{
-    ClientMessage, Command, CommandOutput, Outcome, PROTOCOL_VERSION, RequestId, ServerMessage,
+    ClientMessage, Command, CommandOutput, ErrorCode, Outcome, PROTOCOL_VERSION, RequestId,
+    ServerMessage,
 };
 use std::fmt;
 use std::net::SocketAddr;
@@ -26,6 +27,8 @@ pub(crate) enum UiClientError {
     Auth(String),
     /// Handshake, codec, or response failed.
     Protocol(String),
+    /// The daemon answered the command with an error.
+    Refused { code: ErrorCode, message: String },
 }
 
 impl fmt::Display for UiClientError {
@@ -36,6 +39,7 @@ impl fmt::Display for UiClientError {
             }
             Self::Auth(msg) => write!(f, "authentication failed: {msg}"),
             Self::Protocol(msg) => write!(f, "{msg}"),
+            Self::Refused { code, message } => write!(f, "command failed: {message} ({code:?})"),
         }
     }
 }
@@ -106,10 +110,10 @@ async fn wait_response(
             ServerMessage::Response { id, outcome } if id == request_id => match outcome {
                 Outcome::Success { output } => return Ok(output),
                 Outcome::Failure { error } => {
-                    return Err(UiClientError::Protocol(format!(
-                        "command failed: {} ({:?})",
-                        error.message, error.code
-                    )));
+                    return Err(UiClientError::Refused {
+                        code: error.code,
+                        message: error.message,
+                    });
                 }
             },
             ServerMessage::Event { .. } => {}

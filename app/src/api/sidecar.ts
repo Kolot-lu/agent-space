@@ -6,6 +6,8 @@ import {
   DEFAULT_SIDECAR_HOST,
   DEFAULT_SIDECAR_PORT,
   DEFAULT_SPAWN_READY_TIMEOUT_MS,
+  DEFAULT_UI_HOST,
+  DEFAULT_UI_PORT,
   DEVICES_FILE,
   defaultControlUrl,
 } from "./constants";
@@ -24,6 +26,8 @@ export type EnsureSidecarOptions = {
   readonly spawn?: SpawnFn;
   readonly isReachable?: (url: string) => Promise<boolean>;
   readonly createSocket?: (url: string) => WebSocket;
+  /** Daemon `host:port` the sidecar follows: it exits once the daemon stops. */
+  readonly daemonAddress?: string;
 };
 
 export type EnsureSidecarResult =
@@ -51,7 +55,15 @@ export async function ensureSidecarRunning(
   try {
     child = spawnImpl(
       binary,
-      ["connect", "--listen", `${host}:${port}`, "--data-dir", options.dataDir],
+      [
+        "connect",
+        "--listen",
+        `${host}:${port}`,
+        "--data-dir",
+        options.dataDir,
+        "--exit-with-daemon",
+        options.daemonAddress ?? `${DEFAULT_UI_HOST}:${DEFAULT_UI_PORT}`,
+      ],
       { cwd: options.cwd ?? process.dataDir ?? options.dataDir, lines: true },
     );
   } catch (error) {

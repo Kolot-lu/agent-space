@@ -15,7 +15,7 @@ import { NotificationsSettings, type NotifySettingsHost } from "./notifications"
 import { PreviewSettings } from "./preview";
 import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
-import { ResourcesSettings } from "./resources-settings";
+import { ResourcesSettings, type ResourcesSettingsProps } from "./resources-settings";
 import { DoctorScreen } from "../doctor";
 import type { ProviderSetupStore } from "../providers";
 import { ProvidersSettings } from "./providers-settings";
@@ -40,6 +40,8 @@ export type AppSettingsShellProps = {
   readonly currentProject?: Project | null;
   readonly onOpenProjectStorage?: (project: Project) => void;
   readonly onOpenProjectMemory?: (project: Project) => void;
+  /** The local KAS service card on the Resources page. */
+  readonly background?: ResourcesSettingsProps["background"];
   /** Injected sidecar and access for tests / screenshots. */
   readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra">;
   /** Notification switches: per-device OS state of this laptop and per-daemon events. */
@@ -117,6 +119,7 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             client={props.client}
             projects={props.projects}
             onOpenProjectStorage={props.onOpenProjectStorage}
+            background={props.background}
           />
         </If>
         <If when={props.section === "data"}>

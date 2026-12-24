@@ -22,8 +22,11 @@ import {
 } from "./restart-flow";
 
 export type OutdatedDaemonControllerOptions = {
-  /** Re-run `session-connect` (which calls `ensureDaemonRunning`). */
-  readonly reconnect: () => void | Promise<void>;
+  /**
+   * Re-run `session-connect` (which calls `ensureDaemonRunning`); `forceShutdown` once the user
+   * confirmed stopping the outdated daemon's work.
+   */
+  readonly reconnect: (connect?: { readonly forceShutdown?: boolean }) => void | Promise<void>;
   readonly getClient: () => DaemonClient | null;
   readonly apis?: RestartFlowApis;
   readonly debounceMs?: number;
@@ -205,7 +208,7 @@ export function createOutdatedDaemonController(
         }
         await stopBusyAgents(client, apis);
       }
-      await options.reconnect();
+      await options.reconnect(opts.stopBusy ? { forceShutdown: true } : undefined);
     } catch (error) {
       applyConnectFailed(errorMessage(error));
       return;

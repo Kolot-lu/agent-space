@@ -1,7 +1,7 @@
 //! Top-level client and server websocket frames.
 
 use crate::command::{Command, SensitiveString};
-use crate::dto::DevicePermission;
+use crate::dto::{DaemonStartedBy, DevicePermission};
 use crate::error::ApiError;
 use crate::event::Event;
 use crate::ids::RequestId;
@@ -76,6 +76,14 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         permission: Option<DevicePermission>,
+        /// Who started the daemon process. Absent on older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        started_by: Option<DaemonStartedBy>,
+        /// When the daemon process started. Absent on older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        started_at_ms: Option<crate::UnixMillis>,
     },
     /// Daemon half of the device handshake.
     DeviceChallenge {

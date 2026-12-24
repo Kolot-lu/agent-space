@@ -10,6 +10,7 @@ import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
 import { ChangesetReviewHost } from "./changeset-review-host";
 import { currentDevice } from "./devices/current-device";
+import { LOCAL_DEVICE } from "./devices/model";
 import { DevicesNeedsYou } from "./devices/device-bar";
 import { openNeedsYouItem } from "./devices/open-item";
 import { createNotifySettingsHost } from "./notifications";
@@ -185,6 +186,14 @@ export function AppRoutes(props: { readonly session: AppSession }) {
               currentProject={session.currentProject()}
               onOpenProjectStorage={session.openProjectStorage}
               onOpenProjectMemory={session.openProjectMemory}
+              background={{
+                model: session.background,
+                connected: session.status() === "open",
+                liveAgents:
+                  session.activeDevice() === LOCAL_DEVICE
+                    ? (session.sessions.slots()?.live ?? null)
+                    : null,
+              }}
             />
           )}
         </If>

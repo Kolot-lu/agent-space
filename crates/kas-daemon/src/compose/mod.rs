@@ -137,6 +137,14 @@ impl Composed {
         let router = self.server.router().merge(mcp);
         (router, self.listener)
     }
+
+    /// The idle exit of an app-started daemon (see [`UiServer::idle_exit_task`]).
+    pub fn idle_exit_task(
+        &self,
+        timing: kas_server::IdleExit,
+    ) -> impl std::future::Future<Output = ()> + Send + 'static {
+        self.server.idle_exit_task(timing)
+    }
 }
 
 /// Opens SQLite, binds the listener, builds [`Deps`] with store/runtime/provider adapters,
@@ -295,11 +303,15 @@ async fn finish_compose(
     services.coordinator.bind_secrets(secrets);
     sessions::start(&services.sessions, &services.agents);
     let update = build_update(&config, &store, &host, &services).await?;
+    let handshake = services::Handshake {
+        identity: services::identity(config.started_by),
+        ui_token: config.ui_token,
+    };
     let mut composed = services.into_composed(
         host.deps,
         host.mcp_tokens,
         listener,
-        config.ui_token,
+        handshake,
         remote,
         update,
     );

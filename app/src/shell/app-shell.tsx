@@ -30,6 +30,7 @@ import {
   UpdateAvailableNotes,
 } from "./devices/device-banners";
 import { TopBar } from "./top-bar";
+import { BackgroundStatus, QuitDialog } from "./background";
 import {
   ForceUpdateSheet,
   MismatchBanner,
@@ -111,6 +112,12 @@ export function AppShell(props: { readonly session: AppSession }) {
           ) : undefined
         }
         remoteDevice={remoteDeviceName()}
+        serviceStatus={
+          <BackgroundStatus
+            background={session.background}
+            onOpen={() => session.openSettings("resources")}
+          />
+        }
         showProjects={providersAllowContinue(session.providerSetup.statuses())}
         project={session.currentProject()}
         projects={session.projects() ?? []}
@@ -200,6 +207,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onConfirm={() => void panic.confirm()}
       />
       <MemoryAskDialog controller={memoryGuard} />
+      <QuitDialog background={session.background} />
     </View>
   );
 }

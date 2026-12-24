@@ -7,6 +7,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// CLI arguments for [`run_connect`].
 #[derive(Debug, Clone)]
@@ -15,6 +16,8 @@ pub struct ConnectCliArgs {
     pub listen: SocketAddr,
     /// Laptop data dir for `devices.json`, `client.key` and `connect.token`.
     pub data_dir: Option<PathBuf>,
+    /// Exit once the daemon at this address stopped answering.
+    pub exit_with_daemon: Option<SocketAddr>,
 }
 
 impl Default for ConnectCliArgs {
@@ -22,6 +25,7 @@ impl Default for ConnectCliArgs {
         Self {
             listen: DEFAULT_LISTEN,
             data_dir: None,
+            exit_with_daemon: None,
         }
     }
 }
@@ -50,7 +54,20 @@ async fn run(args: ConnectCliArgs) -> Result<(), String> {
     tracing::info!(%bound, "sidecar listening");
     println!("kas connect: ws://{bound}/control and ws://{bound}/devices/<id>/ui");
     sidecar
-        .serve(super::shutdown::signal())
+        .serve(stop_signal(args.exit_with_daemon))
         .await
         .map_err(|err| err.to_string())
+}
+
+/// Ctrl-C / SIGTERM, or the followed daemon going away (three missed checks two seconds apart).
+async fn stop_signal(daemon: Option<SocketAddr>) {
+    let Some(daemon) = daemon else {
+        return super::shutdown::signal().await;
+    };
+    tokio::select! {
+        () = super::shutdown::signal() => {},
+        () = super::port_probe::stopped_answering(daemon, Duration::from_secs(2), 3) => {
+            tracing::info!(%daemon, "the daemon stopped; the sidecar stops too");
+        },
+    }
 }

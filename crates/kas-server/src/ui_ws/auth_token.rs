@@ -41,5 +41,7 @@ pub(super) fn welcome(
         daemon_version: identity.version.clone(),
         build_id: Some(identity.build_id.clone()),
         permission,
+        started_by: Some(crate::mapping::started_by(identity.started_by)),
+        started_at_ms: Some(kas_protocol::UnixMillis(identity.started_at_ms)),
     }
 }

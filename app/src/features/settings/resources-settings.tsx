@@ -8,6 +8,7 @@ import { DeviceProfileCard } from "./device-profile-card";
 import { customLimitFields } from "./resources-copy";
 import { ResourcesLimitsCard } from "./resources-limits-card";
 import { SessionPolicyCard } from "./session-policy-card";
+import { BackgroundServiceCard, type BackgroundServiceCardProps } from "./background-service-card";
 import { createResourcesProfileController } from "./resources-profile";
 import { SettingsPage } from "./settings-page";
 import {
@@ -23,10 +24,13 @@ export type ResourcesSettingsProps = {
   readonly client?: DaemonClient;
   readonly projects?: readonly Project[] | null;
   readonly onOpenProjectStorage?: (project: Project) => void;
+  /** The local KAS service (status, quit choice, Stop / Start). */
+  readonly background?: BackgroundServiceCardProps;
 };
 
 /**
- * Settings › Resources: device profile, agent sessions, storage summary, and command limits.
+ * Settings › Resources: device profile, agent sessions, background service, storage summary,
+ * and command limits.
  */
 export function ResourcesSettings(props: ResourcesSettingsProps) {
   const store = props.store;
@@ -158,6 +162,9 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
         </If>
         <If when={props.client}>
           {(client) => <SessionPolicyCard client={client()} />}
+        </If>
+        <If when={props.background}>
+          {(background) => <BackgroundServiceCard {...background()} />}
         </If>
         <If when={props.client != null && (props.projects?.length ?? 0) > 0}>
           <ResourcesStorageSummary

@@ -77,6 +77,25 @@ test("ensureDaemonRunning restarts when build differs", async () => {
   expect(result).toEqual({ kind: "restarted", pid: 7 });
 });
 
+test("the outdated daemon is stopped with force only when asked", async () => {
+  const forces: boolean[] = [];
+  for (const forceShutdown of [undefined, true]) {
+    await ensureDaemonRunning({
+      dataDir: "/tmp/kas-test-data",
+      token: "t",
+      isReachable: async () => true,
+      run: async () => ({ code: 0, stdout: "kas 0.0.0 (abc+200:50)\n", stderr: "" }),
+      probeBuildId: async () => "abc+100:50",
+      requestShutdown: async (_url, _token, force) => {
+        forces.push(force);
+        return "busy";
+      },
+      forceShutdown,
+    });
+  }
+  expect(forces).toEqual([false, true]);
+});
+
 test("ensureDaemonRunning returns outdated_busy without spawning", async () => {
   let spawned = false;
   const result = await ensureDaemonRunning({
@@ -112,6 +131,7 @@ test("ensureDaemonRunning spawns then waits for readiness", async () => {
       expect(args).toContain("serve");
       expect(args).toContain("--token");
       expect(args).toContain("t");
+      expect(args.slice(-2)).toEqual(["--started-by", "app"]);
       return { pid: 42, on: () => undefined };
     },
   });

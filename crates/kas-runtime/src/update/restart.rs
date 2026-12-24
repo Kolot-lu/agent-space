@@ -91,7 +91,11 @@ pub fn perform(plan: RestartPlan) -> Result<Infallible, RuntimeError> {
         RestartPlan::ExitSupervised => std::process::exit(SUPERVISED_EXIT_CODE),
         RestartPlan::ExecSelf { exe, argv } => exec_self(&exe, &argv),
         RestartPlan::SpawnDetached { exe, argv } => {
-            spawn_detached(&exe, &argv)?;
+            let spec = crate::process::DetachedSpec {
+                args: &argv,
+                ..crate::process::DetachedSpec::default()
+            };
+            drop(crate::process::spawn_detached(&exe, &spec)?);
             std::process::exit(0)
         }
     }
@@ -109,19 +113,4 @@ fn exec_self(_exe: &std::path::Path, _argv: &[OsString]) -> Result<Infallible, R
     Err(RuntimeError::message(
         "exec restart is not available on this OS",
     ))
-}
-
-fn spawn_detached(exe: &std::path::Path, argv: &[OsString]) -> Result<(), RuntimeError> {
-    let mut command = std::process::Command::new(exe);
-    command.args(argv);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-        command.creation_flags(0x0000_0008 | 0x0000_0200);
-    }
-    command
-        .spawn()
-        .map(drop)
-        .map_err(|source| RuntimeError::io("restart the daemon", source))
 }

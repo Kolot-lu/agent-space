@@ -11,6 +11,7 @@ import {
   PROTOCOL_VERSION,
   defaultUiUrl,
 } from "./constants";
+import { runInfoOf, type DaemonRunInfo } from "./daemon-lifecycle";
 import { DaemonError } from "./errors";
 import { createEventHub } from "./event-hub";
 import {
@@ -50,6 +51,7 @@ export type DaemonClientOptions = {
     protocolVersion: number;
     daemonVersion: string;
     buildId?: string;
+    run: DaemonRunInfo;
   }) => void;
 };
 
@@ -128,6 +130,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
           protocolVersion: message.protocol_version,
           daemonVersion: message.daemon_version,
           buildId: message.build_id,
+          run: runInfoOf(message),
         });
         break;
       case "rejected": {

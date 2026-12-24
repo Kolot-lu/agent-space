@@ -199,7 +199,9 @@ impl Handler {
             Command::ProviderSignOutEverywhere { provider } => {
                 self.provider_sign_out_everywhere(provider).await
             }
-            Command::Shutdown => self.shutdown().await,
+            Command::Shutdown { force } => self.shutdown(force).await,
+            Command::SetKeepRunning { keep_running } => self.set_keep_running(keep_running),
+            Command::GetPendingWork => self.get_pending_work().await,
             Command::ListCommands {
                 ref project,
                 ref agent,
@@ -223,7 +225,7 @@ impl Handler {
             Command::GetUpdateStatus => self.get_update_status(),
             Command::CheckForUpdate => self.check_for_update().await,
             Command::ApplyUpdate { version, force } => self.apply_update(version, force).await,
-            Command::CancelUpdate => self.cancel_update(),
+            Command::CancelUpdate => self.cancel_update().await,
             Command::SetUpdateSettings { settings } => self.set_update_settings(settings).await,
             Command::ExportProjects {
                 projects,

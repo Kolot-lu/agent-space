@@ -32,6 +32,7 @@ mod service_cli;
 mod service_install_script;
 mod skills_e2e;
 mod state_block_e2e;
+mod stop_cli;
 mod templates_e2e;
 mod tooling_e2e;
 mod transfer_e2e;

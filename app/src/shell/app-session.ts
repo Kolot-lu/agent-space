@@ -33,21 +33,16 @@ import { LOCAL_DEVICE } from "./devices/model";
 import { createProjectDevices } from "./project-devices";
 import { createSessionConnector } from "./session-connector";
 import { loadDoctor } from "./session-loads";
+import { createBackgroundSession, nshQuitApp, type QuitApp } from "./background";
 
-export type AppScreen =
-  | "doctor"
-  | "projects"
-  | "workspace"
-  | "gallery"
-  | "settings"
-  | "commands";
+export type AppScreen = "doctor" | "projects" | "workspace" | "gallery" | "settings" | "commands";
 
 export type { AppSettingsSection };
 
 /**
  * Connection, provider setup / Doctor / Projects loads, and which screen is shown.
  */
-export function createAppSession() {
+export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const status = signal<ConnStatus>("idle");
   const detail = signal("starting");
   const screen = signal<AppScreen>("doctor");
@@ -114,13 +109,18 @@ export function createAppSession() {
     },
   });
   const outdatedDaemon = createOutdatedDaemonController({
-    reconnect: () => connectSession(),
+    reconnect: (connect) => connectSession(connect),
     getClient: () => localClient(),
   });
   const updates = createUpdatesSession();
   const pending = createPendingBindings((provider) => limits.firstAgentId(provider));
   const pendingPermissionCount = pending.count;
   const quickSwitcherOpen = signal(false);
+  const background = createBackgroundSession({
+    localClient: () => localClient(),
+    reconnect: () => connectSession(),
+    app: quitApp,
+  });
 
   function requireOpenClient(): DaemonClient | null {
     const client = clientRef();
@@ -193,7 +193,6 @@ export function createAppSession() {
     openWorkspace(project, { memory: true });
 
   const clearProjectSettingsSection = (): void => projectSettingsSection.set(null);
-
   const clearOpenMemory = (): void => openMemory.set(false);
 
   function currentProject(): Project | null {
@@ -236,6 +235,7 @@ export function createAppSession() {
     clientBinding,
     devices,
     projectDevices,
+    background,
   });
 
   return {
@@ -276,6 +276,7 @@ export function createAppSession() {
     clientRef,
     iconCache,
     outdatedDaemon,
+    background,
     updates,
     pendingPermissionCount,
     quickSwitcherOpen,

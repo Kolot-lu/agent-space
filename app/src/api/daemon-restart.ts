@@ -40,10 +40,11 @@ export async function ensureCurrentBuild(
     return { kind: "already_running" };
   }
   const requestShutdown =
-    options.requestShutdown ?? ((u, token) => sendShutdown(u, token, options.createSocket));
-  const shutdown = await requestShutdown(url, options.token);
+    options.requestShutdown ??
+    ((u, token, force) => sendShutdown(u, token, options.createSocket, force));
+  const shutdown = await requestShutdown(url, options.token, options.forceShutdown === true);
   if (shutdown === "busy") {
-    console.warn("kas: running daemon is outdated but agents are busy; keeping it");
+    console.warn("kas: running daemon is outdated but work is pending; keeping it");
     return { kind: "outdated_busy" };
   }
   if (shutdown !== "ok") {
@@ -76,11 +77,15 @@ export async function ensureCurrentBuild(
   return spawned;
 }
 
-/** Asks the running daemon to shut down via the UI `shutdown` command. */
+/**
+ * Asks the running daemon to shut down via the UI `shutdown` command; `force` ends its work
+ * first (older daemons ignore the flag).
+ */
 export async function sendShutdown(
   url: string,
   token: string,
   createSocket: ((url: string) => WebSocket) | undefined,
+  force = false,
 ): Promise<"ok" | "busy" | "failed"> {
   return withShortLivedSocket<"ok" | "busy" | "failed">({
     url,
@@ -105,7 +110,7 @@ export async function sendShutdown(
         return;
       }
       if (message.type === "welcome") {
-        const command: Command = { type: "shutdown" };
+        const command: Command = force ? { type: "shutdown", force } : { type: "shutdown" };
         const request: ClientMessage = {
           type: "request",
           id: 1,

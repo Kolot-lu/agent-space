@@ -20,6 +20,17 @@ export {
   type EnsureDaemonOptions,
   type EnsureDaemonResult,
 } from "./daemon";
+export {
+  getPendingWork,
+  isDaemonGone,
+  isSidecarRunning,
+  keepDaemonRunning,
+  NO_PENDING_WORK,
+  stopDaemon,
+  type DaemonRunInfo,
+  type StopDaemonResult,
+} from "./daemon-lifecycle";
+export { loadQuitChoice, saveQuitChoice, type QuitChoice } from "./daemon-quit-pref";
 export { isBusyAgentStatus } from "./agent-busy";
 export { expectOutput } from "./expect-output";
 export {

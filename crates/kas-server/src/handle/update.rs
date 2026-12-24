@@ -21,8 +21,10 @@ impl Handler {
         })
     }
 
-    pub(super) fn cancel_update(&self) -> Outcome {
-        mapped(self.update.cancel(), |status| status_output_of(&status))
+    pub(super) async fn cancel_update(&self) -> Outcome {
+        mapped(self.update.cancel().await, |status| {
+            status_output_of(&status)
+        })
     }
 
     pub(super) async fn set_update_settings(&self, settings: UpdateSettings) -> Outcome {

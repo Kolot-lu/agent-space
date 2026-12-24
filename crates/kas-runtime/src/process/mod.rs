@@ -1,6 +1,7 @@
 //! Process spawning and process-tree kill.
 
 mod child;
+mod detach;
 mod kill;
 mod process_child;
 mod runner;
@@ -10,6 +11,7 @@ mod ssh_forward_set;
 mod stdin;
 
 pub use child::ChildHandle;
+pub use detach::{DetachedSpec, spawn_detached};
 pub use kill::{KILL_TREE_GRACE, kill_tree};
 pub(crate) use process_child::ProcessChild;
 pub use runner::{ProcessLine, ProcessRunner, SpawnOptions, StdioKind};

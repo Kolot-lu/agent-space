@@ -99,11 +99,13 @@ test("an agent going busy within the debounce cancels auto-restart", () => {
   controller.dispose();
 });
 
-test("Restart now stops busy agents then reconnects; failure keeps the banner", async () => {
+test("Restart now stops busy agents then reconnects with a forced stop; failure keeps the banner", async () => {
   const stopped: string[] = [];
+  const reconnects: unknown[] = [];
   const { client } = fakeClient();
   const controller = createOutdatedDaemonController({
-    reconnect: async () => {
+    reconnect: async (connect) => {
+      reconnects.push(connect);
       controller.applyConnectFailed("spawn failed");
     },
     getClient: () => client,
@@ -124,6 +126,7 @@ test("Restart now stops busy agents then reconnects; failure keeps the banner", 
   await wait(0);
   await wait(0);
   expect(stopped.sort()).toEqual([...BUSY_SAMPLE_AGENT_IDS]);
+  expect(reconnects).toEqual([{ forceShutdown: true }]);
   expect(controller.phase().kind).toBe("failed");
   expect(controller.errorMessage()).toBe("spawn failed");
   expect(controller.showsBanner()).toBe(true);

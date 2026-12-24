@@ -29,6 +29,19 @@ export {
   type ResourcesSettingsProps,
 } from "./resources-settings";
 export {
+  BackgroundServiceCard,
+  type BackgroundServiceCardProps,
+} from "./background-service-card";
+export {
+  startedByLabel,
+  uptimeLabel,
+  workAgents,
+  workSummary,
+  workTotal,
+  type BackgroundServiceModel,
+  type BackgroundServiceState,
+} from "./background-service";
+export {
   DataSettings,
   createDataSettingsController,
   type DataSettingsController,

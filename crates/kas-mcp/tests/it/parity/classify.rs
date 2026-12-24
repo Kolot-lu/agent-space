@@ -300,10 +300,11 @@ fn classify_ui_only(command: &Command) -> Parity {
         | Command::ProviderSignOutEverywhere { .. } => {
             Parity::UiOnly("machine-level installs and accounts; user consent")
         }
-        Command::Shutdown => Parity::UiOnly("stops the daemon the coordinator runs in"),
-        Command::GetPanicPreview | Command::Panic => {
-            Parity::UiOnly("destructive device-wide stop; UI-only")
-        }
+        Command::Shutdown { .. }
+        | Command::SetKeepRunning { .. }
+        | Command::GetPendingWork
+        | Command::GetPanicPreview
+        | Command::Panic => Parity::UiOnly("daemon lifecycle and device-wide stops; user only"),
         Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
         Command::ListAccountUsage => Parity::UiOnly("device-wide account usage"),
         Command::AddAttachment { .. }
@@ -483,7 +484,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ProviderSignInCancel { .. } => "ProviderSignInCancel",
         Command::ProviderSignOut { .. } => "ProviderSignOut",
         Command::ProviderSignOutEverywhere { .. } => "ProviderSignOutEverywhere",
-        Command::Shutdown => "Shutdown",
+        Command::Shutdown { .. } => "Shutdown",
+        Command::SetKeepRunning { .. } => "SetKeepRunning",
+        Command::GetPendingWork => "GetPendingWork",
         Command::ListCommands { .. } => "ListCommands",
         Command::GetCommandOutput { .. } => "GetCommandOutput",
         Command::KillCommand { .. } => "KillCommand",

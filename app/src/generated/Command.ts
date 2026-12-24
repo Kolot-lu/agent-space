@@ -594,7 +594,15 @@ provider: string, } | { "type": "provider_sign_out_everywhere",
 /**
  * Provider id.
  */
-provider: string, } | { "type": "shutdown" } | { "type": "list_commands", 
+provider: string, } | { "type": "shutdown", 
+/**
+ * Stop the working agents first (their sessions close cleanly), then shut down.
+ */
+force?: boolean, } | { "type": "get_pending_work" } | { "type": "set_keep_running", 
+/**
+ * Whether to stay up without an app.
+ */
+keep_running: boolean, } | { "type": "list_commands", 
 /**
  * Restrict to one project.
  */

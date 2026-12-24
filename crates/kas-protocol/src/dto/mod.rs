@@ -9,6 +9,7 @@ mod backup;
 mod changesets;
 mod command;
 mod context;
+mod daemon_run;
 mod doctor;
 mod folders;
 mod forge;
@@ -78,6 +79,7 @@ pub use context::{
     PackItemView, PackSectionKind, PackSectionView, PackSourceView, TaskContextKind,
     TaskContextView,
 };
+pub use daemon_run::{DaemonStartedBy, PendingWork};
 pub use doctor::{DoctorReport, ProviderCheck, ToolCheck};
 pub use folders::DirEntryDto;
 pub use forge::{

@@ -1,4 +1,5 @@
 export { AgentNavItem, type AgentNavItemProps } from "./agent-nav-item";
+export { AlertDialog, type AlertDialogProps } from "./alert-dialog";
 export { AppDialog, type AppDialogProps } from "./app-dialog";
 export { Badge, type BadgeProps } from "./badge";
 export { Banner, type BannerProps, type BannerTone } from "./banner";

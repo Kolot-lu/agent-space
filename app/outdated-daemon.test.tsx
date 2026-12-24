@@ -23,7 +23,7 @@ test("outdated banner text is visible and Restart now opens confirmation", async
   expect(app.shows("id:outdated-daemon-confirm-title")).toBe(true);
   expect(
     screenTexts(app).some((text) =>
-      text.includes("Running agents will be stopped"),
+      text.includes("Running agents, commands and merges will be stopped"),
     ),
   ).toBe(true);
   await app.press("id:outdated-daemon-confirm-cancel");

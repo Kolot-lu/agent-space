@@ -654,9 +654,26 @@ pub enum Command {
     /// Asks the daemon to shut down gracefully after the response is sent.
     ///
     /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done) when accepted.
-    /// Fails with [`ErrorCode::Busy`](crate::ErrorCode::Busy) when any agent is
-    /// actively working (starting, running a turn, waiting on permission/limit, or pausing).
-    Shutdown,
+    /// Without `force` it fails with [`ErrorCode::Busy`](crate::ErrorCode::Busy) while any work
+    /// is pending (see [`Command::GetPendingWork`]).
+    Shutdown {
+        /// Stop the working agents first (their sessions close cleanly), then shut down.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>")]
+        #[ts(optional)]
+        force: bool,
+    },
+    /// Counts the work a shutdown would stop or lose. UI-only.
+    /// Returns [`CommandOutput::PendingWork`](crate::CommandOutput::PendingWork).
+    GetPendingWork,
+    /// Keeps an app-started daemon running while no app is connected (the user chose "keep
+    /// running in the background"); `false` lets it exit on its own once idle. A new local UI
+    /// connection clears it. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetKeepRunning {
+        /// Whether to stay up without an app.
+        keep_running: bool,
+    },
     /// Lists command runs. Returns [`CommandOutput::Commands`](crate::CommandOutput::Commands).
     ListCommands {
         /// Restrict to one project.

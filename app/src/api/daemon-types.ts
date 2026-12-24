@@ -32,7 +32,16 @@ export type EnsureDaemonOptions = {
   /** Injected handshake; default opens a socket, hellos, returns `build_id`. */
   probeBuildId?: (url: string, token: string) => Promise<string | null>;
   /** Injected shutdown; default sends `Command::Shutdown` over a short-lived client. */
-  requestShutdown?: (url: string, token: string) => Promise<"ok" | "busy" | "failed">;
+  requestShutdown?: (
+    url: string,
+    token: string,
+    force: boolean,
+  ) => Promise<"ok" | "busy" | "failed">;
+  /**
+   * An outdated daemon is stopped with `force` (its agents and other work end): only after the
+   * user confirmed the restart.
+   */
+  forceShutdown?: boolean;
 };
 
 export type EnsureDaemonResult =

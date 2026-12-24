@@ -1,10 +1,11 @@
 import type { ConnStatus, DaemonClient } from "../api";
+import type { BackgroundSession } from "./background";
 import { createClientBinding } from "./client-binding";
 import { LOCAL_DEVICE } from "./devices/model";
 import { createNotifiedDevices } from "./notifications/session-notify";
 import { createOutdatedDaemonController } from "./outdated-daemon";
 import { createProjectDevices } from "./project-devices";
-import { connectDaemon } from "./session-connect";
+import { connectDaemon, type ConnectOptions } from "./session-connect";
 import type { DoctorLoadState } from "./session-loads";
 import { createUpdatesSession } from "./updates-session";
 
@@ -27,12 +28,15 @@ export type SessionConnectorDeps = {
   readonly clientBinding: ReturnType<typeof createClientBinding>;
   readonly devices: ReturnType<typeof createNotifiedDevices>;
   readonly projectDevices: ReturnType<typeof createProjectDevices>;
+  readonly background: Pick<BackgroundSession, "bindClient" | "connectFailed">;
 };
 
 /** Builds the function that (re)connects the local daemon and wires a ready client. */
-export function createSessionConnector(deps: SessionConnectorDeps): () => Promise<void> {
+export function createSessionConnector(
+  deps: SessionConnectorDeps,
+): (connect?: ConnectOptions) => Promise<void> {
   const { outdatedDaemon, updates, clientBinding, devices, projectDevices } = deps;
-  return function connectSession(): Promise<void> {
+  return function connectSession(connect?: ConnectOptions): Promise<void> {
     return connectDaemon({
       ...deps.doctorState,
       status: deps.status,
@@ -46,12 +50,14 @@ export function createSessionConnector(deps: SessionConnectorDeps): () => Promis
       },
       onConnectFailed: (message) => {
         outdatedDaemon.applyConnectFailed(message);
+        deps.background.connectFailed(message);
       },
       onMismatch: (client) => {
         void updates.mismatch.begin(client);
       },
       onClientReady: (client, info) => {
         deps.localVersion.set(info.daemonVersion);
+        deps.background.bindClient(client, info.run);
         updates.mismatch.clear();
         updates.hub.local.bind(client);
         clientBinding.reset();
@@ -68,6 +74,6 @@ export function createSessionConnector(deps: SessionConnectorDeps): () => Promis
           }
         });
       },
-    });
+    }, connect);
   };
 }

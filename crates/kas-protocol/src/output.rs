@@ -258,6 +258,11 @@ pub enum CommandOutput {
         /// Distinct projects touched, sorted.
         projects: Vec<crate::ProjectId>,
     },
+    /// Work a shutdown would stop or lose.
+    PendingWork {
+        /// The counts.
+        work: dto::PendingWork,
+    },
     /// Result of a panic.
     PanicReport {
         /// Running commands killed.

@@ -329,7 +329,9 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::ProviderSignOutEverywhere {
             provider: "fake".into(),
         },
-        Command::Shutdown,
+        Command::Shutdown { force: false },
+        Command::SetKeepRunning { keep_running: true },
+        Command::GetPendingWork,
         Command::ListCommands {
             project: Some(WireProjectId::new("00000000-0000-0000-0000-000000000001")),
             agent: None,

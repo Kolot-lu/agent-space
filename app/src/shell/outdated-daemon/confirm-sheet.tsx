@@ -1,5 +1,4 @@
-import { Text, View } from "nsh";
-import { AppDialog, Button } from "../../ui";
+import { AlertDialog, Button } from "../../ui";
 import type { OutdatedDaemonController } from "./controller";
 
 export type OutdatedDaemonConfirmSheetProps = {
@@ -7,48 +6,24 @@ export type OutdatedDaemonConfirmSheetProps = {
 };
 
 /**
- * Confirms stopping busy agents before restarting an outdated daemon.
+ * Confirms stopping running work before restarting an outdated daemon.
  */
 export function OutdatedDaemonConfirmSheet(
   props: OutdatedDaemonConfirmSheetProps,
 ) {
   const controller = props.controller;
   const restarting = () => controller.isRestarting();
-  const title = "Stop agents and restart?";
 
   return (
-    <AppDialog
+    <AlertDialog
       open={controller.confirmOpen()}
-      animation="fade"
-      role="alertdialog"
-      accessibilityLabel={title}
-      accessibilityDescription="Running agents will be stopped. You can continue each of them later; the coordinator continues with your next message."
-      closeOnEscape={!restarting()}
-      closeOnBackdropPress={!restarting()}
-      onOpenChange={({ open: next }) => {
-        if (!next) {
-          controller.closeConfirm();
-        }
-      }}
-      class="m-auto w-[480px] max-w-[92%] rounded-(--radius-panel) bg-card border border-border shadow-sm"
-    >
-      <View testID="outdated-daemon-confirm" class="gap-3 p-4">
-        <View class="gap-2">
-          <Text
-            testID="outdated-daemon-confirm-title"
-            class="text-[15px] leading-[20px] font-semibold text-foreground"
-          >
-            {title}
-          </Text>
-          <Text
-            testID="outdated-daemon-confirm-body"
-            class="text-[13px] leading-[18px] text-muted-foreground"
-          >
-            Running agents will be stopped. You can continue each of them later;
-            the coordinator continues with your next message.
-          </Text>
-        </View>
-        <View class="flex-row justify-end gap-2 pt-1">
+      title="Stop running work and restart?"
+      description="Running agents, commands and merges will be stopped. You can continue each agent later; the coordinator continues with your next message."
+      busy={restarting()}
+      onDismiss={controller.closeConfirm}
+      testID="outdated-daemon-confirm"
+      actions={
+        <>
           <Button
             label="Cancel"
             testID="outdated-daemon-confirm-cancel"
@@ -56,15 +31,15 @@ export function OutdatedDaemonConfirmSheet(
             disabled={restarting()}
           />
           <Button
-            label="Stop agents and restart"
+            label="Stop and restart"
             variant="danger"
             testID="outdated-daemon-confirm-restart"
             onPress={controller.confirmRestartNow}
             disabled={restarting()}
             busy={restarting()}
           />
-        </View>
-      </View>
-    </AppDialog>
+        </>
+      }
+    />
   );
 }

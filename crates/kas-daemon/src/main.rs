@@ -6,16 +6,17 @@ use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
     ConnectCliArgs, DataDirLock, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs,
-    PanicCliArgs, SchemaTooNewError, ServeArgs, UpdateArgs, UpdateCliArgs, UpdateOptions,
-    compose_with_rollback, default_data_dir, init_tracing, migrate_legacy_data_dir, restart_now,
-    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
-    run_import, run_pair, run_panic_cli, run_service, run_update_cli, shutdown_signal,
-    start_background, version_string,
+    PanicCliArgs, SchemaTooNewError, ServeArgs, StopArgs, StopCliArgs, UpdateArgs, UpdateCliArgs,
+    UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar, init_tracing,
+    launch_background, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
+    run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair, run_panic_cli,
+    run_service, run_stop, run_update_cli, shutdown_signal, start_background, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 use time::UtcOffset;
 use uuid::Uuid;
 
@@ -95,6 +96,7 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
+        Commands::Stop(args) => stop(args).await,
         Commands::Backup(args) => {
             let cli_args = BackupCliArgs {
                 data_dir: args.data_dir,
@@ -109,6 +111,7 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
             run_connect(ConnectCliArgs {
                 listen: args.listen,
                 data_dir: args.data_dir,
+                exit_with_daemon: args.exit_with_daemon,
             })
             .await
         }
@@ -156,6 +159,18 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
     }
 }
 
+async fn stop(args: StopArgs) -> ExitCode {
+    run_stop(StopCliArgs {
+        bind: args.daemon.bind,
+        token: args.daemon.token,
+        data_dir: args.daemon.data_dir,
+        force: args.force,
+        sidecar: followed_sidecar(args.daemon.bind, args.sidecar),
+        wait: Duration::from_secs(30),
+    })
+    .await
+}
+
 async fn update(args: UpdateArgs) -> ExitCode {
     run_update_cli(
         UpdateCliArgs {
@@ -178,6 +193,10 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         migrate_legacy_data_dir(&data_dir)?;
         data_dir
     };
+    if args.mode.should_detach() {
+        return launch_background(&data_dir, args.bind).await;
+    }
+    let started_by = args.mode.started_by();
     let (ui_token, ephemeral) = match args.token {
         Some(token) => (token, false),
         None => (Uuid::now_v7().to_string(), true),
@@ -197,7 +216,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     let config = Config::new(data_dir, ui_token, args.bind, args.provider)
         .with_allow_remote(args.allow_remote)
         .with_iroh(iroh)
-        .with_update(UpdateOptions::from_env());
+        .with_update(UpdateOptions::from_env())
+        .with_started_by(started_by);
     let update_options = config.update.clone();
     let (composed, startup) = compose_with_rollback(ComposeOptions {
         config,
@@ -211,6 +231,10 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     .await?;
     let update = composed.update.clone();
     start_background(&update, &startup).await;
+    if started_by == kas_server::StartedBy::App {
+        let timing = kas_server::IdleExit::after(Duration::from_secs(args.mode.idle_exit_secs));
+        tokio::spawn(composed.idle_exit_task(timing));
+    }
     let shutdown = composed.shutdown.clone();
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);

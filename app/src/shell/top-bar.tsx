@@ -32,6 +32,8 @@ export type TopBarProps = {
   readonly client?: DaemonClient | null;
   /** Device switcher shown first in the bar (only when remote devices exist). */
   readonly deviceSwitcher?: JSX.Element;
+  /** Status of the local KAS service (running in background / stopped). */
+  readonly serviceStatus?: JSX.Element;
   /** Device the open project lives on when it is not this one. */
   readonly remoteDevice?: string;
   readonly iconCache?: ProjectIconCache;
@@ -73,9 +75,7 @@ export type TopBarProps = {
 export function TopBar(props: TopBarProps) {
   const connected = (): boolean => props.status === "open";
   const showDev = (): boolean => props.devMode;
-  function showNav(): boolean {
-    return props.screen !== "workspace";
-  }
+  const showNav = (): boolean => props.screen !== "workspace";
   const hasProject = (): boolean => props.project != null;
   function pendingCount(): number {
     return props.pendingPermissionCount ?? 0;
@@ -177,6 +177,7 @@ export function TopBar(props: TopBarProps) {
             Not connected
           </Text>
         </If>
+        {props.serviceStatus}
       </View>
 
       <AutonomySwitch project={props.project} client={props.client} />
