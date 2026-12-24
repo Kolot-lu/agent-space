@@ -43,6 +43,8 @@ impl ArchiveSink for ArchiveWriter {
             .await
     }
 
+    /// A cancel requested before this returns yields `Cancelled`, even when the
+    /// blocking writer finished before it observed the flag.
     async fn write_cancellable(
         &self,
         plan: &ArchivePlan,
@@ -50,8 +52,8 @@ impl ArchiveSink for ArchiveWriter {
         cancel: &CancelFlag,
     ) -> AppResult<ArchiveManifest> {
         let (tx, mut rx) = unbounded_channel();
-        let (db, plan, cancel) = (self.db.clone(), plan.clone(), cancel.clone());
-        let mut task = tokio::task::spawn_blocking(move || run(&db, &plan, &tx, &cancel));
+        let (db, plan, flag) = (self.db.clone(), plan.clone(), cancel.clone());
+        let mut task = tokio::task::spawn_blocking(move || run(&db, &plan, &tx, &flag));
         let result = loop {
             tokio::select! {
                 Some(event) = rx.recv() => progress(event),
@@ -60,6 +62,9 @@ impl ArchiveSink for ArchiveWriter {
         };
         while let Ok(event) = rx.try_recv() {
             progress(event);
+        }
+        if cancel.is_cancelled() && matches!(&result, Ok(Ok(_))) {
+            return Err(StoreError::Cancelled.into());
         }
         result.map_err(StoreError::from)?.map_err(Into::into)
     }
