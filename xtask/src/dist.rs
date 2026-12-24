@@ -144,10 +144,9 @@ fn package_app(workspace: &Path, out: &Path, version: &str, triple: &str) -> Res
     let mut package = Command::new("nsh");
     package.args(["package", "--target", os, "--app-version", version, "-o"]);
     package.arg(&stage).current_dir(workspace.join("app"));
-    // Optional macOS signing identity; without it nsh signs ad hoc.
-    let identity = env::var("KAS_SIGN_IDENTITY").ok().filter(|v| !v.is_empty());
-    if let (Some(identity), "macos") = (identity, os) {
-        package.args(["--sign", &identity]);
+    // macOS signing: nsh signs only when asked, so without `KAS_SIGN_IDENTITY` pass `-` (ad hoc).
+    if os == "macos" {
+        package.args(["--sign", &sign_identity(env::var("KAS_SIGN_IDENTITY").ok())]);
     }
     run_command("nsh package", package)?;
     let name = app_archive_name(version, triple);
@@ -211,13 +210,27 @@ pub(crate) fn workspace_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
+/// The `nsh package --sign` value: the configured identity, or `-` (ad hoc) when none is set.
+fn sign_identity(configured: Option<String>) -> String {
+    configured
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "-".to_owned())
+}
+
 fn target_dir(workspace: &Path) -> PathBuf {
     env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::check_test_key;
+    use super::{check_test_key, sign_identity};
+
+    #[test]
+    fn signing_falls_back_to_ad_hoc() {
+        assert_eq!(sign_identity(None), "-");
+        assert_eq!(sign_identity(Some(String::new())), "-");
+        assert_eq!(sign_identity(Some("Developer ID".into())), "Developer ID");
+    }
 
     #[test]
     fn a_test_key_needs_the_explicit_flag() {

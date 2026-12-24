@@ -8,10 +8,10 @@ keywords = ["nshm"]
 [workspace]
 
 [dependencies]
-nsh-core = "0.9.0"
+nsh-core = "0.11.0"
 sha2 = "0.11"
 base64 = "0.23"
 
 [dev-dependencies]
-nsh-engine = { version = "0.9.0", default-features = false }
-nsh-testing = { version = "0.9.0", default-features = false }
+nsh-engine = { version = "0.11.0", default-features = false }
+nsh-testing = { version = "0.11.0", default-features = false }

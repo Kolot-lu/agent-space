@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  NSH_VERSION: v0.9.0
+  NSH_VERSION: v0.11.0
 
 jobs:
   build:

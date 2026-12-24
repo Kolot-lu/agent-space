@@ -2,8 +2,7 @@
 //! TSX imports `FolderPicker` from `folder-picker`.
 
 use nsh_core::{
-    element::pick_save_path,
-    file_dialog::{FileFilter, OpenDialog, SaveDialog},
+    file_dialog::{FileDialog, FileFilter},
     prelude::*,
 };
 use std::path::PathBuf;
@@ -21,7 +20,7 @@ impl FolderPicker {
     ///
     /// # Rust
     ///
-    /// Uses [`pick_paths`] with [`OpenDialog::folders`]. Dialog errors reject the Promise.
+    /// Uses [`file_dialog`] and `open_folder`. Dialog errors reject the Promise.
     pub async fn pick_folder(title: Option<String>) -> Result<Option<String>, String> {
         pick_folder_path(title).await
     }
@@ -30,7 +29,7 @@ impl FolderPicker {
     ///
     /// # Rust
     ///
-    /// Uses [`pick_paths`] with [`OpenDialog::files`] and a PNG/JPG filter.
+    /// Uses [`file_dialog`], a PNG/JPG filter and `open_file`.
     pub async fn pick_image_file(title: Option<String>) -> Result<Option<String>, String> {
         pick_image_path(title).await
     }
@@ -41,7 +40,7 @@ impl FolderPicker {
     ///
     /// # Rust
     ///
-    /// Uses [`pick_paths`] with [`OpenDialog::files`] and [`OpenDialog::multiple`].
+    /// Uses [`file_dialog`] and `open_files`.
     pub async fn pick_files(title: Option<String>) -> Result<Vec<String>, String> {
         pick_any_files(title).await
     }
@@ -106,7 +105,7 @@ impl FolderPicker {
     ///
     /// # Rust
     ///
-    /// Uses [`pick_save_path`] with [`SaveDialog::file_name`].
+    /// Uses [`file_dialog`] with a file name and `save_file`.
     pub async fn pick_save_path(
         title: Option<String>,
         default_name: String,
@@ -121,67 +120,52 @@ fn native(registry: &mut Registry) {
     registry.module::<FolderPicker>();
 }
 
-async fn pick_folder_path(title: Option<String>) -> Result<Option<String>, String> {
-    let mut dialog = OpenDialog::folders();
-    if let Some(title) = title {
-        dialog = dialog.title(title);
+fn titled(title: Option<String>) -> FileDialog {
+    match title {
+        Some(title) => file_dialog().title(title),
+        None => file_dialog(),
     }
-    first_picked_path(dialog).await
+}
+
+fn lossy(path: std::path::PathBuf) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+async fn pick_folder_path(title: Option<String>) -> Result<Option<String>, String> {
+    titled(title).open_folder().await.map(|path| path.map(lossy))
 }
 
 async fn pick_image_path(title: Option<String>) -> Result<Option<String>, String> {
-    let mut dialog =
-        OpenDialog::files().filter(FileFilter::new("PNG or JPG", ["png", "jpg", "jpeg"]));
-    if let Some(title) = title {
-        dialog = dialog.title(title);
-    }
-    first_picked_path(dialog).await
+    titled(title)
+        .filter(FileFilter::new("PNG or JPG", ["png", "jpg", "jpeg"]))
+        .open_file()
+        .await
+        .map(|path| path.map(lossy))
 }
 
 async fn pick_any_files(title: Option<String>) -> Result<Vec<String>, String> {
-    let mut dialog = OpenDialog::files().multiple(true);
-    if let Some(title) = title {
-        dialog = dialog.title(title);
-    }
-    match pick_paths(dialog).await {
-        Ok(Some(paths)) => Ok(paths
-            .into_iter()
-            .map(|path| path.to_string_lossy().into_owned())
-            .collect()),
-        Ok(None) => Ok(Vec::new()),
-        Err(error) => Err(error),
-    }
+    titled(title)
+        .open_files()
+        .await
+        .map(|paths| paths.into_iter().map(lossy).collect())
 }
 
 async fn pick_save_file(
     title: Option<String>,
     default_name: String,
 ) -> Result<Option<String>, String> {
-    let mut dialog = SaveDialog::new().file_name(default_name);
-    if let Some(title) = title {
-        dialog = dialog.title(title);
-    }
-    pick_save_path(dialog)
+    titled(title)
+        .file_name(default_name)
+        .save_file()
         .await
-        .map(|path| path.map(|path| path.to_string_lossy().into_owned()))
-}
-
-async fn first_picked_path(dialog: OpenDialog) -> Result<Option<String>, String> {
-    match pick_paths(dialog).await {
-        Ok(Some(paths)) => Ok(paths
-            .into_iter()
-            .next()
-            .map(|path| path.to_string_lossy().into_owned())),
-        Ok(None) => Ok(None),
-        Err(error) => Err(error),
-    }
+        .map(|path| path.map(lossy))
 }
 
 #[cfg(test)]
 mod tests {
     use super::{pick_any_files, pick_folder_path};
     use nsh_core::{
-        file_dialog::{FileRequest, OpenDialog},
+        file_dialog::{FileRequest, OpenDialogKind},
         prelude::*,
     };
     use nsh_engine::EngineConfig;
@@ -214,7 +198,7 @@ mod tests {
         app.wait_for("unavailable")?;
         assert!(app.screen().file_requests().is_empty());
 
-        app.on_pick_paths(Vec::new())?;
+        app.on_open_dialog(Vec::new())?;
         app.press("id:pick")?;
         app.wait_for("cancelled")?;
 
@@ -223,15 +207,20 @@ mod tests {
         } else {
             "/projects/demo"
         };
-        app.on_pick_paths(vec![project.into()])?;
+        app.on_open_dialog(vec![project.into()])?;
         app.press("id:pick")?;
         app.wait_for(project)?;
 
         let requests = app.screen().file_requests();
         assert_eq!(requests.len(), 2);
-        let expected = OpenDialog::folders().title("Open project");
-        assert_eq!(requests[0], FileRequest::OpenDialog(expected.clone()));
-        assert_eq!(requests[1], FileRequest::OpenDialog(expected));
+        for request in requests {
+            let FileRequest::OpenDialog(dialog) = request else {
+                return Err(format!("unexpected request {request:?}"));
+            };
+            assert_eq!(dialog.kind, OpenDialogKind::Folders);
+            assert!(!dialog.multiple);
+            assert_eq!(dialog.title.as_deref(), Some("Open project"));
+        }
         Ok(())
     }
 
@@ -264,7 +253,7 @@ mod tests {
         app.wait_for("unavailable")?;
         assert!(app.screen().file_requests().is_empty());
 
-        app.on_pick_paths(Vec::new())?;
+        app.on_open_dialog(Vec::new())?;
         app.press("id:pick-files")?;
         app.wait_for("cancelled")?;
 
@@ -278,15 +267,20 @@ mod tests {
         } else {
             "/shots/error.log"
         };
-        app.on_pick_paths(vec![first.into(), second.into()])?;
+        app.on_open_dialog(vec![first.into(), second.into()])?;
         app.press("id:pick-files")?;
         app.wait_for(&format!("{first}|{second}"))?;
 
         let requests = app.screen().file_requests();
         assert_eq!(requests.len(), 2);
-        let expected = OpenDialog::files().multiple(true).title("Attach files");
-        assert_eq!(requests[0], FileRequest::OpenDialog(expected.clone()));
-        assert_eq!(requests[1], FileRequest::OpenDialog(expected));
+        for request in requests {
+            let FileRequest::OpenDialog(dialog) = request else {
+                return Err(format!("unexpected request {request:?}"));
+            };
+            assert_eq!(dialog.kind, OpenDialogKind::Files);
+            assert!(dialog.multiple);
+            assert_eq!(dialog.title.as_deref(), Some("Attach files"));
+        }
         Ok(())
     }
 }

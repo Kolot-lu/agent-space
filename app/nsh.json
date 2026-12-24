@@ -3,7 +3,7 @@
   "id": "lu.kolot.kas",
   "version": "0.1.0",
   "build": 1,
-  "nsh": ">=0.9",
+  "nsh": "0.11.0",
   "updater": {
     "github": "Kolot-lu/agent-space",
     "publicKey": "7qKCiCF/+ID0JcijVdFfLJZqgurC6iyuod7Ji27Ugnc="
