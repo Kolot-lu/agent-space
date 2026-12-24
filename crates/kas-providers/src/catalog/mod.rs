@@ -46,6 +46,20 @@ mod tests {
     }
 
     #[test]
+    fn claude_session_effort_option_applies_to_every_model() {
+        let text = std::fs::read_to_string(fixture_path("claude/basic.jsonl")).expect("read");
+        let models = parse_models_from_acp_jsonl(&text);
+        let expected: Vec<ReasoningEffort> = ["low", "medium", "high", "xhigh", "max"]
+            .into_iter()
+            .map(|value| ReasoningEffort::new(value).expect("effort"))
+            .collect();
+        assert!(models.len() > 1);
+        for model in &models {
+            assert_eq!(model.reasoning_efforts(), expected.as_slice(), "{model:?}");
+        }
+    }
+
+    #[test]
     fn parses_cursor_model_catalog_fixture() {
         let text =
             std::fs::read_to_string(fixture_path("cursor/model-catalog.json")).expect("read");

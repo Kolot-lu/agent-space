@@ -1,6 +1,6 @@
 //! Spawn an ACP child and run the connection until the session is ready.
 
-use super::config::apply_provider_session_config;
+use super::config::{SessionConfig, apply_provider_session_config};
 use super::load::{self, OpenTarget, ReplayGate};
 use super::map;
 use super::permission::handle_permission_request;
@@ -12,7 +12,6 @@ use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
 use crate::limits::LimitDialect;
-use crate::profile::{ModeConfigMap, ModelConfigStyle};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
@@ -38,8 +37,7 @@ pub(super) async fn start_session(
 ) -> ProviderResult<Arc<dyn AgentSession>> {
     let (plan, provider_name, limit_dialect) = SpawnPlan::from_launch(registry, &spec)?;
     let profile = registry.get(&spec.model.provider)?;
-    let mode_map = profile.mode_config();
-    let model_style = profile.model_config();
+    let session_config = SessionConfig::from_profile(profile);
     let additional_directories = crate::profile::session_additional_directories(
         profile,
         &[spec.extra_dirs.as_slice(), spec.read_dirs.as_slice()].concat(),
@@ -74,8 +72,7 @@ pub(super) async fn start_session(
             resume,
             gate,
             provider_for_task,
-            mode_map,
-            model_style,
+            session_config,
             limit_dialect,
             local_offset,
             model,
@@ -109,7 +106,7 @@ pub(super) async fn start_session(
     };
     Ok(Arc::new(AcpSession {
         session_id,
-        mode_map,
+        mode_map: session_config.mode_map,
         cmd_tx,
         pending,
         process,
@@ -126,8 +123,7 @@ async fn run_connection(
     resume: Option<SessionId>,
     gate: ReplayGate,
     provider_name: String,
-    mode_map: Option<ModeConfigMap>,
-    model_style: Option<ModelConfigStyle>,
+    session_config: SessionConfig,
     limit_dialect: LimitDialect,
     local_offset: UtcOffset,
     model: ModelChoice,
@@ -196,8 +192,7 @@ async fn run_connection(
                 };
                 if let Err(err) = apply_provider_session_config(
                     &cx,
-                    mode_map,
-                    model_style,
+                    session_config,
                     &acp_session_id,
                     &model,
                     permission_mode,
@@ -221,7 +216,7 @@ async fn run_connection(
                     pending,
                     quota_supported.then_some(quota_refresh),
                 );
-                loop_ctx.mode_map = mode_map;
+                loop_ctx.mode_map = session_config.mode_map;
                 start_ready_loop(
                     ready_tx,
                     session_id,

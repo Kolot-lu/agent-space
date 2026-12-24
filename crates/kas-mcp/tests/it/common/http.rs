@@ -124,7 +124,7 @@ pub(crate) async fn call_combined_as_worker(fx: &Fixture, name: &str, args: &str
     }
 }
 
-fn tool_call_body(name: &str, args: &str) -> String {
+pub(crate) fn tool_call_body(name: &str, args: &str) -> String {
     format!(
         r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
     )

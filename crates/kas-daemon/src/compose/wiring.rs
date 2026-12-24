@@ -251,7 +251,7 @@ pub(super) async fn load_settings(
 ) -> anyhow::Result<Arc<SettingsService>> {
     SettingsService::load(Arc::new(store.settings()), connector, bus, fallback)
         .await
-        .map(Arc::new)
+        .map(|settings| Arc::new(settings.with_model_catalogs(Arc::new(store.model_catalogs()))))
         .map_err(|err| anyhow::anyhow!("load settings: {err}"))
 }
 

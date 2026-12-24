@@ -31,7 +31,7 @@ use crate::profile::{
 };
 use crate::profiles::path_util::{find_on_path, resolve_env_override};
 use kas_app::EnvDenyStyle;
-use kas_domain::{DomainError, ModelId, ProviderId};
+use kas_domain::{DomainError, ModelId, ProviderId, ReasoningEffort};
 use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
@@ -91,21 +91,29 @@ impl ProviderProfile {
                 )
                 .with_mode_config(CLAUDE_MODE_CONFIG)
                 .with_model_config(ModelConfigStyle::Passthrough)
+                .with_effort_config(CLAUDE_EFFORT_CONFIG)
                 .with_setup(CLAUDE_SETUP)
                 .with_fallback_models(claude_fallback_models()?),
         )
     }
 }
 
-/// Stable short model ids from ACP `configOptions` recordings (no live CLI).
+/// ACP `configOptions` id of Claude's session-wide reasoning effort select.
+pub(crate) const CLAUDE_EFFORT_CONFIG: &str = "effort";
+
+/// Stable short model ids and the `effort` select values from ACP `configOptions` recordings
+/// (no live CLI).
 fn claude_fallback_models() -> Result<Vec<ModelCatalogEntry>, DomainError> {
-    Ok(vec![
-        ModelCatalogEntry::new(ModelId::new("default")?),
-        ModelCatalogEntry::new(ModelId::new("opus")?),
-        ModelCatalogEntry::new(ModelId::new("sonnet")?),
-        ModelCatalogEntry::new(ModelId::new("haiku")?),
-        ModelCatalogEntry::new(ModelId::new("fable")?),
-    ])
+    let efforts = ["low", "medium", "high", "xhigh", "max"]
+        .into_iter()
+        .map(ReasoningEffort::new)
+        .collect::<Result<Vec<_>, _>>()?;
+    ["default", "opus", "sonnet", "haiku", "fable"]
+        .into_iter()
+        .map(|id| {
+            Ok(ModelCatalogEntry::new(ModelId::new(id)?).with_reasoning_efforts(efforts.clone()))
+        })
+        .collect()
 }
 
 /// Locates `claude-agent-acp` without spawning Claude itself.

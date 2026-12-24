@@ -19,9 +19,9 @@ pub(crate) struct ListModelsArgs {
 pub(crate) struct ModelChoiceArgs {
     /// Provider id.
     pub provider: String,
-    /// Model id.
+    /// Model id from `list_models` (or that id without its `[...]` options).
     pub model: String,
-    /// Optional reasoning effort.
+    /// Optional reasoning effort, one of the model's `efforts=[...]` in `list_models`.
     #[serde(default)]
     pub reasoning_effort: Option<String>,
 }
@@ -51,10 +51,11 @@ pub(crate) struct SetRoleModelArgs {
     /// Provider id (required when setting a model).
     #[serde(default)]
     pub provider: Option<String>,
-    /// Model id (required unless `remove` is true).
+    /// Model id from `list_models` (or that id without its `[...]` options);
+    /// required unless `remove` is true.
     #[serde(default)]
     pub model: Option<String>,
-    /// Optional reasoning effort.
+    /// Optional reasoning effort, one of the model's `efforts=[...]` in `list_models`.
     #[serde(default)]
     pub reasoning_effort: Option<String>,
     /// When true, remove the role override. Mutually exclusive with provider/model/effort.

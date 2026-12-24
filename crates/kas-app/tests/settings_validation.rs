@@ -4,6 +4,9 @@
 
 mod common;
 
+#[path = "settings_validation/aliases.rs"]
+mod aliases;
+
 use common::{
     catalog_connector, choice, choice_with_effort, load, loaded_empty, project_id, role,
     sample_global,
@@ -43,7 +46,7 @@ async fn rejects_unknown_model_without_persisting() {
 #[tokio::test]
 async fn unknown_model_suggests_prefix_matches() {
     let cases: &[(&str, &str, Option<&str>)] = &[
-        ("cursor", "default", Some("did you mean `default[]`")),
+        ("cursor", "defaul", Some("did you mean `default[]`")),
         ("cursor", "role-m", Some("did you mean `role-model`")),
         ("cursor", "zzz", None),
         ("claude", "missing-model", None),

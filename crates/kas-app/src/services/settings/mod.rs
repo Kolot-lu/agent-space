@@ -1,5 +1,6 @@
 //! Model default resolution and write-through settings cache.
 
+mod choice;
 mod resolve;
 
 pub use resolve::resolve_model;
@@ -7,10 +8,13 @@ pub use resolve::resolve_model;
 use crate::AppResult;
 use crate::error::AppError;
 use crate::events::{AppEvent, EventBus};
-use crate::ports::{AgentConnector, ModelOption, ProviderAvailability, ProviderInfo, SettingsRepo};
+use crate::ports::{
+    AgentConnector, ModelCatalogRepo, ProviderAvailability, ProviderInfo, SettingsRepo,
+};
 use crate::provider_not_supported_yet;
 use crate::services::lock;
-use kas_domain::{ModelChoice, ModelDefaults, ModelId, ProjectId, ProviderId, RoleName};
+use crate::services::model_catalog::current_catalog;
+use kas_domain::{ModelChoice, ModelDefaults, ProjectId, ProviderId, RoleName};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +25,8 @@ use std::sync::{Arc, Mutex};
 pub struct SettingsService {
     repo: Arc<dyn SettingsRepo>,
     connector: Arc<dyn AgentConnector>,
+    /// Discovered catalogs; without them choices are checked against the connector fallback.
+    catalogs: Option<Arc<dyn ModelCatalogRepo>>,
     bus: Arc<dyn EventBus>,
     inner: Mutex<SettingsState>,
 }
@@ -48,6 +54,7 @@ impl SettingsService {
         Ok(Self {
             repo,
             connector,
+            catalogs: None,
             bus,
             inner: Mutex::new(SettingsState {
                 global: stored.global.unwrap_or(fallback_global),
@@ -62,6 +69,14 @@ impl SettingsService {
         })
     }
 
+    /// Checks choices against the stored discovered catalogs (the list the user and the
+    /// coordinator are shown), falling back to the connector list per provider.
+    #[must_use]
+    pub fn with_model_catalogs(mut self, catalogs: Arc<dyn ModelCatalogRepo>) -> Self {
+        self.catalogs = Some(catalogs);
+        self
+    }
+
     /// Returns a clone of the global model defaults.
     #[must_use]
     pub fn global_defaults(&self) -> ModelDefaults {
@@ -70,10 +85,12 @@ impl SettingsService {
 
     /// Persists then replaces the global model defaults.
     ///
+    /// Model aliases are stored as their catalog id; see [`Self::set_role_override`].
+    ///
     /// # Errors
     /// Returns validation or storage failures; the in-memory cache is unchanged on failure.
     pub async fn set_global_defaults(&self, defaults: ModelDefaults) -> AppResult<()> {
-        self.validate_defaults(&defaults)?;
+        let defaults = self.canonical_defaults(&defaults).await?;
         self.repo.save_global(&defaults).await?;
         lock(&self.inner).global = defaults;
         self.publish_changed(None);
@@ -95,9 +112,10 @@ impl SettingsService {
         project: ProjectId,
         defaults: Option<ModelDefaults>,
     ) -> AppResult<()> {
-        if let Some(ref value) = defaults {
-            self.validate_defaults(value)?;
-        }
+        let defaults = match defaults {
+            Some(value) => Some(self.canonical_defaults(&value).await?),
+            None => None,
+        };
         self.repo.save_project(project, defaults.as_ref()).await?;
         let mut state = lock(&self.inner);
         match defaults {
@@ -138,6 +156,10 @@ impl SettingsService {
 
     /// Persists then sets or clears the model override for a project role.
     ///
+    /// An unambiguous model alias (id without `[...]` options, `auto`) is stored
+    /// as its catalog id; an effort on a model without effort options is dropped. Read the
+    /// stored value back with [`Self::role_override`].
+    ///
     /// # Errors
     /// Returns validation or storage failures; the in-memory cache is unchanged on failure.
     pub async fn set_role_override(
@@ -146,9 +168,10 @@ impl SettingsService {
         role: RoleName,
         choice: Option<ModelChoice>,
     ) -> AppResult<()> {
-        if let Some(ref value) = choice {
-            self.validate_choice(value, false)?;
-        }
+        let choice = match choice {
+            Some(value) => Some(self.canonical_choice(&value, false).await?),
+            None => None,
+        };
         self.repo.save_role(project, &role, choice.as_ref()).await?;
         let mut state = lock(&self.inner);
         match choice {
@@ -209,13 +232,19 @@ impl SettingsService {
         self.bus.publish(AppEvent::ModelSettingsChanged { project });
     }
 
-    fn validate_defaults(&self, defaults: &ModelDefaults) -> AppResult<()> {
-        self.validate_choice(&defaults.coordinator, true)?;
-        self.validate_choice(&defaults.worker, false)?;
-        Ok(())
+    async fn canonical_defaults(&self, defaults: &ModelDefaults) -> AppResult<ModelDefaults> {
+        Ok(ModelDefaults {
+            coordinator: self.canonical_choice(&defaults.coordinator, true).await?,
+            worker: self.canonical_choice(&defaults.worker, false).await?,
+        })
     }
 
-    fn validate_choice(&self, choice: &ModelChoice, require_mcp: bool) -> AppResult<()> {
+    /// Validates `choice` and returns it with its catalog model id (see [`choice::resolve_choice`]).
+    async fn canonical_choice(
+        &self,
+        choice: &ModelChoice,
+        require_mcp: bool,
+    ) -> AppResult<ModelChoice> {
         let providers = self.connector.providers();
         let info = find_provider(&providers, &choice.provider).ok_or_else(|| {
             AppError::Validation(format!("unknown provider `{}`", choice.provider))
@@ -229,60 +258,16 @@ impl SettingsService {
                 choice.provider
             )));
         }
-        let models = self.connector.models(&choice.provider)?;
-        let model = find_model(&models, &choice.model).ok_or_else(|| {
-            AppError::Validation(unknown_model_message(
-                choice.model.as_str(),
-                choice.provider.as_str(),
-                &models,
-            ))
-        })?;
-        if let Some(effort) = &choice.reasoning_effort
-            && !model
-                .reasoning_efforts
-                .iter()
-                .any(|allowed| allowed == effort)
-        {
-            return Err(AppError::Validation(format!(
-                "unsupported reasoning effort `{effort}` for model `{}`",
-                choice.model
-            )));
-        }
-        Ok(())
+        let catalog = current_catalog(
+            self.catalogs.as_deref(),
+            self.connector.as_ref(),
+            &choice.provider,
+        )
+        .await?;
+        choice::resolve_choice(&catalog.models, choice).map_err(AppError::Validation)
     }
 }
 
 fn find_provider<'a>(providers: &'a [ProviderInfo], id: &ProviderId) -> Option<&'a ProviderInfo> {
     providers.iter().find(|info| &info.id == id)
-}
-
-fn find_model<'a>(models: &'a [ModelOption], id: &ModelId) -> Option<&'a ModelOption> {
-    models.iter().find(|model| &model.id == id)
-}
-
-/// Builds the unknown-model validation message, optionally suggesting catalog ids.
-fn unknown_model_message(model: &str, provider: &str, models: &[ModelOption]) -> String {
-    let base = format!("unknown model `{model}` for provider `{provider}`");
-    let needle = model.to_ascii_lowercase();
-    let suggestions: Vec<&str> = models
-        .iter()
-        .filter_map(|option| {
-            let id = option.id.as_str();
-            if id.to_ascii_lowercase().starts_with(&needle) {
-                Some(id)
-            } else {
-                None
-            }
-        })
-        .take(3)
-        .collect();
-    if suggestions.is_empty() {
-        return base;
-    }
-    let hint = suggestions
-        .iter()
-        .map(|id| format!("`{id}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("{base}; did you mean {hint}?")
 }

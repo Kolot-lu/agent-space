@@ -21,6 +21,13 @@ impl ProviderProfile {
         self
     }
 
+    /// Names the ACP config option that sets the reasoning effort at session start.
+    #[must_use]
+    pub fn with_effort_config(mut self, config_id: &'static str) -> Self {
+        self.effort_config = Some(config_id);
+        self
+    }
+
     /// Attaches detect / auth / launch setup data.
     #[must_use]
     pub fn with_setup(mut self, setup: ProviderSetupSpec) -> Self {
@@ -90,6 +97,12 @@ impl ProviderProfile {
     #[must_use]
     pub fn model_config(&self) -> Option<ModelConfigStyle> {
         self.model_config
+    }
+
+    /// ACP config id for the reasoning effort, when the provider takes one.
+    #[must_use]
+    pub fn effort_config(&self) -> Option<&'static str> {
+        self.effort_config
     }
 
     /// Setup / detect / auth wiring, when this is a real (non-test) provider.

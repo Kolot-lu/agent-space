@@ -9,27 +9,57 @@ expression: catalog_snapshot(&claude)
     {
       "id": "default",
       "display_name": null,
-      "reasoning_efforts": []
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     {
       "id": "opus",
       "display_name": null,
-      "reasoning_efforts": []
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     {
       "id": "sonnet",
       "display_name": null,
-      "reasoning_efforts": []
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     {
       "id": "haiku",
       "display_name": null,
-      "reasoning_efforts": []
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     {
       "id": "fable",
       "display_name": null,
-      "reasoning_efforts": []
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     }
   ]
 }

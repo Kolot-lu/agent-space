@@ -62,6 +62,9 @@ pub(crate) struct Fixture {
     pub merge_entries: Arc<kas_app::testing::FakeMergeQueueRepo>,
     pub forge_links: Arc<kas_app::testing::FakeForgeLinkRepo>,
     pub forge_client: Arc<kas_app::testing::FakeForge>,
+    pub connector: Arc<FakeConnector>,
+    /// Stored discovered catalogs read by both `list_models` and the settings checks.
+    pub model_catalogs: Arc<FakeModelCatalogRepo>,
     pub _git: tempfile::TempDir,
 }
 
@@ -93,6 +96,7 @@ pub(crate) fn model_catalog(
     connector: &Arc<FakeConnector>,
     bus: &Arc<RecordingEventBus>,
     providers_root: &str,
+    catalogs: &Arc<FakeModelCatalogRepo>,
 ) -> Arc<ModelCatalogService> {
     let settings_repo = Arc::new(FakeSettingsRepo::new());
     let setup = Arc::new(ProviderSetupService::new(
@@ -109,7 +113,7 @@ pub(crate) fn model_catalog(
     ));
     Arc::new(ModelCatalogService::new(
         Arc::clone(connector) as Arc<dyn kas_app::AgentConnector>,
-        Arc::new(FakeModelCatalogRepo::new()) as Arc<dyn ModelCatalogRepo>,
+        Arc::clone(catalogs) as Arc<dyn ModelCatalogRepo>,
         Arc::new(FakeModelDiscovery::new()) as Arc<dyn kas_app::ModelDiscovery>,
         setup,
         Arc::new(FixedClock::new(
@@ -221,6 +225,7 @@ pub(crate) async fn fixture_with_log_caps(
         project.id(),
         ToolsetKind::Coordinator,
     );
+    let model_catalogs = Arc::new(FakeModelCatalogRepo::new());
     let settings = Arc::new(
         SettingsService::load(
             Arc::new(FakeSettingsRepo::new()),
@@ -232,9 +237,10 @@ pub(crate) async fn fixture_with_log_caps(
             },
         )
         .await
-        .expect("load settings"),
+        .expect("load settings")
+        .with_model_catalogs(Arc::clone(&model_catalogs) as Arc<dyn ModelCatalogRepo>),
     );
-    let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers");
+    let catalog = model_catalog(&connector, &bus, "kas-mcp-test-providers", &model_catalogs);
     let output_bytes = Arc::new(FakeOutputBytesRepo::new());
     let (commands, command_runner, governor) = mcp_command_service(
         &deps,
@@ -495,6 +501,8 @@ pub(crate) async fn fixture_with_log_caps(
         merge_entries,
         forge_links,
         forge_client,
+        connector,
+        model_catalogs,
         _git: git,
     }
 }

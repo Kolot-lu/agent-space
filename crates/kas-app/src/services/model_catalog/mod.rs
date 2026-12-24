@@ -70,10 +70,7 @@ impl ModelCatalogService {
     /// # Errors
     /// Propagates connector or storage failures.
     pub async fn catalog(&self, provider: &ProviderId) -> AppResult<ModelCatalogView> {
-        if let Some(stored) = self.repo.load(provider).await? {
-            return Ok(view_from_stored(stored));
-        }
-        self.fallback_view(provider)
+        current_catalog(Some(self.repo.as_ref()), self.connector.as_ref(), provider).await
     }
 
     /// Catalog of a Ready provider; `None` when setup is not Ready.
@@ -160,16 +157,26 @@ impl ModelCatalogService {
     }
 }
 
-impl ModelCatalogService {
-    fn fallback_view(&self, provider: &ProviderId) -> AppResult<ModelCatalogView> {
-        let models = self.connector.models(provider)?;
-        Ok(ModelCatalogView {
-            provider: provider.clone(),
-            models,
-            source: ModelCatalogSource::Fallback,
-            discovered_at: None,
-        })
+/// The catalog every reader sees: the stored discovered list, else the connector fallback.
+///
+/// # Errors
+/// Propagates connector or storage failures.
+pub(crate) async fn current_catalog(
+    repo: Option<&dyn ModelCatalogRepo>,
+    connector: &dyn AgentConnector,
+    provider: &ProviderId,
+) -> AppResult<ModelCatalogView> {
+    if let Some(repo) = repo
+        && let Some(stored) = repo.load(provider).await?
+    {
+        return Ok(view_from_stored(stored));
     }
+    Ok(ModelCatalogView {
+        provider: provider.clone(),
+        models: connector.models(provider)?,
+        source: ModelCatalogSource::Fallback,
+        discovered_at: None,
+    })
 }
 
 struct RefreshJob {

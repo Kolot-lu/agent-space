@@ -232,6 +232,9 @@ pub(crate) fn logged_fake_connector(
         if let Some(model_style) = template.model_config() {
             profile = profile.with_model_config(model_style);
         }
+        if let Some(effort) = template.effort_config() {
+            profile = profile.with_effort_config(effort);
+        }
     }
     let mut registry = kas_providers::ProviderRegistry::new();
     registry.insert(profile);
@@ -283,6 +286,8 @@ pub(crate) async fn wait_for_text_and_end_turn(
 mod attachments;
 #[path = "fake_session/compaction.rs"]
 mod compaction;
+#[path = "fake_session/effort.rs"]
+mod effort;
 #[path = "fake_session/follow_up.rs"]
 mod follow_up;
 #[path = "fake_session/instant_answer.rs"]

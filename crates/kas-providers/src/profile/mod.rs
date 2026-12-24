@@ -51,6 +51,8 @@ pub struct ProviderProfile {
     mode_config: Option<ModeConfigMap>,
     /// ACP `model` config mapping style; paired with [`Self::mode_config`].
     model_config: Option<ModelConfigStyle>,
+    /// ACP config id that carries the reasoning effort (session-wide); `None` sends no effort.
+    effort_config: Option<&'static str>,
     /// Detect / auth / launch wiring (setup + doctor); `None` for test-only profiles.
     setup: Option<ProviderSetupSpec>,
     /// Maps KAS permission mode onto process env for spawn (provider-specific).
@@ -73,6 +75,7 @@ impl PartialEq for ProviderProfile {
             && self.fallback_models == other.fallback_models
             && self.mode_config == other.mode_config
             && self.model_config == other.model_config
+            && self.effort_config == other.effort_config
             && self.setup == other.setup
             && self.permission_env.map(|f| f as usize) == other.permission_env.map(|f| f as usize)
     }
@@ -91,6 +94,7 @@ impl std::fmt::Debug for ProviderProfile {
             .field("capabilities", &self.capabilities)
             .field("mode_config", &self.mode_config)
             .field("model_config", &self.model_config)
+            .field("effort_config", &self.effort_config)
             .field("setup", &self.setup)
             .field("has_permission_env", &self.permission_env.is_some())
             .finish_non_exhaustive()
@@ -124,6 +128,7 @@ impl ProviderProfile {
             fallback_models: Vec::new(),
             mode_config: None,
             model_config: None,
+            effort_config: None,
             setup: None,
             permission_env: None,
         }

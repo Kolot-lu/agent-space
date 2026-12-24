@@ -72,30 +72,47 @@ fn parse_model_config_options(root: &Value) -> Vec<ModelCatalogEntry> {
     let Some(options) = root.get("configOptions").and_then(Value::as_array) else {
         return Vec::new();
     };
-    for config in options {
-        if config.get("id").and_then(Value::as_str) != Some("model") {
+    let Some(choices) = select_choices(options, "model") else {
+        return Vec::new();
+    };
+    let efforts = session_efforts(options);
+    let mut out = Vec::with_capacity(choices.len());
+    for choice in choices {
+        let Some(id_str) = choice.get("value").and_then(Value::as_str) else {
             continue;
-        }
-        let Some(choices) = config.get("options").and_then(Value::as_array) else {
-            return Vec::new();
         };
-        let mut out = Vec::with_capacity(choices.len());
-        for choice in choices {
-            let Some(id_str) = choice.get("value").and_then(Value::as_str) else {
-                continue;
-            };
-            let Ok(id) = ModelId::new(id_str) else {
-                continue;
-            };
-            let mut entry = ModelCatalogEntry::new(id);
-            if let Some(name) = choice.get("name").and_then(Value::as_str) {
-                entry = entry.with_display_name(name);
-            }
-            out.push(entry);
+        let Ok(id) = ModelId::new(id_str) else {
+            continue;
+        };
+        let mut entry = ModelCatalogEntry::new(id).with_reasoning_efforts(efforts.clone());
+        if let Some(name) = choice.get("name").and_then(Value::as_str) {
+            entry = entry.with_display_name(name);
         }
-        return out;
+        out.push(entry);
     }
-    Vec::new()
+    out
+}
+
+/// The `options` array of the select config option `config_id`, if present.
+fn select_choices<'a>(options: &'a [Value], config_id: &str) -> Option<&'a Vec<Value>> {
+    options
+        .iter()
+        .find(|config| config.get("id").and_then(Value::as_str) == Some(config_id))?
+        .get("options")
+        .and_then(Value::as_array)
+}
+
+/// Efforts from a session-wide `effort` select option (Claude); `default` means "unset".
+fn session_efforts(options: &[Value]) -> Vec<ReasoningEffort> {
+    let Some(choices) = select_choices(options, "effort") else {
+        return Vec::new();
+    };
+    choices
+        .iter()
+        .filter_map(|choice| choice.get("value").and_then(Value::as_str))
+        .filter(|value| *value != "default")
+        .filter_map(|value| ReasoningEffort::new(value).ok())
+        .collect()
 }
 
 /// Pulls effort-like values from Cursor-style `name[k=v,...]` model ids.
