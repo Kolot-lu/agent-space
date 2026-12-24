@@ -1,15 +1,11 @@
 import { Text, View, effect, signal } from "nsh";
-import { errorMessage, type DaemonClient } from "../../api";
+import { errorMessage } from "../../api";
 import type {
   Agent,
   AttachmentId,
-  LimitState,
-  PermissionRequest,
-  ProviderInfo,
 } from "../../generated";
-import { agentCommandHintFor, type CommandsStore } from "../commands";
-import type { AnswerPermissionFn } from "../permissions";
-import { agentSessionFacts, type SessionsStore } from "../sessions";
+import { agentCommandHintFor } from "../commands";
+import { agentSessionFacts } from "../sessions";
 import { createModelCatalog, modelLabel } from "../settings/model-catalog";
 import { EmptyState, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
@@ -17,56 +13,16 @@ import { AgentChatComposer } from "./agent-chat-composer";
 import { AgentDetailHeader } from "./agent-detail-header";
 import { ChatDropHost } from "./chat-drop-host";
 import { ComposerToolbar } from "./composer-toolbar";
-import type { PickChatFilesFn } from "./pick-chat-files";
-import type { ComposerHandle } from "../../ui";
+import type { AgentDetailProps } from "./agent-detail-props";
 import { AgentOpenQuestion } from "./agent-open-question";
 import { createAgentQuestions } from "./agent-question";
 import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
-import { AgentSidePanel, type AgentSideOptions } from "./agent-side-panel";
+import { AgentSidePanel } from "./agent-side-panel";
 import { agentActionFlags } from "./agent-actions";
-import type { AgentActionHandlers } from "./agent-actions-props";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
-export type AgentDetailProps = {
-  readonly agent: Agent | null;
-  readonly client?: DaemonClient;
-  readonly busy?: boolean;
-  readonly error?: string | null;
-  readonly pending?: readonly PermissionRequest[];
-  readonly answeringId?: string | null;
-  readonly answerError?: string | null;
-  readonly commandsStore?: CommandsStore;
-  readonly onSelectCommands?: () => void;
-  readonly onSend?: (
-    agent: Agent,
-    text: string,
-    attachments?: readonly AttachmentId[],
-  ) => void | Promise<void>;
-  readonly pickFiles?: PickChatFilesFn;
-  /** Screenshot harness: show the drop overlay without a real drag. */
-  readonly previewDrop?: {
-    readonly fileCount: number;
-    readonly names: readonly string[];
-  };
-  readonly onComposerReady?: (handle: ComposerHandle) => void;
-  readonly onBindPasteImage?: (
-    paste: (bytes: Uint8Array, mime: string) => Promise<void>,
-  ) => void;
-  readonly onAnswerPermission?: AnswerPermissionFn;
-  readonly onTurnFinished?: () => void;
-  readonly providers?: readonly ProviderInfo[];
-  /** Active provider limits from `list_limits`. */
-  readonly limits?: readonly LimitState[];
-  /** Clock for relative "in N min" text (minute tick). */
-  readonly nowMs?: number;
-  /** Project agents, used to name an answering agent on a question. */
-  readonly agents?: readonly Agent[];
-  /** Device name, view-only flag and test hooks of the Details / Preview column. */
-  readonly side?: AgentSideOptions;
-  /** Device-wide session slots (queue position, kept awake, closed limit wait). */
-  readonly sessions?: SessionsStore;
-} & AgentActionHandlers;
+export type { AgentDetailProps } from "./agent-detail-props";
 
 /**
  * Agent header, activity stream, Pause / Resume / Stop, and Send input.

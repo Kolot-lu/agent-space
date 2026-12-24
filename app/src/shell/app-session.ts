@@ -31,7 +31,7 @@ import { createClientBinding } from "./client-binding";
 import { createNotifiedDevices } from "./notifications/session-notify";
 import { LOCAL_DEVICE } from "./devices/model";
 import { createProjectDevices } from "./project-devices";
-import { connectDaemon } from "./session-connect";
+import { createSessionConnector } from "./session-connector";
 import { loadDoctor } from "./session-loads";
 
 export type AppScreen =
@@ -219,43 +219,24 @@ export function createAppSession() {
     void projectDevices.loadAll();
   }
 
-  function connectSession(): Promise<void> {
-    return connectDaemon({
-      ...doctorState,
-      status,
-      detail,
-      daemonMissing,
-      projectsError,
-      projectsLoading,
-      clientRef: localClient,
-      onEnsureResult: (result) => {
-        outdatedDaemon.applyEnsureResult(result);
-      },
-      onConnectFailed: (message) => {
-        outdatedDaemon.applyConnectFailed(message);
-      },
-      onMismatch: (client) => {
-        void updates.mismatch.begin(client);
-      },
-      onClientReady: (client, info) => {
-        localVersion.set(info.daemonVersion);
-        updates.mismatch.clear();
-        updates.hub.local.bind(client);
-        clientBinding.reset();
-        if (activeDevice() === LOCAL_DEVICE) {
-          clientRef.set(client);
-          clientBinding.bind(client);
-        }
-        outdatedDaemon.bindClient(client);
-        devices.syncWatchers();
-        void devices.start().then(() => {
-          if (screen() === "projects" || screen() === "workspace") {
-            void projectDevices.loadAll();
-          }
-        });
-      },
-    });
-  }
+  const connectSession = createSessionConnector({
+    doctorState,
+    status,
+    detail,
+    daemonMissing,
+    projectsError,
+    projectsLoading,
+    localClient,
+    localVersion,
+    activeDevice,
+    clientRef,
+    screen,
+    outdatedDaemon,
+    updates,
+    clientBinding,
+    devices,
+    projectDevices,
+  });
 
   return {
     status,
