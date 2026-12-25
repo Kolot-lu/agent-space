@@ -134,6 +134,7 @@ export function ActivityStream(props: ActivityStreamProps) {
           estimatedItemSize={28}
           followEnd
           selectable
+          tone="page"
         >
           {(item) => (
             <ActivityRow
@@ -150,9 +151,9 @@ export function ActivityStream(props: ActivityStreamProps) {
       <If when={!historyReady()}>
         <View
           testID="workspace-activity-loading"
-          class="flex-1 min-h-0 bg-term-bg rounded-(--radius) px-3 py-2.5"
+          class="flex-1 min-h-0 px-3 py-2.5"
         >
-          <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Loading…</Text>
+          <Text class="font-mono text-[12px] leading-[18px] text-fg-3">Loading…</Text>
         </View>
       </If>
       <ImageLightbox

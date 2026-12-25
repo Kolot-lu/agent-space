@@ -88,7 +88,7 @@ export function FeedStream(props: FeedStreamProps) {
         </Text>
       </If>
       <If when={activity.ready()}>
-        <View class="flex-1 min-h-0 bg-term-bg rounded-(--radius) overflow-hidden">
+        <View class="flex-1 min-h-0 overflow-hidden">
           <If when={props.hasMore}>
             <View class="px-3 pt-2 flex-none">
               <Button

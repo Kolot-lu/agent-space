@@ -21,11 +21,11 @@ export function FeedQuestionLine(props: FeedQuestionLineProps) {
       class="w-full"
     >
       <View class="flex-row items-start gap-2.5 py-1 min-w-0">
-        <Text class="w-10 flex-none font-mono text-[12px] leading-[16px] text-term-dim">
+        <Text class="w-10 flex-none font-mono text-[12px] leading-[16px] text-fg-3">
           {formatClockHm(props.at)}
         </Text>
         <Icon name="message" size={12} color="s-wait" decorative />
-        <Text class="flex-1 min-w-0 text-[13px] leading-[18px] text-term-fg">
+        <Text class="flex-1 min-w-0 text-[13px] leading-[18px] text-foreground">
           {props.text}
         </Text>
       </View>

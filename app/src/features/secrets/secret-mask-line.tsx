@@ -7,6 +7,8 @@ export function SecretMaskLine(props: {
   readonly text: string | (() => string);
   readonly testID?: string;
   readonly class?: string;
+  /** `page` follows the theme; `term` is for the always-dark terminal block. */
+  readonly tone?: "page" | "term";
 }) {
   const body = () =>
     typeof props.text === "function" ? props.text() : props.text;
@@ -17,19 +19,24 @@ export function SecretMaskLine(props: {
       class={["flex-row flex-wrap items-center gap-1", props.class ?? ""].join(" ")}
     >
       <Each of={parts()}>
-        {(part) => <MaskPart part={part} />}
+        {(part) => <MaskPart part={part} tone={props.tone ?? "term"} />}
       </Each>
     </View>
   );
 }
 
-function MaskPart(props: { readonly part: () => SecretMaskPart }) {
+function MaskPart(props: {
+  readonly part: () => SecretMaskPart;
+  readonly tone: "page" | "term";
+}) {
   const part = props.part;
   return (
     <If
       when={part().kind === "secret"}
       else={
-        <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+        <Text
+          class={`font-mono text-[12px] leading-[18px] ${props.tone === "page" ? "text-foreground" : "text-term-fg"}`}
+        >
           {textOf(part())}
         </Text>
       }

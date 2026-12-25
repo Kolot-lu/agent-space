@@ -32,7 +32,10 @@ const KINDS: AgentEventKind[] = [
   { type: "tool_call", call_id: "k1", title: "kas: set_role_model", tool_kind: "other" },
   { type: "tool_result", call_id: "k1", status: "completed", output: "ok" },
   { type: "tool_call", call_id: "k2", title: "kas: list_models", tool_kind: "other" },
-  { type: "assistant_text", text: "Done: the total now shows VAT as its own line." },
+  {
+    type: "assistant_text",
+    text: "Done: the total now shows VAT as its own line.\n\n- uses `currency` from the cart\n- adds a **VAT** row\n\n```ts\nconst vat = total * 0.2;\n```",
+  },
 ];
 
 const EVENTS: AgentEvent[] = KINDS.map((kind, i) => ({
@@ -55,6 +58,7 @@ function Harness() {
         estimatedItemSize={48}
         followEnd={false}
         selectable
+        tone="page"
       >
         {(item) => (
           <ActivityRow

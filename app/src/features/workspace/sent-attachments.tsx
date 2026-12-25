@@ -99,10 +99,10 @@ export function SentAttachments(props: SentAttachmentsProps) {
                   {control(item())}
                   <View
                     testID={`${props.testID}-file-${item().id}`}
-                    class="flex-row items-center gap-1.5 rounded-(--radius-panel) border border-term-line bg-term-fill px-2 py-1"
+                    class="flex-row items-center gap-1.5 rounded-(--radius-panel) border border-line bg-surface-2 px-2 py-1"
                   >
-                    <Icon name="file" size={12} color="term-fg" decorative />
-                    <Text class="text-[12px] leading-[16px] text-term-fg">
+                    <Icon name="file" size={12} color="foreground" decorative />
+                    <Text class="text-[12px] leading-[16px] text-foreground">
                       {`${item().name} · ${formatByteSize(item().size)}`}
                     </Text>
                   </View>

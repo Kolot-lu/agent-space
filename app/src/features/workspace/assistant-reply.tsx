@@ -22,10 +22,9 @@ export type AssistantReplyProps = {
  * (same as other row kinds). TextView itself is not `selectable` so it joins
  * the outer selection and does not swallow right-clicks into its own menu.
  *
- * The Feed log is always `term-bg`. Part chrome uses `term-line` / `term-fill`.
- * Links use `term-link` (readable on the dark panel in both appearances).
- * In light appearance, fenced code is annotated with absolute `hl-*` colours
- * (Allsum's dark-panel palette) so highlighting stays vivid on `term-bg`;
+ * The reply sits on the page background and follows the theme; only fenced code blocks
+ * stay on the dark terminal surface. In light appearance, fenced code is annotated with
+ * absolute `hl-*` colours (dark-panel palette) so highlighting stays vivid on `term-bg`;
  * dark appearance keeps TextView's built-in highlighter.
  */
 export function AssistantReply(props: AssistantReplyProps) {
@@ -50,7 +49,7 @@ export function AssistantReply(props: AssistantReplyProps) {
       messageText={sourceMarkdown}
     >
       <If when={hasSecretMask(rawMarkdown()) && !looksLikeMarkdown(rawMarkdown())}>
-        <SecretMaskLine text={rawMarkdown} />
+        <SecretMaskLine text={rawMarkdown} tone="page" />
       </If>
       <If when={!hasSecretMask(rawMarkdown()) || looksLikeMarkdown(rawMarkdown())}>
       <TextView
@@ -59,19 +58,19 @@ export function AssistantReply(props: AssistantReplyProps) {
         options={{ streaming: props.streaming() }}
         codeBlockActions={[{ id: "copy" }]}
         contextMenu={[]}
-        class="min-w-0 gap-1.5 text-[12px] leading-[18px] text-term-fg"
+        class="min-w-0 gap-1.5 text-[12px] leading-[18px] text-foreground"
         classes={REPLY_CLASSES}
         styles={{
           // Bound primary on the link element wins over `classes`; pin the
-          // term-panel accent so light appearance stays readable on term-bg.
+          // theme accent so it reads on the page background.
           link: {
-            color: token("term-link"),
-            textDecorationColor: token("term-link"),
+            color: token("accent"),
+            textDecorationColor: token("accent"),
           },
         }}
         streamingCaret={
           props.streaming() ? (
-            <View class="ml-0.5 h-[14px] w-[2px] rounded-sm bg-term-link" />
+            <View class="ml-0.5 h-[14px] w-[2px] rounded-sm bg-accent" />
           ) : undefined
         }
         onLinkPress={({ url }) => {
@@ -90,41 +89,37 @@ function looksLikeMarkdown(text: string): boolean {
   return /(?:^|\n)(?:#{1,6} |\* |- |\d+\. |> |```)/.test(text) || text.includes("**");
 }
 
-/**
- * Part styles on the always-dark term surface: term-* fills/borders (not
- * appearance-flipping surface/line). Links use `term-link` so they stay
- * readable on the panel in light appearance too.
- */
+/** Part styles: theme tokens, except fenced code blocks (dark terminal surface). */
 const REPLY_CLASSES = {
   root: "min-w-0",
-  paragraph: "text-[12px] leading-[18px] text-term-fg",
-  heading: "font-semibold text-term-fg first:mt-0",
+  paragraph: "text-[12px] leading-[18px] text-foreground",
+  heading: "font-semibold text-foreground first:mt-0",
   heading1: "text-[14px] leading-[20px] mt-2",
   heading2: "text-[13px] leading-[18px] mt-2",
   heading3: "text-[12px] leading-[18px] mt-1.5",
   heading4: "text-[12px] leading-[18px] mt-1.5",
   heading5: "text-[12px] leading-[18px] mt-1",
   heading6: "text-[12px] leading-[18px] mt-1",
-  strong: "font-semibold text-term-fg",
-  emphasis: "italic text-term-fg",
-  link: "text-term-link underline",
-  code: "font-mono text-[11px] leading-[16px] text-term-fg bg-term-fill border border-term-line rounded-(--radius-kbd) px-1",
+  strong: "font-semibold text-foreground",
+  emphasis: "italic text-foreground",
+  link: "text-accent underline",
+  code: "font-mono text-[11px] leading-[16px] text-foreground bg-surface-3 border border-line rounded-(--radius-kbd) px-1",
   codeBlock:
-    "min-w-0 max-w-full rounded-(--radius-panel) border border-term-line bg-term-fill overflow-hidden",
+    "min-w-0 max-w-full rounded-(--radius-panel) border border-term-line bg-term-bg overflow-hidden",
   codeBlockScroll: "min-w-0",
   codeBlockCode: "font-mono text-[11px] leading-[16px] text-term-fg p-2",
   codeBlockHeader: "px-2 pt-1.5",
   list: "gap-0.5",
-  listItem: "text-[12px] leading-[18px] text-term-fg",
-  listMarker: "text-term-dim",
+  listItem: "text-[12px] leading-[18px] text-foreground",
+  listMarker: "text-fg-3",
   listItemContent: "min-w-0",
-  blockquote: "border-l-2 border-term-line pl-2.5 text-term-dim",
+  blockquote: "border-l-2 border-line-2 pl-2.5 text-fg-3",
   table: "min-w-0 max-w-full",
   tableScroll: "min-w-0",
-  tableGrid: "border border-term-line rounded-(--radius)",
-  tableHead: "bg-term-fill",
-  tableRow: "border-t border-term-line",
-  tableCell: "px-2 py-1 text-[12px] leading-[18px] text-term-fg border-term-line",
-  tableHeaderCell: "text-term-dim font-semibold",
+  tableGrid: "border border-line-2 rounded-(--radius)",
+  tableHead: "bg-surface-2",
+  tableRow: "border-t border-line-2",
+  tableCell: "px-2 py-1 text-[12px] leading-[18px] text-foreground border-line-2",
+  tableHeaderCell: "text-fg-3 font-semibold",
   taskMarkerChecked: "text-s-done",
 } as const;

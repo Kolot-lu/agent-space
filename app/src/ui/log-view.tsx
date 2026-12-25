@@ -24,12 +24,15 @@ export type LogViewProps = {
    * plain logs that should not steal selection gestures.
    */
   readonly selectable?: boolean;
+  /** `page` draws on the page background and follows the theme; default is the dark terminal. */
+  readonly tone?: "terminal" | "page";
   /** Custom row renderer; defaults to mono `LogLine` text. */
   readonly children?: (item: () => LogItem) => JSX.Element;
 };
 
 /**
- * Virtualized terminal-style log (`List` recycling). Dark surface in both themes.
+ * Virtualized terminal-style log (`List` recycling). Dark surface in both themes unless
+ * `tone="page"` (chat streams), which follows the theme.
  * Opens at the end when `followEnd` is on; stays there while the user is near
  * the bottom, and keeps visible content stable when they scroll up.
  */
@@ -41,7 +44,8 @@ export function LogView(props: LogViewProps) {
       testID={props.testID}
       selectable={props.selectable === true}
       class={[
-        "bg-term-bg rounded-(--radius) overflow-hidden min-h-[80px]",
+        props.tone === "page" ? "" : "bg-term-bg rounded-(--radius)",
+        "overflow-hidden min-h-[80px]",
         props.class ?? "",
       ].join(" ")}
     >
@@ -59,7 +63,11 @@ export function LogView(props: LogViewProps) {
         class="flex-1"
         empty={
           <View class="px-3 py-2.5">
-            <Text class="font-mono text-[12px] leading-[18px] text-term-dim">(empty)</Text>
+            <Text
+              class={`font-mono text-[12px] leading-[18px] ${props.tone === "page" ? "text-fg-3" : "text-term-dim"}`}
+            >
+              (empty)
+            </Text>
           </View>
         }
       >

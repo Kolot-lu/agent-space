@@ -18,7 +18,7 @@ export function FeedStatusLine(props: FeedStatusLineProps) {
       testID={props.testID}
       class="flex-row items-start gap-2.5 py-1 min-w-0"
     >
-      <Text class="w-10 flex-none font-mono text-[12px] leading-[16px] text-term-dim">
+      <Text class="w-10 flex-none font-mono text-[12px] leading-[16px] text-fg-3">
         {formatClockHm(props.at)}
       </Text>
       <Icon
@@ -29,15 +29,15 @@ export function FeedStatusLine(props: FeedStatusLineProps) {
       />
       <View class="flex-1 min-w-0 gap-0.5">
         <If when={props.author != null && props.author !== ""}>
-          <Text class="text-[12px] leading-[16px] font-semibold text-term-fg">
+          <Text class="text-[12px] leading-[16px] font-semibold text-foreground">
             {props.author}
           </Text>
         </If>
         <Text
           class={
             props.system === true
-              ? "text-[13px] leading-[18px] text-term-dim"
-              : "text-[13px] leading-[18px] text-term-fg"
+              ? "text-[13px] leading-[18px] text-fg-3"
+              : "text-[13px] leading-[18px] text-foreground"
           }
         >
           {props.text}

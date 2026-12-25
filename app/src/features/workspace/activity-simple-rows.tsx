@@ -47,8 +47,8 @@ export function ActivityUserRow(props: ActivityItemProps) {
         <MonoSelectable
           testID={`activity-user-${props.item().id}`}
           item={props.item}
-          textClass="font-mono text-[12px] leading-[18px] text-term-fg"
-          class="max-w-full rounded-[10px] border border-term-line bg-term-fill px-3 py-2.5"
+          textClass="font-mono text-[12px] leading-[18px] text-foreground"
+          class="max-w-full rounded-[10px] border border-line bg-surface-2 px-3 py-2.5"
           text={() => user()?.text ?? ""}
         />
       </If>
@@ -76,7 +76,7 @@ export function ActivityThoughtRow(props: ActivityItemProps) {
     <MonoSelectable
       testID={`activity-thought-${props.item().id}`}
       item={props.item}
-      textClass="font-mono text-[12px] leading-[18px] text-term-dim"
+      textClass="font-mono text-[12px] leading-[18px] text-fg-3"
       text={() => {
         const item = props.item();
         return item.type === "thought" ? item.text : "";
@@ -111,9 +111,9 @@ export function ActivitySessionRow(props: ActivityItemProps) {
     <IconNote testID={`activity-session-${props.item().id}`} text={text}>
       <If
         when={closed()}
-        else={<Icon name="refresh" size={12} color="term-dim" decorative />}
+        else={<Icon name="refresh" size={12} color="fg-3" decorative />}
       >
-        <Icon name="moon" size={12} color="term-dim" decorative />
+        <Icon name="moon" size={12} color="fg-3" decorative />
       </If>
     </IconNote>
   );
@@ -149,7 +149,7 @@ export function ActivityLimitRow(props: ActivityItemProps) {
   };
   return (
     <IconNote testID={`activity-limit-${props.item().id}`} text={text}>
-      <Icon name="clock" size={12} color="term-dim" decorative />
+      <Icon name="clock" size={12} color="fg-3" decorative />
     </IconNote>
   );
 }
@@ -160,7 +160,7 @@ export function ActivityExitedRow(props: ActivityItemProps) {
     <MonoSelectable
       testID={`activity-exited-${props.item().id}`}
       item={props.item}
-      textClass="font-mono text-[12px] leading-[18px] text-term-dim"
+      textClass="font-mono text-[12px] leading-[18px] text-fg-3"
       text={() => {
         const item = props.item();
         if (item.type !== "exited") {
@@ -204,7 +204,7 @@ export function ActivityPlanRow(props: ActivityItemProps) {
       messageText={() => copyableMessageText(props.item())}
     >
       <View class="gap-0.5">
-        <Text class="font-mono text-[12px] leading-[18px] text-term-dim">Plan</Text>
+        <Text class="font-mono text-[12px] leading-[18px] text-fg-3">Plan</Text>
         <Each
           of={(() => {
             const item = props.item();
@@ -212,7 +212,7 @@ export function ActivityPlanRow(props: ActivityItemProps) {
           })()}
         >
           {(entry) => (
-            <Text class="font-mono text-[12px] leading-[18px] text-term-fg">
+            <Text class="font-mono text-[12px] leading-[18px] text-foreground">
               [{entry().status}] {entry().content}
             </Text>
           )}
@@ -232,7 +232,7 @@ function IconNote(props: {
     <ActivitySelectable testID={props.testID} messageText={props.text}>
       <View class="flex-row items-start gap-1.5">
         {props.children}
-        <Text class="flex-1 font-mono text-[12px] leading-[18px] text-term-dim">
+        <Text class="flex-1 font-mono text-[12px] leading-[18px] text-fg-3">
           {props.text}
         </Text>
       </View>
@@ -242,6 +242,6 @@ function IconNote(props: {
 
 function DimText(props: { readonly text: string }) {
   return (
-    <Text class="font-mono text-[12px] leading-[18px] text-term-dim">{props.text}</Text>
+    <Text class="font-mono text-[12px] leading-[18px] text-fg-3">{props.text}</Text>
   );
 }
