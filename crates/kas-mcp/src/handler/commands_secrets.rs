@@ -83,6 +83,7 @@ pub(super) async fn resolve_run_secrets(
             names,
             env,
             repo,
+            cwd: args.cwd.as_deref().map(PathBuf::from),
             command,
         })
         .await

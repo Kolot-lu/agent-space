@@ -6,6 +6,7 @@ mod env;
 mod presence;
 mod redact_repos;
 mod redaction;
+mod repo_pick;
 mod resolve;
 mod service;
 mod types;

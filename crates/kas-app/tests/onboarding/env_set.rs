@@ -1,7 +1,7 @@
 //! The `.env`, `.env.local`, `.env.test`, `.env.example` set: every real file is offered.
 
-use super::support::{Fx, empty_findings, env_file, fixture, seed_findings};
-use kas_domain::{ChangeAuthor, ChangeKind, ChangesetId, EnvSkipReason, ItemStatus};
+use super::support::{self, Fx, empty_findings, env_file, fixture, seed_findings};
+use kas_domain::{ChangeAuthor, ChangesetId, EnvSkipReason};
 
 fn seed_four(fx: &Fx) {
     let mut first = empty_findings(&fx.path_a);
@@ -20,24 +20,10 @@ fn seed_four(fx: &Fx) {
 }
 
 async fn pending_imports(fx: &Fx, id: ChangesetId) -> Vec<(String, String, usize)> {
-    let sheet = fx.changesets.get(fx.project, id).await.expect("sheet");
-    sheet
-        .items()
-        .iter()
-        .filter(|item| matches!(item.status(), ItemStatus::Pending))
-        .filter_map(|item| match item.kind() {
-            ChangeKind::ImportSecrets {
-                relative,
-                env,
-                items,
-                ..
-            } => Some((
-                relative.to_string_lossy().into_owned(),
-                env.as_str().to_owned(),
-                items.len(),
-            )),
-            _ => None,
-        })
+    support::pending_imports(fx, id)
+        .await
+        .into_iter()
+        .map(|(_, path, env, keys)| (path, env, keys))
         .collect()
 }
 

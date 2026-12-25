@@ -101,6 +101,7 @@ async fn post_resolve(mcp_url: &str, token: &str, args: &ExecArgs) -> Result<Res
         "names": args.secrets,
         "env": args.env,
         "repo": args.repo,
+        "cwd": std::env::current_dir().ok(),
         "command": clip_command(&args.command),
     });
     let payload = serde_json::to_vec(&body).map_err(|err| err.to_string())?;

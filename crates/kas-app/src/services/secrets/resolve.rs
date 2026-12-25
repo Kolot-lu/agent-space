@@ -5,11 +5,12 @@ use super::audit::agent_task;
 use crate::services::lookup::not_found;
 use crate::{AppError, AppResult};
 use kas_domain::{
-    Agent, AgentId, AgentWorkspace, Project, ProjectId, Redactor, RepoId, RoleFilter, RoleName,
-    Secret, SecretEnv, SecretId, SecretName, SecretScope, SecretUseOutcome, SecretValue,
+    Agent, AgentId, ProjectId, Redactor, RepoId, RoleFilter, RoleName, Secret, SecretEnv, SecretId,
+    SecretName, SecretScope, SecretUseOutcome, SecretValue,
 };
 use std::collections::HashSet;
 use std::fmt::{self, Debug, Formatter};
+use std::path::PathBuf;
 
 const NAME_MIN: usize = 1;
 const NAME_MAX: usize = 32;
@@ -25,8 +26,12 @@ pub struct SecretRequest {
     pub names: Vec<SecretName>,
     /// Environment label. `None` uses [`SecretEnv::default_env`].
     pub env: Option<SecretEnv>,
-    /// Repo used for lookup. `None` uses the agent's workspace repo when it has one.
+    /// Repo used for lookup. `None` uses the repo the command runs in (see `cwd`).
     pub repo: Option<RepoId>,
+    /// Absolute working folder of the command. `None` uses the agent's working folder. The
+    /// deepest repo or checkout containing it is used, and then only its own or project-wide
+    /// keys: never another repo's value.
+    pub cwd: Option<PathBuf>,
     /// Command line stored on the audit row. Truncated to 300 characters.
     pub command: Option<String>,
 }
@@ -94,7 +99,12 @@ impl SecretsService {
         let loaded = self.require_project(request.project).await?;
         let env = request.env.clone().unwrap_or_else(SecretEnv::default_env);
         let agent = self.load_request_agent(request.agent).await?;
-        let repo = resolve_repo(&loaded, request.repo, agent.as_ref())?;
+        let repo = super::repo_pick::resolve_repo(
+            &loaded,
+            request.repo,
+            agent.as_ref(),
+            request.cwd.as_deref(),
+        )?;
         let listed = self.secrets().list_by_project(request.project).await?;
         let mut matched = Vec::with_capacity(request.names.len());
         for name in &request.names {
@@ -181,21 +191,6 @@ fn validate_names(names: &[SecretName]) -> AppResult<()> {
         }
     }
     Ok(())
-}
-
-fn resolve_repo(
-    project: &Project,
-    requested: Option<RepoId>,
-    agent: Option<&Agent>,
-) -> AppResult<Option<RepoId>> {
-    if let Some(repo) = requested {
-        super::checks::require_repo(project, repo)?;
-        return Ok(Some(repo));
-    }
-    Ok(agent.and_then(|item| match item.workspace() {
-        Some(AgentWorkspace::Worktree { repo, .. }) => Some(*repo),
-        Some(AgentWorkspace::InPlace { .. }) | None => None,
-    }))
 }
 
 fn lookup_secret(

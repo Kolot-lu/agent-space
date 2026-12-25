@@ -138,6 +138,7 @@ impl OnboardingService {
                 Ok(Err(_)) | Err(_) => skipped.push(label),
             }
         }
+        super::nested::drop_nested_repos(repos, &mut findings);
         (findings, skipped)
     }
 

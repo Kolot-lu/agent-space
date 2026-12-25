@@ -4,31 +4,15 @@
 
 use kas_domain::RuleFileFormat;
 use kas_index::{CommandKind, StackKind, detect_repo};
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::PathBuf;
 
-static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+mod detect_support;
+use detect_support::{temp_dir, write};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/detect")
         .join(name)
-}
-
-fn temp_dir(label: &str) -> PathBuf {
-    let n = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("kas-detect-{label}-{}-{n}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("temp dir");
-    dir
-}
-
-fn write(path: &Path, contents: &str) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).expect("parent");
-    }
-    fs::write(path, contents).expect("write");
 }
 
 fn git_of(findings: &kas_index::RepoFindings) -> &kas_index::GitInfo {

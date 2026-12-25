@@ -102,20 +102,21 @@ async fn restart_runs(
     let mut out = Vec::new();
     for id in ids {
         let names = handler.commands.launch_secret_names(*id)?;
+        let run = handler
+            .commands
+            .get(kas_app::ProjectScope::Project(project), *id)?;
         let outcome = handler
             .secrets
             .resolve(kas_app::SecretRequest {
                 project,
-                agent: handler
-                    .commands
-                    .get(kas_app::ProjectScope::Project(project), *id)?
-                    .agent(),
+                agent: run.agent(),
                 names,
                 env: Some(meta.env().clone()),
                 repo: match meta.scope() {
                     kas_domain::SecretScope::Repo { repo } => Some(repo),
                     kas_domain::SecretScope::Project => None,
                 },
+                cwd: Some(std::path::PathBuf::from(run.cwd())),
                 command: None,
             })
             .await?;

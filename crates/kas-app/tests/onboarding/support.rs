@@ -12,8 +12,8 @@ use kas_app::{
     build_agent_graph,
 };
 use kas_domain::{
-    AgentId, AgentKind, EnvFileFound, ProjectId, Repo, RepoFindings, RepoId, RepoName,
-    RuleFileFormat, RuleFileFound,
+    AgentId, AgentKind, ChangeKind, ChangesetId, EnvFileFound, ItemStatus, ProjectId, Repo,
+    RepoFindings, RepoId, RepoName, RuleFileFormat, RuleFileFound,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -201,5 +201,33 @@ pub(crate) fn agents_findings(fx: &Fx) -> RepoFindings {
 pub(crate) fn numbered_titles(count: usize) -> Vec<String> {
     (0..count)
         .map(|n| format!("Keep unique onboarding rule {n:03}"))
+        .collect()
+}
+
+/// Pending `ImportSecrets` items of changeset `id`: repo, file path, environment, key count.
+pub(crate) async fn pending_imports(
+    fx: &Fx,
+    id: ChangesetId,
+) -> Vec<(RepoId, String, String, usize)> {
+    let sheet = fx.changesets.get(fx.project, id).await.expect("sheet");
+    sheet
+        .items()
+        .iter()
+        .filter(|item| matches!(item.status(), ItemStatus::Pending))
+        .filter_map(|item| match item.kind() {
+            ChangeKind::ImportSecrets {
+                repo,
+                relative,
+                env,
+                items,
+                ..
+            } => Some((
+                *repo,
+                relative.to_string_lossy().replace('\\', "/"),
+                env.as_str().to_owned(),
+                items.len(),
+            )),
+            _ => None,
+        })
         .collect()
 }

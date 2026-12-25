@@ -28,6 +28,9 @@ struct ResolveBody {
     names: Vec<String>,
     env: Option<String>,
     repo: Option<String>,
+    /// Folder `kas exec` runs in; picks the repo when `repo` is absent.
+    #[serde(default)]
+    cwd: Option<std::path::PathBuf>,
     command: Option<String>,
 }
 
@@ -66,6 +69,7 @@ async fn handle_resolve(
             names: parsed.names,
             env: parsed.env,
             repo: parsed.repo,
+            cwd: parsed.cwd,
             command: parsed.command,
         })
         .await?
@@ -82,6 +86,7 @@ struct ParsedResolve {
     names: Vec<kas_domain::SecretName>,
     env: Option<kas_domain::SecretEnv>,
     repo: Option<kas_domain::RepoId>,
+    cwd: Option<std::path::PathBuf>,
     command: Option<String>,
 }
 
@@ -95,6 +100,7 @@ fn parse_body(body: &[u8]) -> Result<ParsedResolve, AppError> {
         names,
         env,
         repo,
+        cwd: raw.cwd,
         command: raw.command,
     })
 }

@@ -62,6 +62,7 @@ impl SecretsService {
             names: vec![loaded.name().clone()],
             env: Some(loaded.env().clone()),
             repo: None,
+            cwd: None,
             command: None,
         };
         let task = match agent {

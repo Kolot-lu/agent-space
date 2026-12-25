@@ -30,6 +30,7 @@ fn request(fx: &super::support::Fx, agent: Option<kas_domain::AgentId>) -> Secre
         names: vec![name("API_TOKEN")],
         env: Some(SecretEnv::default_env()),
         repo: None,
+        cwd: None,
         command: Some("echo hi".into()),
     }
 }

@@ -17,6 +17,7 @@ pub(super) struct NoteFacts {
     pub secret_files: usize,
     pub dropped_keys: usize,
     pub env_lines: Vec<String>,
+    pub shared_keys: Option<String>,
     pub icon_lines: Vec<String>,
 }
 
@@ -66,6 +67,7 @@ impl NoteFacts {
                 .get(&repo)
                 .map_or_else(|| repo.to_string(), |name| (*name).to_owned())
         };
+        self.shared_keys = super::shared_keys::shared_keys_line(findings, label);
         for (repo, found) in findings {
             for file in &found.env_files {
                 let status = match file.skip_reason {
@@ -148,6 +150,9 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
         .iter()
         .map(|line| format!("env file {line}"))
     {
+        let _ = write!(text, "\n- {line}");
+    }
+    if let Some(line) = &facts.shared_keys {
         let _ = write!(text, "\n- {line}");
     }
     for line in &facts.icon_lines {

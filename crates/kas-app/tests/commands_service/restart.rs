@@ -25,6 +25,7 @@ async fn resolve_ready(
             names: vec![SecretName::new("API_TOKEN").expect("name")],
             env: None,
             repo: None,
+            cwd: None,
             command: command.map(str::to_owned),
         })
         .await

@@ -51,6 +51,7 @@ async fn resolved(fx: &super::support::Fixture) -> kas_app::ResolvedSecrets {
             names: vec![SecretName::new("API_TOKEN").expect("name")],
             env: None,
             repo: None,
+            cwd: None,
             command: Some("echo".into()),
         })
         .await

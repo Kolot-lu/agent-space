@@ -20,6 +20,7 @@ fn request(
         names: names.iter().map(|item| name(item)).collect(),
         env: None,
         repo: None,
+        cwd: None,
         command: Some("echo hi".into()),
     }
 }

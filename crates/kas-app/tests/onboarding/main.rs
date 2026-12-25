@@ -2,9 +2,11 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod env_nested;
 mod env_set;
 mod extras;
 mod files;
+mod many_repos;
 mod rerun;
 mod support;
 
