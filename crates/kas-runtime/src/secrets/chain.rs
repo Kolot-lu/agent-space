@@ -152,6 +152,19 @@ where
         }
     }
 
+    fn get_loaded(&self, key: &SecretKey) -> AppResult<Option<SecretValue>> {
+        if self.fallback_active() {
+            return self.use_fallback_for(|store| store.get_loaded(key));
+        }
+        match self.primary.get_loaded(key) {
+            Ok(value) => {
+                self.mark_keychain();
+                Ok(value)
+            }
+            Err(error) => self.on_primary_error(error, |store| store.get_loaded(key)),
+        }
+    }
+
     fn set(&self, key: &SecretKey, value: SecretValue) -> AppResult<()> {
         if self.fallback_active() {
             return self.use_fallback_for(|store| store.set(key, value));

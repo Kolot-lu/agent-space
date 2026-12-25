@@ -240,8 +240,6 @@ classify!(
         CreateSecret { .. },
         UpdateSecret { .. },
         DeleteSecret { .. },
-        ScanEnvFiles { .. },
-        ImportEnv { .. },
         SetSecretRoles { .. },
         AnswerQuestion { .. },
         EscalateQuestion { .. },

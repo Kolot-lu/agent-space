@@ -2,10 +2,16 @@ import type {
   ChangeItemDto,
   ChangeKindDto,
   ItemStatusDto,
-  RoleFilterDto,
 } from "../../generated";
 import type { StatusKind } from "../../ui";
-import { copyAttachmentLabel, fileName, roleModelLabel } from "./change-item-labels";
+import {
+  copyAttachmentLabel,
+  fileName,
+  proposedSecretLabel,
+  proposedSecretSource,
+  roleFilterLabel,
+  roleModelLabel,
+} from "./change-item-labels";
 
 /** Review groups from the onboarding summary, in display order. */
 export const CHANGE_GROUPS = [
@@ -29,7 +35,6 @@ export type ChangeItemView = {
   readonly label: string;
   readonly source: string;
   readonly secretKeys: readonly string[];
-  readonly deleteSource: boolean;
   /** Repo-relative image path of a `set_project_icon` item, else null. */
   readonly iconFile: string | null;
   readonly badge: string;
@@ -66,7 +71,6 @@ export function mapChangeItem(item: ChangeItemDto): ChangeItemView {
     label: labelOf(item.kind),
     source: sourceOf(item.kind),
     secretKeys: secretKeysOf(item.kind),
-    deleteSource: item.kind.type === "import_secrets" && item.kind.delete_source,
     iconFile: item.kind.type === "set_project_icon" ? item.kind.relative : null,
     badge: badgeOf(item),
     badgeKind: badgeKindOf(item.status),
@@ -86,6 +90,7 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
       return "roles";
     case "import_secrets":
     case "set_secret_roles":
+    case "propose_secret":
       return "secrets";
     case "start_indexing":
       return "indexing";
@@ -128,7 +133,7 @@ function labelOf(kind: ChangeKindDto): string {
     case "start_indexing":
       return "Start code-map indexing";
     case "import_secrets":
-      return `Import ${kind.items.length} keys from ${kind.relative}`;
+      return `Legacy .env import (no longer supported): ${kind.items.length} ${kind.items.length === 1 ? "key" : "keys"} from ${kind.relative}`;
     case "set_autonomy":
       return `Set autonomy to ${kind.policy.mode}`;
     case "add_mcp_server":
@@ -161,6 +166,8 @@ function labelOf(kind: ChangeKindDto): string {
       return `Set primary repo ${kind.name || kind.repo}`;
     case "set_project_icon":
       return `Use ${fileName(kind.relative)} as the project icon`;
+    case "propose_secret":
+      return proposedSecretLabel(kind);
   }
 }
 
@@ -199,14 +206,9 @@ function sourceOf(kind: ChangeKindDto): string {
     case "set_repo_access":
     case "set_primary_repo":
       return kind.name || kind.repo;
+    case "propose_secret":
+      return proposedSecretSource(kind);
   }
-}
-
-function roleFilterLabel(roles: RoleFilterDto): string {
-  if (roles.type === "all") {
-    return "all";
-  }
-  return roles.roles.join(", ");
 }
 
 function secretKeysOf(kind: ChangeKindDto): readonly string[] {
@@ -248,7 +250,9 @@ function badgeOf(item: ChangeItemDto): string {
     return isSafeNarrowing(item.kind) ? "Applied · safe" : "Applied";
   }
   if (item.status === "pending") {
-    return "Needs approval · sensitive";
+    return item.kind.type === "import_secrets"
+      ? "No longer supported · reject it"
+      : "Needs approval · sensitive";
   }
   if (item.status === "rejected") {
     return "Rejected";
@@ -273,6 +277,10 @@ function badgeKindOf(status: ItemStatusDto): StatusKind {
 }
 
 function actionsOf(item: ChangeItemDto): readonly ChangeItemAction[] {
+  // `.env` import was removed: an old pending item can only be rejected, never applied.
+  if (item.kind.type === "import_secrets" && item.status !== "applied") {
+    return item.status === "pending" ? ["reject"] : [];
+  }
   if (item.status === "pending") {
     return ["approve", "reject"];
   }

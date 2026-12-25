@@ -2,8 +2,9 @@
 
 use super::kind::{ChangeClass, ChangeKind};
 use crate::{
-    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, ProjectIcon,
-    RepoAccess, RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
+    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, PendingSecretId,
+    ProjectIcon, RepoAccess, RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName,
+    TaskId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -120,6 +121,13 @@ pub enum UndoData {
     ProjectIcon {
         /// Icon before the change.
         previous: ProjectIcon,
+    },
+    /// Put back the value a proposed secret replaced, kept in the vault under `saved`.
+    SecretValue {
+        /// Secret whose value was replaced.
+        secret: SecretId,
+        /// Vault slot that holds the previous value.
+        saved: PendingSecretId,
     },
     /// Restore the previous primary repository.
     PrimaryRepo {

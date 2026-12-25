@@ -19,7 +19,6 @@ import type { CommandRun } from "./CommandRun";
 import type { DirEntryDto } from "./DirEntryDto";
 import type { DoctorReport } from "./DoctorReport";
 import type { DownloadDto } from "./DownloadDto";
-import type { EnvFindingDto } from "./EnvFindingDto";
 import type { ExportReport } from "./ExportReport";
 import type { FeedEntryDto } from "./FeedEntryDto";
 import type { FileChange } from "./FileChange";
@@ -574,23 +573,7 @@ secrets: Array<SecretDto>, } | { "type": "secret",
 /**
  * Secret metadata.
  */
-secret: SecretDto, } | { "type": "env_findings", 
-/**
- * Findings in repo and path order.
- */
-findings: Array<EnvFindingDto>, } | { "type": "env_imported", 
-/**
- * Names stored or overwritten.
- */
-imported: Array<string>, 
-/**
- * Names left unchanged because they already existed.
- */
-skipped_existing: Array<string>, 
-/**
- * Whether the source file was deleted.
- */
-deleted_source: boolean, } | { "type": "secret_uses", 
+secret: SecretDto, } | { "type": "secret_uses", 
 /**
  * Audit rows, newest first.
  */

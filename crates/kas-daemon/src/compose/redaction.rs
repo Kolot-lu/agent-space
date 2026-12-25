@@ -5,19 +5,21 @@ use kas_app::{
     Deps, RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,
     SecretRedaction, SecretStore,
 };
-use kas_runtime::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
+use kas_runtime::{
+    FileVaultSecretStore, KeychainBundleStore, KeyringSecretStore, SecretStoreChain,
+};
 use kas_store::Store;
 use std::path::Path;
 use std::sync::Arc;
 
-/// Keychain first; encrypted file vault under `<data dir>/secrets` when the OS has no keychain.
+/// Vault bundle keyed by one keychain item; encrypted file vault under `<data dir>/secrets`
+/// when the OS has no keychain.
 pub(crate) fn vault_chain(
     data_dir: &Path,
-) -> SecretStoreChain<KeyringSecretStore, FileVaultSecretStore> {
+) -> SecretStoreChain<KeychainBundleStore<KeyringSecretStore>, FileVaultSecretStore> {
     let dir = data_dir.join("secrets");
-    SecretStoreChain::lazy(KeyringSecretStore::new("agent-space"), move || {
-        FileVaultSecretStore::open(&dir)
-    })
+    let bundle = KeychainBundleStore::new(KeyringSecretStore::new("agent-space"), &dir);
+    SecretStoreChain::lazy(bundle, move || FileVaultSecretStore::open(&dir))
 }
 
 /// Builds the project redactor cache and installs it on `deps`.
@@ -28,6 +30,7 @@ pub(super) fn install(
 ) -> Arc<SecretRedaction> {
     let redaction =
         SecretRedaction::new(Arc::new(store.secrets()), vault, Arc::clone(&deps.agents));
+    redaction.bind_changesets(Arc::new(store.changesets()));
     let _ = deps.redaction.set(Arc::clone(&redaction));
     deps.event_log = Arc::new(RedactingEventLog::new(
         Arc::clone(&deps.event_log),

@@ -495,27 +495,6 @@ impl Handler {
                 value,
             } => self.update_secret(secret, description, value).await,
             Command::DeleteSecret { secret } => self.delete_secret(secret).await,
-            Command::ScanEnvFiles { project } => self.scan_env_files(project).await,
-            Command::ImportEnv {
-                project,
-                repo,
-                relative,
-                env,
-                items,
-                overwrite,
-                delete_source,
-            } => {
-                self.import_env(super::secrets::ImportEnvCall {
-                    project,
-                    repo,
-                    relative,
-                    env,
-                    items,
-                    overwrite,
-                    delete_source,
-                })
-                .await
-            }
             Command::ListSecretUses {
                 project,
                 limit,

@@ -10,14 +10,14 @@ use kas_app::ports::{CommandRunner, PlanRepo, ProgressParsers, SystemLoad, Syste
 use kas_app::services::MemoryService;
 use kas_app::testing::utc_limit_service;
 use kas_app::testing::{
-    FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeEnvFiles,
-    FakeInstallPlanner, FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo,
-    FakeOutputBytesRepo, FakePlanRepo, FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector,
-    FakeReviewRepo, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner,
-    FakeSystemMonitor, FakeUsageRepo, FakeWorkspace, FixedClock, InMemoryAutonomyRepo,
-    InMemoryFeedRepo, InMemoryReportRepo, InMemorySecretStore, MemoryFakes, RecordingDeliverer,
-    RecordingEventBus, ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps,
-    sample_model, write_bare_git_dir,
+    FakeArtifactFetcher, FakeChangesetRepo, FakeCommandRunner, FakeConnector, FakeInstallPlanner,
+    FakeModelCatalogRepo, FakeModelDiscovery, FakeOnboardingRepo, FakeOutputBytesRepo,
+    FakePlanRepo, FakeProgressParsers, FakeQuestionRepo, FakeRepoDetector, FakeReviewRepo,
+    FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner, FakeSystemMonitor,
+    FakeUsageRepo, FakeWorkspace, FixedClock, InMemoryAutonomyRepo, InMemoryFeedRepo,
+    InMemoryReportRepo, InMemorySecretStore, MemoryFakes, RecordingDeliverer, RecordingEventBus,
+    ScriptedProviderSetup, fake_context_service, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
 use kas_app::{
     AgentService, AutonomyService, ChangesetService, ChangesetTargets, CommandDeps, CommandLimits,
@@ -301,12 +301,10 @@ pub(crate) async fn fixture_with_log_caps(
     let (merge_queue, merge_entries) =
         super::merge_queue::bind_merge_queue(&deps, &commands, &mailbox, &review);
     let secret_repo = Arc::new(FakeSecretRepo::new());
-    let env_files = Arc::new(FakeEnvFiles::new());
     let secret_store = Arc::new(InMemorySecretStore::new());
     let secrets = Arc::new(SecretsService::new(
         deps.clone(),
         secret_repo,
-        env_files,
         secret_store as Arc<dyn SecretStore>,
     ));
     let forge_links = Arc::new(kas_app::testing::FakeForgeLinkRepo::new());

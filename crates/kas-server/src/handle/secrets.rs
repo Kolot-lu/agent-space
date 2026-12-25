@@ -3,8 +3,8 @@
 use super::{Handler, failure};
 use crate::mapping;
 use kas_protocol::{
-    ApiError, CommandOutput, EnvImportItemDto, Outcome, ProjectId, RepoId, RoleFilterDto, SecretId,
-    SecretScopeDto, SensitiveString,
+    ApiError, CommandOutput, Outcome, ProjectId, RepoId, RoleFilterDto, SecretId, SecretScopeDto,
+    SensitiveString,
 };
 
 impl Handler {
@@ -85,53 +85,6 @@ impl Handler {
                 self.secrets.delete(kas_app::ProjectScope::Owner, id).await,
                 |()| CommandOutput::Done,
             )
-        })
-        .await
-    }
-
-    pub(super) async fn scan_env_files(&self, project: ProjectId) -> Outcome {
-        self.with_project_id(project, |id| async move {
-            match self.secrets.scan_env(id).await {
-                Ok(findings) => Outcome::Success {
-                    output: CommandOutput::EnvFindings {
-                        findings: findings.iter().map(mapping::finding).collect(),
-                    },
-                },
-                Err(err) => failure(err),
-            }
-        })
-        .await
-    }
-
-    pub(super) async fn import_env(&self, call: ImportEnvCall) -> Outcome {
-        let request = match mapping::import_in(
-            &call.repo,
-            call.relative,
-            &call.env,
-            &call.items,
-            call.overwrite,
-            call.delete_source,
-        ) {
-            Ok(request) => request,
-            Err(error) => return Outcome::Failure { error },
-        };
-        self.with_project_id(call.project, |id| async move {
-            match self.secrets.import_env(id, request).await {
-                Ok(result) if result.failure_summary().is_some() => failure(
-                    kas_app::AppError::Validation(result.failure_summary().unwrap_or_default()),
-                ),
-                Ok(result) => {
-                    let (imported, skipped_existing, source_deleted) = mapping::imported(&result);
-                    Outcome::Success {
-                        output: CommandOutput::EnvImported {
-                            imported,
-                            skipped_existing,
-                            deleted_source: source_deleted,
-                        },
-                    }
-                }
-                Err(err) => failure(err),
-            }
         })
         .await
     }
@@ -267,15 +220,4 @@ pub(super) struct CreateSecretCall {
     pub(super) env: String,
     pub(super) value: SensitiveString,
     pub(super) roles: Option<RoleFilterDto>,
-}
-
-/// Wire fields for [`Handler::import_env`].
-pub(super) struct ImportEnvCall {
-    pub(super) project: ProjectId,
-    pub(super) repo: RepoId,
-    pub(super) relative: String,
-    pub(super) env: String,
-    pub(super) items: Vec<EnvImportItemDto>,
-    pub(super) overwrite: bool,
-    pub(super) delete_source: bool,
 }

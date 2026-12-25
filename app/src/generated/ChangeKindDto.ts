@@ -9,6 +9,7 @@ import type { RepoId } from "./RepoId";
 import type { RoleFilterDto } from "./RoleFilterDto";
 import type { RuleInput } from "./RuleInput";
 import type { SecretId } from "./SecretId";
+import type { SecretScopeDto } from "./SecretScopeDto";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { TaskId } from "./TaskId";
 
@@ -199,4 +200,24 @@ name?: string,
 /**
  * Primary repo at propose time, when already filled.
  */
-from?: RepoId, };
+from?: RepoId, } | { "type": "propose_secret", 
+/**
+ * Variable name.
+ */
+name: string, 
+/**
+ * What the value is for.
+ */
+description: string, 
+/**
+ * Project or one repository.
+ */
+scope: SecretScopeDto, 
+/**
+ * Environment label.
+ */
+env: string, 
+/**
+ * Secret whose value is replaced; absent for a new secret.
+ */
+existing?: SecretId, };

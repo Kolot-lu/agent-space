@@ -6,16 +6,23 @@
 //! redaction is not a sandbox.
 
 use crate::AppResult;
-use crate::ports::{AgentRepo, SecretRepo, SecretStore};
-use kas_domain::{AgentId, ProjectId, Redactor, SecretId, SecretName, SecretValue};
+use crate::ports::{AgentRepo, ChangesetRepo, SecretRepo, SecretStore};
+use kas_domain::{
+    AgentId, ChangeKind, ItemStatus, ProjectId, Redactor, SecretId, SecretKey, SecretName,
+    SecretValue,
+};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+/// How many recent changesets are searched for proposed secret values.
+const PENDING_SCAN: u32 = 100;
 
 /// Cached project redactors built from every stored secret value.
 pub struct SecretRedaction {
     secrets: Arc<dyn SecretRepo>,
     store: Arc<dyn SecretStore>,
     agents: Arc<dyn AgentRepo>,
+    changesets: OnceLock<Arc<dyn ChangesetRepo>>,
     cache: RwLock<HashMap<ProjectId, Arc<Redactor>>>,
     stale: Mutex<HashSet<ProjectId>>,
     generation: Mutex<HashMap<ProjectId, u64>>,
@@ -36,6 +43,7 @@ impl SecretRedaction {
             secrets,
             store,
             agents,
+            changesets: OnceLock::new(),
             cache: RwLock::new(HashMap::new()),
             stale: Mutex::new(HashSet::new()),
             generation: Mutex::new(HashMap::new()),
@@ -43,6 +51,12 @@ impl SecretRedaction {
             missing_logged: Mutex::new(HashSet::new()),
             builds: Mutex::new(0),
         })
+    }
+
+    /// Also masks values that agents proposed and the user has not decided on yet.
+    /// Only the first call binds.
+    pub fn bind_changesets(&self, changesets: Arc<dyn ChangesetRepo>) {
+        let _ = self.changesets.set(changesets);
     }
 
     /// How many times a project redactor was built. Tests use this for cache hits.
@@ -127,12 +141,41 @@ impl SecretRedaction {
     async fn load_pairs(&self, project: ProjectId) -> AppResult<Vec<(SecretName, SecretValue)>> {
         let mut pairs = Vec::new();
         for secret in self.secrets.list_by_project(project).await? {
-            match self.store.get(&secret.key()) {
+            match self.store.get_loaded(&secret.key()) {
                 Ok(Some(value)) => pairs.push((secret.name().clone(), value)),
                 Ok(None) | Err(_) => self.note_missing(secret.id(), secret.name().as_str()),
             }
         }
+        self.add_pending(project, &mut pairs).await?;
         Ok(pairs)
+    }
+
+    async fn add_pending(
+        &self,
+        project: ProjectId,
+        pairs: &mut Vec<(SecretName, SecretValue)>,
+    ) -> AppResult<()> {
+        let Some(changesets) = self.changesets.get() else {
+            return Ok(());
+        };
+        for sheet in changesets
+            .list_by_project(project, false, PENDING_SCAN)
+            .await?
+        {
+            for item in sheet.items() {
+                let waiting = matches!(
+                    item.status(),
+                    ItemStatus::Pending | ItemStatus::Failed { .. }
+                );
+                if let (true, ChangeKind::ProposeSecret { name, pending, .. }) =
+                    (waiting, item.kind())
+                    && let Ok(Some(value)) = self.store.get_loaded(&SecretKey::pending(*pending))
+                {
+                    pairs.push((name.clone(), value));
+                }
+            }
+        }
+        Ok(())
     }
 
     fn note_missing(&self, id: SecretId, name: &str) {

@@ -2,9 +2,7 @@
 
 use super::super::{Fixture, Project, RepoId, Uuid, fixture};
 use async_trait::async_trait;
-use kas_app::testing::{
-    FakeEnvFiles, FakeForge, FakeForgeLinkRepo, FakeForgeLinkRepo as Links, secrets_service,
-};
+use kas_app::testing::{FakeForge, FakeForgeLinkRepo, FakeForgeLinkRepo as Links, secrets_service};
 use kas_app::{Delay, ForgeClients, ForgeService, NewSecret, SecretsService};
 use kas_domain::{
     ForgeConnection, ForgeKind, ForgeOptions, ForgeSettings, Repo, RepoName, SecretEnv, SecretName,
@@ -75,8 +73,7 @@ pub(super) async fn forge_on(
     label: Option<&str>,
     mapped: bool,
 ) -> ForgeFx {
-    let files = Arc::new(FakeEnvFiles::new());
-    let secrets: Arc<SecretsService> = Arc::new(secrets_service(&fx.deps, &files));
+    let secrets: Arc<SecretsService> = Arc::new(secrets_service(&fx.deps));
     let secret = secrets
         .create(
             fx.project,

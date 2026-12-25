@@ -160,23 +160,43 @@ async fn relaunch_prunes_removed_skill_on_same_worktree() {
 }
 
 #[tokio::test]
-async fn worktree_claude_provider_applies_claude_settings() {
+async fn worktree_cursor_provider_gets_deny_file_for_user_checkouts() {
     let fx = worktree_fx(false).await;
     fx.connector
-        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::CursorCliConfig));
     let agent = spawn_worker(&fx).await;
     let cwd = agent.workspace().expect("cwd").cwd().to_path_buf();
     let calls = fx.guard.calls();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, cwd);
-    assert_eq!(calls[0].1, EnvDenyStyle::ClaudeSettings);
+    assert_eq!(calls[0].1, EnvDenyStyle::CursorCliConfig);
+    assert_eq!(calls[0].2[0], fx.project.root());
+    assert!(!calls[0].2.contains(&cwd));
+}
+
+#[tokio::test]
+async fn every_launch_names_the_user_checkouts() {
+    for fx in [worktree_fx(false).await, inplace_fx(false).await] {
+        spawn_worker(&fx).await;
+        let launch = fx.connector.launches().pop().expect("launch");
+        assert_eq!(launch.protected_env_roots[0], fx.project.root());
+    }
+}
+
+#[tokio::test]
+async fn session_settings_style_writes_no_worktree_file() {
+    let fx = worktree_fx(false).await;
+    fx.connector
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSessionSettings));
+    spawn_worker(&fx).await;
+    assert_eq!(fx.guard.calls(), []);
 }
 
 #[tokio::test]
 async fn in_place_agent_does_not_apply_env_guard() {
     let fx = inplace_fx(false).await;
     fx.connector
-        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::CursorCliConfig));
     spawn_worker(&fx).await;
     assert_eq!(fx.guard.calls(), []);
 }
@@ -192,7 +212,7 @@ async fn provider_without_env_deny_does_not_apply() {
 async fn apply_error_does_not_fail_launch() {
     let fx = worktree_fx(false).await;
     fx.connector
-        .with_env_deny(sample_provider(), Some(EnvDenyStyle::ClaudeSettings));
+        .with_env_deny(sample_provider(), Some(EnvDenyStyle::CursorCliConfig));
     fx.guard.fail_apply();
     let agent = spawn_worker(&fx).await;
     assert_eq!(agent.status(), &kas_domain::AgentStatus::Idle);

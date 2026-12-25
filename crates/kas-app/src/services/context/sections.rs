@@ -87,7 +87,7 @@ impl ContextService {
         let source = PackSource::Task(task.id());
         items.push(pack_item(BUDGET_LINE.to_owned(), source));
         items.extend(self.plan_pack_items(task).await?);
-        if let Some(line) = self.secrets_hint(task).await? {
+        for line in self.secrets_hints(task).await? {
             items.push(pack_item(line, PackSource::Task(task.id())));
         }
         Ok(pack_section(PackSectionKind::Task, items))

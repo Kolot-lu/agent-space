@@ -70,19 +70,27 @@ impl HeadlessConnector {
                 profile.provider()
             )));
         }
+        let settings_args =
+            crate::acp::env_guard::claude_settings(profile.capabilities().env_deny(), &spec)
+                .map_or_else(Vec::new, |settings| {
+                    vec!["--settings".to_owned(), settings.to_string()]
+                });
         let initial = match &spec.resume_session {
             Some(id) => id.clone(),
             None => pending_session_id()?,
         };
-        Ok(Arc::new(HeadlessSession::new(
-            profile,
-            spec.cwd,
-            sink,
-            initial,
-            spec.extra_env,
-            spec.binary_override,
-            &self.registry,
-        )))
+        Ok(Arc::new(
+            HeadlessSession::new(
+                profile,
+                spec.cwd,
+                sink,
+                initial,
+                spec.extra_env,
+                spec.binary_override,
+                &self.registry,
+            )
+            .with_args(settings_args),
+        ))
     }
 }
 

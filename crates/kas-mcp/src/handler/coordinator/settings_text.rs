@@ -145,7 +145,7 @@ fn kind_summary(kind: &ChangeKind) -> Option<String> {
         ChangeKind::ImportSecrets {
             relative, items, ..
         } => Some(format!(
-            "Import {} keys from {}: {}",
+            "Legacy .env import (no longer supported) of {} keys from {}: {}",
             items.len(),
             relative.display(),
             items

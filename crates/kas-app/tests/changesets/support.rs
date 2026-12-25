@@ -9,13 +9,12 @@ use kas_domain::{
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const ENV_FILE: &str = "imported.env";
+const ENV_FILE: &str = ".env";
 
 pub(crate) struct Fx {
     bundle: ServiceBundle,
     pub bus: Arc<kas_app::testing::RecordingEventBus>,
     pub feed: Arc<kas_app::testing::InMemoryFeedRepo>,
-    pub files: Arc<kas_app::testing::FakeEnvFiles>,
     pub settings: Arc<kas_app::SettingsService>,
     pub rules: Arc<kas_app::RulesService>,
     pub autonomy: Arc<kas_app::AutonomyService>,
@@ -41,7 +40,6 @@ pub(crate) async fn fixture() -> Fx {
     Fx {
         bus: Arc::clone(&bundle.bus),
         feed: Arc::clone(&bundle.feed),
-        files: Arc::clone(&bundle.env_files),
         settings: Arc::clone(&bundle.settings),
         rules: Arc::clone(&bundle.rules),
         autonomy: Arc::clone(&bundle.autonomy),
@@ -63,11 +61,19 @@ pub(crate) fn role() -> RoleName {
     RoleName::new("core").expect("role")
 }
 
-pub(crate) fn plant_env(fx: &Fx) {
-    fx.files
-        .put(&fx.repo_path, ENV_FILE, "API_KEY=secret-value\n", false);
+/// A Sensitive item an agent cannot apply alone: Auto mode with a failure limit above the current one.
+pub(crate) fn sensitive_kind(failures: u8) -> ChangeKind {
+    ChangeKind::SetAutonomy {
+        policy: kas_domain::AutonomyPolicy::new(
+            kas_domain::AutonomyMode::Auto,
+            failures,
+            kas_domain::Budget::default(),
+        )
+        .expect("policy"),
+    }
 }
 
+/// A `.env` import item as older versions stored it.
 pub(crate) fn import_kind(fx: &Fx) -> ChangeKind {
     ChangeKind::ImportSecrets {
         repo: fx.repo,

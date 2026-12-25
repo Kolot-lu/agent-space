@@ -29,11 +29,11 @@ pub(crate) use mcp::{
     insert_coordinator_token, insert_mcp_token, list_tools, tool_text,
 };
 pub(crate) use onboard::{
-    Boot, SECRETS, approve_secrets, assert_note, assert_scan, boot, boot_with, load_sheet,
-    play_coordinator, wait_auto_run,
+    Boot, SECRETS, assert_no_secrets_stored, assert_note, assert_scan, boot, boot_with, has_import,
+    load_sheet, play_coordinator, wait_auto_run,
 };
 pub(crate) use onboard_env::{
-    ENV_SECRETS, assert_env_offers, onboard_now, plant_env_files, stored_secrets,
+    ENV_SECRETS, assert_env_files_listed, onboard_now, plant_env_files, stored_secrets,
 };
 pub(crate) use script::{
     ack_marker_updates, echo_mcp_token_updates, permission_turn, write_coordinator_mcp_script,

@@ -66,7 +66,7 @@ impl ProviderProfile {
                 .with_mcp(true)
                 .with_load(true)
                 .with_limit_dialect(LimitDialect::Cursor)
-                .with_env_deny(Some(EnvDenyStyle::CursorIgnore)),
+                .with_env_deny(Some(EnvDenyStyle::CursorCliConfig)),
             modes: CURSOR_MODE_CONFIG,
             models: CURSOR_MODEL_CONFIG,
             setup: CURSOR_SETUP,
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(profile.skills_dir(), None);
         assert_eq!(
             profile.capabilities().env_deny(),
-            Some(kas_app::EnvDenyStyle::CursorIgnore)
+            Some(kas_app::EnvDenyStyle::CursorCliConfig)
         );
     }
 }

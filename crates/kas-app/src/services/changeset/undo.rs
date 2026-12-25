@@ -1,12 +1,36 @@
-//! Undo applied changeset items, newest index first.
+//! Reject pending changeset items; undo applied ones, newest index first.
 
 use super::apply::undo_kind;
 use super::pick::{indices_where, item_at};
+use super::secret_proposal::drop_rejected;
 use super::service::ChangesetService;
 use crate::{AppError, AppResult};
-use kas_domain::{Changeset, ItemStatus};
+use kas_domain::{Changeset, ChangesetId, ItemStatus, ProjectId};
 
 impl ChangesetService {
+    /// Rejects one Pending item, or every Pending item when `index` is `None`. User-only.
+    ///
+    /// # Errors
+    /// Unknown changeset, non-Pending index, or storage failures.
+    pub async fn reject(
+        &self,
+        project: ProjectId,
+        id: ChangesetId,
+        index: Option<u16>,
+    ) -> AppResult<Changeset> {
+        let mut sheet = self.load_pending(project, id, index).await?;
+        let now = self.deps.clock.now();
+        for item_index in indices_where(&sheet, index, |item| {
+            matches!(item.status(), ItemStatus::Pending)
+        }) {
+            sheet.mark(item_index, ItemStatus::Rejected, None, now)?;
+            let kind = item_at(&sheet, item_index)?.kind();
+            drop_rejected(&self.targets, project, kind)?;
+        }
+        self.persist_announce(&sheet).await?;
+        Ok(sheet)
+    }
+
     /// Tries every selected Applied or partly applied (Failed) item that has undo data.
     pub(super) async fn undo_selected(
         &self,

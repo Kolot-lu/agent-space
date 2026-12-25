@@ -1,0 +1,21 @@
+{
+  "session_id": "sess-env",
+  "turns": [
+    {
+      "on_prompt_contains": "read env",
+      "permission": {
+        "tool_title": "Read",
+        "description": "Read file",
+        "path": "/home/dev/shop/.env",
+        "options": [
+          { "id": "allow-once", "label": "Allow once", "kind": "allow_once" },
+          { "id": "reject-once", "label": "Reject", "kind": "reject_once" }
+        ]
+      },
+      "after_permission": [
+        { "type": "assistant_text", "text": "answered" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}

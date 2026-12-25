@@ -29,11 +29,14 @@ pub struct LaunchSpec {
     pub extra_dirs: Vec<PathBuf>,
     /// Read-only snapshots of repos the role may only read; passed like [`Self::extra_dirs`].
     pub read_dirs: Vec<PathBuf>,
+    /// The user's own checkouts (project root and repos, absolute). Providers deny reads of
+    /// `.env*` files under them; see [`kas_domain::EnvReadPolicy`].
+    pub protected_env_roots: Vec<PathBuf>,
 }
 
 impl LaunchSpec {
-    /// A spec with no resume session, MCP endpoint, binary override, extra env, MCP servers or
-    /// extra directories.
+    /// A spec with no resume session, MCP endpoint, binary override, extra env, MCP servers,
+    /// extra directories or protected `.env` roots.
     #[must_use]
     pub fn new(
         agent_id: AgentId,
@@ -53,6 +56,7 @@ impl LaunchSpec {
             extra_mcp: Vec::new(),
             extra_dirs: Vec::new(),
             read_dirs: Vec::new(),
+            protected_env_roots: Vec::new(),
         }
     }
 }

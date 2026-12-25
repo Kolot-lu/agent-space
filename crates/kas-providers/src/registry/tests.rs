@@ -55,7 +55,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
     assert_eq!(claude.skills_dir(), Some(".claude/skills"));
     assert_eq!(
         claude.capabilities().env_deny(),
-        Some(kas_app::EnvDenyStyle::ClaudeSettings)
+        Some(kas_app::EnvDenyStyle::ClaudeSessionSettings)
     );
     let cursor = builtins
         .get(&ProviderId::new("cursor").expect("id"))
@@ -65,7 +65,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
     assert_eq!(cursor.skills_dir(), None);
     assert_eq!(
         cursor.capabilities().env_deny(),
-        Some(kas_app::EnvDenyStyle::CursorIgnore)
+        Some(kas_app::EnvDenyStyle::CursorCliConfig)
     );
     let opencode = builtins
         .get(&ProviderId::new("opencode").expect("id"))
@@ -73,7 +73,10 @@ fn builtin_and_fake_expose_expected_capabilities() {
     opencode.assert_mcp_load_capabilities();
     assert!(!opencode.supports_steering());
     assert_eq!(opencode.skills_dir(), None);
-    assert_eq!(opencode.capabilities().env_deny(), None);
+    assert_eq!(
+        opencode.capabilities().env_deny(),
+        Some(kas_app::EnvDenyStyle::OpenCodeConfig)
+    );
     assert!(opencode.capabilities().extra_dirs());
     let fake_reg =
         ProviderRegistry::with_fake(PathBuf::from("fake-acp-agent")).expect("fake registry");

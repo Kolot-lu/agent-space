@@ -152,7 +152,7 @@ impl SecretsService {
     fn load_values(&self, matched: &[Secret]) -> AppResult<ResolvedSecrets> {
         let mut pairs = Vec::with_capacity(matched.len());
         for secret in matched {
-            let Some(value) = self.store.get(&secret.key())? else {
+            let Some(value) = self.read_value(secret)? else {
                 return Err(AppError::NotFound {
                     entity: "secret value",
                     id: format!("value for secret {}", secret.name()),

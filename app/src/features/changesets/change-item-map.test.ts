@@ -186,7 +186,7 @@ test("every kind maps to a group, label and source", () => {
 });
 
 test("kind times status sets badge and actions", () => {
-  for (const kind of KINDS) {
+  for (const kind of KINDS.filter((entry) => entry.type !== "import_secrets")) {
     for (const status of STATUSES) {
       const view = mapChangeItem(item(kind, status, status === "applied"));
       if (status === "pending") {
@@ -215,12 +215,25 @@ test("applied without undo data hides Undo", () => {
   expect(view.actions).toEqual([]);
 });
 
-test("import secrets exposes key names and never a value", () => {
+test("legacy import exposes key names and never a value", () => {
   const view = mapChangeItem(item(KINDS[3]!, "pending", false));
   expect(view.secretKeys).toEqual([SECRET_KEY_A]);
   expect(view.secretKeys.join(" ")).not.toContain(SECRET_VALUE_LEAK);
   expect(view.label).not.toContain(SECRET_VALUE_LEAK);
-  expect(view.deleteSource).toBe(true);
+  expect(view.label).toBe(
+    "Legacy .env import (no longer supported): 1 key from .env",
+  );
+});
+
+test("legacy import can only be rejected while pending, undone once applied", () => {
+  const legacy = KINDS[3]!;
+  const pending = mapChangeItem(item(legacy, "pending", false));
+  expect(pending.actions).toEqual(["reject"]);
+  expect(pending.badge).toBe("No longer supported · reject it");
+  expect(mapChangeItem(item(legacy, "failed", false)).actions).toEqual([]);
+  expect(mapChangeItem(item(legacy, "applied", true)).actions).toEqual([
+    "undo",
+  ]);
 });
 
 test("pending count and badge copy", () => {

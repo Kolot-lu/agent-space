@@ -6,7 +6,6 @@ import { createSecretsController } from "./secrets-controller";
 import { SECRETS_CALLOUT } from "./secrets-copy";
 import { SecretsAudit } from "./secrets-audit";
 import { SecretsEditor } from "./secrets-editor";
-import { SecretsImport } from "./secrets-import";
 import { SecretsList } from "./secrets-list";
 import { SecretsRequest } from "./secrets-request";
 
@@ -33,18 +32,10 @@ export function SecretsScreen(props: SecretsScreenProps) {
                 Secrets
               </Text>
               <Text class="text-[13px] leading-[18px] text-muted-foreground">
-                Credentials agents can use in commands, per repository and
+                Credentials you give agents for local work, per repository and
                 environment.
               </Text>
             </View>
-            <Button
-              label="Import from .env…"
-              icon="file"
-              testID="secrets-import-open"
-              onPress={() => {
-                void controller.openImport();
-              }}
-            />
             <Button
               label="Add secret"
               icon="plus"
@@ -53,7 +44,7 @@ export function SecretsScreen(props: SecretsScreenProps) {
               onPress={controller.openAdd}
             />
           </View>
-          <Banner tone="info" icon="shield" testID="secrets-callout">
+          <Banner tone="warn" icon="shield" testID="secrets-callout">
             <Text class="flex-1 text-[13px] leading-[18px] text-foreground">
               {SECRETS_CALLOUT}
             </Text>
@@ -113,7 +104,6 @@ export function SecretsScreen(props: SecretsScreenProps) {
           </If>
         </View>
       </Scroll>
-      <SecretsImport controller={controller} repoName={controller.repoName} />
       <SecretsEditor controller={controller} project={props.project} />
     </View>
   );

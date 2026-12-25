@@ -152,8 +152,10 @@ mod tests {
         .expect("plan");
         assert_eq!(name, "opencode");
         assert_eq!(
-            plan.extra_env.get("OPENCODE_CONFIG_CONTENT"),
-            Some(r#"{"permission":{"*":"ask"}}"#)
+            plan.extra_env
+                .get("OPENCODE_CONFIG_CONTENT")
+                .map(|content| content.starts_with(r#"{"permission":{"*":"ask","read":"#)),
+            Some(true)
         );
     }
 }

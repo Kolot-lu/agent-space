@@ -98,37 +98,7 @@ pub struct RepoStatusDto {
     pub behind: u32,
 }
 
-/// One key found in an `.env*` file. Values are never included.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct EnvKeyDto {
-    /// Raw key from the file.
-    pub name: String,
-    /// Whether `name` matches the secret-name pattern.
-    pub valid_name: bool,
-    /// Whether a matching secret already exists for this repo/env.
-    pub imported: bool,
-}
-
-/// One `.env*` file found while scanning a project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct EnvFindingDto {
-    /// Repository that contains the file.
-    pub repo: RepoId,
-    /// Path relative to the repository root.
-    pub relative: String,
-    /// Environment derived from the file name.
-    pub env: String,
-    /// Whether git tracks the file.
-    pub tracked: bool,
-    /// Whether the file is an example (names listed, values never imported).
-    pub example: bool,
-    /// Keys in file order.
-    pub keys: Vec<EnvKeyDto>,
-    /// Invalid or empty assignments skipped while parsing.
-    pub skipped_lines: usize,
-}
-
-/// One key chosen for import. The value always comes from the file.
+/// One key of a legacy `.env` import item (the import itself was removed).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EnvImportItemDto {
     /// Secret name to import.

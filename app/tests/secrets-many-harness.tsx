@@ -1,6 +1,6 @@
 import { View, mount } from "nsh";
 import { Window } from "nsh/desktop";
-import type { Command, EnvFindingDto, SecretDto } from "../src/generated";
+import type { Command, SecretDto } from "../src/generated";
 import { SecretsScreen } from "../src/features/secrets";
 import {
   BACKEND_REPO,
@@ -31,33 +31,6 @@ function manySecrets(): SecretDto[] {
   return [...base, ...extra];
 }
 
-function manyFindings(): EnvFindingDto[] {
-  return [
-    {
-      repo: BACKEND_REPO,
-      relative: ".env.staging",
-      env: "staging",
-      tracked: false,
-      example: false,
-      skipped_lines: 0,
-      keys: Array.from({ length: 145 }, (_, index) => ({
-        name: `EXAMPLE_KEY_${String(index + 1).padStart(3, "0")}`,
-        valid_name: true,
-        imported: false,
-      })),
-    },
-    {
-      repo: FRONTEND_REPO,
-      relative: ".env.local",
-      env: "dev",
-      tracked: false,
-      example: false,
-      skipped_lines: 0,
-      keys: [{ name: "EXAMPLE_PUBLIC_URL", valid_name: true, imported: false }],
-    },
-  ];
-}
-
 function answer(command: Command): FakeReply {
   switch (command.type) {
     case "list_secrets":
@@ -68,8 +41,6 @@ function answer(command: Command): FakeReply {
       return { type: "agents", agents: SHOP_AGENTS };
     case "list_changesets":
       return { type: "changesets", changesets: [] };
-    case "scan_env_files":
-      return { type: "env_findings", findings: manyFindings() };
     case "get_project_settings":
       return {
         type: "project_settings",

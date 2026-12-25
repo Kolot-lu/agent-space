@@ -7,7 +7,7 @@ use serde_json::json;
 const FAKE_VALUE: &str = "fake-wire-secret";
 
 #[test]
-fn list_and_scan_secret_command_shapes() {
+fn list_secrets_command_shape() {
     let list = ClientMessage::Request {
         id: RequestId(21),
         command: Command::ListSecrets {
@@ -27,20 +27,6 @@ fn list_and_scan_secret_command_shapes() {
                 "repo": "r1",
                 "env": "default"
             }
-        }),
-    );
-    let scan = ClientMessage::Request {
-        id: RequestId(22),
-        command: Command::ScanEnvFiles {
-            project: ProjectId::new("p1"),
-        },
-    };
-    assert_wire(
-        &scan,
-        json!({
-            "type": "request",
-            "id": 22,
-            "command": { "type": "scan_env_files", "project": "p1" }
         }),
     );
 }
@@ -81,7 +67,7 @@ fn create_secret_command_shape_and_debug_hides_value() {
 }
 
 #[test]
-fn update_delete_and_import_secret_command_shapes() {
+fn update_and_delete_secret_command_shapes() {
     let update = ClientMessage::Request {
         id: RequestId(24),
         command: Command::UpdateSecret {
@@ -119,40 +105,6 @@ fn update_delete_and_import_secret_command_shapes() {
             "command": { "type": "delete_secret", "secret": "s1" }
         }),
     );
-    let import = ClientMessage::Request {
-        id: RequestId(26),
-        command: Command::ImportEnv {
-            project: ProjectId::new("p1"),
-            repo: RepoId::new("r1"),
-            relative: ".env".into(),
-            env: "default".into(),
-            items: vec![EnvImportItemDto {
-                name: "API_TOKEN".into(),
-                description: "from env".into(),
-            }],
-            overwrite: false,
-            delete_source: false,
-        },
-    };
-    let encoded = serde_json::to_value(&import).unwrap();
-    assert!(!encoded.to_string().contains("value"));
-    assert_wire(
-        &import,
-        json!({
-            "type": "request",
-            "id": 26,
-            "command": {
-                "type": "import_env",
-                "project": "p1",
-                "repo": "r1",
-                "relative": ".env",
-                "env": "default",
-                "items": [{ "name": "API_TOKEN", "description": "from env" }],
-                "overwrite": false,
-                "delete_source": false
-            }
-        }),
-    );
 }
 
 #[test]
@@ -164,27 +116,7 @@ fn secret_output_dtos_never_carry_values() {
     let one = CommandOutput::Secret {
         secret: secret.clone(),
     };
-    let findings = CommandOutput::EnvFindings {
-        findings: vec![EnvFindingDto {
-            repo: RepoId::new("r1"),
-            relative: ".env".into(),
-            env: "default".into(),
-            tracked: false,
-            example: false,
-            keys: vec![EnvKeyDto {
-                name: "API_TOKEN".into(),
-                valid_name: true,
-                imported: false,
-            }],
-            skipped_lines: 0,
-        }],
-    };
-    let imported = CommandOutput::EnvImported {
-        imported: vec!["API_TOKEN".into()],
-        skipped_existing: Vec::new(),
-        deleted_source: false,
-    };
-    for output in [&secrets, &one, &findings, &imported] {
+    for output in [&secrets, &one] {
         let json = serde_json::to_string(output).unwrap();
         assert!(!json.contains("value"), "{json}");
         assert!(!json.contains(FAKE_VALUE), "{json}");
@@ -201,30 +133,6 @@ fn secret_output_dtos_never_carry_values() {
         json!({
             "type": "secret",
             "secret": sample_secret_json()
-        }),
-    );
-    assert_wire(
-        &findings,
-        json!({
-            "type": "env_findings",
-            "findings": [{
-                "repo": "r1",
-                "relative": ".env",
-                "env": "default",
-                "tracked": false,
-                "example": false,
-                "keys": [{ "name": "API_TOKEN", "valid_name": true, "imported": false }],
-                "skipped_lines": 0
-            }]
-        }),
-    );
-    assert_wire(
-        &imported,
-        json!({
-            "type": "env_imported",
-            "imported": ["API_TOKEN"],
-            "skipped_existing": [],
-            "deleted_source": false
         }),
     );
 }

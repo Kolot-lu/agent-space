@@ -4,10 +4,10 @@
 
 use super::settings_fx::{
     allowed_connector, autonomy_with_notes, deps_with_connector, load_settings, memory_and_rules,
-    secrets_service, tooling_service_at, two_named_projects,
+    secrets_service_with_vault, tooling_service_at, two_named_projects,
 };
 use super::{
-    FakeChangesetRepo, FakeEnvFiles, FakeRepoFiles, FakeToolingRepo, InMemoryFeedRepo,
+    FakeChangesetRepo, FakeRepoFiles, FakeToolingRepo, InMemoryFeedRepo, InMemorySecretStore,
     RecordingEventBus, save_named_agent,
 };
 use crate::ports::{ChangesetRepo, FeedRepo};
@@ -25,10 +25,10 @@ pub struct ServiceBundle {
     pub bus: Arc<RecordingEventBus>,
     /// In-memory feed.
     pub feed: Arc<InMemoryFeedRepo>,
-    /// Scripted env files.
-    pub env_files: Arc<FakeEnvFiles>,
     /// Scripted repository files.
     pub repo_files: Arc<FakeRepoFiles>,
+    /// In-memory changesets behind [`Self::changesets`].
+    pub changeset_repo: Arc<FakeChangesetRepo>,
     /// In-memory MCP server rows.
     pub tooling_repo: Arc<FakeToolingRepo>,
     /// Loaded settings cache.
@@ -39,6 +39,8 @@ pub struct ServiceBundle {
     pub autonomy: Arc<AutonomyService>,
     /// Secrets service.
     pub secrets: SecretsService,
+    /// In-memory vault behind [`Self::secrets`].
+    pub vault: Arc<InMemorySecretStore>,
     /// Tooling service.
     pub tooling: Arc<ToolingService>,
     /// Changeset service.
@@ -87,12 +89,11 @@ pub async fn service_bundle(
     let (project, other) = two_named_projects(&deps, first, second, root, other_root).await;
     let agent = save_named_agent(&deps, project.id(), "lead", AgentKind::Coordinator).await;
     let feed = Arc::new(InMemoryFeedRepo::new());
-    let env_files = Arc::new(FakeEnvFiles::new());
     let repo_files = Arc::new(FakeRepoFiles::new());
     let tooling_repo = Arc::new(FakeToolingRepo::new());
     let settings = load_settings(&connector, &bus).await;
     let (memory, rules, _) = memory_and_rules(&deps);
-    let secrets = secrets_service(&deps, &env_files);
+    let (secrets, vault) = secrets_service_with_vault(&deps);
     let tooling = Arc::new(tooling_service_at(
         &deps,
         secrets.clone(),
@@ -104,9 +105,10 @@ pub async fn service_bundle(
     let (agents, _) = build_agent_graph(deps.clone());
     agents.bind_tooling(Arc::clone(&tooling));
     let stored = deps.clone();
+    let changeset_repo = Arc::new(FakeChangesetRepo::new());
     let changesets = ChangesetService::new(
         deps,
-        Arc::new(FakeChangesetRepo::new()) as Arc<dyn ChangesetRepo>,
+        Arc::clone(&changeset_repo) as Arc<dyn ChangesetRepo>,
         Arc::clone(&feed) as Arc<dyn FeedRepo>,
         ChangesetTargets {
             settings: Arc::clone(&settings),
@@ -121,13 +123,14 @@ pub async fn service_bundle(
     ServiceBundle {
         bus,
         feed,
-        env_files,
         repo_files,
+        changeset_repo,
         tooling_repo,
         settings,
         rules,
         autonomy,
         secrets,
+        vault,
         tooling,
         changesets,
         deps: stored,

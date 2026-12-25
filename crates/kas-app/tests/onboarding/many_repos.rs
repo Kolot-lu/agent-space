@@ -1,7 +1,7 @@
 //! One project folder with five service repos, each with `.env` and `.env.local`, with and
 //! without the parent folder being a project repo too.
 
-use super::support::{Fx, empty_findings, env_file, fixture, pending_imports};
+use super::support::{Fx, assert_no_import_item, empty_findings, env_file, fixture};
 use kas_domain::{ChangeAuthor, EnvFileFound, Repo, RepoId, RepoName};
 use std::path::{Path, PathBuf};
 
@@ -72,50 +72,41 @@ fn seed(fx: &Fx, root: &Path, files: Vec<EnvFileFound>) {
     fx.detector.insert(root.to_path_buf(), found);
 }
 
-/// Every service repo offers its own two files once; the parent repo (if any) only its own.
-async fn assert_each_service_offers_its_files(fx: &Fx, repos: &[(String, RepoId, PathBuf)]) {
+/// Every service repo lists its own two files once, by name only; nothing is offered.
+async fn assert_each_service_lists_its_files(fx: &Fx, repos: &[(String, RepoId, PathBuf)]) {
     let run = fx
         .service
         .onboard(fx.project, ChangeAuthor::System)
         .await
         .expect("onboard");
-    let services = repos.iter().filter(|(name, _, _)| name != "platform");
-    let mut expected = Vec::new();
-    for (_, id, _) in services {
-        expected.push((*id, ".env".to_owned(), "default".to_owned(), 3));
-        expected.push((*id, ".env.local".to_owned(), "local".to_owned(), 2));
-    }
-    if let Some((_, parent, _)) = repos.iter().find(|(name, _, _)| name == "platform") {
-        expected.insert(0, (*parent, ".env".to_owned(), "default".to_owned(), 1));
-    }
-    assert_eq!(pending_imports(fx, run.id).await, expected);
     let (_, note) = fx.notes.recorded().pop().expect("coordinator note");
     for name in SERVICES {
-        for file in [".env — 3 keys", ".env.local — 2 keys"] {
-            let line = format!("- env file {name}:{file} offered for import");
+        for file in [".env", ".env.local"] {
+            let line =
+                format!("- env file {name}:{file} — the user's own file; agents never read it");
             assert_eq!(note.matches(&line).count(), 1, "{line} in:\n{note}");
         }
     }
-    assert!(note.contains("- keys in several repos"), "{note}");
-    assert!(
-        note.contains("DATABASE_URL (api, auth, billing, web, worker)"),
-        "{note}"
-    );
+    if repos.iter().any(|(name, _, _)| name == "platform") {
+        assert_eq!(note.matches("- env file platform:").count(), 1, "{note}");
+    }
+    assert!(!note.contains("DATABASE_URL"), "no key names: {note}");
+    assert_no_import_item(fx, run.id).await;
 }
 
 #[tokio::test]
-async fn five_service_repos_in_a_plain_folder_each_offer_their_own_env_files() {
+async fn five_service_repos_in_a_plain_folder_each_list_their_own_env_files() {
     let fx = fixture().await;
     let parent = tempfile::tempdir().expect("parent");
     let repos = five_services(&fx, parent.path(), false).await;
     for (_, _, root) in &repos {
         seed(&fx, root, service_files(""));
     }
-    assert_each_service_offers_its_files(&fx, &repos).await;
+    assert_each_service_lists_its_files(&fx, &repos).await;
 }
 
 #[tokio::test]
-async fn parent_repo_does_not_offer_the_service_repos_files_again() {
+async fn parent_repo_does_not_list_the_service_repos_files_again() {
     let fx = fixture().await;
     let parent = tempfile::tempdir().expect("parent");
     let repos = five_services(&fx, parent.path(), true).await;
@@ -128,5 +119,5 @@ async fn parent_repo_does_not_offer_the_service_repos_files_again() {
     for (_, _, root) in repos.iter().skip(1) {
         seed(&fx, root, service_files(""));
     }
-    assert_each_service_offers_its_files(&fx, &repos).await;
+    assert_each_service_lists_its_files(&fx, &repos).await;
 }

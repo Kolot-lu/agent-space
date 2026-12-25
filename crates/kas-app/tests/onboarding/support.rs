@@ -2,18 +2,18 @@
 
 use kas_app::ports::{ChangesetRepo, FeedRepo, OnboardingRepo, RepoDetector, RepoFiles};
 use kas_app::testing::{
-    FakeChangesetRepo, FakeEnvFiles, FakeOnboardingRepo, FakeRepoDetector, FakeRepoFiles,
-    FakeToolingRepo, InMemoryFeedRepo, RecordingDeliverer, RecordingEventBus, allowed_connector,
-    autonomy_service, deps_with_connector, load_settings, memory_and_rules, save_named_agent,
-    secrets_service, tooling_service, two_named_projects, write_bare_git_dir,
+    FakeChangesetRepo, FakeOnboardingRepo, FakeRepoDetector, FakeRepoFiles, FakeToolingRepo,
+    InMemoryFeedRepo, RecordingDeliverer, RecordingEventBus, allowed_connector, autonomy_service,
+    deps_with_connector, load_settings, memory_and_rules, save_named_agent, secrets_service,
+    tooling_service, two_named_projects, write_bare_git_dir,
 };
 use kas_app::{
     ChangesetService, ChangesetTargets, Deps, MessageDeliverer, OnboardingService, RulesService,
     build_agent_graph,
 };
 use kas_domain::{
-    AgentId, AgentKind, ChangeKind, ChangesetId, EnvFileFound, ItemStatus, ProjectId, Repo,
-    RepoFindings, RepoId, RepoName, RuleFileFormat, RuleFileFound,
+    AgentId, AgentKind, EnvFileFound, ProjectId, Repo, RepoFindings, RepoId, RepoName,
+    RuleFileFormat, RuleFileFound,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,8 +26,6 @@ pub(crate) struct Fx {
     pub notes: Arc<RecordingDeliverer>,
     pub files: Arc<FakeRepoFiles>,
     pub detector: Arc<FakeRepoDetector>,
-    pub env_files: Arc<FakeEnvFiles>,
-    pub secrets: Arc<kas_app::SecretsService>,
     pub rules: Arc<RulesService>,
     pub changesets: Arc<ChangesetService>,
     pub service: Arc<OnboardingService>,
@@ -55,11 +53,10 @@ pub(crate) async fn fixture() -> Fx {
     let agent = save_named_agent(&deps, project.id(), "lead", AgentKind::Coordinator).await;
     let feed = Arc::new(InMemoryFeedRepo::new());
     let notes = Arc::new(RecordingDeliverer::new());
-    let env_files = Arc::new(FakeEnvFiles::new());
     let settings = load_settings(&connector, &bus).await;
     let (memory, rules, fakes) = memory_and_rules(&deps);
     let files = Arc::clone(&fakes.files);
-    let secrets = Arc::new(secrets_service(&deps, &env_files));
+    let secrets = Arc::new(secrets_service(&deps));
     let tooling = Arc::new(tooling_service(
         &deps,
         (*secrets).clone(),
@@ -102,8 +99,6 @@ pub(crate) async fn fixture() -> Fx {
         notes,
         files,
         detector,
-        env_files,
-        secrets,
         rules,
         changesets,
         service,
@@ -207,30 +202,16 @@ pub(crate) fn numbered_titles(range: std::ops::Range<usize>) -> Vec<String> {
         .collect()
 }
 
-/// Pending `ImportSecrets` items of changeset `id`: repo, file path, environment, key count.
-pub(crate) async fn pending_imports(
-    fx: &Fx,
-    id: ChangesetId,
-) -> Vec<(RepoId, String, String, usize)> {
-    let sheet = fx.changesets.get(fx.project, id).await.expect("sheet");
+/// True when the sheet carries a `.env` import item (onboarding never proposes one).
+pub(crate) fn has_import_item(sheet: &kas_domain::Changeset) -> bool {
     sheet
         .items()
         .iter()
-        .filter(|item| matches!(item.status(), ItemStatus::Pending))
-        .filter_map(|item| match item.kind() {
-            ChangeKind::ImportSecrets {
-                repo,
-                relative,
-                env,
-                items,
-                ..
-            } => Some((
-                *repo,
-                relative.to_string_lossy().replace('\\', "/"),
-                env.as_str().to_owned(),
-                items.len(),
-            )),
-            _ => None,
-        })
-        .collect()
+        .any(|item| matches!(item.kind(), kas_domain::ChangeKind::ImportSecrets { .. }))
+}
+
+/// Loads the run's changeset and asserts it has no `.env` import item.
+pub(crate) async fn assert_no_import_item(fx: &Fx, id: kas_domain::ChangesetId) {
+    let sheet = fx.changesets.get(fx.project, id).await.expect("sheet");
+    assert!(!has_import_item(&sheet));
 }

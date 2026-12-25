@@ -1,15 +1,15 @@
 use super::support::{built_pack, pack_fx, task_text};
 use kas_app::NewSecret;
-use kas_app::testing::{FakeEnvFiles, secrets_service};
+use kas_app::testing::secrets_service;
 use kas_domain::{RoleFilter, RoleName, SecretEnv, SecretName, SecretScope, SecretValue};
 use std::sync::Arc;
 
-const HINT: &str = "Secrets: never read .env files.";
+const HINT: &str = "Secrets for local work:";
+const ENV_RULE: &str = "Never read, cat, grep or print .env* files";
 const BUDGET: &str = "Context budget:";
 
 async fn plant(fx: &super::support::PackFx, roles: Option<RoleFilter>) {
-    let files = Arc::new(FakeEnvFiles::new());
-    let secrets = Arc::new(secrets_service(&fx.deps, &files));
+    let secrets = Arc::new(secrets_service(&fx.deps));
     secrets
         .create(
             fx.project,
@@ -33,6 +33,7 @@ async fn pack_includes_secrets_line_when_role_may_use() {
     plant(&fx, None).await;
     let text = built_pack(&fx, "needs secret").await.render();
     assert!(text.contains(HINT), "{text}");
+    assert!(text.contains(ENV_RULE), "{text}");
     assert!(text.contains("See list_secrets."), "{text}");
     assert!(!text.contains("fake-pack-secret"), "{text}");
 }
@@ -49,6 +50,8 @@ async fn pack_includes_budget_line_without_secrets() {
     assert!(text.contains("get_code_map"), "{text}");
     assert!(text.contains("search_memory"), "{text}");
     assert!(text.contains("line range"), "{text}");
+    assert!(text.contains(ENV_RULE), "{text}");
+    assert!(text.contains(".env.example"), "{text}");
     assert!(!text.contains(HINT), "{text}");
 }
 

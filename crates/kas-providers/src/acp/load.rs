@@ -4,7 +4,7 @@ use crate::error::ProviderError;
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{
-    LoadSessionRequest, McpServer, NewSessionRequest, SessionId as AcpSessionId,
+    LoadSessionRequest, McpServer, Meta, NewSessionRequest, SessionId as AcpSessionId,
 };
 use kas_domain::SessionId;
 use std::path::PathBuf;
@@ -37,6 +37,8 @@ pub(super) struct OpenTarget {
     pub(super) cwd: PathBuf,
     pub(super) mcp_servers: Vec<McpServer>,
     pub(super) additional_directories: Vec<PathBuf>,
+    /// Provider settings sent as `_meta` (Claude `.env*` deny rules), when any.
+    pub(super) meta: Option<Meta>,
 }
 
 /// Wraps `detail` as the error the app treats as "fall back to a fresh session".
@@ -76,6 +78,9 @@ pub(super) async fn open_session(
     if !target.additional_directories.is_empty() {
         request = request.additional_directories(target.additional_directories);
     }
+    if let Some(meta) = target.meta {
+        request = request.meta(meta);
+    }
     let created = cx.send_request(request).block_task().await?;
     let id = SessionId::new(created.session_id.0.to_string())
         .map_err(|err| ProviderError::provider(format!("invalid ACP session id: {err}")))?;
@@ -100,6 +105,9 @@ async fn load_session(
     }
     if !target.additional_directories.is_empty() {
         request = request.additional_directories(target.additional_directories);
+    }
+    if let Some(meta) = target.meta {
+        request = request.meta(meta);
     }
     gate.set(true);
     let outcome = tokio::time::timeout(LOAD_TIMEOUT, cx.send_request(request).block_task()).await;

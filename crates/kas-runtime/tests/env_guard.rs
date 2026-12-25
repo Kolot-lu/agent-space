@@ -1,19 +1,21 @@
-//! Worktree `.env*` deny files and git `info/exclude`.
+//! Worktree Cursor `.env*` deny file and git `info/exclude`.
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::ports::{EnvDenyStyle, EnvGuardFiles, EnvGuardOutcome};
+use kas_domain::slash_path;
 use kas_runtime::FsEnvGuardFiles;
 use kas_runtime::testing::{git_out, init_git_repo, run_in};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::{TempDir, tempdir};
 
-const CLAUDE_REL: &str = ".claude/settings.local.json";
-const CURSOR_REL: &str = ".cursorignore";
+const CURSOR_REL: &str = ".cursor/cli.json";
 
 struct WorktreeFx {
     _root: TempDir,
+    /// The user's checkout the worktree was made from.
+    repo: PathBuf,
     worktree: PathBuf,
 }
 
@@ -28,6 +30,7 @@ fn worktree_fx() -> WorktreeFx {
     );
     WorktreeFx {
         _root: root,
+        repo,
         worktree,
     }
 }
@@ -43,11 +46,28 @@ fn exclude_text(worktree: &Path) -> String {
     fs::read_to_string(path).expect("exclude")
 }
 
-async fn apply(worktree: &Path, style: EnvDenyStyle) -> EnvGuardOutcome {
+async fn apply(fx: &WorktreeFx, style: EnvDenyStyle) -> EnvGuardOutcome {
     FsEnvGuardFiles::new()
-        .apply(worktree, style)
+        .apply(&fx.worktree, style, std::slice::from_ref(&fx.repo))
         .await
         .expect("apply")
+}
+
+/// Writes `text` as the worktree's `.cursor/cli.json`.
+fn plant_config(fx: &WorktreeFx, text: &str) {
+    fs::create_dir_all(fx.worktree.join(".cursor")).expect("dir");
+    fs::write(fx.worktree.join(CURSOR_REL), text).expect("write");
+}
+
+fn deny_rules(worktree: &Path) -> Vec<String> {
+    let text = fs::read_to_string(worktree.join(CURSOR_REL)).expect("cli.json");
+    let value: serde_json::Value = serde_json::from_str(&text).expect("json");
+    value["permissions"]["deny"]
+        .as_array()
+        .expect("deny")
+        .iter()
+        .filter_map(|item| item.as_str().map(str::to_owned))
+        .collect()
 }
 
 fn porcelain_empty(worktree: &Path) {
@@ -59,92 +79,28 @@ fn porcelain_empty(worktree: &Path) {
 }
 
 #[tokio::test]
-async fn claude_creates_settings_and_hides_them_from_git() {
+async fn cursor_denies_user_checkout_env_and_hides_the_file_from_git() {
     let fx = worktree_fx();
     assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::ClaudeSettings).await,
+        apply(&fx, EnvDenyStyle::CursorCliConfig).await,
         EnvGuardOutcome::Written
     );
-    let value: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(fx.worktree.join(CLAUDE_REL)).expect("settings"))
-            .expect("json");
-    let deny = value["permissions"]["deny"].as_array().expect("deny");
-    for rule in [
-        "Read(./.env)",
-        "Read(./.env.*)",
-        "Read(**/.env)",
-        "Read(**/.env.*)",
-    ] {
-        assert!(
-            deny.iter().any(|item| item.as_str() == Some(rule)),
-            "{rule}"
-        );
-    }
+    let rules = deny_rules(&fx.worktree);
+    let user = slash_path(&fx.repo);
     assert!(
-        exclude_text(&fx.worktree)
-            .lines()
-            .any(|line| line == CLAUDE_REL)
+        rules.contains(&format!("Read({user}/**/.env)")),
+        "{rules:?}"
     );
-    porcelain_empty(&fx.worktree);
-}
-
-#[tokio::test]
-async fn claude_keeps_existing_keys_and_is_idempotent() {
-    let fx = worktree_fx();
-    fs::create_dir_all(fx.worktree.join(".claude")).expect("dir");
-    fs::write(
-        fx.worktree.join(CLAUDE_REL),
-        r#"{"permissions":{"allow":["Read(./src)"]},"model":"keep"}"#,
-    )
-    .expect("write");
-    assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::ClaudeSettings).await,
-        EnvGuardOutcome::Written
+    assert!(
+        rules.contains(&format!("Read({user}/**/.env.*)")),
+        "{rules:?}"
     );
-    let text = fs::read_to_string(fx.worktree.join(CLAUDE_REL)).expect("settings");
-    let value: serde_json::Value = serde_json::from_str(&text).expect("json");
-    assert_eq!(value["model"], "keep");
-    assert_eq!(value["permissions"]["allow"][0], "Read(./src)");
-    assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::ClaudeSettings).await,
-        EnvGuardOutcome::AlreadyPresent
+    let own = slash_path(&fx.worktree);
+    assert!(
+        rules.iter().all(|rule| !rule.contains(own.as_str())
+            && (rule.ends_with("/**/.env)") || rule.ends_with("/**/.env.*)"))),
+        "the agent's own worktree stays readable: {rules:?}"
     );
-    assert_eq!(
-        fs::read_to_string(fx.worktree.join(CLAUDE_REL)).expect("again"),
-        text
-    );
-}
-
-#[tokio::test]
-async fn claude_skips_tracked_settings() {
-    let fx = worktree_fx();
-    fs::create_dir_all(fx.worktree.join(".claude")).expect("dir");
-    let original = "{\"keep\":true}\n";
-    fs::write(fx.worktree.join(CLAUDE_REL), original).expect("write");
-    run_in(&fx.worktree, &["git", "add", "-f", CLAUDE_REL]);
-    run_in(&fx.worktree, &["git", "commit", "-m", "settings"]);
-    assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::ClaudeSettings).await,
-        EnvGuardOutcome::SkippedTracked {
-            file: PathBuf::from(CLAUDE_REL)
-        }
-    );
-    assert_eq!(
-        fs::read_to_string(fx.worktree.join(CLAUDE_REL)).expect("settings"),
-        original
-    );
-}
-
-#[tokio::test]
-async fn cursor_creates_ignore_and_hides_it_from_git() {
-    let fx = worktree_fx();
-    assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::CursorIgnore).await,
-        EnvGuardOutcome::Written
-    );
-    let text = fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("ignore");
-    assert!(text.lines().any(|line| line == ".env"));
-    assert!(text.lines().any(|line| line == ".env.*"));
     assert!(
         exclude_text(&fx.worktree)
             .lines()
@@ -154,18 +110,23 @@ async fn cursor_creates_ignore_and_hides_it_from_git() {
 }
 
 #[tokio::test]
-async fn cursor_appends_missing_lines_once() {
+async fn cursor_keeps_existing_keys_and_is_idempotent() {
     let fx = worktree_fx();
-    fs::write(fx.worktree.join(CURSOR_REL), "secret.txt\n.env\n").expect("write");
+    plant_config(
+        &fx,
+        r#"{"permissions":{"allow":["Shell(ls)"],"deny":["Read(secret.txt)"]},"model":"keep"}"#,
+    );
     assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::CursorIgnore).await,
+        apply(&fx, EnvDenyStyle::CursorCliConfig).await,
         EnvGuardOutcome::Written
     );
-    let text = fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("ignore");
-    assert!(text.contains("secret.txt"));
-    assert!(text.lines().any(|line| line == ".env.*"));
+    let text = fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("cli.json");
+    let value: serde_json::Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(value["model"], "keep");
+    assert_eq!(value["permissions"]["allow"][0], "Shell(ls)");
+    assert_eq!(value["permissions"]["deny"][0], "Read(secret.txt)");
     assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::CursorIgnore).await,
+        apply(&fx, EnvDenyStyle::CursorCliConfig).await,
         EnvGuardOutcome::AlreadyPresent
     );
     assert_eq!(
@@ -175,35 +136,58 @@ async fn cursor_appends_missing_lines_once() {
 }
 
 #[tokio::test]
-async fn cursor_skips_tracked_ignore() {
+async fn cursor_skips_tracked_config() {
     let fx = worktree_fx();
-    fs::write(fx.worktree.join(CURSOR_REL), "keep-me\n").expect("write");
-    run_in(&fx.worktree, &["git", "add", CURSOR_REL]);
-    run_in(&fx.worktree, &["git", "commit", "-m", "ignore"]);
+    let original = "{\"keep\":true}\n";
+    plant_config(&fx, original);
+    run_in(&fx.worktree, &["git", "add", "-f", CURSOR_REL]);
+    run_in(&fx.worktree, &["git", "commit", "-m", "config"]);
     assert_eq!(
-        apply(&fx.worktree, EnvDenyStyle::CursorIgnore).await,
+        apply(&fx, EnvDenyStyle::CursorCliConfig).await,
         EnvGuardOutcome::SkippedTracked {
             file: PathBuf::from(CURSOR_REL)
         }
     );
     assert_eq!(
-        fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("ignore"),
-        "keep-me\n"
+        fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("config"),
+        original
     );
 }
 
 #[tokio::test]
-async fn invalid_claude_json_is_left_alone() {
+async fn styles_without_a_file_and_empty_roots_write_nothing() {
     let fx = worktree_fx();
-    fs::create_dir_all(fx.worktree.join(".claude")).expect("dir");
-    fs::write(fx.worktree.join(CLAUDE_REL), "{not json").expect("write");
+    for style in [
+        EnvDenyStyle::ClaudeSessionSettings,
+        EnvDenyStyle::OpenCodeConfig,
+    ] {
+        assert_eq!(apply(&fx, style).await, EnvGuardOutcome::AlreadyPresent);
+    }
+    let none = FsEnvGuardFiles::new()
+        .apply(&fx.worktree, EnvDenyStyle::CursorCliConfig, &[])
+        .await
+        .expect("apply");
+    assert_eq!(none, EnvGuardOutcome::AlreadyPresent);
+    assert!(!fx.worktree.join(".cursor").exists());
+    assert!(!fx.worktree.join(".claude").exists());
+    assert!(!fx.worktree.join(".cursorignore").exists());
+}
+
+#[tokio::test]
+async fn invalid_cursor_json_is_left_alone() {
+    let fx = worktree_fx();
+    plant_config(&fx, "{not json");
     let err = FsEnvGuardFiles::new()
-        .apply(&fx.worktree, EnvDenyStyle::ClaudeSettings)
+        .apply(
+            &fx.worktree,
+            EnvDenyStyle::CursorCliConfig,
+            std::slice::from_ref(&fx.repo),
+        )
         .await
         .expect_err("invalid");
     assert!(matches!(err, kas_app::AppError::Validation(_)));
     assert_eq!(
-        fs::read_to_string(fx.worktree.join(CLAUDE_REL)).expect("settings"),
+        fs::read_to_string(fx.worktree.join(CURSOR_REL)).expect("config"),
         "{not json"
     );
 }

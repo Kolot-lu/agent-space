@@ -61,7 +61,7 @@ pub use attachment::{
 pub use autonomy::{AutonomyService, AutonomySnapshot};
 pub use changeset::{
     ChangesetBrief, ChangesetService, ChangesetTargets, MySettings, ProjectSettingsView, RepoView,
-    RoleModelSource, RoleModelView, RuleCounts, SecretNameView, SettingsSection,
+    RoleModelSource, RoleModelView, RuleCounts, SecretNameView, SecretProposal, SettingsSection,
 };
 pub use checkpoint::{
     CheckpointService, CheckpointTarget, RepoCheckpoints, RollbackOutcome, TaskCheckpoints,
@@ -131,9 +131,8 @@ pub use rules::{
     RulePairIssue, RuleReview, RuleReviewResult, RuleView, RulesService, rule_issue_line,
 };
 pub use secrets::{
-    EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, RedactingEventLog,
-    RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo, ResolvedSecrets, SecretOutcome,
-    SecretRedaction, SecretRequest, SecretsService,
+    NewSecret, RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,
+    ResolvedSecrets, SecretOutcome, SecretRedaction, SecretRequest, SecretsService,
 };
 pub use sessions::{SessionPorts, SessionService};
 pub use settings::{SettingsService, resolve_model};

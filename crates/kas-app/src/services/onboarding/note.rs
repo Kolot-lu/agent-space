@@ -14,10 +14,7 @@ pub(super) struct NoteFacts {
     pub rules_updated: usize,
     pub rules_kept: usize,
     pub rules_capped: usize,
-    pub secret_files: usize,
-    pub dropped_keys: usize,
     pub env_lines: Vec<String>,
-    pub shared_keys: Option<String>,
     pub icon_lines: Vec<String>,
 }
 
@@ -39,13 +36,11 @@ impl NoteFacts {
                 .collect(),
             ..Self::default()
         };
-        for item in sheet.items() {
-            match item.kind() {
-                ChangeKind::ProposeRule { .. } => facts.rules_new += 1,
-                ChangeKind::ImportSecrets { .. } => facts.secret_files += 1,
-                _ => {}
-            }
-        }
+        facts.rules_new = sheet
+            .items()
+            .iter()
+            .filter(|item| matches!(item.kind(), ChangeKind::ProposeRule { .. }))
+            .count();
         facts.describe_files(project, sheet, findings);
         facts
     }
@@ -67,22 +62,12 @@ impl NoteFacts {
                 .get(&repo)
                 .map_or_else(|| repo.to_string(), |name| (*name).to_owned())
         };
-        self.shared_keys = super::shared_keys::shared_keys_line(findings, label);
         for (repo, found) in findings {
-            for file in &found.env_files {
-                let status = match file.skip_reason {
-                    _ if file.offered => format!(
-                        "{} keys offered for import, waiting for the user",
-                        file.keys.len()
-                    ),
-                    Some(reason) => format!("not offered ({})", reason.label()),
-                    None => "not offered".to_owned(),
-                };
+            for file in found.env_files.iter().filter(|file| !file.example) {
                 self.env_lines.push(format!(
-                    "{}:{} — {status}{}",
+                    "{}:{} — the user's own file; agents never read it",
                     label(*repo),
-                    file.path.display(),
-                    empty_keys_suffix(&file.empty_keys)
+                    file.path.display()
                 ));
             }
             for icon in found.icons.iter().filter(|icon| !icon.usable()) {
@@ -120,11 +105,10 @@ impl NoteFacts {
 pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
     let id = facts.id.map_or_else(String::new, |id| id.to_string());
     let mut text = format!(
-        "onboarding {id}: {} repos ({} skipped), {} rules proposed, {} secret files waiting for approval — call get_onboarding_findings({id}) and propose roles, models and checks with propose_settings_change",
+        "onboarding {id}: {} repos ({} skipped), {} rules proposed — call get_onboarding_findings({id}) and propose roles, models and checks with propose_settings_change",
         facts.repos,
         facts.skipped.len(),
-        facts.rules_new,
-        facts.secret_files
+        facts.rules_new
     );
     if !facts.skipped.is_empty() {
         let _ = write!(text, ". skipped: {}", facts.skipped.join(", "));
@@ -157,17 +141,11 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
             super::rules_sync::RULE_CAP
         );
     }
-    if facts.dropped_keys > 0 {
-        let _ = write!(text, ". {} invalid secret keys dropped", facts.dropped_keys);
-    }
     for line in facts
         .env_lines
         .iter()
         .map(|line| format!("env file {line}"))
     {
-        let _ = write!(text, "\n- {line}");
-    }
-    if let Some(line) = &facts.shared_keys {
         let _ = write!(text, "\n- {line}");
     }
     for line in &facts.icon_lines {
@@ -179,24 +157,6 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
         crate::prompts::ONBOARDING.replace("<id>", &id)
     );
     text
-}
-
-/// `; 2 keys with empty values skipped (A, B)`, or empty when there are none. Names only.
-fn empty_keys_suffix(keys: &[String]) -> String {
-    const SHOWN: usize = 5;
-    if keys.is_empty() {
-        return String::new();
-    }
-    let mut names = keys
-        .iter()
-        .take(SHOWN)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
-    if keys.len() > SHOWN {
-        names.push_str(", …");
-    }
-    format!("; {} keys with empty values skipped ({names})", keys.len())
 }
 
 fn no_icon_line(project: &Project) -> &'static str {

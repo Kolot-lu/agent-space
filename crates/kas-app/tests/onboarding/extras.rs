@@ -1,15 +1,13 @@
-//! Secrets offers, the project icon, automatic runs, last run and the stored note.
+//! `.env` file names, the project icon, automatic runs, last run and the stored note.
 
 use super::onboard_sheet;
-use super::support::{Fx, SECRET, empty_findings, env_file, fixture, seed_findings};
-use kas_app::ports::FeedRepo;
-use kas_domain::{
-    ChangeAuthor, ChangeKind, EnvSkipReason, IconFormat, IconFound, ItemStatus, ProjectIcon,
+use super::support::{
+    Fx, SECRET, assert_no_import_item, empty_findings, env_file, fixture, seed_findings,
 };
+use kas_app::ports::FeedRepo;
+use kas_domain::{ChangeAuthor, ChangeKind, IconFormat, IconFound, ItemStatus, ProjectIcon};
 
 fn seed_env(fx: &Fx) {
-    fx.env_files
-        .put(&fx.path_a, ".env", &format!("API_TOKEN={SECRET}\n"), false);
     let mut first = empty_findings(&fx.path_a);
     first.env_files = vec![
         env_file(".env", "default", false, &["API_TOKEN"]),
@@ -20,7 +18,7 @@ fn seed_env(fx: &Fx) {
 }
 
 #[tokio::test]
-async fn env_files_say_why_they_are_not_offered_and_imported_keys_are_skipped() {
+async fn env_files_are_listed_by_name_and_never_offered() {
     let fx = fixture().await;
     seed_env(&fx);
     let run = fx
@@ -29,53 +27,17 @@ async fn env_files_say_why_they_are_not_offered_and_imported_keys_are_skipped() 
         .await
         .expect("onboard");
     let files = &run.findings[0].1.env_files;
-    assert!(files[0].offered && files[0].skip_reason.is_none());
-    assert_eq!(files[1].skip_reason, Some(EnvSkipReason::Example));
-    assert_eq!(files[2].skip_reason, Some(EnvSkipReason::InvalidKeys));
-    let note = fx.notes.recorded().last().cloned().expect("note").1;
-    assert!(note.contains(":.env — 1 keys offered for import"));
-    assert!(note.contains(":.env.example — not offered (example file)"));
-    assert!(!note.contains(SECRET));
-    let waiting = fx
-        .service
-        .onboard(fx.project, ChangeAuthor::User)
-        .await
-        .expect("waiting");
-    assert!(waiting.findings[0].1.env_files[0].offered);
-    let import = run_import_index(&fx, run.id).await;
-    fx.changesets
-        .approve(fx.project, run.id, Some(import))
-        .await
-        .expect("approve");
-    let again = fx
-        .service
-        .onboard(fx.project, ChangeAuthor::User)
-        .await
-        .expect("again");
-    let files = &again.findings[0].1.env_files;
-    assert_eq!(files[0].skip_reason, Some(EnvSkipReason::AlreadyImported));
-    let sheet = fx
-        .changesets
-        .get(fx.project, again.id)
-        .await
-        .expect("sheet");
     assert!(
-        !sheet
-            .items()
+        files
             .iter()
-            .any(|item| matches!(item.kind(), ChangeKind::ImportSecrets { .. }))
+            .all(|file| !file.offered && file.skip_reason.is_none() && file.keys.is_empty())
     );
-}
-
-async fn run_import_index(fx: &Fx, id: kas_domain::ChangesetId) -> u16 {
-    let sheet = fx.changesets.get(fx.project, id).await.expect("sheet");
-    let item = sheet
-        .items()
-        .iter()
-        .find(|item| matches!(item.kind(), ChangeKind::ImportSecrets { .. }))
-        .expect("import item");
-    assert!(matches!(item.status(), ItemStatus::Pending));
-    item.index()
+    let note = fx.notes.recorded().last().cloned().expect("note").1;
+    assert!(note.contains(":.env — the user's own file; agents never read it"));
+    assert!(note.contains(":.env.bad — the user's own file"));
+    assert!(!note.contains(":.env.example —"));
+    assert!(!note.contains("API_TOKEN") && !note.contains(SECRET));
+    assert_no_import_item(&fx, run.id).await;
 }
 
 fn seed_icon(fx: &Fx) {

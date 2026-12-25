@@ -1,35 +1,9 @@
-//! Import-secrets and copy-attachment kind mapping helpers.
+//! Secret kinds (legacy import, agent proposals) and copy-attachment mapping helpers.
 
-use super::kind::invalid;
 use crate::mapping::ids::{parse_attachment_id, parse_repo_id};
-use kas_domain::{ChangeKind, SecretEnv, SecretImportItem, SecretName, is_repo_relative_target};
-use kas_protocol::{self as wire, ApiError, EnvImportItemDto, ErrorCode};
-use std::path::{Component, Path, PathBuf};
-
-pub(super) fn import_in(
-    repo: &wire::RepoId,
-    relative: String,
-    env: String,
-    items: Vec<EnvImportItemDto>,
-    delete_source: bool,
-) -> Result<ChangeKind, ApiError> {
-    reject_escape(&relative)?;
-    Ok(ChangeKind::ImportSecrets {
-        repo: parse_repo_id(repo)?,
-        relative: PathBuf::from(relative),
-        env: SecretEnv::new(env).map_err(|err| invalid(&err))?,
-        items: items
-            .into_iter()
-            .map(|item| {
-                Ok(SecretImportItem {
-                    name: SecretName::new(item.name).map_err(|err| invalid(&err))?,
-                    description: item.description,
-                })
-            })
-            .collect::<Result<_, _>>()?,
-        delete_source,
-    })
-}
+use kas_domain::{ChangeKind, SecretImportItem, is_repo_relative_target};
+use kas_protocol::{self as wire, ApiError, ChangeKindDto, EnvImportItemDto, ErrorCode};
+use std::path::{Path, PathBuf};
 
 pub(super) fn copy_in(
     attachment: &wire::AttachmentId,
@@ -60,17 +34,24 @@ pub(super) fn import_item_out(item: &SecretImportItem) -> EnvImportItemDto {
     }
 }
 
-fn reject_escape(relative: &str) -> Result<(), ApiError> {
-    for part in Path::new(relative).components() {
-        match part {
-            Component::RootDir | Component::Prefix(_) | Component::ParentDir => {
-                return Err(ApiError {
-                    code: ErrorCode::BadRequest,
-                    message: "ImportSecrets path must be relative to the repo".into(),
-                });
-            }
-            Component::CurDir | Component::Normal(_) => {}
-        }
+/// A proposed secret: names only, the value stays in the vault.
+pub(super) fn proposed_secret_out(kind: &ChangeKind) -> ChangeKindDto {
+    let ChangeKind::ProposeSecret {
+        name,
+        description,
+        scope,
+        env,
+        existing,
+        ..
+    } = kind
+    else {
+        return super::kind::kind_out(kind);
+    };
+    ChangeKindDto::ProposeSecret {
+        name: name.as_str().to_owned(),
+        description: description.clone(),
+        scope: crate::mapping::secrets::scope_out(*scope),
+        env: env.as_str().to_owned(),
+        existing: existing.map(|id| wire::SecretId::new(id.to_string())),
     }
-    Ok(())
 }

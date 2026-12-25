@@ -115,6 +115,10 @@ define_id!(
     SecretId
 );
 define_id!(
+    /// Identifies the vault slot that holds a proposed secret value until the user decides.
+    PendingSecretId
+);
+define_id!(
     /// Identifies a [`SecretUse`](crate::SecretUse).
     SecretUseId
 );

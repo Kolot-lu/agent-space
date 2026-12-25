@@ -1,12 +1,14 @@
-//! ACP permission requests: own MCP tools auto-allow, everything else waits on the sink.
+//! ACP permission requests: own MCP tools auto-allow, reads of the user's `.env*` files are
+//! refused, everything else waits on the sink.
 
+use super::env_guard;
 use super::map;
 use agent_client_protocol::v1::schema::{
     PermissionOptionId, PermissionOptionKind as AcpOptionKind, RequestPermissionOutcome,
     RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
 };
 use kas_app::EventSink;
-use kas_domain::PermissionRequestId;
+use kas_domain::{EnvReadPolicy, PermissionRequestId};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{Mutex, oneshot};
@@ -17,7 +19,20 @@ pub(super) async fn handle_permission_request(
     responder: agent_client_protocol::v1::Responder<RequestPermissionResponse>,
     sink: &Arc<dyn EventSink>,
     pending: &Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
+    env_policy: &EnvReadPolicy,
 ) -> Result<(), agent_client_protocol::Error> {
+    if env_guard::touches_protected(&request, env_policy) {
+        tracing::warn!("refused a tool call on a protected .env file");
+        let outcome = env_guard::reject_option(&request).map_or(
+            RequestPermissionOutcome::Cancelled,
+            |option_id| {
+                RequestPermissionOutcome::Selected(SelectedPermissionOutcome::new(
+                    PermissionOptionId::new(option_id),
+                ))
+            },
+        );
+        return responder.respond(RequestPermissionResponse::new(outcome));
+    }
     let prompt = map::map_permission_prompt(&request);
     // Own MCP tools must never wait on the user, nor show up in Needs you: answer at the wire.
     if prompt.is_own_mcp_tool()

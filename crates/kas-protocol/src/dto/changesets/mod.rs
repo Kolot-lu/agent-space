@@ -18,7 +18,7 @@ pub use settings::{
     RoleModelViewDto, RuleCountsDto, SecretNameViewDto, SettingsAutonomyDto, SettingsSectionDto,
 };
 
-use crate::dto::{AutonomyPolicy, EnvImportItemDto, ModelChoice, RuleInput};
+use crate::dto::{AutonomyPolicy, EnvImportItemDto, ModelChoice, RuleInput, SecretScopeDto};
 use crate::ids::{
     AgentId, AttachmentId, ChangesetId, ProjectId, RepoId, SecretId, TaskId, UnixMillis,
 };
@@ -217,6 +217,22 @@ pub enum ChangeKindDto {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         from: Option<RepoId>,
+    },
+    /// A secret an agent proposed. The value stays in the vault and is never sent.
+    /// Read-only: proposing one through this type is rejected.
+    ProposeSecret {
+        /// Variable name.
+        name: String,
+        /// What the value is for.
+        description: String,
+        /// Project or one repository.
+        scope: SecretScopeDto,
+        /// Environment label.
+        env: String,
+        /// Secret whose value is replaced; absent for a new secret.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        existing: Option<SecretId>,
     },
 }
 

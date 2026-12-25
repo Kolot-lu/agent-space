@@ -66,7 +66,7 @@ export function summarizeFindings(
       id: "secrets",
       name: "Secrets",
       result: envResult(repos),
-      detail: "key names only",
+      detail: "listed by name only",
     },
     {
       id: "icons",
@@ -96,9 +96,10 @@ function envResult(repos: readonly RepoOnboardingFindingsDto[]): string {
   const files = repos.flatMap((repo) =>
     repo.env_files.filter((file) => !file.example),
   );
-  const keys = files.reduce((sum, file) => sum + file.keys.length, 0);
-  const offered = files.filter((file) => file.offered).length;
-  return `${countLabel(files.length, ".env file", ".env files")} (${keys} keys) · ${offered} offered for import`;
+  if (files.length === 0) {
+    return "No .env files";
+  }
+  return `${countLabel(files.length, ".env file", ".env files")} · agents never read them`;
 }
 
 function iconResult(repos: readonly RepoOnboardingFindingsDto[]): string {

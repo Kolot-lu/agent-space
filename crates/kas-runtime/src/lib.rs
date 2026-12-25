@@ -10,7 +10,6 @@ mod attachment_copy;
 mod attachment_files;
 mod attachment_unpack;
 pub mod commands;
-mod env_files;
 mod env_guard;
 mod error;
 pub mod fetch;
@@ -41,7 +40,6 @@ pub mod testing;
 pub use archive_unpacker::FsArchiveUnpacker;
 pub use attachment_files::FsAttachmentFiles;
 pub use commands::{ProcessCommandRunner, SysinfoHostProbe, SysinfoMonitor};
-pub use env_files::FsEnvFiles;
 pub use env_guard::FsEnvGuardFiles;
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
@@ -56,7 +54,9 @@ pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;
 pub use run_log::FileRunLogStore;
 pub use screenshot::ChromeScreenshotTaker;
-pub use secrets::{FileVaultSecretStore, KeyringSecretStore, SecretStoreChain};
+pub use secrets::{
+    FileVaultSecretStore, KeychainBundleStore, KeyringSecretStore, SecretStoreChain,
+};
 pub use skills::FsSkillFiles;
 pub use storage::FsStorageScanner;
 pub use transfer_files::FsTransferFiles;

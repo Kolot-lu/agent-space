@@ -3,10 +3,8 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use kas_app::ports::SecretStore;
-use kas_app::testing::{
-    FakeEnvFiles, InMemorySecretStore, RecordingEventBus, rejecting_memory_deps,
-};
-use kas_app::{EnvImport, EnvImportItem, NewSecret, ProjectRepo, SecretRepo, SecretsService};
+use kas_app::testing::{InMemorySecretStore, RecordingEventBus, rejecting_memory_deps};
+use kas_app::{NewSecret, ProjectRepo, SecretRepo, SecretsService};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
     Project, ProjectId, ProjectName, Repo, RepoId, RepoName, SecretEnv, SecretName, SecretScope,
@@ -21,7 +19,7 @@ use uuid::Uuid;
 const LEAK: &str = "fake-leak-check-value";
 
 #[tokio::test]
-async fn sqlite_bytes_omit_created_and_imported_values() {
+async fn sqlite_bytes_omit_project_and_repo_secret_values() {
     let dir = tempfile::tempdir().expect("temp");
     let db_path = dir.path().join("kas.db");
     let store = Store::open(&db_path).expect("store");
@@ -29,15 +27,8 @@ async fn sqlite_bytes_omit_created_and_imported_values() {
     std::fs::create_dir_all(&repo_root).expect("repo");
     let (project, repo) = seed_project(&store, &repo_root).await;
 
-    let files = Arc::new(FakeEnvFiles::new());
-    files.put(
-        &repo_root,
-        ".env",
-        "IMPORTED=fake-leak-check-value\n",
-        false,
-    );
     let vault = Arc::new(InMemorySecretStore::new());
-    let service = secrets_service(&store, Arc::clone(&files), Arc::clone(&vault));
+    let service = secrets_service(&store, Arc::clone(&vault));
 
     service
         .create(
@@ -54,22 +45,19 @@ async fn sqlite_bytes_omit_created_and_imported_values() {
         .await
         .expect("create");
     service
-        .import_env(
+        .create(
             project,
-            EnvImport {
-                repo: repo.id(),
-                relative: ".env".into(),
+            NewSecret {
+                name: SecretName::new("REPO_SCOPED").expect("name"),
+                description: "repo scoped".into(),
+                scope: SecretScope::Repo { repo: repo.id() },
                 env: SecretEnv::default_env(),
-                items: vec![EnvImportItem {
-                    name: SecretName::new("IMPORTED").expect("name"),
-                    description: "imported".into(),
-                }],
-                overwrite: false,
-                delete_source: false,
+                roles: None,
             },
+            SecretValue::new(LEAK).expect("value"),
         )
         .await
-        .expect("import");
+        .expect("create repo scoped");
 
     assert_eq!(
         store
@@ -132,18 +120,13 @@ async fn seed_project(store: &Store, repo_root: &Path) -> (ProjectId, Repo) {
     (project, repo)
 }
 
-fn secrets_service(
-    store: &Store,
-    files: Arc<FakeEnvFiles>,
-    vault: Arc<InMemorySecretStore>,
-) -> SecretsService {
+fn secrets_service(store: &Store, vault: Arc<InMemorySecretStore>) -> SecretsService {
     let bus = Arc::new(RecordingEventBus::new());
     let mut deps = rejecting_memory_deps(bus as Arc<dyn kas_app::EventBus>);
     deps.projects = Arc::new(store.projects());
     SecretsService::new(
         deps,
         Arc::new(store.secrets()),
-        files as Arc<dyn kas_app::ports::EnvFiles>,
         vault as Arc<dyn SecretStore>,
     )
 }

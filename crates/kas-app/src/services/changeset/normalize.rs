@@ -18,6 +18,7 @@ pub(super) async fn normalize_kinds(
 ) -> AppResult<Vec<ChangeKind>> {
     let mut out = Vec::with_capacity(kinds.len());
     for kind in kinds {
+        refuse_removed_or_valued(&kind)?;
         out.push(normalize_one(deps, targets, project, author, kind).await?);
     }
     Ok(out)
@@ -122,6 +123,20 @@ async fn normalize_one(
             Ok(filled)
         }
         other => Ok(other),
+    }
+}
+
+/// Legacy `.env` imports, and secret proposals that bypass their own tool (the value must reach
+/// the vault first).
+fn refuse_removed_or_valued(kind: &ChangeKind) -> AppResult<()> {
+    match kind {
+        ChangeKind::ImportSecrets { .. } => Err(crate::AppError::Validation(
+            super::apply_import::IMPORT_REMOVED.into(),
+        )),
+        ChangeKind::ProposeSecret { .. } => Err(crate::AppError::Validation(
+            "propose a secret with its own tool; values never go into changeset items".into(),
+        )),
+        _ => Ok(()),
     }
 }
 

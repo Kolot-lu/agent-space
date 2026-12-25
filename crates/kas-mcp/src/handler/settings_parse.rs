@@ -2,15 +2,14 @@
 
 use kas_domain::ChangeKind;
 use serde_json::Value;
-use std::path::{Component, Path};
 
 const ITEM_CAP: usize = 200;
 
 /// Parses `items[]` into domain [`ChangeKind`] values.
 ///
 /// # Errors
-/// Returns a one-line message for an unknown kind, more than 200 items, a rooted or `..`
-/// `ImportSecrets` path, or JSON that does not match the domain serde shape (`type` tag).
+/// Returns a one-line message for an unknown or removed kind, more than 200 items, or JSON
+/// that does not match the domain serde shape (`type` tag).
 pub(crate) fn parse_change_items(items: &[Value]) -> Result<Vec<ChangeKind>, String> {
     if items.len() > ITEM_CAP {
         return Err(format!("at most {ITEM_CAP} items, got {}", items.len()));
@@ -27,12 +26,16 @@ fn parse_one(index: usize, value: &Value) -> Result<ChangeKind, String> {
         .get("type")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("item {index}: missing type"))?;
+    if kind == "import_secrets" {
+        return Err(format!(
+            "item {index}: import_secrets was removed; agents never read .env files, the user adds secrets on the Secrets screen"
+        ));
+    }
     if !known_kind(kind) {
         return Err(format!("item {index}: unknown change kind `{kind}`"));
     }
     let parsed: ChangeKind = serde_json::from_value(value.clone())
         .map_err(|err| format!("item {index}: invalid {kind}: {err}"))?;
-    reject_absolute_import(index, &parsed)?;
     reject_copy_target(index, &parsed)?;
     reject_icon_path(index, &parsed)?;
     Ok(parsed)
@@ -44,7 +47,6 @@ fn known_kind(kind: &str) -> bool {
         "set_role_model"
             | "propose_rule"
             | "start_indexing"
-            | "import_secrets"
             | "set_autonomy"
             | "set_secret_roles"
             | "copy_attachment"
@@ -76,25 +78,6 @@ fn reject_icon_path(index: usize, kind: &ChangeKind) -> Result<(), String> {
         .map_err(|err| format!("item {index}: SetProjectIcon {err}"))
 }
 
-fn reject_absolute_import(index: usize, kind: &ChangeKind) -> Result<(), String> {
-    let ChangeKind::ImportSecrets { relative, .. } = kind else {
-        return Ok(());
-    };
-    // `/tmp/x` is not absolute on Windows (no drive), so check for any root or prefix too.
-    let escapes = Path::new(relative).components().any(|part| {
-        matches!(
-            part,
-            Component::RootDir | Component::Prefix(_) | Component::ParentDir
-        )
-    });
-    if escapes {
-        return Err(format!(
-            "item {index}: ImportSecrets path must be relative to the repo"
-        ));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::parse_change_items;
@@ -102,32 +85,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn rejects_unknown_kind_and_absolute_secret_path() {
+    fn rejects_unknown_and_removed_kinds() {
         let unknown = parse_change_items(&[json!({"type": "wipe_disk"})]).expect_err("unknown");
         assert!(
             unknown.contains("unknown change kind `wipe_disk`"),
             "{unknown}"
         );
-        let absolute = parse_change_items(&[json!({
+        let removed = parse_change_items(&[json!({
             "type": "import_secrets",
             "repo": "00000000-0000-0000-0000-000000000001",
-            "relative": "/tmp/.env",
+            "relative": ".env",
             "env": "default",
             "items": [{"name": "API_TOKEN", "description": ""}],
             "delete_source": false
         })])
-        .expect_err("absolute");
-        assert!(absolute.contains("relative"), "{absolute}");
-        let parent = parse_change_items(&[json!({
-            "type": "import_secrets",
-            "repo": "00000000-0000-0000-0000-000000000001",
-            "relative": "../other/.env",
-            "env": "default",
-            "items": [{"name": "API_TOKEN", "description": ""}],
-            "delete_source": false
-        })])
-        .expect_err("parent");
-        assert!(parent.contains("relative"), "{parent}");
+        .expect_err("removed");
+        assert!(removed.contains("was removed"), "{removed}");
         let ok = parse_change_items(&[json!({"type": "start_indexing"})]).expect("ok");
         assert!(matches!(ok.as_slice(), [ChangeKind::StartIndexing]));
         let repo_roles = parse_change_items(&[json!({

@@ -1,9 +1,7 @@
-//! The `.env`, `.env.local`, `.env.test`, `.env.example` set: each real file is offered.
+//! The `.env`, `.env.local`, `.env.test`, `.env.example` set: listed by name, never read.
 
 use kas_protocol::{
-    ChangeKindDto, ChangesetDto, ChangesetId, Command, CommandOutput, ItemStatusDto,
-    OnboardingEnvSkipReasonDto, OnboardingFindingsDto, ProjectId, SecretNameViewDto,
-    SettingsSectionDto,
+    Command, CommandOutput, OnboardingFindingsDto, ProjectId, SecretNameViewDto, SettingsSectionDto,
 };
 
 /// Placeholder values planted in the env files; none may reach the UI, MCP or SQLite.
@@ -40,100 +38,32 @@ pub(crate) fn plant_env_files(root: &std::path::Path) {
     }
 }
 
-/// Pending imports of `sheet` as `(file, env, sorted key names)`.
-fn pending_imports(sheet: &ChangesetDto) -> Vec<(String, String, Vec<String>)> {
-    let mut imports: Vec<_> = sheet
-        .items
-        .iter()
-        .filter(|item| item.status == ItemStatusDto::Pending)
-        .filter_map(|item| match &item.kind {
-            ChangeKindDto::ImportSecrets {
-                relative,
-                env,
-                items,
-                ..
-            } => {
-                let mut keys: Vec<String> = items.iter().map(|key| key.name.clone()).collect();
-                keys.sort();
-                Some((relative.clone(), env.clone(), keys))
-            }
-            _ => None,
-        })
-        .collect();
-    imports.sort();
-    imports
-}
-
-fn expected_imports() -> Vec<(String, String, Vec<String>)> {
-    let row = |file: &str, env: &str, own: &str| {
-        let mut keys = vec![own.to_owned(), "SHARED_KEY".to_owned()];
-        keys.sort();
-        (file.to_owned(), env.to_owned(), keys)
-    };
-    vec![
-        row(".env", "default", "DEFAULT_KEY"),
-        row(".env.local", "local", "LOCAL_KEY"),
-        row(".env.test", "test", "TEST_KEY"),
-    ]
-}
-
-fn assert_example_skipped(findings: &OnboardingFindingsDto) {
+fn assert_listed_by_name(findings: &OnboardingFindingsDto) {
     let files = &findings.repos[0].env_files;
-    assert_eq!(files.len(), 4, "{files:?}");
+    let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    assert_eq!(paths, [".env", ".env.example", ".env.local", ".env.test"]);
     for file in files {
-        if file.path == ".env.example" {
-            assert!(!file.offered);
-            assert_eq!(file.skip_reason, Some(OnboardingEnvSkipReasonDto::Example));
-        } else {
-            assert!(file.offered, "{file:?}");
-            assert_eq!(file.skip_reason, None);
-        }
+        assert!(!file.offered, "{file:?}");
+        assert_eq!(file.skip_reason, None);
+        assert!(
+            file.keys.is_empty() && file.empty_keys.is_empty(),
+            "{file:?}"
+        );
     }
 }
 
-/// The automatic run and the run the onboarding screen starts both offer the three real
-/// files as pending imports, and both skip `.env.example` with a reason.
-pub(crate) async fn assert_env_offers(ui: &mut crate::common::SeenUi, project: &ProjectId) {
+/// The automatic run and the run the onboarding screen starts list the four files by name,
+/// propose no import and store no secret.
+pub(crate) async fn assert_env_files_listed(ui: &mut crate::common::SeenUi, project: &ProjectId) {
     let auto_id = crate::common::wait_auto_run(ui, project).await;
     let auto = crate::common::load_sheet(ui, project, &auto_id, 2).await;
-    assert_eq!(pending_imports(&auto), expected_imports());
+    assert!(!crate::common::has_import(&auto));
     let findings = onboard_now(ui, project, 3).await;
-    assert_example_skipped(&findings);
+    assert_listed_by_name(&findings);
     let screen = crate::common::load_sheet(ui, project, &findings.id, 4).await;
-    assert_eq!(pending_imports(&screen), expected_imports());
-    approve_and_list(ui, project, findings.id).await;
-}
-
-/// Approving the screen's sheet imports every key of the three files into its environment.
-async fn approve_and_list(ui: &mut crate::common::SeenUi, project: &ProjectId, id: ChangesetId) {
-    let approved = match ui
-        .request(
-            5,
-            Command::ApproveChange {
-                project: project.clone(),
-                id,
-                index: None,
-            },
-        )
-        .await
-    {
-        CommandOutput::Changeset { changeset } => changeset,
-        other => panic!("expected Changeset, got {other:?}"),
-    };
-    assert_eq!(pending_imports(&approved), Vec::new());
-    let mut stored: Vec<(String, String)> = stored_secrets(ui, project, 6)
-        .await
-        .into_iter()
-        .map(|secret| (secret.env, secret.name))
-        .collect();
-    stored.sort();
-    let mut expected: Vec<(String, String)> = expected_imports()
-        .into_iter()
-        .flat_map(|(_, env, keys)| keys.into_iter().map(move |key| (env.clone(), key)))
-        .collect();
-    expected.sort();
-    assert_eq!(stored, expected);
-    ui.drain_quiet().await;
+    assert!(!crate::common::has_import(&screen));
+    crate::common::assert_no_secrets_stored(ui, project).await;
 }
 
 /// Runs onboarding the way the onboarding screen does and returns its findings.

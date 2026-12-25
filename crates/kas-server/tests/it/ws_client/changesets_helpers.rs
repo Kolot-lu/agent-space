@@ -44,10 +44,33 @@ pub(crate) fn import_item(repo: RepoId) -> ChangeKindDto {
     }
 }
 
-pub(crate) fn plant_env(harness: &UiHarness, root: &Path) {
-    harness
-        .secret_files
-        .put(root, ".env", "API_KEY=secret-value\n", false);
+/// A user-authored item with undo data: clears the `backend` role override.
+pub(crate) fn role_item() -> ChangeKindDto {
+    ChangeKindDto::SetRoleModel {
+        role: String::from("backend"),
+        choice: None,
+    }
+}
+
+/// Fails the test unless request `id` failed with `code`.
+pub(crate) async fn expect_failure_code(
+    ws: &mut kas_server::testing::WsStream,
+    id: RequestId,
+    code: kas_protocol::ErrorCode,
+) {
+    loop {
+        match recv_server(ws).await {
+            ServerMessage::Event { .. } => {}
+            ServerMessage::Response {
+                id: got,
+                outcome: Outcome::Failure { error },
+            } if got == id => {
+                assert_eq!(error.code, code, "{}", error.message);
+                return;
+            }
+            other => panic!("expected failure, got {other:?}"),
+        }
+    }
 }
 
 pub(crate) fn findings_with_env(root: &Path) -> RepoFindings {
@@ -77,22 +100,5 @@ pub(crate) fn findings_with_env(root: &Path) -> RepoFindings {
         }],
         git: None,
         root: root.to_path_buf(),
-    }
-}
-
-pub(crate) fn assert_no_value_key(value: &serde_json::Value) {
-    assert!(
-        !json_has_value_key(value),
-        "DTO must not serialize a value field"
-    );
-}
-
-fn json_has_value_key(value: &serde_json::Value) -> bool {
-    match value {
-        serde_json::Value::Object(map) => {
-            map.keys().any(|key| key == "value") || map.values().any(json_has_value_key)
-        }
-        serde_json::Value::Array(items) => items.iter().any(json_has_value_key),
-        _ => false,
     }
 }

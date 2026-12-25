@@ -3,14 +3,11 @@
 use super::changesets_helpers::*;
 use super::*;
 use kas_protocol::{ChangeKindDto, Command, CommandOutput, ItemStatusDto, Outcome, RequestId};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[tokio::test]
 async fn changeset_commands_round_trip_user_propose_applies_sensitive() {
-    let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-wire").await;
-    let project = listed_project(&mut ws, RequestId(200)).await;
-    let repo = project.repos.first().expect("repo");
-    plant_env(&harness, Path::new(&repo.path));
+    let (mut ws, _harness, git, agent) = connect_with_idle_agent("changesets-wire").await;
     let _ = git;
 
     send_request(
@@ -18,8 +15,8 @@ async fn changeset_commands_round_trip_user_propose_applies_sensitive() {
         RequestId(201),
         Command::ProposeChanges {
             project: agent.project_id.clone(),
-            reason: "import keys".into(),
-            items: vec![import_item(repo.id.clone())],
+            reason: "clear backend model".into(),
+            items: vec![role_item()],
         },
     )
     .await;
@@ -92,22 +89,16 @@ async fn onboard(
     findings
 }
 
-fn import_index(sheet: &kas_protocol::ChangesetDto) -> u16 {
-    sheet
-        .items
-        .iter()
-        .find(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
-        .expect("import")
-        .index
-}
-
 #[tokio::test]
 async fn onboard_and_get_findings() {
     let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-onboard").await;
     let findings = onboard(&mut ws, &harness, agent.project_id.clone(), RequestId(211)).await;
     let _ = git;
     assert_eq!(findings.repos.len(), 1);
-    assert_eq!(findings.repos[0].env_files[0].keys, vec!["API_KEY"]);
+    let env_file = &findings.repos[0].env_files[0];
+    assert_eq!(env_file.path, ".env");
+    assert!(env_file.keys.is_empty(), "key names are not kept");
+    assert!(!env_file.offered);
     send_request(
         &mut ws,
         RequestId(213),
@@ -143,83 +134,36 @@ async fn onboard_and_get_findings() {
 }
 
 #[tokio::test]
-async fn approve_one_index_then_retry_failed_import() {
-    let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-retry").await;
-    let findings = onboard(&mut ws, &harness, agent.project_id.clone(), RequestId(220)).await;
+async fn new_import_items_are_refused_and_onboarding_offers_none() {
+    let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-import").await;
+    let _ = git;
+    let project = listed_project(&mut ws, RequestId(220)).await;
     send_request(
         &mut ws,
         RequestId(221),
-        Command::GetChangeset {
+        Command::ProposeChanges {
             project: agent.project_id.clone(),
-            id: findings.id.clone(),
+            reason: "keys".into(),
+            items: vec![import_item(project.repos[0].id.clone())],
         },
     )
     .await;
-    let sheet = changeset_out(expect_success(&mut ws, RequestId(221)).await);
-    let index = import_index(&sheet);
-    assert_eq!(
-        sheet.items[usize::from(index)].status,
-        ItemStatusDto::Pending
-    );
-    send_request(
-        &mut ws,
-        RequestId(222),
-        Command::ApproveChange {
-            project: agent.project_id.clone(),
-            id: findings.id.clone(),
-            index: Some(index),
-        },
-    )
-    .await;
-    let failed = changeset_out(expect_success(&mut ws, RequestId(222)).await);
-    assert_eq!(
-        failed.items[usize::from(index)].status,
-        ItemStatusDto::Failed
-    );
-    let listed = listed_project(&mut ws, RequestId(219)).await;
-    plant_env(
-        &harness,
-        Path::new(&listed.repos.first().expect("repo").path),
-    );
-    let _ = git;
-    send_request(
-        &mut ws,
-        RequestId(223),
-        Command::RetryChange {
-            project: agent.project_id.clone(),
-            id: findings.id,
-            index,
-        },
-    )
-    .await;
-    let retried = changeset_out(expect_success(&mut ws, RequestId(223)).await);
-    assert_eq!(
-        retried.items[usize::from(index)].status,
-        ItemStatusDto::Applied
-    );
-}
-
-#[tokio::test]
-async fn reject_all_pending_import_items() {
-    let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-reject").await;
+    expect_failure_code(&mut ws, RequestId(221), kas_protocol::ErrorCode::BadRequest).await;
     let findings = onboard(&mut ws, &harness, agent.project_id.clone(), RequestId(230)).await;
-    let _ = git;
     send_request(
         &mut ws,
         RequestId(231),
-        Command::RejectChange {
+        Command::GetChangeset {
             project: agent.project_id.clone(),
             id: findings.id,
-            index: None,
         },
     )
     .await;
-    let rejected = changeset_out(expect_success(&mut ws, RequestId(231)).await);
+    let sheet = changeset_out(expect_success(&mut ws, RequestId(231)).await);
     assert!(
-        rejected
+        !sheet
             .items
             .iter()
-            .filter(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
-            .all(|item| item.status == ItemStatusDto::Rejected)
+            .any(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
     );
 }

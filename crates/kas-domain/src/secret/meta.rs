@@ -168,7 +168,11 @@ impl Secret {
     }
 }
 
-fn normalize_description(mut description: String) -> Result<String, DomainError> {
+/// Trims a secret description and checks its length, as [`Secret::new`] does.
+///
+/// # Errors
+/// Returns [`DomainError::Invalid`] when the description is too long.
+pub fn normalize_description(mut description: String) -> Result<String, DomainError> {
     let start = description.len() - description.trim_start().len();
     if start > 0 {
         description.replace_range(..start, "");

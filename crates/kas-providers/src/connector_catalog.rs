@@ -173,19 +173,28 @@ mod tests {
             .find(|info| info.id.as_str() == "claude")
             .expect("claude");
         assert_eq!(claude.skills_dir.as_deref(), Some(".claude/skills"));
-        assert_eq!(claude.env_deny, Some(kas_app::EnvDenyStyle::ClaudeSettings));
+        assert_eq!(
+            claude.env_deny,
+            Some(kas_app::EnvDenyStyle::ClaudeSessionSettings)
+        );
         let cursor = providers
             .iter()
             .find(|info| info.id.as_str() == "cursor")
             .expect("cursor");
         assert_eq!(cursor.skills_dir, None);
-        assert_eq!(cursor.env_deny, Some(kas_app::EnvDenyStyle::CursorIgnore));
+        assert_eq!(
+            cursor.env_deny,
+            Some(kas_app::EnvDenyStyle::CursorCliConfig)
+        );
         let opencode = providers
             .iter()
             .find(|info| info.id.as_str() == "opencode")
             .expect("opencode");
         assert_eq!(opencode.skills_dir, None);
-        assert_eq!(opencode.env_deny, None);
+        assert_eq!(
+            opencode.env_deny,
+            Some(kas_app::EnvDenyStyle::OpenCodeConfig)
+        );
         assert!(opencode.supports_mcp);
     }
 

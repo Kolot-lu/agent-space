@@ -286,7 +286,6 @@ pub(crate) fn secrets_with(
     let secrets = kas_app::SecretsService::new(
         fx.deps.clone(),
         Arc::clone(&repo) as Arc<dyn kas_app::SecretRepo>,
-        Arc::new(kas_app::testing::FakeEnvFiles::new()) as Arc<dyn kas_app::ports::EnvFiles>,
         Arc::clone(&store) as Arc<dyn kas_app::ports::SecretStore>,
     );
     (secrets, repo, store)

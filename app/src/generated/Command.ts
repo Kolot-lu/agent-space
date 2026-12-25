@@ -15,7 +15,6 @@ import type { DevicePermission } from "./DevicePermission";
 import type { DeviceProfile } from "./DeviceProfile";
 import type { DownloadId } from "./DownloadId";
 import type { DownloadSource } from "./DownloadSource";
-import type { EnvImportItemDto } from "./EnvImportItemDto";
 import type { Estimate } from "./Estimate";
 import type { FeedEntryId } from "./FeedEntryId";
 import type { ForgeSettingsDto } from "./ForgeSettingsDto";
@@ -1343,39 +1342,7 @@ value?: SensitiveString, } | { "type": "delete_secret",
 /**
  * Secret to delete.
  */
-secret: SecretId, } | { "type": "scan_env_files", 
-/**
- * Project to scan.
- */
-project: ProjectId, } | { "type": "import_env", 
-/**
- * Owning project.
- */
-project: ProjectId, 
-/**
- * Repository that owns the file.
- */
-repo: RepoId, 
-/**
- * Path relative to the repository root.
- */
-relative: string, 
-/**
- * Environment label for the imported secrets.
- */
-env: string, 
-/**
- * Keys to import with descriptions.
- */
-items: Array<EnvImportItemDto>, 
-/**
- * When false, existing secrets are left unchanged.
- */
-overwrite: boolean, 
-/**
- * Delete the source file after every value is stored.
- */
-delete_source: boolean, } | { "type": "list_secret_uses", 
+secret: SecretId, } | { "type": "list_secret_uses", 
 /**
  * Project whose audit rows to list.
  */

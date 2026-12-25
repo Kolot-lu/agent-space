@@ -7,6 +7,7 @@ import {
   SAMPLE_AGENTS,
   SAMPLE_WORKSPACE_PROJECT,
 } from "../workspace/sample-agents";
+import { proposedSecretItem } from "./changeset-fixture-secret";
 
 export const CHANGESET_PROJECT = SAMPLE_WORKSPACE_PROJECT;
 export const REVIEW_CHANGESET_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01";
@@ -40,7 +41,7 @@ export function reviewChangeset(
     author: { type: "system" },
     reason: "onboarding started by you",
     created_at: 1_700_000_200_000,
-    items: reviewItems(),
+    items: [...reviewItems(), legacyImportItem(3), proposedSecretItem(4, REPO)],
     ...overrides,
   };
 }
@@ -57,6 +58,27 @@ export function onboardItems(): ChangeItemDto[] {
       has_undo: true,
     },
   ];
+}
+
+/** A `.env` import an older version proposed: it can only be rejected now. */
+export function legacyImportItem(index: number): ChangeItemDto {
+  return {
+    index,
+    kind: {
+      type: "import_secrets",
+      repo: REPO,
+      relative: ".env",
+      env: "default",
+      items: [
+        { name: SECRET_KEY_A, description: SECRET_VALUE_LEAK },
+        { name: SECRET_KEY_B, description: "" },
+      ],
+      delete_source: false,
+    },
+    status: "pending",
+    error: null,
+    has_undo: false,
+  };
 }
 
 export function reviewItems(): ChangeItemDto[] {
@@ -79,15 +101,8 @@ export function reviewItems(): ChangeItemDto[] {
     {
       index: 1,
       kind: {
-        type: "import_secrets",
-        repo: REPO,
-        relative: ".env",
-        env: "default",
-        items: [
-          { name: SECRET_KEY_A, description: SECRET_VALUE_LEAK },
-          { name: SECRET_KEY_B, description: "" },
-        ],
-        delete_source: false,
+        type: "set_autonomy",
+        policy: { mode: "auto", max_consecutive_failures: 3, budget: {} },
       },
       status: "pending",
       error: null,
@@ -155,21 +170,21 @@ export function sampleFindings(
             path: ".env",
             env: "default",
             example: false,
-            keys: [SECRET_KEY_A, SECRET_KEY_B],
-            empty_keys: ["OPTIONAL_SENTRY_DSN"],
+            keys: [],
+            empty_keys: [],
             skipped_lines: 0,
-            offered: true,
+            offered: false,
             skip_reason: null,
           },
           {
             path: ".env.example",
             env: "default",
             example: true,
-            keys: [SECRET_KEY_A],
+            keys: [],
             empty_keys: [],
             skipped_lines: 0,
             offered: false,
-            skip_reason: "example",
+            skip_reason: null,
           },
         ],
         plan_files: [
@@ -212,7 +227,7 @@ export function historyChangesets(): ChangesetDto[] {
       "Import keys from .env",
       { type: "agent", agent: HISTORY_COORDINATOR },
       HISTORY_TODAY_MS,
-      [{ ...reviewItems()[1]!, index: 0 }],
+      [legacyImportItem(0)],
     ),
     historySheet(
       HISTORY_APPLIED_ID,

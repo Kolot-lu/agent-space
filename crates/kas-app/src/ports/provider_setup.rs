@@ -149,6 +149,16 @@ pub trait SecretStore: Send + Sync {
     /// Returns keychain or storage failures.
     fn get(&self, key: &SecretKey) -> AppResult<Option<SecretValue>>;
 
+    /// Reads a secret only from what the store has already loaded, never from legacy
+    /// per-key keychain items (so bulk readers such as redaction cause no keychain prompts).
+    /// Defaults to [`Self::get`].
+    ///
+    /// # Errors
+    /// Returns keychain or storage failures.
+    fn get_loaded(&self, key: &SecretKey) -> AppResult<Option<SecretValue>> {
+        self.get(key)
+    }
+
     /// Writes a secret, replacing any previous value.
     ///
     /// # Errors

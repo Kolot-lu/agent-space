@@ -4,8 +4,8 @@ use super::class_rules::{raises_autonomy, repo_roles_class, roles_class};
 use super::copy_target::{target_has_hidden_component, validate_copy_target, validate_icon_source};
 use crate::{
     AgentId, AttachmentId, AutonomyPolicy, DomainError, McpServerInput, McpServerName, ModelChoice,
-    RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId, SecretImportItem,
-    SecretName, SkillInput, SkillName, TaskId,
+    PendingSecretId, RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId,
+    SecretImportItem, SecretName, SecretScope, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -201,6 +201,24 @@ pub enum ChangeKind {
         #[serde(default)]
         from: Option<RepoId>,
     },
+    /// An agent proposes a secret, or a new value for an existing one. Sensitive. The value
+    /// waits in the vault under `pending` and is never part of the item.
+    ProposeSecret {
+        /// Variable name.
+        name: SecretName,
+        /// What the value is for.
+        #[serde(default)]
+        description: String,
+        /// Project or one repository.
+        scope: SecretScope,
+        /// Environment label.
+        env: SecretEnv,
+        /// Vault slot of the proposed value. Filled by the service.
+        pending: PendingSecretId,
+        /// Secret whose value is replaced; `None` creates a new secret. Filled by the service.
+        #[serde(default)]
+        existing: Option<SecretId>,
+    },
 }
 
 impl ChangeKind {
@@ -221,7 +239,8 @@ impl ChangeKind {
             | Self::SetMcpServerEnabled { enabled: true, .. }
             | Self::AddSkill { .. }
             | Self::SetSecretRoles { .. }
-            | Self::SetPrimaryRepo { .. } => ChangeClass::Sensitive,
+            | Self::SetPrimaryRepo { .. }
+            | Self::ProposeSecret { .. } => ChangeClass::Sensitive,
             Self::SetAutonomy { policy } => {
                 if raises_autonomy(current, policy) {
                     ChangeClass::Sensitive

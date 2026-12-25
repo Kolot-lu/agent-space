@@ -2,8 +2,6 @@ import type {
   AgentId,
   CommandId,
   CommandRun,
-  EnvFindingDto,
-  EnvImportItemDto,
   ProjectId,
   RepoId,
   RoleFilterDto,
@@ -84,47 +82,6 @@ export async function deleteSecret(
     secret,
   });
   expectOutput(outcome, "done", "delete_secret");
-}
-
-/**
- * Scans project repos for `.env*` files. Findings carry key names only (`scan_env_files`).
- */
-export async function scanEnvFiles(
-  client: DaemonClient,
-  project: ProjectId,
-): Promise<EnvFindingDto[]> {
-  const outcome = await client.request({
-    type: "scan_env_files",
-    project,
-  });
-  return expectOutput(outcome, "env_findings", "scan_env_files").findings;
-}
-
-/**
- * Imports selected keys from a re-read `.env*` file (`import_env`).
- */
-export async function importEnv(
-  client: DaemonClient,
-  params: {
-    project: ProjectId;
-    repo: RepoId;
-    relative: string;
-    env: string;
-    items: EnvImportItemDto[];
-    overwrite: boolean;
-    delete_source: boolean;
-  },
-): Promise<{ imported: string[]; skippedExisting: string[]; deletedSource: boolean }> {
-  const outcome = await client.request({
-    type: "import_env",
-    ...params,
-  });
-  const output = expectOutput(outcome, "env_imported", "import_env");
-  return {
-    imported: output.imported,
-    skippedExisting: output.skipped_existing,
-    deletedSource: output.deleted_source,
-  };
 }
 
 /**

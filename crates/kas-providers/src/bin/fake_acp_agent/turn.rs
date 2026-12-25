@@ -5,8 +5,8 @@ use crate::script::{PermissionScript, UpdateScript, UsageScript, match_turn};
 use agent_client_protocol::v1::schema::{
     ContentBlock, EmbeddedResourceResource, PermissionOption, PermissionOptionId,
     PermissionOptionKind, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
-    SessionId, SessionNotification, SessionUpdate, StopReason, TextContent, ToolCallUpdate,
-    ToolCallUpdateFields, ToolKind, UsageUpdate,
+    SessionId, SessionNotification, SessionUpdate, StopReason, TextContent, ToolCallLocation,
+    ToolCallUpdate, ToolCallUpdateFields, ToolKind, UsageUpdate,
 };
 use agent_client_protocol::{Client, Result};
 use std::sync::Arc;
@@ -134,6 +134,9 @@ fn build_permission_request(
         })));
     if let Some(name) = &permission.tool_name {
         fields = fields.name(Some(name.clone()));
+    }
+    if let Some(path) = &permission.path {
+        fields = fields.locations(Some(vec![ToolCallLocation::new(path.as_str())]));
     }
     let tool_call = ToolCallUpdate::new("fake-tool-1", fields);
     let options = permission

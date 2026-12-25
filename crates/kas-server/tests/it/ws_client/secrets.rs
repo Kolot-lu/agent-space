@@ -2,8 +2,7 @@
 
 use super::*;
 use kas_protocol::{
-    Command, CommandOutput, EnvImportItemDto, Event, Outcome, RequestId, SecretScopeDto,
-    SensitiveString,
+    Command, CommandOutput, Event, Outcome, RequestId, SecretScopeDto, SensitiveString,
 };
 
 const SEEDED: &str = "fake-ws-secret-value";
@@ -90,72 +89,6 @@ async fn secret_commands_round_trip_without_leaking_values() {
             output: CommandOutput::Done
         }
     ));
-}
-
-#[tokio::test]
-async fn env_scan_and_import_round_trip_without_leaking_values() {
-    let (mut ws, harness, _git, agent) = connect_with_idle_agent("secret-env").await;
-    let project = agent.project_id.clone();
-    let (repo, repo_path) = project_repo(&harness, &project).await;
-    harness
-        .secret_files
-        .put(&repo_path, ".env", &format!("FROM_ENV={SEEDED}\n"), false);
-    send_request(
-        &mut ws,
-        RequestId(93),
-        Command::ScanEnvFiles {
-            project: project.clone(),
-        },
-    )
-    .await;
-    let scanned = expect_success(&mut ws, RequestId(93)).await;
-    assert_no_seeded(&scanned);
-    let Outcome::Success {
-        output: CommandOutput::EnvFindings { findings },
-    } = scanned
-    else {
-        panic!("expected EnvFindings");
-    };
-    assert!(findings.iter().any(|item| item.relative == ".env"));
-
-    send_request(
-        &mut ws,
-        RequestId(94),
-        Command::ImportEnv {
-            project: project.clone(),
-            repo,
-            relative: ".env".into(),
-            env: "default".into(),
-            items: vec![EnvImportItemDto {
-                name: "FROM_ENV".into(),
-                description: "from env".into(),
-            }],
-            overwrite: false,
-            delete_source: false,
-        },
-    )
-    .await;
-    let imported = expect_success(&mut ws, RequestId(94)).await;
-    assert_no_seeded(&imported);
-}
-
-async fn project_repo(
-    harness: &UiHarness,
-    project: &kas_protocol::ProjectId,
-) -> (kas_protocol::RepoId, std::path::PathBuf) {
-    let id: kas_domain::ProjectId = project.as_str().parse().expect("project");
-    let loaded = harness
-        .deps
-        .projects
-        .get(id)
-        .await
-        .expect("get")
-        .expect("project");
-    let repo = &loaded.repos()[0];
-    (
-        kas_protocol::RepoId::new(repo.id().to_string()),
-        repo.path().to_path_buf(),
-    )
 }
 
 async fn await_secrets_changed(ws: &mut kas_server::testing::WsStream) {

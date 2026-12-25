@@ -49,14 +49,6 @@ export function ChangesetItemRow(props: ChangesetItemRowProps) {
         <Text class="text-[12px] leading-[16px] font-mono text-fg-3">
           {view().source}
         </Text>
-        <If when={view().deleteSource}>
-          <Text
-            testID={`changeset-item-${props.item.index}-delete-source`}
-            class="text-[12px] leading-[16px] text-muted-foreground"
-          >
-            Source file will be deleted after import
-          </Text>
-        </If>
         <If when={view().error != null && view().error !== ""}>
           <Text
             testID={`changeset-item-${props.item.index}-error`}

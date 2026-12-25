@@ -2,9 +2,6 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod env_large;
-mod env_nested;
-mod env_set;
 mod extras;
 mod files;
 mod icon_pick;
@@ -48,8 +45,6 @@ fn seed_two_repos(fx: &Fx) {
         "CLAUDE.md",
         rule_sections(&["Keep tests green always", "Write docs for public APIs"]),
     );
-    fx.env_files
-        .put(&fx.path_a, ".env", &format!("API_TOKEN={SECRET}\n"), false);
     let mut first = empty_findings(&fx.path_a);
     first.rule_files = vec![rule_file("AGENTS.md")];
     first.env_files = vec![
@@ -108,24 +103,19 @@ async fn assert_one_rules_note(fx: &Fx) {
     );
 }
 
-fn assert_import_pending(sheet: &Changeset) {
-    let imports: Vec<_> = sheet
-        .items()
-        .iter()
-        .filter(|item| matches!(item.kind(), ChangeKind::ImportSecrets { .. }))
-        .collect();
-    assert_eq!(imports.len(), 1);
-    assert!(matches!(imports[0].status(), ItemStatus::Pending));
-    match imports[0].kind() {
-        ChangeKind::ImportSecrets { items, .. } => {
-            assert_eq!(items.len(), 1);
-            assert_eq!(items[0].name.as_str(), "API_TOKEN");
-        }
-        other => assert!(
-            matches!(other, ChangeKind::ImportSecrets { .. }),
-            "expected import, got {other:?}"
-        ),
-    }
+/// No import item; `.env*` files keep their names but lose their key names.
+fn assert_no_import(
+    sheet: &Changeset,
+    findings: &[(kas_domain::RepoId, kas_domain::RepoFindings)],
+) {
+    assert!(!support::has_import_item(sheet));
+    let files = &findings[0].1.env_files;
+    assert_eq!(files.len(), 2);
+    assert!(
+        files
+            .iter()
+            .all(|file| file.keys.is_empty() && !file.offered)
+    );
 }
 
 #[tokio::test]
@@ -156,7 +146,7 @@ async fn onboard_two_repos_builds_one_changeset() {
     assert!(matches!(sheet.items()[0].status(), ItemStatus::Applied));
     assert_eq!(rule_counts(&fx).await, (3, 0));
     assert_one_rules_note(&fx).await;
-    assert_import_pending(&sheet);
+    assert_no_import(&sheet, &run.findings);
     let stored = fx
         .service
         .findings(fx.project, run.id)
@@ -170,8 +160,13 @@ async fn onboard_two_repos_builds_one_changeset() {
     assert!(notes[0].1.contains(&format!("onboarding {}", run.id)));
     assert!(notes[0].1.contains("2 repos (0 skipped)"));
     assert!(notes[0].1.contains("3 rules proposed"));
-    assert!(notes[0].1.contains("1 secret files waiting"));
-    assert!(notes[0].1.contains("1 invalid secret keys dropped"));
+    assert!(
+        notes[0]
+            .1
+            .contains(":.env — the user's own file; agents never read it")
+    );
+    assert!(!notes[0].1.contains(":.env.example —"));
+    assert!(!notes[0].1.contains("API_TOKEN"));
     assert!(notes[0].1.contains("## Onboarding an existing project"));
     assert!(
         notes[0]

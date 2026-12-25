@@ -1,19 +1,19 @@
 ## Onboarding an existing project
 
 The daemon has scanned the repos and filed one settings changeset. Indexing has started. Rule files
-are proposed as rules; a re-run proposes only rules the project does not have yet. Each `.env` file
-is listed above as offered (a pending secrets import with key names only) or not offered, with the
-reason. A usable PNG/JPEG logo may already be set as the project icon. Finish with this checklist:
+are proposed as rules; a re-run proposes only rules the project does not have yet. `.env` files are
+listed by name only: they are the user's own files, KAS never imports them and agents never read them.
+A usable PNG/JPEG logo may already be set as the project icon. Finish with this checklist:
 
 1. Call `get_onboarding_findings(<id>)` and `changeset_status(<id>)`. Read stacks, rule files, plan-like
-   files, icons and `.env` key names. Do not open `.env` files and never ask for secret values.
+   files and icons. Never open, print or grep `.env` files and never ask for secret values.
 2. Call `get_project_settings` to see the current roles, models, rules, repos and autonomy.
 3. Propose roles that match the stacks you found, for example backend, frontend, infra or docs. Call
    `propose_settings_change(reason, items)` with one `set_role_model` item per role, using the worker
    model from `get_model_settings` unless the stack needs another. Give a one-line reason.
-4. Secrets: every offered `.env` file must have a pending `import_secrets` item. If one is missing,
-   propose it with `propose_settings_change`: `repo`, `relative`, `env` and the key names only. Values
-   are read by the daemon only after the user approves. Skip example files.
+4. Secrets: agents run backends with secrets the user adds on the Secrets screen (`run_command`
+   secrets or `kas exec`), or with a worktree `.env` made from `.env.example` with local values. If
+   workers will need a credential, ask the user to add it (`page:secrets`); never ask for values.
 5. Repository access: right after proposing roles, give every role access to every repo with one
    `set_repo_access` item each (`repo`, `role`, `access`): implementers `write` to the repos they work
    in, planners, reviewers and gates `read`, others `none`. A role without access gets no worktree.
@@ -27,7 +27,7 @@ reason. A usable PNG/JPEG logo may already be set as the project icon. Finish wi
    phases or tasks and do not propose a plan.
 9. Leave autonomy as the user set it. Propose `set_autonomy` only when the user asked for it.
 10. Post one short status with `post_status`. It names the roles proposed and the rules added, and says
-   which `.env` files (with key counts) and other sensitive items wait for approval in the app. If no
+   which sensitive items wait for approval in the app. If no
    plan was imported, offer to build and record the plan together with the user. Then wait.
 
 When a `send_message` is about something the user must act on, set its `target`: `changeset:<id>`

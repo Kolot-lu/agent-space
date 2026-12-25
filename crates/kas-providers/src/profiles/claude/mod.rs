@@ -86,7 +86,7 @@ impl ProviderProfile {
                         .with_compaction_signal(true)
                         .with_limit_dialect(LimitDialect::Claude)
                         .with_skills_dir(Some(".claude/skills"))
-                        .with_env_deny(Some(EnvDenyStyle::ClaudeSettings))
+                        .with_env_deny(Some(EnvDenyStyle::ClaudeSessionSettings))
                         .with_extra_dirs(true)
                         .with_steering(true),
                 )
@@ -158,7 +158,7 @@ mod tests {
         assert_eq!(profile.skills_dir(), Some(".claude/skills"));
         assert_eq!(
             profile.capabilities().env_deny(),
-            Some(EnvDenyStyle::ClaudeSettings)
+            Some(EnvDenyStyle::ClaudeSessionSettings)
         );
         assert!(profile.capabilities().extra_dirs());
     }

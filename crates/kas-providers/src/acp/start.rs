@@ -1,6 +1,7 @@
 //! Spawn an ACP child and run the connection until the session is ready.
 
 use super::config::{SessionConfig, apply_provider_session_config};
+use super::env_guard::{SessionEnvGuard, refuse_read};
 use super::load::{self, OpenTarget, ReplayGate};
 use super::map;
 use super::permission::handle_permission_request;
@@ -12,22 +13,19 @@ use super::session::{
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
 use crate::error::{ProviderError, ProviderResult};
-use crate::limits::LimitDialect;
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities, InitializeRequest,
-    PromptCapabilities, QuotaStatusUpdateNotification, RequestPermissionRequest,
-    SessionNotification,
+    PromptCapabilities, QuotaStatusUpdateNotification, ReadTextFileRequest,
+    RequestPermissionRequest, SessionNotification,
 };
 use agent_client_protocol::{Agent, Client};
 use kas_app::{AgentSession, EventSink, LaunchSpec};
-use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
+use kas_domain::{EnvReadPolicy, ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use time::UtcOffset;
 use tokio::sync::{Mutex, mpsc, oneshot};
 
 pub(super) async fn start_session(
@@ -43,6 +41,7 @@ pub(super) async fn start_session(
         profile,
         &[spec.extra_dirs.as_slice(), spec.read_dirs.as_slice()].concat(),
     );
+    let env_guard = SessionEnvGuard::new(profile.capabilities().env_deny(), &spec);
     let local_offset = registry.local_offset();
     let process = spawn_provider(registry.spawner().as_ref(), &plan).await?;
     let transport = stdio::process_lines(&process);
@@ -55,11 +54,16 @@ pub(super) async fn start_session(
     >::new()));
     let pending_for_handlers = Arc::clone(&pending);
     let sink_for_handlers = Arc::clone(&sink);
-    let cwd = spec.cwd.clone();
+    let SessionEnvGuard { meta, policy } = env_guard;
+    let target = OpenTarget {
+        cwd: spec.cwd.clone(),
+        mcp_servers: super::mcp::session_mcp_servers(&spec),
+        additional_directories,
+        meta,
+    };
     let resume = spec.resume_session.clone();
     let resuming = resume.is_some();
     let gate = ReplayGate::default();
-    let mcp_servers = super::mcp::session_mcp_servers(&spec);
     let model = spec.model.clone();
     let permission_mode = spec.permission_mode;
     let process_for_task = Arc::clone(&process);
@@ -69,15 +73,16 @@ pub(super) async fn start_session(
     tokio::spawn(async move {
         let run = run_connection(
             transport,
-            cwd,
-            mcp_servers,
-            additional_directories,
+            target,
+            policy,
             resume,
             gate,
             provider_for_task,
             session_config,
-            limit_dialect,
-            local_offset,
+            LimitContext {
+                dialect: limit_dialect,
+                local_offset,
+            },
             model,
             permission_mode,
             sink_for_handlers,
@@ -122,15 +127,13 @@ pub(super) async fn start_session(
 #[allow(clippy::too_many_arguments)]
 async fn run_connection(
     transport: impl agent_client_protocol::ConnectTo<Client> + 'static,
-    cwd: PathBuf,
-    mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
-    additional_directories: Vec<PathBuf>,
+    target: OpenTarget,
+    policy: Arc<EnvReadPolicy>,
     resume: Option<SessionId>,
     gate: ReplayGate,
     provider_name: String,
     session_config: SessionConfig,
-    limit_dialect: LimitDialect,
-    local_offset: UtcOffset,
+    limits: LimitContext,
     model: ModelChoice,
     permission_mode: PermissionMode,
     sink: Arc<dyn EventSink>,
@@ -146,6 +149,7 @@ async fn run_connection(
     let sink_q = Arc::clone(&sink);
     let sink_p = Arc::clone(&sink);
     let pending_p = Arc::clone(&pending);
+    let policy_p = Arc::clone(&policy);
     let provider_quota = provider_name.clone();
     let outcome = Client
         .v1()
@@ -171,7 +175,13 @@ async fn run_connection(
         )
         .on_receive_request(
             async move |request: RequestPermissionRequest, responder, _cx| {
-                handle_permission_request(request, responder, &sink_p, &pending_p).await
+                handle_permission_request(request, responder, &sink_p, &pending_p, &policy_p).await
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: ReadTextFileRequest, responder, _cx| {
+                responder.respond_with_result(refuse_read(&request, &policy))
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -183,11 +193,6 @@ async fn run_connection(
                 let prompt_caps = init.agent_capabilities.prompt_capabilities;
                 let quota_supported = init.agent_capabilities.quota.is_some();
                 let agent_supports_load = init.agent_capabilities.load_session;
-                let target = OpenTarget {
-                    cwd,
-                    mcp_servers,
-                    additional_directories,
-                };
                 let opened = load::open_session(&cx, resume, target, agent_supports_load, &gate);
                 let (session_id, acp_session_id) = match opened.await {
                     Ok(opened) => opened,
@@ -215,10 +220,7 @@ async fn run_connection(
                     cx,
                     acp_session_id,
                     provider_name,
-                    LimitContext {
-                        dialect: limit_dialect,
-                        local_offset,
-                    },
+                    limits,
                     sink,
                     pending,
                     quota_supported.then_some(quota_refresh),

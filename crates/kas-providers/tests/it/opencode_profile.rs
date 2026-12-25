@@ -56,18 +56,21 @@ fn profile_data_replaces_former_name_matches() {
     assert!(profile.supports_permission_mode(PermissionMode::Manual));
     assert!(profile.supports_permission_mode(PermissionMode::AcceptEdits));
     assert!(profile.supports_permission_mode(PermissionMode::Auto));
-    let env = profile.permission_launch_env(PermissionMode::Manual);
-    assert_eq!(
-        env.get("OPENCODE_CONFIG_CONTENT").map(String::as_str),
-        Some(r#"{"permission":{"*":"ask"}}"#)
-    );
-    assert_eq!(
-        profile
-            .permission_launch_env(PermissionMode::AcceptEdits)
-            .get("OPENCODE_CONFIG_CONTENT")
-            .map(String::as_str),
-        Some(r#"{"permission":{"*":"ask","edit":"allow"}}"#)
-    );
+    for (mode, base) in [
+        (
+            PermissionMode::Manual,
+            r#"{"permission":{"*":"ask","read":"#,
+        ),
+        (
+            PermissionMode::AcceptEdits,
+            r#"{"permission":{"*":"ask","edit":"allow","read":"#,
+        ),
+    ] {
+        let env = profile.permission_launch_env(mode);
+        let content = env.get("OPENCODE_CONFIG_CONTENT").expect("content");
+        assert!(content.starts_with(base), "{content}");
+        assert!(content.contains(r#""*.env":"deny""#), "{content}");
+    }
     assert!(profile.capabilities().extra_dirs());
 }
 

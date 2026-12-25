@@ -835,18 +835,6 @@ fn secret_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
         Command::DeleteSecret {
             secret: secret.clone(),
         },
-        Command::ScanEnvFiles {
-            project: project.clone(),
-        },
-        Command::ImportEnv {
-            project: project.clone(),
-            repo: RepoId::new("00000000-0000-0000-0000-00000000000a"),
-            relative: ".env".into(),
-            env: "default".into(),
-            items: Vec::new(),
-            overwrite: false,
-            delete_source: false,
-        },
         Command::ListSecretUses {
             project: project.clone(),
             limit: 10,

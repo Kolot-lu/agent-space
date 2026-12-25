@@ -87,9 +87,9 @@ pub use forge::{
 };
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
-    McpServerId, MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId,
-    ProjectId, QuestionId, QueuedPromptId, RepoId, ReportId, ReviewId, SecretId, SecretUseId,
-    SkillId, TaskId, UploadId,
+    McpServerId, MemoryRecordId, MergeEntryId, MessageId, PendingSecretId, PermissionRequestId,
+    PhaseId, PlanNodeId, ProjectId, QuestionId, QueuedPromptId, RepoId, ReportId, ReviewId,
+    SecretId, SecretUseId, SkillId, TaskId, UploadId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -152,9 +152,10 @@ pub use rule::{
     scopes_overlap, split_rule_file, split_rules, without_import_source,
 };
 pub use secret::{
-    DotenvParse, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,
-    SecretUse, SecretUseOutcome, SecretValue, env_label_for_file, is_env_file_name,
-    is_example_env_file, parse_dotenv,
+    DotenvParse, EnvReadPolicy, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey,
+    SecretName, SecretScope, SecretUse, SecretUseOutcome, SecretValue, env_label_for_file,
+    is_env_file_name, is_env_file_name_any_case, is_example_env_file, is_protected_env_name,
+    normalize_secret_description, parse_dotenv, slash_path,
 };
 pub use stats::{
     HINT_FIRST_PASS_GAP, HINT_MIN_TASKS, HINT_TOKEN_RATIO, ModelHint, ModelStats, ModelStatsRow,

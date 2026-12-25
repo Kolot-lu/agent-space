@@ -7,7 +7,8 @@
 //!
 //! Doctor: `opencode auth list` / fix hint `opencode auth login`.
 //! Permissions: ACP `mode` is always `build`; KAS modes map onto `OPENCODE_CONFIG_CONTENT`
-//! (`permission` map). Official ACP docs: `ask` → `session/request_permission`.
+//! (`permission` map, with `.env*` reads denied). Official ACP docs: `ask` →
+//! `session/request_permission`.
 
 mod setup;
 
@@ -18,6 +19,7 @@ use crate::limits::LimitDialect;
 use crate::profile::{ModeConfigMap, ModelConfigStyle, ProviderCapabilities, ProviderProfile};
 use crate::profiles::acp_cli::{AcpCliProfileParts, build_acp_cli_profile};
 use crate::profiles::path_util::resolve_override_or_path;
+use kas_app::EnvDenyStyle;
 use kas_domain::{DomainError, ModelId, PermissionMode};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -55,6 +57,7 @@ impl ProviderProfile {
                 .with_load(true)
                 .with_extra_dirs(true)
                 .with_limit_dialect(LimitDialect::Generic)
+                .with_env_deny(Some(EnvDenyStyle::OpenCodeConfig))
                 .with_permission_modes(Some(OPENCODE_PERMISSION_MODES)),
             modes: OPENCODE_MODE_CONFIG,
             models: ModelConfigStyle::Passthrough,
@@ -69,12 +72,19 @@ impl ProviderProfile {
 ///
 /// Uses the documented v1 `permission` map. `"*"` covers every tool; a later more-specific
 /// key (e.g. `edit`) overrides `"*"` because opencode converts the map to ordered rules and
-/// takes `findLast` match.
+/// takes `findLast` match. The `read` map comes last and denies `.env*` files (examples stay
+/// readable), so even `Auto` cannot read them.
 pub(crate) fn opencode_permission_env(mode: PermissionMode) -> BTreeMap<String, String> {
     let content = match mode {
-        PermissionMode::Manual => r#"{"permission":{"*":"ask"}}"#,
-        PermissionMode::AcceptEdits => r#"{"permission":{"*":"ask","edit":"allow"}}"#,
-        PermissionMode::Auto => r#"{"permission":{"*":"allow"}}"#,
+        PermissionMode::Manual => {
+            r#"{"permission":{"*":"ask","read":{"*":"ask","*.env":"deny","*.env.*":"deny","*.env.example":"allow"}}}"#
+        }
+        PermissionMode::AcceptEdits => {
+            r#"{"permission":{"*":"ask","edit":"allow","read":{"*":"ask","*.env":"deny","*.env.*":"deny","*.env.example":"allow"}}}"#
+        }
+        PermissionMode::Auto => {
+            r#"{"permission":{"*":"allow","read":{"*":"allow","*.env":"deny","*.env.*":"deny","*.env.example":"allow"}}}"#
+        }
     };
     BTreeMap::from([("OPENCODE_CONFIG_CONTENT".to_owned(), content.to_owned())])
 }
@@ -105,18 +115,20 @@ mod tests {
             "build"
         );
         assert_eq!(OPENCODE_MODE_CONFIG.value(PermissionMode::Auto), "build");
-        assert_eq!(
-            opencode_permission_env(PermissionMode::Manual).get("OPENCODE_CONFIG_CONTENT"),
-            Some(&r#"{"permission":{"*":"ask"}}"#.to_owned())
-        );
-        assert_eq!(
-            opencode_permission_env(PermissionMode::AcceptEdits).get("OPENCODE_CONFIG_CONTENT"),
-            Some(&r#"{"permission":{"*":"ask","edit":"allow"}}"#.to_owned())
-        );
-        assert_eq!(
-            opencode_permission_env(PermissionMode::Auto).get("OPENCODE_CONFIG_CONTENT"),
-            Some(&r#"{"permission":{"*":"allow"}}"#.to_owned())
-        );
+        for (mode, base) in [
+            (PermissionMode::Manual, r#""*":"ask""#),
+            (PermissionMode::AcceptEdits, r#""*":"ask","edit":"allow""#),
+            (PermissionMode::Auto, r#""*":"allow""#),
+        ] {
+            let env = opencode_permission_env(mode);
+            let content = env.get("OPENCODE_CONFIG_CONTENT").expect("content");
+            let value: serde_json::Value = serde_json::from_str(content).expect("json");
+            assert!(content.starts_with(&format!(r#"{{"permission":{{{base},"read":"#)));
+            let read = &value["permission"]["read"];
+            assert_eq!(read["*.env"], "deny");
+            assert_eq!(read["*.env.*"], "deny");
+            assert_eq!(read["*.env.example"], "allow");
+        }
     }
 
     #[test]

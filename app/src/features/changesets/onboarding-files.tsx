@@ -8,7 +8,7 @@ export type OnboardingFilesProps = {
 };
 
 /**
- * `.env` files (offered or why not, key names only) and icon candidates from the findings.
+ * `.env` files (by name only; agents never read them) and icon candidates from the findings.
  */
 export function OnboardingFiles(props: OnboardingFilesProps) {
   const envs = () => envFileViews(props.findings);
@@ -26,15 +26,10 @@ export function OnboardingFiles(props: OnboardingFilesProps) {
               <Text class="text-[13px] font-mono text-foreground">{file().path}</Text>
               <Chip label={file().env} />
               <StatusPill
-                kind={file().offered ? "waiting" : "idle"}
+                kind="idle"
                 label={file().status}
                 testID={`onboarding-env-${file().path}-status`}
               />
-              <View class="flex-1 min-w-[120px] flex-row flex-wrap gap-1">
-                <Each of={[...file().keys]} key={(name) => name}>
-                  {(name) => <Chip label={name()} mono />}
-                </Each>
-              </View>
             </View>
           )}
         </Each>

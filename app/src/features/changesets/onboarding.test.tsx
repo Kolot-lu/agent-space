@@ -16,7 +16,7 @@ test("a project that never ran onboarding shows the start state and scans on Sta
   await app.press("id:onboarding-start");
   await app.waitUntil(() => hasText(app, "1 repo found"));
   expect(hasText(app, "2 rule files")).toBe(true);
-  expect(hasText(app, "1 .env file (2 keys) · 1 offered for import")).toBe(true);
+  expect(hasText(app, "1 .env file · agents never read them")).toBe(true);
   await app.waitFor("id:changeset-review-root");
   expect(app.shows("id:onboarding-last-run")).toBe(true);
 });
@@ -27,19 +27,20 @@ test("opening onboarding shows the latest run without starting a new one", async
   expect(hasText(app, "Last run: 2 h ago")).toBe(true);
   expect(app.shows("id:onboarding-start")).toBe(false);
   await app.waitFor("id:changeset-review-root");
-  expect(hasText(app, "Offered for import · 1 empty key skipped")).toBe(true);
-  expect(hasText(app, "Not offered · example file")).toBe(true);
+  expect(hasText(app, "Your file · agents never read it")).toBe(true);
+  expect(hasText(app, "Template")).toBe(true);
+  expect(hasText(app, "Offered for import")).toBe(false);
   expect(hasText(app, "Usable as project icon")).toBe(true);
   expect(hasText(app, "Found · cannot be used (PNG or JPEG only)")).toBe(true);
   expect(hasText(app, "2 icon files · 1 usable")).toBe(true);
   expect(hasText(app, SECRET_VALUE_LEAK)).toBe(false);
 });
 
-test("the sheet puts pending secrets first and shows the applied icon with a preview", async () => {
+test("the sheet puts pending items first and shows the applied icon with a preview", async () => {
   const app = await open("./changeset-harness-onboard-last.tsx", SIZE);
   await app.waitFor("id:changeset-item-3-icon-preview");
   expect(hasText(app, "Use logo.png as the project icon")).toBe(true);
-  expect(app.shows("id:changeset-group-secrets-waiting")).toBe(true);
+  expect(app.shows("id:changeset-group-autonomy-waiting")).toBe(true);
   expect(app.shows("id:changeset-item-1-approve")).toBe(true);
   expect(app.shows("id:changeset-group-project-waiting")).toBe(false);
   expect(app.shows("id:changeset-item-3-approve")).toBe(false);

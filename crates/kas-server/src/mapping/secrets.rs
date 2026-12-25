@@ -1,15 +1,13 @@
-//! Secret metadata and `.env*` DTOs. Values never leave the vault.
+//! Secret metadata DTOs. Values never leave the vault.
 
 use super::ids::{parse_repo_id, parse_secret_id};
 use super::time::unix_millis;
 use super::tooling::roles_out;
-use kas_app::{EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret};
+use kas_app::NewSecret;
 use kas_domain::{self as domain, SecretEnv, SecretName, SecretUse, SecretValue};
 use kas_protocol::{
-    self as wire, ApiError, EnvFindingDto, EnvImportItemDto, EnvKeyDto, ErrorCode, RoleFilterDto,
-    SecretDto, SecretScopeDto, SecretUseDto,
+    self as wire, ApiError, ErrorCode, RoleFilterDto, SecretDto, SecretScopeDto, SecretUseDto,
 };
-use std::path::PathBuf;
 
 /// Maps domain secret metadata onto the wire DTO.
 #[must_use]
@@ -91,52 +89,6 @@ pub(crate) fn opt_env(env: Option<&str>) -> Result<Option<SecretEnv>, ApiError> 
     env.map(env_in).transpose()
 }
 
-/// Builds an import request from wire fields. There is no caller-supplied value.
-///
-/// # Errors
-/// Returns [`ErrorCode::BadRequest`] when repo, env or a name is invalid.
-pub(crate) fn import_in(
-    repo: &wire::RepoId,
-    relative: String,
-    env: &str,
-    items: &[EnvImportItemDto],
-    overwrite: bool,
-    delete_source: bool,
-) -> Result<EnvImport, ApiError> {
-    Ok(EnvImport {
-        repo: parse_repo_id(repo)?,
-        relative: PathBuf::from(relative),
-        env: env_in(env)?,
-        items: items.iter().map(import_item_in).collect::<Result<_, _>>()?,
-        overwrite,
-        delete_source,
-    })
-}
-
-/// Maps a scan finding onto the wire DTO.
-#[must_use]
-pub(crate) fn finding(finding: &EnvFinding) -> EnvFindingDto {
-    EnvFindingDto {
-        repo: wire::RepoId::new(finding.repo.to_string()),
-        relative: finding.relative.to_string_lossy().into_owned(),
-        env: finding.env.as_str().to_owned(),
-        tracked: finding.tracked,
-        example: finding.example,
-        keys: finding.keys.iter().map(key).collect(),
-        skipped_lines: finding.skipped_lines,
-    }
-}
-
-/// Maps an import result onto output names.
-#[must_use]
-pub(crate) fn imported(result: &EnvImportResult) -> (Vec<String>, Vec<String>, bool) {
-    (
-        names(&result.imported),
-        names(&result.skipped_existing),
-        result.deleted_source,
-    )
-}
-
 /// Parses a wire secret id.
 ///
 /// # Errors
@@ -160,26 +112,7 @@ pub(crate) fn update_in(
     Ok((description, value))
 }
 
-fn names(items: &[SecretName]) -> Vec<String> {
-    items.iter().map(|name| name.as_str().to_owned()).collect()
-}
-
-fn key(key: &EnvKey) -> EnvKeyDto {
-    EnvKeyDto {
-        name: key.name.clone(),
-        valid_name: key.valid_name,
-        imported: key.imported,
-    }
-}
-
-fn import_item_in(item: &EnvImportItemDto) -> Result<EnvImportItem, ApiError> {
-    Ok(EnvImportItem {
-        name: name_in(&item.name)?,
-        description: item.description.clone(),
-    })
-}
-
-fn scope_out(scope: domain::SecretScope) -> SecretScopeDto {
+pub(crate) fn scope_out(scope: domain::SecretScope) -> SecretScopeDto {
     match scope {
         domain::SecretScope::Project => SecretScopeDto::Project,
         domain::SecretScope::Repo { repo } => SecretScopeDto::Repo {

@@ -108,6 +108,10 @@ export function markPendingApplied(
       if (index != null && item.index !== index) {
         return item;
       }
+      if (item.kind.type === "import_secrets") {
+        // Like the daemon: a legacy `.env` import fails instead of applying.
+        return { ...item, status: "failed", error: "Import from .env files was removed." };
+      }
       return { ...item, status: "applied", has_undo: true };
     }),
   };

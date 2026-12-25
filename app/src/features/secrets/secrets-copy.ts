@@ -1,7 +1,7 @@
 import type { RoleFilterDto, SecretDto, SecretUseDto } from "../../generated";
 
 export const SECRETS_CALLOUT =
-  "Agents get only names and descriptions. Values are injected into commands and masked in all logs. Prefer test-only credentials.";
+  "Secrets here are given to agents for local work. Agents can use them and may be able to read them. Don't add production keys (AWS, production databases). Values are masked in logs. Your repositories' .env files stay yours: agents never read them.";
 
 export const REVEAL_HIDE_MS = 30_000;
 

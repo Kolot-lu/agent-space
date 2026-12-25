@@ -56,14 +56,13 @@ test("reveal error is shown when OS authentication fails", async () => {
   await app.waitFor("id:secrets-action-error");
 });
 
-test("import sheet lists discovered files and imports keys", async () => {
+test("secrets screen warns against production keys and offers no .env import", async () => {
   const app = await openSecrets("./shop-harness-secrets.tsx");
-  await app.waitFor("id:secrets-import-open");
-  await app.press("id:secrets-import-open");
-  await app.waitFor("id:secrets-import");
-  expect(app.shows("id:secrets-import-file-.env")).toBe(true);
-  await app.press("id:secrets-import-confirm");
-  await app.waitUntil(() => commandLog(app).includes('"type":"import_env"'));
+  await app.waitFor("id:secrets-callout");
+  const texts = appTexts(app).join(" ");
+  expect(texts).toContain("may be able to read them");
+  expect(texts).toContain("Don't add production keys");
+  expect(app.shows("id:secrets-import-open")).toBe(false);
 });
 
 test("audit tab filters by secret", async () => {

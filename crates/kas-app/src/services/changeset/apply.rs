@@ -44,7 +44,7 @@ pub(super) async fn apply_kind(
             Ok(None)
         }
         ChangeKind::ImportSecrets { .. } => Err(AppError::Validation(
-            "secret imports apply through apply_item".into(),
+            super::apply_import::IMPORT_REMOVED.into(),
         )),
         ChangeKind::SetAutonomy { policy } => {
             let previous = targets.autonomy.get(project).await?.policy;
@@ -93,6 +93,9 @@ pub(super) async fn apply_kind(
         | ChangeKind::SetPrimaryRepo { .. } => {
             super::apply_repo::apply_repo(deps, project, kind).await
         }
+        ChangeKind::ProposeSecret { .. } => {
+            super::secret_proposal::apply_proposed(targets, project, kind).await
+        }
         ChangeKind::SetProjectIcon { repo, relative } => {
             super::apply_identity::apply_icon(deps, project, author, *repo, relative).await
         }
@@ -124,6 +127,9 @@ pub(super) async fn undo_kind(
         }
         UndoData::DeleteSecrets { secrets } => {
             super::apply_import::delete_imported(targets, project, secrets).await
+        }
+        UndoData::SecretValue { secret, saved } => {
+            super::secret_proposal::undo_value(targets, project, *secret, *saved).await
         }
         other => {
             if super::apply_tooling::undo_tooling(targets, project, other).await? {

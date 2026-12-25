@@ -41,7 +41,7 @@ async fn propose_applies_safe_and_leaves_sensitive_pending() {
     let fx = fixture("kas-mcp-settings-propose").await;
     let repo = project_repo(&fx).await;
     let args = format!(
-        r#"{{"reason":"role and secrets","items":[{{"type":"set_role_model","role":"lead","choice":{{"provider":"fake","model":"role-model","reasoning_effort":null}}}},{{"type":"import_secrets","repo":"{repo}","relative":".env","env":"default","items":[{{"name":"API_TOKEN","description":""}}],"delete_source":false}}]}}"#
+        r#"{{"reason":"role and primary repo","items":[{{"type":"set_role_model","role":"lead","choice":{{"provider":"fake","model":"role-model","reasoning_effort":null}}}},{{"type":"set_primary_repo","repo":"{repo}"}}]}}"#
     );
     let proposed = call_coord_tool(&fx, "propose_settings_change", &args).await;
     assert!(proposed.contains("0 applied"), "{proposed}");
@@ -57,11 +57,11 @@ async fn propose_applies_safe_and_leaves_sensitive_pending() {
         .expect("changeset id");
     let status = call_coord_tool(&fx, "changeset_status", &format!(r#"{{"id":"{id}"}}"#)).await;
     assert!(
-        status.contains("import_secrets sensitive pending"),
+        status.contains("set_primary_repo sensitive pending"),
         "{status}"
     );
     assert!(
-        !status.contains("import_secrets sensitive applied"),
+        !status.contains("set_primary_repo sensitive applied"),
         "{status}"
     );
     let listed_tools = post_ok(

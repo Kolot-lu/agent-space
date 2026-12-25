@@ -2,12 +2,13 @@
 
 mod audit;
 mod dotenv;
+mod env_path;
 mod meta;
 mod names;
 mod redact;
 
 use crate::error::DomainError;
-use crate::{ProviderId, SecretId};
+use crate::{PendingSecretId, ProviderId, SecretId};
 use serde::{Deserialize, Serialize};
 use std::fmt::{self, Display, Formatter};
 
@@ -15,7 +16,8 @@ pub use audit::{SecretUse, SecretUseOutcome};
 pub use dotenv::{
     DotenvParse, env_label_for_file, is_env_file_name, is_example_env_file, parse_dotenv,
 };
-pub use meta::{Secret, SecretScope};
+pub use env_path::{EnvReadPolicy, is_env_file_name_any_case, is_protected_env_name, slash_path};
+pub use meta::{Secret, SecretScope, normalize_description as normalize_secret_description};
 pub use names::{SecretEnv, SecretName};
 pub use redact::Redactor;
 
@@ -43,6 +45,18 @@ impl SecretKey {
     #[must_use]
     pub fn for_secret(id: SecretId) -> Self {
         Self(format!("secret.{id}"))
+    }
+
+    /// Vault name of a proposed value waiting for the user (`secret.pending.<uuid>`).
+    #[must_use]
+    pub fn pending(slot: PendingSecretId) -> Self {
+        Self(format!("secret.pending.{slot}"))
+    }
+
+    /// Keychain name of the one item that holds the vault bundle key (`vault`).
+    #[must_use]
+    pub fn vault_bundle_key() -> Self {
+        Self("vault".to_owned())
     }
 
     /// Returns the keychain entry name.

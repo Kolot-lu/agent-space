@@ -14,9 +14,19 @@ pub(crate) fn env_deny_lines(providers: &[ProviderInfo]) -> Vec<String> {
 
 fn format_env_deny_line(info: &ProviderInfo) -> String {
     match info.env_deny {
-        Some(EnvDenyStyle::ClaudeSettings) => "env deny: enforced (claude settings)".to_owned(),
-        Some(EnvDenyStyle::CursorIgnore) => "env deny: enforced (.cursorignore)".to_owned(),
-        None => format!("env deny: not enforced for {}", info.id),
+        Some(EnvDenyStyle::ClaudeSessionSettings) => {
+            format!("env deny: {} reads blocked (session settings)", info.id)
+        }
+        Some(EnvDenyStyle::CursorCliConfig) => {
+            format!(
+                "env deny: {} reads blocked in worktrees (.cursor/cli.json)",
+                info.id
+            )
+        }
+        Some(EnvDenyStyle::OpenCodeConfig) => {
+            format!("env deny: {} reads blocked (launch config)", info.id)
+        }
+        None => format!("env deny: {} relies on the agent rule only", info.id),
     }
 }
 
@@ -42,16 +52,21 @@ mod tests {
     }
 
     #[test]
-    fn env_deny_lines_cover_the_three_variants() {
+    fn env_deny_lines_cover_every_variant() {
         let lines = env_deny_lines(&[
             listed(
                 "claude",
-                Some(EnvDenyStyle::ClaudeSettings),
+                Some(EnvDenyStyle::ClaudeSessionSettings),
                 ProviderAvailability::Available,
             ),
             listed(
                 "cursor",
-                Some(EnvDenyStyle::CursorIgnore),
+                Some(EnvDenyStyle::CursorCliConfig),
+                ProviderAvailability::Available,
+            ),
+            listed(
+                "opencode",
+                Some(EnvDenyStyle::OpenCodeConfig),
                 ProviderAvailability::Available,
             ),
             listed("fake", None, ProviderAvailability::Available),
@@ -60,9 +75,10 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "env deny: enforced (claude settings)",
-                "env deny: enforced (.cursorignore)",
-                "env deny: not enforced for fake",
+                "env deny: claude reads blocked (session settings)",
+                "env deny: cursor reads blocked in worktrees (.cursor/cli.json)",
+                "env deny: opencode reads blocked (launch config)",
+                "env deny: fake relies on the agent rule only",
             ]
         );
     }

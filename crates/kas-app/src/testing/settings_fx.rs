@@ -3,14 +3,14 @@
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
 use crate::ports::{
-    AgentConnector, AutonomyRepo, EnvFiles, FeedRepo, MemoryRepo, RepoFiles, RuleRepo, SecretStore,
+    AgentConnector, AutonomyRepo, FeedRepo, MemoryRepo, RepoFiles, RuleRepo, SecretStore,
     SkillFiles, ToolingRepo,
 };
 use crate::testing::{
-    FakeConnector, FakeEnvFiles, FakeRepoFiles, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo,
-    FakeSkillFiles, FakeToolingRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore,
-    MemoryFakes, RecordingDeliverer, RecordingEventBus, monogram_new_project,
-    rejecting_memory_deps, sample_model,
+    FakeConnector, FakeRepoFiles, FakeRuleRepo, FakeSecretRepo, FakeSettingsRepo, FakeSkillFiles,
+    FakeToolingRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemorySecretStore, MemoryFakes,
+    RecordingDeliverer, RecordingEventBus, monogram_new_project, rejecting_memory_deps,
+    sample_model,
 };
 use crate::{
     AutonomyService, Deps, EventBus, MessageDeliverer, ProjectService, RulesService,
@@ -121,15 +121,22 @@ pub fn tooling_service_at(
     )
 }
 
-/// Secrets service over in-memory metadata, env files and vault.
+/// Secrets service over in-memory metadata and vault.
 #[must_use]
-pub fn secrets_service(deps: &Deps, files: &Arc<FakeEnvFiles>) -> SecretsService {
-    SecretsService::new(
+pub fn secrets_service(deps: &Deps) -> SecretsService {
+    secrets_service_with_vault(deps).0
+}
+
+/// Secrets service plus the in-memory vault behind it.
+#[must_use]
+pub fn secrets_service_with_vault(deps: &Deps) -> (SecretsService, Arc<InMemorySecretStore>) {
+    let vault = Arc::new(InMemorySecretStore::new());
+    let service = SecretsService::new(
         deps.clone(),
         Arc::new(FakeSecretRepo::new()),
-        Arc::clone(files) as Arc<dyn EnvFiles>,
-        Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
-    )
+        Arc::clone(&vault) as Arc<dyn SecretStore>,
+    );
+    (service, vault)
 }
 
 /// Autonomy service with a caller-supplied inbox deliverer.

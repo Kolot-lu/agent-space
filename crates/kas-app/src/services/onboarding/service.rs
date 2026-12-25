@@ -72,11 +72,7 @@ impl OnboardingService {
         }
         let targets = self.changesets.targets();
         let rules = KnownRules::load(&targets.rules, project).await?;
-        let secrets = targets.secrets.list(project, None, None).await?;
-        let known = Known {
-            rules: &rules,
-            secrets: &secrets,
-        };
+        let known = Known { rules: &rules };
         let built = build_items(self.files.as_ref(), &loaded, &mut findings, &known).await;
         let updated = self.apply_rule_updates(project, built.updates).await;
         let reason = self.reason(&started_by).await;
@@ -92,7 +88,6 @@ impl OnboardingService {
         facts.rules_updated = updated;
         facts.rules_kept = built.kept_rules;
         facts.rules_capped = built.capped_rules;
-        facts.dropped_keys = built.dropped_keys;
         note_coordinator(
             self.deps.agents.as_ref(),
             self.notes.as_ref(),

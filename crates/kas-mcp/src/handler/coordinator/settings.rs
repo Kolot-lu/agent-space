@@ -266,9 +266,9 @@ async fn run_onboard(
         Ok(sheet) => sheet,
         Err(err) => return app_err(&err),
     };
-    let (rules, secrets) = onboard_counts(&sheet);
+    let rules = onboard_counts(&sheet);
     text_ok(format!(
-        "onboarding {}: {} repos, {rules} rules proposed, {secrets} secret files waiting for approval",
+        "onboarding {}: {} repos, {rules} rules proposed",
         run.id,
         run.findings.len()
     ))

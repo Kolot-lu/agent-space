@@ -115,9 +115,7 @@ pub(crate) use rules::{
 pub(crate) use rules_import::{
     rule_export_file, rule_format_in, rule_import_preview, rule_import_source,
 };
-pub(crate) use secrets::{
-    create_in, finding, import_in, imported, opt_env, secret, secret_id, secret_use, update_in,
-};
+pub(crate) use secrets::{create_in, opt_env, secret, secret_id, secret_use, update_in};
 pub(crate) use sessions::{
     prompt_delivery, queued_prompt, session_policy, session_policy_in, session_slots,
 };

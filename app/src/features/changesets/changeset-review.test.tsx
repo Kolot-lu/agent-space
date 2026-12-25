@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { appTexts } from "../questions/question-test-texts";
+import { PROPOSED_SECRET_NAME } from "./changeset-fixture-secret";
 import { SECRET_KEY_A, SECRET_KEY_B, SECRET_VALUE_LEAK } from "./changeset-fixtures";
 
 async function openReview() {
@@ -44,12 +45,26 @@ test("after changeset_changed plus a reload the row shows Applied", async () => 
   ).toBe(0);
 });
 
-test("ImportSecrets row shows only key names", async () => {
+test("legacy import row shows only key names and offers Reject only", async () => {
   const app = await openReview();
+  await app.waitFor("id:changeset-item-3");
   const joined = appTexts(app).join("\n");
+  expect(joined.includes("Legacy .env import (no longer supported)")).toBe(true);
   expect(joined.includes(SECRET_KEY_A)).toBe(true);
   expect(joined.includes(SECRET_KEY_B)).toBe(true);
   expect(joined.includes(SECRET_VALUE_LEAK)).toBe(false);
+  expect(app.shows("id:changeset-item-3-reject")).toBe(true);
+  expect(app.shows("id:changeset-item-3-approve")).toBe(false);
+});
+
+test("proposed secret row shows name, env, scope and value hidden", async () => {
+  const app = await openReview();
+  await app.waitFor("id:changeset-item-4");
+  const joined = appTexts(app).join("\n");
+  expect(joined.includes(`Add secret ${PROPOSED_SECRET_NAME}`)).toBe(true);
+  expect(joined.includes("dev · repo scope · value hidden")).toBe(true);
+  expect(app.shows("id:changeset-item-4-approve")).toBe(true);
+  expect(app.shows("id:changeset-item-4-reject")).toBe(true);
 });
 
 function expectApproveCommand(

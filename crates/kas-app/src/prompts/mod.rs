@@ -72,7 +72,7 @@ mod tests {
             "propose_settings_change",
             "set_role_model",
             "post_status",
-            "import_secrets",
+            "page:secrets",
             "set_repo_access",
             "set_project_icon",
             "send_message",
@@ -81,7 +81,8 @@ mod tests {
             assert!(lower.contains(tool), "missing {tool}");
         }
         assert!(lower.contains("never ask for secret values"));
-        assert!(lower.contains("key names only"));
+        assert!(lower.contains("never open, print or grep `.env` files"));
+        assert!(!lower.contains("import_secrets"));
         assert!(lower.contains("do not propose a plan"));
         assert!(lower.contains("build and record the plan together"));
         assert!(!lower.contains("claude-agent"));

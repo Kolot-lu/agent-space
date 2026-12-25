@@ -7,10 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// One recorded call: worktree, style and protected roots.
+pub type EnvGuardCall = (PathBuf, EnvDenyStyle, Vec<PathBuf>);
+
 /// Records [`EnvGuardFiles::apply`] calls for launch tests.
 #[derive(Default)]
 pub struct FakeEnvGuardFiles {
-    calls: Mutex<Vec<(PathBuf, EnvDenyStyle)>>,
+    calls: Mutex<Vec<EnvGuardCall>>,
     fail: AtomicBool,
 }
 
@@ -26,17 +29,22 @@ impl FakeEnvGuardFiles {
         self.fail.store(true, Ordering::SeqCst);
     }
 
-    /// Recorded `(worktree, style)` pairs, oldest first.
+    /// Recorded calls, oldest first.
     #[must_use]
-    pub fn calls(&self) -> Vec<(PathBuf, EnvDenyStyle)> {
+    pub fn calls(&self) -> Vec<EnvGuardCall> {
         lock(&self.calls).clone()
     }
 }
 
 #[async_trait::async_trait]
 impl EnvGuardFiles for FakeEnvGuardFiles {
-    async fn apply(&self, worktree: &Path, style: EnvDenyStyle) -> AppResult<EnvGuardOutcome> {
-        lock(&self.calls).push((worktree.to_path_buf(), style));
+    async fn apply(
+        &self,
+        worktree: &Path,
+        style: EnvDenyStyle,
+        protected_roots: &[PathBuf],
+    ) -> AppResult<EnvGuardOutcome> {
+        lock(&self.calls).push((worktree.to_path_buf(), style, protected_roots.to_vec()));
         if self.fail.load(Ordering::SeqCst) {
             return Err(AppError::Runtime("env guard apply failed".into()));
         }

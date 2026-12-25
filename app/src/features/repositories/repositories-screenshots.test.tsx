@@ -44,17 +44,6 @@ test("screenshots of repositories and secrets", async () => {
     await secrets.screenshot(`${SCREENSHOT_DIR}/secrets-${scheme}.png`);
   }
 
-  const importShot = await open("../secrets/shop-harness-secrets.tsx", {
-    platform: "macos",
-    width: 1440,
-    height: 900,
-    colorScheme: "light",
-  });
-  await importShot.waitFor("id:secrets-import-open");
-  await importShot.press("id:secrets-import-open");
-  await importShot.waitFor("id:secrets-import");
-  await importShot.screenshot(`${SCREENSHOT_DIR}/secrets-import.png`);
-
   const audit = await open("../secrets/shop-harness-secrets.tsx", {
     platform: "macos",
     width: 1440,

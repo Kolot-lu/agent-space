@@ -3,6 +3,7 @@
 mod compaction;
 mod config;
 mod discover;
+pub(crate) mod env_guard;
 mod load;
 mod map;
 mod map_permission;

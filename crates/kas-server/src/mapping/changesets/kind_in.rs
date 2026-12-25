@@ -26,13 +26,17 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             input: rule_input_in(input)?,
         }),
         ChangeKindDto::StartIndexing => Ok(ChangeKind::StartIndexing),
-        ChangeKindDto::ImportSecrets {
-            repo,
-            relative,
-            env,
-            items,
-            delete_source,
-        } => super::kind_import::import_in(&repo, relative, env, items, delete_source),
+        ChangeKindDto::ImportSecrets { .. } => Err(ApiError {
+            code: kas_protocol::ErrorCode::BadRequest,
+            message:
+                "Import from .env files was removed. Add the secret on the Secrets screen instead."
+                    .into(),
+        }),
+        ChangeKindDto::ProposeSecret { .. } => Err(ApiError {
+            code: kas_protocol::ErrorCode::BadRequest,
+            message: "Agents propose secrets with their own tool; add one on the Secrets screen."
+                .into(),
+        }),
         ChangeKindDto::SetAutonomy { policy } => Ok(ChangeKind::SetAutonomy {
             policy: policy_in(&policy)?,
         }),

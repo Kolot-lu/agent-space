@@ -75,6 +75,18 @@ impl ChangesetService {
         let kinds =
             super::normalize::normalize_kinds(&self.deps, &self.targets, project, &author, kinds)
                 .await?;
+        self.open_sheet(project, author, reason, kinds).await
+    }
+
+    /// Classifies normalized `kinds`, applies what may apply at once, then saves.
+    pub(super) async fn open_sheet(
+        &self,
+        project: ProjectId,
+        author: ChangeAuthor,
+        reason: String,
+        kinds: Vec<ChangeKind>,
+    ) -> AppResult<Changeset> {
+        load_project(&self.deps, project).await?;
         let policy = self.targets.autonomy.get(project).await?.policy;
         let mut sheet = Changeset::new(
             ChangesetId::from_uuid(self.deps.ids.next_uuid()),
@@ -102,27 +114,6 @@ impl ChangesetService {
     ) -> AppResult<Changeset> {
         let mut sheet = self.load_pending(project, id, index).await?;
         self.apply_selected(&mut sheet, index, false).await?;
-        self.persist_announce(&sheet).await?;
-        Ok(sheet)
-    }
-
-    /// Rejects one Pending item, or every Pending item when `index` is `None`. User-only.
-    ///
-    /// # Errors
-    /// Unknown changeset, non-Pending index, or storage failures.
-    pub async fn reject(
-        &self,
-        project: ProjectId,
-        id: ChangesetId,
-        index: Option<u16>,
-    ) -> AppResult<Changeset> {
-        let mut sheet = self.load_pending(project, id, index).await?;
-        let now = self.deps.clock.now();
-        for item_index in indices_where(&sheet, index, |item| {
-            matches!(item.status(), ItemStatus::Pending)
-        }) {
-            sheet.mark(item_index, ItemStatus::Rejected, None, now)?;
-        }
         self.persist_announce(&sheet).await?;
         Ok(sheet)
     }
@@ -207,7 +198,7 @@ impl ChangesetService {
         }
     }
 
-    async fn load_pending(
+    pub(super) async fn load_pending(
         &self,
         project: ProjectId,
         id: ChangesetId,
@@ -238,22 +229,17 @@ impl ChangesetService {
     async fn apply_one(&self, sheet: &mut Changeset, index: u16) -> AppResult<()> {
         let item = item_at(sheet, index)?;
         let kind = item.kind().clone();
-        let previous = item.undo().cloned();
         let outcome = apply_item(
             &self.deps,
             &self.targets,
             sheet.project(),
             sheet.author(),
             &kind,
-            previous.as_ref(),
         )
         .await;
         let now = self.deps.clock.now();
         match outcome {
-            Ok(done) => match done.failure {
-                None => sheet.mark(index, ItemStatus::Applied, done.undo, now)?,
-                Some(error) => sheet.mark(index, ItemStatus::Failed { error }, done.undo, now)?,
-            },
+            Ok(undo) => sheet.mark(index, ItemStatus::Applied, undo, now)?,
             Err(err) => sheet.mark(
                 index,
                 ItemStatus::Failed {
@@ -266,8 +252,15 @@ impl ChangesetService {
         Ok(())
     }
 
-    async fn persist_announce(&self, sheet: &Changeset) -> AppResult<()> {
+    pub(super) async fn persist_announce(&self, sheet: &Changeset) -> AppResult<()> {
         self.repo.save(sheet).await?;
+        if sheet
+            .items()
+            .iter()
+            .any(|item| matches!(item.kind(), ChangeKind::ProposeSecret { .. }))
+        {
+            self.targets.secrets.refresh_redaction(sheet.project());
+        }
         let text = summary_line(sheet.reason(), count_statuses(sheet.items()));
         let author = match sheet.author() {
             ChangeAuthor::Agent { agent } => Some(*agent),

@@ -122,7 +122,7 @@ pub async fn serve_ui_with(
         Arc::clone(&deps.bus),
     ));
     let secrets = Arc::new(InMemorySecretStore::new());
-    let (secrets_service, secret_files) =
+    let secrets_service =
         super::test_secrets_service(&deps, Arc::clone(&secrets) as Arc<dyn SecretStore>);
     let (forge, forge_client, forge_links) =
         super::test_forge(&deps, Arc::clone(&secrets_service), &review);
@@ -327,7 +327,6 @@ pub async fn serve_ui_with(
         changesets: wired.changesets,
         onboarding: wired.onboarding,
         repo_detector: wired.detector,
-        secret_files,
         semantic_settings,
         shutdown,
         merge_entries,

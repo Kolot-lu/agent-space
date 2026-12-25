@@ -5,7 +5,7 @@
 #[tokio::test]
 async fn onboarding_runs_end_to_end_without_leaking_secret_values() {
     let mut boot = crate::common::boot().await;
-    let (auto_id, sheet_id) = crate::common::assert_scan(&mut boot.ui, &boot.project).await;
+    let (_auto_id, sheet_id) = crate::common::assert_scan(&mut boot.ui, &boot.project).await;
     crate::common::assert_note(&mut boot.ui, &boot.project, &sheet_id).await;
     let mcp = crate::common::play_coordinator(
         boot.relay.mcp_router.clone(),
@@ -13,7 +13,7 @@ async fn onboarding_runs_end_to_end_without_leaking_secret_values() {
         sheet_id.as_str(),
     )
     .await;
-    crate::common::approve_secrets(&mut boot.ui, boot.project.clone(), auto_id).await;
+    crate::common::assert_no_secrets_stored(&mut boot.ui, &boot.project).await;
     for frame in &boot.ui.seen {
         assert!(crate::common::text_omits(frame, &crate::common::SECRETS));
     }
@@ -24,9 +24,9 @@ async fn onboarding_runs_end_to_end_without_leaking_secret_values() {
 }
 
 #[tokio::test]
-async fn every_real_env_file_is_offered_and_the_example_is_skipped() {
+async fn env_files_are_listed_by_name_and_never_imported() {
     let mut boot = crate::common::boot_with(crate::common::plant_env_files).await;
-    crate::common::assert_env_offers(&mut boot.ui, &boot.project).await;
+    crate::common::assert_env_files_listed(&mut boot.ui, &boot.project).await;
     for frame in &boot.ui.seen {
         assert!(crate::common::text_omits(
             frame,

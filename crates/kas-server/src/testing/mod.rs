@@ -31,8 +31,8 @@ use kas_app::ports::{AutonomyRepo, FeedRepo, ReportRepo};
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemMonitor};
 use kas_app::services::MemoryService;
 use kas_app::testing::{
-    FakeCommandRunner, FakeEnvFiles, FakeProgressParsers, FakeSecretRepo, FakeSettingsRepo,
-    FakeStorageScanner, FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
+    FakeCommandRunner, FakeProgressParsers, FakeSecretRepo, FakeSettingsRepo, FakeStorageScanner,
+    FakeSystemMonitor, InMemoryStorageMarks, manual_governor,
 };
 use kas_app::testing::{FakeUsageRepo, InMemoryAutonomyRepo, InMemoryFeedRepo, InMemoryReportRepo};
 use kas_app::{
@@ -212,20 +212,14 @@ pub fn test_question_service(
     )
 }
 
-/// In-memory [`SecretsService`] plus the `.env*` fake tests can plant files on.
+/// In-memory [`SecretsService`].
 #[must_use]
-pub fn test_secrets_service(
-    deps: &Deps,
-    store: Arc<dyn SecretStore>,
-) -> (Arc<SecretsService>, Arc<FakeEnvFiles>) {
-    let files = Arc::new(FakeEnvFiles::new());
-    let service = Arc::new(SecretsService::new(
+pub fn test_secrets_service(deps: &Deps, store: Arc<dyn SecretStore>) -> Arc<SecretsService> {
+    Arc::new(SecretsService::new(
         deps.clone(),
         Arc::new(FakeSecretRepo::new()) as Arc<dyn kas_app::SecretRepo>,
-        Arc::clone(&files) as Arc<dyn kas_app::EnvFiles>,
         store,
-    ));
-    (service, files)
+    ))
 }
 
 /// In-memory [`ReportService`] for UI harnesses.

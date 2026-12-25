@@ -12,7 +12,6 @@ import {
 import type {
   Agent,
   ChangesetDto,
-  EnvFindingDto,
   Project,
   SecretDto,
   SecretScopeDto,
@@ -39,13 +38,12 @@ export type SecretsTab = "secrets" | "audit";
 
 export type SecretsController = ReturnType<typeof createSecretsController>;
 
-/** Secrets list, import, audit, reveal timer and grant requests. */
+/** Secrets list, audit, reveal timer and grant requests. */
 export function createSecretsController(client: DaemonClient, project: Project) {
   const secrets = signal<SecretDto[]>([]);
   const uses = signal<SecretUseDto[]>([]);
   const agents = signal<Agent[]>([]);
   const roles = signal<string[]>([]);
-  const findings = signal<EnvFindingDto[]>([]);
   const requests = signal<SecretGrantRequest[]>([]);
   const loading = signal(true);
   const error = signal<string | null>(null);
@@ -54,7 +52,6 @@ export function createSecretsController(client: DaemonClient, project: Project) 
   const revealed = signal<Record<string, string>>({});
   const filterSecret = signal("all");
   const filterAgent = signal("all");
-  const importOpen = signal(false);
   const editor = signal<"add" | "edit" | "rotate" | "delete" | null>(null);
   const editingId = signal<string | null>(null);
   const affected = signal<{ secret: string; runs: string[] } | null>(null);
@@ -119,7 +116,6 @@ export function createSecretsController(client: DaemonClient, project: Project) 
     uses,
     agents,
     roles,
-    findings,
     requests,
     loading,
     error,
@@ -128,7 +124,6 @@ export function createSecretsController(client: DaemonClient, project: Project) 
     revealed,
     filterSecret,
     filterAgent,
-    importOpen,
     editor,
     editingId,
     affected,
@@ -174,13 +169,10 @@ export function createSecretsController(client: DaemonClient, project: Project) 
       }
     },
     hide,
-    closeImport: () => importOpen.set(false),
     ...createSecretMutations(client, project.id, {
       editor,
       editingId,
       affected,
-      setFindings: (rows) => findings.set(rows),
-      setImportOpen: (open) => importOpen.set(open),
       setEditor: (mode) => editor.set(mode),
       setAffected: (next) => affected.set(next),
       setError: (text) => actionError.set(text),

@@ -1,6 +1,6 @@
 //! Compact text for onboarding findings and results.
 
-use kas_domain::{ChangeKind, Changeset, EnvFileFound, Project, RepoFindings, RepoId};
+use kas_domain::{ChangeKind, Changeset, Project, RepoFindings, RepoId};
 use std::fmt::Write;
 
 const FINDINGS_LINE_CAP: usize = 200;
@@ -28,18 +28,10 @@ pub(super) fn format_findings(findings: &[(RepoId, RepoFindings)], project: &Pro
         for file in &found.rule_files {
             lines.push(format!("rule file: {}", file.path.display()));
         }
-        for file in &found.env_files {
-            let empty = if file.empty_keys.is_empty() {
-                String::new()
-            } else {
-                format!(", {} empty values skipped", file.empty_keys.len())
-            };
+        for file in found.env_files.iter().filter(|file| !file.example) {
             lines.push(format!(
-                "env file: {} ({} keys{empty}, env {}) {}",
-                file.path.display(),
-                file.keys.len(),
-                file.env,
-                env_status(file)
+                "env file: {} (the user's own file; never read it)",
+                file.path.display()
             ));
         }
         for icon in &found.icons {
@@ -74,26 +66,13 @@ pub(super) fn format_findings(findings: &[(RepoId, RepoFindings)], project: &Pro
     cap_lines(&lines)
 }
 
-/// Counts used in the `onboard_project` result line.
-pub(super) fn onboard_counts(sheet: &Changeset) -> (usize, usize) {
-    let mut rules = 0;
-    let mut secrets = 0;
-    for item in sheet.items() {
-        match item.kind() {
-            ChangeKind::ProposeRule { .. } => rules += 1,
-            ChangeKind::ImportSecrets { .. } => secrets += 1,
-            _ => {}
-        }
-    }
-    (rules, secrets)
-}
-
-fn env_status(file: &EnvFileFound) -> String {
-    match file.skip_reason {
-        _ if file.offered => "offered for import (pending approval)".into(),
-        Some(reason) => format!("not offered: {}", reason.label()),
-        None => "not offered".into(),
-    }
+/// Proposed rules, counted for the `onboard_project` result line.
+pub(super) fn onboard_counts(sheet: &Changeset) -> usize {
+    sheet
+        .items()
+        .iter()
+        .filter(|item| matches!(item.kind(), ChangeKind::ProposeRule { .. }))
+        .count()
 }
 
 fn cap_lines(lines: &[String]) -> String {

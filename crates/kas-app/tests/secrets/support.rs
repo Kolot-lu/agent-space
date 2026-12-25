@@ -2,12 +2,12 @@
 
 use kas_app::ports::SecretStore;
 use kas_app::testing::{
-    FakeEnvFiles, FakeSecretRepo, InMemorySecretStore, RecordingEventBus, monogram_new_project,
+    FakeSecretRepo, InMemorySecretStore, RecordingEventBus, monogram_new_project,
     rejecting_memory_deps, write_bare_git_dir,
 };
 use kas_app::{
-    CoordinatorService, Deps, EnvImport, EnvImportItem, MailboxService, NewSecret, ProjectService,
-    SecretRedaction, SecretsService, SettingsService,
+    CoordinatorService, Deps, MailboxService, NewSecret, ProjectService, SecretRedaction,
+    SecretsService, SettingsService,
 };
 use kas_domain::{
     ModelChoice, ModelDefaults, ModelId, Project, ProjectId, ProviderId, SecretEnv, SecretName,
@@ -19,14 +19,12 @@ pub(crate) const LEAK: &str = "fake-leak-check-value";
 
 pub(crate) struct Fx {
     pub(crate) bus: Arc<RecordingEventBus>,
-    pub(crate) files: Arc<FakeEnvFiles>,
     pub(crate) store: Arc<InMemorySecretStore>,
     pub(crate) secrets: Arc<FakeSecretRepo>,
     pub(crate) service: SecretsService,
     pub(crate) deps: Deps,
     pub(crate) project: ProjectId,
     pub(crate) repo: kas_domain::RepoId,
-    pub(crate) repo_path: std::path::PathBuf,
     pub(crate) _git: tempfile::TempDir,
 }
 
@@ -48,25 +46,21 @@ pub(crate) async fn fixture() -> Fx {
         .await
         .expect("project");
     let repo = project.repos().first().expect("repo").clone();
-    let files = Arc::new(FakeEnvFiles::new());
     let store = Arc::new(InMemorySecretStore::new());
     let secrets = Arc::new(FakeSecretRepo::new());
     let service = SecretsService::new(
         deps.clone(),
         Arc::clone(&secrets) as Arc<dyn kas_app::SecretRepo>,
-        Arc::clone(&files) as Arc<dyn kas_app::ports::EnvFiles>,
         Arc::clone(&store) as Arc<dyn SecretStore>,
     );
     Fx {
         bus,
-        files,
         store,
         secrets,
         service,
         deps,
         project: project.id(),
         repo: repo.id(),
-        repo_path: repo.path().to_path_buf(),
         _git: git,
     }
 }
@@ -91,32 +85,6 @@ pub(crate) fn new_secret(scope: SecretScope, env: &str, secret_name: &str) -> Ne
 
 pub(crate) fn events_debug(bus: &RecordingEventBus) -> String {
     format!("{:?}", bus.published())
-}
-
-pub(crate) fn seed_env(fx: &Fx, relative: &str, text: &str, tracked: bool) {
-    fx.files.put(&fx.repo_path, relative, text, tracked);
-}
-
-pub(crate) fn import_request(
-    fx: &Fx,
-    relative: &str,
-    env: SecretEnv,
-    secret_name: &str,
-    description: &str,
-    overwrite: bool,
-    delete_source: bool,
-) -> EnvImport {
-    EnvImport {
-        repo: fx.repo,
-        relative: relative.into(),
-        env,
-        items: vec![EnvImportItem {
-            name: name(secret_name),
-            description: description.into(),
-        }],
-        overwrite,
-        delete_source,
-    }
 }
 
 pub(crate) struct RemoveFx {
@@ -177,7 +145,6 @@ pub(crate) async fn remove_fixture() -> RemoveFx {
     let secrets = Arc::new(SecretsService::new(
         deps.clone(),
         Arc::new(FakeSecretRepo::new()),
-        Arc::new(FakeEnvFiles::new()),
         Arc::clone(&store) as Arc<dyn SecretStore>,
     ));
     coordinator.bind_secrets(Arc::clone(&secrets));

@@ -163,8 +163,7 @@ pub(crate) async fn bind_ui_parts(parts: UiBind) -> WsStream {
     let bind_secrets = kas_server::testing::test_secrets_service(
         &deps,
         Arc::clone(&secrets) as Arc<dyn SecretStore>,
-    )
-    .0;
+    );
     let bind_forge = kas_server::testing::test_forge(&deps, Arc::clone(&bind_secrets), &review).0;
     let bind_autonomy = kas_server::testing::test_autonomy_service(
         &deps,

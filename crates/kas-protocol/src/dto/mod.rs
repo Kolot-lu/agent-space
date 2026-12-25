@@ -139,8 +139,7 @@ pub use rules::{
     RuleView, StaleReason, StaleRule,
 };
 pub use secrets::{
-    EnvFindingDto, EnvImportItemDto, EnvKeyDto, RepoStatusDto, SecretDto, SecretScopeDto,
-    SecretUseDto, SecretUseOutcomeDto,
+    EnvImportItemDto, RepoStatusDto, SecretDto, SecretScopeDto, SecretUseDto, SecretUseOutcomeDto,
 };
 pub use sessions::{
     LiveCap, PromptDelivery, QueuedStart, QueuedStartKind, SessionPolicy, SessionSlots,

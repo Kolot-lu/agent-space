@@ -1,8 +1,8 @@
-//! Secret metadata, vault values and `.env*` import.
+//! Secret metadata and vault values the user gives agents for local work.
 
 mod audit;
 mod checks;
-mod env;
+mod pending;
 mod presence;
 mod redact_repos;
 mod redaction;
@@ -11,7 +11,6 @@ mod resolve;
 mod service;
 mod types;
 
-pub(crate) use env::is_imported;
 pub use redact_repos::{
     RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,
 };
@@ -19,4 +18,4 @@ pub use redaction::SecretRedaction;
 pub(crate) use redaction::{mask_owned, mask_project_text, mask_record, mask_report};
 pub use resolve::{ResolvedSecrets, SecretOutcome, SecretRequest};
 pub use service::SecretsService;
-pub use types::{EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret};
+pub use types::NewSecret;

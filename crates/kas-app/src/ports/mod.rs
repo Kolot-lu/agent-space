@@ -158,7 +158,7 @@ pub use run_log::{
     TRUNCATED_MIDDLE_MARKER, search_numbered_lines,
 };
 pub use search_index::{SearchIndex, TRIVIAL_SYMBOL_MAX_CHARS, wants_vector};
-pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
+pub use secrets::SecretRepo;
 pub use sessions::{
     LiveCap, MAX_IDLE_MINUTES, MAX_LIVE_CAP, PromptDelivery, QueuedKind, QueuedStartView,
     SessionPolicy, SessionSlotsView,

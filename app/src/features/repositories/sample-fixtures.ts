@@ -1,7 +1,6 @@
 import type {
   Agent,
   ChangesetDto,
-  EnvFindingDto,
   Project,
   RepoStatusDto,
   RoleModelViewDto,
@@ -119,36 +118,6 @@ export function shopUses(): SecretUseDto[] {
       command: "pnpm test:e2e",
       at: NOW_MS - 18 * 60_000,
       outcome: "injected",
-    },
-  ];
-}
-
-export function shopFindings(): EnvFindingDto[] {
-  return [
-    {
-      repo: BACKEND_REPO,
-      relative: ".env",
-      env: "dev",
-      tracked: false,
-      example: false,
-      skipped_lines: 0,
-      keys: [
-        { name: "STRIPE_KEY", valid_name: true, imported: true },
-        { name: "REDIS_URL", valid_name: true, imported: false },
-        { name: "LOG_LEVEL", valid_name: false, imported: false },
-      ],
-    },
-    {
-      repo: FRONTEND_REPO,
-      relative: ".env.local",
-      env: "dev",
-      tracked: false,
-      example: false,
-      skipped_lines: 0,
-      keys: [
-        { name: "NEXT_PUBLIC_API_URL", valid_name: true, imported: true },
-        { name: "SENTRY_AUTH_TOKEN", valid_name: true, imported: false },
-      ],
     },
   ];
 }

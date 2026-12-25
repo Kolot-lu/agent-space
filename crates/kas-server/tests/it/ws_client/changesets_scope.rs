@@ -1,4 +1,4 @@
-//! Project scope and secret-value redaction for changeset wire commands.
+//! Project scope for changeset wire commands.
 
 use super::changesets_helpers::*;
 use super::*;
@@ -33,33 +33,6 @@ async fn changeset_id_from_another_project_is_not_found() {
     )
     .await;
     assert_not_found(&mut ws, RequestId(224)).await;
-}
-
-#[tokio::test]
-async fn import_changeset_output_omits_secret_values() {
-    let (mut ws, harness, git, agent) = connect_with_idle_agent("changesets-redact").await;
-    let _ = git;
-    let project = listed_project(&mut ws, RequestId(220)).await;
-    let repo = project.repos[0].id.clone();
-    plant_env(&harness, std::path::Path::new(&project.repos[0].path));
-    send_request(
-        &mut ws,
-        RequestId(225),
-        Command::ProposeChanges {
-            project: agent.project_id,
-            reason: "keys".into(),
-            items: vec![import_item(repo)],
-        },
-    )
-    .await;
-    let imported = expect_success(&mut ws, RequestId(225)).await;
-    assert_no_value_key(&serde_json::to_value(&imported).expect("json"));
-    let changeset = changeset_out(imported);
-    assert!(
-        !serde_json::to_string(&changeset)
-            .expect("text")
-            .contains("secret-value")
-    );
 }
 
 async fn propose_indexing(

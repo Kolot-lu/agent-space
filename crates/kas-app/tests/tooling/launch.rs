@@ -2,7 +2,7 @@
 
 use super::support::{name, owner, role, stdio_roles};
 use kas_app::testing::{
-    FakeConnector, FakeEnvFiles, FakeRepoFiles, FakeSecretRepo, FakeToolingRepo, FakeWorkspace,
+    FakeConnector, FakeRepoFiles, FakeSecretRepo, FakeToolingRepo, FakeWorkspace,
     InMemorySecretStore, RecordingEventBus, memory_deps_with_mcp, monogram_new_project,
     sample_model, write_bare_git_dir,
 };
@@ -53,7 +53,6 @@ async fn launch_fx() -> LaunchFx {
     let secrets = SecretsService::new(
         deps.clone(),
         Arc::new(FakeSecretRepo::new()),
-        Arc::new(FakeEnvFiles::new()),
         Arc::new(InMemorySecretStore::new()) as Arc<dyn SecretStore>,
     );
     let tooling = Arc::new(ToolingService::new(

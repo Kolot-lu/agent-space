@@ -3,8 +3,7 @@
 //! Protects against casual reads and backups, not against a user-level attacker
 //! on the same machine (the key file sits next to the ciphertext).
 
-use aes_gcm::aead::{Aead, AeadCore, KeyInit};
-use aes_gcm::{Aes256Gcm, Nonce};
+use super::cipher::{KEY_LEN, decrypt, encrypt, random_key, write_atomic};
 use kas_app::{AppError, AppResult, SecretStore};
 use kas_domain::{SecretKey, SecretValue};
 use std::collections::HashMap;
@@ -16,10 +15,6 @@ use std::sync::{Mutex, MutexGuard};
 const KEY_FILE: &str = "vault.key";
 const VAULT_FILE: &str = "vault.bin";
 const TEMP_FILE: &str = "vault.bin.tmp";
-const VERSION: u8 = 1;
-const KEY_LEN: usize = 32;
-const NONCE_LEN: usize = 12;
-const TAG_LEN: usize = 16;
 
 /// AES-256-GCM secret store backed by `vault.key` and `vault.bin` in one directory.
 ///
@@ -71,11 +66,15 @@ impl FileVaultSecretStore {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(HashMap::new()),
             Err(err) => return Err(storage(format!("read vault: {err}"))),
         };
-        decrypt_map(&self.key, &bytes)
+        let plaintext = decrypt(&self.key, &bytes, "vault.bin")?;
+        serde_json::from_slice(&plaintext)
+            .map_err(|_| storage("vault.bin contents are not a valid secret map".to_owned()))
     }
 
     fn save_map(&self, map: &HashMap<String, String>) -> AppResult<()> {
-        let bytes = encrypt_map(&self.key, map)?;
+        let plaintext = serde_json::to_vec(map)
+            .map_err(|_| storage("encode vault contents failed".to_owned()))?;
+        let bytes = encrypt(&self.key, &plaintext)?;
         write_atomic(&self.temp_path(), &self.vault_path(), &bytes)
     }
 }
@@ -136,8 +135,7 @@ fn key_from_bytes(bytes: &[u8]) -> AppResult<[u8; KEY_LEN]> {
 }
 
 fn create_key_file(path: &Path) -> AppResult<[u8; KEY_LEN]> {
-    let mut key = [0u8; KEY_LEN];
-    getrandom::fill(&mut key).map_err(|err| storage(format!("generate vault key: {err}")))?;
+    let key = random_key()?;
     write_key_file(path, &key)?;
     Ok(key)
 }
@@ -159,72 +157,4 @@ fn open_key_file(path: &Path) -> std::io::Result<File> {
         options.mode(0o600);
     }
     options.open(path)
-}
-
-fn encrypt_map(key: &[u8; KEY_LEN], map: &HashMap<String, String>) -> AppResult<Vec<u8>> {
-    let plaintext =
-        serde_json::to_vec(map).map_err(|_| storage("encode vault contents failed".to_owned()))?;
-    let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|_| storage("vault key is not a valid AES-256 key".to_owned()))?;
-    let mut nonce_bytes = [0u8; NONCE_LEN];
-    getrandom::fill(&mut nonce_bytes)
-        .map_err(|err| storage(format!("generate vault nonce: {err}")))?;
-    let nonce = nonce_from_bytes(&nonce_bytes)?;
-    let ciphertext = cipher
-        .encrypt(&nonce, plaintext.as_ref())
-        .map_err(|_| storage("encrypt vault failed".to_owned()))?;
-    let mut out = Vec::with_capacity(1 + NONCE_LEN + ciphertext.len());
-    out.push(VERSION);
-    out.extend_from_slice(&nonce_bytes);
-    out.extend_from_slice(&ciphertext);
-    Ok(out)
-}
-
-fn decrypt_map(key: &[u8; KEY_LEN], bytes: &[u8]) -> AppResult<HashMap<String, String>> {
-    if bytes.len() < 1 + NONCE_LEN + TAG_LEN {
-        return Err(storage("vault.bin is truncated or corrupted".to_owned()));
-    }
-    if bytes[0] != VERSION {
-        return Err(storage("vault.bin has an unsupported version".to_owned()));
-    }
-    let nonce = nonce_from_bytes(&bytes[1..=NONCE_LEN])?;
-    let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|_| storage("vault key is not a valid AES-256 key".to_owned()))?;
-    let plaintext = cipher
-        .decrypt(&nonce, &bytes[1 + NONCE_LEN..])
-        .map_err(|_| {
-            storage("vault.bin could not be decrypted (corrupt file or wrong key)".to_owned())
-        })?;
-    serde_json::from_slice(&plaintext)
-        .map_err(|_| storage("vault.bin contents are not a valid secret map".to_owned()))
-}
-
-fn nonce_from_bytes(bytes: &[u8]) -> AppResult<Nonce<<Aes256Gcm as AeadCore>::NonceSize>> {
-    bytes
-        .try_into()
-        .map_err(|_| storage("vault.bin has an invalid nonce".to_owned()))
-}
-
-fn write_atomic(temp: &Path, dest: &Path, bytes: &[u8]) -> AppResult<()> {
-    let result = write_temp_then_rename(temp, dest, bytes);
-    if result.is_err() {
-        let _ = fs::remove_file(temp);
-    }
-    result
-}
-
-fn write_temp_then_rename(temp: &Path, dest: &Path, bytes: &[u8]) -> AppResult<()> {
-    let mut file = File::create(temp).map_err(|err| storage(format!("write vault temp: {err}")))?;
-    file.write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .map_err(|err| storage(format!("sync vault temp: {err}")))?;
-    replace_file(temp, dest).map_err(|err| storage(format!("replace vault.bin: {err}")))
-}
-
-fn replace_file(temp: &Path, dest: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    {
-        let _ = fs::remove_file(dest);
-    }
-    fs::rename(temp, dest)
 }

@@ -3,12 +3,12 @@
 use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, ArchiveOptions, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits,
-    DevicePermission, DownloadSource, EnvImportItemDto, Estimate, ForgeSettingsDto, ImportChoice,
-    IsolationMode, McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults,
-    NoticeKindDto, PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput,
-    RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto,
-    SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto,
-    TemplateSourceDto, UpdateSettings, UsageGroupDto, UsageWindowDto,
+    DevicePermission, DownloadSource, Estimate, ForgeSettingsDto, ImportChoice, IsolationMode,
+    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
+    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
+    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TemplateSourceDto,
+    UpdateSettings, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
@@ -1492,30 +1492,6 @@ pub enum Command {
     DeleteSecret {
         /// Secret to delete.
         secret: SecretId,
-    },
-    /// Scans project repos for `.env*` files. Findings carry key names only.
-    /// Returns [`CommandOutput::EnvFindings`](crate::CommandOutput::EnvFindings).
-    ScanEnvFiles {
-        /// Project to scan.
-        project: ProjectId,
-    },
-    /// Imports selected keys from a re-read `.env*` file. Values come from the file.
-    /// Returns [`CommandOutput::EnvImported`](crate::CommandOutput::EnvImported).
-    ImportEnv {
-        /// Owning project.
-        project: ProjectId,
-        /// Repository that owns the file.
-        repo: RepoId,
-        /// Path relative to the repository root.
-        relative: String,
-        /// Environment label for the imported secrets.
-        env: String,
-        /// Keys to import with descriptions.
-        items: Vec<EnvImportItemDto>,
-        /// When false, existing secrets are left unchanged.
-        overwrite: bool,
-        /// Delete the source file after every value is stored.
-        delete_source: bool,
     },
     /// Newest injection rows of a project. Values are never included.
     /// Returns [`CommandOutput::SecretUses`](crate::CommandOutput::SecretUses).

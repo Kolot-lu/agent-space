@@ -1,7 +1,7 @@
 use super::*;
 use kas_app::LaunchSpec;
 use kas_app::NewSecret;
-use kas_app::testing::{FakeEnvFiles, secrets_service};
+use kas_app::testing::secrets_service;
 use kas_domain::{SecretEnv, SecretName, SecretScope, SecretValue};
 
 const VALUE: &str = "fake-spawn-secret-value";
@@ -19,8 +19,7 @@ async fn spawn_spec_has_exec_env_and_no_secret_value() {
     let mut fx = fixture();
     fx.deps.kas_bin = Some(std::path::PathBuf::from("/opt/kas"));
     let (_git, project) = create_project(&fx).await.unwrap();
-    let files = std::sync::Arc::new(FakeEnvFiles::new());
-    secrets_service(&fx.deps, &files)
+    secrets_service(&fx.deps)
         .create(
             project.id(),
             NewSecret {

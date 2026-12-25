@@ -23,6 +23,7 @@ pub(super) fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::SetRepoAccess { .. } => "set_repo_access",
         ChangeKind::SetPrimaryRepo { .. } => "set_primary_repo",
         ChangeKind::SetProjectIcon { .. } => "set_project_icon",
+        ChangeKind::ProposeSecret { .. } => "propose_secret",
     }
 }
 

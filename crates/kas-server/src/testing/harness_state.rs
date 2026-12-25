@@ -85,8 +85,6 @@ pub struct UiHarness {
     pub onboarding: Arc<kas_app::OnboardingService>,
     /// Scripted repo detector for onboarding tests.
     pub repo_detector: Arc<kas_app::testing::FakeRepoDetector>,
-    /// Planted `.env*` files for scan/import tests.
-    pub secret_files: Arc<kas_app::testing::FakeEnvFiles>,
     /// File that stores `{ "semantic_search": bool }` for this harness.
     pub semantic_settings: PathBuf,
     /// Shutdown handle wired into graceful serve.

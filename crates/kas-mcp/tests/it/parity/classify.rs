@@ -137,8 +137,6 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::CreateSecret { .. }
         | Command::UpdateSecret { .. }
         | Command::DeleteSecret { .. }
-        | Command::ScanEnvFiles { .. }
-        | Command::ImportEnv { .. }
         | Command::ListSecretUses { .. }
         | Command::SetSecretRoles { .. }
         | Command::RevealSecret { .. }
@@ -596,8 +594,6 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CreateSecret { .. } => "CreateSecret",
         Command::UpdateSecret { .. } => "UpdateSecret",
         Command::DeleteSecret { .. } => "DeleteSecret",
-        Command::ScanEnvFiles { .. } => "ScanEnvFiles",
-        Command::ImportEnv { .. } => "ImportEnv",
         Command::ListSecretUses { .. } => "ListSecretUses",
         Command::SetSecretRoles { .. } => "SetSecretRoles",
         Command::RevealSecret { .. } => "RevealSecret",

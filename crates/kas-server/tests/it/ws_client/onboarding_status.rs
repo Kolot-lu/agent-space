@@ -62,10 +62,11 @@ async fn create_project_onboards_in_the_background_and_reports_the_last_run() {
     let sheet = changeset_out(expect_success(&mut ws, RequestId(360)).await);
     assert!(sheet.reason.contains("automatically"));
     assert!(
-        sheet
+        !sheet
             .items
             .iter()
-            .any(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
+            .any(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. })),
+        "onboarding never proposes a .env import"
     );
 }
 

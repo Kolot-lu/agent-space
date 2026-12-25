@@ -5,7 +5,7 @@
 use kas_app::ports::{EnvGuardFiles, RepoFiles, SkillFiles, ToolingRepo};
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::testing::{
-    FakeConnector, FakeEnvFiles, FakeEnvGuardFiles, FakeMcpAccess, FakeRepoFiles, FakeSkillFiles,
+    FakeConnector, FakeEnvGuardFiles, FakeMcpAccess, FakeRepoFiles, FakeSkillFiles,
     FakeToolingRepo, FakeWorkspace, MemoryFakes, RecordingDeliverer, RecordingEventBus,
     mark_bare_git_committed, memory_deps_with_mcp, monogram_new_project, sample_model,
     secrets_service, write_bare_git_dir, write_skill_folder,
@@ -81,8 +81,7 @@ async fn base_fx(git: tempfile::TempDir, skills_dir: bool) -> Fx {
         .expect("project");
     let data = tempfile::tempdir().expect("data");
     let skill_files = Arc::new(FakeSkillFiles::new());
-    let env = Arc::new(FakeEnvFiles::new());
-    let secrets = secrets_service(&deps, &env);
+    let secrets = secrets_service(&deps);
     let tooling = Arc::new(ToolingService::new(
         deps.clone(),
         Arc::new(FakeToolingRepo::new()) as Arc<dyn ToolingRepo>,

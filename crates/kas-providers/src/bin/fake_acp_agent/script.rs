@@ -124,6 +124,9 @@ pub(crate) struct PermissionScript {
     /// Structured tool name (for example `mcp__kas__list_agents`); optional.
     #[serde(default)]
     pub(crate) tool_name: Option<String>,
+    /// File the tool call touches, sent as its one location; optional.
+    #[serde(default)]
+    pub(crate) path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

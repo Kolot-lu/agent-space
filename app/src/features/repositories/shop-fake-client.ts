@@ -16,7 +16,6 @@ import {
   SHOP_AGENTS,
   SHOP_PROJECT,
   SHOP_ROLES,
-  shopFindings,
   shopGrant,
   shopSecrets,
   shopStatuses,
@@ -134,15 +133,6 @@ function answer(command: Command, state: State): FakeReply {
       return { type: "agents", agents: SHOP_AGENTS };
     case "list_changesets":
       return { type: "changesets", changesets: state.grants() };
-    case "scan_env_files":
-      return { type: "env_findings", findings: shopFindings() };
-    case "import_env":
-      return {
-        type: "env_imported",
-        imported: command.items.map((item) => item.name),
-        skipped_existing: [],
-        deleted_source: command.delete_source,
-      };
     case "reveal_secret":
       return reveal(state);
     case "rotate_secret":

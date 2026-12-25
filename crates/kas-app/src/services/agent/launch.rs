@@ -21,6 +21,7 @@ impl AgentService {
         )?;
         let sink = self.make_sink(id);
         let mut spec = launch_spec(agent, &cwd, resume_session, endpoint);
+        self.fill_protected_env_roots(&mut spec, agent).await?;
         self.deps.launch.prepare(&mut spec).await?;
         super::exec_env::add_exec_env(&mut spec, self.deps.kas_bin.as_deref());
         self.fill_extra_mcp(&mut spec, agent).await?;
@@ -52,6 +53,7 @@ fn launch_spec(
         extra_mcp: Vec::new(),
         extra_dirs: extra_dirs(agent, cwd),
         read_dirs: read_dirs(agent),
+        protected_env_roots: Vec::new(),
     }
 }
 

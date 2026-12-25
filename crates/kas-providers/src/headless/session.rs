@@ -25,6 +25,8 @@ pub(super) struct HeadlessSession {
     extra_env: ProcessEnv,
     binary_override: Option<std::path::PathBuf>,
     local_offset: UtcOffset,
+    /// Arguments added to every turn (Claude `--settings` with `.env*` deny rules).
+    extra_args: Vec<String>,
 }
 
 impl HeadlessSession {
@@ -48,7 +50,14 @@ impl HeadlessSession {
             extra_env,
             binary_override,
             local_offset: registry.local_offset(),
+            extra_args: Vec::new(),
         }
+    }
+
+    /// Adds arguments passed before the prompt on every turn.
+    pub(super) fn with_args(mut self, args: Vec<String>) -> Self {
+        self.extra_args = args;
+        self
     }
 
     async fn run_turn(&self, prompt: String) -> ProviderResult<()> {
@@ -62,6 +71,7 @@ impl HeadlessSession {
         let binary = override_binary.unwrap_or_else(|| self.profile.headless_binary().clone());
         let mut spec = ProcessSpec::new(binary, &self.cwd)
             .args(self.profile.headless_args().iter().cloned())
+            .args(self.extra_args.iter().cloned())
             .args([prompt])
             .env(
                 self.profile

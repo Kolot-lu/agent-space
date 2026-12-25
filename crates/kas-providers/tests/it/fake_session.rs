@@ -288,6 +288,8 @@ mod attachments;
 mod compaction;
 #[path = "fake_session/effort.rs"]
 mod effort;
+#[path = "fake_session/env_guard.rs"]
+mod env_guard;
 #[path = "fake_session/follow_up.rs"]
 mod follow_up;
 #[path = "fake_session/instant_answer.rs"]

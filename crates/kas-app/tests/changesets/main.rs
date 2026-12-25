@@ -8,6 +8,7 @@ mod copy;
 mod flow;
 mod repos;
 mod roles;
+mod secret_proposal;
 mod support;
 mod system;
 mod view;
@@ -17,7 +18,7 @@ use kas_app::{AppError, AppEvent};
 use kas_domain::{
     AutonomyMode, AutonomyPolicy, Budget, ChangeAuthor, ChangeClass, ChangeKind, ItemStatus,
 };
-use support::{agent_author, feed_len, fixture, import_kind, plant_env, propose, role};
+use support::{agent_author, feed_len, fixture, propose, role};
 
 fn raise_auto() -> AutonomyPolicy {
     AutonomyPolicy::new(AutonomyMode::Auto, 3, Budget::default()).expect("policy")
@@ -40,14 +41,12 @@ async fn feed_and_events(fx: &support::Fx) -> (usize, usize) {
 #[tokio::test]
 async fn agent_propose_leaves_sensitive_pending() {
     let fx = fixture().await;
-    plant_env(&fx);
     let sheet = propose(
         &fx,
         agent_author(&fx),
         "agent batch",
         vec![
             ChangeKind::StartIndexing,
-            import_kind(&fx),
             ChangeKind::SetAutonomy {
                 policy: raise_auto(),
             },
@@ -56,9 +55,6 @@ async fn agent_propose_leaves_sensitive_pending() {
     .await;
     assert!(applied(sheet.items()[0].status()));
     assert!(matches!(sheet.items()[1].status(), ItemStatus::Pending));
-    assert!(matches!(sheet.items()[2].status(), ItemStatus::Pending));
-    let secrets = fx.secrets.list(fx.project, None, None).await.expect("list");
-    assert!(secrets.is_empty(), "{secrets:?}");
     assert!(
         sheet
             .items()
@@ -71,7 +67,6 @@ async fn agent_propose_leaves_sensitive_pending() {
 #[tokio::test]
 async fn user_propose_applies_every_item() {
     let fx = fixture().await;
-    plant_env(&fx);
     let sheet = propose(
         &fx,
         ChangeAuthor::User,
@@ -81,7 +76,9 @@ async fn user_propose_applies_every_item() {
                 role: role(),
                 choice: Some(sample_model()),
             },
-            import_kind(&fx),
+            ChangeKind::SetAutonomy {
+                policy: raise_auto(),
+            },
         ],
     )
     .await;

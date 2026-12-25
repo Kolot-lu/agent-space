@@ -17,37 +17,25 @@ use std::sync::{Arc, Mutex};
 pub struct SecretsService {
     pub(super) deps: Deps,
     secrets: Arc<dyn SecretRepo>,
-    env_files: Arc<dyn crate::ports::EnvFiles>,
     pub(super) store: Arc<dyn SecretStore>,
     pub(super) presence: Arc<dyn UserPresence>,
     pub(super) once_grants: Arc<Mutex<HashSet<(AgentId, SecretId)>>>,
 }
 
 impl SecretsService {
-    /// Builds a service over shared deps, metadata, `.env*` files and the vault.
+    /// Builds a service over shared deps, metadata and the vault.
     #[must_use]
-    pub fn new(
-        deps: Deps,
-        secrets: Arc<dyn SecretRepo>,
-        env_files: Arc<dyn crate::ports::EnvFiles>,
-        store: Arc<dyn SecretStore>,
-    ) -> Self {
+    pub fn new(deps: Deps, secrets: Arc<dyn SecretRepo>, store: Arc<dyn SecretStore>) -> Self {
         Self {
             deps,
             secrets,
-            env_files,
             store,
             presence: Arc::new(UnavailablePresence),
             once_grants: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 
-    /// Env-files port used by scan and import.
-    pub(super) fn env_files(&self) -> &dyn crate::ports::EnvFiles {
-        self.env_files.as_ref()
-    }
-
-    /// Metadata repo used by scan, import and resolve.
+    /// Metadata repo used by resolve.
     pub(super) fn secrets(&self) -> &dyn SecretRepo {
         self.secrets.as_ref()
     }
@@ -170,17 +158,6 @@ impl SecretsService {
         self.update(scope, id, None, Some(value)).await
     }
 
-    /// Records the import path of a secret.
-    ///
-    /// # Errors
-    /// Returns not-found or storage failures.
-    pub(super) async fn set_source(&self, id: SecretId, source: String) -> AppResult<Secret> {
-        let mut secret = self.require_secret(id).await?;
-        secret.set_source(Some(source));
-        self.secrets.save(&secret).await?;
-        Ok(secret)
-    }
-
     /// Deletes metadata and the vault value.
     ///
     /// # Errors
@@ -236,7 +213,23 @@ impl SecretsService {
         if secret.project() != project {
             return Ok(None);
         }
-        self.store.get(&secret.key())
+        self.read_value(&secret)
+    }
+
+    /// Vault value of `secret`. A value read from a legacy per-key keychain item (moved into
+    /// the vault bundle by this read) marks the project's redaction cache stale, because the
+    /// cache only reads already loaded values.
+    pub(super) fn read_value(&self, secret: &Secret) -> AppResult<Option<SecretValue>> {
+        if let Some(value) = self.store.get_loaded(&secret.key())? {
+            return Ok(Some(value));
+        }
+        let value = self.store.get(&secret.key())?;
+        if value.is_some()
+            && let Some(redaction) = self.deps.redaction.get()
+        {
+            redaction.mark_stale(secret.project());
+        }
+        Ok(value)
     }
 
     /// Secret metadata by id, without the vault value.

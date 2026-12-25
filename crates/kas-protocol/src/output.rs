@@ -545,20 +545,6 @@ pub enum CommandOutput {
         /// Secret metadata.
         secret: dto::SecretDto,
     },
-    /// `.env*` files found while scanning a project. Values are never included.
-    EnvFindings {
-        /// Findings in repo and path order.
-        findings: Vec<dto::EnvFindingDto>,
-    },
-    /// Outcome of importing selected keys from an `.env*` file.
-    EnvImported {
-        /// Names stored or overwritten.
-        imported: Vec<String>,
-        /// Names left unchanged because they already existed.
-        skipped_existing: Vec<String>,
-        /// Whether the source file was deleted.
-        deleted_source: bool,
-    },
     /// Newest secret injections of a project. Values are never included.
     SecretUses {
         /// Audit rows, newest first.

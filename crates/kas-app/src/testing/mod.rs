@@ -9,7 +9,6 @@ mod context;
 mod delivery;
 mod deps;
 mod device_crypto;
-mod env_files;
 mod env_guard;
 mod event_log;
 mod folder_scan;
@@ -61,8 +60,7 @@ pub use deps::{
     rejecting_memory_deps, sample_model, sample_worker, spawn_sample_worker, write_bare_git_dir,
 };
 pub use device_crypto::FakeDeviceCrypto;
-pub use env_files::FakeEnvFiles;
-pub use env_guard::FakeEnvGuardFiles;
+pub use env_guard::{EnvGuardCall, FakeEnvGuardFiles};
 pub use event_log::InMemoryEventLog;
 pub use folder_scan::FakeFolderScanner;
 pub use forge::FakeForge;
@@ -100,8 +98,8 @@ pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use service_fx::{ServiceBundle, service_bundle};
 pub use settings_fx::{
     allowed_connector, autonomy_service, autonomy_with_notes, deps_with_connector, load_settings,
-    memory_and_rules, secrets_service, tooling_on_fakes, tooling_service, tooling_service_at,
-    two_named_projects,
+    memory_and_rules, secrets_service, secrets_service_with_vault, tooling_on_fakes,
+    tooling_service, tooling_service_at, two_named_projects,
 };
 pub use skill_files::FakeSkillFiles;
 pub use skill_folder::write_skill_folder;

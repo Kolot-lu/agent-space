@@ -28,25 +28,12 @@ fn changeset_of(output: CommandOutput) -> ChangesetDto {
     }
 }
 
-fn import_keys(sheet: &ChangesetDto) -> (ItemStatusDto, Vec<String>) {
-    let imports: Vec<_> = sheet
+/// True when `sheet` carries a `.env` import item (onboarding never proposes one).
+pub(crate) fn has_import(sheet: &ChangesetDto) -> bool {
+    sheet
         .items
         .iter()
-        .filter(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
-        .collect();
-    assert_eq!(imports.len(), 1);
-    match &imports[0].kind {
-        ChangeKindDto::ImportSecrets {
-            items, relative, ..
-        } => {
-            assert_eq!(relative, ".env");
-            (
-                imports[0].status,
-                items.iter().map(|entry| entry.name.clone()).collect(),
-            )
-        }
-        other => panic!("expected import, got {other:?}"),
-    }
+        .any(|item| matches!(item.kind, ChangeKindDto::ImportSecrets { .. }))
 }
 
 fn propose_stacks() -> serde_json::Value {
@@ -141,8 +128,7 @@ fn applied_rules(sheet: &ChangesetDto) -> usize {
         .count()
 }
 
-/// The automatic run proposes the rules and the import; a manual re-run adds no rules but
-/// offers the import again, so the sheet the onboarding screen opens lists it.
+/// The automatic run proposes the rules and no `.env` import; a manual re-run adds no rules.
 /// Returns the automatic and the manual changeset ids.
 pub(crate) async fn assert_scan(
     ui: &mut crate::common::SeenUi,
@@ -154,15 +140,12 @@ pub(crate) async fn assert_scan(
     assert!(matches!(auto.items[0].kind, ChangeKindDto::StartIndexing));
     assert_eq!(auto.items[0].status, ItemStatusDto::Applied);
     assert_eq!(applied_rules(&auto), 2);
-    let (status, mut keys) = import_keys(&auto);
-    assert_eq!(status, ItemStatusDto::Pending);
-    keys.sort();
-    assert_eq!(keys, ["API_TOKEN", "DB_PASSWORD"]);
+    assert!(!has_import(&auto));
     let findings = crate::common::onboard_now(ui, project, 3).await;
     let sheet = load_sheet(ui, project, &findings.id, 4).await;
     assert!(matches!(sheet.items[0].kind, ChangeKindDto::StartIndexing));
     assert_eq!(applied_rules(&sheet), 0);
-    assert_eq!(import_keys(&sheet).0, ItemStatusDto::Pending);
+    assert!(!has_import(&sheet));
     match ui
         .request(
             5,
@@ -246,31 +229,9 @@ pub(crate) async fn play_coordinator(
     vec![findings_text, proposed_text, refused_text]
 }
 
-pub(crate) async fn approve_secrets(
-    ui: &mut crate::common::SeenUi,
-    project: ProjectId,
-    sheet_id: ChangesetId,
-) {
-    let approved = changeset_of(
-        ui.request(
-            7,
-            Command::ApproveChange {
-                project: project.clone(),
-                id: sheet_id,
-                index: None,
-            },
-        )
-        .await,
-    );
-    assert_eq!(import_keys(&approved).0, ItemStatusDto::Applied);
-    let names: Vec<_> = crate::common::stored_secrets(ui, &project, 8)
-        .await
-        .into_iter()
-        .map(|secret| secret.name)
-        .collect();
+/// Onboarding stored no secret: the user adds them on the Secrets screen.
+pub(crate) async fn assert_no_secrets_stored(ui: &mut crate::common::SeenUi, project: &ProjectId) {
+    let stored = crate::common::stored_secrets(ui, project, 8).await;
     ui.drain_quiet().await;
-    assert!(
-        names.iter().any(|name| name == "API_TOKEN")
-            && names.iter().any(|name| name == "DB_PASSWORD")
-    );
+    assert!(stored.is_empty(), "{stored:?}");
 }
