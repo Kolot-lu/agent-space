@@ -7,16 +7,27 @@ use std::cmp::Reverse;
 /// At most this many candidates are kept, best first.
 const MAX_ICONS: usize = 10;
 /// Folders whose images are test data or samples, never the project's own logo.
+/// Also tool output (coverage reports, storybook builds) that ships the tool's own favicon.
 const SKIP_PARTS: &[&str] = &[
     "test",
     "tests",
     "__tests__",
+    "__mocks__",
+    "__snapshots__",
+    "e2e",
     "fixtures",
     "fixture",
     "examples",
     "example",
     "samples",
     "docs",
+    "coverage",
+    "lcov-report",
+    ".nyc_output",
+    "storybook-static",
+    "out",
+    ".next",
+    "tmp",
 ];
 /// Folders where projects usually keep their brand images.
 const BRAND_PARTS: &[&str] = &[
@@ -49,6 +60,7 @@ pub(crate) fn detect_icons(scan: &Scan) -> Vec<IconFound> {
                     path: file.rel.clone(),
                     format,
                     size: file.size,
+                    score,
                 },
             ))
         })

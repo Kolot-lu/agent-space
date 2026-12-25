@@ -35,6 +35,7 @@ pub(crate) mod plan_write;
 mod project_identity;
 mod project_ops;
 mod question_fmt;
+mod role_model_reply;
 mod rules;
 mod secrets;
 mod settings_parse;

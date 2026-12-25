@@ -143,7 +143,7 @@ impl ProjectRepo for SqliteProjectRepo {
                     id: project_id,
                 });
             }
-            delete_project_data(&tx, project_id.as_str())?;
+            delete_project_data(&tx, project_id.as_str(), ProjectDelete::Removal)?;
             tx.commit().map_err(StoreError::from)?;
             Ok(())
         })
@@ -151,41 +151,124 @@ impl ProjectRepo for SqliteProjectRepo {
     }
 }
 
-/// Removes every row of a project and the project itself, inside the caller's transaction.
-pub(crate) fn delete_project_data(conn: &rusqlite::Connection, project: &str) -> AppResult<()> {
-    const STATEMENTS: &[&str] = &[
-        "DELETE FROM agent_events WHERE agent_id IN (
-            SELECT id FROM agents WHERE project_id = ?1
-         )",
-        "DELETE FROM permission_requests WHERE agent_id IN (
-            SELECT id FROM agents WHERE project_id = ?1
-         )",
-        "DELETE FROM agents WHERE project_id = ?1",
-        "DELETE FROM tasks WHERE project_id = ?1",
-        "DELETE FROM messages WHERE project_id = ?1",
-        "DELETE FROM memory_records WHERE project_id = ?1",
-        "DELETE FROM code_files WHERE project_id = ?1",
-        "DELETE FROM module_summaries WHERE project_id = ?1",
-        "DELETE FROM search_chunks WHERE project_id = ?1",
-        "DELETE FROM storage_marks WHERE project_id = ?1",
-        "DELETE FROM reports WHERE project_id = ?1",
-        "DELETE FROM feed_entries WHERE project_id = ?1",
-        "DELETE FROM project_autonomy WHERE project_id = ?1",
-        "DELETE FROM secret_uses WHERE project_id = ?1",
-        "DELETE FROM secrets WHERE project_id = ?1",
-        "DELETE FROM changesets WHERE project_id = ?1",
-        "DELETE FROM onboarding_findings WHERE project_id = ?1",
-        "DELETE FROM questions WHERE project_id = ?1",
-        "DELETE FROM usage_entries WHERE project_id = ?1",
-        "DELETE FROM token_budgets WHERE project_id = ?1",
-        "DELETE FROM task_reviews WHERE project_id = ?1",
-        "DELETE FROM projects WHERE id = ?1",
-    ];
+/// Tables with a `project_id` column that an archive Replace also clears. Children first.
+const REPLACED_TABLES: &[&str] = &[
+    "agents",
+    "tasks",
+    "messages",
+    "memory_records",
+    "code_files",
+    "module_summaries",
+    "search_chunks",
+    "storage_marks",
+    "reports",
+    "feed_entries",
+    "project_autonomy",
+    "secret_uses",
+    "secrets",
+    "changesets",
+    "onboarding_findings",
+    "questions",
+    "usage_entries",
+    "token_budgets",
+    "task_reviews",
+];
+
+/// Tables with a `project_id` column cleared only when the project is removed. An archive
+/// Replace keeps them (settings, tooling and history merge with the archive rows).
+const REMOVED_ONLY_TABLES: &[&str] = &[
+    "command_output_bytes",
+    "code_symbols",
+    "project_identity_undo",
+    "attachments",
+    "uploads",
+    "forge_links",
+    "merge_entries",
+    "mcp_servers",
+    "skills",
+    "plan_edges",
+    "plan_nodes",
+    "plan_phases",
+    "settings_last_used",
+    "settings_project",
+    "settings_role",
+];
+
+/// Rows that belong to a project through a parent row; deleted before the parents.
+const CHILD_STATEMENTS: &[&str] = &[
+    "DELETE FROM agent_events WHERE agent_id IN (
+        SELECT id FROM agents WHERE project_id = ?1
+     )",
+    "DELETE FROM permission_requests WHERE agent_id IN (
+        SELECT id FROM agents WHERE project_id = ?1
+     )",
+];
+
+/// Child rows cleared only on removal, before their parents.
+const REMOVED_ONLY_CHILDREN: &[&str] = &[
+    "DELETE FROM context_snapshots WHERE agent_id IN (
+        SELECT id FROM agents WHERE project_id = ?1
+     ) OR task_id IN (SELECT id FROM tasks WHERE project_id = ?1)",
+    "DELETE FROM preview_screenshots WHERE agent_id IN (
+        SELECT id FROM agents WHERE project_id = ?1
+     )",
+    "DELETE FROM task_skills WHERE task_id IN (
+        SELECT id FROM tasks WHERE project_id = ?1
+     )",
+    "DELETE FROM rule_meta WHERE record_id IN (
+        SELECT id FROM memory_records WHERE project_id = ?1
+     )",
+    "DELETE FROM budget_warnings WHERE budget_id IN (
+        SELECT id FROM token_budgets WHERE project_id = ?1
+     )",
+];
+
+/// How much of a project [`delete_project_data`] removes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProjectDelete {
+    /// The project is removed: every row keyed by it goes, `vector_keys` with the vectors.
+    Removal,
+    /// An archive Replace: the rows the archive brings back; settings and tooling stay.
+    ArchiveReplace,
+}
+
+/// Every table a removal clears by `project_id` (`vector_keys` goes with the vectors).
+#[cfg(test)]
+pub(crate) fn removed_tables() -> Vec<&'static str> {
+    let mut all = REPLACED_TABLES.to_vec();
+    all.extend_from_slice(REMOVED_ONLY_TABLES);
+    all.push("vector_keys");
+    all
+}
+
+/// Removes the rows of a project and the project itself, inside the caller's transaction.
+pub(crate) fn delete_project_data(
+    conn: &rusqlite::Connection,
+    project: &str,
+    scope: ProjectDelete,
+) -> AppResult<()> {
     crate::repos::memory::purge_project_vectors(conn, project)?;
-    for sql in STATEMENTS {
+    let removal = scope == ProjectDelete::Removal;
+    let children = CHILD_STATEMENTS
+        .iter()
+        .chain(REMOVED_ONLY_CHILDREN.iter().filter(|_| removal));
+    for sql in children {
         conn.execute(sql, params![project])
             .map_err(StoreError::from)?;
     }
+    let tables = REMOVED_ONLY_TABLES
+        .iter()
+        .filter(|_| removal)
+        .chain(REPLACED_TABLES.iter());
+    for table in tables {
+        conn.execute(
+            &format!("DELETE FROM {table} WHERE project_id = ?1"),
+            params![project],
+        )
+        .map_err(StoreError::from)?;
+    }
+    conn.execute("DELETE FROM projects WHERE id = ?1", params![project])
+        .map_err(StoreError::from)?;
     Ok(())
 }
 
@@ -197,3 +280,7 @@ fn forge_column(project: &Project) -> AppResult<Option<String>> {
     }
     to_json(forge).map(Some).map_err(AppError::from)
 }
+
+#[cfg(test)]
+#[path = "project_delete_tests.rs"]
+mod delete_tests;

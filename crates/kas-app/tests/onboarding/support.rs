@@ -27,6 +27,7 @@ pub(crate) struct Fx {
     pub files: Arc<FakeRepoFiles>,
     pub detector: Arc<FakeRepoDetector>,
     pub env_files: Arc<FakeEnvFiles>,
+    pub secrets: Arc<kas_app::SecretsService>,
     pub rules: Arc<RulesService>,
     pub changesets: Arc<ChangesetService>,
     pub service: Arc<OnboardingService>,
@@ -58,10 +59,10 @@ pub(crate) async fn fixture() -> Fx {
     let settings = load_settings(&connector, &bus).await;
     let (memory, rules, fakes) = memory_and_rules(&deps);
     let files = Arc::clone(&fakes.files);
-    let secrets = secrets_service(&deps, &env_files);
+    let secrets = Arc::new(secrets_service(&deps, &env_files));
     let tooling = Arc::new(tooling_service(
         &deps,
-        secrets.clone(),
+        (*secrets).clone(),
         &files,
         &Arc::new(FakeToolingRepo::new()),
     ));
@@ -79,7 +80,7 @@ pub(crate) async fn fixture() -> Fx {
             settings,
             rules: Arc::clone(&rules),
             memory,
-            secrets: Arc::new(secrets),
+            secrets: Arc::clone(&secrets),
             autonomy,
             agents,
             tooling,
@@ -102,6 +103,7 @@ pub(crate) async fn fixture() -> Fx {
         files,
         detector,
         env_files,
+        secrets,
         rules,
         changesets,
         service,
@@ -145,6 +147,7 @@ pub(crate) fn env_file(path: &str, env: &str, example: bool, keys: &[&str]) -> E
         env: env.into(),
         example,
         keys: keys.iter().map(|key| (*key).to_owned()).collect(),
+        empty_keys: Vec::new(),
         skipped_lines: 0,
         offered: false,
         skip_reason: None,

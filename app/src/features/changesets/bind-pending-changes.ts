@@ -10,28 +10,26 @@ export type PendingChanges = {
 const PENDING_LIMIT = 50;
 
 /**
- * Loads open changesets, reports the pending item count and the first pending
- * changeset, and reloads on `changeset_changed` for `project`.
+ * Loads open changesets and reloads on `changeset_changed` for `project`.
+ * Errors report an empty list.
  */
-export function bindPendingChanges(
+export function bindOpenChangesets(
   client: DaemonClient,
   project: ProjectId,
-  onChange: (next: PendingChanges) => void,
+  onChange: (sheets: readonly ChangesetDto[]) => void,
 ): () => void {
   let alive = true;
   const load = () => {
     void listChangesets(client, project, true, PENDING_LIMIT).then(
       (sheets) => {
-        if (!alive) {
-          return;
+        if (alive) {
+          onChange(sheets);
         }
-        onChange(summarizePending(sheets));
       },
       () => {
-        if (!alive) {
-          return;
+        if (alive) {
+          onChange([]);
         }
-        onChange({ count: 0, firstId: null });
       },
     );
   };
@@ -47,7 +45,19 @@ export function bindPendingChanges(
   };
 }
 
-function summarizePending(sheets: readonly ChangesetDto[]): PendingChanges {
+/**
+ * Reports the pending item count and the first pending changeset of `project`.
+ */
+export function bindPendingChanges(
+  client: DaemonClient,
+  project: ProjectId,
+  onChange: (next: PendingChanges) => void,
+): () => void {
+  return bindOpenChangesets(client, project, (sheets) => onChange(summarizePending(sheets)));
+}
+
+/** Pending item count and the first changeset with pending items. */
+export function summarizePending(sheets: readonly ChangesetDto[]): PendingChanges {
   const count = sheets.reduce(
     (sum, sheet) => sum + pendingItemCount(sheet.items),
     0,

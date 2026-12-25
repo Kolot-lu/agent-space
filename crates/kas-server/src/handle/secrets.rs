@@ -117,6 +117,9 @@ impl Handler {
         };
         self.with_project_id(call.project, |id| async move {
             match self.secrets.import_env(id, request).await {
+                Ok(result) if result.failure_summary().is_some() => failure(
+                    kas_app::AppError::Validation(result.failure_summary().unwrap_or_default()),
+                ),
                 Ok(result) => {
                     let (imported, skipped_existing, source_deleted) = mapping::imported(&result);
                     Outcome::Success {

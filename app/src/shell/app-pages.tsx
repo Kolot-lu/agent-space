@@ -1,12 +1,10 @@
 import { Text, View } from "nsh";
-import { reviewChangesetId } from "../features/changesets";
 import { CommandsScreen } from "../features/commands";
 import { GalleryScreen } from "../features/gallery/gallery-screen";
 import { ProjectsScreen } from "../features/projects";
 import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
 import { AppSettingsPage } from "./app-settings-page";
-import { ChangesetReviewHost } from "./changeset-review-host";
 import { projectDeviceList } from "./project-devices";
 import { SessionProviders } from "./session-providers";
 
@@ -44,7 +42,9 @@ export function AppPages(props: { readonly session: AppSession }) {
         />
       </If>
       <If when={session.screen() === "workspace"}>
-        <WorkspacePage session={session} />
+        <View class="flex-1">
+          <WorkspaceMissing />
+        </View>
       </If>
       <If when={session.screen() === "gallery"}>
         <GalleryScreen />
@@ -72,21 +72,7 @@ export function AppPages(props: { readonly session: AppSession }) {
   );
 }
 
-/** Workspace screen without its panes: a change set under review, or no project to show. */
-function WorkspacePage(props: { readonly session: AppSession }) {
-  const session = props.session;
-  return (
-    <View class="flex-1">
-      <If
-        when={reviewChangesetId() != null && session.currentProject() != null && session.clientRef() != null}
-        else={<WorkspaceMissing />}
-      >
-        <ChangesetReviewHost project={session.currentProject()!} client={session.clientRef()!} />
-      </If>
-    </View>
-  );
-}
-
+/** Workspace screen without its panes: no project to show. */
 function WorkspaceMissing() {
   return (
     <View testID="workspace-missing" class="flex-1 items-center justify-center">

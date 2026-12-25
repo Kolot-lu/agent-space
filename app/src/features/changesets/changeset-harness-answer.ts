@@ -36,7 +36,9 @@ export function answerHarness(
     isHistoryMode(mode) && log.value !== ""
       ? `${log.value}\n${encoded}`
       : encoded;
-  last.set(log.value);
+  // Commands are often sent from an effect; show them after that run, not inside it.
+  const shown = log.value;
+  queueMicrotask(() => last.set(shown));
   if (isHistoryMode(mode)) {
     return answerHistory(command, history);
   }

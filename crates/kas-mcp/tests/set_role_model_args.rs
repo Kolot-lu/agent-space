@@ -79,7 +79,7 @@ async fn set_role_model_schema_and_args_table() {
         (
             "remove override",
             r#"{"role":"core","remove":true}"#,
-            "resolved worker",
+            "role core provider=fake model=resolved-worker (no override; project default)",
         ),
     ];
     for (label, args, expect) in cases {

@@ -20,6 +20,8 @@ test("screenshots of onboarding, review and the pending badge", async () => {
     height: 900,
     colorScheme: "light",
   });
+  await onboard.waitFor("id:onboarding-start");
+  await onboard.press("id:onboarding-start");
   await onboard.waitUntil(() =>
     appTexts(onboard).some((text) => text.includes("1 repo found")),
   );

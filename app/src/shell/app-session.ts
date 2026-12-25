@@ -268,7 +268,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     updates,
     pendingPermissionCount,
     quickSwitcherOpen,
-    setPendingPermissionCount: pending.setCount,
+    bindPendingPermissionCount: pending.bindCount,
     bindOpenFirstPendingPermission: pending.bindOpenFirst,
     openFirstPendingPermission: pending.openFirst,
     bindOpenWaitingAgent: pending.bindOpenAgent,

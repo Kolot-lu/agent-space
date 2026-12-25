@@ -29,8 +29,13 @@ pub(super) fn format_findings(findings: &[(RepoId, RepoFindings)], project: &Pro
             lines.push(format!("rule file: {}", file.path.display()));
         }
         for file in &found.env_files {
+            let empty = if file.empty_keys.is_empty() {
+                String::new()
+            } else {
+                format!(", {} empty values skipped", file.empty_keys.len())
+            };
             lines.push(format!(
-                "env file: {} ({} keys, env {}) {}",
+                "env file: {} ({} keys{empty}, env {}) {}",
                 file.path.display(),
                 file.keys.len(),
                 file.env,

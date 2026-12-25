@@ -14,6 +14,7 @@ import type {
 } from "../../generated";
 import type { CommandsStore } from "../commands";
 import type { SessionsStore } from "../sessions";
+import { ChangesPage } from "../changesets";
 import { MemoryScreen } from "../memory";
 import { MessagesScreen, messageNav } from "../messages";
 import { PlanScreen } from "../plan";
@@ -184,6 +185,13 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
               settings: (section) => props.onOpenSettingsSection?.(section),
             }),
           }}
+        />
+      </If>
+      <If when={props.selection.type === "changes"}>
+        <ChangesPage
+          client={props.client}
+          project={props.project.id}
+          onClose={() => props.onSelectFeed?.()}
         />
       </If>
       <If when={props.selection.type === "memory"}>

@@ -5,10 +5,13 @@ export { ChangesetReviewScreen } from "./changeset-review-screen";
 export { OnboardingScreen } from "./onboarding-screen";
 export { OnboardEntry, FeedOnboardEmpty } from "./onboard-entry";
 export { bindPendingChanges } from "./bind-pending-changes";
+export { ChangesPage, CHANGES_SUBTITLE } from "./changes-page";
+export { createChangesSection } from "./changes-section";
 export { PendingChangesBadge } from "./pending-changes-badge";
 export { bindFeedOnboardOffer } from "./feed-onboard-gate";
 export {
-  closeChangesetReview,
+  clearChangesetPick,
   openChangesetReview,
-  reviewChangesetId,
+  selectChangeset,
+  selectedChangesetId,
 } from "./review-route";

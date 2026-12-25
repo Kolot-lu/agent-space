@@ -55,7 +55,7 @@ pub use permission::SqlitePermissionRepo;
 pub use plan::SqlitePlanRepo;
 pub use preview::SqlitePreviewRepo;
 pub use project::SqliteProjectRepo;
-pub(crate) use project::delete_project_data;
+pub(crate) use project::{ProjectDelete, delete_project_data};
 pub use questions::SqliteQuestionRepo;
 pub use remote::{SqlitePairedClientRepo, SqliteRemoteAuditRepo};
 pub use reports::{SqliteFeedRepo, SqliteReportRepo};

@@ -30,6 +30,7 @@ export type AgentsSidebarProps = {
   readonly unreadMessageCount?: number | null;
   /** Proposed rules count for the Rules badge (filled by another view). */
   readonly proposedRuleCount?: number | null;
+  readonly pendingChangesCount?: number | null;
   /** Expanded Agents group; owned by the workspace (persists across nav). */
   readonly agentsExpanded?: boolean;
   readonly onAgentsExpandedChange?: (expanded: boolean) => void;
@@ -67,6 +68,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           openTaskCount={props.openTaskCount ?? null}
           unreadMessageCount={props.unreadMessageCount ?? null}
           proposedRuleCount={props.proposedRuleCount ?? null}
+          pendingChangesCount={props.pendingChangesCount ?? null}
           agentsExpanded={props.agentsExpanded ?? true}
           onAgentsExpandedChange={props.onAgentsExpandedChange}
           loading={props.loading}

@@ -221,10 +221,17 @@ const ACCESS_RANK = { write: 2, read: 1, none: 0 } as const;
 
 type RepoAccessKind = Extract<ChangeKindDto, { type: "set_repo_access" }>;
 
-/** "<role>: <repo> access Write → Read" (old → new when the old one is known). */
+/** "Repo access · backend: write to api (was none)" — new access first, old one when known. */
 function repoAccessLabel(kind: RepoAccessKind): string {
-  const from = kind.from == null ? "" : `${ACCESS_NAME[kind.from]} → `;
-  return `${kind.role}: ${kind.name || kind.repo} access ${from}${ACCESS_NAME[kind.access]}`;
+  const repo = kind.name || kind.repo;
+  const what =
+    kind.access === "write"
+      ? `write to ${repo}`
+      : kind.access === "read"
+        ? `read ${repo}`
+        : `no access to ${repo}`;
+  const was = kind.from == null ? "" : ` (was ${ACCESS_NAME[kind.from].toLowerCase()})`;
+  return `Repo access · ${kind.role}: ${what}${was}`;
 }
 
 /** Narrowing access never needs approval, so the daemon applies it as safe. */

@@ -30,6 +30,9 @@ type Flag<T> = {
 /**
  * Runs one load: marks loading, applies the result if this generation is still
  * current, and records a load error otherwise.
+ *
+ * Callers start loads from effects, so the first signal writes wait one microtask
+ * and happen after the effect run, never inside it.
  */
 export async function settleLoad<T>(
   gate: LoadGate,
@@ -39,10 +42,16 @@ export async function settleLoad<T>(
   apply: (value: T) => void,
 ): Promise<void> {
   const gen = gate.next();
+  const pending = task();
+  await Promise.resolve();
+  if (gen !== gate.current()) {
+    pending.catch(() => undefined);
+    return;
+  }
   loading.set(true);
   error.set(null);
   try {
-    const next = await task();
+    const next = await pending;
     if (gen !== gate.current()) {
       return;
     }

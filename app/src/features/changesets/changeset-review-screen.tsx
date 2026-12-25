@@ -12,6 +12,8 @@ export type ChangesetReviewScreenProps = {
   readonly project: ProjectId;
   readonly changeset: ChangesetId;
   readonly onClose?: () => void;
+  /** Heading above the reason; defaults to "Review changes". */
+  readonly title?: string;
   /** Shown above the review inside the same scroll (e.g. onboarding findings). */
   readonly header?: JSX.Element;
 };
@@ -57,7 +59,7 @@ export function ChangesetReviewScreen(props: ChangesetReviewScreenProps) {
                 testID="changeset-review-title"
                 class="text-[20px] leading-[26px] font-semibold text-foreground"
               >
-                Review changes
+                {props.title ?? "Review changes"}
               </Text>
               <Text
                 testID="changeset-review-reason"
@@ -85,7 +87,7 @@ export function ChangesetReviewScreen(props: ChangesetReviewScreenProps) {
               <If when={props.onClose != null}>
                 <Button
                   label="Close"
-                  variant="ghost"
+                  icon="x"
                   size="sm"
                   testID="changeset-review-close"
                   onPress={() => props.onClose?.()}

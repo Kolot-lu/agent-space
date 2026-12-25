@@ -2,11 +2,8 @@
 
 use super::ChangesetTargets;
 use crate::services::attachment::AttachmentService;
-use crate::services::secrets::{EnvImport, EnvImportItem};
 use crate::{AppError, AppResult, Deps, ProjectScope};
-use kas_domain::{
-    ChangeAuthor, ChangeKind, ProjectId, RuleSource, SecretId, SecretImportItem, Sender, UndoData,
-};
+use kas_domain::{ChangeAuthor, ChangeKind, ProjectId, RuleSource, SecretId, Sender, UndoData};
 
 /// Applies `kind` and returns undo data when the change can be reversed.
 pub(super) async fn apply_kind(
@@ -46,7 +43,9 @@ pub(super) async fn apply_kind(
             targets.memory.refresh_index(project).await?;
             Ok(None)
         }
-        ChangeKind::ImportSecrets { .. } => import_secrets(targets, project, kind).await,
+        ChangeKind::ImportSecrets { .. } => Err(AppError::Validation(
+            "secret imports apply through apply_item".into(),
+        )),
         ChangeKind::SetAutonomy { policy } => {
             let previous = targets.autonomy.get(project).await?.policy;
             targets.autonomy.set_policy(project, policy.clone()).await?;
@@ -123,7 +122,9 @@ pub(super) async fn undo_kind(
         UndoData::Autonomy { previous } => {
             targets.autonomy.set_policy(project, previous.clone()).await
         }
-        UndoData::DeleteSecrets { secrets } => delete_imported(targets, project, secrets).await,
+        UndoData::DeleteSecrets { secrets } => {
+            super::apply_import::delete_imported(targets, project, secrets).await
+        }
         other => {
             if super::apply_tooling::undo_tooling(targets, project, other).await? {
                 Ok(())
@@ -172,74 +173,6 @@ async fn apply_secret_roles(
         .secrets
         .set_roles(crate::ProjectScope::Project(project), secret, roles)
         .await?;
-    Ok(())
-}
-
-async fn import_secrets(
-    targets: &ChangesetTargets,
-    project: ProjectId,
-    kind: &ChangeKind,
-) -> AppResult<Option<UndoData>> {
-    let ChangeKind::ImportSecrets {
-        repo,
-        relative,
-        env,
-        items,
-        delete_source,
-    } = kind
-    else {
-        return Err(AppError::Validation(
-            "expected an import-secrets item".into(),
-        ));
-    };
-    let result = targets
-        .secrets
-        .import_env(
-            project,
-            EnvImport {
-                repo: *repo,
-                relative: relative.clone(),
-                env: env.clone(),
-                items: items.iter().map(import_item).collect(),
-                overwrite: false,
-                delete_source: *delete_source,
-            },
-        )
-        .await?;
-    let listed = targets
-        .secrets
-        .list(project, Some(*repo), Some(env.clone()))
-        .await?;
-    let secrets = listed
-        .into_iter()
-        .filter(|secret| result.imported.iter().any(|name| name == secret.name()))
-        .map(|secret| secret.id())
-        .collect();
-    Ok(Some(UndoData::DeleteSecrets { secrets }))
-}
-
-fn import_item(item: &SecretImportItem) -> EnvImportItem {
-    EnvImportItem {
-        name: item.name.clone(),
-        description: item.description.clone(),
-    }
-}
-
-async fn delete_imported(
-    targets: &ChangesetTargets,
-    project: ProjectId,
-    secrets: &[SecretId],
-) -> AppResult<()> {
-    for id in secrets {
-        match targets
-            .secrets
-            .delete(crate::ProjectScope::Project(project), *id)
-            .await
-        {
-            Ok(()) | Err(AppError::NotFound { .. }) => {}
-            Err(err) => return Err(err),
-        }
-    }
     Ok(())
 }
 

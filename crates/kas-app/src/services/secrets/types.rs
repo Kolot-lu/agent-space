@@ -81,6 +81,37 @@ pub struct EnvImportResult {
     pub imported: Vec<SecretName>,
     /// Names left unchanged because they already existed.
     pub skipped_existing: Vec<SecretName>,
-    /// Whether the source file was deleted.
+    /// Names that could not be stored, each with a one-line reason. Other keys still import.
+    pub failed: Vec<(SecretName, String)>,
+    /// Whether the source file was deleted. Never true when a key failed.
     pub deleted_source: bool,
+}
+
+impl EnvImportResult {
+    /// `imported 120 of 145; 25 failed: A (reason), B (reason), …`, or `None` when nothing failed.
+    ///
+    /// Keys already in the vault count as imported. Key names only, never values.
+    #[must_use]
+    pub fn failure_summary(&self) -> Option<String> {
+        const SHOWN: usize = 5;
+        if self.failed.is_empty() {
+            return None;
+        }
+        let stored = self.imported.len() + self.skipped_existing.len();
+        let total = stored + self.failed.len();
+        let mut names: Vec<String> = self
+            .failed
+            .iter()
+            .take(SHOWN)
+            .map(|(name, reason)| format!("{name} ({reason})"))
+            .collect();
+        if self.failed.len() > SHOWN {
+            names.push(format!("{} more", self.failed.len() - SHOWN));
+        }
+        Some(format!(
+            "imported {stored} of {total}; {} failed: {}",
+            self.failed.len(),
+            names.join(", ")
+        ))
+    }
 }

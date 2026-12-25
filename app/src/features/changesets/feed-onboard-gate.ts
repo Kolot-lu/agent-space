@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { resource } from "nsh";
 import { listChangesets, type DaemonClient } from "../../api";
 import type { ProjectId } from "../../generated";
 
@@ -11,30 +11,13 @@ export function bindFeedOnboardOffer(options: {
   readonly project: () => ProjectId;
   readonly empty: () => boolean;
 }): () => boolean {
-  const offer = signal(false);
-  effect(() => {
-    const empty = options.empty();
-    const client = options.client();
-    const project = options.project();
-    if (!empty) {
-      offer.set(false);
-      return;
-    }
-    let alive = true;
-    void listChangesets(client, project, false, 1)
-      .then((rows) => {
-        if (alive) {
-          offer.set(rows.length === 0);
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          offer.set(false);
-        }
-      });
-    cleanup(() => {
-      alive = false;
-    });
-  });
-  return () => untracked(() => offer()) && options.empty();
+  const none = resource(
+    () => (options.empty() ? { client: options.client(), project: options.project() } : null),
+    ({ client, project }) =>
+      listChangesets(client, project, false, 1).then(
+        (rows) => rows.length === 0,
+        () => false,
+      ),
+  );
+  return () => options.empty() && none() === true;
 }

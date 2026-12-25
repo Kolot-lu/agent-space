@@ -133,6 +133,7 @@ fn sample_findings(key: &str, n: u128) -> Vec<(RepoId, RepoFindings)> {
                 env: "default".into(),
                 example: false,
                 keys: vec![key.to_owned()],
+                empty_keys: Vec::new(),
                 skipped_lines: 0,
                 offered: false,
                 skip_reason: None,

@@ -6,7 +6,7 @@ use crate::format::{
 };
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{parse_model_choice, parse_role_name, require_coord_caller};
+use crate::resolve::{parse_model_choice, require_coord_caller};
 use crate::tools::args::{
     ListModelsArgs, ModelChoiceArgs, ModelDefaultsArgs, SetProjectModelsArgs, SetRoleModelArgs,
 };
@@ -117,7 +117,7 @@ impl McpHandler {
 
     /// Creates or changes a role model ("Agents & roles"); use `remove` to clear.
     #[tool(
-        description = "Creates or changes a role's model. To create a role on the project's worker model, pass the provider and model shown as `resolved worker` by `get_model_settings`. Take model ids and efforts from `list_models`; leave reasoning_effort out when the model lists none. Pass remove: true (without provider/model) to clear a role override."
+        description = "Creates or changes a role's model. To create a role on the project's worker model, pass the provider and model shown as `resolved worker` by `get_model_settings`. Take model ids and efforts from `list_models`; leave reasoning_effort out when the model lists none. Pass remove: true (without provider/model) to clear a role override. `role` may list several roles separated by commas; the reply shows only those roles and their resolved model."
     )]
     async fn set_role_model(
         &self,
@@ -125,26 +125,30 @@ impl McpHandler {
         Parameters(args): Parameters<SetRoleModelArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let role = parse_role_name(&args.role)?;
+        let roles = super::role_model_reply::parse_roles(&args.role)?;
         let choice = match parse_set_role_choice(&args) {
             Ok(choice) => choice,
             Err(message) => return Ok(text_err(message)),
         };
-        let requested = choice.clone();
-        Ok(map_app_result(
-            self.app
+        let mut lines = Vec::new();
+        for role in roles {
+            let result = self
+                .app
                 .settings()
-                .set_role_override(caller.project_id, role.clone(), choice)
-                .await,
-            |()| {
-                let stored = self.app.settings().role_override(caller.project_id, &role);
-                let notes = match (requested, stored) {
-                    (Some(asked), Some(saved)) => choice_notes(&asked, &saved),
-                    _ => Vec::new(),
-                };
-                settings_reply(&self.app, caller.project_id, &notes)
-            },
-        ))
+                .set_role_override(caller.project_id, role.clone(), choice.clone())
+                .await;
+            if let Err(err) = result {
+                lines.push(format!("role {role}: failed: {err}"));
+                continue;
+            }
+            lines.extend(super::role_model_reply::role_lines(
+                &self.app,
+                caller.project_id,
+                &role,
+                choice.as_ref(),
+            ));
+        }
+        Ok(text_ok(lines.join("\n")))
     }
 }
 
@@ -197,22 +201,7 @@ fn parse_provider_id(raw: &str) -> Result<ProviderId, McpError> {
 
 /// Says what the settings service changed in a requested choice (alias resolved, effort dropped).
 fn choice_notes(requested: &ModelChoice, stored: &ModelChoice) -> Vec<String> {
-    let mut notes = Vec::new();
-    if requested.model != stored.model {
-        notes.push(format!(
-            "note: model `{}` saved as `{}`",
-            requested.model, stored.model
-        ));
-    }
-    if let Some(effort) = &requested.reasoning_effort
-        && stored.reasoning_effort.is_none()
-    {
-        notes.push(format!(
-            "note: reasoning effort `{effort}` ignored: `{}` has no effort options",
-            stored.model
-        ));
-    }
-    notes
+    super::role_model_reply::choice_notes(requested, stored)
 }
 
 fn settings_reply(

@@ -92,6 +92,7 @@ fn repo_findings(repo: RepoId, found: &RepoFindings) -> RepoOnboardingFindingsDt
                 env: file.env.clone(),
                 example: file.example,
                 keys: file.keys.clone(),
+                empty_keys: file.empty_keys.clone(),
                 skipped_lines: file.skipped_lines,
                 offered: file.offered,
                 skip_reason: file.skip_reason.map(env_skip_out),
@@ -128,6 +129,7 @@ fn env_skip_out(reason: EnvSkipReason) -> OnboardingEnvSkipReasonDto {
         EnvSkipReason::InvalidKeys => OnboardingEnvSkipReasonDto::InvalidKeys,
         EnvSkipReason::InvalidEnv => OnboardingEnvSkipReasonDto::InvalidEnv,
         EnvSkipReason::AlreadyImported => OnboardingEnvSkipReasonDto::AlreadyImported,
+        EnvSkipReason::EmptyValues => OnboardingEnvSkipReasonDto::EmptyValues,
     }
 }
 

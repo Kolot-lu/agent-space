@@ -106,7 +106,7 @@ async fn fresh_project_role_model_calls_succeed() {
         ),
         (
             r#"{"role":"frontend","provider":"cursor","model":"default","reasoning_effort":"high"}"#,
-            "note: reasoning effort `high` ignored: `default[]` has no effort options",
+            "note: reasoning effort `high` ignored: `default` has no effort options",
         ),
         (
             r#"{"role":"infra","provider":"cursor","model":"grok-4.7","reasoning_effort":"high"}"#,
@@ -116,6 +116,8 @@ async fn fresh_project_role_model_calls_succeed() {
     for (args, expected) in calls {
         let text = call_ok(&fx, "set_role_model", args).await;
         assert!(text.contains(expected), "{args}: {text}");
+        assert!(!text.contains("default[]"), "{args}: {text}");
+        assert!(!text.contains("resolved "), "no settings table: {text}");
     }
     let frontend = fx
         .settings
@@ -126,6 +128,31 @@ async fn fresh_project_role_model_calls_succeed() {
         .expect("frontend");
     assert_eq!(frontend.model.as_str(), "default[]");
     assert_eq!(frontend.reasoning_effort, None);
+}
+
+#[tokio::test]
+async fn one_call_sets_several_roles_and_names_only_them() {
+    let fx = connected_fixture("kas-mcp-model-choices-many").await;
+    call_ok(
+        &fx,
+        "set_role_model",
+        r#"{"role":"docs","provider":"claude","model":"sonnet"}"#,
+    )
+    .await;
+    let text = call_ok(
+        &fx,
+        "set_role_model",
+        r#"{"role":"web, api","provider":"cursor","model":"default"}"#,
+    )
+    .await;
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        [
+            "role web provider=cursor model=default",
+            "role api provider=cursor model=default",
+        ],
+        "{text}"
+    );
 }
 
 #[tokio::test]

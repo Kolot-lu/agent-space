@@ -58,6 +58,9 @@ pub struct IconFound {
     pub format: IconFormat,
     /// File size in bytes.
     pub size: u64,
+    /// Detector score 1–100: how likely this is the project's own logo (higher is better).
+    #[serde(default)]
+    pub score: u8,
 }
 
 impl IconFound {

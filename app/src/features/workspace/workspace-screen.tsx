@@ -7,6 +7,7 @@ import type {
   Project,
   Task,
 } from "../../generated";
+import { createChangesSection } from "../changesets";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog, type ProjectSettingsSection } from "../settings";
@@ -107,6 +108,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     setSwitcherOpen,
     setNewAgentOpen: (open) => newAgentOpen.set(open),
   });
+  const changes = createChangesSection({
+    client: () => props.client,
+    project: () => props.project.id,
+    show: () => nav.clearAndSelect({ type: "changes" }),
+  });
   effect(() => {
     void refreshWorkspace(props.client, props.project, store);
     void catalog.loadProviders().catch(() => undefined);
@@ -142,9 +148,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       queueMicrotask(() => requestedSettingsSection.set(null));
     }
   });
-  effect(() => {
-    props.onPendingCountChange?.(pending().length);
-  });
+  const unbindPendingCount = props.bindPendingCount?.(() => pending().length);
+  cleanup(() => unbindPendingCount?.());
 
   effect(() => {
     const openFirst = (): void => {
@@ -220,6 +225,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           messages() != null ? countUnreadMessages(messages()!) : null
         }
         proposedRuleCount={proposedRules()}
+        pendingChangesCount={changes.pendingCount()}
         agentsExpanded={agentsExpanded()}
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}

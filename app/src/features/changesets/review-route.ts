@@ -1,19 +1,44 @@
 import { signal } from "nsh";
-import type { ChangesetId } from "../../generated";
+import type { ChangesetId, ProjectId } from "../../generated";
 
-const openId = signal<ChangesetId | null>(null);
+type Picked = { readonly id: ChangesetId; readonly project: ProjectId | null };
+type Navigator = { readonly project: () => ProjectId; readonly show: () => void };
 
-/** Changeset currently shown as the project review overlay. */
-export function reviewChangesetId(): ChangesetId | null {
-  return openId();
+const picked = signal<Picked | null>(null);
+let navigator: Navigator | null = null;
+
+/** Changeset picked for `project`'s Changes page; null shows the first one waiting. */
+export function selectedChangesetId(project: ProjectId): ChangesetId | null {
+  const last = picked();
+  return last != null && (last.project == null || last.project === project) ? last.id : null;
 }
 
-/** Opens the review screen for one changeset. */
+/** Picks the changeset the Changes page of `project` shows, without navigating. */
+export function selectChangeset(id: ChangesetId, project: ProjectId): void {
+  picked.set({ id, project });
+}
+
+/** Forgets the picked changeset so the Changes page shows the first one waiting. */
+export function clearChangesetPick(): void {
+  picked.set(null);
+}
+
+/** Opens the open project's Changes page on one changeset (top-bar chip, messages, history). */
 export function openChangesetReview(id: ChangesetId): void {
-  openId.set(id);
+  const target = navigator;
+  picked.set({ id, project: target?.project() ?? null });
+  target?.show();
 }
 
-/** Closes the review overlay and returns to the workspace. */
-export function closeChangesetReview(): void {
-  openId.set(null);
+/**
+ * Lets the open workspace switch to its Changes section when a changeset is opened.
+ * Returns the unbind function.
+ */
+export function bindChangesNavigator(next: Navigator): () => void {
+  navigator = next;
+  return () => {
+    if (navigator === next) {
+      navigator = null;
+    }
+  };
 }

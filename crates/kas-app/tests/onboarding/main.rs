@@ -2,10 +2,12 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod env_large;
 mod env_nested;
 mod env_set;
 mod extras;
 mod files;
+mod icon_pick;
 mod many_repos;
 mod rerun;
 mod sections;

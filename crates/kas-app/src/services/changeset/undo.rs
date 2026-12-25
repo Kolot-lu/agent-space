@@ -7,14 +7,17 @@ use crate::{AppError, AppResult};
 use kas_domain::{Changeset, ItemStatus};
 
 impl ChangesetService {
-    /// Tries every selected Applied item that has undo data.
+    /// Tries every selected Applied or partly applied (Failed) item that has undo data.
     pub(super) async fn undo_selected(
         &self,
         sheet: &mut Changeset,
         index: Option<u16>,
     ) -> Option<AppError> {
         let mut indices = indices_where(sheet, index, |item| {
-            matches!(item.status(), ItemStatus::Applied) && item.undo().is_some()
+            matches!(
+                item.status(),
+                ItemStatus::Applied | ItemStatus::Failed { .. }
+            ) && item.undo().is_some()
         });
         indices.sort_unstable_by(|left, right| right.cmp(left));
         let mut first_error = None;

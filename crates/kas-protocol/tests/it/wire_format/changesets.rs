@@ -57,6 +57,7 @@ fn changeset_and_findings_wire_shapes() {
                 env: "default".into(),
                 example: false,
                 keys: vec!["API_KEY".into()],
+                empty_keys: vec!["EMPTY_KEY".into()],
                 skipped_lines: 0,
                 offered: false,
                 skip_reason: Some(OnboardingEnvSkipReasonDto::AlreadyImported),
@@ -123,6 +124,7 @@ fn sample_findings_json() -> serde_json::Value {
                 "env": "default",
                 "example": false,
                 "keys": ["API_KEY"],
+                "empty_keys": ["EMPTY_KEY"],
                 "skipped_lines": 0,
                 "offered": false,
                 "skip_reason": "already_imported"

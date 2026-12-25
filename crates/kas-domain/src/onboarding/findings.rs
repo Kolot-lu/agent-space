@@ -95,8 +95,11 @@ pub struct EnvFileFound {
     pub env: String,
     /// True for `.example` / `.sample` / `.template` / `.dist` files.
     pub example: bool,
-    /// Variable names found in the file.
+    /// Variable names with a non-empty value (every name in example files), sorted.
     pub keys: Vec<String>,
+    /// Variable names whose value is empty (`KEY=`), sorted. Never offered for import.
+    #[serde(default)]
+    pub empty_keys: Vec<String>,
     /// Lines the dotenv parser skipped.
     pub skipped_lines: usize,
     /// True when onboarding offered this file for a secrets import.
@@ -105,6 +108,34 @@ pub struct EnvFileFound {
     /// Why onboarding did not offer this file, when it did not.
     #[serde(default)]
     pub skip_reason: Option<EnvSkipReason>,
+}
+
+impl EnvFileFound {
+    /// Key names of dotenv `text` found at `path` (file name `name`). Values are dropped here.
+    #[must_use]
+    pub fn from_dotenv(path: PathBuf, name: &str, text: &str) -> Self {
+        let parsed = crate::parse_dotenv(text);
+        let mut last: std::collections::BTreeMap<String, bool> = std::collections::BTreeMap::new();
+        for (key, value) in parsed.entries {
+            last.insert(key, value.is_empty());
+        }
+        // Example files are placeholders: every name is listed, none is imported.
+        let example = crate::is_example_env_file(name);
+        let (empty, filled): (Vec<_>, Vec<_>) =
+            last.into_iter().partition(|(_, empty)| *empty && !example);
+        let keys = filled.into_iter().map(|(key, _)| key).collect();
+        let empty_keys = empty.into_iter().map(|(key, _)| key).collect();
+        Self {
+            path,
+            env: crate::env_label_for_file(name),
+            example,
+            keys,
+            empty_keys,
+            skipped_lines: parsed.skipped_lines,
+            offered: false,
+            skip_reason: None,
+        }
+    }
 }
 
 /// Why an environment file was not offered for import.
@@ -121,6 +152,8 @@ pub enum EnvSkipReason {
     InvalidEnv,
     /// Every key is already in the vault.
     AlreadyImported,
+    /// Every key has an empty value.
+    EmptyValues,
 }
 
 impl EnvSkipReason {
@@ -133,6 +166,7 @@ impl EnvSkipReason {
             Self::InvalidKeys => "no valid key names",
             Self::InvalidEnv => "invalid environment name",
             Self::AlreadyImported => "all keys already imported",
+            Self::EmptyValues => "every value is empty",
         }
     }
 }

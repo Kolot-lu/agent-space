@@ -18,9 +18,13 @@ env: string,
  */
 example: boolean, 
 /**
- * Variable names found in the file.
+ * Variable names with a value.
  */
 keys: Array<string>, 
+/**
+ * Variable names with an empty value; never offered for import.
+ */
+empty_keys: Array<string>, 
 /**
  * Lines the dotenv parser skipped.
  */

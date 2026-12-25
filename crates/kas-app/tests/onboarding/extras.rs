@@ -88,11 +88,13 @@ fn seed_icon(fx: &Fx) {
             path: "assets/logo.svg".into(),
             format: IconFormat::Svg,
             size: 10,
+            score: 95,
         },
         IconFound {
             path: "assets/logo.png".into(),
             format: IconFormat::Png,
             size: 9,
+            score: 95,
         },
     ];
     seed_findings(fx, first);
@@ -120,7 +122,7 @@ async fn usable_logo_becomes_the_icon_and_undo_restores_the_monogram() {
     assert!(matches!(item.status(), ItemStatus::Applied));
     assert!(matches!(project_icon(&fx).await, ProjectIcon::Image { .. }));
     let note = fx.notes.recorded().last().cloned().expect("note").1;
-    assert!(note.contains(":assets/logo.png (the user can undo it)"));
+    assert!(note.contains(":assets/logo.png (the user can undo it; keep it"));
     assert!(note.contains(":assets/logo.svg found but not usable (svg; only PNG/JPEG)"));
     fx.changesets
         .undo(fx.project, sheet.id(), Some(item.index()))

@@ -3,4 +3,4 @@
 /**
  * Why an `.env*` file was not offered for import.
  */
-export type OnboardingEnvSkipReasonDto = "example" | "no_keys" | "invalid_keys" | "invalid_env" | "already_imported";
+export type OnboardingEnvSkipReasonDto = "example" | "no_keys" | "invalid_keys" | "invalid_env" | "already_imported" | "empty_values";

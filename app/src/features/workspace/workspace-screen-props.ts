@@ -26,8 +26,8 @@ export type WorkspaceScreenProps = {
   /** Controlled quick switcher open state (top bar ⌘K). */
   readonly switcherOpen?: boolean;
   readonly onSwitcherOpenChange?: (open: boolean) => void;
-  /** Reports pending permission count to the shell top bar. */
-  readonly onPendingCountChange?: (count: number) => void;
+  /** Gives the shell top bar the pending permission count; returns the unbind function. */
+  readonly bindPendingCount?: (count: () => number) => () => void;
   /** Registers "open first agent with a pending request" for the top bar. */
   readonly onBindOpenFirstPending?: (handler: (() => void) | null) => void;
   /** Active provider limits from the session. */

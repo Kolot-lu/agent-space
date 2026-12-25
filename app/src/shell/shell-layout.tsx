@@ -1,5 +1,4 @@
 import { Text, View } from "nsh";
-import { reviewChangesetId } from "../features/changesets";
 import { setupProviderIsReady } from "../features/providers";
 import { SidebarFrame, WorkspaceScreen } from "../features/workspace";
 import type { AppSession } from "./app-session";
@@ -50,8 +49,7 @@ export function ShellLayout(props: { readonly session: AppSession }) {
 /** Open project: its workspace with the shell's sidebar parts; app pages fill its main area. */
 function ProjectShell(props: { readonly session: AppSession }) {
   const session = props.session;
-  const pageActive = (): boolean =>
-    session.screen() !== "workspace" || reviewChangesetId() != null;
+  const pageActive = (): boolean => session.screen() !== "workspace";
   return (
     <WorkspaceScreen
       project={session.currentProject()!}
@@ -72,7 +70,7 @@ function ProjectShell(props: { readonly session: AppSession }) {
       providerSetup={session.providerSetup}
       switcherOpen={session.quickSwitcherOpen()}
       onSwitcherOpenChange={(open) => session.quickSwitcherOpen.set(open)}
-      onPendingCountChange={session.setPendingPermissionCount}
+      bindPendingCount={session.bindPendingPermissionCount}
       onBindOpenFirstPending={session.bindOpenFirstPendingPermission}
       limits={session.limits.limits()}
       limitsNowMs={session.limits.nowMs()}

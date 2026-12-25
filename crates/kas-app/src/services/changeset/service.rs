@@ -1,6 +1,7 @@
 //! [`ChangesetService`] propose, approve, reject, retry, undo and reads.
 
-use super::apply::{apply_kind, one_line_error};
+use super::apply::one_line_error;
+use super::apply_import::apply_item;
 use super::pick::{indices_where, item_at, require_pending};
 use super::summary::{count_statuses, summary_line};
 use crate::ports::{ChangesetRepo, FeedRepo};
@@ -235,18 +236,24 @@ impl ChangesetService {
     }
 
     async fn apply_one(&self, sheet: &mut Changeset, index: u16) -> AppResult<()> {
-        let kind = item_at(sheet, index)?.kind().clone();
-        let now = self.deps.clock.now();
-        match apply_kind(
+        let item = item_at(sheet, index)?;
+        let kind = item.kind().clone();
+        let previous = item.undo().cloned();
+        let outcome = apply_item(
             &self.deps,
             &self.targets,
             sheet.project(),
             sheet.author(),
             &kind,
+            previous.as_ref(),
         )
-        .await
-        {
-            Ok(undo) => sheet.mark(index, ItemStatus::Applied, undo, now)?,
+        .await;
+        let now = self.deps.clock.now();
+        match outcome {
+            Ok(done) => match done.failure {
+                None => sheet.mark(index, ItemStatus::Applied, done.undo, now)?,
+                Some(error) => sheet.mark(index, ItemStatus::Failed { error }, done.undo, now)?,
+            },
             Err(err) => sheet.mark(
                 index,
                 ItemStatus::Failed {

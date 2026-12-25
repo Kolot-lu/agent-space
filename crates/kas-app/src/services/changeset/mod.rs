@@ -3,6 +3,7 @@
 mod access;
 mod apply;
 mod apply_identity;
+mod apply_import;
 mod apply_repo;
 mod apply_tooling;
 mod normalize;

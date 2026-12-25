@@ -241,19 +241,19 @@ test("repo access item reads old → new and marks narrowing safe", () => {
   const widen = mapChangeItem(
     item({ type: "set_repo_access", repo: REPO, name: "backend", role: "coordinator", from: "read", access: "write" }, "pending", false),
   );
-  expect(widen.label).toBe("coordinator: backend access Read → Write");
+  expect(widen.label).toBe("Repo access · coordinator: write to backend (was read)");
   expect(widen.group).toBe("roles");
   expect(widen.badge).toBe("Needs approval · sensitive");
   const narrow = mapChangeItem(
     item({ type: "set_repo_access", repo: REPO, name: "backend", role: "coordinator", from: "write", access: "read" }, "applied", true),
   );
-  expect(narrow.label).toBe("coordinator: backend access Write → Read");
+  expect(narrow.label).toBe("Repo access · coordinator: read backend (was write)");
   expect(narrow.badge).toBe("Applied · safe");
   expect(narrow.source).toBe("backend");
   const unknown = mapChangeItem(
     item({ type: "set_repo_access", repo: REPO, role: "tests", access: "none" }, "applied", true),
   );
-  expect(unknown.label).toBe(`tests: ${REPO} access None`);
+  expect(unknown.label).toBe(`Repo access · tests: no access to ${REPO}`);
   expect(unknown.badge).toBe("Applied");
 });
 

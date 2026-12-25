@@ -44,16 +44,29 @@ impl SecretsService {
             .read(repo.path(), &request.relative)
             .await?;
         let values = last_values(&parsed.pairs);
+        require_scope(&loaded, SecretScope::Repo { repo: repo.id() })?;
+        let mut existing = self.secrets().list_by_project(project).await?;
         let mut result = EnvImportResult {
             imported: Vec::new(),
             skipped_existing: Vec::new(),
+            failed: Vec::new(),
             deleted_source: false,
         };
         for item in &request.items {
-            self.import_one(&loaded, repo.id(), &request, item, &values, &mut result)
-                .await?;
+            let key = KeyImport {
+                project: &loaded,
+                repo: repo.id(),
+                request: &request,
+                item,
+            };
+            if let Err(err) = self
+                .import_one(&key, &values, &mut existing, &mut result)
+                .await
+            {
+                result.failed.push((item.name.clone(), first_line(&err)));
+            }
         }
-        if request.delete_source {
+        if request.delete_source && result.failed.is_empty() {
             self.env_files()
                 .delete(repo.path(), &request.relative)
                 .await?;
@@ -97,34 +110,37 @@ impl SecretsService {
 
     async fn import_one(
         &self,
-        project: &Project,
-        repo: RepoId,
-        request: &EnvImport,
-        item: &EnvImportItem,
+        key: &KeyImport<'_>,
         values: &HashMap<String, SecretValue>,
+        existing: &mut Vec<Secret>,
         result: &mut EnvImportResult,
     ) -> AppResult<()> {
-        require_scope(project, SecretScope::Repo { repo })?;
+        let KeyImport {
+            project,
+            repo,
+            request,
+            item,
+        } = *key;
         let Some(value) = values.get(item.name.as_str()).cloned() else {
-            return Err(AppError::Validation(format!(
-                "env file has no value for `{}`",
-                item.name
-            )));
+            return Err(AppError::Validation(
+                "the file has no value for this key now".into(),
+            ));
         };
-        if let Some(existing) = self
-            .find_existing(project.id(), repo, &request.env, &item.name)
-            .await?
+        let source = source_path(project, repo, &request.relative);
+        if let Some(found) = existing
+            .iter()
+            .find(|secret| same_slot(secret, repo, &request.env, &item.name))
         {
             if request.overwrite {
+                let id = found.id();
                 self.update(
                     ProjectScope::Project(project.id()),
-                    existing.id(),
+                    id,
                     Some(item.description.clone()),
                     Some(value),
                 )
                 .await?;
-                self.set_source(existing.id(), source_path(project, repo, &request.relative))
-                    .await?;
+                self.set_source(id, source).await?;
                 result.imported.push(item.name.clone());
             } else {
                 result.skipped_existing.push(item.name.clone());
@@ -144,30 +160,32 @@ impl SecretsService {
                 value,
             )
             .await?;
-        self.set_source(created.id(), source_path(project, repo, &request.relative))
-            .await?;
         result.imported.push(created.name().clone());
+        existing.push(created.clone());
+        self.set_source(created.id(), source).await?;
         Ok(())
     }
+}
 
-    async fn find_existing(
-        &self,
-        project: ProjectId,
-        repo: RepoId,
-        env: &SecretEnv,
-        name: &SecretName,
-    ) -> AppResult<Option<Secret>> {
-        Ok(self
-            .secrets()
-            .list_by_project(project)
-            .await?
-            .into_iter()
-            .find(|secret| {
-                secret.name() == name
-                    && secret.env() == env
-                    && secret.scope() == SecretScope::Repo { repo }
-            }))
-    }
+/// One key of an [`EnvImport`] with the loaded project it belongs to.
+#[derive(Clone, Copy)]
+struct KeyImport<'a> {
+    project: &'a Project,
+    repo: RepoId,
+    request: &'a EnvImport,
+    item: &'a EnvImportItem,
+}
+
+fn same_slot(secret: &Secret, repo: RepoId, env: &SecretEnv, name: &SecretName) -> bool {
+    secret.name() == name && secret.env() == env && secret.scope() == SecretScope::Repo { repo }
+}
+
+fn first_line(err: &AppError) -> String {
+    err.to_string()
+        .lines()
+        .next()
+        .unwrap_or("import failed")
+        .to_owned()
 }
 
 fn source_path(project: &Project, repo: RepoId, relative: &Path) -> String {

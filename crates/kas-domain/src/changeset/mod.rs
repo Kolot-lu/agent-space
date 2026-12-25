@@ -131,8 +131,9 @@ impl Changeset {
 
     /// Moves item `index` to `status` when the transition is legal.
     ///
-    /// Pending → Applied | Rejected | Failed; Applied → Undone only when the item has undo
-    /// data; Failed → Pending. Marking Applied stores `undo`.
+    /// Pending → Applied | Rejected | Failed; Applied or Failed → Undone only when the item has
+    /// undo data; Failed → Pending. Marking Applied stores `undo`; marking Failed stores it when
+    /// given (a partly applied item) and keeps earlier undo data otherwise.
     ///
     /// # Errors
     /// Returns [`DomainError::Invalid`] when `index` is unknown or the transition is illegal.
@@ -190,12 +191,22 @@ fn apply_transition(
             item.set_status(status);
             Ok(())
         }
-        (ItemStatus::Pending, ItemStatus::Rejected | ItemStatus::Failed { .. })
+        (ItemStatus::Pending, ItemStatus::Failed { .. }) => {
+            // A partly applied item keeps undo data for what it did store.
+            if undo.is_some() {
+                item.set_undo(undo);
+            }
+            item.set_status(status);
+            Ok(())
+        }
+        (ItemStatus::Pending, ItemStatus::Rejected)
         | (ItemStatus::Failed { .. }, ItemStatus::Pending) => {
             item.set_status(status);
             Ok(())
         }
-        (ItemStatus::Applied, ItemStatus::Undone) if item.undo().is_some() => {
+        (ItemStatus::Applied | ItemStatus::Failed { .. }, ItemStatus::Undone)
+            if item.undo().is_some() =>
+        {
             item.set_status(status);
             Ok(())
         }

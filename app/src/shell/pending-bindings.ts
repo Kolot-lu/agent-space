@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { computed, signal, untracked } from "nsh";
 import type { AgentId } from "../generated";
 
 /**
@@ -6,12 +6,23 @@ import type { AgentId } from "../generated";
  * registers so the top bar can jump to them.
  */
 export function createPendingBindings(firstAgentId: (provider: string) => AgentId | null) {
-  const count = signal(0);
+  // The open workspace binds where its count comes from; the count follows it (no effect writes).
+  const source = signal<{ readonly read: () => number } | null>(null);
+  const count = computed(() => Math.max(0, source()?.read() ?? 0));
   let openFirst: (() => void) | null = null;
   let openAgent: ((agentId: AgentId) => void) | null = null;
   return {
     count,
-    setCount: (value: number): void => count.set(Math.max(0, value)),
+    /** Follow `read` as the count; the returned function unbinds it if it is still bound. */
+    bindCount: (read: () => number): (() => void) => {
+      const bound = { read };
+      source.set(bound);
+      return () => {
+        if (untracked(source) === bound) {
+          source.set(null);
+        }
+      };
+    },
     bindOpenFirst: (handler: (() => void) | null): void => {
       openFirst = handler;
     },
@@ -28,7 +39,7 @@ export function createPendingBindings(firstAgentId: (provider: string) => AgentI
     /** Open an agent of the workspace, if one has registered. */
     openAgent: (agentId: AgentId): void => openAgent?.(agentId),
     reset: (): void => {
-      count.set(0);
+      source.set(null);
       openFirst = null;
       openAgent = null;
     },

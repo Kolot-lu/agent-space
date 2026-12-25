@@ -14,10 +14,11 @@ reason. A usable PNG/JPEG logo may already be set as the project icon. Finish wi
 4. Secrets: every offered `.env` file must have a pending `import_secrets` item. If one is missing,
    propose it with `propose_settings_change`: `repo`, `relative`, `env` and the key names only. Values
    are read by the daemon only after the user approves. Skip example files.
-5. Repository access: when the project has more than one repo, propose which roles write and which
-   only read each repo with `set_repo_roles` and `set_repo_access` items. The user approves them.
-6. Icon: if no icon was set and the findings list a usable PNG/JPEG logo, propose `set_project_icon`
-   with `repo` and `relative`. SVG and ICO files cannot be used.
+5. Repository access: right after proposing roles, give every role access to every repo with one
+   `set_repo_access` item each (`repo`, `role`, `access`): implementers `write` to the repos they work
+   in, planners, reviewers and gates `read`, others `none`. A role without access gets no worktree.
+6. Icon: a usable PNG/JPEG logo found in the repos is already the project icon; keep it, do not set an
+   emoji over it. Only when the note says none was usable, propose `set_project_icon` or pick one.
 7. Propose missing project rules as `propose_rule` items: build and test commands, the dependency rule
    between folders, code style. Keep them short; do not restate rules that were already imported.
 8. If plan-like files exist (`TODO.md`, `ROADMAP.md`, `docs/plan*`), read them and import their

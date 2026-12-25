@@ -39,6 +39,14 @@ impl McpHandler {
             Ok(patch) => patch,
             Err(err) => return Ok(text_err(err)),
         };
+        if patch.icon.is_some()
+            && let Ok(current) = self.app.projects().get(caller.project_id).await
+            && matches!(current.icon(), kas_domain::ProjectIcon::Image { .. })
+        {
+            return Ok(text_err(
+                "the project icon is an image (the repository logo or one the user chose); keep it. Change name or description without icon_emoji/icon_color.",
+            ));
+        }
         Ok(map_app_result(
             self.app
                 .projects()

@@ -41,6 +41,7 @@ fn sample_findings() -> RepoFindings {
             env: "default".into(),
             example: false,
             keys: vec!["API_TOKEN".into()],
+            empty_keys: Vec::new(),
             skipped_lines: 0,
             offered: true,
             skip_reason: Some(EnvSkipReason::AlreadyImported),
@@ -69,7 +70,22 @@ fn sample_findings() -> RepoFindings {
             path: PathBuf::from("assets/logo.png"),
             format: IconFormat::Png,
             size: 2048,
+            score: 95,
         }],
         truncated: false,
     }
+}
+
+#[test]
+fn env_file_from_dotenv_lists_empty_values_apart_and_the_last_value_wins() {
+    let text = "A=1\nEMPTY=\nQUOTED=\"\"\nLATER=\nLATER=filled\nCLEARED=x\nCLEARED=\n";
+    let file = EnvFileFound::from_dotenv(PathBuf::from("api/.env.test"), ".env.test", text);
+    assert_eq!(file.env, "test");
+    assert!(!file.example);
+    assert_eq!(file.keys, ["A", "LATER"]);
+    assert_eq!(file.empty_keys, ["CLEARED", "EMPTY", "QUOTED"]);
+    let example = EnvFileFound::from_dotenv(PathBuf::from(".env.example"), ".env.example", text);
+    assert!(example.example);
+    assert_eq!(example.keys.len(), 5);
+    assert_eq!(example.empty_keys, Vec::<String>::new());
 }

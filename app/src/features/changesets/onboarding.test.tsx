@@ -27,7 +27,7 @@ test("opening onboarding shows the latest run without starting a new one", async
   expect(hasText(app, "Last run: 2 h ago")).toBe(true);
   expect(app.shows("id:onboarding-start")).toBe(false);
   await app.waitFor("id:changeset-review-root");
-  expect(hasText(app, "Offered for import")).toBe(true);
+  expect(hasText(app, "Offered for import · 1 empty key skipped")).toBe(true);
   expect(hasText(app, "Not offered · example file")).toBe(true);
   expect(hasText(app, "Usable as project icon")).toBe(true);
   expect(hasText(app, "Found · cannot be used (PNG or JPEG only)")).toBe(true);

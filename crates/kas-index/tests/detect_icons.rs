@@ -46,3 +46,23 @@ fn test_docs_and_unrelated_images_are_ignored() {
     assert!(!found.iter().any(|path| path.starts_with("docs/")));
     assert!(!found.contains(&"src/main.png".to_owned()));
 }
+
+fn web_fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/detect/icons_web")
+}
+
+#[test]
+fn web_app_logos_in_public_folders_win_and_tool_output_is_ignored() {
+    let findings = detect_repo(&web_fixture()).expect("detect");
+    assert_eq!(
+        paths(&findings),
+        [
+            "apps/site/public/logo-mark.png",
+            "public/apple-touch-icon.png",
+            "public/favicon.ico",
+            "public/favicon.svg",
+        ]
+    );
+    assert!(findings.icons[0].score > findings.icons[1].score);
+    assert!(findings.icons.iter().all(|icon| icon.score > 0));
+}

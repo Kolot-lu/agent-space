@@ -12,7 +12,7 @@ mod vectors;
 use super::entities::{Bind, Load, Section, Spec, all_specs};
 use crate::db::Db;
 use crate::error::StoreError;
-use crate::repos::delete_project_data;
+use crate::repos::{ProjectDelete, delete_project_data};
 use idmap::IdMap;
 use kas_app::ports::{
     ArchiveImport, IdGen, ManifestProject, ProjectImportPlan, ProjectImported, WriteMode,
@@ -198,7 +198,7 @@ impl Job<'_> {
             return Ok(Vec::new());
         }
         let kept = read_secrets(tx, &self.target)?;
-        delete_project_data(tx, &self.target)?;
+        delete_project_data(tx, &self.target, ProjectDelete::ArchiveReplace)?;
         Ok(kept)
     }
 

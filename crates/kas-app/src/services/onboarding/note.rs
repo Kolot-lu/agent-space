@@ -79,9 +79,10 @@ impl NoteFacts {
                     None => "not offered".to_owned(),
                 };
                 self.env_lines.push(format!(
-                    "{}:{} — {status}",
+                    "{}:{} — {status}{}",
                     label(*repo),
-                    file.path.display()
+                    file.path.display(),
+                    empty_keys_suffix(&file.empty_keys)
                 ));
             }
             for icon in found.icons.iter().filter(|icon| !icon.usable()) {
@@ -93,12 +94,19 @@ impl NoteFacts {
                 ));
             }
         }
+        let icon_set = sheet
+            .items()
+            .iter()
+            .any(|item| matches!(item.kind(), ChangeKind::SetProjectIcon { .. }));
+        if !icon_set {
+            self.icon_lines.push(no_icon_line(project).to_owned());
+        }
         for item in sheet.items() {
             if let ChangeKind::SetProjectIcon { repo, relative } = item.kind() {
                 self.icon_lines.insert(
                     0,
                     format!(
-                        "project icon set from {}:{} (the user can undo it)",
+                        "project icon set from {}:{} (the user can undo it; keep it, do not set an emoji)",
                         label(*repo),
                         relative.display()
                     ),
@@ -171,4 +179,32 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
         crate::prompts::ONBOARDING.replace("<id>", &id)
     );
     text
+}
+
+/// `; 2 keys with empty values skipped (A, B)`, or empty when there are none. Names only.
+fn empty_keys_suffix(keys: &[String]) -> String {
+    const SHOWN: usize = 5;
+    if keys.is_empty() {
+        return String::new();
+    }
+    let mut names = keys
+        .iter()
+        .take(SHOWN)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if keys.len() > SHOWN {
+        names.push_str(", …");
+    }
+    format!("; {} keys with empty values skipped ({names})", keys.len())
+}
+
+fn no_icon_line(project: &Project) -> &'static str {
+    if !matches!(project.icon(), kas_domain::ProjectIcon::Monogram) {
+        "project icon left as it is: the project already has its own icon"
+    } else if !project.coordinator_can_edit_identity() {
+        "project icon left as it is: the user turned off coordinator identity edits"
+    } else {
+        "no usable PNG/JPEG logo found in the repos: you may pick an emoji icon with update_project"
+    }
 }

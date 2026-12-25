@@ -11,7 +11,7 @@ export type EnvFileView = {
   readonly env: string;
   readonly keys: readonly string[];
   readonly offered: boolean;
-  /** "Offered for import" or "Not offered · <reason>". */
+  /** "Offered for import" or "Not offered · <reason>", plus empty keys left out. */
   readonly status: string;
 };
 
@@ -30,6 +30,7 @@ const SKIP_REASON: Record<OnboardingEnvSkipReasonDto, string> = {
   invalid_keys: "invalid key names",
   invalid_env: "invalid environment name",
   already_imported: "already imported",
+  empty_values: "every value is empty",
 };
 
 const FORMAT_LABEL: Record<OnboardingIconFormatDto, string> = {
@@ -51,12 +52,22 @@ export function envFileViews(findings: OnboardingFindingsDto | null): readonly E
       env: file.env,
       keys: file.keys,
       offered: file.offered,
-      status: file.offered
-        ? "Offered for import"
-        : `Not offered · ${file.skip_reason != null ? SKIP_REASON[file.skip_reason] : "skipped"}`,
+      status:
+        (file.offered
+          ? "Offered for import"
+          : `Not offered · ${file.skip_reason != null ? SKIP_REASON[file.skip_reason] : "skipped"}`) +
+        emptyKeysNote(file.empty_keys.length, file.offered),
     })),
   );
   return [...views.filter((v) => v.offered), ...views.filter((v) => !v.offered)];
+}
+
+/** ` · 2 empty keys skipped`, or nothing when the file has none or none were offered anyway. */
+function emptyKeysNote(count: number, offered: boolean): string {
+  if (count === 0 || !offered) {
+    return "";
+  }
+  return count === 1 ? " · 1 empty key skipped" : ` · ${count} empty keys skipped`;
 }
 
 /** Every icon candidate across repos, in the daemon's best-first order. */

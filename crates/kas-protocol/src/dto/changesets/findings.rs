@@ -58,8 +58,11 @@ pub struct OnboardingEnvFileDto {
     pub env: String,
     /// True for example/sample/template/dist files.
     pub example: bool,
-    /// Variable names found in the file.
+    /// Variable names with a value.
     pub keys: Vec<String>,
+    /// Variable names with an empty value; never offered for import.
+    #[serde(default)]
+    pub empty_keys: Vec<String>,
     /// Lines the dotenv parser skipped.
     pub skipped_lines: usize,
     /// True when onboarding offered this file as a pending secrets import.
@@ -82,6 +85,8 @@ pub enum OnboardingEnvSkipReasonDto {
     InvalidEnv,
     /// Every key is already imported.
     AlreadyImported,
+    /// Every key has an empty value.
+    EmptyValues,
 }
 
 /// Image format of a logo/icon candidate.

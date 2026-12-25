@@ -1,4 +1,4 @@
-import { View, mount, signal } from "nsh";
+import { View, cleanup, mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
 import type { ChangesetDto } from "../../generated";
 import { TopBar } from "../../shell/top-bar";
@@ -20,7 +20,8 @@ import {
 } from "./changeset-fixtures";
 import { OnboardingScreen } from "./onboarding-screen";
 import { PendingChangesBadge } from "./pending-changes-badge";
-import { closeChangesetReview, reviewChangesetId } from "./review-route";
+import { bindChangesNavigator } from "./review-route";
+import { ChangesPage } from "./changes-page";
 
 export type ChangesetHarnessMode =
   | "review"
@@ -102,7 +103,6 @@ export function mountChangesetHarness(mode: ChangesetHarnessMode): void {
     );
   }
 
-  closeChangesetReview();
   mount(() => (
     <Window id="changeset-harness">
       <Harness />
@@ -177,19 +177,24 @@ function HarnessBody(props: {
   );
 }
 
+/** Stands in for the workspace: opening a changeset shows the Changes page. */
 function ReviewOverlay(props: {
   readonly client: ReturnType<typeof createChangesetFakeClient>["client"];
 }) {
+  const open = signal(false);
+  cleanup(
+    bindChangesNavigator({
+      project: () => CHANGESET_PROJECT.id,
+      show: () => open.set(true),
+    }),
+  );
   return (
-    <If when={reviewChangesetId()}>
-      {(id) => (
-        <ChangesetReviewScreen
-          client={props.client}
-          project={CHANGESET_PROJECT.id}
-          changeset={id()}
-          onClose={() => closeChangesetReview()}
-        />
-      )}
+    <If when={open()}>
+      <ChangesPage
+        client={props.client}
+        project={CHANGESET_PROJECT.id}
+        onClose={() => open.set(false)}
+      />
     </If>
   );
 }

@@ -1,6 +1,7 @@
 import { View } from "nsh";
 import { Button as NshButton, Collapsible } from "nsh/base";
 import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
+import { clearChangesetPick } from "../changesets";
 import type { CommandsStore } from "../commands";
 import { SessionSlotsChip, type SessionsStore } from "../sessions";
 import { Icon, IconButton, SideItem } from "../../ui";
@@ -24,6 +25,8 @@ export type ProjectNavProps = {
   readonly unreadMessageCount: number | null;
   /** Proposed rules; another view fills it, the sidebar only shows it. */
   readonly proposedRuleCount?: number | null;
+  /** Changeset items waiting for the user's approval. */
+  readonly pendingChangesCount?: number | null;
   readonly agentsExpanded: boolean;
   readonly onAgentsExpandedChange?: (expanded: boolean) => void;
   readonly loading?: boolean;
@@ -38,7 +41,7 @@ export type ProjectNavProps = {
 
 type NavRow = {
   readonly target: ProjectNavTarget;
-  readonly icon: "kanban" | "plan" | "message" | "database" | "book" | "sliders";
+  readonly icon: "kanban" | "plan" | "message" | "shield" | "database" | "book" | "sliders";
   readonly label: string;
 };
 
@@ -46,6 +49,7 @@ const ROWS_AFTER_AGENTS: readonly NavRow[] = [
   { target: "tasks", icon: "kanban", label: "Tasks" },
   { target: "plan", icon: "plan", label: "Plan" },
   { target: "messages", icon: "message", label: "Messages" },
+  { target: "changes", icon: "shield", label: "Changes" },
   { target: "memory", icon: "database", label: "Memory" },
   { target: "rules", icon: "book", label: "Rules" },
   { target: "settings", icon: "sliders", label: "Project settings" },
@@ -63,6 +67,10 @@ function rowCount(row: NavRow, props: ProjectNavProps): { text: string; spoken: 
   if (row.target === "messages") {
     const n = positive(props.unreadMessageCount);
     return n == null ? null : { text: `${n} new`, spoken: `${row.label}, ${n} unread` };
+  }
+  if (row.target === "changes") {
+    const n = positive(props.pendingChangesCount);
+    return n == null ? null : { text: String(n), spoken: `${row.label}, ${n} waiting for approval` };
   }
   if (row.target === "rules") {
     const n = positive(props.proposedRuleCount);
@@ -163,11 +171,16 @@ export function ProjectNav(props: ProjectNavProps) {
             icon={row().icon}
             label={row().label}
             count={rowCount(row(), props)?.text ?? null}
-            countTone={row().target === "rules" ? "attention" : "neutral"}
+            countTone={row().target === "rules" || row().target === "changes" ? "attention" : "neutral"}
             selected={on(row().target)}
             testID={`workspace-nav-${row().target}`}
             accessibilityLabel={rowCount(row(), props)?.spoken ?? row().label}
-            onPress={() => props.onNavigate(row().target)}
+            onPress={() => {
+              if (row().target === "changes") {
+                clearChangesetPick();
+              }
+              props.onNavigate(row().target);
+            }}
           />
         )}
       </Each>

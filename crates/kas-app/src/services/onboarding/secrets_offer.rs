@@ -8,7 +8,8 @@ use kas_domain::{
 
 /// Pushes one pending import per offered file and marks every file offered or skipped.
 ///
-/// Keys already in the vault for the same repo and environment are left out. Keys that wait in
+/// Keys already in the vault for the same repo and environment are left out, and so are keys
+/// with an empty value (the findings list them in `empty_keys`). Keys that wait in
 /// an earlier pending import are offered again, so the changeset the user opens always lists
 /// them; approving a key twice skips it. Returns the number of key names that are not valid.
 pub(super) fn offer_secrets(
@@ -45,7 +46,12 @@ fn offer_one(
         return (Err(EnvSkipReason::Example), 0);
     }
     if file.keys.is_empty() {
-        return (Err(EnvSkipReason::NoKeys), 0);
+        let reason = if file.empty_keys.is_empty() {
+            EnvSkipReason::NoKeys
+        } else {
+            EnvSkipReason::EmptyValues
+        };
+        return (Err(reason), 0);
     }
     let Ok(env) = SecretEnv::new(file.env.clone()) else {
         return (Err(EnvSkipReason::InvalidEnv), 0);
