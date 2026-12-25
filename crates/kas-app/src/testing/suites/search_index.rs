@@ -15,10 +15,7 @@ pub async fn run(projects: &dyn ProjectRepo, index: &dyn SearchIndex) {
     save_suite_project(projects, project, "SearchA", "search-suite").await;
     save_suite_project(projects, other, "SearchB", "search-suite").await;
 
-    let model = EmbedModel {
-        id: "suite-model".into(),
-        dim: 2,
-    };
+    let model = suite_model();
     let alpha = chunk(
         "rec:a",
         SearchKind::Fact,
@@ -117,6 +114,94 @@ pub async fn run(projects: &dyn ProjectRepo, index: &dyn SearchIndex) {
         isolated.as_deref(),
         Some(["plan:node:2@bb".to_string()].as_slice())
     );
+    vector_upkeep(projects, index).await;
+}
+
+fn suite_model() -> EmbedModel {
+    EmbedModel {
+        id: "suite-model".into(),
+        dim: 2,
+    }
+}
+
+/// Trivial symbols get no vector, text edits drop vectors, renames keep them.
+async fn vector_upkeep(projects: &dyn ProjectRepo, index: &dyn SearchIndex) {
+    let model = &suite_model();
+    let project = ProjectId::from_uuid(Uuid::from_u128(53));
+    save_suite_project(projects, project, "SearchC", "search-suite").await;
+    let trivial = symbol("sym:t", "fn t()\n{ 1 }");
+    let documented = symbol("sym:d", "fn d()\n/// Does d.\n{ 2 }");
+    index
+        .upsert_chunks(project, &[trivial, documented.clone()])
+        .await
+        .ok();
+    let pending = index.unembedded(project, model, 10).await.ok();
+    let keys: Option<Vec<&str>> = pending
+        .as_ref()
+        .map(|rows| rows.iter().map(|chunk| chunk.key.as_str()).collect());
+    assert_eq!(keys, Some(vec!["sym:d"]));
+    assert_eq!(index.coverage(project, model).await.ok(), Some((0, 1)));
+
+    index
+        .store_vectors(project, model, &[("sym:d".into(), vec![1.0, 0.0])])
+        .await
+        .ok();
+    index.upsert_chunks(project, &[documented]).await.ok();
+    assert_eq!(index.coverage(project, model).await.ok(), Some((1, 1)));
+
+    assert_eq!(
+        index
+            .rekey_chunks(project, &[("sym:d".into(), "sym:moved".into())])
+            .await
+            .ok(),
+        Some(1)
+    );
+    let moved = index.chunks(project, &["sym:moved".into()]).await.ok();
+    assert_eq!(
+        moved
+            .as_ref()
+            .and_then(|rows| rows.first())
+            .map(|chunk| chunk.key.as_str()),
+        Some("sym:moved")
+    );
+    let gone = index.chunks(project, &["sym:d".into()]).await.ok();
+    assert_eq!(gone.as_ref().map(Vec::len), Some(0));
+    assert_eq!(index.coverage(project, model).await.ok(), Some((1, 1)));
+    let nearest = index
+        .nearest(project, model, &[1.0, 0.0], &[], 5)
+        .await
+        .ok();
+    assert_eq!(nearest, Some(vec!["sym:moved".to_string()]));
+    let skipped = index
+        .rekey_chunks(
+            project,
+            &[
+                ("sym:missing".into(), "sym:x".into()),
+                ("sym:t".into(), "sym:moved".into()),
+            ],
+        )
+        .await
+        .ok();
+    assert_eq!(skipped, Some(0));
+
+    let edited = symbol("sym:moved", "fn d()\n/// Does d, edited.\n{ 3 }");
+    index.upsert_chunks(project, &[edited]).await.ok();
+    assert_eq!(index.coverage(project, model).await.ok(), Some((0, 1)));
+}
+
+fn symbol(key: &str, text: &str) -> Chunk {
+    Chunk {
+        key: key.to_owned(),
+        kind: SearchKind::Symbol,
+        source: ChunkSource::Symbol {
+            path: "src/lib.rs".into(),
+            qualified: key.to_owned(),
+        },
+        path: Some("src/lib.rs".into()),
+        repo: None,
+        title: key.to_owned(),
+        text: text.to_owned(),
+    }
 }
 
 fn chunk(key: &str, kind: SearchKind, title: &str, text: &str) -> Chunk {

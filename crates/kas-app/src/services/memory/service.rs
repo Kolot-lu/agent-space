@@ -31,6 +31,8 @@ pub struct IndexReport {
     pub files_removed: u64,
     /// Files skipped because their blob hash did not change.
     pub files_unchanged: u64,
+    /// Files that could not be indexed or saved; they are retried on the next run.
+    pub files_failed: u64,
     /// Symbols saved in this run.
     pub symbols: u64,
     /// Wall time of the run in milliseconds.

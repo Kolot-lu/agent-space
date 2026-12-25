@@ -5,6 +5,7 @@ mod code_map_sql;
 mod names;
 mod records;
 mod search;
+mod search_keys;
 mod search_query;
 mod summaries;
 mod vectors;

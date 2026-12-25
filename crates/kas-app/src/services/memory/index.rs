@@ -2,7 +2,7 @@
 
 use super::MemoryService;
 use super::index_chunks::{
-    chunk_keys_for_paths, legacy_symbol_keys, stamp_repo, symbol_chunk_keys, symbol_chunks,
+    chunk_keys_for_paths, migration_pairs, stale_keys, stamp_repo, symbol_chunk_keys, symbol_chunks,
 };
 use super::lookup_project;
 use super::service::IndexReport;
@@ -65,7 +65,17 @@ impl MemoryService {
         );
         self.drop_untracked(pass, &stored, &tracked, report).await?;
         for (path, blob) in tracked {
-            self.refresh_file(pass, &stored, path, blob, report).await?;
+            let shown = path.clone();
+            if let Err(error) = self.refresh_file(pass, &stored, path, blob, report).await {
+                tracing::warn!(
+                    project = %pass.project,
+                    repo = %pass.repo.id(),
+                    path = %shown,
+                    %error,
+                    "code map skipped a file"
+                );
+                report.files_failed = report.files_failed.saturating_add(1);
+            }
         }
         Ok(())
     }
@@ -141,6 +151,7 @@ impl MemoryService {
         self.save_indexed(pass, file, report).await
     }
 
+    /// Moves an unchanged file's chunks to the current key form when they are missing.
     async fn rewrite_missing_chunks(&self, pass: &RepoPass<'_>, path: &str) -> AppResult<()> {
         let Some(file) = pass.known.get(&(pass.repo.id(), path.to_owned())) else {
             return Ok(());
@@ -153,20 +164,7 @@ impl MemoryService {
         if present.len() == wanted.len() {
             return Ok(());
         }
-        let mut stale = wanted;
-        stale.extend(legacy_symbol_keys(file));
-        self.memory
-            .search
-            .remove_chunks(pass.project, &stale)
-            .await?;
-        let chunks = symbol_chunks(file);
-        if !chunks.is_empty() {
-            self.memory
-                .search
-                .upsert_chunks(pass.project, &chunks)
-                .await?;
-        }
-        Ok(())
+        self.sync_chunks(pass.project, Some(file), file).await
     }
 
     async fn save_indexed(
@@ -179,30 +177,38 @@ impl MemoryService {
             .code_map
             .save_file(pass.project, pass.repo.id(), &file)
             .await?;
-        let mut stale = pass
-            .known
-            .get(&(pass.repo.id(), file.path.clone()))
-            .map_or_else(Vec::new, symbol_chunk_keys);
-        if let Some(previous) = pass.known.get(&(pass.repo.id(), file.path.clone())) {
-            stale.extend(legacy_symbol_keys(previous));
-        }
-        if !stale.is_empty() {
-            self.memory
-                .search
-                .remove_chunks(pass.project, &stale)
-                .await?;
-        }
-        let chunks = symbol_chunks(&file);
-        if !chunks.is_empty() {
-            self.memory
-                .search
-                .upsert_chunks(pass.project, &chunks)
-                .await?;
-        }
+        let previous = pass.known.get(&(pass.repo.id(), file.path.clone()));
+        self.sync_chunks(pass.project, previous, &file).await?;
         report.files_indexed = report.files_indexed.saturating_add(1);
         report.symbols = report
             .symbols
             .saturating_add(u64::try_from(file.symbols.len()).unwrap_or(u64::MAX));
+        Ok(())
+    }
+
+    /// Writes `file`'s symbol chunks. Chunks of symbols `previous` already had are renamed
+    /// first, so their vectors survive; only symbols whose text changed are embedded again.
+    async fn sync_chunks(
+        &self,
+        project: ProjectId,
+        previous: Option<&FileIndex>,
+        file: &FileIndex,
+    ) -> AppResult<()> {
+        let search = &self.memory.search;
+        if let Some(previous) = previous {
+            let pairs = migration_pairs(previous, file);
+            if !pairs.is_empty() {
+                search.rekey_chunks(project, &pairs).await?;
+            }
+        }
+        let chunks = symbol_chunks(file);
+        if !chunks.is_empty() {
+            search.upsert_chunks(project, &chunks).await?;
+        }
+        let stale = previous.map_or_else(Vec::new, |previous| stale_keys(previous, file));
+        if !stale.is_empty() {
+            search.remove_chunks(project, &stale).await?;
+        }
         Ok(())
     }
 

@@ -55,6 +55,13 @@ impl SwitchableEmbedder {
         }
     }
 
+    /// Drops a wrapped local model now. No-op for other inner embedders.
+    pub fn release(&self) {
+        if let Some(local) = &self.local {
+            local.release();
+        }
+    }
+
     /// Forwards download samples from a wrapped [`LocalEmbedder`]. No-op otherwise.
     pub fn set_progress_hook(&self, hook: crate::LocalDownloadProgress) {
         if let Some(local) = &self.local {

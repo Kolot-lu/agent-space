@@ -2,13 +2,13 @@
 
 use super::EmbedTiming;
 use super::test_support::{
-    assert_still_unembedded, fixture, fixture_with_records, fixture_with_switch, flaky_fixture,
-    pause_on_battery, personal_governor, recording_switch, short_timing, spawn_short, spawn_timed,
-    started, wait_until_at_least, wait_until_calls, wait_until_embedded,
+    assert_still_unembedded, embed_one_record, fixture, fixture_with_records, fixture_with_switch,
+    flaky_fixture, pause_on_battery, personal_governor, recording_switch, short_timing,
+    spawn_short, spawn_timed, started, wait_until_at_least, wait_until_calls, wait_until_embedded,
+    wait_until_unloaded,
 };
 use kas_app::ports::EmbedderStatus;
 use kas_app::{AppEvent, BackgroundGate};
-use kas_embed::SwitchableEmbedder;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -126,7 +126,7 @@ async fn loader_receives_thread_count_from_the_gate() {
     let fx = fixture_with_switch(switch, 1).await;
     let governor = personal_governor().1;
     let expected = match governor.background() {
-        BackgroundGate::Run { threads } => usize::from(threads),
+        BackgroundGate::Run { threads } => usize::from(super::embed_threads(threads)),
         BackgroundGate::Paused { reason } => {
             panic!("expected a running gate, got {reason:?}")
         }
@@ -138,11 +138,7 @@ async fn loader_receives_thread_count_from_the_gate() {
 
 #[tokio::test]
 async fn idle_cycle_with_nothing_to_embed_drops_the_model() {
-    let (_seen, loads, switch) = recording_switch(Some(Duration::from_millis(40)));
-    let fx = fixture_with_switch(Arc::clone(&switch), 1).await;
-    spawn_short(&fx, personal_governor().1);
-    wait_until_embedded(&fx.memory, fx.project, 1).await;
-    assert_eq!(loads.load(Ordering::SeqCst), 1);
+    let (fx, loads, switch) = embed_one_record(Some(Duration::from_millis(40))).await;
     // No `is_loaded()` check here: on a slow runner the idle timer may already have dropped the model.
     tokio::time::sleep(Duration::from_millis(80)).await;
     wait_until_unloaded(&switch).await;
@@ -162,18 +158,4 @@ async fn idle_cycle_with_nothing_to_embed_drops_the_model() {
         .expect("remember");
     wait_until_embedded(&fx.memory, fx.project, 2).await;
     assert_eq!(loads.load(Ordering::SeqCst), 2);
-}
-
-async fn wait_until_unloaded(switch: &SwitchableEmbedder) {
-    let started = std::time::Instant::now();
-    loop {
-        if !switch.is_loaded() {
-            return;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(2),
-            "model stayed loaded after the idle period"
-        );
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
 }

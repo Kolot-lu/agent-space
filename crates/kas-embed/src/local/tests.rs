@@ -228,7 +228,7 @@ async fn prefixes_batches_and_normalises() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone();
-    assert_eq!(batches, vec![16, 2]);
+    assert_eq!(batches, vec![8, 8, 2]);
     let seen = probe
         .model
         .seen

@@ -29,20 +29,26 @@ impl Observed {
     }
 }
 
-/// Lists sockets and refreshes the process table once (blocking).
+/// Lists sockets and, when any is left after the exclusions, refreshes the process table once
+/// (blocking).
 pub(super) fn observe(
     listening: &dyn ListeningPorts,
     procs: &dyn ProcessInfo,
     exclusions: &Exclusions,
 ) -> AppResult<Vec<Observed>> {
-    let sockets = listening.listening()?;
+    let sockets: Vec<_> = listening
+        .listening()?
+        .into_iter()
+        .filter(|socket| !exclusions.excludes(socket.pid, socket.port))
+        .collect();
+    if sockets.is_empty() {
+        // Nothing to attribute: skip the process table, the costly half of a scan.
+        return Ok(Vec::new());
+    }
     procs.refresh();
     let parents = procs.parents();
     let mut seen: HashMap<(u32, u16), Observed> = HashMap::new();
     for socket in sockets {
-        if exclusions.excludes(socket.pid, socket.port) {
-            continue;
-        }
         seen.entry((socket.pid, socket.port))
             .and_modify(|item| {
                 if socket.bind == BindScope::Any {

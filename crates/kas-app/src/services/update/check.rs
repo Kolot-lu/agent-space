@@ -9,6 +9,17 @@ use crate::ports::{DownloadProgress, InstallMode, ReleaseCandidate};
 use crate::services::lock;
 use std::sync::Arc;
 
+/// Wait before the first automatic retry after a failed check; it doubles up to the interval.
+const FIRST_RETRY_SECS: i64 = 5 * 60;
+
+/// Seconds to wait after `failures` failed checks in a row.
+fn retry_delay(failures: u32) -> i64 {
+    let doublings = failures.saturating_sub(1).min(16);
+    FIRST_RETRY_SECS
+        .saturating_mul(1_i64 << doublings)
+        .min(CHECK_INTERVAL_SECS)
+}
+
 impl UpdateService {
     /// Asks the feed for a newer release and, when one is offered and this build may install,
     /// downloads it. A feed error keeps the previous status. Does nothing while a download,
@@ -38,8 +49,11 @@ impl UpdateService {
                     }
                     _ => None,
                 };
+                let now = self.now_secs();
                 self.update(|inner| {
                     inner.phase = before;
+                    inner.failed_checks = inner.failed_checks.saturating_add(1);
+                    inner.retry_at = Some(now + retry_delay(inner.failed_checks));
                     if untrusted.is_some() {
                         inner.error = untrusted;
                     }
@@ -52,6 +66,11 @@ impl UpdateService {
             self.newer_than_current(&c.version) && skipped.as_deref() != Some(&c.version)
         });
         let now = self.now_secs();
+        {
+            let mut inner = lock(&self.inner);
+            inner.failed_checks = 0;
+            inner.retry_at = None;
+        }
         self.save_stored(|stored| stored.last_check_at = Some(now))
             .await?;
         let Some(candidate) = candidate else {
@@ -119,25 +138,27 @@ impl UpdateService {
 
     /// One scheduler step; the daemon calls it every minute. Finishes a drain that has no busy
     /// agent left, applies a ready update after two idle minutes in `WhenIdle` mode, and
-    /// checks the feed every six hours when `check` is on. Errors are logged.
+    /// checks the feed every six hours when `check` is on. After a failed check the next
+    /// automatic one waits 5 minutes, doubling per failure up to six hours. Errors are logged.
     pub async fn tick(self: &Arc<Self>) {
-        let (phase, settings, last_check) = {
+        let (phase, settings, last_check, retry_at) = {
             let inner = lock(&self.inner);
             (
                 inner.phase,
                 inner.stored.settings,
                 inner.stored.last_check_at,
+                inner.retry_at,
             )
         };
+        let now = self.now_secs();
+        let check_due = last_check.is_none_or(|at| now - at >= CHECK_INTERVAL_SECS)
+            && retry_at.is_none_or(|at| now >= at);
         let result = match phase {
             UpdatePhase::Draining => self.continue_drain(false).await.map(|_| ()),
             UpdatePhase::Ready if settings.install == InstallMode::WhenIdle => {
                 self.apply_when_idle().await
             }
-            UpdatePhase::Idle | UpdatePhase::Available
-                if settings.check
-                    && last_check.is_none_or(|at| self.now_secs() - at >= CHECK_INTERVAL_SECS) =>
-            {
+            UpdatePhase::Idle | UpdatePhase::Available if settings.check && check_due => {
                 self.check().await.map(|_| ())
             }
             _ => Ok(()),

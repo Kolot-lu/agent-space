@@ -1,10 +1,10 @@
 //! In-memory [`CodeMapRepo`](crate::ports::CodeMapRepo).
 
-use crate::AppResult;
 use crate::ports::CodeMapRepo;
 use crate::testing::util::lock;
+use crate::{AppError, AppResult};
 use kas_domain::{BlobHash, FileIndex, ProjectId, RepoId, Symbol};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 type FileKey = (ProjectId, RepoId, String);
@@ -50,6 +50,17 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
     }
 
     async fn save_file(&self, project: ProjectId, repo: RepoId, file: &FileIndex) -> AppResult<()> {
+        let mut seen = HashSet::new();
+        if let Some(symbol) = file
+            .symbols
+            .iter()
+            .find(|symbol| !seen.insert(symbol.qualified.as_str()))
+        {
+            return Err(AppError::Storage(format!(
+                "duplicate symbol `{}` in `{}`",
+                symbol.qualified, file.path
+            )));
+        }
         lock(&self.files).insert((project, repo, file.path.clone()), stamp(repo, file));
         Ok(())
     }

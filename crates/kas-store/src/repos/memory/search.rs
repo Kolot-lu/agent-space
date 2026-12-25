@@ -1,6 +1,7 @@
 //! SQLite [`SearchIndex`](kas_app::SearchIndex).
 
 use super::names::{encode_source, enum_text};
+use super::search_keys::{rekey, wants_vector_sql};
 use super::search_query::{check_dim, check_vector, fts_match_query, keyword_search, load_chunks};
 use super::vectors;
 use crate::db::Db;
@@ -101,17 +102,21 @@ impl SearchIndex for SqliteSearchIndex {
         let model_id = embed_model.id.clone();
         let dim = embed_model.dim;
         let limit = sql_limit(max_hits);
+        let wanted = wants_vector_sql("c")?;
         blocking(&self.db, move |conn| {
             let keys = query_mapped(
                 conn,
-                "SELECT key FROM search_chunks
-                 WHERE project_id = ?1
-                   AND key NOT IN (
-                        SELECT chunk_key FROM vector_keys
-                        WHERE project_id = ?1 AND model = ?2 AND dim = ?3
-                   )
-                 ORDER BY key
-                 LIMIT ?4",
+                &format!(
+                    "SELECT c.key FROM search_chunks c
+                     WHERE c.project_id = ?1
+                       AND {wanted}
+                       AND c.key NOT IN (
+                            SELECT chunk_key FROM vector_keys
+                            WHERE project_id = ?1 AND model = ?2 AND dim = ?3
+                       )
+                     ORDER BY c.key
+                     LIMIT ?4"
+                ),
                 params![project, model_id, dim, limit],
                 |row| row.get::<_, String>(0),
             )?;
@@ -178,6 +183,18 @@ impl SearchIndex for SqliteSearchIndex {
         let model = model.clone();
         blocking(&self.db, move |conn| {
             vectors::coverage(conn, project, &model)
+        })
+        .await
+    }
+
+    async fn rekey_chunks(&self, project: ProjectId, pairs: &[(String, String)]) -> AppResult<u64> {
+        let project = project.to_string();
+        let pairs = pairs.to_vec();
+        blocking(&self.db, move |conn| {
+            let tx = conn.transaction().map_err(StoreError::from)?;
+            let moved = rekey(&tx, &project, &pairs)?;
+            tx.commit().map_err(StoreError::from)?;
+            Ok(moved)
         })
         .await
     }

@@ -74,27 +74,12 @@ pub(crate) fn drop_vectors(
         return Ok(());
     }
     for key in keys {
-        let rows = query_mapped(
-            conn,
-            "SELECT model, dim, vec_rowid FROM vector_keys
-             WHERE project_id = ?1 AND chunk_key = ?2",
-            params![project, key],
-            |row| {
-                Ok((
-                    column::<String>(row, 0)?,
-                    column::<u32>(row, 1)?,
-                    column::<i64>(row, 2)?,
-                ))
-            },
-        )?;
-        for (model, dim, rowid) in rows {
-            if let Some(table) = existing_table(conn, &model, dim)? {
-                execute_unit(
-                    conn,
-                    &format!("DELETE FROM {table} WHERE rowid = ?1"),
-                    params![rowid],
-                )?;
-            }
+        for (table, rowid) in key_vectors(conn, project, key)? {
+            execute_unit(
+                conn,
+                &format!("DELETE FROM {table} WHERE rowid = ?1"),
+                params![rowid],
+            )?;
         }
         execute_unit(
             conn,
@@ -103,6 +88,34 @@ pub(crate) fn drop_vectors(
         )?;
     }
     Ok(())
+}
+
+/// Vector table and row of every stored vector of `key`, skipping models whose table is gone.
+pub(crate) fn key_vectors(
+    conn: &rusqlite::Connection,
+    project: &str,
+    key: &str,
+) -> AppResult<Vec<(String, i64)>> {
+    let rows = query_mapped(
+        conn,
+        "SELECT model, dim, vec_rowid FROM vector_keys
+         WHERE project_id = ?1 AND chunk_key = ?2",
+        params![project, key],
+        |row| {
+            Ok((
+                column::<String>(row, 0)?,
+                column::<u32>(row, 1)?,
+                column::<i64>(row, 2)?,
+            ))
+        },
+    )?;
+    let mut found = Vec::with_capacity(rows.len());
+    for (model, dim, rowid) in rows {
+        if let Some(table) = existing_table(conn, &model, dim)? {
+            found.push((table, rowid));
+        }
+    }
+    Ok(found)
 }
 
 /// Inserts or replaces one vector for an existing chunk.
@@ -181,19 +194,22 @@ pub(crate) fn coverage(
     model: &EmbedModel,
 ) -> AppResult<(u64, u64)> {
     let project = project.to_string();
+    let wanted = super::search_keys::wants_vector_sql("c")?;
     let total: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM search_chunks WHERE project_id = ?1",
+            &format!("SELECT COUNT(*) FROM search_chunks c WHERE c.project_id = ?1 AND {wanted}"),
             params![project],
             |row| row.get(0),
         )
         .map_err(StoreError::from)?;
     let embedded: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM vector_keys vk
-             INNER JOIN search_chunks c
-                ON c.project_id = vk.project_id AND c.key = vk.chunk_key
-             WHERE vk.project_id = ?1 AND vk.model = ?2 AND vk.dim = ?3",
+            &format!(
+                "SELECT COUNT(*) FROM vector_keys vk
+                 INNER JOIN search_chunks c
+                    ON c.project_id = vk.project_id AND c.key = vk.chunk_key
+                 WHERE vk.project_id = ?1 AND vk.model = ?2 AND vk.dim = ?3 AND {wanted}"
+            ),
             params![project, model.id, model.dim],
             |row| row.get(0),
         )

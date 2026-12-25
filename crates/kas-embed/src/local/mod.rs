@@ -21,9 +21,10 @@ use tokio::sync::Mutex as AsyncMutex;
 
 pub use progress::DownloadProgressHook as LocalDownloadProgress;
 
-const LOCAL_BATCH: usize = 16;
+/// Texts per ONNX run; small batches keep the inference arena small.
+const LOCAL_BATCH: usize = 8;
 const DEFAULT_THREADS: usize = 4;
-const IDLE_UNLOAD: Duration = Duration::from_mins(10);
+const IDLE_UNLOAD: Duration = Duration::from_mins(2);
 
 /// Settings for [`LocalEmbedder`].
 #[derive(Debug, Clone)]
@@ -97,6 +98,12 @@ impl LocalEmbedder {
     /// [`Embedder::embed`] loads the model again.
     pub fn release_if_idle(&self) {
         self.maybe_unload();
+    }
+
+    /// Drops the loaded model now (and its inference memory); the next embed loads it again.
+    pub fn release(&self) {
+        *lock(&self.loaded) = None;
+        *lock(&self.last_used) = None;
     }
 
     /// Shortens the idle unload period. Tests only.

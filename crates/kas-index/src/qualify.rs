@@ -103,9 +103,14 @@ fn rust_parent_name(source: &str, node: Node<'_>) -> Option<String> {
     }
 }
 
+/// `X` for `impl X`, `<X as Trait>` for `impl Trait for X`, so trait methods of one type stay apart.
 fn impl_type_name(source: &str, node: Node<'_>) -> Option<String> {
     let ty = node.child_by_field_name("type")?;
-    Some(first_type_ident(source, ty).unwrap_or_else(|| collapse_type(source, ty)))
+    let name = first_type_ident(source, ty).unwrap_or_else(|| collapse_type(source, ty));
+    match node.child_by_field_name("trait") {
+        Some(tr) => Some(format!("<{name} as {}>", collapse_type(source, tr))),
+        None => Some(name),
+    }
 }
 
 fn first_type_ident(source: &str, node: Node<'_>) -> Option<String> {

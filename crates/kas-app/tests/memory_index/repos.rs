@@ -45,8 +45,8 @@ async fn same_path_in_two_repos_is_indexed_with_distinct_keys() {
     assert_eq!(only.len(), 1);
     assert_eq!(only[0].repo, Some(frontend));
 
-    let primary_key = symbol_key(fx.repo, &hash, "alpha");
-    let frontend_key = symbol_key(frontend, &hash, "alpha");
+    let primary_key = symbol_key(fx.repo, "src/lib.rs", "alpha");
+    let frontend_key = symbol_key(frontend, "src/lib.rs", "alpha");
     assert_ne!(primary_key, frontend_key);
     assert_eq!(
         chunk_keys(&fx, &[primary_key.clone(), frontend_key.clone()]).await,
@@ -115,7 +115,7 @@ async fn first_refresh_rewrites_legacy_symbol_keys() {
         .set_tracked(vec![("src/lib.rs".into(), hash.clone())]);
     fx.service.refresh_index(fx.project).await.expect("first");
 
-    let current = symbol_key(fx.repo, &hash, "alpha");
+    let current = symbol_key(fx.repo, "src/lib.rs", "alpha");
     let legacy = format!("sym:{}:alpha", hash.as_str());
     fx.fakes
         .search

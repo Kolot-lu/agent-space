@@ -54,6 +54,10 @@ pub(crate) struct Inner {
     waiting_for: Vec<AgentId>,
     idle_since: Option<OffsetDateTime>,
     not_resumed: Vec<AgentId>,
+    /// Automatic checks that failed in a row; reset by a check that reaches the feed.
+    failed_checks: u32,
+    /// No automatic check before this time (seconds) after a failed one.
+    retry_at: Option<i64>,
 }
 
 /// Decides every step of the self-update; adapters do the I/O.
@@ -94,6 +98,8 @@ impl UpdateService {
                 waiting_for: Vec::new(),
                 idle_since: None,
                 not_resumed: Vec::new(),
+                failed_checks: 0,
+                retry_at: None,
             }),
             events: broadcast::channel(16).0,
         })

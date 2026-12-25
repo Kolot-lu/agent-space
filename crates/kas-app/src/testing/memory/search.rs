@@ -1,7 +1,7 @@
 //! In-memory [`SearchIndex`](crate::ports::SearchIndex).
 
 use crate::AppResult;
-use crate::ports::{EmbedModel, SearchIndex};
+use crate::ports::{EmbedModel, SearchIndex, wants_vector};
 use crate::testing::util::lock;
 use kas_domain::{Chunk, ProjectId, SearchKind};
 use std::collections::{HashMap, HashSet};
@@ -43,6 +43,13 @@ impl SearchIndex for InMemorySearchIndex {
         let mut projects = lock(&self.projects);
         let index = projects.entry(project).or_default();
         for chunk in chunks {
+            let changed = index
+                .chunks
+                .get(&chunk.key)
+                .is_some_and(|old| old.title != chunk.title || old.text != chunk.text);
+            if changed {
+                index.vectors.retain(|(_, key), _| key != &chunk.key);
+            }
             index.chunks.insert(chunk.key.clone(), chunk.clone());
         }
         Ok(())
@@ -98,7 +105,7 @@ impl SearchIndex for InMemorySearchIndex {
             let mut missing: Vec<Chunk> = index
                 .chunks
                 .values()
-                .filter(|chunk| !has_vector(index, model, &chunk.key))
+                .filter(|chunk| wants_vector(chunk) && !has_vector(index, model, &chunk.key))
                 .cloned()
                 .collect();
             missing.sort_by(|left, right| left.key.cmp(&right.key));
@@ -155,14 +162,46 @@ impl SearchIndex for InMemorySearchIndex {
 
     async fn coverage(&self, project: ProjectId, model: &EmbedModel) -> AppResult<(u64, u64)> {
         Ok(self.with_project(project, (0, 0), |index| {
-            let total = u64::try_from(index.chunks.len()).unwrap_or(u64::MAX);
-            let embedded = index
-                .chunks
-                .keys()
-                .filter(|key| has_vector(index, model, key))
+            let wanted: Vec<&Chunk> = index.chunks.values().filter(|c| wants_vector(c)).collect();
+            let embedded = wanted
+                .iter()
+                .filter(|chunk| has_vector(index, model, &chunk.key))
                 .count();
-            (u64::try_from(embedded).unwrap_or(u64::MAX), total)
+            (
+                u64::try_from(embedded).unwrap_or(u64::MAX),
+                u64::try_from(wanted.len()).unwrap_or(u64::MAX),
+            )
         }))
+    }
+
+    async fn rekey_chunks(&self, project: ProjectId, pairs: &[(String, String)]) -> AppResult<u64> {
+        let mut projects = lock(&self.projects);
+        let Some(index) = projects.get_mut(&project) else {
+            return Ok(0);
+        };
+        let mut moved = 0_u64;
+        for (from, to) in pairs {
+            if from == to || index.chunks.contains_key(to) {
+                continue;
+            }
+            let Some(mut chunk) = index.chunks.remove(from) else {
+                continue;
+            };
+            to.clone_into(&mut chunk.key);
+            index.chunks.insert(to.clone(), chunk);
+            let carried: Vec<(String, Vec<f32>)> = index
+                .vectors
+                .iter()
+                .filter(|((_, key), _)| key == from)
+                .map(|((model, _), vector)| (model.clone(), vector.clone()))
+                .collect();
+            index.vectors.retain(|(_, key), _| key != from);
+            for (model, vector) in carried {
+                index.vectors.insert((model, to.clone()), vector);
+            }
+            moved = moved.saturating_add(1);
+        }
+        Ok(moved)
     }
 
     async fn chunk_keys(&self, project: ProjectId, prefix: &str) -> AppResult<Vec<String>> {

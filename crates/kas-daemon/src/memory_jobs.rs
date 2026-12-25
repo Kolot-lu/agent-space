@@ -193,6 +193,7 @@ fn log_report(project: ProjectId, report: &IndexReport) {
         files_indexed = report.files_indexed,
         files_removed = report.files_removed,
         files_unchanged = report.files_unchanged,
+        files_failed = report.files_failed,
         symbols = report.symbols,
         took_ms = report.took_ms,
         "memory index refreshed"

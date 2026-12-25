@@ -8,6 +8,10 @@ use std::path::Path;
 use std::sync::Mutex;
 
 /// Synchronous text embedding backend.
+/// Token cap per text. Symbol chunks keep their signature, doc and the start of the body;
+/// attention cost grows with the square of this length.
+const MAX_TOKENS: usize = 256;
+
 pub(crate) trait TextModel: Send + Sync {
     /// Embeds `texts` in input order.
     ///
@@ -37,7 +41,7 @@ impl FastembedModel {
             .with_show_download_progress(false)
             .with_intra_threads(threads)
             .with_auto_device(AutoDevicePolicy::PreferCPU)
-            .with_max_length(512);
+            .with_max_length(MAX_TOKENS);
         tracing::info!(
             model = model.embed_model().id.as_str(),
             threads,

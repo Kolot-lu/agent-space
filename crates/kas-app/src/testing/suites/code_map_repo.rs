@@ -88,6 +88,39 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
     );
 
     same_path_in_two_repos(repo, project, repo_id).await;
+    duplicate_symbol_rejects_whole_file(repo, project, repo_id).await;
+}
+
+/// A file whose symbols repeat a qualified name is refused and the stored version stays.
+async fn duplicate_symbol_rejects_whole_file(
+    repo: &dyn CodeMapRepo,
+    project: ProjectId,
+    repo_id: RepoId,
+) {
+    let Some(good) = file("src/dup.rs", BLOB_A, "gamma", 1) else {
+        return;
+    };
+    let Some(mut twin) = file("src/dup.rs", BLOB_B, "gamma", 1) else {
+        return;
+    };
+    let Some(mut repeat) = twin.symbols.first().cloned() else {
+        return;
+    };
+    repeat.line_start = 5;
+    repeat.line_end = 5;
+    twin.symbols.push(repeat);
+    assert!(repo.save_file(project, repo_id, &good).await.is_ok());
+    assert!(repo.save_file(project, repo_id, &twin).await.is_err());
+    let blobs = repo.file_blobs(project, repo_id).await.ok();
+    assert!(blobs.is_some_and(|rows| {
+        rows.iter()
+            .any(|(path, blob)| path == "src/dup.rs" && blob.as_str() == BLOB_A)
+    }));
+    let kept = repo
+        .symbols(project, Some(repo_id), Some("src/dup.rs"), 10)
+        .await
+        .ok();
+    assert_eq!(qualified_names(kept.as_deref()), Some(vec!["gamma"]));
 }
 
 async fn same_path_in_two_repos(repo: &dyn CodeMapRepo, project: ProjectId, first: RepoId) {

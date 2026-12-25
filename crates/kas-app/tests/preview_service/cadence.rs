@@ -80,3 +80,19 @@ async fn wait_for(done: impl Fn() -> bool) {
     }
     assert!(done(), "condition not reached in 2 s");
 }
+
+#[tokio::test]
+async fn the_process_table_is_read_only_when_a_socket_needs_an_owner() {
+    let fx = fixture().await;
+    fx.root(fx.a, &[], &["/wt/a"]);
+    fx.procs.set(10, 1, Some("/wt/a"), &["node", "x"]);
+    fx.service.scan().await.expect("no sockets");
+    fx.listening
+        .set(vec![socket(10, 7420, BindScope::Loopback)]);
+    fx.service.scan().await.expect("only an excluded socket");
+    assert_eq!(fx.procs.refreshes(), 0);
+    fx.listening
+        .set(vec![socket(10, 3000, BindScope::Loopback)]);
+    fx.service.scan().await.expect("a dev server");
+    assert_eq!(fx.procs.refreshes(), 1);
+}

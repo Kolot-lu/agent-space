@@ -155,7 +155,7 @@ pub use run_log::{
     RUN_LOG_MAX_PER_PROJECT, RUN_LOG_TAIL_BYTES, RunLogLine, RunLogSize, RunLogStore, RunLogWriter,
     TRUNCATED_MIDDLE_MARKER, search_numbered_lines,
 };
-pub use search_index::SearchIndex;
+pub use search_index::{SearchIndex, TRIVIAL_SYMBOL_MAX_CHARS, wants_vector};
 pub use secrets::{EnvFile, EnvFiles, ParsedEnv, SecretRepo};
 pub use sessions::{
     LiveCap, MAX_IDLE_MINUTES, MAX_LIVE_CAP, PromptDelivery, QueuedKind, QueuedStartView,

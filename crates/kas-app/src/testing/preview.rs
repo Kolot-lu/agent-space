@@ -39,6 +39,7 @@ struct Table {
 #[derive(Default)]
 pub struct FakeProcesses {
     table: Mutex<Table>,
+    refreshes: Mutex<u32>,
 }
 
 impl FakeProcesses {
@@ -54,10 +55,17 @@ impl FakeProcesses {
             .cmdlines
             .insert(pid, argv.iter().map(|arg| (*arg).to_owned()).collect());
     }
+
+    /// How many snapshots were taken.
+    pub fn refreshes(&self) -> u32 {
+        *lock(&self.refreshes)
+    }
 }
 
 impl ProcessInfo for FakeProcesses {
-    fn refresh(&self) {}
+    fn refresh(&self) {
+        *lock(&self.refreshes) += 1;
+    }
 
     fn parents(&self) -> HashMap<u32, u32> {
         lock(&self.table).parents.clone()

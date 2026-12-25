@@ -6,7 +6,7 @@ use crate::lang::CompiledLang;
 use crate::qualify::qualify;
 use crate::text::{body_of, doc_of, node_text, signature_of};
 use kas_domain::{Language, Symbol};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use tree_sitter::{Node, QueryCursor, QueryMatch, StreamingIterator, Tree};
 
 /// Definitions and references extracted from one parse tree.
@@ -57,9 +57,32 @@ pub(crate) fn extract(
             .cmp(&right.line_start)
             .then_with(|| left.qualified.cmp(&right.qualified))
     });
+    number_duplicates(&mut symbols);
     Extracted {
         symbols,
         references: references.into_iter().collect(),
+    }
+}
+
+/// Keeps qualified names unique within a file: later repeats (overloads, accessor pairs,
+/// `cfg` twins, redefinitions) become `name#2`, `name#3`, … in source order.
+fn number_duplicates(symbols: &mut [Symbol]) {
+    let mut taken: BTreeSet<String> = BTreeSet::new();
+    let mut repeats: HashMap<String, u32> = HashMap::new();
+    for symbol in symbols.iter_mut() {
+        if taken.insert(symbol.qualified.clone()) {
+            continue;
+        }
+        let base = symbol.qualified.clone();
+        let counter = repeats.entry(base.clone()).or_insert(1);
+        loop {
+            *counter = counter.saturating_add(1);
+            let candidate = format!("{base}#{counter}");
+            if taken.insert(candidate.clone()) {
+                symbol.qualified = candidate;
+                break;
+            }
+        }
     }
 }
 

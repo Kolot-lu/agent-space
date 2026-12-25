@@ -184,10 +184,35 @@ pub(super) async fn wait_until_at_least(memory: &MemoryService, project: Project
     }
 }
 
+/// Starts the loop over one record with a recording switch; returns once it is embedded.
+pub(super) async fn embed_one_record(
+    idle: Option<Duration>,
+) -> (Fixture, Arc<AtomicUsize>, Arc<SwitchableEmbedder>) {
+    let (_seen, loads, switch) = recording_switch(idle);
+    let fx = fixture_with_switch(Arc::clone(&switch), 1).await;
+    spawn_short(&fx, personal_governor().1);
+    wait_until_embedded(&fx.memory, fx.project, 1).await;
+    assert_eq!(loads.load(Ordering::SeqCst), 1);
+    (fx, loads, switch)
+}
+
+pub(super) async fn wait_until_unloaded(switch: &SwitchableEmbedder) {
+    let started = Instant::now();
+    while switch.is_loaded() {
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "model stayed loaded"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 pub(super) struct FlakyEmbedder {
     fails_left: AtomicUsize,
     failed: AtomicUsize,
     stamps: Mutex<Vec<Instant>>,
+    /// How long each call takes.
+    run: Duration,
 }
 
 impl FlakyEmbedder {
@@ -196,6 +221,15 @@ impl FlakyEmbedder {
             fails_left: AtomicUsize::new(fails),
             failed: AtomicUsize::new(0),
             stamps: Mutex::new(Vec::new()),
+            run: Duration::ZERO,
+        }
+    }
+
+    /// Never fails; every call takes `run`.
+    pub(super) fn slow(run: Duration) -> Self {
+        Self {
+            run,
+            ..Self::new(0)
         }
     }
 
@@ -240,6 +274,7 @@ impl Embedder for FlakyEmbedder {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(Instant::now());
+        tokio::time::sleep(self.run).await;
         if self.fails_left.load(Ordering::SeqCst) > 0 {
             self.fails_left.fetch_sub(1, Ordering::SeqCst);
             self.failed.store(1, Ordering::SeqCst);

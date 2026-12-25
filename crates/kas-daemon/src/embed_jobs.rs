@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const EMBED_INTERVAL: Duration = Duration::from_secs(30);
-const EMBED_BATCH: usize = 16;
+const EMBED_BATCH: usize = 8;
+/// Upper bound on embedding threads; the Resources profile may allow fewer.
+const MAX_EMBED_THREADS: u16 = 2;
 const PROGRESS_GAP: Duration = Duration::from_secs(1);
 const BATCH_YIELD: Duration = Duration::from_millis(250);
 const BACKOFF_BASE: Duration = Duration::from_mins(1);
@@ -64,9 +66,17 @@ async fn run_embed_jobs(
     governor: Arc<ResourceGovernor>,
     timing: EmbedTiming,
 ) {
-    let mut last_progress = HashMap::new();
     let mut backoff = RetryBackoff::new(timing.backoff_base, timing.backoff_cap);
     let mut was_enabled = embedder.is_enabled();
+    let mut pass = Pass {
+        memory: &memory,
+        deps: &deps,
+        embedder: &embedder,
+        governor: &governor,
+        batch_yield: timing.batch_yield,
+        last_progress: HashMap::new(),
+        embedded: 0,
+    };
     loop {
         embedder.release_if_idle();
         let enabled = embedder.is_enabled();
@@ -75,18 +85,15 @@ async fn run_embed_jobs(
         }
         was_enabled = enabled;
         if enabled {
-            match embed_all(
-                &memory,
-                &deps,
-                &embedder,
-                &governor,
-                timing.batch_yield,
-                &mut last_progress,
-            )
-            .await
-            {
+            pass.embedded = 0;
+            match pass.embed_all().await {
                 Cycle::LoadFailed => backoff.fail(),
-                Cycle::Done => backoff.reset(),
+                Cycle::Done => {
+                    backoff.reset();
+                    if pass.embedded > 0 {
+                        embedder.release();
+                    }
+                }
                 Cycle::Paused => {}
             }
         }
@@ -109,82 +116,84 @@ enum Cycle {
     LoadFailed,
 }
 
-async fn embed_all(
-    memory: &MemoryService,
-    deps: &Deps,
-    embedder: &SwitchableEmbedder,
-    governor: &ResourceGovernor,
+/// One embed cycle over every project, with the state it carries between cycles.
+struct Pass<'a> {
+    memory: &'a MemoryService,
+    deps: &'a Deps,
+    embedder: &'a SwitchableEmbedder,
+    governor: &'a ResourceGovernor,
     batch_yield: Duration,
-    last_progress: &mut HashMap<ProjectId, Instant>,
-) -> Cycle {
-    if !allow_batch(embedder, governor) {
-        return Cycle::Paused;
-    }
-    let Some(projects) =
-        crate::memory_jobs::listed_projects(deps, "embed job could not list projects").await
-    else {
-        return Cycle::Done;
-    };
-    for project in projects {
-        match embed_project(
-            memory,
-            deps,
-            embedder,
-            governor,
-            project.id(),
-            batch_yield,
-            last_progress,
-        )
-        .await
-        {
-            Cycle::Done => {}
-            other => return other,
-        }
-    }
-    Cycle::Done
+    last_progress: HashMap<ProjectId, Instant>,
+    /// Chunks embedded in the current cycle; a cycle that embedded something and drained the
+    /// backlog drops the model right away.
+    embedded: usize,
 }
 
-async fn embed_project(
-    memory: &MemoryService,
-    deps: &Deps,
-    embedder: &SwitchableEmbedder,
-    governor: &ResourceGovernor,
-    project: ProjectId,
-    batch_yield: Duration,
-    last_progress: &mut HashMap<ProjectId, Instant>,
-) -> Cycle {
-    loop {
-        if !allow_batch(embedder, governor) {
+impl Pass<'_> {
+    async fn embed_all(&mut self) -> Cycle {
+        if !self.allow_batch() {
             return Cycle::Paused;
         }
-        match memory.embed_pending(project, EMBED_BATCH).await {
-            Ok(0) => return Cycle::Done,
-            Ok(_) => {
-                publish_progress(memory, deps, project, last_progress).await;
-                tokio::time::sleep(batch_yield).await;
+        let Some(projects) =
+            crate::memory_jobs::listed_projects(self.deps, "embed job could not list projects")
+                .await
+        else {
+            return Cycle::Done;
+        };
+        for project in projects {
+            match self.embed_project(project.id()).await {
+                Cycle::Done => {}
+                other => return other,
             }
-            Err(err) => {
-                tracing::warn!(project = %project, error = %err, "embed pending failed");
-                if matches!(embedder.status().await, EmbedderStatus::Failed { .. }) {
-                    return Cycle::LoadFailed;
+        }
+        Cycle::Done
+    }
+
+    /// Embeds `project`'s backlog batch by batch. After each batch it rests at least as long
+    /// as the batch ran, so embedding takes at most about half of the gate's threads over time.
+    async fn embed_project(&mut self, project: ProjectId) -> Cycle {
+        loop {
+            if !self.allow_batch() {
+                return Cycle::Paused;
+            }
+            let started = Instant::now();
+            match self.memory.embed_pending(project, EMBED_BATCH).await {
+                Ok(0) => return Cycle::Done,
+                Ok(stored) => {
+                    self.embedded = self.embedded.saturating_add(stored);
+                    let ran = started.elapsed();
+                    publish_progress(self.memory, self.deps, project, &mut self.last_progress)
+                        .await;
+                    tokio::time::sleep(self.batch_yield.max(ran)).await;
                 }
-                return Cycle::Done;
+                Err(err) => {
+                    tracing::warn!(project = %project, error = %err, "embed pending failed");
+                    if matches!(self.embedder.status().await, EmbedderStatus::Failed { .. }) {
+                        return Cycle::LoadFailed;
+                    }
+                    return Cycle::Done;
+                }
+            }
+        }
+    }
+
+    fn allow_batch(&self) -> bool {
+        match self.governor.background() {
+            BackgroundGate::Run { threads } => {
+                self.embedder.set_threads(embed_threads(threads));
+                true
+            }
+            BackgroundGate::Paused { reason } => {
+                tracing::debug!(?reason, "embed cycle paused");
+                false
             }
         }
     }
 }
 
-fn allow_batch(embedder: &SwitchableEmbedder, governor: &ResourceGovernor) -> bool {
-    match governor.background() {
-        BackgroundGate::Run { threads } => {
-            embedder.set_threads(threads);
-            true
-        }
-        BackgroundGate::Paused { reason } => {
-            tracing::debug!(?reason, "embed cycle paused");
-            false
-        }
-    }
+/// ONNX threads for embedding: the device profile's background threads, at most [`MAX_EMBED_THREADS`].
+pub(crate) fn embed_threads(gate_threads: u16) -> u16 {
+    gate_threads.clamp(1, MAX_EMBED_THREADS)
 }
 
 struct RetryBackoff {
@@ -252,3 +261,5 @@ async fn publish_progress(
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_load;

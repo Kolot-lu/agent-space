@@ -126,10 +126,45 @@ pub(crate) async fn coverage(fx: &Fixture) -> (u64, u64) {
         .expect("coverage")
 }
 
-pub(crate) fn symbol_key(repo: kas_domain::RepoId, hash: &BlobHash, qualified: &str) -> String {
+pub(crate) fn symbol_key(repo: kas_domain::RepoId, path: &str, qualified: &str) -> String {
+    format!("sym:{repo}:{path}:{qualified}")
+}
+
+/// Per-blob key form used before keys became stable across edits.
+pub(crate) fn blob_symbol_key(
+    repo: kas_domain::RepoId,
+    hash: &BlobHash,
+    qualified: &str,
+) -> String {
     format!("sym:{repo}:{}:{qualified}", hash.as_str())
+}
+
+/// Scripts `path` to index into one symbol per `(qualified, token)` entry.
+pub(crate) fn seed_symbols(fx: &Fixture, path: &str, hash: &BlobHash, entries: &[(&str, &str)]) {
+    let mut file = rust_file(path, hash.clone(), entries[0].0, entries[0].1);
+    file.symbols = entries
+        .iter()
+        .map(|(qualified, token)| symbol(path, qualified, token))
+        .collect();
+    fx.fakes.indexer.insert(file);
+    fx.fakes
+        .files
+        .set_content(path, "fn placeholder() {}".to_owned());
 }
 
 pub(crate) fn memory_changed_count(fx: &Fixture) -> usize {
     fx.bus.memory_changed_count(fx.project)
+}
+
+/// Scripts `path` to index into two symbols that share `qualified` (the store refuses it).
+pub(crate) fn seed_duplicate_file(fx: &Fixture, path: &str, hash: &BlobHash, qualified: &str) {
+    let mut file = rust_file(path, hash.clone(), qualified, "duptoken");
+    let mut repeat = symbol(path, qualified, "duptoken");
+    repeat.line_start = 5;
+    repeat.line_end = 7;
+    file.symbols.push(repeat);
+    fx.fakes.indexer.insert(file);
+    fx.fakes
+        .files
+        .set_content(path, format!("fn {qualified}() {{}}"));
 }

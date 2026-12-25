@@ -74,7 +74,8 @@ pub(crate) fn seed_raw(db: &Path, data_dir: &Path) -> PathBuf {
     );
     run(
         "INSERT INTO search_chunks (project_id, key, kind, source, path, title, text, repo_id)
-         VALUES (?1, 'sym:one', 'symbol', 'code', 'src/lib.rs', 'run', 'fn run', ?2)",
+         VALUES (?1, 'sym:one', 'symbol', 'code', 'src/lib.rs', 'run',
+                 'fn run() {' || char(10) || '    start();' || char(10) || '}', ?2)",
         &[&p, &repo],
     );
     run(

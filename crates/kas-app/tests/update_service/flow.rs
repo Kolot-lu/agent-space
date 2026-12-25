@@ -1,6 +1,6 @@
 //! Check, download, skip, settings and the six-hour tick.
 
-use super::support::{CURRENT, NEXT, fixture};
+use super::support::{CURRENT, Fx, NEXT, fixture};
 use kas_app::{InstallMode, UpdateOutcome, UpdatePhase, UpdateSettings};
 
 #[tokio::test]
@@ -162,4 +162,36 @@ async fn tick_does_not_check_when_checking_is_off() {
         .unwrap();
     fx.service.tick().await;
     assert_eq!(fx.service.status().last_check_at, None);
+}
+
+#[tokio::test]
+async fn failed_automatic_checks_back_off_with_a_doubling_wait() {
+    let fx = fixture().await;
+    let checked = |fx: &Fx| fx.service.status().last_check_at.is_some();
+    fx.feed.fail_check(true);
+    fx.service.tick().await;
+    fx.feed.fail_check(false);
+    fx.advance(4 * 60);
+    fx.service.tick().await;
+    assert!(!checked(&fx), "waits five minutes after the first failure");
+    fx.feed.fail_check(true);
+    fx.advance(60);
+    fx.service.tick().await;
+    fx.feed.fail_check(false);
+    fx.advance(9 * 60);
+    fx.service.tick().await;
+    assert!(!checked(&fx), "waits ten minutes after the second failure");
+    fx.advance(60);
+    fx.service.tick().await;
+    assert!(checked(&fx), "retries once the wait is over");
+}
+
+#[tokio::test]
+async fn a_manual_check_runs_during_the_backoff() {
+    let fx = fixture().await;
+    fx.feed.fail_check(true);
+    fx.service.tick().await;
+    fx.feed.fail_check(false);
+    fx.service.check().await.unwrap();
+    assert!(fx.service.status().last_check_at.is_some());
 }
