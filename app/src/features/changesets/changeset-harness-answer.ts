@@ -3,6 +3,8 @@ import type { FakeReply } from "./changeset-fake-client";
 import { answerHistory, isHistoryMode } from "./changeset-harness-history";
 import {
   ONBOARD_CHANGESET_ID,
+  ONBOARD_RAN_AT_MS,
+  onboardItems,
   reviewChangeset,
   sampleFindings,
 } from "./changeset-fixtures";
@@ -46,7 +48,7 @@ export function answerHarness(
         type: "changeset",
         changeset:
           command.id === ONBOARD_CHANGESET_ID
-            ? reviewChangeset({ id })
+            ? reviewChangeset({ id, items: onboardItems() })
             : sheet(),
       },
     };
@@ -65,6 +67,16 @@ export function answerHarness(
     };
     sheet.set(next);
     return { ok: { type: "changeset", changeset: next } };
+  }
+  if (command.type === "get_onboarding_status") {
+    const last =
+      mode === "onboard-last"
+        ? { changeset: ONBOARD_CHANGESET_ID, ran_at_ms: ONBOARD_RAN_AT_MS }
+        : null;
+    return { ok: { type: "onboarding_status", last } };
+  }
+  if (command.type === "get_onboarding_findings") {
+    return { ok: { type: "onboarding_findings", findings: sampleFindings(command.id) } };
   }
   if (command.type === "onboard_project") {
     if (mode === "onboard-fail") {

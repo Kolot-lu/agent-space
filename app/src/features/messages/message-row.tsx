@@ -1,7 +1,10 @@
 import { Text, View, signal } from "nsh";
 import { Button as NshButton } from "nsh/base";
-import type { Agent, Message } from "../../generated";
+import type { DaemonClient } from "../../api";
+import type { Agent, Message, ProjectId } from "../../generated";
 import { Badge } from "../../ui";
+import { MessageActions } from "./message-actions";
+import type { MessageNav } from "./message-target";
 import { messageKindLabel } from "./message-kind";
 import { recipientLabel, senderLabel } from "./upsert-message";
 
@@ -9,6 +12,15 @@ export type MessageRowProps = {
   readonly message: Message;
   readonly agents: readonly Agent[];
   readonly testID?: string;
+  /** With all three, a message with a target gets Approve/Reject or Open. */
+  readonly actions?: MessageRowActions;
+};
+
+/** Daemon access and navigation for message actions. */
+export type MessageRowActions = {
+  readonly client: DaemonClient;
+  readonly project: ProjectId;
+  readonly nav: MessageNav;
 };
 
 /**
@@ -49,6 +61,21 @@ export function MessageRow(props: MessageRowProps) {
       >
         {body()}
       </Text>
+      <If when={props.actions}>
+        {(actions) => (
+          <If when={props.message.target}>
+            {(target) => (
+              <MessageActions
+                client={actions().client}
+                project={actions().project}
+                nav={actions().nav}
+                target={target()}
+                testID={`${props.testID ?? `message-${props.message.id}`}-actions`}
+              />
+            )}
+          </If>
+        )}
+      </If>
       <If when={long()}>
         <NshButton
           testID={

@@ -12,6 +12,7 @@ mod gate;
 mod limits;
 mod mcp_http;
 mod merge_queue;
+mod message_target;
 mod model_choices;
 mod overlaps;
 mod parity;

@@ -11,6 +11,7 @@ import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog, type ProjectSettingsSection } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
+import { createProposedRuleCount } from "../rules";
 import { QuickSwitcher } from "../switcher";
 import { countOpenTasks } from "../tasks";
 import {
@@ -69,6 +70,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
   const catalog = createModelCatalog(props.client);
+  const proposedRules = createProposedRuleCount(props.client, () => props.project.id);
   const pendingStore = createPendingPermissionsStore(
     () => pending(),
     (next) => pending.set(next),
@@ -211,6 +213,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         unreadMessageCount={
           messages() != null ? countUnreadMessages(messages()!) : null
         }
+        proposedRuleCount={proposedRules()}
         agentsExpanded={agentsExpanded()}
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}
@@ -258,6 +261,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           onSelectAgentById={nav.selectAgentById}
           onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
           onOpenRepositories={() => openSettingsSection("repositories")}
+          onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
+          onOpenSettingsSection={openSettingsSection}
           providers={catalog.providers() ?? []}
           onSetupProvider={props.onProviders}
           isReady={props.isReady}

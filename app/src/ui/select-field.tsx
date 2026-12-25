@@ -17,6 +17,8 @@ export type SelectFieldProps = {
   readonly placeholder?: string;
   readonly disabled?: boolean;
   readonly testID?: string;
+  /** Keep the label for assistive tech only (compact cells such as a matrix). */
+  readonly hideLabel?: boolean;
 };
 
 /**
@@ -49,7 +51,9 @@ export function SelectField(props: SelectFieldProps) {
 
   return (
     <View class="flex-1 min-w-0 gap-1">
-      <Text class="text-[12px] leading-[16px] text-muted-foreground">{props.label}</Text>
+      <If when={props.hideLabel !== true}>
+        <Text class="text-[12px] leading-[16px] text-muted-foreground">{props.label}</Text>
+      </If>
       <Select
         items={items()}
         value={props.value}

@@ -75,6 +75,8 @@ mod tests {
             "import_secrets",
             "set_repo_access",
             "set_project_icon",
+            "send_message",
+            "rule_proposals",
         ] {
             assert!(lower.contains(tool), "missing {tool}");
         }

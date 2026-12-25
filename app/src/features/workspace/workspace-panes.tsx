@@ -15,7 +15,7 @@ import type {
 import type { CommandsStore } from "../commands";
 import type { SessionsStore } from "../sessions";
 import { MemoryScreen } from "../memory";
-import { MessagesScreen } from "../messages";
+import { MessagesScreen, messageNav } from "../messages";
 import { PlanScreen } from "../plan";
 import { RulesScreen } from "../rules";
 import type { ProjectIconCache } from "../../api";
@@ -68,6 +68,8 @@ export type WorkspacePanesProps = {
   readonly onNewAgent?: () => void;
   readonly onSelectRules?: () => void;
   readonly onOpenRepositories?: () => void;
+  readonly onSelectFeed?: () => void;
+  readonly onOpenSettingsSection?: (section: "secrets" | "repositories") => void;
   readonly providers?: readonly ProviderInfo[];
   readonly onSetupProvider?: () => void;
   readonly isReady?: (provider: string) => boolean;
@@ -173,13 +175,26 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           messages={props.messages}
           agents={props.agents}
           loading={props.messagesLoading || props.loading}
+          actions={{
+            client: props.client,
+            project: props.project.id,
+            nav: messageNav({
+              rules: () => props.onSelectRules?.(),
+              feed: () => props.onSelectFeed?.(),
+              settings: (section) => props.onOpenSettingsSection?.(section),
+            }),
+          }}
         />
       </If>
       <If when={props.selection.type === "memory"}>
         <MemoryScreen project={props.project} client={props.client} />
       </If>
       <If when={props.selection.type === "rules"}>
-        <RulesScreen project={props.project} client={props.client} />
+        <RulesScreen
+          project={props.project}
+          client={props.client}
+          onOpenFeed={() => props.onSelectFeed?.()}
+        />
       </If>
       <If when={props.selection.type === "settings"}>
         <ProjectSettingsShell

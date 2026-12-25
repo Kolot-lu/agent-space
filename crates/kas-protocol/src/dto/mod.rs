@@ -95,7 +95,7 @@ pub use memory_records::{
     RecordVersion, SearchKind, SearchMode,
 };
 pub use merge_queue::{MergeCheckDto, MergeEntryDto, MergeFailureDto, MergeStepDto};
-pub use message::{Message, MessageKind, Recipient, Sender};
+pub use message::{Message, MessageKind, MessagePageDto, MessageTargetDto, Recipient, Sender};
 pub use notify::{NoticeDto, NoticeKindDto, NotifyEventDto};
 pub use overlap::Overlap;
 pub use permission::{

@@ -1,4 +1,4 @@
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { ChangesetId, ProjectId } from "../../generated";
 import { Button, LoadingIndicator, TextInput } from "../../ui";
@@ -12,6 +12,8 @@ export type ChangesetReviewScreenProps = {
   readonly project: ProjectId;
   readonly changeset: ChangesetId;
   readonly onClose?: () => void;
+  /** Shown above the review inside the same scroll (e.g. onboarding findings). */
+  readonly header?: JSX.Element;
 };
 
 /**
@@ -48,6 +50,7 @@ export function ChangesetReviewScreen(props: ChangesetReviewScreenProps) {
     <View testID="changeset-review-root" class="flex-1 min-w-0 bg-background">
       <Scroll class="flex-1" contentClass="px-6 py-5">
         <View class="w-full max-w-[860px] gap-3">
+          {props.header}
           <View class="flex-row flex-wrap items-start gap-3">
             <View class="flex-1 min-w-[240px] gap-1">
               <Text

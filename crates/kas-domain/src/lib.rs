@@ -20,6 +20,7 @@ mod ids;
 mod memory;
 mod merge;
 mod message;
+mod message_target;
 mod model;
 mod model_defaults;
 mod names;
@@ -100,6 +101,7 @@ pub use merge::{
     NewMergeEntry, RestoreMergeEntry,
 };
 pub use message::{Message, MessageKind, Recipient, Sender};
+pub use message_target::{MessagePage, MessageTarget};
 pub use model::ModelChoice;
 pub use model_defaults::ModelDefaults;
 pub use names::{

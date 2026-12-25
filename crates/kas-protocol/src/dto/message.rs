@@ -1,6 +1,8 @@
 //! Mailbox message DTOs on the wire.
 
-use crate::ids::{AgentId, MessageId, ProjectId, UnixMillis};
+use crate::ids::{
+    AgentId, ChangesetId, MemoryRecordId, MessageId, ProjectId, QuestionId, UnixMillis,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -53,6 +55,44 @@ pub enum MessageKind {
     Note,
 }
 
+/// Project page a message points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum MessagePageDto {
+    /// Project secrets.
+    Secrets,
+    /// Project repositories and role access.
+    Repositories,
+}
+
+/// The item or page a message is about, so the user can act on it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MessageTargetDto {
+    /// A settings changeset.
+    Changeset {
+        /// Changeset id.
+        id: ChangesetId,
+    },
+    /// One rule (usually a proposal).
+    Rule {
+        /// Rule record id.
+        id: MemoryRecordId,
+    },
+    /// All proposed rules of the project.
+    RuleProposals,
+    /// A question.
+    Question {
+        /// Question id.
+        id: QuestionId,
+    },
+    /// A project page.
+    Page {
+        /// Page to open.
+        page: MessagePageDto,
+    },
+}
+
 /// Mailbox message on the wire.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Message {
@@ -80,4 +120,8 @@ pub struct Message {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub read_at: Option<UnixMillis>,
+    /// Item or page the message is about, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub target: Option<MessageTargetDto>,
 }

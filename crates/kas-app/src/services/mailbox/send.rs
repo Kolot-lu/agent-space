@@ -3,7 +3,26 @@
 use super::MailboxService;
 use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
-use kas_domain::{AttachmentId, Message, MessageId, MessageKind, ProjectId, Recipient, Sender};
+use kas_domain::{
+    AttachmentId, Message, MessageId, MessageKind, MessageTarget, ProjectId, Recipient, Sender,
+};
+
+/// Content of one message as the sender writes it; fanned out to every recipient.
+#[derive(Debug, Clone)]
+pub struct MessageDraft {
+    /// Message kind.
+    pub kind: MessageKind,
+    /// Subject line.
+    pub subject: String,
+    /// Message body.
+    pub body: String,
+    /// Message this one answers.
+    pub reply_to: Option<MessageId>,
+    /// Attachment ids in the message's project.
+    pub attachments: Vec<AttachmentId>,
+    /// Item or page the message is about. The caller checks that it belongs to the project.
+    pub target: Option<MessageTarget>,
+}
 
 impl MailboxService {
     /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent.
@@ -60,6 +79,38 @@ impl MailboxService {
         reply_to: Option<MessageId>,
         attachments: Vec<AttachmentId>,
     ) -> AppResult<Vec<Message>> {
+        let draft = MessageDraft {
+            kind,
+            subject,
+            body,
+            reply_to,
+            attachments,
+            target: None,
+        };
+        self.send_draft(scope, project, from, to, draft).await
+    }
+
+    /// Like [`Self::send_with_attachments`], with the content in one [`MessageDraft`]; also stores
+    /// `draft.target`.
+    ///
+    /// # Errors
+    /// Same as [`Self::send_with_attachments`].
+    pub async fn send_draft(
+        &self,
+        scope: ProjectScope,
+        project: ProjectId,
+        from: Sender,
+        to: Recipient,
+        draft: MessageDraft,
+    ) -> AppResult<Vec<Message>> {
+        let MessageDraft {
+            kind,
+            subject,
+            body,
+            reply_to,
+            attachments,
+            target,
+        } = draft;
         self.require_sender_exists(&from).await?;
         for id in &attachments {
             load_attachment(&self.deps, ProjectScope::Project(project), *id).await?;
@@ -80,7 +131,8 @@ impl MailboxService {
                 reply_to,
                 created_at,
             )?
-            .with_attachments(attachments.clone());
+            .with_attachments(attachments.clone())
+            .with_target(target);
             self.persist(&message).await?;
             stored.push(message);
             self.try_deliver_on_send(agent_id).await?;

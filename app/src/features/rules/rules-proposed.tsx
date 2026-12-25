@@ -4,10 +4,15 @@ import { Button, Chip, EmptyState, Icon, StatusPill } from "../../ui";
 import { formatRelativeTime } from "../memory";
 import { proposalSourceLine } from "./rules-check-copy";
 import { scopeIcon, scopeLabel, senderLabel } from "./rules-copy";
+import type { RulesBulk } from "./rules-bulk";
+import { RulesBulkBar } from "./rules-bulk-view";
 import type { RulesController } from "./rules-controller";
 
 export type RulesProposedProps = {
   readonly controller: RulesController;
+  /** Approve all and coordinator triage; the toolbar is hidden without it. */
+  readonly bulk?: RulesBulk;
+  readonly onOpenFeed?: () => void;
 };
 
 /**
@@ -25,6 +30,15 @@ export function RulesProposed(props: RulesProposedProps) {
         />
       </If>
       <If when={controller.proposed().length > 0}>
+        <If when={props.bulk}>
+          {(bulk) => (
+            <RulesBulkBar
+              bulk={bulk()}
+              count={controller.proposed().length}
+              onOpenFeed={props.onOpenFeed}
+            />
+          )}
+        </If>
         <Scroll class="flex-1 min-h-0">
           <View class="gap-2.5">
             <Each

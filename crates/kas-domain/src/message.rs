@@ -1,6 +1,6 @@
 //! Inter-agent and user/system mailbox messages.
 
-use crate::{AgentId, AttachmentId, DomainError, MessageId, ProjectId, RoleName};
+use crate::{AgentId, AttachmentId, DomainError, MessageId, MessageTarget, ProjectId, RoleName};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -68,6 +68,8 @@ pub struct Message {
     read_at: Option<OffsetDateTime>,
     #[serde(default)]
     attachments: Vec<AttachmentId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target: Option<MessageTarget>,
 }
 
 impl Message {
@@ -112,6 +114,7 @@ impl Message {
             created_at,
             read_at: None,
             attachments: Vec::new(),
+            target: None,
         })
     }
 
@@ -194,6 +197,19 @@ impl Message {
         self.attachments = attachments;
         self
     }
+
+    /// Item or page this message is about, if any.
+    #[must_use]
+    pub fn target(&self) -> Option<MessageTarget> {
+        self.target
+    }
+
+    /// Sets the item or page this message is about.
+    #[must_use]
+    pub fn with_target(mut self, target: Option<MessageTarget>) -> Self {
+        self.target = target;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -254,5 +270,17 @@ mod tests {
         }"#;
         let message: Message = serde_json::from_str(json).unwrap();
         assert_eq!(message.attachments(), []);
+        assert_eq!(message.target(), None);
+    }
+
+    #[test]
+    fn target_round_trips_through_json() {
+        let target = MessageTarget::Changeset {
+            id: crate::ChangesetId::from_uuid(Uuid::nil()),
+        };
+        let message = sample_message("body").unwrap().with_target(Some(target));
+        let json = serde_json::to_string(&message).unwrap();
+        let back: Message = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.target(), Some(target));
     }
 }

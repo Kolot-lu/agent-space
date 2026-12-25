@@ -69,6 +69,12 @@ export function summarizeFindings(
       detail: "key names only",
     },
     {
+      id: "icons",
+      name: "Icons",
+      result: iconResult(repos),
+      detail: repos.flatMap((repo) => repo.icons.map((icon) => icon.path)).join(" · "),
+    },
+    {
       id: "plans",
       name: "Plan-like files",
       result: `plan-like files: ${planCount(repos)}`,
@@ -82,6 +88,7 @@ const DETECTOR_STEPS = [
   { id: "stack", name: "Languages & stack" },
   { id: "rules", name: "Rule files" },
   { id: "secrets", name: "Secrets" },
+  { id: "icons", name: "Icons" },
   { id: "plans", name: "Plan-like files" },
 ] as const;
 
@@ -90,7 +97,17 @@ function envResult(repos: readonly RepoOnboardingFindingsDto[]): string {
     repo.env_files.filter((file) => !file.example),
   );
   const keys = files.reduce((sum, file) => sum + file.keys.length, 0);
-  return `${countLabel(files.length, ".env file", ".env files")} (${keys} keys)`;
+  const offered = files.filter((file) => file.offered).length;
+  return `${countLabel(files.length, ".env file", ".env files")} (${keys} keys) · ${offered} offered for import`;
+}
+
+function iconResult(repos: readonly RepoOnboardingFindingsDto[]): string {
+  const icons = repos.flatMap((repo) => repo.icons);
+  if (icons.length === 0) {
+    return "No logo or icon files";
+  }
+  const usable = icons.filter((icon) => icon.usable).length;
+  return `${countLabel(icons.length, "icon file", "icon files")} · ${usable} usable`;
 }
 
 function stackLabel(repos: readonly RepoOnboardingFindingsDto[]): string {

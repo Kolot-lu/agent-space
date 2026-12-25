@@ -10,7 +10,13 @@ export {
   senderLabel,
   upsertMessage,
 } from "./upsert-message";
-export { MessageRow, type MessageRowProps } from "./message-row";
+export {
+  MessageRow,
+  type MessageRowActions,
+  type MessageRowProps,
+} from "./message-row";
+export type { MessageNav } from "./message-target";
+export { messageNav, type MessagePages } from "./message-nav";
 export {
   MessagesScreen,
   type MessagesScreenProps,

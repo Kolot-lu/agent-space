@@ -1,15 +1,17 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    SessionNote, format_agent_with_limits, format_message, map_app_list, map_app_result, text_err,
-    text_ok,
+    SessionNote, app_err, format_agent_with_limits, format_message, map_app_list, map_app_result,
+    text_err, text_ok,
 };
 use crate::handler::McpHandler;
+use crate::handler::message_target::{check_target_in_project, parse_message_target};
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
     caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient, project_scope,
 };
 use crate::tools::args::{ReadInboxArgs, SendMessageArgs};
+use kas_app::MessageDraft;
 use kas_domain::{Sender, SkillName};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -45,7 +47,7 @@ impl McpHandler {
 
     /// Sends a mailbox message from the calling agent.
     #[tool(
-        description = "Send a mailbox message (to, kind, subject, body). Optional attachments is a list of attachment ids in this project."
+        description = "Send a mailbox message (to, kind, subject, body). Optional attachments is a list of attachment ids in this project. Optional target names what the message is about (changeset:<id>, rule:<id>, rule_proposals, question:<id>, page:secrets, page:repositories) so the user gets Approve/Reject or Open on it; set it whenever the message asks the user to review a changeset, rules or a question."
     )]
     async fn send_message(
         &self,
@@ -59,21 +61,35 @@ impl McpHandler {
         for raw in &args.attachments {
             attachments.push(parse_attachment_id(raw)?);
         }
+        let target = args
+            .target
+            .as_deref()
+            .map(parse_message_target)
+            .transpose()?;
+        if let Some(target) = target
+            && let Err(err) = check_target_in_project(&self.app, caller.project_id, target).await
+        {
+            return Ok(app_err(&err));
+        }
+        let draft = MessageDraft {
+            kind,
+            subject: args.subject,
+            body: args.body,
+            reply_to: None,
+            attachments,
+            target,
+        };
         Ok(map_app_result(
             self.app
                 .mailbox()
-                .send_with_attachments(
+                .send_draft(
                     project_scope(&caller),
                     caller.project_id,
                     Sender::Agent {
                         id: caller.agent_id,
                     },
                     to,
-                    kind,
-                    args.subject,
-                    args.body,
-                    None,
-                    attachments,
+                    draft,
                 )
                 .await,
             |stored| text_ok(format!("sent {} message(s)", stored.len())),

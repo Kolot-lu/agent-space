@@ -1,118 +1,137 @@
-import { Scroll, Text, View, effect, signal } from "nsh";
-import {
-  errorMessage,
-  onboardProject,
-  type DaemonClient,
-} from "../../api";
-import type { ChangesetId, OnboardingFindingsDto, ProjectId } from "../../generated";
-import { Button } from "../../ui";
+import { Scroll, Text, View } from "nsh";
+import type { DaemonClient } from "../../api";
+import type { ProjectId } from "../../generated";
+import { Button, LoadingIndicator } from "../../ui";
+import { formatRelativeTime } from "../memory";
 import { ChangesetReviewScreen } from "./changeset-review-screen";
 import { OnboardingDetectors } from "./onboarding-detectors";
+import { OnboardingFiles } from "./onboarding-files";
+import { createOnboardingRun, type OnboardingRun } from "./onboarding-run";
 import { detectorRows } from "./onboarding-summary";
 
 export type OnboardingScreenProps = {
   readonly client: DaemonClient;
   readonly project: ProjectId;
   readonly onClose?: () => void;
+  /** Clock for "Last run"; defaults to `Date.now`. */
+  readonly now?: () => number;
 };
 
 /**
- * Runs the deterministic onboarding scan, shows detector results, then review.
+ * Latest onboarding run (findings + review) with "Run again"; a start state when it never ran.
  */
 export function OnboardingScreen(props: OnboardingScreenProps) {
-  const scanning = signal(false);
-  const findings = signal<OnboardingFindingsDto | null>(null);
-  const reviewId = signal<ChangesetId | null>(null);
-  const error = signal<string | null>(null);
-
-  async function start(): Promise<void> {
-    scanning.set(true);
-    error.set(null);
-    findings.set(null);
-    reviewId.set(null);
-    try {
-      const next = await onboardProject(props.client, props.project);
-      findings.set(next);
-      reviewId.set(next.id);
-    } catch (err) {
-      error.set(errorMessage(err));
-    } finally {
-      scanning.set(false);
-    }
-  }
-
-  effect(() => {
-    props.project;
-    void start();
+  const run = createOnboardingRun({
+    client: () => props.client,
+    project: () => props.project,
+    now: props.now,
   });
+  void run.loadLatest();
 
   return (
     <View testID="onboarding-root" class="flex-1 min-w-0 bg-background">
-      <If
-        when={reviewId()}
-        else={
-          <Scroll class="flex-1" contentClass="px-6 py-5">
-            <View class="w-full max-w-[860px] gap-3">
-              <View class="gap-1">
-                <Text class="text-[20px] leading-[26px] font-semibold text-foreground">
-                  Onboard this project
-                </Text>
-                <Text class="text-[13px] leading-[18px] text-muted-foreground">
-                  The scan reads what is already there. Nothing sensitive is
-                  applied without you.
-                </Text>
-              </View>
-              <OnboardingDetectors
-                rows={detectorRows(findings(), scanning())}
-              />
-              <If when={error() != null && error() !== ""}>
-                <Text
-                  testID="onboarding-error"
-                  class="text-[13px] text-destructive"
-                >
-                  {error()}
-                </Text>
-              </If>
-              <View class="flex-row gap-2">
-                <Button
-                  label={scanning() ? "Scanning…" : "Start scan"}
-                  variant="primary"
-                  disabled={scanning()}
-                  busy={scanning()}
-                  testID="onboarding-start"
-                  onPress={() => void start()}
-                />
-                <If when={props.onClose != null}>
-                  <Button
-                    label="Cancel"
-                    variant="ghost"
-                    testID="onboarding-cancel"
-                    onPress={() => props.onClose?.()}
-                  />
-                </If>
-              </View>
-            </View>
-          </Scroll>
-        }
-      >
-        {(id) => (
-          <View class="flex-1 min-h-0">
-            <View class="px-6 pt-5">
-              <View class="w-full max-w-[860px]">
-                <OnboardingDetectors
-                  rows={detectorRows(findings(), false)}
-                />
-              </View>
-            </View>
+      <If when={run.loading()}>
+        <View class="px-6 py-5">
+          <LoadingIndicator testID="onboarding-loading" label="Loading onboarding" />
+        </View>
+      </If>
+      <If when={!run.loading()}>
+        <If when={run.reviewId()} else={<StartState run={run} onClose={props.onClose} />}>
+          {(id) => (
             <ChangesetReviewScreen
               client={props.client}
               project={props.project}
               changeset={id()}
               onClose={props.onClose}
+              header={
+                <View class="gap-3 pb-3">
+                  <LastRunBar run={run} />
+                  <OnboardingDetectors rows={detectorRows(run.findings(), false)} />
+                  <OnboardingFiles findings={run.findings()} />
+                </View>
+              }
             />
-          </View>
-        )}
+          )}
+        </If>
       </If>
     </View>
+  );
+}
+
+function LastRunBar(props: { readonly run: OnboardingRun }) {
+  const run = props.run;
+  const label = () => {
+    const at = run.ranAtMs();
+    return at == null ? "Last run: unknown" : `Last run: ${formatRelativeTime(at, run.now())}`;
+  };
+  return (
+    <View class="flex-row flex-wrap items-center gap-3">
+      <View class="flex-1 min-w-[240px] gap-0.5">
+        <Text class="text-[20px] leading-[26px] font-semibold text-foreground">
+          Onboarding
+        </Text>
+        <Text testID="onboarding-last-run" class="text-[13px] leading-[18px] text-muted-foreground">
+          {label()}
+        </Text>
+      </View>
+      <Button
+        label={run.scanning() ? "Scanning…" : "Run again"}
+        icon="refresh"
+        size="sm"
+        disabled={run.scanning()}
+        busy={run.scanning()}
+        testID="onboarding-run-again"
+        onPress={() => void run.start()}
+      />
+      <ErrorLine run={run} />
+    </View>
+  );
+}
+
+function StartState(props: { readonly run: OnboardingRun; readonly onClose?: () => void }) {
+  const run = props.run;
+  return (
+    <Scroll class="flex-1" contentClass="px-6 py-5">
+      <View class="w-full max-w-[860px] gap-3">
+        <View class="gap-1">
+          <Text class="text-[20px] leading-[26px] font-semibold text-foreground">
+            Onboard this project
+          </Text>
+          <Text class="text-[13px] leading-[18px] text-muted-foreground">
+            The scan reads what is already there. Nothing sensitive is applied without you.
+          </Text>
+        </View>
+        <OnboardingDetectors rows={detectorRows(run.findings(), run.scanning())} />
+        <ErrorLine run={run} />
+        <View class="flex-row gap-2">
+          <Button
+            label={run.scanning() ? "Scanning…" : "Start scan"}
+            variant="primary"
+            disabled={run.scanning()}
+            busy={run.scanning()}
+            testID="onboarding-start"
+            onPress={() => void run.start()}
+          />
+          <If when={props.onClose != null}>
+            <Button
+              label="Cancel"
+              variant="ghost"
+              testID="onboarding-cancel"
+              onPress={() => props.onClose?.()}
+            />
+          </If>
+        </View>
+      </View>
+    </Scroll>
+  );
+}
+
+function ErrorLine(props: { readonly run: OnboardingRun }) {
+  return (
+    <If when={props.run.error() != null && props.run.error() !== ""}>
+      <Text testID="onboarding-error" class="text-[13px] text-destructive">
+        {props.run.error()}
+      </Text>
+    </If>
   );
 }

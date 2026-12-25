@@ -6,4 +6,5 @@ mod send;
 mod service;
 
 pub use policy::DeliveryPolicy;
+pub use send::MessageDraft;
 pub use service::MailboxService;

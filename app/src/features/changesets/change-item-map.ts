@@ -5,6 +5,7 @@ import type {
   RoleFilterDto,
 } from "../../generated";
 import type { StatusKind } from "../../ui";
+import { copyAttachmentLabel, fileName, roleModelLabel } from "./change-item-labels";
 
 /** Review groups from the onboarding summary, in display order. */
 export const CHANGE_GROUPS = [
@@ -14,6 +15,7 @@ export const CHANGE_GROUPS = [
   "indexing",
   "autonomy",
   "tooling",
+  "project",
   "files",
 ] as const;
 
@@ -28,6 +30,8 @@ export type ChangeItemView = {
   readonly source: string;
   readonly secretKeys: readonly string[];
   readonly deleteSource: boolean;
+  /** Repo-relative image path of a `set_project_icon` item, else null. */
+  readonly iconFile: string | null;
   readonly badge: string;
   readonly badgeKind: StatusKind;
   readonly error: string | null;
@@ -41,8 +45,14 @@ const GROUP_LABEL: Record<ChangeGroupId, string> = {
   indexing: "Indexing",
   autonomy: "Autonomy",
   tooling: "MCP servers and skills",
+  project: "Project icon",
   files: "Files",
 };
+
+/** Heading of a review group. */
+export function groupLabel(group: ChangeGroupId): string {
+  return GROUP_LABEL[group];
+}
 
 /**
  * Maps one changeset item to group, copy, badge and actions.
@@ -57,6 +67,7 @@ export function mapChangeItem(item: ChangeItemDto): ChangeItemView {
     source: sourceOf(item.kind),
     secretKeys: secretKeysOf(item.kind),
     deleteSource: item.kind.type === "import_secrets" && item.kind.delete_source,
+    iconFile: item.kind.type === "set_project_icon" ? item.kind.relative : null,
     badge: badgeOf(item),
     badgeKind: badgeKindOf(item.status),
     error: item.status === "failed" ? item.error : null,
@@ -91,7 +102,7 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
       return "tooling";
     case "copy_attachment":
     case "set_project_icon":
-      return "files";
+      return "project";
   }
 }
 
@@ -149,7 +160,7 @@ function labelOf(kind: ChangeKindDto): string {
     case "set_primary_repo":
       return `Set primary repo ${kind.name || kind.repo}`;
     case "set_project_icon":
-      return `Set project icon from ${kind.relative}`;
+      return `Use ${fileName(kind.relative)} as the project icon`;
   }
 }
 
@@ -265,30 +276,4 @@ function actionsOf(item: ChangeItemDto): readonly ChangeItemAction[] {
     return ["retry"];
   }
   return [];
-}
-
-function copyAttachmentLabel(
-  name: string,
-  repo: string,
-  target: string,
-  overwrite: boolean,
-): string {
-  let label = `Copy ${name} into ${repo}/${target}`;
-  if (overwrite) {
-    label += " (overwrites files)";
-  }
-  if (target.split(/[/\\]/).some((part) => part.startsWith("."))) {
-    label += " (hidden folder)";
-  }
-  return label;
-}
-
-function roleModelLabel(
-  role: string,
-  choice: { readonly provider: string; readonly model: string } | null,
-): string {
-  if (choice == null) {
-    return `Clear model for ${role}`;
-  }
-  return `${role}: ${choice.provider} / ${choice.model}`;
 }

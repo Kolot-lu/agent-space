@@ -1,27 +1,17 @@
 import type { ProjectRepo, RepoAccess } from "../../generated";
 
-/** Matrix cell order: Write → Read → None → Write. */
-const NEXT: Record<RepoAccess, RepoAccess> = {
-  write: "read",
-  read: "none",
-  none: "write",
-};
-
 export const ACCESS_LABEL: Record<RepoAccess, string> = {
   write: "Write",
   read: "Read",
   none: "None",
 };
 
-export const ACCESS_ICON: Record<RepoAccess, "pencil" | "eye" | "minus"> = {
-  write: "pencil",
-  read: "eye",
-  none: "minus",
-};
-
-export function nextAccess(access: RepoAccess): RepoAccess {
-  return NEXT[access];
-}
+/** Matrix dropdown options, most access first. */
+export const ACCESS_OPTIONS: readonly { readonly value: RepoAccess; readonly label: string }[] = [
+  { value: "write", label: ACCESS_LABEL.write },
+  { value: "read", label: ACCESS_LABEL.read },
+  { value: "none", label: ACCESS_LABEL.none },
+];
 
 /** A role's access to a repo: `roles` write, `readers` read, otherwise none. */
 export function accessOf(repo: ProjectRepo, role: string): RepoAccess {

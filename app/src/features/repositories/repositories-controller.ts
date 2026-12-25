@@ -17,10 +17,11 @@ import {
 import type {
   Project,
   ProjectRepo,
+  RepoAccess,
   RepoId,
   RepoStatusDto,
 } from "../../generated";
-import { accessOf, nextAccess } from "./repo-access";
+
 import { checksToDto, type MergeCheckDraft } from "./merge-checks";
 import { runGuardedLoad } from "../settings/guarded-load";
 
@@ -43,7 +44,7 @@ export type RepositoriesController = {
   readonly cancelRemove: () => void;
   readonly confirmRemove: () => Promise<void>;
   /** Moves the role's cell to the next of Write → Read → None. */
-  readonly cycleAccess: (repo: RepoId, role: string) => Promise<void>;
+  readonly setAccess: (repo: RepoId, role: string, access: RepoAccess) => Promise<void>;
   readonly makePrimary: (repo: RepoId) => Promise<void>;
   readonly saveChecks: (
     repo: RepoId,
@@ -152,21 +153,9 @@ export function createRepositoriesController(
         actionError.set(errorMessage(caught));
       }
     },
-    cycleAccess: async (repoId, role) => {
-      const repo = project().repos.find((item) => item.id === repoId);
-      if (repo == null) {
-        return;
-      }
+    setAccess: async (repoId, role, access) => {
       try {
-        applyProject(
-          await setRepoAccess(
-            client,
-            initial.id,
-            repoId,
-            role,
-            nextAccess(accessOf(repo, role)),
-          ),
-        );
+        applyProject(await setRepoAccess(client, initial.id, repoId, role, access));
       } catch (caught) {
         actionError.set(errorMessage(caught));
       }

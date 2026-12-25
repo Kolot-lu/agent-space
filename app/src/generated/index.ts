@@ -167,6 +167,8 @@ export * from "./MergeStepDto";
 export * from "./Message";
 export * from "./MessageId";
 export * from "./MessageKind";
+export * from "./MessagePageDto";
+export * from "./MessageTargetDto";
 export * from "./ModelChoice";
 export * from "./ModelDefaults";
 export * from "./ModelHintDto";

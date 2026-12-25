@@ -1,10 +1,10 @@
 import { Text, View } from "nsh";
-import { Chip } from "../../ui";
-import { ACCESS_ICON, ACCESS_LABEL, accessOf } from "./repo-access";
+import { SelectField } from "../../ui";
+import { ACCESS_LABEL, ACCESS_OPTIONS, accessOf } from "./repo-access";
 import type { RepoAccess } from "../../generated";
 import type { RepositoriesController } from "./repositories-controller";
 
-/** Role ↔ repository matrix: each cell cycles Write → Read → None. */
+/** Role ↔ repository matrix: each cell picks Write, Read or None from a dropdown. */
 export function RepositoriesMatrix(props: {
   readonly controller: RepositoriesController;
 }) {
@@ -16,7 +16,7 @@ export function RepositoriesMatrix(props: {
           Roles ↔ repositories
         </Text>
         <Text class="text-[12px] text-muted-foreground">
-          Click a cell to switch Write · Read · None
+          Pick Write, Read or None for each role
         </Text>
       </View>
       <View class="bg-card border border-border rounded-(--radius-panel) overflow-hidden">
@@ -70,17 +70,19 @@ function MatrixCell(props: {
   readonly access: RepoAccess;
   readonly controller: RepositoriesController;
 }) {
-  const label = () => ACCESS_LABEL[props.access];
+  const label = () => `${props.role} access to ${props.repoName}: ${ACCESS_LABEL[props.access]}`;
   return (
-    <View class="flex-1">
-      <Chip
+    <View class="flex-1 min-w-0 pr-2">
+      <SelectField
         label={label()}
-        icon={ACCESS_ICON[props.access]}
-        selected={props.access === "write"}
+        hideLabel
+        value={props.access}
+        options={ACCESS_OPTIONS}
         testID={`repositories-cell-${props.role}-${props.repoName}`}
-        accessibilityLabel={`${props.role} access to ${props.repoName}: ${label()}`}
-        onPress={() => {
-          void props.controller.cycleAccess(props.repoId, props.role);
+        onChange={(next) => {
+          if (next !== props.access) {
+            void props.controller.setAccess(props.repoId, props.role, next as RepoAccess);
+          }
         }}
       />
     </View>

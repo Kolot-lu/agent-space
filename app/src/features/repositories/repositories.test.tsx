@@ -77,20 +77,22 @@ test("remove error names the checkout holder", async () => {
 test("matrix cells show Write, Read and None from roles and readers", async () => {
   const app = await openRepos("./shop-harness-repositories.tsx");
   await app.waitFor("id:repositories-cell-coordinator-backend");
-  expect(app.texts().join("\n")).toContain("Click a cell to switch Write · Read · None");
+  expect(app.texts().join("\n")).toContain("Pick Write, Read or None for each role");
   expect(app.texts().join("\n")).toContain(
     "Changes apply to agents started after the change.",
   );
   expect(app.shows("id:repositories-reader-backend-coordinator")).toBe(true);
 });
 
-test("role cell cycles Write → Read → None → Write with set_repo_access", async () => {
+test("role cell dropdown sets Read, None and Write with set_repo_access", async () => {
   const app = await openRepos("./shop-harness-repositories.tsx");
   const cell = "id:repositories-cell-backend-backend";
   await app.waitFor(cell);
   const steps = ["read", "none", "write"];
   for (const [index, access] of steps.entries()) {
     await app.press(cell);
+    await app.waitFor(`${cell}-option-${access}`);
+    await app.press(`${cell}-option-${access}`);
     await app.waitUntil(() => commandLog(app).split('"type":"set_repo_access"').length === index + 2);
     expect(commandLog(app)).toContain(`"access":"${access}"`);
     await app.waitUntil(
@@ -101,10 +103,22 @@ test("role cell cycles Write → Read → None → Write with set_repo_access", 
   expect(commandLog(app)).not.toContain('"type":"set_repo_roles"');
 });
 
+test("picking the current access sends nothing", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  const cell = "id:repositories-cell-backend-backend";
+  await app.waitFor(cell);
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-write`);
+  await app.press(`${cell}-option-write`);
+  expect(commandLog(app)).not.toContain('"type":"set_repo_access"');
+});
+
 test("a failed access change leaves the cell and shows the error", async () => {
   const app = await openRepos("./shop-harness-repositories-access-error.tsx");
   await app.waitFor("id:repositories-cell-backend-backend");
   await app.press("id:repositories-cell-backend-backend");
+  await app.waitFor("id:repositories-cell-backend-backend-option-read");
+  await app.press("id:repositories-cell-backend-backend-option-read");
   await app.waitFor("id:repositories-action-error");
   expect(app.shows("id:repositories-reader-backend-backend")).toBe(false);
   expect(commandLog(app)).toContain('"type":"set_repo_access"');

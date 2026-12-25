@@ -25,6 +25,7 @@ mod memory_context;
 mod memory_parse;
 mod memory_records;
 mod memory_scope;
+mod message_target;
 mod models;
 mod plan;
 mod plan_access;

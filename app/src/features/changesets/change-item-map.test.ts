@@ -257,6 +257,19 @@ test("repo access item reads old → new and marks narrowing safe", () => {
   expect(unknown.badge).toBe("Applied");
 });
 
+test("project icon item gets its own group, a file-name label and the image path", () => {
+  const view = mapChangeItem(
+    item({ type: "set_project_icon", repo: REPO, relative: "assets/brand/logo.png" }, "applied", true),
+  );
+  expect(view.group).toBe("project");
+  expect(view.groupLabel).toBe("Project icon");
+  expect(view.label).toBe("Use logo.png as the project icon");
+  expect(view.iconFile).toBe("assets/brand/logo.png");
+  expect(view.badge).toBe("Applied");
+  expect(view.badge).not.toContain("sensitive");
+  expect(view.actions).toEqual(["undo"]);
+});
+
 function item(
   kind: ChangeKindDto,
   status: ItemStatusDto,

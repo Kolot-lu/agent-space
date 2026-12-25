@@ -26,6 +26,7 @@ export type ChangesetHarnessMode =
   | "review"
   | "review-shot"
   | "onboard"
+  | "onboard-last"
   | "onboard-fail"
   | "badge"
   | "badge-empty"
@@ -122,8 +123,12 @@ function HarnessBody(props: {
           changeset={REVIEW_CHANGESET_ID}
         />
       </If>
-      <If when={props.mode === "onboard" || props.mode === "onboard-fail"}>
-        <OnboardingScreen client={props.client} project={CHANGESET_PROJECT.id} />
+      <If when={props.mode.startsWith("onboard")}>
+        <OnboardingScreen
+          client={props.client}
+          project={CHANGESET_PROJECT.id}
+          now={() => HISTORY_NOW_MS}
+        />
       </If>
       <If when={props.mode === "badge" || props.mode === "badge-empty"}>
         <View class="p-4">

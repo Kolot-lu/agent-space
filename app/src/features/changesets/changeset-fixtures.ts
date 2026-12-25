@@ -21,6 +21,8 @@ export const HISTORY_COORDINATOR = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 /** Fixed clock for history time labels: 20 Dec 2026, 16:00 local. */
 export const HISTORY_NOW_MS = new Date(2026, 11, 20, 16, 0, 0).getTime();
 export const HISTORY_TODAY_MS = new Date(2026, 11, 20, 14, 30, 0).getTime();
+/** "Last run" of the onboarding harness: two hours before {@link HISTORY_NOW_MS}. */
+export const ONBOARD_RAN_AT_MS = new Date(2026, 11, 20, 14, 0, 0).getTime();
 export const HISTORY_OLDER_MS = new Date(2026, 11, 9, 10, 0, 0).getTime();
 export const SECRET_KEY_A = "DATABASE_URL";
 export const SECRET_KEY_B = "API_TOKEN";
@@ -41,6 +43,20 @@ export function reviewChangeset(
     items: reviewItems(),
     ...overrides,
   };
+}
+
+/** Review items plus the icon an onboarding run sets (safe, so already applied). */
+export function onboardItems(): ChangeItemDto[] {
+  return [
+    ...reviewItems(),
+    {
+      index: 3,
+      kind: { type: "set_project_icon", repo: REPO, relative: "assets/logo.png" },
+      status: "applied",
+      error: null,
+      has_undo: true,
+    },
+  ];
 }
 
 export function reviewItems(): ChangeItemDto[] {
@@ -144,11 +160,23 @@ export function sampleFindings(
             offered: true,
             skip_reason: null,
           },
+          {
+            path: ".env.example",
+            env: "default",
+            example: true,
+            keys: [SECRET_KEY_A],
+            skipped_lines: 0,
+            offered: false,
+            skip_reason: "example",
+          },
         ],
         plan_files: [
           { path: "docs/plan.md", score: 80, headings: 4, checkboxes: 6 },
         ],
-        icons: [],
+        icons: [
+          { path: "assets/logo.png", format: "png", usable: true },
+          { path: "public/favicon.svg", format: "svg", usable: false },
+        ],
         truncated: false,
       },
     ],

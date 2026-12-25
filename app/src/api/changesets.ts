@@ -3,6 +3,7 @@ import type {
   ChangesetDto,
   ChangesetId,
   OnboardingFindingsDto,
+  OnboardingRunDto,
   ProjectId,
   ProjectSettingsDto,
   SettingsSectionDto,
@@ -146,6 +147,20 @@ export async function onboardProject(
     project,
   });
   return expectOutput(outcome, "onboarding", "onboard_project").findings;
+}
+
+/**
+ * Latest onboarding run of a project, or null when it never ran (`get_onboarding_status`).
+ */
+export async function getOnboardingStatus(
+  client: DaemonClient,
+  project: ProjectId,
+): Promise<OnboardingRunDto | null> {
+  const outcome = await client.request({
+    type: "get_onboarding_status",
+    project,
+  });
+  return expectOutput(outcome, "onboarding_status", "get_onboarding_status").last;
 }
 
 /**

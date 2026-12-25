@@ -98,7 +98,10 @@ export function bindRulesFakeDaemon(options: {
 
   function handleCatalog(id: number, command: Command): boolean {
     if (command.type === "list_agents") {
-      replyOk(id, { type: "agents", agents: SAMPLE_AGENTS });
+      const agents = state.noCoordinator
+        ? SAMPLE_AGENTS.filter((agent) => agent.kind !== "coordinator")
+        : SAMPLE_AGENTS;
+      replyOk(id, { type: "agents", agents });
       return true;
     }
     if (command.type === "get_plan_overview") {
@@ -166,7 +169,18 @@ export function bindRulesFakeDaemon(options: {
       replyOk(id, { type: "rule", rule: created, history: [] });
       return;
     }
+    if (command.type === "send_to_coordinator") {
+      replyOk(id, { type: "done" });
+      return;
+    }
     if (command.type === "approve_rule") {
+      if (state.approveFailAfter != null) {
+        if (state.approveFailAfter <= 0) {
+          replyFail(id, "Rule store is busy.");
+          return;
+        }
+        state.approveFailAfter -= 1;
+      }
       const next = approveFakeRule(state, command.rule_id, command.edit);
       if (next == null) {
         replyFail(id, "Proposal not found.");

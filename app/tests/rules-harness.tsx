@@ -12,7 +12,12 @@ import {
 } from "./rules-fake-daemon";
 import { RULE_IDS, RULES_NOW_MS } from "./rules-sample";
 
-export type RulesHarnessView = "full" | "empty" | "no-sources";
+export type RulesHarnessView =
+  | "full"
+  | "empty"
+  | "no-sources"
+  | "approve-fail"
+  | "no-coordinator";
 
 /**
  * Fake-daemon Rules harness for interaction tests and screenshots.
@@ -26,6 +31,10 @@ export function mountRulesView(view: RulesHarnessView): void {
       view === "empty",
       view === "no-sources" ? [] : undefined,
     );
+    if (view === "approve-fail") {
+      state.approveFailAfter = 1;
+    }
+    state.noCoordinator = view === "no-coordinator";
     const socket = new FakeWebSocket({ autoOpen: true });
     const client = createDaemonClient({
       token: "test-token",

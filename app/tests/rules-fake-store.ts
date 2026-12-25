@@ -22,6 +22,10 @@ export type RulesFakeState = {
   empty?: boolean;
   importSources?: RuleImportSource[];
   importError?: string;
+  /** Approvals that succeed before `approve_rule` starts failing (unset: never fails). */
+  approveFailAfter?: number;
+  /** Hide the coordinator from `list_agents`. */
+  noCoordinator?: boolean;
 };
 
 export const RULES_FAKE_SETTINGS: ModelSettings = {

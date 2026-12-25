@@ -1,13 +1,15 @@
 import { Scroll, Text, View, signal } from "nsh";
 import type { Agent, AgentId, Message } from "../../generated";
 import { EmptyState, LoadingIndicator, Panel, SegmentedControl } from "../../ui";
-import { MessageRow } from "./message-row";
+import { MessageRow, type MessageRowActions } from "./message-row";
 import { filterMessagesByAgent } from "./upsert-message";
 
 export type MessagesScreenProps = {
   readonly messages: readonly Message[] | null;
   readonly agents: readonly Agent[];
   readonly loading?: boolean;
+  /** Approve/Reject/Open on messages that carry a target. */
+  readonly actions?: MessageRowActions;
 };
 
 const ALL_FILTER = "all";
@@ -92,6 +94,7 @@ export function MessagesScreen(props: MessagesScreenProps) {
                   testID={`message-row-${message().id}`}
                   message={message()}
                   agents={props.agents}
+                  actions={props.actions}
                 />
               )}
             </Each>

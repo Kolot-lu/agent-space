@@ -17,6 +17,11 @@ pub(crate) struct SendMessageArgs {
     /// Attachment ids in this project to forward with the message.
     #[serde(default)]
     pub attachments: Vec<String>,
+    /// What the message is about, so the user can act on it from the message:
+    /// `changeset:<id>`, `rule:<id>`, `rule_proposals`, `question:<id>`, `page:secrets` or
+    /// `page:repositories`. Ids must belong to this project.
+    #[serde(default)]
+    pub target: Option<String>,
 }
 
 /// `list_attachments` arguments.

@@ -3,6 +3,7 @@ import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
 import { LoadingIndicator, Toast } from "../../ui";
 import { RulesActive } from "./rules-active";
+import { createRulesBulk } from "./rules-bulk";
 import { RulesChecksView } from "./rules-checks-view";
 import {
   createRulesController,
@@ -24,6 +25,8 @@ export type RulesScreenProps = {
   readonly client: DaemonClient;
   readonly controller?: RulesController;
   readonly writeClipboard?: ClipboardWrite;
+  /** Opens the Feed (where the coordinator answers a triage request). */
+  readonly onOpenFeed?: () => void;
 };
 
 /**
@@ -44,7 +47,18 @@ export function RulesScreen(props: RulesScreenProps) {
     });
   });
 
+  let alive = true;
+  const bulk = createRulesBulk({
+    getClient: () => props.client,
+    getProjectId: () => props.project.id,
+    alive: () => alive,
+    refresh: () => controller.reload(),
+    proposed: () => controller.proposed(),
+    agents: () => controller.agents(),
+  });
+
   cleanup(() => {
+    alive = false;
     controller.dispose();
   });
 
@@ -85,7 +99,7 @@ export function RulesScreen(props: RulesScreenProps) {
             <RulesActive controller={controller} />
           </If>
           <If when={controller.tab() === "proposed"}>
-            <RulesProposed controller={controller} />
+            <RulesProposed controller={controller} bulk={bulk} onOpenFeed={props.onOpenFeed} />
           </If>
           <If when={controller.tab() === "conflicts"}>
             <RulesConflicts controller={controller} />

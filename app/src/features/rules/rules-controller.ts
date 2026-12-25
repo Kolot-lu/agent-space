@@ -17,6 +17,7 @@ import type {
 import { waitUntilOpen } from "../storage/wait-open";
 import { createRulesActions, type ReasonKind } from "./rules-actions";
 import { rulesSession } from "./rules-host";
+import { takeRequestedRulesTab } from "./rules-route";
 import type { PlanNodeName, ScopeKind } from "./rules-copy";
 import {
   createRulesTransfer,
@@ -41,7 +42,7 @@ export type RulesControllerOptions = {
 
 /** Lists, filters, inspector, sheet and hygiene actions for the Rules screen. */
 export function createRulesController(options: RulesControllerOptions) {
-  const tab = signal<RulesTab>("active");
+  const tab = signal<RulesTab>(takeRequestedRulesTab() ?? "active");
   const active = signal<readonly RuleView[]>([]);
   const proposed = signal<readonly RuleView[]>([]);
   const conflicts = signal<readonly RulePairIssue[]>([]);

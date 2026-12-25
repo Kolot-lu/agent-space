@@ -133,4 +133,30 @@ pub async fn run(repo: &dyn MessageRepo) {
         loaded,
         Ok(Some(ref message)) if message.attachments() == [attach]
     ));
+
+    check_target_round_trip(repo, &ids, with_files, project).await;
+}
+
+/// A saved target comes back from `get` and `list_by_project`.
+async fn check_target_round_trip(
+    repo: &dyn MessageRepo,
+    ids: &SequentialIdGen,
+    message: Message,
+    project: ProjectId,
+) {
+    let id = message.id();
+    let target = kas_domain::MessageTarget::Changeset {
+        id: kas_domain::ChangesetId::from_uuid(ids.next_uuid()),
+    };
+    assert!(repo.save(&message.with_target(Some(target))).await.is_ok());
+    let targeted = repo.get(id).await;
+    assert!(matches!(
+        targeted,
+        Ok(Some(ref message)) if message.target() == Some(target)
+    ));
+    let listed = repo.list_by_project(project, 10).await;
+    assert!(matches!(
+        listed,
+        Ok(ref messages) if messages.iter().filter(|m| m.target() == Some(target)).count() == 1
+    ));
 }

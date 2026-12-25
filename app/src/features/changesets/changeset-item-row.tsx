@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { Badge, Button, Chip } from "../../ui";
+import { Badge, Button, Chip, Icon } from "../../ui";
 import type { ChangeItemDto } from "../../generated";
 import { mapChangeItem, type ChangeItemAction } from "./change-item-map";
 
@@ -39,6 +39,9 @@ export function ChangesetItemRow(props: ChangesetItemRowProps) {
               )}
             </Each>
           </View>
+        </If>
+        <If when={view().iconFile}>
+          {(file) => <IconPreview index={props.item.index} file={file()} />}
         </If>
         <Text class="text-[12px] leading-[16px] text-muted-foreground">
           {props.why}
@@ -83,6 +86,26 @@ export function ChangesetItemRow(props: ChangesetItemRowProps) {
             )}
           </Each>
         </View>
+      </View>
+    </View>
+  );
+}
+
+/** Which repo image becomes the icon, and where it shows. */
+function IconPreview(props: { readonly index: number; readonly file: string }) {
+  return (
+    <View
+      testID={`changeset-item-${props.index}-icon-preview`}
+      class="flex-row items-center gap-2.5 self-start px-2.5 py-2 rounded-(--radius-panel) border border-border bg-surface-2"
+    >
+      <View class="size-8 items-center justify-center rounded-md bg-surface-3 border-[0.5px] border-line-2">
+        <Icon name="file" size={14} color="muted-foreground" decorative />
+      </View>
+      <View class="gap-0.5">
+        <Text class="text-[12px] leading-[16px] font-mono text-foreground">{props.file}</Text>
+        <Text class="text-[11px] leading-[14px] text-fg-3">
+          Shown in the sidebar and the project switcher
+        </Text>
       </View>
     </View>
   );
