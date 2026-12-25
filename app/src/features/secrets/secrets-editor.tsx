@@ -1,4 +1,4 @@
-import { Text, View, effect, signal } from "nsh";
+import { Text, View, signal } from "nsh";
 import type { Project, SecretDto, SecretScopeDto } from "../../generated";
 import { AppDialog, Button, SelectField, TextInput } from "../../ui";
 import type { SecretsController } from "./secrets-controller";
@@ -9,33 +9,8 @@ export function SecretsEditor(props: {
   readonly project: Project;
 }) {
   const controller = props.controller;
-  const name = signal("");
-  const description = signal("");
-  const value = signal("");
-  const env = signal("dev");
-  const scope = signal("project");
   const current = () =>
     controller.secrets().find((row) => row.id === controller.editingId());
-  effect(() => {
-    const mode = controller.editor();
-    const row = current();
-    if (mode == null || mode === "delete") {
-      return;
-    }
-    if (mode === "add" || row == null) {
-      name.set("");
-      description.set("");
-      value.set("");
-      env.set("dev");
-      scope.set("project");
-      return;
-    }
-    name.set(row.name);
-    description.set(row.description);
-    value.set("");
-    env.set(row.env);
-    scope.set(row.scope.kind === "repo" ? row.scope.repo : "project");
-  });
   const title = () => {
     if (controller.editor() === "edit") {
       return `Edit ${current()?.name ?? "secret"}`;
@@ -64,6 +39,113 @@ export function SecretsEditor(props: {
         }}
         class="m-auto w-[440px] gap-3 rounded-(--radius-panel) bg-card p-5"
       >
+        <If
+          when={
+            controller.editor() === "add" ||
+            controller.editor() === "edit" ||
+            controller.editor() === "rotate"
+          }
+        >
+          <SecretForm
+            controller={controller}
+            project={props.project}
+            title={title()}
+            row={current()}
+          />
+        </If>
+      </AppDialog>
+      <AppDialog
+        open={controller.editor() === "delete"}
+        role="alertdialog"
+        accessibilityLabel="Delete secret"
+        onOpenChange={(event) => {
+          if (!event.open) {
+            controller.closeEditor();
+          }
+        }}
+        class="m-auto w-[400px] gap-3 rounded-(--radius-panel) bg-card p-5"
+      >
+        <View testID="secrets-delete-dialog" class="gap-3">
+          <Text class="text-[16px] font-semibold text-foreground">{title()}</Text>
+          <Text class="text-[13px] text-muted-foreground">
+            Commands that already received the value keep running. New commands
+            will not get this name.
+          </Text>
+          <View class="flex-row justify-end gap-2">
+            <Button
+              label="Cancel"
+              testID="secrets-delete-cancel"
+              onPress={controller.closeEditor}
+            />
+            <Button
+              label="Delete"
+              variant="danger"
+              testID="secrets-delete-confirm"
+              onPress={() => {
+                void controller.confirmDelete();
+              }}
+            />
+          </View>
+        </View>
+      </AppDialog>
+      <AppDialog
+        open={controller.affected() != null}
+        accessibilityLabel="Restart running commands"
+        onOpenChange={(event) => {
+          if (!event.open) {
+            controller.dismissAffected();
+          }
+        }}
+        class="m-auto w-[420px] gap-3 rounded-(--radius-panel) bg-card p-5"
+      >
+        <View testID="secrets-restart-dialog" class="gap-3">
+          <Text class="text-[16px] font-semibold text-foreground">
+            {`Restart ${controller.affected()?.runs.length ?? 0} running commands`}
+          </Text>
+          <Text class="text-[13px] text-muted-foreground">
+            Those commands still have the previous value. Restart kills each
+            one and runs it again with the new secret.
+          </Text>
+          <View class="flex-row justify-end gap-2">
+            <Button
+              label="Keep running"
+              testID="secrets-restart-skip"
+              onPress={controller.dismissAffected}
+            />
+            <Button
+              label={`Restart ${controller.affected()?.runs.length ?? 0} running commands`}
+              variant="primary"
+              testID="secrets-restart-confirm"
+              onPress={() => {
+                void controller.restartAffected();
+              }}
+            />
+          </View>
+        </View>
+      </AppDialog>
+    </View>
+  );
+}
+
+/** Form state starts from the edited row when the dialog opens (mounted per open). */
+function SecretForm(props: {
+  readonly controller: SecretsController;
+  readonly project: Project;
+  readonly title: string;
+  readonly row: SecretDto | undefined;
+}) {
+  const controller = props.controller;
+  const row = props.row;
+  const adding = controller.editor() === "add" || row == null;
+  const name = signal(adding ? "" : row.name);
+  const description = signal(adding ? "" : row.description);
+  const value = signal("");
+  const env = signal(adding ? "dev" : row.env);
+  const scope = signal(
+    adding || row.scope.kind !== "repo" ? "project" : row.scope.repo,
+  );
+  const title = () => props.title;
+  return (
         <View testID="secrets-editor" class="gap-3">
           <Text class="text-[16px] font-semibold text-foreground">{title()}</Text>
           <If when={controller.editor() === "add"}>
@@ -138,77 +220,6 @@ export function SecretsEditor(props: {
             />
           </View>
         </View>
-      </AppDialog>
-      <AppDialog
-        open={controller.editor() === "delete"}
-        role="alertdialog"
-        accessibilityLabel="Delete secret"
-        onOpenChange={(event) => {
-          if (!event.open) {
-            controller.closeEditor();
-          }
-        }}
-        class="m-auto w-[400px] gap-3 rounded-(--radius-panel) bg-card p-5"
-      >
-        <View testID="secrets-delete-dialog" class="gap-3">
-          <Text class="text-[16px] font-semibold text-foreground">{title()}</Text>
-          <Text class="text-[13px] text-muted-foreground">
-            Commands that already received the value keep running. New commands
-            will not get this name.
-          </Text>
-          <View class="flex-row justify-end gap-2">
-            <Button
-              label="Cancel"
-              testID="secrets-delete-cancel"
-              onPress={controller.closeEditor}
-            />
-            <Button
-              label="Delete"
-              variant="danger"
-              testID="secrets-delete-confirm"
-              onPress={() => {
-                void controller.confirmDelete();
-              }}
-            />
-          </View>
-        </View>
-      </AppDialog>
-      <AppDialog
-        open={controller.affected() != null}
-        accessibilityLabel="Restart running commands"
-        onOpenChange={(event) => {
-          if (!event.open) {
-            controller.dismissAffected();
-          }
-        }}
-        class="m-auto w-[420px] gap-3 rounded-(--radius-panel) bg-card p-5"
-      >
-        <View testID="secrets-restart-dialog" class="gap-3">
-          <Text class="text-[16px] font-semibold text-foreground">
-            {`Restart ${controller.affected()?.runs.length ?? 0} running commands`}
-          </Text>
-          <Text class="text-[13px] text-muted-foreground">
-            Those commands still have the previous value. Restart kills each
-            one and runs it again with the new secret.
-          </Text>
-          <View class="flex-row justify-end gap-2">
-            <Button
-              label="Keep running"
-              testID="secrets-restart-skip"
-              onPress={controller.dismissAffected}
-            />
-            <Button
-              label={`Restart ${controller.affected()?.runs.length ?? 0} running commands`}
-              variant="primary"
-              testID="secrets-restart-confirm"
-              onPress={() => {
-                void controller.restartAffected();
-              }}
-            />
-          </View>
-        </View>
-      </AppDialog>
-    </View>
   );
 }
 

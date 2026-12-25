@@ -133,7 +133,8 @@ export function createCommandsStore() {
 
   async function setLimits(next: CommandLimits): Promise<void> {
     await withClient(async (client) => {
-      applySnapshot(await setCommandLimits(client, next));
+      await setCommandLimits(client, next);
+      applySnapshot(await getSystemLoad(client));
     });
   }
 

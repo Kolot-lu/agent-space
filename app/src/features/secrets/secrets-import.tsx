@@ -1,4 +1,4 @@
-import { Text, View, effect, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import type { EnvFindingDto } from "../../generated";
 import {
   AppDialog,
@@ -17,11 +17,33 @@ type KeyDraft = {
   readonly valid: boolean;
 };
 
-/** Import-from-.env sheet: file list, keys, environment, keep or delete. */
-export function SecretsImport(props: {
+type ImportProps = {
   readonly controller: SecretsController;
   readonly repoName: (id: string) => string;
-}) {
+};
+
+/** Import-from-.env sheet: file list, keys, environment, keep or delete. */
+export function SecretsImport(props: ImportProps) {
+  const controller = props.controller;
+  return (
+    <AppDialog
+      open={controller.importOpen()}
+      accessibilityLabel="Import from .env"
+      onOpenChange={(event) => {
+        if (!event.open) {
+          controller.closeImport();
+        }
+      }}
+      class="m-auto w-[860px] h-[640px] max-h-full gap-3 rounded-(--radius-panel) bg-card p-5"
+    >
+      <If when={controller.importOpen()}>
+        <SecretsImportBody {...props} />
+      </If>
+    </AppDialog>
+  );
+}
+
+function SecretsImportBody(props: ImportProps) {
   const controller = props.controller;
   const selected = signal(0);
   const env = signal("dev");
@@ -42,27 +64,10 @@ export function SecretsImport(props: {
     env.set(next.env === "" ? "dev" : next.env);
     drafts.set(draftsOf(next));
   };
-
-  effect(() => {
-    if (!controller.importOpen()) {
-      return;
-    }
-    pick(0);
-    keep.set(true);
-  });
+  pick(0);
 
   return (
-    <AppDialog
-      open={controller.importOpen()}
-      accessibilityLabel="Import from .env"
-      onOpenChange={(event) => {
-        if (!event.open) {
-          controller.closeImport();
-        }
-      }}
-      class="m-auto w-[860px] max-h-[640px] gap-3 rounded-(--radius-panel) bg-card p-5"
-    >
-      <View testID="secrets-import" class="gap-3">
+      <View testID="secrets-import" class="flex-1 min-h-0 gap-3">
         <Text class="text-[16px] font-semibold text-foreground">
           Import from .env
         </Text>
@@ -70,9 +75,10 @@ export function SecretsImport(props: {
           Values are read once into the OS keychain and never shown to agents.
           Add a description so agents know what each key is for.
         </Text>
-        <View class="flex-row gap-4">
-          <View
-            class="w-[220px] flex-none gap-1"
+        <View class="flex-row gap-4 flex-1 min-h-0">
+          <Scroll
+            class="w-[220px] flex-none"
+            contentClass="gap-1"
             accessibilityLabel="Discovered files"
           >
             <Text class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -92,8 +98,8 @@ export function SecretsImport(props: {
                 />
               )}
             </Each>
-          </View>
-          <View class="flex-1 min-w-0 gap-2">
+          </Scroll>
+          <View class="flex-1 min-w-0 min-h-0 gap-2">
             <View class="flex-row items-end gap-2">
               <Text class="flex-1 font-mono text-[13px] font-semibold text-foreground">
                 {importFileLabel(file(), props.repoName)}
@@ -108,6 +114,7 @@ export function SecretsImport(props: {
                 />
               </View>
             </View>
+            <Scroll class="flex-1 min-h-0" testID="secrets-import-keys">
             <Each of={drafts()} key={(row) => row.name}>
               {(row) => (
                 <View class="flex-row items-center gap-2 py-1 border-b border-border">
@@ -151,6 +158,7 @@ export function SecretsImport(props: {
                 </View>
               )}
             </Each>
+            </Scroll>
             <View class="gap-1.5" accessibilityLabel="After import">
               <Checkbox
                 checked={keep()}
@@ -209,7 +217,6 @@ export function SecretsImport(props: {
           />
         </View>
       </View>
-    </AppDialog>
   );
 }
 

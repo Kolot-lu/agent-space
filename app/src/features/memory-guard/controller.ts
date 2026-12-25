@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { computed, linkedSignal, signal, untracked } from "nsh";
 import {
   beginDaemonCommand,
   errorMessage,
@@ -20,13 +20,19 @@ import {
 } from "./killable";
 import {
   SNOOZE_MS,
+  bannerRearmAt,
   deriveGuardView,
   isSnoozeActive,
-  nextBannerDismissed,
   shouldAutoOpenAsk,
   shouldShowBanner,
   type GuardView,
 } from "./state";
+
+export type GuardInput = {
+  readonly load: SystemLoad | null;
+  readonly limits: CommandLimits | null;
+  readonly runs: CommandRun[] | null;
+};
 
 export type MemoryGuardControllerDeps = {
   readonly getClient: () => DaemonClient | null;
@@ -34,70 +40,101 @@ export type MemoryGuardControllerDeps = {
   readonly getAgents: () => readonly Agent[] | null | undefined;
   readonly onOpenResources: () => void;
   readonly now?: () => number;
+  /** Live load, limits and runs; without it, feed samples through `sync`. */
+  readonly getInput?: () => GuardInput;
 };
+
+const NO_INPUT: GuardInput = { load: null, limits: null, runs: null };
 
 /**
  * Shell-level memory-guard banner + Ask dialog state.
+ *
+ * Everything that follows the load samples is derived (`computed` /
+ * `linkedSignal`); only the user's own choices are plain signals, written in
+ * handlers.
  */
 export function createMemoryGuardController(deps: MemoryGuardControllerDeps) {
-  const view = signal<GuardView>(
-    deriveGuardView(null, null, null),
+  const manual = signal<GuardInput>(NO_INPUT);
+  const input = computed(() => deps.getInput?.() ?? manual());
+  const now = deps.now ?? (() => Date.now());
+
+  const derivedView = computed(() => {
+    const { load, limits, runs } = input();
+    return deriveGuardView(load, limits, runs);
+  });
+  // Seeds (screenshots, tests) override until the next sample.
+  const view = linkedSignal<GuardView>(() => derivedView());
+  const killable = linkedSignal<CommandRun[]>(() =>
+    listKillableRuns(input().runs ?? []),
   );
-  const bannerDismissed = signal(false);
-  const dialogOpen = signal(false);
-  const askArmed = signal(true);
-  const snoozeUntil = signal<number | null>(null);
-  const selected = signal<ReadonlySet<string>>(new Set());
-  const killable = signal<CommandRun[]>([]);
+
+  // Running counts of samples that re-arm the banner / the Ask dialog.
+  const lowSamples = computed((prev: number | undefined) => {
+    const v = derivedView();
+    return (prev ?? 0) + (v.ram <= bannerRearmAt(v.warnAt) ? 1 : 0);
+  });
+  const belowActSamples = computed((prev: number | undefined) => {
+    const v = derivedView();
+    return (prev ?? 0) + (v.ram < v.actAt ? 1 : 0);
+  });
+
+  const dismissedAt = signal<number | null>(null);
+  const snoozeMark = signal<{ until: number; at: number } | null>(null);
   const busy = signal(false);
   const error = signal<string | null>(null);
   const killFailures = signal<string[]>([]);
-  const now = deps.now ?? (() => Date.now());
 
-  function sync(input: {
-    readonly load: SystemLoad | null;
-    readonly limits: CommandLimits | null;
-    readonly runs: CommandRun[] | null;
-  }): void {
-    const nextView = deriveGuardView(input.load, input.limits, input.runs);
-    const dismissed = nextBannerDismissed({
-      ram: nextView.ram,
-      warnAt: nextView.warnAt,
-      dismissed: bannerDismissed(),
-    });
-    bannerDismissed.set(dismissed);
-    if (nextView.ram < nextView.actAt) {
-      askArmed.set(true);
-      snoozeUntil.set(null);
-    }
-    view.set(nextView);
-    const rows = listKillableRuns(input.runs ?? []);
-    killable.set(rows);
-    const snoozed = isSnoozeActive({
-      snoozeUntil: snoozeUntil(),
-      ram: nextView.ram,
-      actAt: nextView.actAt,
-      now: now(),
-    });
-    // Deadline expired (or ram already cleared snooze above): re-arm Ask.
-    if (snoozeUntil() != null && !snoozed) {
-      snoozeUntil.set(null);
-      askArmed.set(true);
-    }
-    if (
-      shouldAutoOpenAsk({
-        level: nextView.level,
-        policy: nextView.policy,
-        killableHeavyCount: countKillableHeavy(input.runs ?? []),
-        snoozed,
-        askArmed: askArmed(),
+  const bannerDismissed = computed(
+    () => dismissedAt() != null && dismissedAt() === lowSamples(),
+  );
+  const snoozed = computed(() => {
+    const v = derivedView();
+    const mark = snoozeMark();
+    const samples = belowActSamples();
+    // A drop below act clears the snooze: the mark is only valid for the
+    // stretch of samples it was set in.
+    return (
+      mark != null &&
+      mark.at === samples &&
+      isSnoozeActive({
+        snoozeUntil: mark.until,
+        ram: v.ram,
+        actAt: v.actAt,
+        now: now(),
       })
-    ) {
-      openAsk(rows);
-    }
+    );
+  });
+  const wantsAsk = computed(() => {
+    const v = derivedView();
+    const isSnoozed = snoozed();
+    return shouldAutoOpenAsk({
+      level: v.level,
+      policy: v.policy,
+      killableHeavyCount: countKillableHeavy(input().runs ?? []),
+      snoozed: isSnoozed,
+      askArmed: true,
+    });
+  });
+  // Opens when the guard asks for it; stays as the user left it until that changes.
+  const dialogOpen = linkedSignal<boolean>(() => wantsAsk());
+  // Preselects the newest heavy command each time the dialog opens.
+  const selected = linkedSignal<ReadonlySet<string>>(() => {
+    dialogOpen();
+    const preselect = newestHeavyId(untracked(killable));
+    return preselect != null ? new Set([preselect]) : new Set();
+  });
+
+  /** Feeds one sample when the controller has no `getInput` (tests, harness). */
+  function sync(next: GuardInput): void {
+    manual.set(next);
+    // Evaluate the running counts for this sample.
+    lowSamples();
+    belowActSamples();
+    dialogOpen();
   }
 
   function showBanner(): boolean {
+    lowSamples();
     return shouldShowBanner({
       level: view().level,
       dismissed: bannerDismissed(),
@@ -105,18 +142,16 @@ export function createMemoryGuardController(deps: MemoryGuardControllerDeps) {
   }
 
   function dismissBanner(): void {
-    bannerDismissed.set(true);
+    dismissedAt.set(lowSamples());
   }
 
   function openAsk(rows?: CommandRun[]): void {
-    const list = rows ?? killable();
-    killable.set(list);
-    const preselect = newestHeavyId(list);
-    selected.set(preselect != null ? new Set([preselect]) : new Set());
+    if (rows != null) {
+      killable.set(rows);
+    }
     error.set(null);
     killFailures.set([]);
     busy.set(false);
-    askArmed.set(false);
     dialogOpen.set(true);
   }
 
@@ -128,8 +163,8 @@ export function createMemoryGuardController(deps: MemoryGuardControllerDeps) {
     if (busy()) {
       return;
     }
-    // Suppress via deadline only — leave askArmed so expiry can reopen at act.
-    snoozeUntil.set(now() + SNOOZE_MS);
+    // Suppress via deadline; expiry (or a drop below act) lets Ask reopen.
+    snoozeMark.set({ until: now() + SNOOZE_MS, at: belowActSamples() });
     dialogOpen.set(false);
     error.set(null);
     killFailures.set([]);
@@ -201,16 +236,15 @@ export function createMemoryGuardController(deps: MemoryGuardControllerDeps) {
       (newestHeavyId(input.rows) != null
         ? [newestHeavyId(input.rows)!]
         : []);
-    selected.set(new Set(ids));
     dialogOpen.set(true);
-    askArmed.set(false);
-    bannerDismissed.set(false);
+    selected.set(new Set(ids));
+    dismissedAt.set(null);
   }
 
   /** Screenshot / test seed for the warn banner. */
   function seedBanner(next: GuardView): void {
     view.set(next);
-    bannerDismissed.set(false);
+    dismissedAt.set(null);
   }
 
   return {

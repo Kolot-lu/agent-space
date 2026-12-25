@@ -1,7 +1,8 @@
-import { Text, View } from "nsh";
+import { Text, View, signal } from "nsh";
+import { Button as NshButton } from "nsh/base";
 import type { Project } from "../../generated";
-import { EmptyState } from "../../ui";
-import { groupSecrets } from "./secrets-groups";
+import { EmptyState, Icon } from "../../ui";
+import { groupIsOpen, groupSecrets } from "./secrets-groups";
 import { SecretsRow } from "./secrets-row";
 import type { SecretsController } from "./secrets-controller";
 
@@ -12,6 +13,10 @@ export function SecretsList(props: {
   readonly nowMs: number;
 }) {
   const groups = () => groupSecrets(props.controller.secrets(), props.project);
+  /** Explicit user choice per group; unset groups follow the size default. */
+  const toggled = signal<Record<string, boolean>>({});
+  const isOpen = (key: string, count: number): boolean =>
+    groupIsOpen(toggled()[key], count);
   return (
     <View class="gap-3">
       <If when={groups().length === 0}>
@@ -24,7 +29,27 @@ export function SecretsList(props: {
       <Each of={groups()} key={(group) => group.key}>
         {(group) => (
           <View class="gap-1.5" testID={`secrets-group-${group().repo}-${group().env}`}>
-            <View class="flex-row items-center gap-2">
+            <NshButton
+              testID={`secrets-group-toggle-${group().repo}-${group().env}`}
+              accessibilityLabel={`${group().repo} ${group().env}, ${group().secrets.length} secrets`}
+              onPress={() =>
+                toggled.set({
+                  ...toggled(),
+                  [group().key]: !isOpen(group().key, group().secrets.length),
+                })
+              }
+              class="flex-row items-center gap-2 py-1"
+            >
+              <Icon
+                name={
+                  isOpen(group().key, group().secrets.length)
+                    ? "chev-down"
+                    : "chev-right"
+                }
+                size={12}
+                color="fg-3"
+                decorative
+              />
               <Text class="text-[13px] font-semibold text-foreground">
                 {group().repo}
               </Text>
@@ -32,7 +57,8 @@ export function SecretsList(props: {
               <Text class="text-[12px] text-fg-3">
                 {`${group().secrets.length} ${group().secrets.length === 1 ? "secret" : "secrets"}`}
               </Text>
-            </View>
+            </NshButton>
+            <If when={isOpen(group().key, group().secrets.length)}>
             <View class="bg-card border border-border rounded-(--radius-panel) overflow-hidden">
               <View class="flex-row items-center px-3.5 py-2 border-b border-border gap-2">
                 <Header class="w-[27%]" label="Name" />
@@ -52,6 +78,7 @@ export function SecretsList(props: {
                 )}
               </Each>
             </View>
+            </If>
           </View>
         )}
       </Each>

@@ -18,21 +18,21 @@ export type ResourceGaugeProps = {
  * Compact RAM/CPU gauge: icon, label, 6 px bar, bold percent (design TopBar).
  */
 export function ResourceGauge(props: ResourceGaugeProps) {
-  const clamped = Math.max(0, Math.min(100, Math.round(props.percent)));
-  const tone = gaugeTone(clamped, props.warnAt, props.failAt);
-  const iconColor = gaugeIconColor(tone);
+  // Read through functions: the percent changes while the gauge stays mounted.
+  const clamped = () => Math.max(0, Math.min(100, Math.round(props.percent)));
+  const tone = () => gaugeTone(clamped(), props.warnAt, props.failAt);
   const body = (
     <View
       testID={props.testID}
       class="flex-row items-center gap-1.5 w-[116px]"
-      accessibilityLabel={`${props.label} ${clamped} percent used`}
+      accessibilityLabel={`${props.label} ${clamped()} percent used`}
     >
-      <Icon name={props.icon} size={12} color={iconColor} decorative />
+      <Icon name={props.icon} size={12} color={gaugeIconColor(tone())} decorative />
       <Text class="text-[12px] leading-[16px] text-fg-3">{props.label}</Text>
       <ProgressBar
-        value={clamped}
+        value={clamped()}
         thick
-        tone={tone}
+        tone={tone()}
         class="flex-1 min-w-0"
         testID={props.testID != null ? `${props.testID}-bar` : undefined}
       />
@@ -40,7 +40,7 @@ export function ResourceGauge(props: ResourceGaugeProps) {
         testID={props.testID != null ? `${props.testID}-value` : undefined}
         class="text-[12px] leading-[16px] font-semibold text-foreground tabular-nums w-[30px] text-right"
       >
-        {`${clamped}%`}
+        {`${clamped()}%`}
       </Text>
     </View>
   );
@@ -50,7 +50,7 @@ export function ResourceGauge(props: ResourceGaugeProps) {
   return (
     <NshButton
       onPress={props.onPress}
-      accessibilityLabel={`${props.label} ${clamped} percent used`}
+      accessibilityLabel={`${props.label} ${clamped()} percent used`}
       testID={props.testID != null ? `${props.testID}-btn` : undefined}
       class="rounded-(--radius-sm) hover:bg-surface-3 active:bg-surface-2"
     >

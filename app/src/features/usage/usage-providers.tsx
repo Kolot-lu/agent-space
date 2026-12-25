@@ -28,7 +28,7 @@ export function UsageProviders(props: UsageProvidersProps) {
     >
       <Each of={blocks()} key={(block: UsageProviderBlock) => block.provider}>
         {(block) => (
-          <Panel class="flex-1 min-w-[240px] p-3.5">
+          <Panel class="w-[48%] flex-none min-w-[240px] p-3.5">
             <UsageProviderCard block={block} />
           </Panel>
         )}

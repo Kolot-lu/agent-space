@@ -1,3 +1,4 @@
+import { untracked } from "nsh";
 import {
   getProjectIcon,
   setProjectIconImage,
@@ -38,7 +39,7 @@ export function createIconActions(ctx: IconCtx) {
     if (current.icon.kind !== "image") {
       loadedImageKey = null;
       inflightImageKey = null;
-      if (ctx.initialImageData == null) {
+      if (ctx.initialImageData == null && untracked(ctx.imageData) != null) {
         ctx.imageData.set(null);
       }
       return;

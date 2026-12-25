@@ -146,13 +146,16 @@ export function ThisDevice(props: { readonly access: AccessController }) {
       <Panel class="gap-3 p-3.5">
         <Text class="text-[13px] font-semibold text-foreground">Pair a new device</Text>
         <View class="flex-row items-end gap-3 flex-wrap">
-          <SegmentedControl<"full" | "view_only">
-            options={PERMISSIONS}
-            value={a.permission()}
-            accessibilityLabel="Permission for the new device"
-            testID="pair-permission"
-            onChange={a.setPermission}
-          />
+          {/* The control sets `self-start`; a wrapper puts it on the input baseline. */}
+          <View class="self-end">
+            <SegmentedControl<"full" | "view_only">
+              options={PERMISSIONS}
+              value={a.permission()}
+              accessibilityLabel="Permission for the new device"
+              testID="pair-permission"
+              onChange={a.setPermission}
+            />
+          </View>
           <Field
             label="Name (optional)"
             testID="pair-name"
@@ -160,16 +163,18 @@ export function ThisDevice(props: { readonly access: AccessController }) {
             class="w-[200px]"
             onChange={a.setName}
           />
-          <Button
-            label="Create pairing code"
-            variant="primary"
-            testID="pair-create"
-            busy={a.creating()}
-            disabled={a.creating()}
-            onPress={() => {
-              void a.createCode();
-            }}
-          />
+          <View class="self-end">
+            <Button
+              label="Create pairing code"
+              variant="primary"
+              testID="pair-create"
+              busy={a.creating()}
+              disabled={a.creating()}
+              onPress={() => {
+                void a.createCode();
+              }}
+            />
+          </View>
         </View>
         <FieldError testID="pair-error" message={a.codeError()} />
         <CodeBlock access={a} />

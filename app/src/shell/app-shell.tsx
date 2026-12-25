@@ -1,4 +1,4 @@
-import { View, cleanup, effect, keymap, signal, untracked } from "nsh";
+import { View, cleanup, keymap, signal } from "nsh";
 import {
   PanicDialog,
   PanicResultBanner,
@@ -52,6 +52,11 @@ export function AppShell(props: { readonly session: AppSession }) {
     getProjects: () => session.projects(),
     getAgents: () => null,
     onOpenResources: () => session.openSettings("resources"),
+    getInput: () => ({
+      load: session.commands.load(),
+      limits: session.commands.limits(),
+      runs: session.commands.runs(),
+    }),
   });
   const diskBanner = createDiskBannerController({
     getClient: () => session.clientRef(),
@@ -65,15 +70,6 @@ export function AppShell(props: { readonly session: AppSession }) {
     { when: "always" },
   );
   cleanup(unbindPanic);
-
-  effect(() => {
-    const load = session.commands.load();
-    const limits = session.commands.limits();
-    const runs = session.commands.runs();
-    untracked(() => {
-      memoryGuard.sync({ load, limits, runs });
-    });
-  });
 
   function remoteDeviceName(): string | undefined {
     const project = session.currentProject();

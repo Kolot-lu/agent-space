@@ -112,10 +112,10 @@ test("getCommandOutput / kill / cancel / move / limits / load", async () => {
   expect(
     await exchange(socket, setPending, {
       status: "success",
-      output: { type: "system_load", snapshot },
+      output: { type: "done" },
     }),
   ).toEqual({ type: "set_command_limits", limits });
-  await expect(setPending).resolves.toEqual(snapshot);
+  await expect(setPending).resolves.toEqual(undefined);
 
   const loadPending = getSystemLoad(client);
   expect(

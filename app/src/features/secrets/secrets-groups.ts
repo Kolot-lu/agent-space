@@ -50,3 +50,14 @@ function groupRepoName(secret: SecretDto, project: Project): string {
   const repoId = secret.scope.repo;
   return project.repos.find((repo) => repo.id === repoId)?.name ?? "repo";
 }
+
+/** Groups with more secrets than this start collapsed. */
+export const COLLAPSE_ABOVE = 10;
+
+/** Open state of a group: the user's explicit choice, else open when small. */
+export function groupIsOpen(
+  choice: boolean | undefined,
+  count: number,
+): boolean {
+  return choice ?? count <= COLLAPSE_ABOVE;
+}

@@ -1,4 +1,4 @@
-import { effect, signal, untracked } from "nsh";
+import { computed, effect, linkedSignal, signal, untracked } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../../api";
 import type { IconColor, Project, ProjectIcon } from "../../../generated";
 import {
@@ -39,7 +39,11 @@ export type CreateIdentityEditorOptions = {
  * Composes identity editor signals with icon, text and coordinator actions.
  */
 export function createIdentityEditor(options: CreateIdentityEditorOptions) {
-  const signals = createSignals(options.initial, options.initialImageData);
+  const signals = createSignals(
+    options.initial,
+    options.initialImageData,
+    options.getPropsProject,
+  );
   const saveStatus = createIdentitySaveStatus();
   const applyProject = makeApplyProject(signals);
   const clearMark = createClearMark(signals.marks);
@@ -164,7 +168,6 @@ function bindEffects(
   loadImage: ReturnType<typeof createIconActions>["loadImage"],
   bindIdentityEvents: () => void,
 ): void {
-  bindPropSync(options.getPropsProject, signals);
   effect(() => {
     void loadImage(signals.project(), options.getIconCache());
   });
@@ -194,22 +197,34 @@ function pickSignals(signals: IdentityEditorSignals) {
 function createSignals(
   initial: Project,
   initialImageData: string | null | undefined,
+  getPropsProject: () => Project,
 ): IdentityEditorSignals {
+  // Drafts follow the project from props (only when its identity changed) and
+  // keep local edits until then.
+  const incoming = computed(() => getPropsProject(), { equals: sameIdentity });
+  const project = linkedSignal(() => incoming(), { equals: sameIdentity });
+  const incomingId = computed(() => incoming().id);
   return {
-    project: signal(initial),
-    nameDraft: signal(initial.name),
-    descDraft: signal(initial.description ?? ""),
-    emojiDraft: signal(emojiFromProject(initial)),
-    colorDraft: signal<IconColor>(colorFromProject(initial)),
-    mode: signal(modeFromIcon(initial)),
+    project,
+    nameDraft: linkedSignal(() => incoming().name),
+    descDraft: linkedSignal(() => incoming().description ?? ""),
+    emojiDraft: linkedSignal(() => emojiFromProject(incoming())),
+    colorDraft: linkedSignal<IconColor>(() => colorFromProject(incoming())),
+    mode: linkedSignal(() => modeFromIcon(incoming())),
     imageData: signal<string | null>(initialImageData ?? null),
     nameError: signal<string | null>(null),
     descError: signal<string | null>(null),
     iconError: signal<string | null>(null),
     switchError: signal<string | null>(null),
-    marks: signal<IdentityFieldMarks | null>(null),
+    marks: linkedSignal<IdentityFieldMarks | null>(() => {
+      incomingId();
+      return null;
+    }),
     restored: signal(false),
-    baseline: signal(initial),
+    baseline: linkedSignal(() => {
+      incomingId();
+      return untracked(incoming);
+    }),
   };
 }
 
@@ -231,25 +246,7 @@ function makeApplyProject(signals: IdentityEditorSignals) {
   };
 }
 
-function bindPropSync(
-  getPropsProject: () => Project,
-  signals: IdentityEditorSignals,
-): void {
-  effect(() => {
-    const next = getPropsProject();
-    const prev = untracked(() => signals.project());
-    if (sameIdentity(prev, next)) {
-      return;
-    }
-    syncDrafts(signals, next);
-    if (next.id !== prev.id) {
-      signals.marks.set(null);
-      signals.baseline.set(next);
-    }
-  });
-}
-
-function sameIdentity(prev: Project, next: Project): boolean {
+function sameIdentity(next: Project, prev: Project): boolean {
   return (
     next.id === prev.id &&
     next.name === prev.name &&

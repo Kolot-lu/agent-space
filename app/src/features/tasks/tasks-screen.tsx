@@ -74,20 +74,22 @@ export function TasksScreen(props: TasksScreenProps) {
           <Text class="text-[20px] leading-[26px] font-semibold text-foreground">
             Tasks
           </Text>
-          <SegmentedControl
-            testID="tasks-view"
-            accessibilityLabel="Tasks view"
-            value={view()}
-            onChange={(next) => view.set(next)}
-            options={[
-              { value: "board", label: "Board", icon: "kanban" },
-              {
-                value: "queue",
-                label: queueTabLabel(queueCount(queueEntries())),
-                icon: "list",
-              },
-            ]}
-          />
+          <View class="self-center">
+            <SegmentedControl
+              testID="tasks-view"
+              accessibilityLabel="Tasks view"
+              value={view()}
+              onChange={(next) => view.set(next)}
+              options={[
+                { value: "board", label: "Board", icon: "kanban" },
+                {
+                  value: "queue",
+                  label: queueTabLabel(queueCount(queueEntries())),
+                  icon: "list",
+                },
+              ]}
+            />
+          </View>
           <View class="flex-1" />
           <TaskFiltersBar
             filters={taskFilters.filters()}

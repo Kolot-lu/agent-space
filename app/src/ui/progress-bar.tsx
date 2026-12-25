@@ -24,17 +24,17 @@ const INDICATOR: Record<ProgressBarTone, string> = {
  * Linear progress track (design `.bar`): 4 px default, optional 6 px gauges.
  */
 export function ProgressBar(props: ProgressBarProps) {
-  const tone = props.tone ?? "default";
-  const height = props.thick === true ? "h-1.5" : "h-1";
-  const clamped = Math.max(0, Math.min(100, props.value));
+  // Read through functions: gauges change value while they stay mounted.
+  const height = () => (props.thick === true ? "h-1.5" : "h-1");
+  const clamped = () => Math.max(0, Math.min(100, props.value));
   return (
     <Progress
-      value={clamped}
+      value={clamped()}
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       class={["w-full", props.class ?? ""].join(" ")}
-      trackClass={`${height} w-full overflow-hidden rounded-full bg-surface-3`}
-      indicatorClass={`${height} rounded-full ${INDICATOR[tone]}`}
+      trackClass={`${height()} w-full overflow-hidden rounded-full bg-surface-3`}
+      indicatorClass={`${height()} rounded-full ${INDICATOR[props.tone ?? "default"]}`}
     />
   );
 }

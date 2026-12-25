@@ -92,9 +92,9 @@ export async function moveCommandToFront(
 export async function setCommandLimits(
   client: DaemonClient,
   limits: CommandLimits,
-): Promise<SystemLoadSnapshot> {
+): Promise<void> {
   const outcome = await client.request({ type: "set_command_limits", limits });
-  return expectOutput(outcome, "system_load", "set_command_limits").snapshot;
+  expectOutput(outcome, "done", "set_command_limits");
 }
 
 /**
