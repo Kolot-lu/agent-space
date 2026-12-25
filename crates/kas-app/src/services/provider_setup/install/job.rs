@@ -76,18 +76,16 @@ impl InstallTask {
             .use_binary(&self.ports.provider, entry.clone())
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
-        let has_api_key = self
+        let api_key = self
             .ports
             .shared
             .secrets
-            .get(&SecretKey::provider_api_key(&self.ports.provider))
-            .map_err(|err| InstallFailure::Failed(err.to_string()))?
-            .is_some();
+            .contains(&SecretKey::provider_api_key(&self.ports.provider));
         let mut status = super::super::classify::classify_setup(
             self.ports.provider.clone(),
             &observed,
             Some(entry.as_path()),
-            has_api_key,
+            api_key,
             &self.ports.shared.providers_root,
         );
         status.binary = Some((entry, BinarySource::AppManaged));
@@ -180,17 +178,8 @@ impl InstallTask {
     fn finish_failed(&self, message: String) {
         let previous = self.ports.take_previous();
         let _ = std::fs::remove_dir_all(&self.staging_dir);
-        let status = previous.unwrap_or_else(|| ProviderSetupStatus {
-            provider: self.ports.provider.clone(),
-            state: ProviderSetupState::Problem,
-            version: None,
-            binary: None,
-            found: Vec::new(),
-            auth: None,
-            account: None,
-            problem: None,
-            install: None,
-            sign_in: None,
+        let status = previous.unwrap_or_else(|| {
+            ProviderSetupStatus::empty(self.ports.provider.clone(), ProviderSetupState::Problem)
         });
         self.ports.finish_problem(status, message);
     }

@@ -137,7 +137,8 @@ impl SecretsService {
             secret.set_description(text, now).map_err(AppError::from)?;
         }
         if let Some(next) = value {
-            self.store.set(&secret.key(), next)?;
+            let key = secret.key();
+            self.vault(move |store| store.set(&key, next)).await?;
             secret.touch(now);
         }
         self.secrets.save(&secret).await?;
@@ -164,7 +165,8 @@ impl SecretsService {
     /// Returns [`AppError::NotFound`] when the secret is missing, or storage failures.
     pub async fn delete(&self, scope: ProjectScope, id: SecretId) -> AppResult<()> {
         let secret = scope.check(self.require_secret(id).await?)?;
-        self.store.delete(&secret.key())?;
+        let key = secret.key();
+        self.vault(move |store| store.delete(&key)).await?;
         self.secrets.delete(id).await?;
         self.publish(secret.project());
         Ok(())
@@ -180,7 +182,8 @@ impl SecretsService {
             return Ok(());
         }
         for secret in &items {
-            self.store.delete(&secret.key())?;
+            let key = secret.key();
+            self.vault(move |store| store.delete(&key)).await?;
             self.secrets.delete(secret.id()).await?;
         }
         self.publish(project);
@@ -213,23 +216,36 @@ impl SecretsService {
         if secret.project() != project {
             return Ok(None);
         }
-        self.read_value(&secret)
+        self.read_value(&secret).await
     }
 
     /// Vault value of `secret`. A value read from a legacy per-key keychain item (moved into
     /// the vault bundle by this read) marks the project's redaction cache stale, because the
     /// cache only reads already loaded values.
-    pub(super) fn read_value(&self, secret: &Secret) -> AppResult<Option<SecretValue>> {
-        if let Some(value) = self.store.get_loaded(&secret.key())? {
-            return Ok(Some(value));
-        }
-        let value = self.store.get(&secret.key())?;
-        if value.is_some()
+    pub(super) async fn read_value(&self, secret: &Secret) -> AppResult<Option<SecretValue>> {
+        let key = secret.key();
+        let (value, moved) = self
+            .vault(move |store| match store.get_loaded(&key)? {
+                Some(value) => Ok((Some(value), false)),
+                None => store.get(&key).map(|value| (value, true)),
+            })
+            .await?;
+        if moved
+            && value.is_some()
             && let Some(redaction) = self.deps.redaction.get()
         {
             redaction.mark_stale(secret.project());
         }
         Ok(value)
+    }
+
+    /// Runs one vault call off the async workers.
+    pub(super) async fn vault<T, F>(&self, op: F) -> AppResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&dyn SecretStore) -> AppResult<T> + Send + 'static,
+    {
+        super::off_worker(&self.store, op).await
     }
 
     /// Secret metadata by id, without the vault value.

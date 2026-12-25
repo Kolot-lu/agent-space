@@ -46,6 +46,17 @@ export function setupBadgeLabel(state: ProviderSetupState): string {
   }
 }
 
+/**
+ * Header pill for a setup card. While the daemon cannot tell yet whether an API key is
+ * stored (its secrets vault is still opening) the card says it is checking.
+ */
+export function setupBadge(status: ProviderSetupStatus): { status: StatusKind; label: string } {
+  if (status.checking === true) {
+    return { status: "running", label: "Checking…" };
+  }
+  return { status: setupBadgeStatus(status.state), label: setupBadgeLabel(status.state) };
+}
+
 /** Border accent class for the card shell. */
 export function setupCardBorderClass(state: ProviderSetupState): string {
   switch (state) {

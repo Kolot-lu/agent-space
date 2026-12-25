@@ -131,7 +131,7 @@ impl SecretsService {
                 });
             }
         }
-        let resolved = self.load_values(&matched)?;
+        let resolved = self.load_values(&matched).await?;
         self.audit_ready(&request, &matched, agent.as_ref()).await?;
         if let Some(caller) = agent.as_ref() {
             self.consume_once_grants(caller.id(), &matched);
@@ -149,10 +149,10 @@ impl SecretsService {
         not_found("agent", id.to_string(), self.deps.agents.get(id).await?).map(Some)
     }
 
-    fn load_values(&self, matched: &[Secret]) -> AppResult<ResolvedSecrets> {
+    async fn load_values(&self, matched: &[Secret]) -> AppResult<ResolvedSecrets> {
         let mut pairs = Vec::with_capacity(matched.len());
         for secret in matched {
-            let Some(value) = self.read_value(secret)? else {
+            let Some(value) = self.read_value(secret).await? else {
                 return Err(AppError::NotFound {
                     entity: "secret value",
                     id: format!("value for secret {}", secret.name()),

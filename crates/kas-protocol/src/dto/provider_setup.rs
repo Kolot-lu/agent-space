@@ -149,4 +149,10 @@ pub struct ProviderSetupStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sign_in: Option<SignInProgress>,
+    /// True while the daemon cannot tell yet whether an API key is stored (the secrets vault
+    /// is still opening); `state` may change once it opens.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>")]
+    #[ts(optional)]
+    pub checking: bool,
 }

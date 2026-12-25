@@ -58,17 +58,16 @@ impl SignInPollTask {
             .settings
             .provider_binary(&self.ports.provider)
             .await?;
-        let has_api_key = self
+        let api_key = self
             .ports
             .shared
             .secrets
-            .get(&SecretKey::provider_api_key(&self.ports.provider))?
-            .is_some();
+            .contains(&SecretKey::provider_api_key(&self.ports.provider));
         Ok(classify::classify_setup(
             self.ports.provider.clone(),
             &observed,
             chosen.as_deref(),
-            has_api_key,
+            api_key,
             &self.ports.shared.providers_root,
         ))
     }

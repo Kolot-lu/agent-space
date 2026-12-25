@@ -45,6 +45,17 @@ function ScreenshotBoard() {
               </View>
             )}
           </Each>
+          <View class="w-[320px]">
+            <Text class="text-[11px] uppercase tracking-wider text-fg-3 mb-1">
+              needs_sign_in, checking
+            </Text>
+            <ProviderCard
+              status={{ ...SAMPLE_SETUP_STATUSES.needs_sign_in!, checking: true }}
+              testID="shot-card-checking"
+              onSignIn={() => undefined}
+              onApiKey={() => undefined}
+            />
+          </View>
         </View>
       </Scroll>
     </View>

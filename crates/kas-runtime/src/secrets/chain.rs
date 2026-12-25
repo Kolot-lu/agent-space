@@ -190,4 +190,33 @@ where
             Err(error) => self.on_primary_error(error, |store| store.delete(key)),
         }
     }
+
+    fn unlock(&self) -> AppResult<()> {
+        if self.fallback_active() {
+            return self.use_fallback_for(SecretStore::unlock);
+        }
+        match self.primary.unlock() {
+            Ok(()) => {
+                self.mark_keychain();
+                Ok(())
+            }
+            Err(error) => self.on_primary_error(error, SecretStore::unlock),
+        }
+    }
+
+    /// Never waits: a fallback that is not open yet reads as closed.
+    fn is_open(&self) -> bool {
+        if self.fallback_active() {
+            return self.fallback.get().is_some_and(SecretStore::is_open);
+        }
+        self.primary.is_open()
+    }
+
+    /// Never waits: a fallback that is not open yet reads as unknown.
+    fn contains(&self, key: &SecretKey) -> Option<bool> {
+        if self.fallback_active() {
+            return self.fallback.get().and_then(|store| store.contains(key));
+        }
+        self.primary.contains(key)
+    }
 }

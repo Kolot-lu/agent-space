@@ -12,6 +12,7 @@ use crate::ports::{
     SettingsRepo, SetupProblem, UrlOpener,
 };
 use crate::services::lock;
+use crate::services::secrets::off_worker;
 use crate::{AppError, AppResult, provider_not_supported_yet};
 use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::collections::HashMap;
@@ -179,8 +180,8 @@ impl ProviderSetupService {
         key: SecretValue,
     ) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
-        self.secrets
-            .set(&SecretKey::provider_api_key(provider), key)?;
+        let item = SecretKey::provider_api_key(provider);
+        off_worker(&self.secrets, move |store| store.set(&item, key)).await?;
         let status = self.assemble(provider, None).await?;
         self.publish(status.clone());
         Ok(status)
@@ -192,8 +193,8 @@ impl ProviderSetupService {
     /// Returns the same errors as [`Self::status`], plus keychain failures.
     pub async fn clear_api_key(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
-        self.secrets
-            .delete(&SecretKey::provider_api_key(provider))?;
+        let item = SecretKey::provider_api_key(provider);
+        off_worker(&self.secrets, move |store| store.delete(&item)).await?;
         let status = self.assemble(provider, None).await?;
         self.publish(status.clone());
         Ok(status)
@@ -209,15 +210,14 @@ impl ProviderSetupService {
             None => self.setup.status(provider).await?,
         };
         let chosen = self.settings.provider_binary(provider).await?;
-        let has_api_key = self
+        let api_key = self
             .secrets
-            .get(&SecretKey::provider_api_key(provider))?
-            .is_some();
+            .contains(&SecretKey::provider_api_key(provider));
         Ok(classify::classify_setup(
             provider.clone(),
             &observed,
             chosen.as_deref(),
-            has_api_key,
+            api_key,
             &self.providers_root,
         ))
     }

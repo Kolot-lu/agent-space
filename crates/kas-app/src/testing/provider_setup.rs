@@ -58,16 +58,12 @@ impl ScriptedProviderSetup {
     fn observation(&self, provider: &ProviderId) -> ProviderSetupStatus {
         let script = lock(&self.script);
         ProviderSetupStatus {
-            provider: provider.clone(),
-            state: ProviderSetupState::NotInstalled,
             version: script.version.clone(),
-            binary: None,
             found: script.found.clone(),
             auth: script.logged_in.then_some(AuthMethod::Subscription),
             account: script.account.clone(),
             problem: script.problem.clone(),
-            install: None,
-            sign_in: None,
+            ..ProviderSetupStatus::empty(provider.clone(), ProviderSetupState::NotInstalled)
         }
     }
 }

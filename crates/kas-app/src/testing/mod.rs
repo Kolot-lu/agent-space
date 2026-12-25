@@ -32,6 +32,7 @@ mod provider_setup;
 mod repo_detector;
 mod repos;
 mod secrets;
+mod secrets_locked;
 mod service_fx;
 mod settings_fx;
 mod skill_files;
@@ -95,6 +96,7 @@ pub use repos::{
 };
 pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
+pub use secrets_locked::LockedSecretStore;
 pub use service_fx::{ServiceBundle, service_bundle};
 pub use settings_fx::{
     allowed_connector, autonomy_service, autonomy_with_notes, deps_with_connector, load_settings,

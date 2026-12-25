@@ -34,6 +34,7 @@ pub(crate) fn provider_setup_status(status: &AppStatus) -> ProviderSetupStatus {
         problem: status.problem.as_ref().map(setup_problem),
         install: status.install.as_ref().map(install_progress),
         sign_in: status.sign_in.as_ref().map(sign_in_progress),
+        checking: status.checking,
     }
 }
 

@@ -181,3 +181,17 @@ fn chain_propagates_other_keychain_errors() {
     let err = chain.get(&key).expect_err("propagate get");
     assert!(matches!(err, AppError::Runtime(message) if message.contains("ambiguous")));
 }
+
+#[test]
+fn chain_unlock_falls_back_when_the_bundle_has_no_keychain() {
+    let dir = tempfile::tempdir().expect("temp");
+    let secrets = dir.path().join("secrets");
+    let bundle = kas_runtime::KeychainBundleStore::new(UnavailableStore, &secrets);
+    let chain = lazy_vault_chain(bundle, secrets.clone());
+    assert!(!chain.is_open());
+    assert_eq!(chain.contains(&api_key("claude")), None);
+    chain.unlock().expect("unlock");
+    assert!(chain.is_open());
+    assert_eq!(chain.active_backend(), "file vault");
+    assert_eq!(chain.contains(&api_key("claude")), Some(false));
+}

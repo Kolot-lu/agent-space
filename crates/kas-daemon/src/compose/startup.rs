@@ -1,7 +1,7 @@
-//! Listener bind, store open, checkpoint prune and crash recovery.
+//! Listener bind, store open, vault unlock, checkpoint prune and crash recovery.
 
 use super::data;
-use kas_app::{AgentService, CheckpointService};
+use kas_app::{AgentService, CheckpointService, ProviderSetupService, SecretStore};
 use kas_store::Store;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -68,6 +68,29 @@ pub(super) fn spawn_forge_resume(forge: Arc<kas_app::ForgeService>) {
         if let Err(err) = forge.resume().await {
             tracing::warn!(%err, "forge resume on daemon start failed");
         }
+    });
+}
+
+/// Longest pause between attempts to open a vault that failed to open.
+const VAULT_RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Opens the vault on a blocking thread right after start, so a password prompt shows while
+/// the user is at the app. Nothing waits for it: provider cards show "checking" until it opens,
+/// then settle. A failed attempt is retried with a growing pause.
+pub(super) fn spawn_vault_unlock(vault: Arc<dyn SecretStore>, setup: Arc<ProviderSetupService>) {
+    tokio::spawn(async move {
+        let mut pause = std::time::Duration::from_secs(1);
+        loop {
+            let store = Arc::clone(&vault);
+            match tokio::task::spawn_blocking(move || store.unlock()).await {
+                Ok(Ok(())) => break,
+                Ok(Err(err)) => tracing::warn!(%err, "secrets: vault did not open; retrying"),
+                Err(err) => tracing::warn!(%err, "secrets: vault unlock task failed; retrying"),
+            }
+            tokio::time::sleep(pause).await;
+            pause = (pause * 2).min(VAULT_RETRY_MAX);
+        }
+        setup.vault_opened().await;
     });
 }
 

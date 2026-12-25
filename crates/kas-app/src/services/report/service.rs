@@ -74,7 +74,7 @@ impl ReportService {
     pub async fn submit(&self, input: NewReport) -> AppResult<Report> {
         let id = ReportId::from_uuid(self.deps.ids.next_uuid());
         let built = Report::new(input, id, self.deps.clock.now())?;
-        let report = crate::services::secrets::mask_report(&self.deps, built).await;
+        let report = crate::services::secrets::mask_report(&self.deps, built).await?;
         self.reports.save(&report).await?;
         self.deps.bus.publish(AppEvent::ReportCreated {
             report: report.clone(),
@@ -116,7 +116,7 @@ impl ReportService {
         draft.validate()?;
         let project = assigned.project_id();
         let summary =
-            crate::services::secrets::mask_project_text(&self.deps, project, args.summary).await;
+            crate::services::secrets::mask_project_text(&self.deps, project, args.summary).await?;
         let task = self
             .tasks
             .complete(

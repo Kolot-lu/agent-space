@@ -11,3 +11,4 @@ mod install;
 mod sign_in;
 mod statuses;
 mod support;
+mod vault_prompt;

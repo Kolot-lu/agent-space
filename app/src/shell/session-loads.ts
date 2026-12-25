@@ -20,7 +20,15 @@ export type ProjectsLoadState = {
   readonly currentProjectId: Sig<ProjectId | null>;
 };
 
+/**
+ * Loads the Doctor report and, alongside it, the provider catalog. The catalog never waits
+ * for Doctor, so the provider cards still render while Doctor is slow or fails.
+ */
 export async function loadDoctor(state: DoctorLoadState, client: DaemonClient): Promise<void> {
+  await Promise.all([loadDoctorReport(state, client), loadProviderCatalog(state, client)]);
+}
+
+async function loadDoctorReport(state: DoctorLoadState, client: DaemonClient): Promise<void> {
   state.doctorLoading.set(true);
   state.doctorError.set(null);
   try {
@@ -37,7 +45,6 @@ export async function loadDoctor(state: DoctorLoadState, client: DaemonClient): 
     }
     state.report.set(outcome.output.report);
     state.doctorError.set(null);
-    await loadProviderCatalog(state, client);
   } catch (error) {
     state.report.set(null);
     state.doctorError.set(errorMessage(error));

@@ -7,6 +7,7 @@ mod service;
 mod sign_in;
 mod status_overlay;
 mod stubs;
+mod vault_open;
 
 use std::path::Path;
 

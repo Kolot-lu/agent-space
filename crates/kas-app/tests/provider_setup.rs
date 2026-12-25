@@ -35,6 +35,13 @@ pub(crate) struct Fixture {
 }
 
 pub(crate) fn fixture() -> Fixture {
+    fixture_with(|secrets| secrets as Arc<dyn SecretStore>)
+}
+
+/// Like [`fixture`], with the service's secret store built around the in-memory one.
+pub(crate) fn fixture_with(
+    wrap: impl FnOnce(Arc<InMemorySecretStore>) -> Arc<dyn SecretStore>,
+) -> Fixture {
     let connector = Arc::new(FakeConnector::new());
     connector.register_provider(provider("claude"), true);
     connector.register_provider(provider("cursor"), true);
@@ -54,7 +61,7 @@ pub(crate) fn fixture() -> Fixture {
     let service = ProviderSetupService::new(
         connector,
         Arc::clone(&setup) as Arc<dyn kas_app::ProviderSetup>,
-        Arc::clone(&secrets) as Arc<dyn SecretStore>,
+        wrap(Arc::clone(&secrets)),
         Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
         Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         kas_app::ProviderInstallPorts {
@@ -148,3 +155,5 @@ mod install;
 mod sign_in;
 #[path = "provider_setup/state.rs"]
 mod state;
+#[path = "provider_setup/vault_locked.rs"]
+mod vault_locked;

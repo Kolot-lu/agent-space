@@ -34,10 +34,12 @@ impl SecretsService {
         let secret = scope.check(self.require_secret(id).await?)?;
         self.confirm_presence(&format!("Reveal secret {}", secret.name()))
             .await?;
-        self.read_value(&secret)?.ok_or_else(|| AppError::NotFound {
-            entity: "secret value",
-            id: format!("value for secret {}", secret.name()),
-        })
+        self.read_value(&secret)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                entity: "secret value",
+                id: format!("value for secret {}", secret.name()),
+            })
     }
 
     /// Grants `(agent, secret)` for the next successful resolve. Not persisted.

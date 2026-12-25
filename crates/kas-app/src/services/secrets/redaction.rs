@@ -1,5 +1,9 @@
 //! Project-wide secret redaction cache.
 //!
+//! A project that has secret values (stored or proposed) is redacted only against the open
+//! vault: until it opens, writes that need its redactor wait (off the async workers) instead of
+//! being stored or emitted unmasked. Projects without values never wait.
+//!
 //! Known gap: a value split across two streamed assistant chunks is not caught.
 //! Agents do not normally see values, so this only matters after deliberate
 //! exfiltration. An agent with a shell can still read a value it was given;
@@ -7,27 +11,22 @@
 
 use crate::AppResult;
 use crate::ports::{AgentRepo, ChangesetRepo, SecretRepo, SecretStore};
-use kas_domain::{
-    AgentId, ChangeKind, ItemStatus, ProjectId, Redactor, SecretId, SecretKey, SecretName,
-    SecretValue,
-};
+use kas_domain::{AgentId, ProjectId, Redactor, SecretId};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-/// How many recent changesets are searched for proposed secret values.
-const PENDING_SCAN: u32 = 100;
-
 /// Cached project redactors built from every stored secret value.
 pub struct SecretRedaction {
-    secrets: Arc<dyn SecretRepo>,
-    store: Arc<dyn SecretStore>,
+    pub(super) secrets: Arc<dyn SecretRepo>,
+    pub(super) store: Arc<dyn SecretStore>,
     agents: Arc<dyn AgentRepo>,
-    changesets: OnceLock<Arc<dyn ChangesetRepo>>,
+    pub(super) changesets: OnceLock<Arc<dyn ChangesetRepo>>,
+    pub(super) opening: tokio::sync::OnceCell<()>,
     cache: RwLock<HashMap<ProjectId, Arc<Redactor>>>,
     stale: Mutex<HashSet<ProjectId>>,
     generation: Mutex<HashMap<ProjectId, u64>>,
     agent_projects: RwLock<HashMap<AgentId, ProjectId>>,
-    missing_logged: Mutex<HashSet<SecretId>>,
+    pub(super) missing_logged: Mutex<HashSet<SecretId>>,
     builds: Mutex<u32>,
 }
 
@@ -44,6 +43,7 @@ impl SecretRedaction {
             store,
             agents,
             changesets: OnceLock::new(),
+            opening: tokio::sync::OnceCell::new(),
             cache: RwLock::new(HashMap::new()),
             stale: Mutex::new(HashSet::new()),
             generation: Mutex::new(HashMap::new()),
@@ -138,52 +138,6 @@ impl SecretRedaction {
         ))
     }
 
-    async fn load_pairs(&self, project: ProjectId) -> AppResult<Vec<(SecretName, SecretValue)>> {
-        let mut pairs = Vec::new();
-        for secret in self.secrets.list_by_project(project).await? {
-            match self.store.get_loaded(&secret.key()) {
-                Ok(Some(value)) => pairs.push((secret.name().clone(), value)),
-                Ok(None) | Err(_) => self.note_missing(secret.id(), secret.name().as_str()),
-            }
-        }
-        self.add_pending(project, &mut pairs).await?;
-        Ok(pairs)
-    }
-
-    async fn add_pending(
-        &self,
-        project: ProjectId,
-        pairs: &mut Vec<(SecretName, SecretValue)>,
-    ) -> AppResult<()> {
-        let Some(changesets) = self.changesets.get() else {
-            return Ok(());
-        };
-        for sheet in changesets
-            .list_by_project(project, false, PENDING_SCAN)
-            .await?
-        {
-            for item in sheet.items() {
-                let waiting = matches!(
-                    item.status(),
-                    ItemStatus::Pending | ItemStatus::Failed { .. }
-                );
-                if let (true, ChangeKind::ProposeSecret { name, pending, .. }) =
-                    (waiting, item.kind())
-                    && let Ok(Some(value)) = self.store.get_loaded(&SecretKey::pending(*pending))
-                {
-                    pairs.push((name.clone(), value));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn note_missing(&self, id: SecretId, name: &str) {
-        if crate::services::lock(&self.missing_logged).insert(id) {
-            tracing::warn!(secret = %id, name, "secret value missing; skipped for redaction");
-        }
-    }
-
     fn is_stale(&self, project: ProjectId) -> bool {
         crate::services::lock(&self.stale).contains(&project)
     }
@@ -197,46 +151,49 @@ impl SecretRedaction {
 }
 
 /// Masks `text` with the project redactor when compose has bound one.
+///
+/// # Errors
+/// Storage failures while building the redactor; the text is never returned unmasked then.
 pub(crate) async fn mask_project_text(
     deps: &crate::Deps,
     project: ProjectId,
     text: String,
-) -> String {
+) -> AppResult<String> {
     let Some(redaction) = deps.redaction.get() else {
-        return text;
+        return Ok(text);
     };
-    match redaction.ensure(project).await {
-        Ok(redactor) => mask_owned(&redactor, text),
-        Err(_) => text,
-    }
+    let redactor = redaction.ensure(project).await?;
+    Ok(mask_owned(&redactor, text))
 }
 
 /// Masks report text fields when a project redactor is bound.
+///
+/// # Errors
+/// Storage failures while building the redactor.
 pub(crate) async fn mask_report(
     deps: &crate::Deps,
     report: kas_domain::Report,
-) -> kas_domain::Report {
+) -> AppResult<kas_domain::Report> {
     let Some(redaction) = deps.redaction.get() else {
-        return report;
+        return Ok(report);
     };
-    match redaction.ensure(report.project()).await {
-        Ok(redactor) => report.map_text(|text| mask_owned(&redactor, text)),
-        Err(_) => report,
-    }
+    let redactor = redaction.ensure(report.project()).await?;
+    Ok(report.map_text(|text| mask_owned(&redactor, text)))
 }
 
 /// Masks memory text fields when a project redactor is bound.
+///
+/// # Errors
+/// Storage failures while building the redactor.
 pub(crate) async fn mask_record(
     deps: &crate::Deps,
     record: kas_domain::MemoryRecord,
-) -> kas_domain::MemoryRecord {
+) -> AppResult<kas_domain::MemoryRecord> {
     let Some(redaction) = deps.redaction.get() else {
-        return record;
+        return Ok(record);
     };
-    match redaction.ensure(record.project()).await {
-        Ok(redactor) => record.map_text(|text| mask_owned(&redactor, text)),
-        Err(_) => record,
-    }
+    let redactor = redaction.ensure(record.project()).await?;
+    Ok(record.map_text(|text| mask_owned(&redactor, text)))
 }
 
 /// Applies `redactor` to `text`, allocating only when a value matched.

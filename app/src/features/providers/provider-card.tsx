@@ -1,11 +1,7 @@
 import { Text, View } from "nsh";
 import type { ProviderSetupStatus } from "../../generated";
 import { Badge, Panel, ProviderLogo } from "../../ui";
-import {
-  setupBadgeLabel,
-  setupBadgeStatus,
-  setupCardBorderClass,
-} from "./card-state";
+import { setupBadge, setupCardBorderClass } from "./card-state";
 import { ProviderCardBody, type ProviderCardBodyProps } from "./provider-card-body";
 import { providerMeta } from "./provider-meta";
 
@@ -54,8 +50,8 @@ export function ProviderCard(props: ProviderCardProps) {
           <If when={!soon}>
             <View class="flex-none">
               <Badge
-                status={setupBadgeStatus(props.status.state)}
-                label={setupBadgeLabel(props.status.state)}
+                status={setupBadge(props.status).status}
+                label={setupBadge(props.status).label}
                 testID={`${testID}-badge`}
               />
             </View>
@@ -75,7 +71,7 @@ export function ProviderCard(props: ProviderCardProps) {
         <ProviderCardBody
           status={props.status}
           models={props.models}
-          busy={props.busy}
+          busy={props.busy === true || props.status.checking === true}
           onInstall={props.onInstall}
           onCancelInstall={props.onCancelInstall}
           onUseBinary={props.onUseBinary}

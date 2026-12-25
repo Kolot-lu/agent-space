@@ -228,6 +228,7 @@ async fn finish_compose(
     graph: RuntimeGraph,
     store: kas_store::Store,
 ) -> anyhow::Result<Composed> {
+    let vault = Arc::clone(&host.secrets);
     let remote = remote::build_remote(&config, &store, &host.deps)?;
     let iroh_settings = config.iroh.clone();
     let data_dir = config.data_dir.clone();
@@ -287,6 +288,7 @@ async fn finish_compose(
         },
     )?;
     startup::spawn_forge_resume(Arc::clone(&services.forge));
+    startup::spawn_vault_unlock(vault, Arc::clone(&services.provider_setup));
     services.reviewer.bind(
         Arc::clone(&services.agents),
         Arc::clone(&services.review),

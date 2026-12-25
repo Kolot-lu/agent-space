@@ -204,7 +204,7 @@ pub(crate) async fn persist_indexed(
     search: &dyn crate::ports::SearchIndex,
     record: MemoryRecord,
 ) -> AppResult<MemoryRecord> {
-    let record = crate::services::secrets::mask_record(deps, record).await;
+    let record = crate::services::secrets::mask_record(deps, record).await?;
     records.save(&record).await?;
     search
         .upsert_chunks(record.project(), &[record_chunk(&record)])

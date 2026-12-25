@@ -50,4 +50,9 @@ install?: InstallProgress,
 /**
  * Sign-in progress. Present only while `state` is `signing_in`.
  */
-sign_in?: SignInProgress, };
+sign_in?: SignInProgress, 
+/**
+ * True while the daemon cannot tell yet whether an API key is stored (the secrets vault
+ * is still opening); `state` may change once it opens.
+ */
+checking?: boolean, };

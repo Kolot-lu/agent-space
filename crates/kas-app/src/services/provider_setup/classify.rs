@@ -1,4 +1,7 @@
 //! Maps a detection probe plus the stored choice and API key into a card state.
+//!
+//! `api_key` is `None` while the vault is still opening: the card is built as if no key were
+//! stored and marked `checking` where a key would change it.
 
 use super::path_is_app_managed;
 use crate::ports::{AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus};
@@ -9,21 +12,28 @@ pub(super) fn classify_setup(
     provider: ProviderId,
     observed: &ProviderSetupStatus,
     chosen: Option<&Path>,
+    api_key: Option<bool>,
+    providers_root: &Path,
+) -> ProviderSetupStatus {
+    let mut status = build(
+        provider,
+        observed,
+        chosen,
+        api_key.unwrap_or(false),
+        providers_root,
+    );
+    status.checking = api_key.is_none() && status.state == ProviderSetupState::NeedsSignIn;
+    status
+}
+
+fn build(
+    provider: ProviderId,
+    observed: &ProviderSetupStatus,
+    chosen: Option<&Path>,
     has_api_key: bool,
     providers_root: &Path,
 ) -> ProviderSetupStatus {
-    let mut status = ProviderSetupStatus {
-        provider,
-        state: ProviderSetupState::NotInstalled,
-        version: None,
-        binary: None,
-        found: Vec::new(),
-        auth: None,
-        account: None,
-        problem: None,
-        install: None,
-        sign_in: None,
-    };
+    let mut status = ProviderSetupStatus::empty(provider, ProviderSetupState::NotInstalled);
     let Some(path) = chosen else {
         return unselected(status, observed, has_api_key);
     };

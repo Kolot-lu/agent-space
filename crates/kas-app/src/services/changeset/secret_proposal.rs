@@ -59,7 +59,7 @@ impl ChangesetService {
                 proposal.name
             )
         };
-        let pending = secrets.stash_pending(value)?;
+        let pending = secrets.stash_pending(value).await?;
         let kind = ChangeKind::ProposeSecret {
             name: proposal.name,
             description,
@@ -70,7 +70,7 @@ impl ChangesetService {
         };
         let opened = self.open_sheet(project, author, reason, vec![kind]).await;
         if opened.is_err() {
-            secrets.drop_pending(pending)?;
+            secrets.drop_pending(pending).await?;
         }
         opened
     }
@@ -106,7 +106,7 @@ pub(super) async fn apply_proposed(
         return Ok(None);
     };
     let secrets = &targets.secrets;
-    let value = secrets.pending_value(*pending)?.ok_or_else(|| {
+    let value = secrets.pending_value(*pending).await?.ok_or_else(|| {
         AppError::Validation("the proposed value is gone; ask the agent to propose it again".into())
     })?;
     let undo = match existing {
@@ -119,7 +119,7 @@ pub(super) async fn apply_proposed(
                 roles: None,
             };
             let created = secrets.create(project, new, value).await?;
-            secrets.drop_pending(*pending)?;
+            secrets.drop_pending(*pending).await?;
             UndoData::DeleteSecrets {
                 secrets: vec![created.id()],
             }
@@ -130,8 +130,8 @@ pub(super) async fn apply_proposed(
                 .rotate(ProjectScope::Project(project), *id, value)
                 .await?;
             match previous {
-                Some(old) => secrets.put_pending(*pending, old)?,
-                None => secrets.drop_pending(*pending)?,
+                Some(old) => secrets.put_pending(*pending, old).await?,
+                None => secrets.drop_pending(*pending).await?,
             }
             UndoData::SecretValue {
                 secret: *id,
@@ -151,22 +151,22 @@ pub(super) async fn undo_value(
     saved: PendingSecretId,
 ) -> AppResult<()> {
     let secrets = &targets.secrets;
-    if let Some(old) = secrets.pending_value(saved)? {
+    if let Some(old) = secrets.pending_value(saved).await? {
         secrets
             .rotate(ProjectScope::Project(project), secret, old)
             .await?;
     }
-    secrets.drop_pending(saved)
+    secrets.drop_pending(saved).await
 }
 
 /// Deletes the slot of a rejected proposal.
-pub(super) fn drop_rejected(
+pub(super) async fn drop_rejected(
     targets: &ChangesetTargets,
     project: ProjectId,
     kind: &ChangeKind,
 ) -> AppResult<()> {
     if let ChangeKind::ProposeSecret { pending, .. } = kind {
-        targets.secrets.drop_pending(*pending)?;
+        targets.secrets.drop_pending(*pending).await?;
         targets.secrets.refresh_redaction(project);
     }
     Ok(())

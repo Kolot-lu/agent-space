@@ -44,9 +44,11 @@ impl SecretsService {
     }
 
     pub(super) async fn persist_new(&self, secret: &Secret, value: SecretValue) -> AppResult<()> {
-        self.store.set(&secret.key(), value)?;
+        let key = secret.key();
+        self.vault(move |store| store.set(&key, value)).await?;
         if let Err(err) = self.secrets().save(secret).await {
-            let _ = self.store.delete(&secret.key());
+            let key = secret.key();
+            let _ = self.vault(move |store| store.delete(&key)).await;
             return Err(err);
         }
         Ok(())

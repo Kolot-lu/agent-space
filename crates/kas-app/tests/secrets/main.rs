@@ -9,6 +9,7 @@ mod leaks;
 mod presence;
 mod redaction;
 mod redaction_invalidation;
+mod redaction_locked;
 mod resolve;
 mod scope;
 mod support;

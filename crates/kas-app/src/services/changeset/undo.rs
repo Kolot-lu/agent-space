@@ -25,7 +25,7 @@ impl ChangesetService {
         }) {
             sheet.mark(item_index, ItemStatus::Rejected, None, now)?;
             let kind = item_at(&sheet, item_index)?.kind();
-            drop_rejected(&self.targets, project, kind)?;
+            drop_rejected(&self.targets, project, kind).await?;
         }
         self.persist_announce(&sheet).await?;
         Ok(sheet)

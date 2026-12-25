@@ -27,6 +27,17 @@ where
         .map_secret_text(|text| mask_owned(&redactor, text)))
 }
 
+/// Whether `kind` has any non-empty text to mask. Events without text (status changes,
+/// session closed) never wait for the vault.
+fn carries_text(kind: &AgentEventKind) -> bool {
+    let mut any = false;
+    let _ = kind.clone().map_text(|text| {
+        any |= !text.is_empty();
+        text
+    });
+    any
+}
+
 trait MapSecretText {
     fn map_secret_text(self, f: impl FnMut(String) -> String) -> Self;
 }
@@ -66,11 +77,11 @@ impl EventLog for RedactingEventLog {
         kind: AgentEventKind,
     ) -> AppResult<AgentEvent> {
         let kind = match self.redaction.project_of(agent).await? {
-            Some(project) => {
+            Some(project) if carries_text(&kind) => {
                 let redactor = project_redactor(&self.redaction, project).await?;
                 kind.map_text(|text| mask_owned(&redactor, text))
             }
-            None => kind,
+            _ => kind,
         };
         self.inner.append(agent, at, kind).await
     }

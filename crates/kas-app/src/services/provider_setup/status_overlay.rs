@@ -61,5 +61,6 @@ fn base_status(
         problem: None,
         install,
         sign_in,
+        checking: false,
     }
 }

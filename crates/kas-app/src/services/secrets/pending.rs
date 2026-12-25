@@ -12,9 +12,10 @@ impl SecretsService {
     ///
     /// # Errors
     /// Vault failures.
-    pub(crate) fn stash_pending(&self, value: SecretValue) -> AppResult<PendingSecretId> {
+    pub(crate) async fn stash_pending(&self, value: SecretValue) -> AppResult<PendingSecretId> {
         let slot = PendingSecretId::from_uuid(self.deps.ids.next_uuid());
-        self.store.set(&SecretKey::pending(slot), value)?;
+        let key = SecretKey::pending(slot);
+        self.vault(move |store| store.set(&key, value)).await?;
         Ok(slot)
     }
 
@@ -22,24 +23,34 @@ impl SecretsService {
     ///
     /// # Errors
     /// Vault failures.
-    pub(crate) fn pending_value(&self, slot: PendingSecretId) -> AppResult<Option<SecretValue>> {
-        self.store.get_loaded(&SecretKey::pending(slot))
+    pub(crate) async fn pending_value(
+        &self,
+        slot: PendingSecretId,
+    ) -> AppResult<Option<SecretValue>> {
+        let key = SecretKey::pending(slot);
+        self.vault(move |store| store.get_loaded(&key)).await
     }
 
     /// Replaces the value in `slot`.
     ///
     /// # Errors
     /// Vault failures.
-    pub(crate) fn put_pending(&self, slot: PendingSecretId, value: SecretValue) -> AppResult<()> {
-        self.store.set(&SecretKey::pending(slot), value)
+    pub(crate) async fn put_pending(
+        &self,
+        slot: PendingSecretId,
+        value: SecretValue,
+    ) -> AppResult<()> {
+        let key = SecretKey::pending(slot);
+        self.vault(move |store| store.set(&key, value)).await
     }
 
     /// Deletes `slot`. A missing slot succeeds.
     ///
     /// # Errors
     /// Vault failures.
-    pub(crate) fn drop_pending(&self, slot: PendingSecretId) -> AppResult<()> {
-        self.store.delete(&SecretKey::pending(slot))
+    pub(crate) async fn drop_pending(&self, slot: PendingSecretId) -> AppResult<()> {
+        let key = SecretKey::pending(slot);
+        self.vault(move |store| store.delete(&key)).await
     }
 
     /// The stored secret with the same scope, env and name, after checking the scope exists.

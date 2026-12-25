@@ -34,16 +34,8 @@ impl ProfileProviderSetup {
 
     fn empty(&self, provider: &ProviderId) -> ProviderSetupStatus {
         ProviderSetupStatus {
-            provider: provider.clone(),
-            state: ProviderSetupState::NotInstalled,
-            version: None,
-            binary: None,
             found: detect_installs(provider, &self.roots),
-            auth: None,
-            account: None,
-            problem: None,
-            install: None,
-            sign_in: None,
+            ..ProviderSetupStatus::empty(provider.clone(), ProviderSetupState::NotInstalled)
         }
     }
 

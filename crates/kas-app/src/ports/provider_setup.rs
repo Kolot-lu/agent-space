@@ -113,6 +113,29 @@ pub struct ProviderSetupStatus {
     pub install: Option<InstallProgress>,
     /// Sign-in progress. [`Some`] only while [`Self::state`] is [`ProviderSetupState::SigningIn`].
     pub sign_in: Option<SignInProgress>,
+    /// Whether an API key is stored is not known yet (the vault is still opening), so the
+    /// state may change once it opens.
+    pub checking: bool,
+}
+
+impl ProviderSetupStatus {
+    /// Snapshot in `state` with nothing detected, probed or in progress yet.
+    #[must_use]
+    pub fn empty(provider: ProviderId, state: ProviderSetupState) -> Self {
+        Self {
+            provider,
+            state,
+            version: None,
+            binary: None,
+            found: Vec::new(),
+            auth: None,
+            account: None,
+            problem: None,
+            install: None,
+            sign_in: None,
+            checking: false,
+        }
+    }
 }
 
 /// Detects provider installs and probes a chosen binary.
@@ -170,4 +193,24 @@ pub trait SecretStore: Send + Sync {
     /// # Errors
     /// Returns keychain or storage failures.
     fn delete(&self, key: &SecretKey) -> AppResult<()>;
+
+    /// Opens the store and blocks until it can answer; the OS may ask the user for a
+    /// password first. Call it off the async workers. Stores that are always open succeed.
+    ///
+    /// # Errors
+    /// Returns keychain or storage failures.
+    fn unlock(&self) -> AppResult<()> {
+        Ok(())
+    }
+
+    /// Whether reads answer without waiting for [`Self::unlock`]. Never blocks.
+    fn is_open(&self) -> bool {
+        true
+    }
+
+    /// Whether a value is stored under `key`, answered from what the store already holds.
+    /// Never waits and never reads the OS keychain; `None` while that is not known yet.
+    fn contains(&self, key: &SecretKey) -> Option<bool> {
+        self.get_loaded(key).ok().map(|value| value.is_some())
+    }
 }
