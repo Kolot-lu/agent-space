@@ -177,6 +177,7 @@ const REPLACED_TABLES: &[&str] = &[
 /// Tables with a `project_id` column cleared only when the project is removed. An archive
 /// Replace keeps them (settings, tooling and history merge with the archive rows).
 const REMOVED_ONLY_TABLES: &[&str] = &[
+    "rule_review_batches",
     "command_output_bytes",
     "code_symbols",
     "project_identity_undo",

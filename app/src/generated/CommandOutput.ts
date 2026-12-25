@@ -73,6 +73,7 @@ import type { ResourceView } from "./ResourceView";
 import type { RestoreOutcome } from "./RestoreOutcome";
 import type { ReviewerPolicyDto } from "./ReviewerPolicyDto";
 import type { RollbackOutcome } from "./RollbackOutcome";
+import type { RuleBatch } from "./RuleBatch";
 import type { RuleExportFile } from "./RuleExportFile";
 import type { RuleImportPreview } from "./RuleImportPreview";
 import type { RuleImportSource } from "./RuleImportSource";
@@ -513,7 +514,19 @@ rule: RuleView,
 /**
  * This rule and its predecessors, newest first. Empty after a write.
  */
-history: Array<RecordVersion>, } | { "type": "stale_rules", 
+history: Array<RecordVersion>, } | { "type": "last_rule_batch", 
+/**
+ * Batch summary.
+ */
+batch: RuleBatch | null, } | { "type": "rule_batch_undone", 
+/**
+ * Rules put back to Proposed.
+ */
+restored: number, 
+/**
+ * Rules changed again since the batch, left alone.
+ */
+skipped: number, } | { "type": "stale_rules", 
 /**
  * Stale rules, oldest first.
  */

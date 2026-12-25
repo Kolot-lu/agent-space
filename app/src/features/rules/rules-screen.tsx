@@ -3,6 +3,8 @@ import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
 import { LoadingIndicator, Toast } from "../../ui";
 import { RulesActive } from "./rules-active";
+import { createRulesBatch } from "./rules-batch";
+import { RulesBatchRow } from "./rules-batch-row";
 import { createRulesBulk } from "./rules-bulk";
 import { RulesChecksView } from "./rules-checks-view";
 import {
@@ -61,6 +63,7 @@ export function RulesScreen(props: RulesScreenProps) {
     agents: () => controller.agents(),
   });
   const restore = createRulesRestore(host);
+  const batch = createRulesBatch({ ...host, batch: () => controller.batch() });
 
   cleanup(() => {
     alive = false;
@@ -73,6 +76,7 @@ export function RulesScreen(props: RulesScreenProps) {
       class="flex-1 min-w-0 min-h-0 flex-col bg-background"
     >
       <RulesHeader controller={controller} />
+      <RulesBatchRow batch={controller.batch()} state={batch} nowMs={controller.nowMs()} />
       <If when={controller.loading() && controller.active().length === 0}>
         <View class="px-5 py-8">
           <LoadingIndicator label="Loading rules" testID="rules-loading" />

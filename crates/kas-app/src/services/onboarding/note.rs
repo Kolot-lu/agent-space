@@ -115,7 +115,7 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
     }
     if facts.rules_new > 0 {
         text.push_str(
-            ". Rules are proposed one per rule-file section; approve or reject them with review_rule_proposals",
+            ". Rules are proposed one per rule-file section; read the list_rule_proposals summary, then approve or reject in bulk with review_rule_proposals selectors",
         );
     }
     if facts.rules_updated > 0 {

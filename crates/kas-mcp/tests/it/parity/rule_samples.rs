@@ -36,6 +36,13 @@ pub(super) fn rule_commands(project: &WireProjectId) -> Vec<Command> {
             project_id: project.clone(),
             rule_id: rule_id.clone(),
         },
+        Command::UndoRuleBatch {
+            project_id: project.clone(),
+            batch_id: "00000000-0000-0000-0000-000000000022".into(),
+        },
+        Command::GetLastRuleBatch {
+            project_id: project.clone(),
+        },
         Command::EditRule {
             project_id: project.clone(),
             rule_id: rule_id.clone(),

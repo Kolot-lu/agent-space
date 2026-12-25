@@ -24,17 +24,18 @@ export function hasLiveCoordinator(agents: readonly Agent[]): boolean {
 }
 
 /**
- * Short triage request: ids and titles, or a pointer to `list_rule_proposals` when there are many.
- * The coordinator decides each proposal itself with `review_rule_proposals`; the user can undo.
+ * Short triage request: ids and titles, or a pointer to the `list_rule_proposals` summary when there
+ * are many. The coordinator decides with `review_rule_proposals` (selectors for groups, ids for
+ * exceptions); the user can undo the batch.
  */
 export function triagePrompt(proposed: readonly RuleView[]): string {
   const head =
-    `Please triage the ${proposed.length} proposed rules of this project and decide each one ` +
-    "with review_rule_proposals: approve the correct ones and reject duplicates, wrong scope, " +
-    "outdated text and fragments, each with a one-line reason. Your decisions apply right away " +
-    "and show in the Feed; I can undo any of them in Rules.";
+    `Please triage the ${proposed.length} proposed rules of this project: approve the correct ones, ` +
+    "reject duplicates, wrong scope, outdated text and fragments, each with a one-line reason. " +
+    "Decide groups at once with review_rule_proposals selectors (source, tag, scope) and use ids " +
+    "only for exceptions. Your decisions apply right away and show in the Feed; I can undo the batch in Rules.";
   if (proposed.length > TRIAGE_INLINE_LIMIT) {
-    return `${head}\nThere are too many to list here: call list_rule_proposals.`;
+    return `${head}\nThere are too many to list here: read the list_rule_proposals summary first.`;
   }
   const lines = proposed.map((rule) => `- ${rule.record_id}: ${rule.title}`);
   return `${head}\n${lines.join("\n")}`;

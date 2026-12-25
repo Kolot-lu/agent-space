@@ -408,6 +408,11 @@ impl Handler {
                 project_id,
                 rule_id,
             } => self.restore_rule(project_id, rule_id).await,
+            Command::UndoRuleBatch {
+                project_id,
+                batch_id,
+            } => self.undo_rule_batch(project_id, batch_id).await,
+            Command::GetLastRuleBatch { project_id } => self.last_rule_batch(project_id).await,
             Command::EditRule {
                 project_id,
                 rule_id,

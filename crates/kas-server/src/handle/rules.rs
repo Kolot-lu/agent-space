@@ -81,6 +81,35 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn undo_rule_batch(&self, project_id: ProjectId, batch_id: String) -> Outcome {
+        self.with_project_id(project_id, |id| async move {
+            match self.rules.undo_batch(id, &batch_id).await {
+                Ok(done) => Outcome::Success {
+                    output: CommandOutput::RuleBatchUndone {
+                        restored: done.restored,
+                        skipped: done.skipped,
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
+    pub(super) async fn last_rule_batch(&self, project_id: ProjectId) -> Outcome {
+        self.with_project_id(project_id, |id| async move {
+            match self.rules.last_batch(id).await {
+                Ok(batch) => Outcome::Success {
+                    output: CommandOutput::LastRuleBatch {
+                        batch: batch.as_ref().map(mapping::rule_batch),
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
     pub(super) async fn edit_rule(
         &self,
         project_id: ProjectId,

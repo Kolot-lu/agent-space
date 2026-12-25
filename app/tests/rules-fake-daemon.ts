@@ -21,6 +21,7 @@ import {
   retireFakeRule,
   ruleFromInput,
   setFakeChecks,
+  undoFakeBatch,
   type RulesFakeState,
 } from "./rules-fake-store";
 import { handleFakeImport } from "./rules-fake-import";
@@ -146,6 +147,10 @@ export function bindRulesFakeDaemon(options: {
       replyOk(id, { type: "stale_rules", rules: fakeStale(state) });
       return true;
     }
+    if (command.type === "get_last_rule_batch") {
+      replyOk(id, { type: "last_rule_batch", batch: state.lastBatch ?? null });
+      return true;
+    }
     if (command.type === "check_rule") {
       replyOk(id, {
         type: "rule_issues",
@@ -204,6 +209,16 @@ export function bindRulesFakeDaemon(options: {
         return;
       }
       replyOk(id, { type: "rule", rule: next, history: [] });
+      return;
+    }
+    if (command.type === "undo_rule_batch") {
+      if (state.lastBatch?.batch_id !== command.batch_id) {
+        replyFail(id, "Rule batch not found.");
+        return;
+      }
+      const restored = undoFakeBatch(state);
+      replyOk(id, { type: "rule_batch_undone", restored, skipped: 0 });
+      pushRulesChanged();
       return;
     }
     if (command.type === "edit_rule") {

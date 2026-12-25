@@ -1,7 +1,7 @@
 //! In-memory [`RuleRepo`].
 
 use crate::AppResult;
-use crate::ports::{MemoryRepo, RuleRepo};
+use crate::ports::{MemoryRepo, RuleBatchRow, RuleRepo};
 use crate::testing::util::lock;
 use kas_domain::{MemoryRecordId, ProjectId, RuleMeta};
 use std::collections::HashMap;
@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 pub struct FakeRuleRepo {
     rows: Mutex<HashMap<MemoryRecordId, RuleMeta>>,
     records: Arc<dyn MemoryRepo>,
+    batches: Mutex<Vec<RuleBatchRow>>,
 }
 
 impl FakeRuleRepo {
@@ -20,6 +21,7 @@ impl FakeRuleRepo {
         Self {
             rows: Mutex::new(HashMap::new()),
             records,
+            batches: Mutex::new(Vec::new()),
         }
     }
 }
@@ -50,5 +52,40 @@ impl RuleRepo for FakeRuleRepo {
         }
         listed.sort_by_key(RuleMeta::record);
         Ok(listed)
+    }
+
+    async fn save_batch(&self, rows: &[RuleBatchRow]) -> AppResult<()> {
+        lock(&self.batches).extend_from_slice(rows);
+        Ok(())
+    }
+
+    async fn batch(&self, project: ProjectId, batch: &str) -> AppResult<Vec<RuleBatchRow>> {
+        Ok(lock(&self.batches)
+            .iter()
+            .filter(|row| row.project == project && row.batch == batch)
+            .cloned()
+            .collect())
+    }
+
+    async fn last_batch(&self, project: ProjectId) -> AppResult<Vec<RuleBatchRow>> {
+        let rows = lock(&self.batches);
+        let Some(last) = rows.iter().rev().find(|row| row.project == project) else {
+            return Ok(Vec::new());
+        };
+        Ok(rows
+            .iter()
+            .filter(|row| row.batch == last.batch)
+            .cloned()
+            .collect())
+    }
+
+    async fn mark_batch_undone(&self, batch: &str) -> AppResult<()> {
+        for row in lock(&self.batches)
+            .iter_mut()
+            .filter(|row| row.batch == batch)
+        {
+            row.undone = true;
+        }
+        Ok(())
     }
 }

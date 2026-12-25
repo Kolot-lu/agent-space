@@ -6,7 +6,7 @@ use crate::codec::{
 use crate::db::Db;
 use crate::error::StoreError;
 use crate::repos::{blocking, column, execute_unit, query_mapped};
-use kas_app::ports::RuleRepo;
+use kas_app::ports::{RuleBatchRow, RuleRepo};
 use kas_app::{AppError, AppResult};
 use kas_domain::{MemoryRecordId, ProjectId, RuleMeta, RuleScope, RuleSource, Sender};
 use rusqlite::{OptionalExtension, params};
@@ -108,6 +108,110 @@ impl RuleRepo for SqliteRuleRepo {
         })
         .await
     }
+
+    async fn save_batch(&self, rows: &[RuleBatchRow]) -> AppResult<()> {
+        let rows = rows.to_vec();
+        blocking(&self.db, move |conn| {
+            let tx = conn.transaction().map_err(StoreError::from)?;
+            for row in &rows {
+                execute_unit(
+                    &tx,
+                    "INSERT OR REPLACE INTO rule_review_batches
+                        (batch_id, record_id, project_id, approved, decided_at_nanos, undone)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        row.batch,
+                        row.rule.to_string(),
+                        row.project.to_string(),
+                        row.approved,
+                        time_to_nanos(row.at)?,
+                        row.undone
+                    ],
+                )?;
+            }
+            tx.commit().map_err(StoreError::from)?;
+            Ok(())
+        })
+        .await
+    }
+
+    async fn batch(&self, project: ProjectId, batch: &str) -> AppResult<Vec<RuleBatchRow>> {
+        let (project_id, batch_id) = (project.to_string(), batch.to_owned());
+        blocking(&self.db, move |conn| {
+            query_mapped(
+                conn,
+                &format!(
+                    "{BATCH_SELECT} WHERE project_id = ?1 AND batch_id = ?2 ORDER BY record_id"
+                ),
+                params![project_id, batch_id],
+                map_batch_row,
+            )?
+            .into_iter()
+            .map(decode_batch_row)
+            .collect()
+        })
+        .await
+    }
+
+    async fn last_batch(&self, project: ProjectId) -> AppResult<Vec<RuleBatchRow>> {
+        let project_id = project.to_string();
+        blocking(&self.db, move |conn| {
+            query_mapped(
+                conn,
+                &format!(
+                    "{BATCH_SELECT} WHERE project_id = ?1 AND batch_id = (
+                        SELECT batch_id FROM rule_review_batches WHERE project_id = ?1
+                        ORDER BY decided_at_nanos DESC, rowid DESC LIMIT 1)
+                     ORDER BY record_id"
+                ),
+                params![project_id],
+                map_batch_row,
+            )?
+            .into_iter()
+            .map(decode_batch_row)
+            .collect()
+        })
+        .await
+    }
+
+    async fn mark_batch_undone(&self, batch: &str) -> AppResult<()> {
+        let batch_id = batch.to_owned();
+        blocking(&self.db, move |conn| {
+            execute_unit(
+                conn,
+                "UPDATE rule_review_batches SET undone = 1 WHERE batch_id = ?1",
+                params![batch_id],
+            )
+        })
+        .await
+    }
+}
+
+const BATCH_SELECT: &str = "SELECT batch_id, record_id, project_id, approved, decided_at_nanos,
+        undone FROM rule_review_batches";
+
+type StoredBatchRow = (String, String, String, bool, i64, bool);
+
+fn map_batch_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredBatchRow> {
+    Ok((
+        column(row, 0)?,
+        column(row, 1)?,
+        column(row, 2)?,
+        column(row, 3)?,
+        column(row, 4)?,
+        column(row, 5)?,
+    ))
+}
+
+fn decode_batch_row(row: StoredBatchRow) -> AppResult<RuleBatchRow> {
+    Ok(RuleBatchRow {
+        batch: row.0,
+        rule: parse_id::<MemoryRecordId>(&row.1, "rule record")?,
+        project: parse_id::<ProjectId>(&row.2, "project")?,
+        approved: row.3,
+        at: nanos_to_time(row.4).map_err(AppError::from)?,
+        undone: row.5,
+    })
 }
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredMeta> {

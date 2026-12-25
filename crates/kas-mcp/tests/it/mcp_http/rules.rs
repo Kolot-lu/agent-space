@@ -183,7 +183,7 @@ async fn coordinator_reviews_proposals_with_reasons_in_the_feed() {
     )
     .await;
     assert!(
-        answer.starts_with("approved 1, rejected 1, failed 1"),
+        answer.starts_with("approved 1, rejected 1, failed 1; batch "),
         "{answer}"
     );
     assert!(
@@ -199,7 +199,7 @@ async fn coordinator_reviews_proposals_with_reasons_in_the_feed() {
         .expect("feed");
     assert!(
         feed.iter().any(|entry| entry.text()
-            == "Coordinator rejected rule \"Use tabs in every file.\": contradicts rustfmt"),
+            == "Coordinator approved 1 and rejected 1 rule proposals: contradicts rustfmt"),
         "{feed:?}"
     );
     let left = call_coord_tool(&fx, "list_rule_proposals", "{}").await;
@@ -241,4 +241,107 @@ async fn worker_cannot_review_rule_proposals() {
         r#"{"decisions":[]}"#,
     )
     .await;
+}
+
+async fn import_many(fx: &crate::common::fixture::Fixture, count: usize) {
+    let rules = fx.app.rules().expect("rules");
+    for index in 0..count {
+        let title = format!("Imported rule number {index} about code style");
+        let mut input = kas_app::RuleInput {
+            title: title.clone(),
+            body: title,
+            scope: RuleScope::Project,
+            tags: vec!["style".into()],
+            reason: None,
+        };
+        if index % 2 == 0 {
+            input.scope = RuleScope::Role(RoleName::new("core").expect("role"));
+        }
+        rules
+            .propose(
+                fx.project_id,
+                kas_domain::Sender::System,
+                kas_domain::RuleSource::Import,
+                input,
+            )
+            .await
+            .expect("import");
+    }
+}
+
+#[tokio::test]
+async fn many_proposals_list_as_a_small_summary() {
+    let fx = fixture("kas-mcp-rules-summary").await;
+    import_many(&fx, 150).await;
+    let summary = call_coord_tool(&fx, "list_rule_proposals", "{}").await;
+    assert!(summary.starts_with("150 proposals"), "{summary}");
+    assert!(summary.contains("by source: import 150"), "{summary}");
+    assert!(summary.contains("by tag: style 150"), "{summary}");
+    assert!(summary.lines().count() <= 14, "{summary}");
+    assert!(summary.len() < 1500, "{} bytes\n{summary}", summary.len());
+    let page = call_coord_tool(&fx, "list_rule_proposals", r#"{"full":true,"limit":10}"#).await;
+    assert_eq!(page.lines().count(), 11, "{page}");
+    assert!(page.contains("offset=10 for more"), "{page}");
+    let filtered = call_coord_tool(
+        &fx,
+        "list_rule_proposals",
+        r#"{"full":true,"source":"imported","scope":"project","limit":3}"#,
+    )
+    .await;
+    assert!(filtered.contains("of 75; offset=3"), "{filtered}");
+}
+
+#[tokio::test]
+async fn selector_rejects_all_imported_except_listed_ids_with_one_feed_line() {
+    let fx = fixture("kas-mcp-rules-selector").await;
+    import_many(&fx, 30).await;
+    let listed = call_coord_tool(&fx, "list_rule_proposals", r#"{"full":true,"limit":2}"#).await;
+    let keep = listed
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().next())
+        .expect("id");
+    let answer = call_coord_tool(
+        &fx,
+        "review_rule_proposals",
+        &format!(
+            r#"{{"selectors":[{{"select":{{"source":"imported"}},"decision":"reject","reason":"noise"}}],"decisions":[{{"rule_id":"{keep}","decision":"approve","reason":"needed"}}]}}"#
+        ),
+    )
+    .await;
+    assert!(
+        answer.starts_with("approved 1, rejected 29, failed 0; batch "),
+        "{answer}"
+    );
+    let feed = fx
+        .app
+        .reports()
+        .expect("reports")
+        .list_feed(fx.project_id, None, 50)
+        .await
+        .expect("feed");
+    let lines: Vec<_> = feed
+        .iter()
+        .filter(|entry| entry.text().starts_with("Coordinator "))
+        .collect();
+    assert_eq!(lines.len(), 1, "{feed:?}");
+    assert_eq!(
+        lines[0].text(),
+        "Coordinator approved 1 and rejected 29 rule proposals"
+    );
+    let left = call_coord_tool(&fx, "list_rule_proposals", "{}").await;
+    assert_eq!(left, "(no proposals)");
+}
+
+#[tokio::test]
+async fn selector_without_a_filter_is_refused() {
+    let fx = fixture("kas-mcp-rules-selector-empty").await;
+    import_many(&fx, 2).await;
+    let answer = call_coord_tool(
+        &fx,
+        "review_rule_proposals",
+        r#"{"selectors":[{"select":{},"decision":"reject"}]}"#,
+    )
+    .await;
+    assert!(answer.contains("selector needs"), "{answer}");
 }

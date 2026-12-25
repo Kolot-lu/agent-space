@@ -479,6 +479,18 @@ pub enum CommandOutput {
         /// This rule and its predecessors, newest first. Empty after a write.
         history: Vec<dto::RecordVersion>,
     },
+    /// The newest coordinator review batch, if any is left to undo.
+    LastRuleBatch {
+        /// Batch summary.
+        batch: Option<dto::RuleBatch>,
+    },
+    /// Result of undoing a coordinator review batch.
+    RuleBatchUndone {
+        /// Rules put back to Proposed.
+        restored: u32,
+        /// Rules changed again since the batch, left alone.
+        skipped: u32,
+    },
     /// Active rules that look unused, unconfirmed, or point at gone files or modules.
     StaleRules {
         /// Stale rules, oldest first.

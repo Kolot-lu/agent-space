@@ -18,7 +18,8 @@ export type RulesHarnessView =
   | "no-sources"
   | "approve-fail"
   | "reject-fail"
-  | "no-coordinator";
+  | "no-coordinator"
+  | "batch";
 
 /**
  * Fake-daemon Rules harness for interaction tests and screenshots.
@@ -39,6 +40,15 @@ export function mountRulesView(view: RulesHarnessView): void {
       state.rejectFailAfter = 1;
     }
     state.noCoordinator = view === "no-coordinator";
+    if (view === "batch") {
+      state.lastBatch = {
+        batch_id: "batch-1",
+        at_ms: RULES_NOW_MS - 4 * 60_000,
+        approved: 2,
+        rejected: 140,
+        undoable: 141,
+      };
+    }
     const socket = new FakeWebSocket({ autoOpen: true });
     const client = createDaemonClient({
       token: "test-token",

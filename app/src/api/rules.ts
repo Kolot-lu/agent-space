@@ -1,4 +1,5 @@
 import type {
+  RuleBatch,
   MemoryRecordId,
   ProjectId,
   RecordStatus,
@@ -259,4 +260,31 @@ export function onRulesChanged(
         break;
     }
   });
+}
+
+/** Newest coordinator review batch with something left to undo, or null (`get_last_rule_batch`). */
+export async function getLastRuleBatch(
+  client: DaemonClient,
+  projectId: ProjectId,
+): Promise<RuleBatch | null> {
+  const outcome = await client.request({
+    type: "get_last_rule_batch",
+    project_id: projectId,
+  });
+  return expectOutput(outcome, "last_rule_batch", "get_last_rule_batch").batch;
+}
+
+/** Puts back every rule of a coordinator batch nobody changed since (`undo_rule_batch`). */
+export async function undoRuleBatch(
+  client: DaemonClient,
+  projectId: ProjectId,
+  batchId: string,
+): Promise<{ readonly restored: number; readonly skipped: number }> {
+  const outcome = await client.request({
+    type: "undo_rule_batch",
+    project_id: projectId,
+    batch_id: batchId,
+  });
+  const output = expectOutput(outcome, "rule_batch_undone", "undo_rule_batch");
+  return { restored: output.restored, skipped: output.skipped };
 }

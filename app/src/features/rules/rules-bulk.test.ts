@@ -11,14 +11,16 @@ test("triage prompt lists ids and titles for a few proposals", () => {
   expect(text).toContain("the 2 proposed rules");
   expect(text).toContain("- rule-1: Rule 1");
   expect(text).toContain("review_rule_proposals");
-  expect(text).toContain("I can undo");
+  expect(text).toContain("I can undo the batch");
   expect(text).not.toContain("list_rule_proposals");
+  expect(text).toContain("selectors");
 });
 
 test("triage prompt points at list_rule_proposals when there are many", () => {
   const many = Array.from({ length: TRIAGE_INLINE_LIMIT + 1 }, (_, n) => rule(n));
   const text = triagePrompt(many);
-  expect(text).toContain("call list_rule_proposals");
+  expect(text).toContain("read the list_rule_proposals summary");
+  expect(text).toContain("selectors");
   expect(text).not.toContain("- rule-0: Rule 0");
 });
 

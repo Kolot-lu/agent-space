@@ -1142,7 +1142,19 @@ project_id: ProjectId,
 /**
  * Retired rule to restore.
  */
-rule_id: MemoryRecordId, } | { "type": "edit_rule", 
+rule_id: MemoryRecordId, } | { "type": "undo_rule_batch", 
+/**
+ * Project that owns the rules.
+ */
+project_id: ProjectId, 
+/**
+ * Batch id from `GetLastRuleBatch` or the review answer.
+ */
+batch_id: string, } | { "type": "get_last_rule_batch", 
+/**
+ * Project whose batch to read.
+ */
+project_id: ProjectId, } | { "type": "edit_rule", 
 /**
  * Project that owns the rule.
  */

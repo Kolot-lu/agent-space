@@ -54,7 +54,8 @@ pub(crate) use memory::{
 };
 
 pub(crate) use rules::{
-    GetRulesArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs, RuleDecisionArgs,
+    GetRulesArgs, ListRuleProposalsArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs,
+    RuleDecisionArgs, RuleSelectionArgs,
 };
 pub(crate) use secrets::{ListSecretsArgs, ProposeSecretArgs};
 

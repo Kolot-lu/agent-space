@@ -10,6 +10,7 @@ import type {
   Agent,
   MemoryRecordId,
   ProjectId,
+  RuleBatch,
   RulePairIssue,
   RuleView,
   StaleRule,
@@ -48,6 +49,7 @@ export function createRulesController(options: RulesControllerOptions) {
   const retired = signal<readonly RuleView[]>([]);
   const conflicts = signal<readonly RulePairIssue[]>([]);
   const stale = signal<readonly StaleRule[]>([]);
+  const batch = signal<RuleBatch | null>(null);
   const agents = signal<readonly Agent[]>([]);
   const nodes = signal<readonly PlanNodeName[]>([]);
   const roles = signal<readonly string[]>([]);
@@ -185,6 +187,7 @@ export function createRulesController(options: RulesControllerOptions) {
     agents.set(snap.agents);
     nodes.set(snap.nodes);
     roles.set(snap.roles);
+    batch.set(snap.batch);
   }
 
   async function refresh(): Promise<void> {
@@ -273,6 +276,7 @@ export function createRulesController(options: RulesControllerOptions) {
     agents,
     nodes,
     roles,
+    batch,
     scopeKind,
     setScopeKind: (next: ScopeKind) => scopeKind.set(next),
     tag,

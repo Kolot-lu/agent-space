@@ -220,3 +220,15 @@ fn check_kind_in(kind: CheckKind) -> DomainCheck {
         CheckKind::Daemon => DomainCheck::Daemon,
     }
 }
+
+/// Maps the newest review batch onto the wire DTO.
+#[must_use]
+pub(crate) fn rule_batch(batch: &kas_app::RuleBatchInfo) -> kas_protocol::RuleBatch {
+    kas_protocol::RuleBatch {
+        batch_id: batch.id.clone(),
+        at_ms: i64::try_from(batch.at.unix_timestamp_nanos() / 1_000_000).unwrap_or(0),
+        approved: batch.approved,
+        rejected: batch.rejected,
+        undoable: batch.undoable,
+    }
+}

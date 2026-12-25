@@ -1,6 +1,6 @@
 //! Behaviour suite for [`RuleRepo`].
 
-use crate::ports::{MemoryRepo, ProjectRepo, RuleRepo};
+use crate::ports::{MemoryRepo, ProjectRepo, RuleBatchRow, RuleRepo};
 use crate::testing::suites::helpers::{save_suite_project, unwrap_ok};
 use kas_domain::{
     MemoryKind, MemoryRecord, MemoryRecordId, NewRecord, ProjectId, RoleName, RuleMeta, RuleScope,
@@ -71,6 +71,60 @@ pub async fn run(projects: &dyn ProjectRepo, memory: &dyn MemoryRepo, repo: &dyn
     let other_listed = repo.list(other).await.ok().unwrap_or_default();
     assert_eq!(other_listed.len(), 1);
     assert_eq!(other_listed[0].record(), foreign_id);
+
+    check_batches(repo, project, other, [first_id, second_id, foreign_id]).await;
+}
+
+async fn check_batches(
+    repo: &dyn RuleRepo,
+    project: ProjectId,
+    other: ProjectId,
+    [first, second, foreign]: [MemoryRecordId; 3],
+) {
+    let row = |batch: &str, rule, project, approved, secs| RuleBatchRow {
+        batch: batch.into(),
+        project,
+        rule,
+        approved,
+        at: OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(secs),
+        undone: false,
+    };
+    assert!(
+        repo.last_batch(project)
+            .await
+            .is_ok_and(|rows| rows.is_empty())
+    );
+    let old = [row("old", first, project, true, 1)];
+    let new = [
+        row("new", first, project, false, 2),
+        row("new", second, project, true, 2),
+    ];
+    assert!(repo.save_batch(&old).await.is_ok());
+    assert!(repo.save_batch(&new).await.is_ok());
+    assert!(
+        repo.save_batch(&[row("foreign", foreign, other, true, 3)])
+            .await
+            .is_ok()
+    );
+    let last = repo.last_batch(project).await.ok().unwrap_or_default();
+    assert_eq!(last.len(), 2);
+    assert!(last.iter().all(|item| item.batch == "new" && !item.undone));
+    assert_eq!(
+        repo.batch(project, "old")
+            .await
+            .ok()
+            .unwrap_or_default()
+            .len(),
+        1
+    );
+    assert!(
+        repo.batch(other, "old")
+            .await
+            .is_ok_and(|rows| rows.is_empty())
+    );
+    assert!(repo.mark_batch_undone("new").await.is_ok());
+    let last = repo.last_batch(project).await.ok().unwrap_or_default();
+    assert!(last.iter().all(|item| item.undone));
 }
 
 async fn save_rule(memory: &dyn MemoryRepo, id: MemoryRecordId, project: ProjectId, title: &str) {

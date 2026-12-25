@@ -1291,6 +1291,20 @@ pub enum Command {
         /// Retired rule to restore.
         rule_id: MemoryRecordId,
     },
+    /// Puts back every rule a coordinator review batch decided and nobody changed since.
+    /// Returns [`CommandOutput::RuleBatchUndone`](crate::CommandOutput::RuleBatchUndone).
+    UndoRuleBatch {
+        /// Project that owns the rules.
+        project_id: ProjectId,
+        /// Batch id from `GetLastRuleBatch` or the review answer.
+        batch_id: String,
+    },
+    /// Newest coordinator review batch. Returns
+    /// [`CommandOutput::LastRuleBatch`](crate::CommandOutput::LastRuleBatch).
+    GetLastRuleBatch {
+        /// Project whose batch to read.
+        project_id: ProjectId,
+    },
     /// Supersedes an Active rule. Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
     EditRule {
         /// Project that owns the rule.

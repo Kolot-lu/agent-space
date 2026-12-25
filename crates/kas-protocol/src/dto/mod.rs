@@ -134,9 +134,9 @@ pub use reviewer::{
     TaskReviewRecordDto,
 };
 pub use rules::{
-    CheckKind, RuleCheck, RuleExportFile, RuleFileFormat, RuleImportCandidate, RuleImportPreview,
-    RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue, RuleScope, RuleSource,
-    RuleView, StaleReason, StaleRule,
+    CheckKind, RuleBatch, RuleCheck, RuleExportFile, RuleFileFormat, RuleImportCandidate,
+    RuleImportPreview, RuleImportSource, RuleInput, RuleIssue, RuleIssueKind, RulePairIssue,
+    RuleScope, RuleSource, RuleView, StaleReason, StaleRule,
 };
 pub use secrets::{
     EnvImportItemDto, RepoStatusDto, SecretDto, SecretScopeDto, SecretUseDto, SecretUseOutcomeDto,

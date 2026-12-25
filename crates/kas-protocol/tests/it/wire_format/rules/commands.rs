@@ -88,6 +88,23 @@ fn rule_commands_round_trip_all_scope_kinds() {
             "rule_id": RULE
         }),
     );
+    assert_cmd(
+        5,
+        Command::UndoRuleBatch {
+            project_id: pid(),
+            batch_id: "batch-1".into(),
+        },
+        &json!({
+            "type": "undo_rule_batch",
+            "project_id": PROJECT,
+            "batch_id": "batch-1"
+        }),
+    );
+    assert_cmd(
+        5,
+        Command::GetLastRuleBatch { project_id: pid() },
+        &json!({ "type": "get_last_rule_batch", "project_id": PROJECT }),
+    );
 }
 
 #[test]

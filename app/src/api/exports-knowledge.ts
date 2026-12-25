@@ -38,6 +38,8 @@ export {
   approveRule,
   rejectRule,
   restoreRule,
+  getLastRuleBatch,
+  undoRuleBatch,
   editRule,
   retireRule,
   confirmRule,

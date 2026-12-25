@@ -33,7 +33,8 @@ pub(crate) use plan::{
     format_phase, format_plan_node, format_plan_overview, format_progress, format_task_plan,
 };
 pub(crate) use rules::{
-    format_propose_answer, format_rule_proposals, format_rules, format_stale_rules, rule_title,
+    format_proposal_summary, format_propose_answer, format_rule_proposals_page, format_rules,
+    format_stale_rules, parse_rule_source, rule_title,
 };
 
 pub(crate) use result::{

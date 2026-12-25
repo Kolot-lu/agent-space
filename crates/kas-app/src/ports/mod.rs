@@ -151,7 +151,7 @@ pub use resources::{
     ProfileSource, ResourceBudget, ResourceView, StoredResources,
 };
 pub use reviews::ReviewRepo;
-pub use rules::RuleRepo;
+pub use rules::{RuleBatchRow, RuleRepo};
 pub use run_log::{
     RUN_LOG_FLUSH_BYTES, RUN_LOG_FLUSH_INTERVAL, RUN_LOG_MAX_AGE_DAYS, RUN_LOG_MAX_BYTES,
     RUN_LOG_MAX_PER_PROJECT, RUN_LOG_TAIL_BYTES, RunLogLine, RunLogSize, RunLogStore, RunLogWriter,

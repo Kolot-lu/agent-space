@@ -1,6 +1,7 @@
 import type {
   ModelSettings,
   RecordStatus,
+  RuleBatch,
   RuleCheck,
   RuleImportSource,
   RuleInput,
@@ -26,6 +27,8 @@ export type RulesFakeState = {
   approveFailAfter?: number;
   /** Rejections that succeed before `reject_rule` starts failing (unset: never fails). */
   rejectFailAfter?: number;
+  /** Coordinator batch the Undo row offers; cleared by `undo_rule_batch`. */
+  lastBatch?: RuleBatch | null;
   /** Hide the coordinator from `list_agents`. */
   noCoordinator?: boolean;
 };
@@ -258,4 +261,14 @@ export function fakeConflicts(state: RulesFakeState) {
 export function fakeStale(state: RulesFakeState) {
   const ids = new Set(state.active.map((rule) => rule.record_id));
   return sampleStale().filter((row) => ids.has(row.id));
+}
+
+/** Undoes the fake batch: every retired rule goes back to Proposed. Returns the restored count. */
+export function undoFakeBatch(state: RulesFakeState): number {
+  const ids = state.retired.map((rule) => rule.record_id);
+  for (const id of ids) {
+    restoreFakeRule(state, id);
+  }
+  state.lastBatch = null;
+  return ids.length;
 }

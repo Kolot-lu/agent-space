@@ -1,5 +1,6 @@
 import {
   getModelSettings,
+  getLastRuleBatch,
   getPlanOverview,
   listAgents,
   listRuleConflicts,
@@ -10,6 +11,7 @@ import {
 import type {
   Agent,
   ProjectId,
+  RuleBatch,
   RulePairIssue,
   RuleView,
   StaleRule,
@@ -26,6 +28,8 @@ export type RulesSnapshot = {
   readonly agents: readonly Agent[];
   readonly nodes: readonly PlanNodeName[];
   readonly roles: readonly string[];
+  /** Newest coordinator batch that can still be undone. */
+  readonly batch: RuleBatch | null;
 };
 
 /** Loads lists, counters and picker data for the Rules screen. */
@@ -33,7 +37,7 @@ export async function loadRulesSnapshot(
   client: DaemonClient,
   projectId: ProjectId,
 ): Promise<RulesSnapshot> {
-  const [active, proposed, retired, conflicts, stale, agents, overview, settings] =
+  const [active, proposed, retired, conflicts, stale, agents, overview, settings, batch] =
     await Promise.all([
       listRules(client, { projectId, statuses: ["active"] }),
       listRules(client, { projectId, statuses: ["proposed"] }),
@@ -43,6 +47,8 @@ export async function loadRulesSnapshot(
       listAgents(client, projectId),
       getPlanOverview(client, projectId),
       getModelSettings(client, projectId),
+      // An older daemon has no batches; the Rules screen still works without the undo row.
+      getLastRuleBatch(client, projectId).catch(() => null),
     ]);
   const nodes: PlanNodeName[] = overview.nodes.map((view) => ({
     id: view.node.id,
@@ -53,7 +59,7 @@ export async function loadRulesSnapshot(
     settings.roles.map((item) => item.role),
     agents.map((agent) => agent.role),
   );
-  return { active, proposed, retired, conflicts, stale, agents, nodes, roles };
+  return { active, proposed, retired, conflicts, stale, agents, nodes, roles, batch };
 }
 
 function uniqueRoles(

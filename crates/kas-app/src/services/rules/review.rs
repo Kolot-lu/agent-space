@@ -7,7 +7,7 @@ use crate::{AppError, AppResult};
 use kas_domain::{MemoryRecordId, ProjectId, RecordStatus};
 
 /// Most decisions in one review call.
-const REVIEW_BATCH_MAX: usize = 300;
+const REVIEW_BATCH_MAX: usize = 1000;
 /// Longest reason kept in a feed line or message.
 const REASON_MAX_CHARS: usize = 300;
 
@@ -38,6 +38,8 @@ pub struct RuleReviewResult {
     pub review: RuleReview,
     /// Rule title when the decision was applied.
     pub title: Result<String, String>,
+    /// Id of the batch this call recorded, for undo.
+    pub batch: String,
 }
 
 impl RuleReviewResult {
@@ -66,14 +68,20 @@ impl RulesService {
                 "review between 1 and {REVIEW_BATCH_MAX} rule proposals at once"
             )));
         }
+        let batch = self.deps.ids.next_uuid().to_string();
         let mut results = Vec::with_capacity(reviews.len());
         for review in reviews {
             let title = self
                 .review_one(project, &review)
                 .await
                 .map_err(|err| err.to_string());
-            results.push(RuleReviewResult { review, title });
+            results.push(RuleReviewResult {
+                review,
+                title,
+                batch: batch.clone(),
+            });
         }
+        self.record_batch(project, &batch, &results).await?;
         Ok(results)
     }
 

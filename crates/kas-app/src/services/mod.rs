@@ -127,8 +127,9 @@ pub use review::{
 };
 pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{
-    ImportPreview, ImportPreviewItem, ImportSource, RuleDecision, RuleFilter, RuleGate, RuleInput,
-    RulePairIssue, RuleReview, RuleReviewResult, RuleView, RulesService, rule_issue_line,
+    ImportPreview, ImportPreviewItem, ImportSource, RuleBatchInfo, RuleDecision, RuleFilter,
+    RuleGate, RuleInput, RulePairIssue, RuleReview, RuleReviewResult, RuleSelection, RuleSelector,
+    RuleUndoOutcome, RuleView, RulesService, rule_issue_line,
 };
 pub use secrets::{
     NewSecret, RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,

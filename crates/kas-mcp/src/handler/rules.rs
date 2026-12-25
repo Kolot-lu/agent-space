@@ -2,18 +2,20 @@
 
 mod review;
 
-use kas_app::{RuleFilter, RuleInput, RuleView, RulesService};
-use kas_domain::{AgentId, ProjectId, RecordStatus, RuleScope, RuleSource, Sender};
+use kas_app::{RuleFilter, RuleInput, RuleSelector, RuleView, RulesService};
+use kas_domain::{AgentId, MemoryRecordId, ProjectId, RecordStatus, RuleScope, RuleSource, Sender};
 use std::str::FromStr;
 
 use super::memory_context::assigned_task_id;
 use crate::auth::ToolsetKind;
 use crate::format::app_err;
+use crate::format::format_proposal_summary;
 use crate::format::format_propose_answer;
-use crate::format::format_rule_proposals;
+use crate::format::format_rule_proposals_page;
 use crate::format::format_rules;
 use crate::format::format_stale_rules;
 use crate::format::map_app_result;
+use crate::format::parse_rule_source;
 use crate::format::rule_title;
 use crate::format::text_err;
 use crate::format::text_ok;
@@ -22,9 +24,15 @@ use crate::handler::tool_prelude::*;
 use crate::resolve::caller_from_ctx;
 use crate::resolve::parse_memory_record_id;
 use crate::resolve::require_coord_caller;
-use crate::tools::args::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs};
+use crate::tools::args::{
+    GetRulesArgs, ListRuleProposalsArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs,
+};
 
 const RULES_UNAVAILABLE: &str = "rules are not available";
+/// More proposals than this are summarised unless the caller asks for the full list.
+const COMPACT_ABOVE: usize = 20;
+const PAGE_DEFAULT: usize = 50;
+const PAGE_MAX: usize = 100;
 
 #[tool_router(router = rules_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -90,15 +98,27 @@ impl McpHandler {
 impl McpHandler {
     /// Lists proposed rules. Coordinator only.
     #[tool(
-        description = "List proposed rules with reason and proposer; decide them with review_rule_proposals"
+        description = "Proposed rules. Many proposals (>20): a summary of counts by source, scope \
+                       and tag plus a few titles; read more with full=true (paged: offset, \
+                       limit), a source/tag/scope filter, or ids. Prefer deciding in bulk with \
+                       review_rule_proposals selectors"
     )]
     async fn list_rule_proposals(
         &self,
         ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<ListRuleProposalsArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
         let Some(service) = self.app.rules() else {
             return Ok(missing_rules());
+        };
+        let selector = match list_selector(&args) {
+            Ok(selector) => selector,
+            Err(message) => return Ok(text_err(message)),
+        };
+        let ids = match parse_ids(args.ids.as_deref()) {
+            Ok(ids) => ids,
+            Err(message) => return Ok(text_err(message)),
         };
         let listed = service
             .list(
@@ -110,17 +130,33 @@ impl McpHandler {
                 },
             )
             .await;
-        Ok(map_app_result(listed, |views| {
-            text_ok(format_rule_proposals(&views))
+        Ok(map_app_result(listed, |mut views| {
+            views.retain(|view| selector.matches(view));
+            if let Some(ids) = &ids {
+                views.retain(|view| ids.contains(&view.record.id()));
+            }
+            if ids.is_none() && !args.full && views.len() > COMPACT_ABOVE {
+                return text_ok(format_proposal_summary(&views));
+            }
+            let limit = args.limit.unwrap_or(PAGE_DEFAULT).clamp(1, PAGE_MAX);
+            text_ok(format_rule_proposals_page(
+                &views,
+                args.offset.unwrap_or(0),
+                limit,
+            ))
         }))
     }
 
     /// Approves or rejects proposed rules on the user's behalf. Coordinator only.
     #[tool(
-        description = "Decide rule proposals: decisions=[{rule_id, decision: approve|reject, reason?}]. \
-                       Use when the user asks you to triage proposals: you decide, not recommend. \
-                       Each decision is applied as you, shown in the feed with your reason, and \
-                       the user can undo it in Rules. Get ids from list_rule_proposals"
+        description = "Decide rule proposals when the user asks you to triage: you decide, not \
+                       recommend. selectors=[{select:{source?: import|agent|coordinator|user, tag?, \
+                       scope?, all?}, decision: approve|reject, reason?}] decide every matching \
+                       proposal in one cheap call; decisions=[{rule_id, decision, reason?}] apply \
+                       after the selectors and override them (reject all imported except these: \
+                       one call). Answer: counts plus failures. One feed line per call, shown \
+                       with your reason; the user can undo each rule in Rules. Use \
+                       list_rule_proposals summary first, not 150 ids"
     )]
     async fn review_rule_proposals(
         &self,
@@ -135,9 +171,20 @@ impl McpHandler {
             Ok(reviews) => reviews,
             Err(message) => return Ok(text_err(message)),
         };
-        match service.review_proposals(caller.project_id, reviews).await {
+        let selections = match review::parse_selections(args.selectors) {
+            Ok(selections) => selections,
+            Err(message) => return Ok(text_err(message)),
+        };
+        let applied = if selections.is_empty() {
+            service.review_proposals(caller.project_id, reviews).await
+        } else {
+            service
+                .review_selected(caller.project_id, selections, reviews)
+                .await
+        };
+        match applied {
             Ok(results) => {
-                review::post_feed_lines(self, caller.project_id, caller.agent_id, &results).await;
+                review::post_feed_line(self, caller.project_id, caller.agent_id, &results).await;
                 Ok(text_ok(review::format_results(&results)))
             }
             Err(err) => Ok(app_err(&err)),
@@ -247,6 +294,26 @@ async fn worker_rules(
         .await?;
     let target = rules.target_for_task(&task).await?;
     rules.for_target(project, &target).await
+}
+
+fn list_selector(args: &ListRuleProposalsArgs) -> Result<RuleSelector, String> {
+    Ok(RuleSelector {
+        source: args.source.as_deref().map(parse_rule_source).transpose()?,
+        tag: args.tag.clone().filter(|tag| !tag.trim().is_empty()),
+        scope: parse_scope(args.scope.as_deref())?,
+        all: true,
+    })
+}
+
+fn parse_ids(raw: Option<&[String]>) -> Result<Option<Vec<MemoryRecordId>>, String> {
+    raw.map(|ids| {
+        ids.iter()
+            .map(|id| {
+                MemoryRecordId::from_str(id.trim()).map_err(|_| format!("invalid rule id: {id}"))
+            })
+            .collect()
+    })
+    .transpose()
 }
 
 fn parse_scope(raw: Option<&str>) -> Result<Option<RuleScope>, String> {

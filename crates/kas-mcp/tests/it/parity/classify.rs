@@ -208,6 +208,9 @@ fn rules_ui_only(command: &Command) -> Option<Parity> {
         }
         Command::RejectRule { .. } => Parity::UiOnly("user decision on a proposal"),
         Command::RestoreRule { .. } => Parity::UiOnly("the user restores a retired rule"),
+        Command::UndoRuleBatch { .. } | Command::GetLastRuleBatch { .. } => {
+            Parity::UiOnly("the user undoes a coordinator batch")
+        }
         Command::EditRule { .. } => Parity::UiOnly("changing an active rule needs the user"),
         Command::ConfirmRule { .. } => Parity::UiOnly("user confirmation"),
         Command::ListRuleConflicts { .. } => Parity::UiOnly("review aid"),
@@ -573,6 +576,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ApproveRule { .. } => "ApproveRule",
         Command::RejectRule { .. } => "RejectRule",
         Command::RestoreRule { .. } => "RestoreRule",
+        Command::UndoRuleBatch { .. } => "UndoRuleBatch",
+        Command::GetLastRuleBatch { .. } => "GetLastRuleBatch",
         Command::EditRule { .. } => "EditRule",
         Command::RetireRule { .. } => "RetireRule",
         Command::ConfirmRule { .. } => "ConfirmRule",

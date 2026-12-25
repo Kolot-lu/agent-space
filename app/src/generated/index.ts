@@ -297,6 +297,7 @@ export * from "./RoleModel";
 export * from "./RoleModelSourceDto";
 export * from "./RoleModelViewDto";
 export * from "./RollbackOutcome";
+export * from "./RuleBatch";
 export * from "./RuleCheck";
 export * from "./RuleCountsDto";
 export * from "./RuleExportFile";

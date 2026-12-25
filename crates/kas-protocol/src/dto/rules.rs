@@ -261,3 +261,18 @@ pub struct RuleExportFile {
     /// File contents.
     pub content: String,
 }
+
+/// The newest coordinator review batch of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RuleBatch {
+    /// Batch id to pass to `UndoRuleBatch`.
+    pub batch_id: String,
+    /// Unix milliseconds when the batch was applied.
+    pub at_ms: i64,
+    /// Rules the batch approved.
+    pub approved: u32,
+    /// Rules the batch rejected.
+    pub rejected: u32,
+    /// Rules still as the batch left them; an undo restores these.
+    pub undoable: u32,
+}
