@@ -89,7 +89,7 @@ function ProjectStorageLine(props: {
         />
       </View>
       <Text
-        class="w-[76px] text-right text-[13px] font-semibold tabular-nums"
+        class="w-[76px] text-right text-[13px] font-semibold text-foreground tabular-nums"
         style={{ numberOfLines: 1 }}
       >
         {scanning() ? "Scanning…" : formatStorageSize(bytes())}

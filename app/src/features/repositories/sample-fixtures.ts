@@ -63,10 +63,12 @@ export const SHOP_ROLES: RoleModelViewDto[] = [
   source: "default",
 }));
 
-export function shopStatuses(): RepoStatusDto[] {
+export function shopStatuses(busy = false): RepoStatusDto[] {
   return [
     { repo: BACKEND_REPO, dirty_files: 0, ahead: 0, behind: 0 },
-    { repo: FRONTEND_REPO, dirty_files: 0, ahead: 0, behind: 2 },
+    busy
+      ? { repo: FRONTEND_REPO, dirty_files: 3, ahead: 2, behind: 0 }
+      : { repo: FRONTEND_REPO, dirty_files: 0, ahead: 0, behind: 2 },
   ];
 }
 

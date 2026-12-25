@@ -144,4 +144,13 @@ test("screenshots of Storage states and Resources summary", async () => {
     await app.waitFor(wait);
     await app.screenshot(`${SCREENSHOT_DIR}/storage-${name}-dark.png`);
   }
+
+  const resources = await open("./tests/test-storage-resources.tsx", {
+    platform: "macos",
+    width: 1280,
+    height: 1280,
+    colorScheme: "dark",
+  });
+  await resources.waitFor("id:resources-storage-title");
+  await resources.screenshot(`${SCREENSHOT_DIR}/storage-resources-dark.png`);
 });

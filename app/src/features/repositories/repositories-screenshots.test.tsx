@@ -22,6 +22,16 @@ test("screenshots of repositories and secrets", async () => {
     await repos.waitFor("id:repositories-checks-backend");
     await repos.screenshot(`${SCREENSHOT_DIR}/repositories-${scheme}.png`);
 
+    const longBranch = await open("./shop-harness-repositories-long-branch.tsx", {
+      platform: "macos",
+      width: 1280,
+      height: 800,
+      colorScheme: scheme,
+    });
+    await longBranch.waitFor("id:repositories-row-frontend");
+    await longBranch.waitFor("id:repositories-status-frontend");
+    await longBranch.screenshot(`${SCREENSHOT_DIR}/repositories-long-branch-${scheme}.png`);
+
     const secrets = await open("../secrets/shop-harness-secrets.tsx", {
       platform: "macos",
       width: 1440,

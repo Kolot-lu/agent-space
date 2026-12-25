@@ -16,8 +16,8 @@ export function RepositoriesTable(props: {
     >
       <View class="flex-row items-center px-3.5 py-2 border-b border-border gap-2">
         <Header class="w-[13%] flex-none" label="Name" />
-        <Header class="w-[15%] flex-none" label="Path" />
-        <Header class="w-[14%] flex-none" label="Default branch" />
+        <Header class="w-[13%] flex-none" label="Path" />
+        <Header class="w-[17%] flex-none" label="Default branch" />
         <Header class="flex-1 min-w-[80px]" label="Remote" />
         <Header class="w-[18%] flex-none" label="Roles using it" />
         <View class="w-[140px] flex-none" />
@@ -58,11 +58,13 @@ function RepoRow(props: {
           <Chip label="primary" testID={`repositories-primary-${repo.name}`} />
         </If>
       </View>
-      <Text class="w-[15%] flex-none font-mono text-[12px] text-foreground truncate">
+      <Text class="w-[13%] flex-none font-mono text-[12px] text-foreground truncate">
         {displayHomePath(repo.path)}
       </Text>
-      <View class="w-[14%] flex-none flex-row flex-wrap items-center gap-1 min-w-0">
-        <Text class="font-mono text-[12px] text-foreground">{repo.default_branch}</Text>
+      <View class="w-[17%] flex-none flex-row items-center gap-1 min-w-0 overflow-hidden">
+        <Text class="shrink min-w-0 font-mono text-[12px] text-foreground truncate" style={{ numberOfLines: 1 }}>
+          {repo.default_branch}
+        </Text>
         <StatusPill
           kind={repoStatusKind(status())}
           label={repoStatusLabel(status())}

@@ -42,6 +42,8 @@ export type ShopFakeOptions = {
   readonly grant?: boolean;
   /** Connected forge with every repository mapped: PR mode notes show. */
   readonly prMode?: boolean;
+  /** A long default branch with a dirty/ahead status badge. */
+  readonly longBranch?: boolean;
   readonly rotateRuns?: string[];
 };
 
@@ -50,7 +52,16 @@ export function createShopFakeClient(options?: ShopFakeOptions): ShopFake {
   const project = signal<Project>(
     options?.emptyRepos === true
       ? { ...SHOP_PROJECT, repos: [] }
-      : SHOP_PROJECT,
+      : options?.longBranch === true
+        ? {
+            ...SHOP_PROJECT,
+            repos: SHOP_PROJECT.repos.map((repo) =>
+              repo.primary === true
+                ? repo
+                : { ...repo, default_branch: "feat/marketing-shots" },
+            ),
+          }
+        : SHOP_PROJECT,
   );
   const secrets = signal<SecretDto[]>(
     options?.emptySecrets === true ? [] : shopSecrets(),
@@ -102,7 +113,7 @@ function answer(command: Command, state: State): FakeReply {
         },
       };
     case "get_repo_status":
-      return { type: "repo_statuses", statuses: shopStatuses() };
+      return { type: "repo_statuses", statuses: shopStatuses(state.options.longBranch === true) };
     case "add_repo":
       return addRepo(state);
     case "remove_repo":

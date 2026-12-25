@@ -2,9 +2,10 @@ import {
   createAttachmentCache,
   type DaemonClient,
 } from "../../api";
-import type { JSX } from "nsh";
+import { View, type JSX } from "nsh";
 import type { Agent, AttachmentId, ProjectId } from "../../generated";
 import { Composer, type ComposerHandle } from "../../ui";
+import { WorkingIndicator } from "./working-indicator";
 import { createComposerSources } from "./composer-suggestions";
 import { createComposerAttachments } from "./composer-attachments";
 import {
@@ -86,6 +87,10 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
   }
 
   return (
+    <View class="flex-none">
+      <If when={props.working === true}>
+        <WorkingIndicator />
+      </If>
     <Composer
       testID={props.testID ?? "workspace-send-input"}
       sendTestID={props.sendTestID ?? "workspace-send"}
@@ -116,5 +121,6 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
         canAttach() ? (paths) => attachments.addPaths(paths) : undefined
       }
     />
+    </View>
   );
 }
