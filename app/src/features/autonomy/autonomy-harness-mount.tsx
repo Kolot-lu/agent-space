@@ -76,14 +76,11 @@ export function mountAutonomyHarness(options: AutonomyHarnessOptions): void {
               detail=""
               showBrand
               devMode={false}
-              showProjects
               project={FEED_PROJECT}
               projects={projects}
               client={fake.client}
               showQuickSwitcher
               projectSwitcherOpen={options.view === "switcher"}
-              onProviders={() => undefined}
-              onSettings={() => undefined}
               onGallery={() => undefined}
               onProjects={() => undefined}
               onPanic={() => undefined}

@@ -33,20 +33,20 @@ test("a session that never connects leaves Starting when the connection errors",
   await flush();
   expect(t.screen()).toBe("starting");
   t.start.observe(t.status).set("error");
-  expect(t.screen()).toBe("doctor");
+  expect(t.screen()).toBe("welcome");
 });
 
 test("a connection that closes leaves Starting", async () => {
   const t = setup();
   await flush();
   t.start.observe(t.status).set("closed");
-  expect(t.screen()).toBe("doctor");
+  expect(t.screen()).toBe("welcome");
 });
 
 test("daemonMissing set later leaves Starting, even before storage answered", () => {
   const t = setup();
   t.start.observe(t.daemonMissing).set("install the daemon");
-  expect(t.screen()).toBe("doctor");
+  expect(t.screen()).toBe("welcome");
 });
 
 test("a returning user with a ready provider opens Projects", async () => {
@@ -65,7 +65,7 @@ test("first launch shows the welcome screen and Continue remembers it", async ()
   t.statuses.set([{ provider: "claude", state: "ready", found: [] }] as unknown as ProviderSetupStatus[]);
   t.loading.set(false);
   t.start.settle();
-  expect(t.screen()).toBe("doctor");
+  expect(t.screen()).toBe("welcome");
   t.start.markSeen();
   expect(t.writes).toEqual(["yes"]);
 });

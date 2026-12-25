@@ -1,15 +1,35 @@
-import { Text, View } from "nsh";
-import { Button, Mark, PRODUCT_NAME } from "../../ui";
+import { Text, View, type JSX } from "nsh";
+import { Button as NshButton } from "nsh/base";
+import { Mark, PRODUCT_NAME, SideItem } from "../../ui";
 
 /**
- * Product mark + wordmark at the top of the workspace sidebar.
+ * 232 px sidebar column shared by every page of the app shell.
  */
-export function SidebarBrand() {
+export function SidebarFrame(props: {
+  readonly testID?: string;
+  readonly children?: JSX.Element;
+}) {
   return (
     <View
+      testID={props.testID}
+      class="w-[232px] flex-none self-stretch flex flex-col bg-sidebar border-r border-sidebar-border px-2 pt-2.5 pb-2.5"
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/**
+ * Product mark + wordmark at the top of the sidebar; opens Projects when pressable.
+ */
+export function SidebarBrand(props: { readonly onPress?: () => void }) {
+  return (
+    <NshButton
       testID="workspace-brand"
       accessibilityLabel={PRODUCT_NAME}
-      class="flex-row items-center gap-2 px-2.5 pt-2 pb-1 flex-none min-w-0"
+      disabled={props.onPress == null}
+      onPress={props.onPress}
+      class="flex-row items-center gap-2 px-2 pt-1 pb-3 flex-none min-w-0 rounded-(--radius)"
     >
       <Mark size={22} testID="workspace-mark" />
       <Text
@@ -18,78 +38,94 @@ export function SidebarBrand() {
       >
         {PRODUCT_NAME}
       </Text>
-    </View>
+    </NshButton>
   );
 }
 
+/** Uppercase 11 px section caption (design `t-cap`). */
+export function SidebarCaption(props: { readonly label: string; readonly testID?: string }) {
+  return (
+    <Text
+      testID={props.testID}
+      class="px-2 pt-0.5 pb-1 text-[11px] leading-[14px] font-semibold uppercase tracking-wider text-fg-3 truncate"
+    >
+      {props.label}
+    </Text>
+  );
+}
+
+/** Thin divider between sidebar sections. */
+export function SidebarRule(props: { readonly class?: string }) {
+  return <View class={`h-px bg-sidebar-border mx-1 flex-none ${props.class ?? ""}`} />;
+}
+
+/** App-level footer destinations (design Sidebar bottom). */
+export type SidebarFooterItem = "devices" | "commands" | "settings" | "providers";
+
 export type SidebarFooterProps = {
-  readonly onSelectProjects?: () => void;
+  readonly active?: SidebarFooterItem | null;
+  readonly devicesHint?: string | null;
+  readonly commandsHint?: string | null;
+  readonly providersHint?: string | null;
+  readonly onSelectDevices?: () => void;
   readonly onSelectCommands?: () => void;
   readonly onSelectSettings?: () => void;
   readonly onSelectProviders?: () => void;
 };
 
 /**
- * Bottom of the workspace sidebar: Projects, Commands, Settings, Providers.
- * Devices slots in later between Projects and Commands.
+ * Bottom of the sidebar: Devices, Commands, Settings, Providers.
  */
 export function SidebarFooter(props: SidebarFooterProps) {
   const hasLinks =
-    props.onSelectProjects != null ||
+    props.onSelectDevices != null ||
     props.onSelectCommands != null ||
     props.onSelectSettings != null ||
     props.onSelectProviders != null;
+  const on = (item: SidebarFooterItem): boolean => props.active === item;
   return (
     <If when={hasLinks}>
-      <View
-        testID="workspace-sidebar-footer"
-        class="flex-none px-1.5 pb-2 pt-1 border-t border-sidebar-border gap-0.5"
-      >
-        <If when={props.onSelectProjects != null}>
-          <Button
-            icon="list"
-            label="Projects"
-            size="sm"
-            variant="ghost"
-            testID="workspace-nav-projects"
-            accessibilityLabel="Projects"
-            class="w-full justify-start"
-            onPress={props.onSelectProjects}
+      <View testID="workspace-sidebar-footer" class="flex-none pt-1.5 gap-0.5">
+        <SidebarRule class="mb-1.5" />
+        <If when={props.onSelectDevices != null}>
+          <SideItem
+            icon="server"
+            label="Devices"
+            count={props.devicesHint ?? null}
+            countTone="hint"
+            selected={on("devices")}
+            testID="workspace-nav-devices"
+            onPress={props.onSelectDevices}
           />
         </If>
         <If when={props.onSelectCommands != null}>
-          <Button
+          <SideItem
             icon="terminal"
             label="Commands"
-            size="sm"
-            variant="ghost"
+            count={props.commandsHint ?? null}
+            countTone="hint"
+            selected={on("commands")}
             testID="workspace-nav-commands"
-            accessibilityLabel="Commands"
-            class="w-full justify-start"
             onPress={props.onSelectCommands}
           />
         </If>
         <If when={props.onSelectSettings != null}>
-          <Button
+          <SideItem
             icon="sliders"
             label="Settings"
-            size="sm"
-            variant="ghost"
+            selected={on("settings")}
             testID="workspace-nav-app-settings"
-            accessibilityLabel="Settings"
-            class="w-full justify-start"
             onPress={props.onSelectSettings}
           />
         </If>
         <If when={props.onSelectProviders != null}>
-          <Button
-            icon="doctor"
+          <SideItem
+            icon="plug"
             label="Providers"
-            size="sm"
-            variant="ghost"
+            count={props.providersHint ?? null}
+            countTone="hint"
+            selected={on("providers")}
             testID="workspace-nav-providers"
-            accessibilityLabel="Providers"
-            class="w-full justify-start"
             onPress={props.onSelectProviders}
           />
         </If>

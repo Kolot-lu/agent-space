@@ -72,17 +72,9 @@ function Harness() {
         selection={selection()}
         agentsExpanded={agentsExpanded()}
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
-        onSelectFeed={() => {
-          selection.set({ type: "feed" });
-          selectedName.set("feed");
-        }}
-        onSelectTasks={() => {
-          selection.set({ type: "tasks" });
-          selectedName.set("tasks");
-        }}
-        onSelectMessages={() => {
-          selection.set({ type: "messages" });
-          selectedName.set("messages");
+        onNavigate={(target) => {
+          selection.set({ type: target });
+          selectedName.set(target);
         }}
         onSelect={selectAgent}
       />

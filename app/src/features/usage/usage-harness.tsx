@@ -38,14 +38,11 @@ function usagePopoverBar(summary: UsageSummaryDto | null) {
         detail=""
         showBrand
         devMode={false}
-        showProjects
         usage={USAGE_ACCOUNT}
         usageProviders={USAGE_PROVIDERS}
         usageNowMs={USAGE_NOW_MS}
         todayTokens={summary?.today ?? null}
         keptOut={summary == null ? null : keptOutFromSummary(summary)}
-        onProviders={() => undefined}
-        onSettings={() => undefined}
         onGallery={() => undefined}
         onProjects={() => undefined}
         onPanic={() => undefined}

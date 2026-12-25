@@ -1,4 +1,4 @@
-import { Scroll, View } from "nsh";
+import { Scroll, View, effect, untracked } from "nsh";
 import { createProjectSheetState } from "./create-project-state";
 import { CreateProjectSheet } from "./create-project-sheet";
 import { ProjectsList } from "./projects-list";
@@ -32,6 +32,16 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
           props.deviceOfProject(p)?.id === props.targetDevice,
       ),
     onOpenExisting: props.onOpen,
+  });
+
+  effect(() => {
+    if (props.openCreate !== true) {
+      return;
+    }
+    untracked(() => {
+      sheet.openSheet();
+      props.onOpenCreateApplied?.();
+    });
   });
 
   const showDevices = (): boolean => (props.devices?.length ?? 0) > 1;

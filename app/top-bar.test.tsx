@@ -7,7 +7,9 @@ test("top bar renders on projects and workspace screens", async () => {
   expect(projects.shows("id:projects-root")).toBe(true);
   expect(projects.shows("id:top-bar-panic")).toBe(true);
   expect(projects.shows("id:top-bar-gauges")).toBe(true);
-  expect(projects.shows("id:nav-providers")).toBe(true);
+  // page links live in the sidebar, never in the top bar
+  expect(projects.shows("id:nav-providers")).toBe(false);
+  expect(projects.shows("id:nav-settings")).toBe(false);
   expect(projects.shows("id:top-bar-project-switcher")).toBe(false);
 
   const workspace = await open("./tests/test-top-bar-workspace.tsx");

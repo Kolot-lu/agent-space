@@ -1,4 +1,4 @@
-import { Scroll, View, keymap } from "nsh";
+import { View, keymap } from "nsh";
 import type { Agent, AgentId, ProviderInfo } from "../../generated";
 import {
   AgentCommandLine,
@@ -24,11 +24,11 @@ export type AgentsGroupBodyProps = {
 };
 
 /**
- * Agents list body: loading, empty, or scrollable nav rows.
+ * Agents list body: loading, empty, or nav rows (the sidebar column scrolls).
  */
 export function AgentsGroupBody(props: AgentsGroupBodyProps) {
   return (
-    <View class="flex-1 min-h-0 flex flex-col">
+    <View class="flex-col">
       <If when={props.agents == null && props.loading === true}>
         <View testID="workspace-agents-loading" class="px-3 py-6">
           <LoadingIndicator label="Loading agents" />
@@ -49,19 +49,15 @@ export function AgentsGroupBody(props: AgentsGroupBodyProps) {
         />
       </If>
       <If when={props.agents != null && props.agents.length > 0}>
-        <AgentListScroll {...props} />
+        <AgentList {...props} />
       </If>
     </View>
   );
 }
 
-function AgentListScroll(props: AgentsGroupBodyProps) {
+function AgentList(props: AgentsGroupBodyProps) {
   return (
-    <Scroll
-      testID="workspace-agent-list"
-      class="flex-1 min-h-0"
-      contentClass="px-1.5 pb-3 gap-0.5"
-    >
+    <View testID="workspace-agent-list" class="pl-5 pb-1 gap-px">
       <Each of={props.ordered} key={(a: Agent) => a.id}>
         {(agent, index) => {
           const status = mapAgentStatus(
@@ -113,6 +109,6 @@ function AgentListScroll(props: AgentsGroupBodyProps) {
           );
         }}
       </Each>
-    </Scroll>
+    </View>
   );
 }

@@ -5,14 +5,22 @@ import { ProjectsScreen } from "../../features/projects";
 import type { Command, CommandOutput, Project } from "../../generated";
 import { TopBar } from "../top-bar";
 import { projectDeviceList } from "../project-devices";
+import { SidebarFrame } from "../../features/workspace";
 import { DeviceBar } from "./device-bar";
+import { DeviceSwitcher } from "./device-switcher";
 import { OfflineBanners, SyncedNotes } from "./device-banners";
 import { createDeviceSession } from "./device-session";
 import { createFakeDevice, type FakeDevice } from "./fake-device";
 import { HOME_PC, permission, project, question, VPS } from "./fixtures";
 import { LOCAL_DEVICE } from "./model";
 
-export type DevicesHarnessMode = "switcher" | "offline" | "synced" | "needs-you" | "new-remote";
+export type DevicesHarnessMode =
+  | "switcher"
+  | "sidebar"
+  | "offline"
+  | "synced"
+  | "needs-you"
+  | "new-remote";
 
 const LOCAL_PROJECT = project("p-local", "agent-space", "/Users/me/code/agent-space");
 const VPS_PROJECT = project("p-vps", "shop-api", "/home/deploy/shop-api");
@@ -122,34 +130,47 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
               detail=""
               showBrand
               devMode={false}
-              showProjects
               deviceSwitcher={
-                <DeviceBar
-                  devices={devices}
-                  nowMs={NOW}
-                  onOpenItem={(item) => log.set(`open:${item.device}:${item.project}`)}
-                  onAddDevice={() => log.set("add-device")}
-                />
+                mode === "sidebar" ? undefined : (
+                  <DeviceBar
+                    devices={devices}
+                    nowMs={NOW}
+                    onOpenItem={(item) => log.set(`open:${item.device}:${item.project}`)}
+                    onAddDevice={() => log.set("add-device")}
+                  />
+                )
               }
-              onProviders={() => undefined}
-              onSettings={() => undefined}
               onGallery={() => undefined}
               onProjects={() => undefined}
               onPanic={() => undefined}
             />
             <OfflineBanners devices={devices.offline()} />
             <SyncedNotes notes={devices.notes()} onDismiss={devices.dismissNote} />
-            <ProjectsScreen
-              projects={projects}
-              devices={projectDeviceList(devices.registry.entries())}
-              deviceOfProject={(p) =>
-                projectDeviceList(devices.registry.entries()).find((d) => d.id === deviceIds[p.id])
-              }
-              targetDevice={target()}
-              onTargetDeviceChange={target.set}
-              clientFor={(id) => devices.registry.client(id)}
-              client={local.client}
-            />
+            <View class="flex-1 flex-row min-h-0">
+              <If when={mode === "sidebar"}>
+                <SidebarFrame testID="devices-harness-sidebar">
+                  <DeviceSwitcher
+                    variant="sidebar"
+                    entries={devices.registry.entries()}
+                    selected={devices.filter()}
+                    nowMs={NOW}
+                    onSelect={devices.select}
+                    onAddDevice={() => log.set("add-device")}
+                  />
+                </SidebarFrame>
+              </If>
+              <ProjectsScreen
+                projects={projects}
+                devices={projectDeviceList(devices.registry.entries())}
+                deviceOfProject={(p) =>
+                  projectDeviceList(devices.registry.entries()).find((d) => d.id === deviceIds[p.id])
+                }
+                targetDevice={target()}
+                onTargetDeviceChange={target.set}
+                clientFor={(id) => devices.registry.client(id)}
+                client={local.client}
+              />
+            </View>
             <Text testID="devices-harness-log" class="px-2 text-[11px] text-muted-foreground">
               {log()}
             </Text>

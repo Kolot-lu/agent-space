@@ -57,10 +57,7 @@ export function mountBackgroundView(view: BackgroundHarnessView): void {
           detail=""
           showBrand
           devMode={false}
-          showProjects
           serviceStatus={<BackgroundStatus background={background} onOpen={() => {}} />}
-          onProviders={() => {}}
-          onSettings={() => {}}
           onGallery={() => {}}
           onProjects={() => {}}
           onPanic={() => {}}

@@ -12,7 +12,7 @@ function Harness() {
         project={SAMPLE_PROJECTS[0]!}
         agents={[]}
         selection={selection()}
-        onSelectFeed={() => selection.set({ type: "feed" })}
+        onNavigate={(target) => selection.set({ type: target })}
         onSelectProjects={() => undefined}
       />
     </View>

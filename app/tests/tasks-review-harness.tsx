@@ -182,15 +182,12 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
           detail="connected"
           showBrand
           devMode={false}
-          showProjects
           project={SAMPLE_WORKSPACE_PROJECT}
           projects={[SAMPLE_WORKSPACE_PROJECT]}
           ramPercent={42}
           cpuPercent={28}
           pendingPermissionCount={0}
           showQuickSwitcher
-          onProviders={() => undefined}
-          onSettings={() => undefined}
           onCommands={() => undefined}
           onGallery={() => undefined}
           onProjects={() => undefined}

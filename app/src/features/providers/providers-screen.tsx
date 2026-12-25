@@ -1,13 +1,7 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import type { DoctorReport, ProviderInfo, ProviderSetupStatus } from "../../generated";
-import {
-  AppIconTile,
-  Button,
-  EmptyState,
-  PRODUCT_NAME,
-  Panel,
-} from "../../ui";
+import { Button, EmptyState, Panel } from "../../ui";
 import { DaemonMissing, DoctorScreen } from "../doctor";
 import { StoreApiKeySheet } from "./store-api-key-sheet";
 import {
@@ -15,6 +9,7 @@ import {
   readyProviderCount,
 } from "./card-state";
 import { GitToolRow } from "./git-tool-row";
+import { ProvidersPageHeading, WelcomeHeading } from "./providers-heading";
 import { ProviderCard } from "./provider-card";
 import {
   comingSoonProviderIds,
@@ -38,16 +33,21 @@ export type ProvidersScreenProps = {
   /** Starts the daemon again (the install card's Retry). */
   readonly onRetryDaemon?: () => void;
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
+  /** `welcome`: first run with Continue (default). `page`: the Providers page in the app shell. */
+  readonly variant?: "welcome" | "page";
+  /** Page variant: opens Settings › Providers & failover. */
+  readonly onFailover?: () => void;
 };
 
 /**
- * First-run “Connect an AI provider” screen with setup cards and Developer details.
+ * First-run “Connect an AI provider” screen, or the Providers page: setup cards, tools, coming soon.
  */
 export function ProvidersScreen(props: ProvidersScreenProps) {
   const showDoctor = signal(false);
   const apiKeyProvider = signal<string | null>(null);
   const store = props.store;
   const missing = (): boolean => props.daemonMissing != null;
+  const isPage = (): boolean => props.variant === "page";
 
   function statuses(): ProviderSetupStatus[] {
     return store.statuses() ?? [];
@@ -113,22 +113,20 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
       </If>
 
       <If when={!missing() && !showDoctor()}>
-        <Scroll class="flex-1" contentClass="items-center px-6 py-10">
-          <View class="w-full max-w-[980px] gap-5">
-            <View class="flex-row items-center gap-3.5">
-              <AppIconTile testID="providers-app-icon" />
-              <View class="flex-1 gap-1 min-w-0">
-                <Text
-                  testID="providers-welcome"
-                  class="text-[20px] leading-[26px] font-semibold text-foreground"
-                >
-                  {`Welcome to ${PRODUCT_NAME}`}
-                </Text>
-                <Text class="text-[13px] leading-[18px] text-muted-foreground">
-                  {`${PRODUCT_NAME} runs AI coding agents for you. Connect one AI provider to start; it can use the subscription you already have.`}
-                </Text>
-              </View>
-            </View>
+        <Scroll
+          class="flex-1"
+          contentClass={isPage() ? "px-6 pt-5 pb-6" : "items-center px-6 py-10"}
+        >
+          <View class={isPage() ? "w-full max-w-[1100px] gap-4" : "w-full max-w-[980px] gap-5"}>
+            <If
+              when={isPage()}
+              else={<WelcomeHeading />}
+            >
+              <ProvidersPageHeading
+                onFailover={props.onFailover}
+                onDiagnostics={() => showDoctor.set(true)}
+              />
+            </If>
 
             <If when={store.error() != null && store.error() !== ""}>
               <Panel class="min-h-[180px]">
@@ -146,7 +144,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                   testID="providers-title"
                   class="flex-1 text-[16px] leading-[22px] font-semibold text-foreground"
                 >
-                  Connect an AI provider
+                  {isPage() ? "AI providers" : "Connect an AI provider"}
                 </Text>
                 <Text testID="providers-ready-label" class="text-[12px] text-fg-3">
                   {readyLabel()}
@@ -227,18 +225,20 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
               </View>
             </View>
 
-            <View class="flex-row items-center gap-3 flex-wrap">
-              <Text class="flex-1 min-w-[200px] text-[13px] text-muted-foreground">
-                You need at least one provider. You can add more later in Settings.
-              </Text>
-              <Button
-                label="Continue"
-                variant="primary"
-                testID="providers-continue"
-                onPress={props.onContinue}
-                disabled={!canContinue()}
-              />
-            </View>
+            <If when={!isPage()}>
+              <View class="flex-row items-center gap-3 flex-wrap">
+                <Text class="flex-1 min-w-[200px] text-[13px] text-muted-foreground">
+                  You need at least one provider. You can add more later in Settings.
+                </Text>
+                <Button
+                  label="Continue"
+                  variant="primary"
+                  testID="providers-continue"
+                  onPress={props.onContinue}
+                  disabled={!canContinue()}
+                />
+              </View>
+            </If>
           </View>
         </Scroll>
       </If>

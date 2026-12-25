@@ -119,7 +119,7 @@ export function SessionsHarness(props: { readonly view: SessionsHarnessView }) {
             selection={selection()}
             providers={SAMPLE_PROVIDERS}
             sessionsStore={sessions}
-            onSelectFeed={() => selection.set({ type: "feed" })}
+            onNavigate={(target) => selection.set({ type: target })}
             onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
           />
           <AgentDetail

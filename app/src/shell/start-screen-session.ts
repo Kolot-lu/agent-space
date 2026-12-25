@@ -9,7 +9,7 @@ type Read<T> = () => T;
 type Settable<T> = { (): T; set: (value: T) => void };
 
 export type StartScreenDeps = {
-  readonly screen: { (): string; set: (value: "doctor" | "projects") => void };
+  readonly screen: { (): string; set: (value: "welcome" | "projects") => void };
   readonly status: Read<ConnStatus>;
   readonly daemonMissing: Read<string | null>;
   readonly providerSetup: Pick<ProviderSetupStore, "statuses" | "loading">;
@@ -19,7 +19,7 @@ export type StartScreenDeps = {
 };
 
 /**
- * Picks the first screen: the welcome (Doctor) screen on first launch, with no
+ * Picks the first screen: the full-window welcome screen on first launch, with no
  * ready provider, or when the daemon cannot be reached; otherwise Projects.
  * `settle` re-checks on every input that can end the wait, so "starting" never sticks.
  */
@@ -40,7 +40,7 @@ export function createStartScreen(deps: StartScreenDeps) {
         deps.daemonMissing() != null || status === "error" || status === "closed",
     });
     if (next === "welcome") {
-      deps.screen.set("doctor");
+      deps.screen.set("welcome");
     } else if (next === "projects") {
       deps.screen.set("projects");
       deps.refreshProjects();
@@ -59,7 +59,7 @@ export function createStartScreen(deps: StartScreenDeps) {
 
   /** The welcome screen was left: do not show it again on this device. */
   function markSeen(): void {
-    if (deps.screen() !== "doctor") {
+    if (deps.screen() !== "welcome") {
       return;
     }
     seen = true;

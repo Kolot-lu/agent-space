@@ -93,3 +93,18 @@ test("a new project on a remote device can clone a repo there", async () => {
   await app.waitFor("id:projects-create-submit");
   expect(hasText(app, "/home/deploy/billing")).toBe(true);
 });
+
+test("the sidebar switcher opens inline with All devices, this Mac and each device", async () => {
+  const app = await launch("./harness-sidebar.tsx", "id:device-switcher");
+  expect(hasText(app, "All devices")).toBe(true);
+  expect(hasText(app, "2 online · 1 offline")).toBe(true);
+  await app.press("id:device-switcher");
+  await app.waitFor("id:device-switcher-menu");
+  expect(app.shows("id:device-option-all")).toBe(true);
+  expect(hasText(app, "This Mac")).toBe(true);
+  expect(hasText(app, "vps-hetzner")).toBe(true);
+  expect(hasText(app, "home-pc")).toBe(true);
+  await app.press("id:device-option-dev-vps");
+  await app.waitUntil(() => !app.shows("id:device-switcher-menu"));
+  expect(appTexts(app)).toContain("vps-hetzner");
+});

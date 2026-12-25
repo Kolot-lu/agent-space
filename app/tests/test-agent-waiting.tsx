@@ -76,7 +76,7 @@ function Harness() {
         selection={selection()}
         commandsStore={commands}
         onSelectCommands={() => undefined}
-        onSelectFeed={() => selection.set({ type: "feed" })}
+        onNavigate={(target) => selection.set({ type: target })}
         onSelect={(agent) => selection.set({ type: "agent", id: agent.id })}
       />
       <AgentDetail

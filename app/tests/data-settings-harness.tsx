@@ -251,14 +251,11 @@ export function mountDataSettingsView(view: DataSettingsHarnessView): void {
           detail="connected"
           showBrand
           devMode={false}
-          showProjects
           project={SAMPLE_WORKSPACE_PROJECT}
           projects={[SAMPLE_WORKSPACE_PROJECT]}
           ramPercent={42}
           cpuPercent={18}
           pendingPermissionCount={0}
-          onProviders={() => {}}
-          onSettings={() => {}}
           onCommands={() => {}}
           onGallery={() => {}}
           onProjects={() => {}}

@@ -25,6 +25,7 @@ import {
 } from "../settings";
 import { TasksScreen } from "../tasks";
 import { AgentDetail } from "./agent-detail";
+import { AgentsPage } from "./agents-page";
 import type { WorkspaceDevice } from "./agent-side-panel";
 import type { WorkspaceSelection } from "./agents-sidebar";
 import { FeedScreen } from "./feed";
@@ -64,6 +65,7 @@ export type WorkspacePanesProps = {
   readonly sessionsStore?: SessionsStore;
   readonly onSelectCommands?: () => void;
   readonly onSelectAgentById: (id: AgentId) => void;
+  readonly onNewAgent?: () => void;
   readonly onSelectRules?: () => void;
   readonly onOpenRepositories?: () => void;
   readonly providers?: readonly ProviderInfo[];
@@ -79,7 +81,7 @@ export type WorkspacePanesProps = {
 };
 
 /**
- * Main workspace column: Feed, Tasks, Messages, settings, or agent detail.
+ * Main workspace column: Feed, Agents, Tasks, Messages, settings, or agent detail.
  */
 export function WorkspacePanes(props: WorkspacePanesProps) {
   return (
@@ -135,6 +137,20 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           }
           onSelectAgent={props.onSelectAgentById}
           onOpenTask={() => props.store.selection.set({ type: "tasks" })}
+        />
+      </If>
+      <If when={props.selection.type === "agents"}>
+        <AgentsPage
+          project={props.project}
+          agents={props.agents}
+          providers={props.providers}
+          pending={props.pending}
+          commandsStore={props.commandsStore}
+          busy={props.busy}
+          onOpenAgent={(agent) => props.onSelectAgentById(agent.id)}
+          onControl={(agent, command) => controlAgent(props.client, props.flags, agent, command)}
+          onNewAgent={props.onNewAgent}
+          onSelectCommands={props.onSelectCommands}
         />
       </If>
       <If when={props.selection.type === "tasks"}>

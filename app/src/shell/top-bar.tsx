@@ -25,7 +25,6 @@ export type TopBarProps = {
   /** Product mark when no project is open. */
   readonly showBrand: boolean;
   readonly devMode: boolean;
-  readonly showProjects: boolean;
   /** Open project (workspace / project context). */
   readonly project?: Project | null;
   readonly projects?: readonly Project[];
@@ -57,8 +56,7 @@ export type TopBarProps = {
   readonly showQuickSwitcher?: boolean;
   readonly projectSwitcherOpen?: boolean;
   readonly onProjectSwitcherOpenChange?: (open: boolean) => void;
-  readonly onProviders: () => void;
-  readonly onSettings: () => void;
+  /** RAM / CPU gauges open Commands. */
   readonly onCommands?: () => void;
   readonly onGallery: () => void;
   readonly onProjects: () => void;
@@ -70,12 +68,11 @@ export type TopBarProps = {
 };
 
 /**
- * Flat 52 px top bar on every screen (design TopBar / layout rules).
+ * Flat 52 px top bar on every screen (design TopBar). Page links live in the sidebar.
  */
 export function TopBar(props: TopBarProps) {
   const connected = (): boolean => props.status === "open";
   const showDev = (): boolean => props.devMode;
-  const showNav = (): boolean => props.screen !== "workspace";
   const hasProject = (): boolean => props.project != null;
   function pendingCount(): number {
     return props.pendingPermissionCount ?? 0;
@@ -238,47 +235,7 @@ export function TopBar(props: TopBarProps) {
             </Text>
           </NshButton>
         </If>
-        <If when={showNav() && props.showProjects && props.screen !== "projects"}>
-          <Button
-            icon="list"
-            label="Projects"
-            size="sm"
-            variant="ghost"
-            testID="nav-projects"
-            onPress={props.onProjects}
-          />
-        </If>
-        <If when={showNav() && props.screen !== "doctor"}>
-          <Button
-            icon="doctor"
-            label="Providers"
-            size="sm"
-            variant="ghost"
-            testID="nav-providers"
-            onPress={props.onProviders}
-          />
-        </If>
-        <If when={showNav() && props.screen !== "commands" && props.onCommands != null}>
-          <Button
-            icon="terminal"
-            label="Commands"
-            size="sm"
-            variant="ghost"
-            testID="nav-commands"
-            onPress={props.onCommands}
-          />
-        </If>
-        <If when={showNav() && props.screen !== "settings"}>
-          <Button
-            icon="sliders"
-            label="Settings"
-            size="sm"
-            variant="ghost"
-            testID="nav-settings"
-            onPress={props.onSettings}
-          />
-        </If>
-        <If when={showNav() && showDev() && props.screen !== "gallery"}>
+        <If when={showDev() && props.screen !== "gallery"}>
           <Button
             label="Gallery"
             size="sm"

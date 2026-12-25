@@ -3,6 +3,7 @@ import type { AgentId } from "../../generated";
 /** Current pane in the workspace sidebar / main area. */
 export type WorkspaceSelection =
   | { readonly type: "feed" }
+  | { readonly type: "agents" }
   | { readonly type: "tasks" }
   | { readonly type: "plan" }
   | { readonly type: "messages" }

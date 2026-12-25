@@ -13,16 +13,14 @@ export function DevicesNeedsYou(props: {
   return <CombinedNeedsYou items={props.devices.needsYou()} onOpen={props.onOpen} />;
 }
 
-/** Switcher plus the "Needs you" entry; rendered in the top bar once a remote device exists. */
+/** Switcher plus the "Needs you" entry (device harnesses; the app puts the switcher in the sidebar). */
 export function DeviceBar(props: {
   readonly devices: DeviceSession;
   readonly nowMs?: number;
   readonly onOpenItem: (item: NeedsYouItem) => void;
   readonly onAddDevice: () => void;
 }) {
-  const open = signal(false);
   const devices = props.devices;
-  const count = (): number => devices.needsYou().length;
   return (
     <>
       <DeviceSwitcher
@@ -32,6 +30,21 @@ export function DeviceBar(props: {
         onSelect={devices.select}
         onAddDevice={props.onAddDevice}
       />
+      <DeviceNeedsYouButton devices={devices} onOpenItem={props.onOpenItem} />
+    </>
+  );
+}
+
+/** "Needs you · N" across every device, with the combined list in a dialog. */
+export function DeviceNeedsYouButton(props: {
+  readonly devices: DeviceSession;
+  readonly onOpenItem: (item: NeedsYouItem) => void;
+}) {
+  const open = signal(false);
+  const devices = props.devices;
+  const count = (): number => devices.needsYou().length;
+  return (
+    <>
       <If when={count() > 0}>
         <Button
           label={`Needs you · ${count()}`}

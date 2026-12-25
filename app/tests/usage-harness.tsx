@@ -81,7 +81,6 @@ export function UsageHarness(props: { readonly view: UsageHarnessView }) {
         detail=""
         showBrand
         devMode={false}
-        showProjects
         project={SAMPLE_WORKSPACE_PROJECT}
         projects={[SAMPLE_WORKSPACE_PROJECT]}
         ramPercent={64}
@@ -92,8 +91,6 @@ export function UsageHarness(props: { readonly view: UsageHarnessView }) {
         onUsageOpen={() => {
           void session.refresh();
         }}
-        onProviders={() => undefined}
-        onSettings={() => undefined}
         onGallery={() => undefined}
         onProjects={() => undefined}
         onPanic={() => undefined}
@@ -103,7 +100,7 @@ export function UsageHarness(props: { readonly view: UsageHarnessView }) {
           project={SAMPLE_WORKSPACE_PROJECT}
           agents={ordered}
           selection={selection()}
-          onSelectFeed={() => selection.set({ type: "feed" })}
+          onNavigate={(target) => selection.set({ type: target })}
           onSelect={(agent) =>
             selection.set({ type: "agent", id: agent.id })
           }

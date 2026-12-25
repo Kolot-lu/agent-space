@@ -35,8 +35,10 @@ import { createSessionConnector } from "./session-connector";
 import { loadDoctor } from "./session-loads";
 import { createStartScreen } from "./start-screen-session";
 import { createBackgroundSession, nshQuitApp, type QuitApp } from "./background";
+import { createAppNavigation, type AppScreen } from "./app-navigation";
+import { createRecentProjects } from "./sidebar/recent-projects";
 
-export type AppScreen = "starting" | "doctor" | "projects" | "workspace" | "gallery" | "settings" | "commands";
+export type { AppScreen } from "./app-navigation";
 export type { AppSettingsSection };
 
 /**
@@ -116,6 +118,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const pending = createPendingBindings((provider) => limits.firstAgentId(provider));
   const pendingPermissionCount = pending.count;
   const quickSwitcherOpen = signal(false);
+  const recentProjects = createRecentProjects();
   const background = createBackgroundSession({
     localClient: () => localClient(),
     reconnect: () => connectSession(),
@@ -156,44 +159,21 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     }
   }
 
-  function goToProjects(): void {
-    start.markSeen();
-    createFollowUpError.set(null);
-    projectSettingsSection.set(null);
-    openMemory.set(false);
-    screen.set("projects");
-    pending.reset();
-    quickSwitcherOpen.set(false);
-    refreshProjects();
-  }
-
-  function openSettings(section: AppSettingsSection = "models"): void {
-    settingsSection.set(section);
-    projectSettingsSection.set(null);
-    openMemory.set(false);
-    screen.set("settings");
-  }
-
-  function openWorkspace(
-    project: Project,
-    view: { section?: ProjectSettingsSection | null; memory?: boolean } = {},
-  ): void {
-    createFollowUpError.set(null);
-    activateDevice(projectDevices.deviceOf(project.id));
-    currentProjectId.set(project.id);
-    projectSettingsSection.set(view.section ?? null);
-    openMemory.set(view.memory ?? false);
-    screen.set("workspace");
-    pending.reset();
-    quickSwitcherOpen.set(false);
-  }
-
-  const openProject = (project: Project): void => openWorkspace(project);
-  const openProjectStorage = (project: Project): void =>
-    openWorkspace(project, { section: "storage" });
-  const openProjectMemory = (project: Project): void =>
-    openWorkspace(project, { memory: true });
-
+  const nav = createAppNavigation({
+    screen,
+    settingsSection,
+    projectSettingsSection,
+    openMemory,
+    createFollowUpError,
+    currentProjectId,
+    quickSwitcherOpen,
+    recent: recentProjects,
+    resetPending: () => pending.reset(),
+    markWelcomeSeen: () => start.markSeen(),
+    refreshProjects,
+    activateProjectDevice: (project) => activateDevice(projectDevices.deviceOf(project.id)),
+  });
+  const { goToProjects, openSettings, openWorkspace } = nav;
   const clearProjectSettingsSection = (): void => projectSettingsSection.set(null);
   const clearOpenMemory = (): void => openMemory.set(false);
 
@@ -213,6 +193,8 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     projects.set([...existing.filter((p) => p.id !== project.id), project]);
     projectDevices.note(project, newProjectDevice());
     activateDevice(newProjectDevice());
+    recentProjects.touch(project.id);
+    pending.reset();
     currentProjectId.set(project.id);
     createFollowUpError.set(options.followUpError ?? null);
     projectSettingsSection.set(null);
@@ -247,9 +229,11 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     settingsSection,
     projectSettingsSection,
     openMemory,
+    nav,
+    recentProjects,
     openSettings,
-    openProjectStorage,
-    openProjectMemory,
+    openProjectStorage: nav.openProjectStorage,
+    openProjectMemory: nav.openProjectMemory,
     clearProjectSettingsSection,
     clearOpenMemory,
     report,
@@ -276,6 +260,8 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     currentProjectId,
     createFollowUpError,
     clientRef,
+    /** Client of this device's daemon (the connector sets it; harnesses may too). */
+    localClient,
     iconCache,
     outdatedDaemon,
     background,
@@ -291,7 +277,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     recheckDoctor,
     refreshProjects,
     goToProjects,
-    openProject,
+    openProject: nav.openProject,
     currentProject,
     onProjectCreated,
     connectDaemon: connectSession,

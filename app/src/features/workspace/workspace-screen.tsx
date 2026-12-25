@@ -92,9 +92,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     answerError,
     agents,
   };
+  const navSelection = Object.assign(() => selection(), {
+    set: (value: WorkspaceSelection): void => {
+      selection.set(value);
+      props.onShowProject?.();
+    },
+  });
   const nav = createWorkspaceNav({
     agents,
-    selection,
+    selection: navSelection,
     error,
     setSwitcherOpen,
     setNewAgentOpen: (open) => newAgentOpen.set(open),
@@ -196,6 +202,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         iconCache={props.iconCache}
         agents={agents()}
         selection={selection()}
+        top={props.sidebarTop}
+        footer={props.sidebarFooter}
+        pageActive={props.pageActive === true}
         unreadByAgent={unreadByAgent}
         pendingCount={pending().length}
         openTaskCount={tasks() != null ? countOpenTasks(tasks()!) : null}
@@ -207,14 +216,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         loading={loading()}
         commandsStore={props.commandsStore}
         sessionsStore={props.sessionsStore}
-        onBack={props.onBack}
-        onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}
-        onSelectTasks={() => nav.clearAndSelect({ type: "tasks" })}
-        onSelectPlan={() => nav.clearAndSelect({ type: "plan" })}
-        onSelectMessages={() => nav.clearAndSelect({ type: "messages" })}
-        onSelectMemory={() => nav.clearAndSelect({ type: "memory" })}
-        onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
-        onSelectSettings={() => nav.clearAndSelect({ type: "settings" })}
+        onNavigate={(target) => nav.clearAndSelect({ type: target })}
         onSelect={nav.selectAgent}
         onNewAgent={nav.openNewAgent}
         onSelectProjects={props.onBack}
@@ -223,41 +225,49 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectProviders={props.onProviders}
         providers={catalog.providers() ?? []}
       />
-      <WorkspacePanes
-        device={props.device}
-        project={props.project}
-        client={props.client}
-        store={store}
-        flags={flags}
-        selection={selection()}
-        agents={agents() ?? []}
-        coordinator={nav.coordinator()}
-        selectedAgent={nav.selectedAgent()}
-        tasks={tasks()}
-        messages={messages()}
-        pending={pending()}
-        answeringId={answeringId()}
-        answerError={answerError()}
-        busy={busy()}
-        error={error()}
-        iconCache={props.iconCache}
-        loading={loading()}
-        tasksLoading={tasksLoading()}
-        messagesLoading={messagesLoading()}
-        commandsStore={props.commandsStore}
-        sessionsStore={props.sessionsStore}
-        onSelectCommands={props.onCommands}
-        onSelectAgentById={nav.selectAgentById}
-        onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
-        onOpenRepositories={() => openSettingsSection("repositories")}
-        providers={catalog.providers() ?? []}
-        onSetupProvider={props.onProviders}
-        isReady={props.isReady}
-        onProjectRemoved={props.onBack}
-        limits={props.limits}
-        limitsNowMs={props.limitsNowMs}
-        projectSettingsSection={requestedSettingsSection()}
-      />
+      <If when={props.pageActive === true}>
+        <View testID="workspace-page" class="flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
+          {props.children}
+        </View>
+      </If>
+      <If when={props.pageActive !== true}>
+        <WorkspacePanes
+          device={props.device}
+          project={props.project}
+          client={props.client}
+          store={store}
+          flags={flags}
+          selection={selection()}
+          agents={agents() ?? []}
+          coordinator={nav.coordinator()}
+          selectedAgent={nav.selectedAgent()}
+          tasks={tasks()}
+          messages={messages()}
+          pending={pending()}
+          answeringId={answeringId()}
+          answerError={answerError()}
+          busy={busy()}
+          error={error()}
+          iconCache={props.iconCache}
+          loading={loading()}
+          tasksLoading={tasksLoading()}
+          messagesLoading={messagesLoading()}
+          commandsStore={props.commandsStore}
+          sessionsStore={props.sessionsStore}
+          onSelectCommands={props.onCommands}
+          onSelectAgentById={nav.selectAgentById}
+          onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
+          onOpenRepositories={() => openSettingsSection("repositories")}
+          providers={catalog.providers() ?? []}
+          onSetupProvider={props.onProviders}
+          isReady={props.isReady}
+          onProjectRemoved={props.onBack}
+          limits={props.limits}
+          limitsNowMs={props.limitsNowMs}
+          projectSettingsSection={requestedSettingsSection()}
+          onNewAgent={nav.openNewAgent}
+        />
+      </If>
       <QuickSwitcher
         open={switcherOpen()}
         agents={agents() ?? []}

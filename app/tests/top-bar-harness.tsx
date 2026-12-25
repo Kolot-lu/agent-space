@@ -130,7 +130,6 @@ export function mountTopBarView(
           detail="connected"
           showBrand
           devMode={false}
-          showProjects
           project={seed.project}
           projects={[...SAMPLE_PROJECTS]}
           ramPercent={seed.ram}
@@ -139,8 +138,6 @@ export function mountTopBarView(
           showQuickSwitcher={seed.screen === "workspace"}
           projectSwitcherOpen={switcherOpen()}
           onProjectSwitcherOpenChange={(open) => switcherOpen.set(open)}
-          onProviders={() => {}}
-          onSettings={() => {}}
           onCommands={() => {}}
           onGallery={() => {}}
           onProjects={() => {}}
@@ -178,7 +175,7 @@ export function mountTopBarView(
               onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
               commandsStore={commands}
               pendingCount={seed.pending}
-              onSelectFeed={() => selection.set({ type: "feed" })}
+              onNavigate={(target) => selection.set({ type: target })}
               onSelect={(agent) =>
                 selection.set({ type: "agent", id: agent.id })
               }

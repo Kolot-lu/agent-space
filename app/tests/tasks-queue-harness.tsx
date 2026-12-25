@@ -75,15 +75,12 @@ export function mountTasksQueueView(view: TasksQueueHarnessView): void {
           detail="connected"
           showBrand
           devMode={false}
-          showProjects
           project={project}
           projects={[project]}
           ramPercent={42}
           cpuPercent={28}
           pendingPermissionCount={0}
           showQuickSwitcher
-          onProviders={() => undefined}
-          onSettings={() => undefined}
           onCommands={() => undefined}
           onGallery={() => undefined}
           onProjects={() => undefined}

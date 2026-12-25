@@ -157,14 +157,11 @@ function HarnessBody(props: {
           detail=""
           showBrand
           devMode={false}
-          showProjects
           project={CHANGESET_PROJECT}
           projects={[CHANGESET_PROJECT]}
           client={props.client}
           showQuickSwitcher
           branch={null}
-          onProviders={() => undefined}
-          onSettings={() => undefined}
           onGallery={() => undefined}
           onProjects={() => undefined}
           onPanic={() => undefined}

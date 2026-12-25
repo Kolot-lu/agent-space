@@ -12,9 +12,6 @@ function ChromeProd() {
         detail="daemon 0.0.0"
         showBrand
         devMode={false}
-        showProjects={false}
-        onProviders={() => {}}
-        onSettings={() => {}}
         onGallery={() => {}}
         onProjects={() => {}}
         onPanic={() => {}}

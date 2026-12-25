@@ -30,6 +30,7 @@ export const ICON_NAMES = [
   "activity",
   "arrow-right",
   "book",
+  "bot",
   "branch",
   "bug",
   "code",
@@ -66,11 +67,13 @@ export const ICON_NAMES = [
   "pause",
   "pencil",
   "plan",
+  "plug",
   "plus",
   "power",
   "ram",
   "refresh",
   "search",
+  "server",
   "shield",
   "sliders",
   "spark",
@@ -105,6 +108,11 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
   activity: [path("M22 12h-4l-3 9L9 3l-3 9H2")],
   book: [
     path("M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"),
+  ],
+  bot: [
+    path("M12 8V4H8"),
+    rect(4, 8, 16, 12, 2),
+    path("M2 14h2M20 14h2M15 13v2M9 13v2"),
   ],
   branch: [
     path("M6 3v12"),
@@ -230,6 +238,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M12 8v3l-5 5M12 11l5 5"),
   ],
   plus: [path("M12 5v14M5 12h14")],
+  plug: [path("M12 22v-5M9 8V2M15 8V2"), path("M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z")],
   power: [path("M12 2v10"), path("M18.4 6.6a9 9 0 1 1-12.77.04")],
   ram: [
     path(
@@ -246,6 +255,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M8 16H3v5"),
   ],
   search: [circle(11, 11, 8), path("m21 21-4.3-4.3")],
+  server: [rect(2, 2, 20, 8, 2), rect(2, 14, 20, 8, 2), path("M6 6h.01M6 18h.01")],
   shield: [path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"), path("M12 8v4M12 16h.01")],
   sliders: [path("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6")],
   spark: [path("M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z")],

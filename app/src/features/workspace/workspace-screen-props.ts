@@ -1,3 +1,4 @@
+import type { JSX } from "nsh";
 import type { DaemonClient, ProjectIconCache } from "../../api";
 import type { AgentId, LimitState, Project } from "../../generated";
 import type { CommandsStore } from "../commands";
@@ -43,4 +44,14 @@ export type WorkspaceScreenProps = {
   readonly onOpenMemoryApplied?: () => void;
   /** Remote device of this session; omitted on this device. */
   readonly device?: WorkspaceDevice;
+  /** Shell part of the sidebar above the project section (brand, devices, projects). */
+  readonly sidebarTop?: JSX.Element;
+  /** Shell footer of the sidebar (Devices, Commands, Settings, Providers). */
+  readonly sidebarFooter?: JSX.Element;
+  /** True while an app page (`children`) fills the main area instead of the project panes. */
+  readonly pageActive?: boolean;
+  /** The app page shown while `pageActive`. */
+  readonly children?: JSX.Element;
+  /** The user picked a project destination: the shell leaves the app page. */
+  readonly onShowProject?: () => void;
 };

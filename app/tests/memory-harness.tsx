@@ -81,14 +81,11 @@ export function mountMemoryView(view: MemoryHarnessView): void {
           detail="connected"
           showBrand={false}
           devMode={false}
-          showProjects
           project={project}
           projects={[project]}
           ramPercent={42}
           cpuPercent={18}
           pendingPermissionCount={0}
-          onProviders={() => undefined}
-          onSettings={() => undefined}
           onCommands={() => undefined}
           onGallery={() => undefined}
           onProjects={() => undefined}

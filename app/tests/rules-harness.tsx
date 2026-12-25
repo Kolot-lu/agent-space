@@ -58,10 +58,7 @@ export function mountRulesView(view: RulesHarnessView): void {
           detail="connected"
           showBrand={false}
           devMode={false}
-          showProjects={false}
           project={project}
-          onProviders={() => undefined}
-          onSettings={() => undefined}
           onGallery={() => undefined}
           onProjects={() => undefined}
           onPanic={() => undefined}

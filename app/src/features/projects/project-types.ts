@@ -45,6 +45,9 @@ export type ProjectsScreenProps = {
   readonly onTargetDeviceChange?: (device: string) => void;
   /** Client of a device, for browsing and creating there. */
   readonly clientFor?: (device: string) => DaemonClient | null;
+  /** When true, the New project sheet opens (sidebar "+"); `onOpenCreateApplied` resets it. */
+  readonly openCreate?: boolean;
+  readonly onOpenCreateApplied?: () => void;
 };
 
 /** A device a project can live on, as the projects screen shows it. */

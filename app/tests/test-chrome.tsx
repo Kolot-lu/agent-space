@@ -12,9 +12,6 @@ function Chrome() {
         detail="starting"
         showBrand
         devMode
-        showProjects={false}
-        onProviders={() => {}}
-        onSettings={() => {}}
         onGallery={() => {}}
         onProjects={() => {}}
         onPanic={() => {}}

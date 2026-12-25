@@ -5,6 +5,16 @@ export {
   type AgentsSidebarProps,
   type WorkspaceSelection,
 } from "./agents-sidebar";
+export {
+  SidebarBrand,
+  SidebarCaption,
+  SidebarFooter,
+  SidebarFrame,
+  SidebarRule,
+  type SidebarFooterItem,
+  type SidebarFooterProps,
+} from "./agents-sidebar-chrome";
+export type { ProjectNavTarget } from "./project-nav";
 export { AgentDetail, type AgentDetailProps } from "./agent-detail";
 export { ActivityStream, type ActivityStreamProps } from "./activity-stream";
 export { FeedScreen, type FeedScreenProps } from "./feed";

@@ -165,18 +165,12 @@ export function mountMemoryGuardView(view: MemoryGuardHarnessView): void {
           detail="connected"
           showBrand
           devMode={false}
-          showProjects
           project={SAMPLE_WORKSPACE_PROJECT}
           projects={[SAMPLE_WORKSPACE_PROJECT]}
           ramPercent={ram}
           cpuPercent={70}
           pendingPermissionCount={0}
           showQuickSwitcher={screen() === "workspace"}
-          onProviders={() => {}}
-          onSettings={() => {
-            section.set("models");
-            screen.set("settings");
-          }}
           onCommands={() => {}}
           onGallery={() => {}}
           onProjects={() => {}}
@@ -199,7 +193,7 @@ export function mountMemoryGuardView(view: MemoryGuardHarnessView): void {
               }
               commandsStore={commands}
               pendingCount={0}
-              onSelectFeed={() => selection.set({ type: "feed" })}
+              onNavigate={(target) => selection.set({ type: target })}
               onSelect={(agent) =>
                 selection.set({ type: "agent", id: agent.id })
               }

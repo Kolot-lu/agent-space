@@ -70,8 +70,8 @@ test("sidebar switches Tasks and Messages and updates Tasks count", async () => 
   await app.waitFor("id:workspace-nav-tasks");
   await app.press("id:workspace-nav-tasks");
   await app.waitFor("id:tasks-board");
-  await app.waitUntil(() => screenTexts(app).some((t) => t.includes("Tasks · 2")));
-  expect(screenTexts(app).some((t) => t.includes("Tasks · 2"))).toBe(true);
+  await app.waitFor("id:workspace-nav-tasks-count");
+  expect(app.accessibility("id:workspace-nav-tasks")?.label).toBe("Tasks, 2 open");
   await app.press("id:workspace-nav-messages");
   await app.waitFor("id:messages-screen");
   expect(app.shows("id:messages-list")).toBe(true);

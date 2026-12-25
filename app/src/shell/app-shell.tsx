@@ -1,5 +1,4 @@
 import { View, cleanup, effect, keymap, signal, untracked } from "nsh";
-import { providersAllowContinue } from "../features/providers";
 import {
   PanicDialog,
   PanicResultBanner,
@@ -22,7 +21,7 @@ import {
   OutdatedDaemonBanner,
   OutdatedDaemonConfirmSheet,
 } from "./outdated-daemon";
-import { DeviceBar } from "./devices/device-bar";
+import { DeviceNeedsYouButton } from "./devices/device-bar";
 import { openNeedsYouItem } from "./devices/open-item";
 import {
   OfflineBanners,
@@ -39,7 +38,7 @@ import {
 } from "../features/updates";
 
 /**
- * Top bar on every screen + routed content + Panic dialog (daemon preview/confirm).
+ * Top bar on every screen, banners, the routed layout (sidebar + page) and the Panic dialog.
  */
 export function AppShell(props: { readonly session: AppSession }) {
   const session = props.session;
@@ -104,10 +103,9 @@ export function AppShell(props: { readonly session: AppSession }) {
         client={session.clientRef()}
         deviceSwitcher={
           session.devices.hasRemote() ? (
-            <DeviceBar
+            <DeviceNeedsYouButton
               devices={session.devices}
               onOpenItem={(item) => openNeedsYouItem(session, item)}
-              onAddDevice={() => session.openSettings("devices")}
             />
           ) : undefined
         }
@@ -118,7 +116,6 @@ export function AppShell(props: { readonly session: AppSession }) {
             onOpen={() => session.openSettings("resources")}
           />
         }
-        showProjects={providersAllowContinue(session.providerSetup.statuses())}
         project={session.currentProject()}
         projects={session.projects() ?? []}
         iconCache={session.iconCache() ?? undefined}
@@ -140,12 +137,10 @@ export function AppShell(props: { readonly session: AppSession }) {
         showQuickSwitcher={session.screen() === "workspace"}
         projectSwitcherOpen={projectSwitcherOpen()}
         onProjectSwitcherOpenChange={(open) => projectSwitcherOpen.set(open)}
-        onProviders={() => session.screen.set("doctor")}
-        onSettings={() => session.openSettings("models")}
-        onCommands={() => session.screen.set("commands")}
-        onGallery={() => session.screen.set("gallery")}
+        onCommands={session.nav.openCommands}
+        onGallery={session.nav.openGallery}
         onProjects={session.goToProjects}
-        onNewProject={session.goToProjects}
+        onNewProject={session.nav.newProject}
         onSelectProject={session.openProject}
         onQuickSwitcher={() => session.quickSwitcherOpen.set(true)}
         onPermissions={() => session.openFirstPendingPermission()}
