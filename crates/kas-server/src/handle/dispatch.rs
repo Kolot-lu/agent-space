@@ -312,6 +312,7 @@ impl Handler {
             Command::GetSemanticSearch => self.get_semantic_search().await,
             Command::GetResources => self.get_resources(),
             Command::SetDeviceProfile { profile } => self.set_device_profile(profile).await,
+            Command::SetFastIndexing { enabled } => self.set_fast_indexing(enabled).await,
             Command::UseAutomaticLimits => self.use_automatic_limits().await,
             Command::GetSessionPolicy => self.get_session_policy(),
             Command::SetSessionPolicy { policy } => self.set_session_policy(policy).await,

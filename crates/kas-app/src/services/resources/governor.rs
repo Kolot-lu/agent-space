@@ -1,9 +1,10 @@
 //! Device profile, load budget and Auto/Manual command limits.
 
-use super::{background_gate, derive_budget, derived_limits, detect_profile};
+use super::pace::{OtherCpu, PaceInputs, plan_pace};
+use super::{IndexPlan, background_gate, derive_budget, derived_limits, detect_profile};
 use crate::ports::{
-    BackgroundGate, CommandLimits, DeviceProfile, HostFacts, HostProbe, LimitsMode, ProfileSource,
-    ResourceBudget, ResourceView, SettingsRepo, StoredResources, SystemLoad,
+    BackgroundGate, CommandLimits, DeviceProfile, HostFacts, HostProbe, IndexPace, LimitsMode,
+    ProfileSource, ResourceBudget, ResourceView, SettingsRepo, StoredResources, SystemLoad,
 };
 use crate::{AppEvent, AppResult, EventBus};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -24,6 +25,10 @@ struct Inner {
     manual_limits: CommandLimits,
     budget: ResourceBudget,
     background: BackgroundGate,
+    fast_indexing: bool,
+    index_pace: IndexPace,
+    other_cpu: OtherCpu,
+    last_load: SystemLoad,
     last_view: ResourceView,
 }
 
@@ -97,6 +102,55 @@ impl ResourceGovernor {
         .await
     }
 
+    /// Turns the "index faster when idle and plugged in" setting on or off, persists it and
+    /// returns the new view.
+    ///
+    /// # Errors
+    /// Storage failures from the settings port.
+    pub async fn set_fast_indexing(&self, enabled: bool) -> AppResult<ResourceView> {
+        self.persist_resources(|inner| inner.fast_indexing = enabled)
+            .await
+    }
+
+    /// Decides the pace of the next background-indexing batch and remembers it for the view.
+    ///
+    /// `busy_agents` is the number of agents with a running turn in any project. While
+    /// `may_speed_up` is false a throttled loop stays throttled, which keeps it from flapping
+    /// between paces. A change of pace is published as a resources update.
+    #[must_use]
+    pub fn plan_indexing(&self, busy_agents: u32, may_speed_up: bool) -> IndexPlan {
+        let (plan, changed) = {
+            let mut inner = self.lock();
+            let plan = plan_pace(
+                &inner.facts,
+                &inner.last_load,
+                &PaceInputs {
+                    enabled: inner.fast_indexing,
+                    other_cpu: inner.other_cpu,
+                    busy_agents,
+                },
+            );
+            let plan = if !may_speed_up && inner.index_pace == IndexPace::Throttled {
+                IndexPlan {
+                    pace: IndexPace::Throttled,
+                    fast_threads: None,
+                }
+            } else {
+                plan
+            };
+            let changed = inner.index_pace != plan.pace;
+            inner.index_pace = plan.pace;
+            if changed {
+                inner.last_view = inner.view();
+            }
+            (plan, changed)
+        };
+        if changed {
+            self.publish_view();
+        }
+        plan
+    }
+
     /// Sets a profile override (`None` = detect), persists and returns the new view.
     ///
     /// # Errors
@@ -125,10 +179,23 @@ impl ResourceGovernor {
     ///
     /// Returns `true` when the budget or background gate differs from the last snapshot.
     pub fn on_sample(&self, load: &SystemLoad, running_heavy: u32) -> bool {
+        self.on_sample_with_own(load, running_heavy, 0)
+    }
+
+    /// Like [`Self::on_sample`], also telling the governor how much of the CPU reading is this
+    /// process's own work, so indexing can judge the load of other programs.
+    pub fn on_sample_with_own(
+        &self,
+        load: &SystemLoad,
+        running_heavy: u32,
+        own_cpu_percent: u8,
+    ) -> bool {
         let facts = self.probe.facts();
         let changed = {
             let mut inner = self.lock();
             inner.facts = facts;
+            inner.other_cpu.record(load, own_cpu_percent);
+            inner.last_load = load.clone();
             inner.recompute_budget();
             let was_paused = matches!(inner.background, BackgroundGate::Paused { .. });
             inner.background =
@@ -157,6 +224,7 @@ impl Inner {
         stored: StoredResources,
         manual_limits: CommandLimits,
     ) -> Self {
+        let facts_for_load = facts.clone();
         let budget = budget_for(&facts, stored.profile);
         let background = background_gate(&budget, &facts, &idle_load(&facts), 0, false);
         let limits = match stored.limits_mode {
@@ -172,6 +240,8 @@ impl Inner {
             limits,
             auto_limits,
             background: background.clone(),
+            fast_indexing: stored.fast_indexing,
+            index_pace: IndexPace::Throttled,
         };
         Self {
             facts,
@@ -180,6 +250,10 @@ impl Inner {
             manual_limits,
             budget,
             background,
+            fast_indexing: stored.fast_indexing,
+            index_pace: IndexPace::Throttled,
+            other_cpu: OtherCpu::default(),
+            last_load: idle_load(&facts_for_load),
             last_view,
         }
     }
@@ -207,6 +281,7 @@ impl Inner {
         StoredResources {
             profile: self.profile_override,
             limits_mode: self.limits_mode,
+            fast_indexing: self.fast_indexing,
         }
     }
 
@@ -219,6 +294,8 @@ impl Inner {
             limits: self.effective_limits(),
             auto_limits: derived_limits(&self.budget, &self.facts),
             background: self.background.clone(),
+            fast_indexing: self.fast_indexing,
+            index_pace: self.index_pace,
         }
     }
 }

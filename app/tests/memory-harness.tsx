@@ -31,6 +31,7 @@ export type MemoryHarnessView =
   | "confirm"
   | "downloading"
   | "indexing"
+  | "indexingFast"
   | "paused"
   | "ready"
   | "failed"
@@ -174,14 +175,17 @@ function stateFor(view: MemoryHarnessView) {
       }),
     });
   }
-  if (view === "indexing" || view === "progress") {
-    return defaultMemoryFakeState({
+  if (view === "indexing" || view === "indexingFast" || view === "progress") {
+    const base = defaultMemoryFakeState({
       memory: sampleMemoryStatus({
         vectors_embedded: 4210,
         vectors_total: 12800,
       }),
       snapshot: sampleSwitch({ enabled: true, embedder: { state: "ready" } }),
     });
+    return view === "indexingFast"
+      ? { ...base, resources: { ...base.resources, index_pace: "fast" as const } }
+      : base;
   }
   if (view === "paused") {
     const base = defaultMemoryFakeState({

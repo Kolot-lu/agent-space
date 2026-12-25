@@ -107,6 +107,16 @@ pub enum LimitsMode {
     Manual,
 }
 
+/// How hard background indexing works right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexPace {
+    /// Machine idle and plugged in: indexing runs faster.
+    Fast,
+    /// Gentle default pace.
+    Throttled,
+}
+
 /// Snapshot of facts, budget, limits and the background gate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ResourceView {
@@ -124,4 +134,8 @@ pub struct ResourceView {
     pub auto_limits: CommandLimits,
     /// Last background gate decision.
     pub background: BackgroundGate,
+    /// Whether background indexing may speed up while the machine is idle and plugged in.
+    pub fast_indexing: bool,
+    /// Pace background indexing used last.
+    pub index_pace: IndexPace,
 }

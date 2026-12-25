@@ -8,8 +8,8 @@ use kas_app::testing::{
     FakeHostProbe, FakeSettingsRepo, RecordingEventBus, auto_governor, auto_governor_on,
 };
 use kas_app::{
-    BackgroundGate, CommandDeps, CommandLimits, CommandService, DeviceProfile, PauseReason,
-    ProfileSource, SettingsRepo,
+    BackgroundGate, CommandDeps, CommandLimits, CommandService, DeviceProfile, IndexPace,
+    PauseReason, ProfileSource, SettingsRepo,
 };
 use std::sync::Arc;
 use time::OffsetDateTime;
@@ -200,6 +200,41 @@ async fn governor_publishes_one_event_per_change_and_setter() {
     assert_eq!(resources_changed_count(&bus), 3);
     governor.use_automatic_limits().await.unwrap();
     assert_eq!(resources_changed_count(&bus), 4);
+}
+
+#[tokio::test]
+async fn fast_indexing_toggle_persists_and_pace_changes_publish_once() {
+    let bus = Arc::new(RecordingEventBus::new());
+    let settings = Arc::new(FakeSettingsRepo::new());
+    let governor = auto_governor_on(
+        Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
+        Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
+        Arc::new(FakeHostProbe::new()) as Arc<dyn kas_app::HostProbe>,
+    );
+    assert!(governor.view().fast_indexing);
+    assert_eq!(governor.view().index_pace, IndexPace::Throttled);
+    assert_eq!(
+        governor.plan_indexing(0, true).pace,
+        IndexPace::Throttled,
+        "no load sample yet"
+    );
+    governor.on_sample_with_own(&idle_personal_load(), 0, 0);
+    let plan = governor.plan_indexing(0, true);
+    assert_eq!((plan.pace, plan.fast_threads), (IndexPace::Fast, Some(4)));
+    assert_eq!(resources_changed_count(&bus), 1);
+    assert_eq!(governor.plan_indexing(0, true).pace, IndexPace::Fast);
+    assert_eq!(
+        resources_changed_count(&bus),
+        1,
+        "same pace publishes nothing"
+    );
+    assert_eq!(governor.plan_indexing(1, true).pace, IndexPace::Throttled);
+    assert_eq!(governor.plan_indexing(0, false).pace, IndexPace::Throttled);
+
+    let view = governor.set_fast_indexing(false).await.unwrap();
+    assert!(!view.fast_indexing);
+    assert!(!settings.load_resources().await.unwrap().fast_indexing);
+    assert_eq!(governor.plan_indexing(0, true).pace, IndexPace::Throttled);
 }
 
 fn auto_on_probe(probe: Arc<FakeHostProbe>) -> Arc<kas_app::ResourceGovernor> {

@@ -116,6 +116,7 @@ export {
 export {
   getResources,
   setDeviceProfile,
+  setFastIndexing,
   useAutomaticLimits,
   onResourcesChanged,
   type ResourcesChangedHandler,

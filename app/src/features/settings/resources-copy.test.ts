@@ -89,6 +89,8 @@ test("autoLimitsOf reads ResourceView.auto_limits", () => {
     limits: { ...AUTO, heavy_cap: 3 },
     auto_limits: AUTO,
     background: { state: "paused", reason: { reason: "on_battery" } },
+    fast_indexing: true,
+    index_pace: "throttled",
   };
   expect(autoLimitsOf(view)).toEqual(AUTO);
   expect(autoLimitsOf(view)).toBe(view.auto_limits);

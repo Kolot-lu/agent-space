@@ -176,6 +176,14 @@ function ProgressRow(props: { readonly controller: SemanticSearchController }) {
       >
         {label()}
       </Text>
+      <If when={props.controller.kind() === "indexing"}>
+        <Text
+          testID="memory-sem-pace"
+          class="flex-none text-[12px] leading-[16px] text-muted-foreground"
+        >
+          {props.controller.pace() === "fast" ? "fast — machine idle" : "throttled"}
+        </Text>
+      </If>
       <If when={props.controller.kind() === "paused" && props.controller.pauseChip() != null}>
         <Badge
           status="paused"

@@ -126,7 +126,7 @@ pub use remote::{
 };
 pub use report::{FeedEntryDto, FeedKind, ReportDto, ReportOutcome};
 pub use resources::{
-    BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
+    BackgroundGate, DeviceProfile, HostFacts, IndexPace, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView,
 };
 pub use reviewer::{

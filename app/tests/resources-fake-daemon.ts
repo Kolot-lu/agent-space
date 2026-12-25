@@ -124,6 +124,12 @@ export function bindResourcesFakeDaemon(options: {
       pushChanged();
       return;
     }
+    if (command.type === "set_fast_indexing") {
+      state.view = { ...state.view, fast_indexing: command.enabled };
+      replyView(id);
+      pushChanged();
+      return;
+    }
     if (command.type === "use_automatic_limits") {
       const auto = state.view.auto_limits;
       state.view = {

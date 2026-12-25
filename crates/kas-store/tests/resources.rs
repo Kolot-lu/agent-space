@@ -12,6 +12,7 @@ async fn resources_round_trip_across_reopen() {
     let stored = StoredResources {
         profile: Some(DeviceProfile::Dedicated),
         limits_mode: LimitsMode::Manual,
+        fast_indexing: false,
     };
     {
         let store = kas_store::open(&path).expect("open");
@@ -39,6 +40,7 @@ async fn missing_resources_with_legacy_limits_is_manual() {
     let loaded = store.settings().load_resources().await.expect("load");
     assert_eq!(loaded.limits_mode, LimitsMode::Manual);
     assert_eq!(loaded.profile, None);
+    assert!(loaded.fast_indexing);
 }
 
 #[tokio::test]
@@ -47,4 +49,5 @@ async fn fresh_store_loads_auto() {
     let loaded = store.settings().load_resources().await.expect("load");
     assert_eq!(loaded.limits_mode, LimitsMode::Auto);
     assert_eq!(loaded.profile, None);
+    assert!(loaded.fast_indexing);
 }

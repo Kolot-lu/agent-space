@@ -109,6 +109,8 @@ function personalView(
     limits: PERSONAL_AUTO,
     auto_limits: PERSONAL_AUTO,
     background: { state: "paused", reason },
+    fast_indexing: true,
+    index_pace: "throttled",
   };
 }
 
@@ -138,6 +140,8 @@ function dedicatedView(
     limits: DEDICATED_AUTO,
     auto_limits: DEDICATED_AUTO,
     background,
+    fast_indexing: true,
+    index_pace: "throttled",
   };
 }
 

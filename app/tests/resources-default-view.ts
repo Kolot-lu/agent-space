@@ -34,5 +34,7 @@ export function defaultResourceView(
     limits,
     auto_limits: limitsMode === "auto" ? limits : DEFAULT_LIMITS,
     background: { state: "run", threads: 4 },
+    fast_indexing: true,
+    index_pace: "throttled",
   };
 }

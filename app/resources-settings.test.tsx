@@ -36,6 +36,21 @@ test("choosing Dedicated server sends set_device_profile and shows the toast", a
   );
 });
 
+test("the fast indexing switch is on by default and sends set_fast_indexing", async () => {
+  const app = await open("./tests/test-resources-personal.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 900,
+  });
+  await app.waitFor("id:resources-fast-indexing-switch");
+  expect(joined(app)).toContain("Index faster when idle and plugged in");
+  await app.press("id:resources-fast-indexing-switch");
+  await app.waitUntil(() =>
+    joined(app).includes('"type":"set_fast_indexing"') &&
+    joined(app).includes('"enabled":false'),
+  );
+});
+
 test("Use detected sends a null profile", async () => {
   const app = await open("./tests/test-resources-dedicated.tsx", {
     platform: "macos",

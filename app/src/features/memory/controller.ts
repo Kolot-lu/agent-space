@@ -13,6 +13,7 @@ import { waitUntilOpen } from "../storage/wait-open";
 import { createSemanticSync, loadSemanticSnapshot } from "./controller-sync";
 import type {
   BackgroundGate,
+  IndexPace,
   EmbedderState,
   MemoryStatus,
   PauseReason,
@@ -47,6 +48,7 @@ export function createSemanticSearchController(
   const memory = signal<MemoryStatus | null>(null);
   const snapshot = signal<SemanticSearchStatus | null>(null);
   const gate = signal<BackgroundGate | null>(null);
+  const pace = signal<IndexPace>("throttled");
   const loading = signal(true);
   const loadError = signal<string | null>(null);
   const busy = signal(false);
@@ -59,6 +61,7 @@ export function createSemanticSearchController(
     memory: () => memory(),
     setMemory: (next) => memory.set(next),
     setGate: (next) => gate.set(next),
+    setPace: (next) => pace.set(next),
     applySnapshot,
     reload,
   });
@@ -171,6 +174,7 @@ export function createSemanticSearchController(
             snapshot.set(loaded.snapshot);
           }
           gate.set(loaded.gate);
+          pace.set(loaded.pace);
           syncPoll();
         }
       }
@@ -256,6 +260,7 @@ export function createSemanticSearchController(
     memory,
     snapshot,
     gate,
+    pace,
     loading,
     loadError,
     busy,

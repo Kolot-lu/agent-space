@@ -7,6 +7,7 @@ import {
   RadioCard,
   RadioCardGroup,
   StatusPill,
+  Switch,
 } from "../../ui";
 import {
   DEVICE_PROFILE_OPTIONS,
@@ -118,6 +119,29 @@ export function DeviceProfileCard(props: DeviceProfileCardProps) {
           Read-only. Background work (indexing, embeddings, cleanup) follows this
           profile.
         </Text>
+        <View
+          testID="resources-fast-indexing"
+          class="flex-row items-center gap-3 border-t border-border pt-2.5"
+        >
+          <View class="flex-1 min-w-0 gap-0.5">
+            <Text class="text-[13px] font-medium text-foreground">
+              Index faster when idle and plugged in
+            </Text>
+            <Text class="text-[12px] text-fg-3">
+              Uses more of the CPU while nothing else is running and no agent is
+              working. Slows down within seconds when you start working or unplug.
+            </Text>
+          </View>
+          <Switch
+            checked={props.view.fast_indexing}
+            disabled={props.controller.busy()}
+            testID="resources-fast-indexing-switch"
+            accessibilityLabel="Index faster when idle and plugged in"
+            onChange={(checked) => {
+              void props.controller.chooseFastIndexing(checked);
+            }}
+          />
+        </View>
       </View>
       <If when={props.controller.actionError() != null}>
         <Text

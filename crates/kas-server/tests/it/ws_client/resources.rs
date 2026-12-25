@@ -57,4 +57,19 @@ async fn get_resources_set_profile_and_use_automatic_limits() {
         panic!("expected Resources");
     };
     assert_eq!(view.limits_mode, LimitsMode::Auto);
+
+    assert!(view.fast_indexing);
+    send_request(
+        &mut ws,
+        RequestId(6),
+        Command::SetFastIndexing { enabled: false },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::Resources { view },
+    } = expect_success(&mut ws, RequestId(6)).await
+    else {
+        panic!("expected Resources");
+    };
+    assert!(!view.fast_indexing);
 }

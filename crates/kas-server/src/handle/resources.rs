@@ -20,6 +20,13 @@ impl Handler {
         }
     }
 
+    pub(super) async fn set_fast_indexing(&self, enabled: bool) -> Outcome {
+        match self.governor.set_fast_indexing(enabled).await {
+            Ok(view) => resources_ok(&view),
+            Err(err) => failure(err),
+        }
+    }
+
     pub(super) async fn use_automatic_limits(&self) -> Outcome {
         match self.commands.use_automatic_limits().await {
             Ok(()) => resources_ok(&self.governor.view()),

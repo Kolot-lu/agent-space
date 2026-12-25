@@ -29,6 +29,17 @@ export async function setDeviceProfile(
 }
 
 /**
+ * Turns faster background indexing (idle and plugged in) on or off (`set_fast_indexing`).
+ */
+export async function setFastIndexing(
+  client: DaemonClient,
+  enabled: boolean,
+): Promise<ResourceView> {
+  const outcome = await client.request({ type: "set_fast_indexing", enabled });
+  return expectOutput(outcome, "resources", "set_fast_indexing").view;
+}
+
+/**
  * Switches command limits back to the profile-derived values (`use_automatic_limits`).
  */
 export async function useAutomaticLimits(

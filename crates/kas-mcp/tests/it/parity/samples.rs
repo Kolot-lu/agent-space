@@ -506,6 +506,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::SetDeviceProfile {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),
         },
+        Command::SetFastIndexing { enabled: false },
         Command::UseAutomaticLimits,
         Command::GetSessionPolicy,
         Command::SetSessionPolicy {

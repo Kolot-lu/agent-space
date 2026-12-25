@@ -5,6 +5,7 @@ import {
   getResources,
   onResourcesChanged,
   setDeviceProfile,
+  setFastIndexing,
   useAutomaticLimits,
   type DaemonClient,
 } from "../../api";
@@ -160,6 +161,13 @@ export function createResourcesProfileController(
     await run((client) => useAutomaticLimits(client));
   }
 
+  async function chooseFastIndexing(enabled: boolean): Promise<void> {
+    if (busy() || view()?.fast_indexing === enabled) {
+      return;
+    }
+    await run((client) => setFastIndexing(client, enabled));
+  }
+
   function hideToast(): void {
     toast.set(null);
     undo = null;
@@ -178,6 +186,7 @@ export function createResourcesProfileController(
     useDetected,
     undoProfile,
     useAutomatic,
+    chooseFastIndexing,
     hideToast,
   };
 }

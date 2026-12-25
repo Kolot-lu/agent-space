@@ -3,6 +3,7 @@ import type { BackgroundGate } from "./BackgroundGate";
 import type { CommandLimits } from "./CommandLimits";
 import type { DeviceProfile } from "./DeviceProfile";
 import type { HostFacts } from "./HostFacts";
+import type { IndexPace } from "./IndexPace";
 import type { LimitsMode } from "./LimitsMode";
 import type { ResourceBudget } from "./ResourceBudget";
 
@@ -37,4 +38,12 @@ auto_limits: CommandLimits,
 /**
  * Last background gate decision.
  */
-background: BackgroundGate, };
+background: BackgroundGate, 
+/**
+ * Whether background indexing may speed up while the machine is idle and plugged in.
+ */
+fast_indexing: boolean, 
+/**
+ * Pace background indexing used last.
+ */
+index_pace: IndexPace, };

@@ -166,6 +166,17 @@ pub struct StoredResources {
     pub profile: Option<DeviceProfile>,
     /// Auto or Manual command limits.
     pub limits_mode: LimitsMode,
+    /// Whether background indexing may speed up while the machine is idle and plugged in.
+    pub fast_indexing: bool,
+}
+
+/// How hard background indexing may work right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IndexPace {
+    /// Machine idle and plugged in: more threads, bigger batches, short rests.
+    Fast,
+    /// Default gentle pace that leaves the machine to the person.
+    Throttled,
 }
 
 /// Snapshot of facts, budget, limits and the background gate.
@@ -185,4 +196,8 @@ pub struct ResourceView {
     pub auto_limits: CommandLimits,
     /// Last background gate decision.
     pub background: BackgroundGate,
+    /// Whether the "index faster when idle" setting is on.
+    pub fast_indexing: bool,
+    /// Pace the embed loop used last.
+    pub index_pace: IndexPace,
 }

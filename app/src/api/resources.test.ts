@@ -5,6 +5,7 @@ import {
   getResources,
   onResourcesChanged,
   setDeviceProfile,
+  setFastIndexing,
   useAutomaticLimits,
 } from "./resources";
 
@@ -41,6 +42,8 @@ const VIEW: ResourceView = {
     memory_policy: "ask",
   },
   background: { state: "paused", reason: { reason: "on_battery" } },
+  fast_indexing: true,
+  index_pace: "throttled",
 };
 
 test("resources commands send the protocol payloads", async () => {
@@ -77,6 +80,14 @@ test("resources commands send the protocol payloads", async () => {
       output: { type: "resources", view: VIEW },
     }),
   ).toEqual({ type: "use_automatic_limits" });
+
+  const fastPending = setFastIndexing(client, false);
+  expect(
+    await exchange(socket, fastPending, {
+      status: "success",
+      output: { type: "resources", view: VIEW },
+    }),
+  ).toEqual({ type: "set_fast_indexing", enabled: false });
 
   client.dispose();
 });

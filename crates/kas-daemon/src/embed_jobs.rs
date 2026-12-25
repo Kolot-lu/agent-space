@@ -2,9 +2,10 @@
 
 use kas_app::ports::{Embedder, EmbedderStatus};
 use kas_app::services::MemoryService;
-use kas_app::{AppEvent, BackgroundGate, Deps, ResourceGovernor};
+use kas_app::{AppEvent, Deps, ResourceGovernor};
 use kas_domain::ProjectId;
 use kas_embed::SwitchableEmbedder;
+use pacing::Pacer;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -25,6 +26,8 @@ pub(crate) struct EmbedTiming {
     batch_yield: Duration,
     backoff_base: Duration,
     backoff_cap: Duration,
+    /// Pause before a backed-off loop may speed up again; `None` = production default.
+    fast_reentry: Option<Duration>,
 }
 
 impl EmbedTiming {
@@ -34,6 +37,7 @@ impl EmbedTiming {
             batch_yield: BATCH_YIELD,
             backoff_base: BACKOFF_BASE,
             backoff_cap: BACKOFF_CAP,
+            fast_reentry: None,
         }
     }
 }
@@ -72,7 +76,7 @@ async fn run_embed_jobs(
         memory: &memory,
         deps: &deps,
         embedder: &embedder,
-        governor: &governor,
+        pacer: Pacer::new(&deps, &embedder, &governor, timing.fast_reentry),
         batch_yield: timing.batch_yield,
         last_progress: HashMap::new(),
         embedded: 0,
@@ -92,6 +96,7 @@ async fn run_embed_jobs(
                     backoff.reset();
                     if pass.embedded > 0 {
                         embedder.release();
+                        pass.pacer.model_released();
                     }
                 }
                 Cycle::Paused => {}
@@ -121,7 +126,7 @@ struct Pass<'a> {
     memory: &'a MemoryService,
     deps: &'a Deps,
     embedder: &'a SwitchableEmbedder,
-    governor: &'a ResourceGovernor,
+    pacer: Pacer<'a>,
     batch_yield: Duration,
     last_progress: HashMap<ProjectId, Instant>,
     /// Chunks embedded in the current cycle; a cycle that embedded something and drained the
@@ -131,7 +136,7 @@ struct Pass<'a> {
 
 impl Pass<'_> {
     async fn embed_all(&mut self) -> Cycle {
-        if !self.allow_batch() {
+        if self.pacer.next_batch().await.is_none() {
             return Cycle::Paused;
         }
         let Some(projects) =
@@ -149,22 +154,23 @@ impl Pass<'_> {
         Cycle::Done
     }
 
-    /// Embeds `project`'s backlog batch by batch. After each batch it rests at least as long
-    /// as the batch ran, so embedding takes at most about half of the gate's threads over time.
+    /// Embeds `project`'s backlog batch by batch. Throttled, it rests at least as long as the
+    /// batch ran, so embedding takes at most about half of the gate's threads over time; fast,
+    /// the rest is a quarter of the batch time.
     async fn embed_project(&mut self, project: ProjectId) -> Cycle {
         loop {
-            if !self.allow_batch() {
+            let Some(plan) = self.pacer.next_batch().await else {
                 return Cycle::Paused;
-            }
+            };
             let started = Instant::now();
-            match self.memory.embed_pending(project, EMBED_BATCH).await {
+            match self.memory.embed_pending(project, plan.size).await {
                 Ok(0) => return Cycle::Done,
                 Ok(stored) => {
                     self.embedded = self.embedded.saturating_add(stored);
                     let ran = started.elapsed();
                     publish_progress(self.memory, self.deps, project, &mut self.last_progress)
                         .await;
-                    tokio::time::sleep(self.batch_yield.max(ran)).await;
+                    tokio::time::sleep(self.batch_yield.max(ran / plan.rest_divisor)).await;
                 }
                 Err(err) => {
                     tracing::warn!(project = %project, error = %err, "embed pending failed");
@@ -176,22 +182,10 @@ impl Pass<'_> {
             }
         }
     }
-
-    fn allow_batch(&self) -> bool {
-        match self.governor.background() {
-            BackgroundGate::Run { threads } => {
-                self.embedder.set_threads(embed_threads(threads));
-                true
-            }
-            BackgroundGate::Paused { reason } => {
-                tracing::debug!(?reason, "embed cycle paused");
-                false
-            }
-        }
-    }
 }
 
-/// ONNX threads for embedding: the device profile's background threads, at most [`MAX_EMBED_THREADS`].
+/// ONNX threads at the throttled pace: the device profile's background threads, at most
+/// [`MAX_EMBED_THREADS`].
 pub(crate) fn embed_threads(gate_threads: u16) -> u16 {
     gate_threads.clamp(1, MAX_EMBED_THREADS)
 }
@@ -257,9 +251,12 @@ async fn publish_progress(
     }
 }
 
+mod pacing;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_load;
+#[cfg(test)]
+mod tests_pace;

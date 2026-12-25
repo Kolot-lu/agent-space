@@ -282,6 +282,8 @@ fn sample_view(
         limits: kas_app::CommandLimits::default(),
         auto_limits: kas_app::CommandLimits::default(),
         background,
+        fast_indexing: true,
+        index_pace: kas_app::IndexPace::Throttled,
     }
 }
 

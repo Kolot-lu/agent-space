@@ -1068,6 +1068,12 @@ pub enum Command {
         #[serde(default)]
         profile: Option<crate::DeviceProfile>,
     },
+    /// Turns faster background indexing (idle and plugged in) on or off. UI-only.
+    /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
+    SetFastIndexing {
+        /// Whether indexing may speed up while the machine is idle and plugged in.
+        enabled: bool,
+    },
     /// Switches command limits back to automatic. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     UseAutomaticLimits,

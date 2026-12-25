@@ -133,6 +133,13 @@ impl SystemLoad {
 pub trait SystemMonitor: Send + Sync {
     /// Returns a fresh load sample.
     fn sample(&self) -> SystemLoad;
+
+    /// CPU used by this process as a percent of the whole machine, as of the last sample.
+    ///
+    /// Lets the governor tell the load of other programs from its own work.
+    fn own_cpu_percent(&self) -> u8 {
+        0
+    }
 }
 
 /// A started process: line stream, exit, tree kill, resident memory.

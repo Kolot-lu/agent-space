@@ -2,7 +2,7 @@
 
 use kas_app::{SystemLoad, SystemMonitor};
 use std::sync::Mutex;
-use sysinfo::System;
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use time::OffsetDateTime;
 
 /// Samples RAM, swap and global CPU via a long-lived [`System`].
@@ -11,6 +11,7 @@ use time::OffsetDateTime;
 /// [`sample`](SystemMonitor::sample) stays cheap enough for a ~2 s tick.
 pub struct SysinfoMonitor {
     system: Mutex<System>,
+    own_pid: Option<Pid>,
 }
 
 impl SysinfoMonitor {
@@ -24,11 +25,33 @@ impl SysinfoMonitor {
         system.refresh_cpu_usage();
         Ok(Self {
             system: Mutex::new(system),
+            own_pid: sysinfo::get_current_pid().ok(),
         })
     }
 }
 
 impl SystemMonitor for SysinfoMonitor {
+    fn own_cpu_percent(&self) -> u8 {
+        let Some(pid) = self.own_pid else {
+            return 0;
+        };
+        let mut system = self
+            .system
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[pid]),
+            true,
+            ProcessRefreshKind::nothing().with_cpu(),
+        );
+        let cpus = system.cpus().len().max(1);
+        let Some(process) = system.process(pid) else {
+            return 0;
+        };
+        // `cpu_usage` counts one busy core as 100; scale to the whole machine.
+        clamp_percent(process.cpu_usage() / f32::from(u16::try_from(cpus).unwrap_or(u16::MAX)))
+    }
+
     fn sample(&self) -> SystemLoad {
         let mut system = self
             .system

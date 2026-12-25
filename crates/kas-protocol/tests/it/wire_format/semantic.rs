@@ -127,6 +127,8 @@ fn resource_view_includes_auto_limits() {
             memory_policy: MemoryPolicy::Ask,
         },
         background: BackgroundGate::Run { threads: 2 },
+        fast_indexing: true,
+        index_pace: IndexPace::Fast,
     };
     let value = serde_json::to_value(&view).unwrap();
     assert_eq!(value["auto_limits"]["heavy_cap"], 1);

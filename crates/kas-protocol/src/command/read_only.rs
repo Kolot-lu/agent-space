@@ -213,6 +213,7 @@ classify!(
         RetireMemoryRecord { .. },
         SetSemanticSearch { .. },
         SetDeviceProfile { .. },
+        SetFastIndexing { .. },
         UseAutomaticLimits,
         SetSessionPolicy { .. },
         CleanupStorage { .. },

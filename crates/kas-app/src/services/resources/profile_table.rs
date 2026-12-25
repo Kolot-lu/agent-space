@@ -167,3 +167,14 @@ pub(super) fn policy_for(profile: DeviceProfile) -> ProfilePolicy {
         },
     }
 }
+
+/// Fast indexing: threads are `cpus / n`, capped by [`FAST_INDEX_MAX_THREADS`].
+pub(super) const FAST_INDEX_CPU_DIV: u16 = 2;
+/// Fast indexing thread ceiling.
+pub(super) const FAST_INDEX_MAX_THREADS: u16 = 8;
+/// Fast indexing needs CPU use by other programs below this percent (instant and one-minute mean).
+pub(super) const FAST_INDEX_MAX_OTHER_CPU: u8 = 30;
+/// Fast indexing needs at least this percent of RAM available.
+pub(super) const FAST_INDEX_MIN_RAM_AVAILABLE: u8 = 40;
+/// Fast indexing needs swap use below this percent.
+pub(super) const FAST_INDEX_MAX_SWAP: u8 = 25;

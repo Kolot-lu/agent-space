@@ -67,6 +67,7 @@ pub fn manual_governor(
         StoredResources {
             profile: None,
             limits_mode: LimitsMode::Manual,
+            fast_indexing: true,
         },
         limits,
     ))
@@ -95,6 +96,7 @@ pub fn auto_governor_on(
         StoredResources {
             profile: None,
             limits_mode: LimitsMode::Auto,
+            fast_indexing: true,
         },
         CommandLimits::default(),
     ))

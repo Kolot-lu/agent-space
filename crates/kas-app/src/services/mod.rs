@@ -118,8 +118,8 @@ pub use remote::{
 };
 pub use report::{CompleteArgs, ReportService};
 pub use resources::{
-    DiskLevel, ResourceGovernor, auto_live_cap, background_gate, derive_budget, derived_limits,
-    detect_profile,
+    DiskLevel, IndexPlan, ResourceGovernor, auto_live_cap, background_gate, derive_budget,
+    derived_limits, detect_profile,
 };
 pub use review::{
     ApproveOutcome, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewService, ReviewTarget,

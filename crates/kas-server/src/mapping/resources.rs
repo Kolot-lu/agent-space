@@ -2,11 +2,11 @@
 
 use kas_app::ports::{
     BackgroundGate as AppGate, DeviceProfile as AppProfile, HostFacts as AppFacts,
-    LimitsMode as AppMode, PauseReason as AppPause, ProfileSource as AppSource,
-    ResourceBudget as AppBudget, ResourceView as AppView,
+    IndexPace as AppPace, LimitsMode as AppMode, PauseReason as AppPause,
+    ProfileSource as AppSource, ResourceBudget as AppBudget, ResourceView as AppView,
 };
 use kas_protocol::{
-    BackgroundGate, DeviceProfile, HostFacts, LimitsMode, PauseReason, ProfileSource,
+    BackgroundGate, DeviceProfile, HostFacts, IndexPace, LimitsMode, PauseReason, ProfileSource,
     ResourceBudget, ResourceView,
 };
 
@@ -23,6 +23,11 @@ pub(crate) fn resource_view(view: &AppView) -> ResourceView {
         limits: command_limits(&view.limits),
         auto_limits: command_limits(&view.auto_limits),
         background: background_gate(&view.background),
+        fast_indexing: view.fast_indexing,
+        index_pace: match view.index_pace {
+            AppPace::Fast => IndexPace::Fast,
+            AppPace::Throttled => IndexPace::Throttled,
+        },
     }
 }
 

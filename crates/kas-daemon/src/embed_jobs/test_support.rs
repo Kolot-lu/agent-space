@@ -135,6 +135,7 @@ pub(super) fn short_timing() -> EmbedTiming {
         batch_yield: Duration::from_millis(5),
         backoff_base: Duration::from_millis(40),
         backoff_cap: Duration::from_millis(200),
+        fast_reentry: Some(Duration::from_millis(30)),
     }
 }
 

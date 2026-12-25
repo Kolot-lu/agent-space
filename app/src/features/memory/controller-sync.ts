@@ -10,6 +10,7 @@ import {
 } from "../../api";
 import type {
   BackgroundGate,
+  IndexPace,
   MemoryStatus,
   ProjectId,
   SemanticSearchStatus,
@@ -32,6 +33,7 @@ export function createSemanticSync(options: {
   readonly memory: () => MemoryStatus | null;
   readonly setMemory: (next: MemoryStatus) => void;
   readonly setGate: (gate: BackgroundGate) => void;
+  readonly setPace: (pace: IndexPace) => void;
   readonly applySnapshot: (next: SemanticSearchStatus) => void;
   readonly reload: () => Promise<void>;
 }): SemanticSync {
@@ -63,7 +65,10 @@ export function createSemanticSync(options: {
           void options.reload();
         }
       }),
-      onResourcesChanged(client, (view) => options.setGate(view.background)),
+      onResourcesChanged(client, (view) => {
+        options.setGate(view.background);
+        options.setPace(view.index_pace);
+      }),
       onSemanticSearchChanged(client, options.applySnapshot),
     ];
   }
@@ -103,6 +108,7 @@ export async function loadSemanticSnapshot(
   readonly memory: MemoryStatus | null;
   readonly snapshot: SemanticSearchStatus | null;
   readonly gate: BackgroundGate;
+  readonly pace: IndexPace;
 }> {
   const [memory, snapshot, resources] = await Promise.all([
     projectId != null
@@ -111,5 +117,10 @@ export async function loadSemanticSnapshot(
     getSemanticSearch(client),
     getResources(client),
   ]);
-  return { memory, snapshot, gate: resources.background };
+  return {
+    memory,
+    snapshot,
+    gate: resources.background,
+    pace: resources.index_pace,
+  };
 }

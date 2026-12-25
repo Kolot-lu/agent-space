@@ -322,9 +322,9 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::MemoryStatus { .. } => {
             Parity::UiOnly("memory health for the settings screen; agents use get_project_overview")
         }
-        Command::SetSemanticSearch { .. } => {
-            Parity::UiOnly("user consent for a large model download; agents must not toggle it")
-        }
+        Command::SetSemanticSearch { .. } | Command::SetFastIndexing { .. } => Parity::UiOnly(
+            "user-owned device settings (model download, CPU use); agents must not toggle them",
+        ),
         Command::GetSemanticSearch => {
             Parity::UiOnly("device-wide semantic-search status for the settings screen")
         }
@@ -546,6 +546,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SetNotifyEvent { .. } => "SetNotifyEvent",
         Command::GetResources => "GetResources",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
+        Command::SetFastIndexing { .. } => "SetFastIndexing",
         Command::UseAutomaticLimits => "UseAutomaticLimits",
         Command::GetSessionPolicy => "GetSessionPolicy",
         Command::SetSessionPolicy { .. } => "SetSessionPolicy",

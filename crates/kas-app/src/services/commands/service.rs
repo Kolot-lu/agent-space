@@ -62,7 +62,8 @@ impl CommandService {
         let load = self.deps.monitor.sample();
         let now = self.deps.clock.now();
         let running_heavy = self.lock_state().running_heavy();
-        self.governor.on_sample(&load, running_heavy);
+        self.governor
+            .on_sample_with_own(&load, running_heavy, self.deps.monitor.own_cpu_percent());
         self.refresh_limits();
         let processes = {
             let state = self.lock_state();

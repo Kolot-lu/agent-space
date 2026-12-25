@@ -37,6 +37,12 @@ test("Memory card states render from a fake daemon", async () => {
   expect(joined(indexing)).toContain("Embedding 4,210 of 12,800 chunks");
   expect(joined(indexing)).toContain("Keyword (meaning partly ready)");
 
+  expect(joined(indexing)).toContain("throttled");
+
+  const fast = await open("./tests/test-memory-indexing-fast.tsx", SIZE);
+  await fast.waitFor("id:memory-sem-pace");
+  expect(joined(fast)).toContain("fast — machine idle");
+
   const paused = await open("./tests/test-memory-paused.tsx", SIZE);
   await paused.waitFor("id:memory-sem-paused-chip");
   expect(joined(paused)).toContain("indexing paused");

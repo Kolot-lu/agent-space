@@ -123,6 +123,7 @@ export * from "./IconColor";
 export * from "./ImportChoice";
 export * from "./ImportMode";
 export * from "./ImportReport";
+export * from "./IndexPace";
 export * from "./InstallMode";
 export * from "./InstallProgress";
 export * from "./InstallStep";

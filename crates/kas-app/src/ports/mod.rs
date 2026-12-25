@@ -147,8 +147,8 @@ pub use repos::{
     AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
 };
 pub use resources::{
-    BackgroundGate, DeviceProfile, HostFacts, HostProbe, LimitsMode, PauseReason, ProfileSource,
-    ResourceBudget, ResourceView, StoredResources,
+    BackgroundGate, DeviceProfile, HostFacts, HostProbe, IndexPace, LimitsMode, PauseReason,
+    ProfileSource, ResourceBudget, ResourceView, StoredResources,
 };
 pub use reviews::ReviewRepo;
 pub use rules::RuleRepo;
