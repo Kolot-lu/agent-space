@@ -18,6 +18,7 @@ mod repos_line;
 mod send_user;
 mod sleep;
 mod slots;
+mod spawn;
 mod spawn_workspace;
 mod state_note;
 mod storage;

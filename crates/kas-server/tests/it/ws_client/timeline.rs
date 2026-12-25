@@ -56,11 +56,9 @@ async fn get_task_timeline_round_trip_and_unknown_task() {
         },
     )
     .await;
-    match recv_server(&mut socket).await {
-        ServerMessage::Response {
-            id: RequestId(21),
-            outcome: Outcome::Failure { error },
-        } => assert_eq!(error.code, ErrorCode::NotFound),
-        other => panic!("expected not found, got {other:?}"),
+    // Events (e.g. the automatic onboarding of the new project) may arrive first: skip them.
+    match expect_success(&mut socket, RequestId(21)).await {
+        Outcome::Failure { error } => assert_eq!(error.code, ErrorCode::NotFound),
+        Outcome::Success { output } => panic!("expected not found, got {output:?}"),
     }
 }

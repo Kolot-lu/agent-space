@@ -2,10 +2,8 @@
 
 use super::AgentService;
 use super::wake::{Admission, needs_start};
-use crate::ports::{
-    McpToolset, MessageDeliverer, PromptDelivery, PromptInput, ProviderAvailability, QueuedKind,
-};
-use crate::{AppError, AppResult, ProjectScope, provider_not_supported_yet};
+use crate::ports::{McpToolset, MessageDeliverer, PromptDelivery, PromptInput, QueuedKind};
+use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, ModelChoice,
     PermissionMode, ProjectId, RoleName,
@@ -28,42 +26,14 @@ impl AgentService {
         model: ModelChoice,
         permission_mode: PermissionMode,
     ) -> AppResult<Agent> {
-        self.refuse_while_draining(None)?;
-        if let Some(info) = self
-            .deps
-            .connector
-            .providers()
-            .iter()
-            .find(|info| info.id == model.provider)
-            && info.availability == ProviderAvailability::Planned
-        {
-            return Err(provider_not_supported_yet(&model.provider));
-        }
-        let project_entity = self.load_project(project).await?;
-        if let Some(usage) = self.usage() {
-            usage
-                .ensure_spawn_allowed(project, role.clone(), None)
-                .await?;
-        }
-        let id = AgentId::from_uuid(self.deps.ids.next_uuid());
-        let mut agent = Agent::new(id, project, name, role, kind, model, permission_mode);
-        let (workspace, cwd, warning) = self
-            .resolve_spawn_workspace(&project_entity, agent.name(), agent.role())
-            .await?;
-        agent.set_workspace(workspace);
-        self.remember_spawn_warning(agent.id(), warning);
-        if let Admission::Queued(_) = self
-            .admit(&agent, QueuedKind::Spawn, false, None, true)
-            .await?
-        {
-            return self.save_agent(agent).await;
-        }
-        agent.apply(AgentCommand::Start)?;
-        let attached = self.attach_live_session(&mut agent, cwd, None).await;
-        super::lock(&self.slots).release(id);
-        self.publish_slots();
-        attached?;
-        self.save_agent(agent).await
+        let draft = super::spawn::Draft {
+            name,
+            role,
+            kind,
+            model,
+            permission_mode,
+        };
+        self.spawn_agent(project, draft, false).await
     }
 
     /// Restarts a previously [`AgentStatus::Stopped`] agent that still has a recorded session

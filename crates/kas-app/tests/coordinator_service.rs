@@ -39,6 +39,14 @@ pub(crate) fn model(provider_id: &str) -> ModelChoice {
 }
 
 pub(crate) async fn fixture(global_provider: &str) -> Fixture {
+    fixture_with(global_provider, |deps| deps).await
+}
+
+/// Like [`fixture`]; `wrap` may swap ports of the in-memory deps before services are built.
+pub(crate) async fn fixture_with(
+    global_provider: &str,
+    wrap: impl FnOnce(Deps) -> Deps,
+) -> Fixture {
     let bus = Arc::new(RecordingEventBus::new());
     let connector = Arc::new(FakeConnector::new());
     connector
@@ -47,12 +55,12 @@ pub(crate) async fn fixture(global_provider: &str) -> Fixture {
     let mcp = Arc::new(FakeMcpAccess::new());
     let workspace_root = std::env::temp_dir().join("kas-app-coordinator-service-wt");
     let workspace = Arc::new(FakeWorkspace::new(workspace_root));
-    let deps = memory_deps_with_mcp(
+    let deps = wrap(memory_deps_with_mcp(
         Arc::clone(&bus) as Arc<dyn kas_app::EventBus>,
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         Arc::clone(&workspace) as Arc<dyn kas_app::Workspace>,
         mcp as Arc<dyn kas_app::McpAccess>,
-    );
+    ));
     let (agents, mailbox) = kas_app::build_agent_graph(deps.clone());
     let settings = Arc::new(
         SettingsService::load(
@@ -117,6 +125,8 @@ pub(crate) async fn make_project(fx: &Fixture, name: &str) -> (tempfile::TempDir
 
 #[path = "coordinator_service/ensure.rs"]
 mod ensure;
+#[path = "coordinator_service/first_turn.rs"]
+mod first_turn;
 #[path = "coordinator_service/remove.rs"]
 mod remove;
 #[path = "coordinator_service/send.rs"]

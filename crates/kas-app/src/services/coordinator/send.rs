@@ -67,9 +67,12 @@ impl CoordinatorService {
                 model.provider
             )));
         }
+        // Reserved: the bootstrap must be this coordinator's first turn. A note that reaches
+        // the mailbox meanwhile (automatic onboarding finishing in the background) waits for
+        // that turn instead of prompting the idle session first and making this prompt fail.
         let agent = self
             .agents
-            .spawn(
+            .spawn_reserved(
                 project,
                 name,
                 role,
