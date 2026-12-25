@@ -21,6 +21,8 @@ use std::sync::Arc;
 pub(crate) const SECRET: &str = "onboarding-secret-value-must-not-leak";
 
 pub(crate) struct Fx {
+    pub deps: Deps,
+    pub feed: Arc<InMemoryFeedRepo>,
     pub notes: Arc<RecordingDeliverer>,
     pub files: Arc<FakeRepoFiles>,
     pub detector: Arc<FakeRepoDetector>,
@@ -94,6 +96,8 @@ pub(crate) async fn fixture() -> Fx {
         Arc::clone(&notes) as Arc<dyn MessageDeliverer>,
     );
     Fx {
+        deps,
+        feed,
         notes,
         files,
         detector,
@@ -142,6 +146,8 @@ pub(crate) fn env_file(path: &str, env: &str, example: bool, keys: &[&str]) -> E
         example,
         keys: keys.iter().map(|key| (*key).to_owned()).collect(),
         skipped_lines: 0,
+        offered: false,
+        skip_reason: None,
     }
 }
 
@@ -175,4 +181,25 @@ async fn attach_repo(deps: &Deps, project: ProjectId, path: &std::path::Path) {
     repos.push(extra);
     loaded.set_repos(repos).expect("repos");
     deps.projects.save(&loaded).await.expect("save");
+}
+
+/// Detector findings: `first` for the main repo, empty findings for the second.
+pub(crate) fn seed_findings(fx: &Fx, first: RepoFindings) {
+    fx.detector.insert(fx.path_a.clone(), first);
+    fx.detector
+        .insert(fx.path_b.clone(), empty_findings(&fx.path_b));
+}
+
+/// Main-repo findings whose only rules file is `AGENTS.md`.
+pub(crate) fn agents_findings(fx: &Fx) -> RepoFindings {
+    let mut first = empty_findings(&fx.path_a);
+    first.rule_files = vec![rule_file("AGENTS.md")];
+    first
+}
+
+/// Titles `Keep unique onboarding rule 000` … for `count` rules.
+pub(crate) fn numbered_titles(count: usize) -> Vec<String> {
+    (0..count)
+        .map(|n| format!("Keep unique onboarding rule {n:03}"))
+        .collect()
 }

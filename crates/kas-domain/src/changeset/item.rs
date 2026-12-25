@@ -2,8 +2,8 @@
 
 use super::kind::{ChangeClass, ChangeKind};
 use crate::{
-    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, RepoAccess,
-    RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
+    AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, ProjectIcon,
+    RepoAccess, RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +115,11 @@ pub enum UndoData {
         role: RoleName,
         /// Access before the change.
         previous: RepoAccess,
+    },
+    /// Restore the icon the project had before this item set an image icon.
+    ProjectIcon {
+        /// Icon before the change.
+        previous: ProjectIcon,
     },
     /// Restore the previous primary repository.
     PrimaryRepo {

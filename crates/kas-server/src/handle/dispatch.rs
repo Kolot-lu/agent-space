@@ -566,6 +566,7 @@ impl Handler {
                 self.undo_change(project, id, index).await
             }
             Command::OnboardProject { project } => self.onboard_project(project).await,
+            Command::GetOnboardingStatus { project } => self.get_onboarding_status(project).await,
             Command::GetOnboardingFindings { project, id } => {
                 self.get_onboarding_findings(project, id).await
             }

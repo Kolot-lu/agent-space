@@ -9,10 +9,11 @@ use kas_app::{
     ChangesetBrief, ProjectSettingsView, RepoView, RoleModelSource, RoleModelView, RuleCounts,
     SecretNameView, SettingsSection,
 };
-use kas_domain::{RepoFindings, RepoId, StackKind};
+use kas_domain::{EnvSkipReason, IconFormat, IconFound, RepoFindings, RepoId, StackKind};
 use kas_protocol::{
-    self as wire, ChangesetBriefDto, OnboardingEnvFileDto, OnboardingFindingsDto,
-    OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingStackItemDto, OnboardingStackKindDto,
+    self as wire, ChangesetBriefDto, OnboardingEnvFileDto, OnboardingEnvSkipReasonDto,
+    OnboardingFindingsDto, OnboardingIconDto, OnboardingIconFormatDto, OnboardingPlanFileDto,
+    OnboardingRuleFileDto, OnboardingRunDto, OnboardingStackItemDto, OnboardingStackKindDto,
     ProjectSettingsDto, RepoOnboardingFindingsDto, RepoSettingsViewDto, RoleModelSourceDto,
     RoleModelViewDto, RuleCountsDto, SecretNameViewDto, SettingsAutonomyDto, SettingsSectionDto,
 };
@@ -92,6 +93,8 @@ fn repo_findings(repo: RepoId, found: &RepoFindings) -> RepoOnboardingFindingsDt
                 example: file.example,
                 keys: file.keys.clone(),
                 skipped_lines: file.skipped_lines,
+                offered: file.offered,
+                skip_reason: file.skip_reason.map(env_skip_out),
             })
             .collect(),
         plan_files: found
@@ -104,7 +107,40 @@ fn repo_findings(repo: RepoId, found: &RepoFindings) -> RepoOnboardingFindingsDt
                 checkboxes: file.checkboxes,
             })
             .collect(),
+        icons: found.icons.iter().map(icon_out).collect(),
         truncated: found.truncated,
+    }
+}
+
+/// Maps the latest onboarding run onto the wire DTO.
+#[must_use]
+pub(crate) fn onboarding_run(run: &kas_app::ports::OnboardingRun) -> OnboardingRunDto {
+    OnboardingRunDto {
+        changeset: wire::ChangesetId::new(run.changeset.to_string()),
+        ran_at_ms: unix_millis(run.at),
+    }
+}
+
+fn env_skip_out(reason: EnvSkipReason) -> OnboardingEnvSkipReasonDto {
+    match reason {
+        EnvSkipReason::Example => OnboardingEnvSkipReasonDto::Example,
+        EnvSkipReason::NoKeys => OnboardingEnvSkipReasonDto::NoKeys,
+        EnvSkipReason::InvalidKeys => OnboardingEnvSkipReasonDto::InvalidKeys,
+        EnvSkipReason::InvalidEnv => OnboardingEnvSkipReasonDto::InvalidEnv,
+        EnvSkipReason::AlreadyImported => OnboardingEnvSkipReasonDto::AlreadyImported,
+    }
+}
+
+fn icon_out(icon: &IconFound) -> OnboardingIconDto {
+    OnboardingIconDto {
+        path: icon.path.to_string_lossy().into_owned(),
+        format: match icon.format {
+            IconFormat::Png => OnboardingIconFormatDto::Png,
+            IconFormat::Jpeg => OnboardingIconFormatDto::Jpeg,
+            IconFormat::Svg => OnboardingIconFormatDto::Svg,
+            IconFormat::Ico => OnboardingIconFormatDto::Ico,
+        },
+        usable: icon.usable(),
     }
 }
 

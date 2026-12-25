@@ -5,6 +5,7 @@ mod commands_pkg;
 mod env;
 mod git;
 mod git_cfg;
+mod icons;
 mod mcp;
 mod plans;
 mod rules;
@@ -16,8 +17,8 @@ use crate::error::IndexError;
 use std::path::Path;
 
 pub use kas_domain::{
-    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
-    RuleFileFound, SkillFound, StackItem, StackKind,
+    CommandFound, CommandKind, EnvFileFound, GitInfo, IconFormat, IconFound, McpConfigFound,
+    PlanFileFound, RepoFindings, RuleFileFound, SkillFound, StackItem, StackKind,
 };
 
 /// Scans `root` and returns deterministic onboarding findings.
@@ -41,6 +42,7 @@ pub fn detect_repo(root: &Path) -> Result<RepoFindings, IndexError> {
         skills: skills::detect_skills(&scan)?,
         plan_files: plans::detect_plans(&scan)?,
         commands: commands::detect_commands(root, &scan)?,
+        icons: icons::detect_icons(&scan),
         truncated: scan.truncated,
     })
 }

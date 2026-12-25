@@ -126,6 +126,10 @@ pub(super) fn kind_out(kind: &ChangeKind) -> ChangeKindDto {
         ChangeKind::SetRepoRoles { .. }
         | ChangeKind::SetRepoAccess { .. }
         | ChangeKind::SetPrimaryRepo { .. } => repo_kind_out(kind),
+        ChangeKind::SetProjectIcon { repo, relative } => ChangeKindDto::SetProjectIcon {
+            repo: wire::RepoId::new(repo.to_string()),
+            relative: relative.to_string_lossy().into_owned(),
+        },
     }
 }
 

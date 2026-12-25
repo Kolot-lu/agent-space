@@ -156,6 +156,20 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn get_onboarding_status(&self, project: ProjectId) -> Outcome {
+        self.with_project_id(project, |id| async move {
+            match self.onboarding.last_run(id).await {
+                Ok(last) => Outcome::Success {
+                    output: CommandOutput::OnboardingStatus {
+                        last: last.as_ref().map(mapping::onboarding_run),
+                    },
+                },
+                Err(err) => failure(err),
+            }
+        })
+        .await
+    }
+
     pub(super) async fn get_project_settings(
         &self,
         project: ProjectId,

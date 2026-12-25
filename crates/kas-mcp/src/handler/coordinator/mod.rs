@@ -17,6 +17,7 @@ mod forge;
 mod helpers;
 mod merge_queue;
 mod merge_queue_text;
+mod onboarding_text;
 mod overlaps;
 mod permissions;
 mod preview;

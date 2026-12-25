@@ -38,7 +38,7 @@ pub struct ChangesetTargets {
 pub struct ChangesetService {
     pub(super) deps: Deps,
     repo: Arc<dyn ChangesetRepo>,
-    feed: Arc<dyn FeedRepo>,
+    pub(super) feed: Arc<dyn FeedRepo>,
     pub(super) targets: ChangesetTargets,
 }
 

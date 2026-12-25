@@ -1,9 +1,7 @@
 //! Coordinator settings, onboarding and changeset MCP tools.
 
-use super::settings_text::{
-    format_changeset, format_findings, format_item_results, format_settings, onboard_counts,
-    parse_section,
-};
+use super::onboarding_text::{format_findings, onboard_counts};
+use super::settings_text::{format_changeset, format_item_results, format_settings, parse_section};
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::settings_parse::parse_change_items;
@@ -76,7 +74,14 @@ impl McpHandler {
             changesets.settings_view(caller.project_id, section).await,
             self.app.projects().get(caller.project_id).await,
         ) {
-            (Ok(view), Ok(project)) => Ok(text_ok(format_settings(&view, &project))),
+            (Ok(view), Ok(project)) => {
+                let mut text = format_settings(&view, &project);
+                if let Some(line) = self.last_onboarding_line(caller.project_id).await {
+                    text.push('\n');
+                    text.push_str(&line);
+                }
+                Ok(text_ok(text))
+            }
             (Err(err), _) | (_, Err(err)) => Ok(app_err(&err)),
         }
     }
@@ -200,6 +205,18 @@ impl McpHandler {
             (Ok(rows), Ok(loaded)) => Ok(text_ok(format_findings(&rows, &loaded))),
             (Err(err), _) | (_, Err(err)) => Ok(app_err(&err)),
         }
+    }
+
+    async fn last_onboarding_line(&self, project: ProjectId) -> Option<String> {
+        let run = self.app.onboarding()?.last_run(project).await.ok()?;
+        Some(match run {
+            Some(run) => format!(
+                "onboarding last ran {} (changeset {})",
+                crate::format::rfc3339(run.at),
+                run.changeset
+            ),
+            None => "onboarding never ran".into(),
+        })
     }
 
     fn changesets_and_id(&self, raw_id: &str) -> Option<(&ChangesetService, ChangesetId)> {

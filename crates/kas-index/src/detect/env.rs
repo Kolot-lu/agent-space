@@ -28,6 +28,8 @@ pub(crate) fn detect_env(scan: &Scan) -> Result<Vec<EnvFileFound>, IndexError> {
                 keys
             },
             skipped_lines: parsed.skipped_lines,
+            offered: false,
+            skip_reason: None,
         });
     }
     found.sort_by(|left, right| left.path.cmp(&right.path));

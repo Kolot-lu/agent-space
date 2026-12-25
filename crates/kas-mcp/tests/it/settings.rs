@@ -234,6 +234,7 @@ async fn project_repo(fx: &super::common::fixture::Fixture) -> String {
 
 fn scanned_repo(root: &std::path::Path) -> RepoFindings {
     RepoFindings {
+        icons: Vec::new(),
         root: root.to_path_buf(),
         git: None,
         stack: vec![kas_domain::StackItem {

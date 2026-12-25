@@ -22,6 +22,7 @@ pub(super) fn kind_label(kind: &ChangeKind) -> &'static str {
         ChangeKind::SetRepoRoles { .. } => "set_repo_roles",
         ChangeKind::SetRepoAccess { .. } => "set_repo_access",
         ChangeKind::SetPrimaryRepo { .. } => "set_primary_repo",
+        ChangeKind::SetProjectIcon { .. } => "set_project_icon",
     }
 }
 

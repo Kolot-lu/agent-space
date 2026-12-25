@@ -249,6 +249,8 @@ mod merge_queue;
 mod messages;
 #[path = "ws_client/notify.rs"]
 mod notify;
+#[path = "ws_client/onboarding_status.rs"]
+mod onboarding_status;
 #[path = "ws_client/overlaps.rs"]
 mod overlaps;
 #[path = "ws_client/permissions.rs"]

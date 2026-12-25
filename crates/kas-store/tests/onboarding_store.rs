@@ -31,6 +31,7 @@ async fn changeset_delete_cascades_findings() {
         .save(
             sheet.id(),
             project,
+            OffsetDateTime::UNIX_EPOCH,
             &keyed_findings(
                 abs_path("onboarding-store-sample").as_path(),
                 &["KEEP".into()],
@@ -68,7 +69,7 @@ async fn stored_findings_json_keeps_env_keys_without_values() {
     let findings = keyed_findings(&repo_root, &keys, parsed.skipped_lines);
     store
         .onboarding()
-        .save(sheet.id(), project, &findings)
+        .save(sheet.id(), project, OffsetDateTime::UNIX_EPOCH, &findings)
         .await
         .expect("save");
     let conn = Connection::open(&db_file).expect("sqlite");

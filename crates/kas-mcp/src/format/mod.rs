@@ -17,7 +17,7 @@ mod summary;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use activity::format_agent_activity;
+pub(crate) use activity::{format_agent_activity, rfc3339};
 pub(crate) use agent::{SessionNote, format_agent, format_agent_with_limits};
 pub(crate) use attachment::{format_attachment, format_unpacked};
 pub(crate) use commands::{

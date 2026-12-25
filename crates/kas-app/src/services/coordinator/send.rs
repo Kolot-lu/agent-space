@@ -81,7 +81,12 @@ impl CoordinatorService {
         if let Some(message) = first_message {
             self.agents.record_user_message(agent.id(), message).await?;
         }
-        let prompt = first_prompt(&project_entity, first_message);
+        let onboarding = crate::services::lock(&self.onboarding).clone();
+        let note = match onboarding {
+            Some(onboarding) => onboarding.latest_note(project).await,
+            None => None,
+        };
+        let prompt = first_prompt(&project_entity, note.as_deref(), first_message);
         self.agents
             .send_input(ProjectScope::Project(project), agent.id(), prompt)
             .await?;

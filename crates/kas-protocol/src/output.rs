@@ -611,6 +611,11 @@ pub enum CommandOutput {
         /// Findings payload.
         findings: dto::OnboardingFindingsDto,
     },
+    /// When onboarding last ran; `last` is absent when it never ran.
+    OnboardingStatus {
+        /// Latest run.
+        last: Option<dto::OnboardingRunDto>,
+    },
     /// Project settings snapshot. Secret values are never included.
     ProjectSettings {
         /// Settings read model.

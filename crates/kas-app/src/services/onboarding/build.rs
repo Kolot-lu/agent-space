@@ -1,135 +1,103 @@
 //! Turns repository findings into onboarding changeset items.
 
+use super::icon::icon_item;
+use super::rules_sync::{KnownRules, RulePlan, plan_rules};
+use super::secrets_offer::offer_secrets;
 use crate::ports::RepoFiles;
 use kas_domain::{
-    ChangeKind, EnvFileFound, Repo, RepoFindings, RepoId, RuleFileFound, RuleInput, SecretEnv,
-    SecretImportItem, SecretName, split_rules,
+    ChangeKind, MemoryRecordId, Project, RepoFindings, RepoId, RuleFileFound, RuleInput, Secret,
+    split_rules,
 };
-use std::collections::HashSet;
 use std::path::Path;
 
 const RULE_FILE_MAX_BYTES: u64 = 256 * 1024;
-const RULE_CAP: usize = 100;
+
+/// What the project already has, so a re-run proposes only what is new.
+pub(super) struct Known<'a> {
+    /// Stored rules in any status.
+    pub rules: &'a KnownRules,
+    /// Secrets already in the vault.
+    pub secrets: &'a [Secret],
+}
 
 /// Built onboarding items plus counts for the coordinator note.
 pub(super) struct BuiltItems {
     pub kinds: Vec<ChangeKind>,
-    pub rules: usize,
-    pub secret_files: usize,
+    pub updates: Vec<(MemoryRecordId, RuleInput)>,
+    pub kept_rules: usize,
+    pub capped_rules: usize,
     pub dropped_keys: usize,
 }
 
-/// Builds `StartIndexing`, proposed rules and secret imports from successful findings.
+/// Builds `StartIndexing`, new proposed rules, secret imports and the project icon.
+///
+/// Marks each `.env` file in `findings` as offered or skipped.
 pub(super) async fn build_items(
     files: &dyn RepoFiles,
-    repos: &[Repo],
-    findings: &[(RepoId, RepoFindings)],
+    project: &Project,
+    findings: &mut [(RepoId, RepoFindings)],
+    known: &Known<'_>,
 ) -> BuiltItems {
     let mut kinds = vec![ChangeKind::StartIndexing];
-    let mut seen = HashSet::new();
-    let mut dropped_keys = 0;
-    for (repo_id, found) in findings {
-        let Some(repo) = repos.iter().find(|repo| repo.id() == *repo_id) else {
+    let mut candidates = Vec::new();
+    let mut dropped_keys: usize = 0;
+    for (repo_id, found) in findings.iter_mut() {
+        let Some(repo) = project.repos().iter().find(|repo| repo.id() == *repo_id) else {
             continue;
         };
-        collect_rules(files, repo.path(), &found.rule_files, &mut seen, &mut kinds).await;
-        dropped_keys += collect_secrets(*repo_id, &found.env_files, &mut kinds);
+        read_rules(files, repo.path(), &found.rule_files, &mut candidates).await;
+        dropped_keys = dropped_keys.saturating_add(offer_secrets(
+            *repo_id,
+            &mut found.env_files,
+            known.secrets,
+            &mut kinds,
+        ));
     }
-    let rules = kinds
-        .iter()
-        .filter(|kind| matches!(kind, ChangeKind::ProposeRule { .. }))
-        .count();
-    let secret_files = kinds
-        .iter()
-        .filter(|kind| matches!(kind, ChangeKind::ImportSecrets { .. }))
-        .count();
+    let RulePlan {
+        new,
+        updates,
+        kept,
+        capped,
+    } = plan_rules(candidates, known.rules);
+    kinds.splice(
+        1..1,
+        new.into_iter()
+            .map(|input| ChangeKind::ProposeRule { input }),
+    );
+    kinds.extend(icon_item(project, findings));
     BuiltItems {
         kinds,
-        rules,
-        secret_files,
+        updates,
+        kept_rules: kept,
+        capped_rules: capped,
         dropped_keys,
     }
 }
 
-async fn collect_rules(
+async fn read_rules(
     files: &dyn RepoFiles,
     root: &Path,
     rule_files: &[RuleFileFound],
-    seen: &mut HashSet<String>,
-    kinds: &mut Vec<ChangeKind>,
+    out: &mut Vec<RuleInput>,
 ) {
     for file in rule_files {
-        if kinds_rules(kinds) >= RULE_CAP {
-            return;
-        }
         let Some(format) = file.format else {
             continue;
         };
-        let path = slash_path(&file.path);
+        let path = file.path.to_string_lossy().replace('\\', "/");
         let Ok(Some(text)) = files.read(root, &path, RULE_FILE_MAX_BYTES).await else {
             continue;
         };
-        for candidate in split_rules(format, &text) {
-            if kinds_rules(kinds) >= RULE_CAP {
-                return;
-            }
-            let key = candidate.title.to_lowercase();
-            if !seen.insert(key) {
-                continue;
-            }
-            kinds.push(ChangeKind::ProposeRule {
-                input: RuleInput {
+        out.extend(
+            split_rules(format, &text)
+                .into_iter()
+                .map(|candidate| RuleInput {
                     title: candidate.title,
                     body: candidate.body,
                     scope: candidate.scope,
                     tags: candidate.tags,
                     reason: None,
-                },
-            });
-        }
-    }
-}
-
-fn collect_secrets(repo: RepoId, env_files: &[EnvFileFound], kinds: &mut Vec<ChangeKind>) -> usize {
-    let mut dropped: usize = 0;
-    for file in env_files {
-        if file.example {
-            continue;
-        }
-        let Ok(env) = SecretEnv::new(file.env.clone()) else {
-            continue;
-        };
-        let mut items = Vec::new();
-        for key in &file.keys {
-            match SecretName::new(key.clone()) {
-                Ok(name) => items.push(SecretImportItem {
-                    name,
-                    description: String::new(),
                 }),
-                Err(_) => dropped = dropped.saturating_add(1),
-            }
-        }
-        if items.is_empty() {
-            continue;
-        }
-        kinds.push(ChangeKind::ImportSecrets {
-            repo,
-            relative: file.path.clone(),
-            env,
-            items,
-            delete_source: false,
-        });
+        );
     }
-    dropped
-}
-
-fn kinds_rules(kinds: &[ChangeKind]) -> usize {
-    kinds
-        .iter()
-        .filter(|kind| matches!(kind, ChangeKind::ProposeRule { .. }))
-        .count()
-}
-
-fn slash_path(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }

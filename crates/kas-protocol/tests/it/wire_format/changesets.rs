@@ -58,12 +58,19 @@ fn changeset_and_findings_wire_shapes() {
                 example: false,
                 keys: vec!["API_KEY".into()],
                 skipped_lines: 0,
+                offered: false,
+                skip_reason: Some(OnboardingEnvSkipReasonDto::AlreadyImported),
             }],
             plan_files: vec![OnboardingPlanFileDto {
                 path: "ROADMAP.md".into(),
                 score: 80,
                 headings: 3,
                 checkboxes: 2,
+            }],
+            icons: vec![OnboardingIconDto {
+                path: "assets/logo.svg".into(),
+                format: OnboardingIconFormatDto::Svg,
+                usable: false,
             }],
             truncated: false,
         }],
@@ -116,7 +123,9 @@ fn sample_findings_json() -> serde_json::Value {
                 "env": "default",
                 "example": false,
                 "keys": ["API_KEY"],
-                "skipped_lines": 0
+                "skipped_lines": 0,
+                "offered": false,
+                "skip_reason": "already_imported"
             }],
             "plan_files": [{
                 "path": "ROADMAP.md",
@@ -124,9 +133,33 @@ fn sample_findings_json() -> serde_json::Value {
                 "headings": 3,
                 "checkboxes": 2
             }],
+            "icons": [{ "path": "assets/logo.svg", "format": "svg", "usable": false }],
             "truncated": false
         }]
     })
+}
+
+#[test]
+fn onboarding_status_and_project_icon_wire_shapes() {
+    assert_wire(
+        &CommandOutput::OnboardingStatus {
+            last: Some(OnboardingRunDto {
+                changeset: ChangesetId::new("c1"),
+                ran_at_ms: UnixMillis(5),
+            }),
+        },
+        json!({
+            "type": "onboarding_status",
+            "last": { "changeset": "c1", "ran_at_ms": 5 }
+        }),
+    );
+    let kind: ChangeKindDto = serde_json::from_value(json!({
+        "type": "set_project_icon",
+        "repo": "r1",
+        "relative": "assets/logo.png"
+    }))
+    .expect("icon kind");
+    assert!(matches!(kind, ChangeKindDto::SetProjectIcon { .. }));
 }
 
 #[test]

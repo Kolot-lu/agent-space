@@ -10,6 +10,7 @@ mod flow_finish;
 mod lists;
 mod mcp;
 mod onboard;
+mod onboard_env;
 mod script;
 mod seen;
 mod server;
@@ -28,7 +29,11 @@ pub(crate) use mcp::{
     insert_coordinator_token, insert_mcp_token, list_tools, tool_text,
 };
 pub(crate) use onboard::{
-    Boot, SECRETS, approve_secrets, assert_note, assert_scan, boot, play_coordinator,
+    Boot, SECRETS, approve_secrets, assert_note, assert_scan, boot, boot_with, load_sheet,
+    play_coordinator, wait_auto_run,
+};
+pub(crate) use onboard_env::{
+    ENV_SECRETS, assert_env_offers, onboard_now, plant_env_files, stored_secrets,
 };
 pub(crate) use script::{
     ack_marker_updates, echo_mcp_token_updates, permission_turn, write_coordinator_mcp_script,

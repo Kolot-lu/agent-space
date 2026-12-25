@@ -9,7 +9,8 @@ pub use tooling::{
 };
 
 pub use findings::{
-    OnboardingEnvFileDto, OnboardingFindingsDto, OnboardingPlanFileDto, OnboardingRuleFileDto,
+    OnboardingEnvFileDto, OnboardingEnvSkipReasonDto, OnboardingFindingsDto, OnboardingIconDto,
+    OnboardingIconFormatDto, OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingRunDto,
     OnboardingStackItemDto, OnboardingStackKindDto, RepoOnboardingFindingsDto,
 };
 pub use settings::{
@@ -195,6 +196,13 @@ pub enum ChangeKindDto {
         from: Option<Vec<String>>,
         /// Requested roles.
         roles: Vec<String>,
+    },
+    /// Use a PNG/JPEG file from a repository as the project icon (replaces only the default icon).
+    SetProjectIcon {
+        /// Repository that holds the image.
+        repo: RepoId,
+        /// Image path relative to the repo root.
+        relative: String,
     },
     /// Choose the project's primary repository. `from` may be omitted; the service fills it.
     SetPrimaryRepo {

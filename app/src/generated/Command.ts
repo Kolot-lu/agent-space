@@ -1546,7 +1546,11 @@ project: ProjectId,
 /**
  * Onboarding changeset id.
  */
-id: ChangesetId, } | { "type": "get_project_settings", 
+id: ChangesetId, } | { "type": "get_onboarding_status", 
+/**
+ * Project to read.
+ */
+project: ProjectId, } | { "type": "get_project_settings", 
 /**
  * Project whose settings to read.
  */

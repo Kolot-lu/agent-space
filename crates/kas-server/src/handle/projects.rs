@@ -44,7 +44,11 @@ impl Handler {
             description,
             icon,
         };
-        map_project(self.projects.create(input).await)
+        let created = self.projects.create(input).await;
+        if let Ok(project) = &created {
+            self.onboarding.start_after_create(project.id());
+        }
+        map_project(created)
     }
 
     pub(super) async fn inspect_folder(&self, path: String) -> Outcome {

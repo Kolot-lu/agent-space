@@ -1,5 +1,6 @@
 //! Batches of settings changes: classified items, status transitions and undo data.
 
+mod class_rules;
 mod copy_target;
 mod item;
 mod kind;

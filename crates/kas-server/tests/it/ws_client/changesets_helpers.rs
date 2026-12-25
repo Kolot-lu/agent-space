@@ -53,12 +53,15 @@ pub(crate) fn plant_env(harness: &UiHarness, root: &Path) {
 pub(crate) fn findings_with_env(root: &Path) -> RepoFindings {
     let env_file = kas_domain::EnvFileFound {
         skipped_lines: 0,
+        offered: false,
+        skip_reason: None,
         keys: ["API_KEY"].into_iter().map(str::to_owned).collect(),
         example: false,
         env: String::from("default"),
         path: PathBuf::from(".env"),
     };
     RepoFindings {
+        icons: Vec::new(),
         truncated: false,
         commands: Vec::new(),
         plan_files: Vec::new(),

@@ -3,6 +3,16 @@
 use crate::AppResult;
 use kas_domain::{ChangesetId, ProjectId, RepoFindings, RepoId};
 use std::path::Path;
+use time::OffsetDateTime;
+
+/// When one onboarding run stored its findings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnboardingRun {
+    /// Changeset of that run.
+    pub changeset: ChangesetId,
+    /// Time the findings were saved.
+    pub at: OffsetDateTime,
+}
 
 /// Synchronous repository scan. Callers run it on `spawn_blocking`.
 pub trait RepoDetector: Send + Sync {
@@ -16,7 +26,7 @@ pub trait RepoDetector: Send + Sync {
 /// Persistence for the findings of one onboarding changeset.
 #[async_trait::async_trait]
 pub trait OnboardingRepo: Send + Sync {
-    /// Replaces the findings stored for `changeset`.
+    /// Replaces the findings stored for `changeset`, saved at `at`.
     ///
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
@@ -24,6 +34,7 @@ pub trait OnboardingRepo: Send + Sync {
         &self,
         changeset: ChangesetId,
         project: ProjectId,
+        at: OffsetDateTime,
         findings: &[(RepoId, RepoFindings)],
     ) -> AppResult<()>;
 
@@ -32,4 +43,10 @@ pub trait OnboardingRepo: Send + Sync {
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn get(&self, changeset: ChangesetId) -> AppResult<Option<Vec<(RepoId, RepoFindings)>>>;
+
+    /// Newest run of `project` (latest `at`), or `None` when onboarding never ran.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn latest(&self, project: ProjectId) -> AppResult<Option<OnboardingRun>>;
 }

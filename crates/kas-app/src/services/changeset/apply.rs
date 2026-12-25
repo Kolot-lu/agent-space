@@ -94,6 +94,9 @@ pub(super) async fn apply_kind(
         | ChangeKind::SetPrimaryRepo { .. } => {
             super::apply_repo::apply_repo(deps, project, kind).await
         }
+        ChangeKind::SetProjectIcon { repo, relative } => {
+            super::apply_identity::apply_icon(deps, project, author, *repo, relative).await
+        }
     }
 }
 
@@ -104,7 +107,9 @@ pub(super) async fn undo_kind(
     project: ProjectId,
     undo: &UndoData,
 ) -> AppResult<()> {
-    if super::apply_repo::undo_repo(deps, project, undo).await? {
+    if super::apply_repo::undo_repo(deps, project, undo).await?
+        || super::apply_identity::undo_icon(deps, project, undo).await?
+    {
         return Ok(());
     }
     match undo {
@@ -240,7 +245,7 @@ async fn delete_imported(
 
 /// First line of an apply/undo error, used as [`kas_domain::ItemStatus::Failed`].
 #[must_use]
-pub(super) fn one_line_error(err: &AppError) -> String {
+pub(crate) fn one_line_error(err: &AppError) -> String {
     err.to_string()
         .lines()
         .next()

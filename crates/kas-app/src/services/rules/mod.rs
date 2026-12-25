@@ -7,6 +7,7 @@ mod gate;
 mod hygiene;
 mod import;
 mod notify;
+mod proposals;
 mod query;
 mod service;
 mod types;

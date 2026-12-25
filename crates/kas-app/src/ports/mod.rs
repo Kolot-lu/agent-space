@@ -115,7 +115,7 @@ pub use merge_queue::MergeQueueRepo;
 pub use model_catalog::{
     ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, StoredModelCatalog, Timestamp,
 };
-pub use onboarding::{OnboardingRepo, RepoDetector};
+pub use onboarding::{OnboardingRepo, OnboardingRun, RepoDetector};
 pub use output_bytes::{OutputBytes, OutputBytesFilter, OutputBytesRepo, OutputRunRef};
 pub use plan::PlanRepo;
 pub use preview::{

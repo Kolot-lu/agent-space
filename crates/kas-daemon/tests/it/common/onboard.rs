@@ -61,9 +61,14 @@ fn propose_stacks() -> serde_json::Value {
 }
 
 pub(crate) async fn boot() -> Boot {
+    boot_with(crate::common::plant_onboard_fixture).await
+}
+
+/// Boots the relay and opens a project on a git dir planted by `plant`.
+pub(crate) async fn boot_with(plant: fn(&std::path::Path)) -> Boot {
     let data = tempfile::tempdir().expect("data dir");
     let git = crate::common::make_git_dir();
-    crate::common::plant_onboard_fixture(git.path());
+    plant(git.path());
     let script_path = data.path().join("onboard-script.json");
     crate::common::write_coordinator_mcp_script(&script_path, USER_MARKER);
     let relay =
@@ -82,49 +87,82 @@ pub(crate) async fn boot() -> Boot {
     }
 }
 
-pub(crate) async fn assert_scan(
+/// Waits for the run that starts after project creation and returns its changeset id.
+pub(crate) async fn wait_auto_run(
     ui: &mut crate::common::SeenUi,
     project: &ProjectId,
 ) -> ChangesetId {
-    let findings = match ui
-        .request(
-            3,
-            Command::OnboardProject {
-                project: project.clone(),
-            },
-        )
-        .await
-    {
-        CommandOutput::Onboarding { findings } => findings,
-        other => panic!("expected Onboarding, got {other:?}"),
-    };
-    let sheet = changeset_of(
+    for attempt in 0..100_u32 {
+        let output = ui
+            .request(
+                100 + attempt,
+                Command::GetOnboardingStatus {
+                    project: project.clone(),
+                },
+            )
+            .await;
+        match output {
+            CommandOutput::OnboardingStatus { last: Some(run) } => return run.changeset,
+            CommandOutput::OnboardingStatus { last: None } => {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            other => panic!("expected OnboardingStatus, got {other:?}"),
+        }
+    }
+    panic!("automatic onboarding did not run");
+}
+
+pub(crate) async fn load_sheet(
+    ui: &mut crate::common::SeenUi,
+    project: &ProjectId,
+    id: &ChangesetId,
+    request: u32,
+) -> ChangesetDto {
+    changeset_of(
         ui.request(
-            4,
+            request,
             Command::GetChangeset {
                 project: project.clone(),
-                id: findings.id.clone(),
+                id: id.clone(),
             },
         )
         .await,
-    );
-    assert!(matches!(sheet.items[0].kind, ChangeKindDto::StartIndexing));
-    assert_eq!(sheet.items[0].status, ItemStatusDto::Applied);
-    assert_eq!(
-        sheet
-            .items
-            .iter()
-            .filter(|item| {
-                matches!(item.kind, ChangeKindDto::ProposeRule { .. })
-                    && item.status == ItemStatusDto::Applied
-            })
-            .count(),
-        2
-    );
-    let (status, mut keys) = import_keys(&sheet);
+    )
+}
+
+fn applied_rules(sheet: &ChangesetDto) -> usize {
+    sheet
+        .items
+        .iter()
+        .filter(|item| {
+            matches!(item.kind, ChangeKindDto::ProposeRule { .. })
+                && item.status == ItemStatusDto::Applied
+        })
+        .count()
+}
+
+/// The automatic run proposes the rules and the import; a manual re-run adds no rules but
+/// offers the import again, so the sheet the onboarding screen opens lists it.
+/// Returns the automatic and the manual changeset ids.
+pub(crate) async fn assert_scan(
+    ui: &mut crate::common::SeenUi,
+    project: &ProjectId,
+) -> (ChangesetId, ChangesetId) {
+    let auto_id = wait_auto_run(ui, project).await;
+    let auto = load_sheet(ui, project, &auto_id, 2).await;
+    assert!(auto.reason.contains("automatically"));
+    assert!(matches!(auto.items[0].kind, ChangeKindDto::StartIndexing));
+    assert_eq!(auto.items[0].status, ItemStatusDto::Applied);
+    assert_eq!(applied_rules(&auto), 2);
+    let (status, mut keys) = import_keys(&auto);
     assert_eq!(status, ItemStatusDto::Pending);
     keys.sort();
     assert_eq!(keys, ["API_TOKEN", "DB_PASSWORD"]);
+    let findings = crate::common::onboard_now(ui, project, 3).await;
+    let sheet = load_sheet(ui, project, &findings.id, 4).await;
+    assert!(matches!(sheet.items[0].kind, ChangeKindDto::StartIndexing));
+    assert_eq!(applied_rules(&sheet), 0);
+    assert_eq!(import_keys(&sheet).0, ItemStatusDto::Pending);
     match ui
         .request(
             5,
@@ -140,7 +178,7 @@ pub(crate) async fn assert_scan(
         CommandOutput::Rules { rules } => assert_eq!(rules.len(), 2),
         other => panic!("expected Rules, got {other:?}"),
     }
-    findings.id
+    (auto_id, findings.id)
 }
 
 pub(crate) async fn assert_note(
@@ -165,12 +203,10 @@ pub(crate) async fn assert_note(
         .iter()
         .filter(|message| message.body.contains("## Onboarding an existing project"))
         .collect();
-    assert_eq!(notes.len(), 1);
-    assert!(
-        notes[0]
-            .body
+    assert!(notes.iter().any(|note| {
+        note.body
             .contains(&format!("get_onboarding_findings({})", sheet_id.as_str()))
-    );
+    }));
 }
 
 pub(crate) async fn play_coordinator(
@@ -227,24 +263,11 @@ pub(crate) async fn approve_secrets(
         .await,
     );
     assert_eq!(import_keys(&approved).0, ItemStatusDto::Applied);
-    let names: Vec<_> = match ui
-        .request(
-            8,
-            Command::GetProjectSettings {
-                project,
-                section: Some(SettingsSectionDto::Secrets),
-            },
-        )
+    let names: Vec<_> = crate::common::stored_secrets(ui, &project, 8)
         .await
-    {
-        CommandOutput::ProjectSettings { settings } => settings
-            .secrets
-            .expect("secrets")
-            .into_iter()
-            .map(|secret| secret.name)
-            .collect(),
-        other => panic!("expected ProjectSettings, got {other:?}"),
-    };
+        .into_iter()
+        .map(|secret| secret.name)
+        .collect();
     ui.drain_quiet().await;
     assert!(
         names.iter().any(|name| name == "API_TOKEN")

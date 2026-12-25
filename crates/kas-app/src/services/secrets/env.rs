@@ -215,7 +215,8 @@ fn last_values(pairs: &[(String, SecretValue)]) -> HashMap<String, SecretValue> 
     map
 }
 
-fn is_imported(existing: &[Secret], repo: RepoId, env: &SecretEnv, name: &str) -> bool {
+/// True when `existing` already holds `name` for `repo` and `env`.
+pub(crate) fn is_imported(existing: &[Secret], repo: RepoId, env: &SecretEnv, name: &str) -> bool {
     existing.iter().any(|secret| {
         secret.name().as_str() == name
             && secret.env() == env

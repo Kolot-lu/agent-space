@@ -110,7 +110,8 @@ fn command_line(command: &kas_app::ActivityCommand) -> String {
     line
 }
 
-fn rfc3339(at: OffsetDateTime) -> String {
+/// RFC 3339 time, or Unix seconds when formatting fails.
+pub(crate) fn rfc3339(at: OffsetDateTime) -> String {
     at.format(&Rfc3339)
         .unwrap_or_else(|_| at.unix_timestamp().to_string())
 }

@@ -19,6 +19,7 @@ pub struct CoordinatorService {
     mailbox: Arc<MailboxService>,
     settings: Arc<SettingsService>,
     secrets: Mutex<Option<Arc<crate::services::SecretsService>>>,
+    onboarding: Mutex<Option<Arc<crate::services::OnboardingService>>>,
     /// Per-project async locks so two concurrent [`Self::ensure_started`] calls for the same
     /// project never both spawn a coordinator.
     locks: Mutex<HashMap<ProjectId, Arc<AsyncMutex<()>>>>,
@@ -39,6 +40,7 @@ impl CoordinatorService {
             mailbox,
             settings,
             secrets: Mutex::new(None),
+            onboarding: Mutex::new(None),
             locks: Mutex::new(HashMap::new()),
         }
     }
@@ -46,6 +48,12 @@ impl CoordinatorService {
     /// Binds the secrets service used to delete vault values when a project is removed.
     pub fn bind_secrets(&self, secrets: Arc<crate::services::SecretsService>) {
         *crate::services::lock(&self.secrets) = Some(secrets);
+    }
+
+    /// Binds onboarding so a newly spawned coordinator gets the note of the latest run
+    /// (a run after project creation finishes before any coordinator exists).
+    pub fn bind_onboarding(&self, onboarding: Arc<crate::services::OnboardingService>) {
+        *crate::services::lock(&self.onboarding) = Some(onboarding);
     }
 
     /// Ensures a live coordinator exists for `project`: returns it if already live, resumes it

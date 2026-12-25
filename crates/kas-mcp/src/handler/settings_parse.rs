@@ -34,6 +34,7 @@ fn parse_one(index: usize, value: &Value) -> Result<ChangeKind, String> {
         .map_err(|err| format!("item {index}: invalid {kind}: {err}"))?;
     reject_absolute_import(index, &parsed)?;
     reject_copy_target(index, &parsed)?;
+    reject_icon_path(index, &parsed)?;
     Ok(parsed)
 }
 
@@ -50,6 +51,7 @@ fn known_kind(kind: &str) -> bool {
             | "set_repo_roles"
             | "set_repo_access"
             | "set_primary_repo"
+            | "set_project_icon"
     )
 }
 
@@ -64,6 +66,14 @@ fn reject_copy_target(index: usize, kind: &ChangeKind) -> Result<(), String> {
             "item {index}: CopyAttachment target must be relative to the repo"
         ))
     }
+}
+
+fn reject_icon_path(index: usize, kind: &ChangeKind) -> Result<(), String> {
+    if !matches!(kind, ChangeKind::SetProjectIcon { .. }) {
+        return Ok(());
+    }
+    kind.validate()
+        .map_err(|err| format!("item {index}: SetProjectIcon {err}"))
 }
 
 fn reject_absolute_import(index: usize, kind: &ChangeKind) -> Result<(), String> {
@@ -141,6 +151,23 @@ mod tests {
             access.as_slice(),
             [ChangeKind::SetRepoAccess { .. }]
         ));
+        let icon = parse_change_items(&[json!({
+            "type": "set_project_icon",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "relative": "assets/logo.png"
+        })])
+        .expect("icon");
+        assert!(matches!(
+            icon.as_slice(),
+            [ChangeKind::SetProjectIcon { .. }]
+        ));
+        let svg = parse_change_items(&[json!({
+            "type": "set_project_icon",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "relative": "assets/logo.svg"
+        })])
+        .expect_err("svg");
+        assert!(svg.contains("png"), "{svg}");
         let primary = parse_change_items(&[json!({
             "type": "set_primary_repo",
             "repo": "00000000-0000-0000-0000-000000000007"

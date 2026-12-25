@@ -179,7 +179,15 @@ from?: Array<string>,
 /**
  * Requested roles.
  */
-roles: Array<string>, } | { "type": "set_primary_repo", 
+roles: Array<string>, } | { "type": "set_project_icon", 
+/**
+ * Repository that holds the image.
+ */
+repo: RepoId, 
+/**
+ * Image path relative to the repo root.
+ */
+relative: string, } | { "type": "set_primary_repo", 
 /**
  * Repository that becomes primary.
  */

@@ -1,10 +1,11 @@
 //! What a changeset item does, who proposed it, and whether it is safe.
 
-use super::copy_target::{target_has_hidden_component, validate_copy_target};
+use super::class_rules::{raises_autonomy, repo_roles_class, roles_class};
+use super::copy_target::{target_has_hidden_component, validate_copy_target, validate_icon_source};
 use crate::{
-    AgentId, AttachmentId, AutonomyMode, AutonomyPolicy, DomainError, McpServerInput,
-    McpServerName, ModelChoice, RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv,
-    SecretId, SecretImportItem, SecretName, SkillInput, SkillName, TaskId,
+    AgentId, AttachmentId, AutonomyPolicy, DomainError, McpServerInput, McpServerName, ModelChoice,
+    RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId, SecretImportItem,
+    SecretName, SkillInput, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -181,6 +182,14 @@ pub enum ChangeKind {
         /// Requested access.
         access: RepoAccess,
     },
+    /// Use a PNG/JPEG file from a repository as the project icon. Safe; undo restores the
+    /// previous icon. Applies only over the default monogram icon.
+    SetProjectIcon {
+        /// Repository that holds the image.
+        repo: RepoId,
+        /// Image path relative to the repo root.
+        relative: PathBuf,
+    },
     /// Choose the project's primary repository. Sensitive.
     SetPrimaryRepo {
         /// Repository that becomes primary.
@@ -205,7 +214,8 @@ impl ChangeKind {
             | Self::SetMcpServerEnabled { enabled: false, .. }
             | Self::RemoveMcpServer { .. }
             | Self::RemoveSkill { .. }
-            | Self::AttachSkill { .. } => ChangeClass::Safe,
+            | Self::AttachSkill { .. }
+            | Self::SetProjectIcon { .. } => ChangeClass::Safe,
             Self::ImportSecrets { .. }
             | Self::AddMcpServer { .. }
             | Self::SetMcpServerEnabled { enabled: true, .. }
@@ -241,60 +251,17 @@ impl ChangeKind {
         }
     }
 
-    /// Rejects kinds whose fields cannot be stored (copy targets that leave the repo).
+    /// Rejects kinds whose fields cannot be stored (paths that leave the repo).
     ///
     /// # Errors
-    /// [`DomainError::Invalid`] when a [`Self::CopyAttachment`] target is empty, absolute,
-    /// has a drive prefix, contains `..`, or has a `.git` component.
+    /// [`DomainError::Invalid`] when a [`Self::CopyAttachment`] target or a
+    /// [`Self::SetProjectIcon`] path is empty, absolute, has a drive prefix, contains `..`,
+    /// or has a `.git` component, or when the icon is not a PNG/JPEG file.
     pub fn validate(&self) -> Result<(), DomainError> {
         match self {
             Self::CopyAttachment { target, .. } => validate_copy_target(target),
+            Self::SetProjectIcon { relative, .. } => validate_icon_source(relative),
             _ => Ok(()),
         }
-    }
-}
-
-fn roles_class(from: &RoleFilter, roles: &RoleFilter) -> ChangeClass {
-    if roles.is_subset_of(from) {
-        ChangeClass::Safe
-    } else {
-        ChangeClass::Sensitive
-    }
-}
-
-fn repo_roles_class(from: &[RoleName], roles: &[RoleName]) -> ChangeClass {
-    if roles.is_empty() {
-        return ChangeClass::Safe;
-    }
-    if from.is_empty() {
-        return ChangeClass::Sensitive;
-    }
-    roles_class(
-        &RoleFilter::Roles(from.to_vec()),
-        &RoleFilter::Roles(roles.to_vec()),
-    )
-}
-
-fn raises_autonomy(current: &AutonomyPolicy, next: &AutonomyPolicy) -> bool {
-    mode_rank(next.mode()) > mode_rank(current.mode())
-        || cap_raised(current.budget().max_tokens, next.budget().max_tokens)
-        || cap_raised(current.budget().max_minutes, next.budget().max_minutes)
-        || next.max_consecutive_failures() > current.max_consecutive_failures()
-}
-
-fn mode_rank(mode: AutonomyMode) -> u8 {
-    match mode {
-        AutonomyMode::Manual => 0,
-        AutonomyMode::Semi => 1,
-        AutonomyMode::Auto => 2,
-    }
-}
-
-/// `None` means unlimited, so `Some → None` is a raise and `None → Some` is a lower.
-fn cap_raised<T: PartialOrd>(current: Option<T>, next: Option<T>) -> bool {
-    match (current, next) {
-        (Some(_), None) => true,
-        (Some(old), Some(new)) => new > old,
-        (None, _) => false,
     }
 }

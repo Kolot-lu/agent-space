@@ -127,6 +127,43 @@ fn env_files_keep_keys_and_never_values() {
 }
 
 #[test]
+fn default_local_test_and_example_env_files_are_all_found() {
+    let root = temp_dir("env-four");
+    write(
+        &root.join(".env"),
+        "SHARED_KEY=fake-a\nDEFAULT_ONLY=fake-b\n",
+    );
+    write(
+        &root.join(".env.local"),
+        "SHARED_KEY=fake-c\nLOCAL_ONLY=fake-d\n",
+    );
+    write(
+        &root.join(".env.test"),
+        "SHARED_KEY=fake-e\nTEST_ONLY=fake-f\n",
+    );
+    write(&root.join(".env.example"), "SHARED_KEY=\nDEFAULT_ONLY=\n");
+    write(&root.join("env.test"), "NOT_AN_ENV_FILE=fake-g\n");
+    let findings = detect_repo(&root).expect("detect");
+    let found: Vec<(String, &str, bool, usize)> = findings
+        .env_files
+        .iter()
+        .map(|file| {
+            let path = file.path.to_string_lossy().into_owned();
+            (path, file.env.as_str(), file.example, file.keys.len())
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (".env".to_owned(), "default", false, 2),
+            (".env.example".to_owned(), "default", true, 2),
+            (".env.local".to_owned(), "local", false, 2),
+            (".env.test".to_owned(), "test", false, 2),
+        ]
+    );
+}
+
+#[test]
 fn detects_mcp_configs_from_two_places() {
     let root = temp_dir("mcp");
     write(

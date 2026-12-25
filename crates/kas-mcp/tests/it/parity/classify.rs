@@ -125,6 +125,7 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         }
         Command::RemoveTemplate { .. } => Parity::UiOnly("deletes a user's saved template"),
         Command::GetOnboardingFindings { .. } => Parity::Tool("get_onboarding_findings"),
+        Command::GetOnboardingStatus { .. } => Parity::Tool("get_project_settings"),
         Command::ListFeed { .. } | Command::ListReports { .. } => Parity::UiOnly(
             "project feed and reports for the app; post_status is the MCP write side",
         ),
@@ -615,6 +616,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::UndoChange { .. } => "UndoChange",
         Command::OnboardProject { .. } => "OnboardProject",
         Command::GetOnboardingFindings { .. } => "GetOnboardingFindings",
+        Command::GetOnboardingStatus { .. } => "GetOnboardingStatus",
         Command::ListTemplates => "ListTemplates",
         Command::GetTemplate { .. } => "GetTemplate",
         Command::ImportTemplate { .. } => "ImportTemplate",

@@ -1680,6 +1680,12 @@ pub enum Command {
         /// Onboarding changeset id.
         id: ChangesetId,
     },
+    /// Reads when onboarding last ran for `project`.
+    /// Returns [`CommandOutput::OnboardingStatus`](crate::CommandOutput::OnboardingStatus).
+    GetOnboardingStatus {
+        /// Project to read.
+        project: ProjectId,
+    },
     /// Reads the project settings snapshot for the settings screens.
     /// Returns [`CommandOutput::ProjectSettings`](crate::CommandOutput::ProjectSettings).
     GetProjectSettings {

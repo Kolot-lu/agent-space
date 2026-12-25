@@ -36,6 +36,20 @@ pub(crate) fn validate_copy_target(target: &Path) -> Result<(), DomainError> {
     Ok(())
 }
 
+/// Repo-relative path of a PNG or JPEG file that can become the project icon.
+pub(crate) fn validate_icon_source(path: &Path) -> Result<(), DomainError> {
+    validate_copy_target(path).map_err(|_| invalid_icon("must be a path inside the repo"))?;
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
+    if crate::IconFormat::from_file_name(name).is_some_and(crate::IconFormat::usable) {
+        Ok(())
+    } else {
+        Err(invalid_icon("must be a .png, .jpg or .jpeg file"))
+    }
+}
+
 pub(crate) fn target_has_hidden_component(target: &Path) -> bool {
     target_parts(&target.to_string_lossy()).any(|part| part.starts_with('.'))
 }
@@ -56,6 +70,13 @@ fn looks_absolute_or_prefixed(text: &str) -> bool {
 fn invalid_target(reason: &'static str) -> DomainError {
     DomainError::Invalid {
         field: "target",
+        reason,
+    }
+}
+
+fn invalid_icon(reason: &'static str) -> DomainError {
+    DomainError::Invalid {
+        field: "relative",
         reason,
     }
 }

@@ -1,6 +1,8 @@
 //! Changeset use cases: propose, approve, reject, retry, undo and settings reads.
 
+mod access;
 mod apply;
+mod apply_identity;
 mod apply_repo;
 mod apply_tooling;
 mod normalize;
@@ -12,6 +14,7 @@ mod view;
 mod view_helpers;
 mod view_types;
 
+pub(crate) use apply::one_line_error;
 pub use service::{ChangesetService, ChangesetTargets};
 pub use view_types::{
     ChangesetBrief, MySettings, ProjectSettingsView, RepoView, RoleModelSource, RoleModelView,

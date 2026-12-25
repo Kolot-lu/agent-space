@@ -10,6 +10,7 @@ mod resolve;
 mod service;
 mod types;
 
+pub(crate) use env::is_imported;
 pub use redact_repos::{
     RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,
 };

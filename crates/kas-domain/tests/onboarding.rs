@@ -4,8 +4,9 @@
 
 use kas_domain::test_support::abs_path;
 use kas_domain::{
-    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
-    RuleFileFormat, RuleFileFound, SkillFound, StackItem, StackKind,
+    CommandFound, CommandKind, EnvFileFound, EnvSkipReason, GitInfo, IconFormat, IconFound,
+    McpConfigFound, PlanFileFound, RepoFindings, RuleFileFormat, RuleFileFound, SkillFound,
+    StackItem, StackKind,
 };
 use std::path::PathBuf;
 
@@ -41,6 +42,8 @@ fn sample_findings() -> RepoFindings {
             example: false,
             keys: vec!["API_TOKEN".into()],
             skipped_lines: 0,
+            offered: true,
+            skip_reason: Some(EnvSkipReason::AlreadyImported),
         }],
         mcp_configs: vec![McpConfigFound {
             path: PathBuf::from(".mcp.json"),
@@ -61,6 +64,11 @@ fn sample_findings() -> RepoFindings {
             kind: CommandKind::Format,
             command: "cargo fmt".into(),
             source: PathBuf::from("Cargo.toml"),
+        }],
+        icons: vec![IconFound {
+            path: PathBuf::from("assets/logo.png"),
+            format: IconFormat::Png,
+            size: 2048,
         }],
         truncated: false,
     }

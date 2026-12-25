@@ -1,6 +1,7 @@
 //! Project rules: scope, glob matching, metadata, apply check, hygiene and import.
 
 mod check;
+mod dedupe;
 mod glob;
 mod hygiene;
 mod import;
@@ -12,6 +13,7 @@ mod scope;
 use crate::{PlanNodeId, RoleName};
 
 pub use check::{CheckKind, DaemonCheck, RuleCheck};
+pub use dedupe::{rule_dedupe_key, rule_text_key, rule_title_key};
 pub use glob::RuleGlob;
 pub use hygiene::{
     CHECK_ISSUE_CAP, CONFLICT_MIN_SIMILARITY, CORRECTION_SIMILARITY, DUPLICATE_MIN_SIMILARITY,

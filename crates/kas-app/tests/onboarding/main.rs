@@ -2,13 +2,19 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod env_set;
+mod extras;
 mod files;
+mod rerun;
 mod support;
 
 use kas_app::{AppError, RuleFilter};
 use kas_domain::{ChangeAuthor, ChangeKind, Changeset, ItemStatus, RecordStatus};
 use std::fmt::Write as _;
-use support::{Fx, SECRET, empty_findings, env_file, fixture, rule_file};
+use support::{
+    Fx, SECRET, agents_findings, empty_findings, env_file, fixture, numbered_titles, rule_file,
+    seed_findings,
+};
 
 fn agents_list(titles: &[&str]) -> String {
     let mut text = String::new();
@@ -41,29 +47,23 @@ fn seed_two_repos(fx: &Fx) {
     fx.detector.insert(fx.path_b.clone(), second);
 }
 
+fn status_filter(status: RecordStatus) -> RuleFilter {
+    RuleFilter {
+        statuses: vec![status],
+        tag: None,
+        scope: None,
+    }
+}
+
 async fn rule_counts(fx: &Fx) -> (usize, usize) {
     let proposed = fx
         .rules
-        .list(
-            fx.project,
-            RuleFilter {
-                statuses: vec![RecordStatus::Proposed],
-                tag: None,
-                scope: None,
-            },
-        )
+        .list(fx.project, status_filter(RecordStatus::Proposed))
         .await
         .expect("proposed");
     let active = fx
         .rules
-        .list(
-            fx.project,
-            RuleFilter {
-                statuses: vec![RecordStatus::Active],
-                tag: None,
-                scope: None,
-            },
-        )
+        .list(fx.project, status_filter(RecordStatus::Active))
         .await
         .expect("active");
     (proposed.len(), active.len())
@@ -148,16 +148,10 @@ async fn onboard_two_repos_builds_one_changeset() {
 #[tokio::test]
 async fn rule_cap_stops_at_one_hundred() {
     let fx = fixture().await;
-    let titles: Vec<String> = (0..110)
-        .map(|n| format!("Keep unique onboarding rule {n:03}"))
-        .collect();
+    let titles = numbered_titles(110);
     let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
     fx.files.set_content("AGENTS.md", agents_list(&refs));
-    let mut first = empty_findings(&fx.path_a);
-    first.rule_files = vec![rule_file("AGENTS.md")];
-    fx.detector.insert(fx.path_a.clone(), first);
-    fx.detector
-        .insert(fx.path_b.clone(), empty_findings(&fx.path_b));
+    seed_findings(&fx, agents_findings(&fx));
     let sheet = onboard_sheet(&fx).await;
     let rules = sheet
         .items()

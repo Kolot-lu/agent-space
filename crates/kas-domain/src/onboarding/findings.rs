@@ -1,5 +1,6 @@
 //! Typed results of a repository onboarding scan.
 
+use super::icons::IconFound;
 use crate::RuleFileFormat;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -25,6 +26,9 @@ pub struct RepoFindings {
     pub plan_files: Vec<PlanFileFound>,
     /// Inferred test/lint/build/format commands.
     pub commands: Vec<CommandFound>,
+    /// Logo and icon files, best candidate first.
+    #[serde(default)]
+    pub icons: Vec<IconFound>,
     /// True when the walk stopped at the entry cap.
     pub truncated: bool,
 }
@@ -95,6 +99,42 @@ pub struct EnvFileFound {
     pub keys: Vec<String>,
     /// Lines the dotenv parser skipped.
     pub skipped_lines: usize,
+    /// True when onboarding offered this file for a secrets import.
+    #[serde(default)]
+    pub offered: bool,
+    /// Why onboarding did not offer this file, when it did not.
+    #[serde(default)]
+    pub skip_reason: Option<EnvSkipReason>,
+}
+
+/// Why an environment file was not offered for import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnvSkipReason {
+    /// `.example` / `.sample` / `.template` / `.dist` file: placeholders, not values.
+    Example,
+    /// The file has no keys.
+    NoKeys,
+    /// No key is a valid secret name.
+    InvalidKeys,
+    /// The environment label from the file name is not valid.
+    InvalidEnv,
+    /// Every key is already in the vault.
+    AlreadyImported,
+}
+
+impl EnvSkipReason {
+    /// Short human text for notes and findings.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Example => "example file",
+            Self::NoKeys => "no keys",
+            Self::InvalidKeys => "no valid key names",
+            Self::InvalidEnv => "invalid environment name",
+            Self::AlreadyImported => "all keys already imported",
+        }
+    }
 }
 
 /// An MCP configuration file and the server names it declares.

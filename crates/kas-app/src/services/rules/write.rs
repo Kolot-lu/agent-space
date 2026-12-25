@@ -256,7 +256,7 @@ fn restore_supersedes(record: &MemoryRecord, previous: MemoryRecordId) -> AppRes
     )?)
 }
 
-fn rewrite_fields(record: &MemoryRecord, input: &RuleInput) -> AppResult<MemoryRecord> {
+pub(super) fn rewrite_fields(record: &MemoryRecord, input: &RuleInput) -> AppResult<MemoryRecord> {
     Ok(MemoryRecord::restore(
         record.id(),
         record.project(),

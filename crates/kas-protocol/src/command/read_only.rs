@@ -100,6 +100,7 @@ classify!(
         ListChangesets { .. },
         GetChangeset { .. },
         GetOnboardingFindings { .. },
+        GetOnboardingStatus { .. },
         GetProjectSettings { .. },
         ListMcpServers { .. },
         ListMcpCatalog,

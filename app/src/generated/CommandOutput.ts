@@ -43,6 +43,7 @@ import type { ModelStatsDto } from "./ModelStatsDto";
 import type { NodeDetail } from "./NodeDetail";
 import type { NotifyEventDto } from "./NotifyEventDto";
 import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
+import type { OnboardingRunDto } from "./OnboardingRunDto";
 import type { Overlap } from "./Overlap";
 import type { PairedClientDto } from "./PairedClientDto";
 import type { PairingCodeDto } from "./PairingCodeDto";
@@ -632,7 +633,11 @@ findings: OnboardingFindingsDto, } | { "type": "onboarding_findings",
 /**
  * Findings payload.
  */
-findings: OnboardingFindingsDto, } | { "type": "project_settings", 
+findings: OnboardingFindingsDto, } | { "type": "onboarding_status", 
+/**
+ * Latest run.
+ */
+last: OnboardingRunDto | null, } | { "type": "project_settings", 
 /**
  * Settings read model.
  */

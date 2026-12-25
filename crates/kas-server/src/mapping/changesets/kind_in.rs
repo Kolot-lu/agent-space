@@ -126,6 +126,17 @@ fn repo_kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
                 .map(crate::mapping::ids::parse_repo_id)
                 .transpose()?,
         }),
+        ChangeKindDto::SetProjectIcon { repo, relative } => {
+            let kind = ChangeKind::SetProjectIcon {
+                repo: crate::mapping::ids::parse_repo_id(&repo)?,
+                relative: relative.into(),
+            };
+            kind.validate().map_err(|err| ApiError {
+                code: kas_protocol::ErrorCode::BadRequest,
+                message: err.to_string(),
+            })?;
+            Ok(kind)
+        }
         _ => Err(ApiError {
             code: kas_protocol::ErrorCode::BadRequest,
             message: "unexpected change kind".into(),

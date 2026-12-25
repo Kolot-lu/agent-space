@@ -140,6 +140,13 @@ pub(super) fn assemble_services(
     );
     let preview = super::preview::build(&deps, &graph.agents, store, preview_ports);
     graph.agents.bind_preview(&preview);
+    let coordinator = Arc::new(CoordinatorService::new(
+        deps,
+        Arc::clone(&graph.agents),
+        Arc::clone(&graph.mailbox),
+        Arc::clone(&ready.settings),
+    ));
+    coordinator.bind_onboarding(Arc::clone(&wired.onboarding));
     Ok(AppServices {
         transfer,
         changesets: wired.changesets,
@@ -191,12 +198,7 @@ pub(super) fn assemble_services(
         plan: ready.plan,
         embedder: ready.memory_stack.embedder,
         data_dir: ready.data_dir,
-        coordinator: Arc::new(CoordinatorService::new(
-            deps,
-            graph.agents,
-            graph.mailbox,
-            ready.settings,
-        )),
+        coordinator,
         local_offset: ready.local_offset,
         processes: ready.processes,
     })

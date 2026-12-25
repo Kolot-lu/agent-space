@@ -1,6 +1,6 @@
 //! Behaviour suite for [`OnboardingRepo`].
 
-use crate::ports::{ChangesetRepo, OnboardingRepo, ProjectRepo};
+use crate::ports::{ChangesetRepo, OnboardingRepo, OnboardingRun, ProjectRepo};
 use crate::testing::suites::helpers::{save_suite_project, unwrap_ok};
 use kas_domain::test_support::abs_path;
 use kas_domain::{
@@ -29,20 +29,58 @@ pub async fn run(
 
     let missing = ChangesetId::from_uuid(Uuid::from_u128(90));
     assert_eq!(unwrap_ok(repo.get(missing).await).flatten(), None);
+    assert_eq!(unwrap_ok(repo.latest(project).await).flatten(), None);
 
     let first = sample_findings("API_TOKEN", 1);
-    assert!(repo.save(sheet.id(), project, &first).await.is_ok());
+    assert!(repo.save(sheet.id(), project, at(10), &first).await.is_ok());
     assert_eq!(
         unwrap_ok(repo.get(sheet.id()).await).flatten(),
         Some(first.clone())
     );
 
     let second = sample_findings("OTHER_KEY", 2);
-    assert!(repo.save(sheet.id(), project, &second).await.is_ok());
+    assert!(
+        repo.save(sheet.id(), project, at(20), &second)
+            .await
+            .is_ok()
+    );
     assert_eq!(
         unwrap_ok(repo.get(sheet.id()).await).flatten(),
         Some(second)
     );
+    assert_eq!(
+        unwrap_ok(repo.latest(project).await).flatten(),
+        Some(OnboardingRun {
+            changeset: sheet.id(),
+            at: at(20),
+        })
+    );
+    run_latest(changesets, repo, project).await;
+}
+
+/// A newer run wins; another project's runs are not seen.
+async fn run_latest(changesets: &dyn ChangesetRepo, repo: &dyn OnboardingRepo, project: ProjectId) {
+    let Some(newer) = must_changeset(3, project) else {
+        return;
+    };
+    assert!(changesets.save(&newer).await.is_ok());
+    let findings = sample_findings("NEWER", 4);
+    assert!(
+        repo.save(newer.id(), project, at(30), &findings)
+            .await
+            .is_ok()
+    );
+    let latest = unwrap_ok(repo.latest(project).await).flatten();
+    assert_eq!(
+        latest.map(|run| (run.changeset, run.at)),
+        Some((newer.id(), at(30)))
+    );
+    let other = ProjectId::from_uuid(Uuid::from_u128(73));
+    assert_eq!(unwrap_ok(repo.latest(other).await).flatten(), None);
+}
+
+fn at(seconds: i64) -> OffsetDateTime {
+    OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds)
 }
 
 /// Project delete removes stored findings.
@@ -61,7 +99,7 @@ pub async fn run_project_delete(
     };
     assert!(changesets.save(&sheet).await.is_ok());
     assert!(
-        repo.save(sheet.id(), project, &sample_findings("KEEP", 3))
+        repo.save(sheet.id(), project, at(1), &sample_findings("KEEP", 3))
             .await
             .is_ok()
     );
@@ -86,6 +124,7 @@ fn sample_findings(key: &str, n: u128) -> Vec<(RepoId, RepoFindings)> {
         RepoId::from_uuid(Uuid::from_u128(100 + n)),
         RepoFindings {
             root: abs_path(format!("onboarding-suite-{n}")),
+            icons: Vec::new(),
             git: None,
             stack: Vec::new(),
             rule_files: Vec::new(),
@@ -95,6 +134,8 @@ fn sample_findings(key: &str, n: u128) -> Vec<(RepoId, RepoFindings)> {
                 example: false,
                 keys: vec![key.to_owned()],
                 skipped_lines: 0,
+                offered: false,
+                skip_reason: None,
             }],
             mcp_configs: Vec::new(),
             skills: Vec::new(),

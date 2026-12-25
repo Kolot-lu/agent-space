@@ -10,7 +10,7 @@ mod view;
 
 pub(crate) use kind::{changeset, parse_changeset_id};
 pub(crate) use kind_in::kinds_in;
-pub(crate) use view::{findings, section_in, settings_view};
+pub(crate) use view::{findings, onboarding_run, section_in, settings_view};
 
 use kas_domain::{self as domain, ChangeAuthor, ItemStatus};
 use kas_protocol::{self as wire, ChangeAuthorDto, ChangeItemDto, ItemStatusDto};

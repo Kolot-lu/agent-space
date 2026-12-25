@@ -17,8 +17,8 @@ mod rank;
 mod text;
 
 pub use detect::{
-    CommandFound, CommandKind, EnvFileFound, GitInfo, McpConfigFound, PlanFileFound, RepoFindings,
-    RuleFileFound, SkillFound, StackItem, StackKind, detect_repo,
+    CommandFound, CommandKind, EnvFileFound, GitInfo, IconFormat, IconFound, McpConfigFound,
+    PlanFileFound, RepoFindings, RuleFileFound, SkillFound, StackItem, StackKind, detect_repo,
 };
 pub use detector::IndexRepoDetector;
 pub use error::IndexError;

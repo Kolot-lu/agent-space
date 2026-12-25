@@ -90,6 +90,7 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
     case "attach_skill":
       return "tooling";
     case "copy_attachment":
+    case "set_project_icon":
       return "files";
   }
 }
@@ -147,6 +148,8 @@ function labelOf(kind: ChangeKindDto): string {
       return repoAccessLabel(kind);
     case "set_primary_repo":
       return `Set primary repo ${kind.name || kind.repo}`;
+    case "set_project_icon":
+      return `Set project icon from ${kind.relative}`;
   }
 }
 
@@ -179,6 +182,8 @@ function sourceOf(kind: ChangeKindDto): string {
       return kind.name;
     case "copy_attachment":
       return kind.target;
+    case "set_project_icon":
+      return kind.relative;
     case "set_repo_roles":
     case "set_repo_access":
     case "set_primary_repo":
