@@ -99,30 +99,37 @@ export function TaskDetail(props: TaskDetailProps) {
   effect(() => {
     const task = props.task;
     const print = taskFingerprint(task);
-    liveTaskStatus.set(task.status);
-    liveStatus.set(taskStatusKind(task.status));
-    liveStatusLabel.set(taskStatusLabel(task.status));
-    liveTitle.set(task.title);
-    liveRole.set(task.role);
-    liveSummary.set(task.summary);
-    liveSpec.set(task.spec);
-    liveFingerprint.set(print);
-    if (boundId !== task.id) {
-      boundId = task.id;
-      tab.set(task.status.type === "review" ? "review" : "spec");
-      reviewTarget.set(null);
-      reviewError.set(null);
-      loadedFingerprint.set(null);
-      outcome.set(null);
-      comment.set("");
-      busy.set(false);
-      sendError.set(null);
-      actionError.set(null);
-    } else if (loadedFingerprint() != null && loadedFingerprint() !== print) {
-      loadedFingerprint.set(null);
-    }
-    void loadReviewIfNeeded(props.client, task, reviewSignals, {
-      fingerprint: print,
+    // The review load decides from these; reading them keeps the effect subscribed.
+    tab();
+    loadedFingerprint();
+    reviewTarget();
+    // Writes land after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      liveTaskStatus.set(task.status);
+      liveStatus.set(taskStatusKind(task.status));
+      liveStatusLabel.set(taskStatusLabel(task.status));
+      liveTitle.set(task.title);
+      liveRole.set(task.role);
+      liveSummary.set(task.summary);
+      liveSpec.set(task.spec);
+      liveFingerprint.set(print);
+      if (boundId !== task.id) {
+        boundId = task.id;
+        tab.set(task.status.type === "review" ? "review" : "spec");
+        reviewTarget.set(null);
+        reviewError.set(null);
+        loadedFingerprint.set(null);
+        outcome.set(null);
+        comment.set("");
+        busy.set(false);
+        sendError.set(null);
+        actionError.set(null);
+      } else if (loadedFingerprint() != null && loadedFingerprint() !== print) {
+        loadedFingerprint.set(null);
+      }
+      void loadReviewIfNeeded(props.client, task, reviewSignals, {
+        fingerprint: print,
+      });
     });
   });
 

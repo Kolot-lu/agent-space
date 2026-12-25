@@ -1,4 +1,4 @@
-import { Text, View, effect, signal } from "nsh";
+import { Text, View, linkedSignal, signal } from "nsh";
 import { prModeNote } from "../../api";
 import type { ProjectRepo } from "../../generated";
 import { Button, TextInput } from "../../ui";
@@ -35,11 +35,8 @@ function RepoChecksCard(props: {
   readonly repo: ProjectRepo;
   readonly controller: RepositoriesController;
 }) {
-  const drafts = signal<MergeCheckDraft[]>(draftsFromRepo(props.repo));
+  const drafts = linkedSignal<MergeCheckDraft[]>(() => draftsFromRepo(props.repo));
   const error = signal<string | null>(null);
-  effect(() => {
-    drafts.set(draftsFromRepo(props.repo));
-  });
   return (
     <View
       testID={`repositories-checks-${props.repo.name}`}

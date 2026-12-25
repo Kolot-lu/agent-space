@@ -52,18 +52,31 @@ export function createAgentQuestions(options: {
   effect(() => {
     const agent = options.agent();
     const client = options.client();
-    questions.set([]);
+    let stale = false;
+    // Reset and load after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (stale) {
+        return;
+      }
+      questions.set([]);
+      if (agent != null && client != null) {
+        void load();
+      }
+    });
     if (agent == null || client == null) {
+      cleanup(() => {
+        stale = true;
+      });
       return;
     }
     const project: ProjectId = agent.project_id;
-    void load();
     const unsubscribe = client.subscribe((event: Event) => {
       if (event.type === "question_changed" && event.project === project) {
         void load();
       }
     });
     cleanup(() => {
+      stale = true;
       generation += 1;
       unsubscribe();
     });

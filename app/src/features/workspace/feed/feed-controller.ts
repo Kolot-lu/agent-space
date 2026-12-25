@@ -164,13 +164,21 @@ export function createFeedController(options: {
   effect(() => {
     options.project().id;
     const client = options.client();
-    entries.set([]);
-    reports.set([]);
-    questions.set([]);
-    hasMore.set(false);
-    void loadAll();
+    let stale = false;
+    // Reset and load after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (stale) {
+        return;
+      }
+      entries.set([]);
+      reports.set([]);
+      questions.set([]);
+      hasMore.set(false);
+      void loadAll();
+    });
     const unsubscribe = client.subscribe(applyEvent);
     cleanup(() => {
+      stale = true;
       generation += 1;
       questionTick += 1;
       unsubscribe();

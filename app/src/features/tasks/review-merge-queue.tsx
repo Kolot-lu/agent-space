@@ -51,7 +51,9 @@ export function ReviewMergeQueue(props: ReviewMergeQueueProps) {
   });
 
   effect(() => {
-    props.onHeldChange?.(taskHoldsQueue(props.task, entries()));
+    const held = taskHoldsQueue(props.task, entries());
+    // The host writes its state in the callback: not inside this run.
+    queueMicrotask(() => props.onHeldChange?.(held));
   });
 
   return (

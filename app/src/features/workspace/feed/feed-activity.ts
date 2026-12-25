@@ -46,7 +46,11 @@ export function createFeedActivity(options: {
   effect(() => {
     const agentId = options.coordinatorId();
     const client = untracked(() => options.client());
-    if (agentId !== boundId) {
+    // Reset and load after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (agentId === boundId) {
+        return;
+      }
       boundId = agentId;
       loadGen += 1;
       history.set([]);
@@ -58,7 +62,7 @@ export function createFeedActivity(options: {
         historyReady.set(false);
         void loadHistory(client, agentId);
       }
-    }
+    });
     if (agentId == null) {
       return;
     }

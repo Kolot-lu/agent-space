@@ -1,3 +1,4 @@
+import { afterReactiveRun } from "../../ui/after-run";
 import { signal } from "nsh";
 import type { DaemonClient } from "../../api/client";
 import { errorMessage } from "../../api/errors";
@@ -195,6 +196,10 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
     if (cached != null) {
       return cached;
     }
+    if (providersInflight != null) {
+      return providersInflight;
+    }
+    await afterReactiveRun();
     if (providersInflight != null) {
       return providersInflight;
     }

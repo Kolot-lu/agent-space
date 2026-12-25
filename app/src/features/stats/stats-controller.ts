@@ -1,3 +1,4 @@
+import { afterReactiveRun } from "../../ui/after-run";
 import { signal } from "nsh";
 import {
   errorMessage,
@@ -70,6 +71,7 @@ export function createStatsController(
 
   async function reload(): Promise<void> {
     const client = getClient();
+    await afterReactiveRun();
     if (client == null) {
       return;
     }

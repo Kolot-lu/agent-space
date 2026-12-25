@@ -1,4 +1,4 @@
-import { cleanup, effect, signal } from "nsh";
+import { cleanup, effect, linkedSignal } from "nsh";
 import { onPlanChanged, type DaemonClient } from "../../api";
 import type { Project, Task, TaskId } from "../../generated";
 import {
@@ -34,15 +34,20 @@ export function bindTaskFilters(props: {
   readonly project: () => Project;
   readonly tasks: () => readonly Task[] | null;
 }): TaskFilterState {
-  const selected = signal<TaskFilters>(NO_FILTERS);
-  const links = signal<TaskPlanLinks>(NO_PLAN_LINKS);
+  // Both follow the project: a new project starts from a clean slate.
+  const selected = linkedSignal<TaskFilters>(() => {
+    props.project();
+    return NO_FILTERS;
+  });
+  const links = linkedSignal<TaskPlanLinks>(() => {
+    props.project();
+    return NO_PLAN_LINKS;
+  });
 
   effect(() => {
     const project = props.project().id;
     const client = props.client;
     let live = true;
-    selected.set(NO_FILTERS);
-    links.set(NO_PLAN_LINKS);
     const load = () =>
       void loadTaskPlanLinks(client, project)
         .then((next) => {

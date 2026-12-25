@@ -73,11 +73,14 @@ export function TasksQueue(props: TasksQueueProps) {
   effect(() => {
     const client = props.client;
     const project = props.project;
-    loading.set(true);
-    void loadPrModeRepos(client, project.id).then((modes) => prMode.set(modes));
-    void reloadTasksQueue(client, project, entries, repos, error).finally(() =>
-      loading.set(false),
-    );
+    // Start after this run: the loads write signals straight away.
+    queueMicrotask(() => {
+      loading.set(true);
+      void loadPrModeRepos(client, project.id).then((modes) => prMode.set(modes));
+      void reloadTasksQueue(client, project, entries, repos, error).finally(() =>
+        loading.set(false),
+      );
+    });
     const stop = onMergeQueueChanged(client, (changedProject, entry) => {
       if (changedProject !== project.id) {
         return;

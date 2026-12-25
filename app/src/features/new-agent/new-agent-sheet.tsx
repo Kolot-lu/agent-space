@@ -145,9 +145,12 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
   function setResolvedChoice(model: ModelChoice): void {
     applyingResolved = true;
     choice.set(copyChoice(model));
-    queueMicrotask(() => {
-      applyingResolved = false;
-    });
+    // Two hops: the picker reports its normalised value one microtask after this write.
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        applyingResolved = false;
+      }),
+    );
   }
 
   function onModelChange(next: ModelChoice): void {

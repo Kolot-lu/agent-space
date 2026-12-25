@@ -1,3 +1,4 @@
+import { afterReactiveRun } from "../../ui/after-run";
 import { cleanup, signal, untracked } from "nsh";
 import {
   errorMessage,
@@ -67,6 +68,7 @@ export function createResourcesProfileController(
 
   async function reload(): Promise<void> {
     const client = options.getClient();
+    await afterReactiveRun();
     if (client == null) {
       loading.set(false);
       return;

@@ -1,4 +1,4 @@
-import { Text, View, effect, signal } from "nsh";
+import { Text, View, effect, linkedSignal, resource, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import { getReviewerPolicy, setReviewerPolicy } from "../../api/reviewer";
 import type { ModelChoice, ModelOption, Project, ProviderInfo } from "../../generated";
@@ -23,22 +23,32 @@ export type ReviewerCardProps = {
  */
 export function ReviewerCard(props: ReviewerCardProps) {
   const catalog = createModelCatalog(props.client);
-  const enabled = signal(false);
-  const suggested = signal(true);
-  const choice = signal<ModelChoice | null>(null);
-  const loaded = signal(false);
+  const policy = resource(
+    () => props.project.id,
+    (projectId) => getReviewerPolicy(props.client, projectId),
+  );
+  // Each follows the loaded policy until the user edits it.
+  const enabled = linkedSignal(() => policy()?.enabled ?? false);
+  const suggested = linkedSignal(() => policy()?.choice == null);
+  const choice = linkedSignal<ModelChoice | null>(() => policy()?.choice ?? null);
+  const loaded = (): boolean => policy() != null;
   const saving = signal(false);
-  const loadError = signal<string | null>(null);
+  const pickError = signal<string | null>(null);
+  const loadError = (): string | null => {
+    const failed = policy.error();
+    return pickError() ?? (failed == null ? null : errorMessage(failed));
+  };
   const saveError = signal<string | null>(null);
 
   effect(() => {
-    void loadCard(props.client, props.project.id, catalog, {
-      enabled,
-      suggested,
-      choice,
-      loaded,
-      loadError,
-    });
+    const pinned = policy()?.choice;
+    if (pinned == null) {
+      return;
+    }
+    void catalog
+      .loadProviders()
+      .then(() => catalog.loadModels(pinned.provider))
+      .catch((caught: unknown) => pickError.set(errorMessage(caught)));
   });
 
   async function save(): Promise<void> {
@@ -60,7 +70,7 @@ export function ReviewerCard(props: ReviewerCardProps) {
       return;
     }
     suggested.set(false);
-    void ensureChoice(catalog, choice, loadError);
+    void ensureChoice(catalog, choice, pickError);
   }
 
   return (
@@ -145,38 +155,6 @@ function ErrorBanner(props: {
       <Text class="text-[13px] leading-[18px] text-foreground">{props.message()}</Text>
     </Banner>
   );
-}
-
-type LoadSignals = {
-  readonly enabled: { set: (value: boolean) => void };
-  readonly suggested: { set: (value: boolean) => void };
-  readonly choice: { set: (value: ModelChoice | null) => void };
-  readonly loaded: { set: (value: boolean) => void };
-  readonly loadError: { set: (value: string | null) => void };
-};
-
-async function loadCard(
-  client: DaemonClient,
-  projectId: string,
-  catalog: ReturnType<typeof createModelCatalog>,
-  signals: LoadSignals,
-): Promise<void> {
-  signals.loadError.set(null);
-  try {
-    const policy = await getReviewerPolicy(client, projectId);
-    signals.enabled.set(policy.enabled);
-    if (policy.choice != null) {
-      signals.suggested.set(false);
-      signals.choice.set(policy.choice);
-      await catalog.loadProviders();
-      await catalog.loadModels(policy.choice.provider);
-    } else {
-      signals.suggested.set(true);
-    }
-    signals.loaded.set(true);
-  } catch (caught) {
-    signals.loadError.set(errorMessage(caught));
-  }
 }
 
 async function ensureChoice(

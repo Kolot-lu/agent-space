@@ -1,4 +1,4 @@
-import { cleanup, effect, signal } from "nsh";
+import { cleanup, computed, effect, signal } from "nsh";
 import type { ProjectIconCache } from "../../api";
 import type { Project } from "../../generated";
 import { ProjectIcon, type ProjectIconSize } from "../../ui";
@@ -17,28 +17,33 @@ export type ResolvedProjectIconProps = {
  * {@link ProjectIcon} that pulls image bytes from the session cache when needed.
  */
 export function ResolvedProjectIcon(props: ResolvedProjectIconProps) {
-  const loaded = signal<string | null>(props.imageData ?? null);
-
-  effect(() => {
-    const project = props.project;
+  // `undefined`: the icon has to be fetched from the cache.
+  const direct = computed((): string | null | undefined => {
     const preset = props.imageData;
     if (preset != null && preset !== "") {
-      loaded.set(preset);
-      return;
+      return preset;
     }
-    if (project.icon.kind !== "image") {
-      loaded.set(null);
-      return;
+    if (props.project.icon.kind !== "image" || props.iconCache == null) {
+      return null;
     }
+    return undefined;
+  });
+  const fetched = signal<string | null>(null);
+  const loaded = (): string | null => {
+    const value = direct();
+    return value === undefined ? fetched() : value;
+  };
+
+  effect(() => {
     const cache = props.iconCache;
-    if (cache == null) {
-      loaded.set(null);
+    const id = props.project.id;
+    if (direct() !== undefined || cache == null) {
       return;
     }
     let cancelled = false;
-    void cache.getDataUrl(project.id).then((url) => {
+    void cache.getDataUrl(id).then((url) => {
       if (!cancelled) {
-        loaded.set(url);
+        fetched.set(url);
       }
     });
     cleanup(() => {

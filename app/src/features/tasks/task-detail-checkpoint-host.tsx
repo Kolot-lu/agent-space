@@ -79,15 +79,21 @@ export function TaskDetailCheckpointHost(
     const task = props.task;
     const print = props.fingerprint;
     const active = props.active;
-    if (boundId !== task.id) {
-      boundId = task.id;
-      reset();
-    } else if (loadedFingerprint() != null && loadedFingerprint() !== print) {
-      loadedFingerprint.set(null);
-    }
-    void loadCheckpointsIfNeeded(props.client, task, signals, {
-      fingerprint: print,
-      active,
+    // The load decides from these; reading them keeps the effect subscribed.
+    loadedFingerprint();
+    signals.checkpoints();
+    // Writes land after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (boundId !== task.id) {
+        boundId = task.id;
+        reset();
+      } else if (loadedFingerprint() != null && loadedFingerprint() !== print) {
+        loadedFingerprint.set(null);
+      }
+      void loadCheckpointsIfNeeded(props.client, task, signals, {
+        fingerprint: print,
+        active,
+      });
     });
   });
 

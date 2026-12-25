@@ -1,9 +1,16 @@
-import { Canvas, Image, Path2D, View, colorScheme, token } from "nsh";
+import { Canvas, Image, View, colorScheme, token } from "nsh";
 import appIconDark from "../../assets/logo/app-icon-dark-512.png";
 import appIconLight from "../../assets/logo/app-icon-light-512.png";
+import {
+  MARK_DOT_RADIUS,
+  MARK_DOT_REST,
+  MARK_LETTER,
+  MARK_LETTER_SMALL,
+  MARK_ORBIT,
+  MARK_ORBIT_SMALL,
+  MARK_TILT,
+} from "./mark-geometry";
 
-const MARK = new Path2D("M17 53 32 13 47 53");
-const MARK_SMALL = new Path2D("M15 56 32 9 49 56");
 const PRODUCT_NAME = "Kolot Agent Space";
 
 export type MarkProps = {
@@ -37,21 +44,23 @@ export function Mark(props: MarkProps) {
         cx.lineJoin = "round";
         if (small) {
           cx.lineWidth = 8;
-          cx.stroke(MARK_SMALL);
+          cx.stroke(MARK_LETTER_SMALL);
           cx.lineWidth = 5.5;
           cx.beginPath();
-          cx.ellipse(32, 39, 28, 9, (-18 * Math.PI) / 180, 0, Math.PI * 2);
+          const { x, y, radiusX, radiusY } = MARK_ORBIT_SMALL;
+          cx.ellipse(x, y, radiusX, radiusY, MARK_TILT, 0, Math.PI * 2);
           cx.stroke();
           return;
         }
         cx.lineWidth = 5;
-        cx.stroke(MARK);
+        cx.stroke(MARK_LETTER);
         cx.lineWidth = 3;
         cx.beginPath();
-        cx.ellipse(32, 38, 26, 8, (-18 * Math.PI) / 180, 0, Math.PI * 2);
+        const { x, y, radiusX, radiusY } = MARK_ORBIT;
+        cx.ellipse(x, y, radiusX, radiusY, MARK_TILT, 0, Math.PI * 2);
         cx.stroke();
         cx.beginPath();
-        cx.arc(56.7, 30, 4.5, 0, Math.PI * 2);
+        cx.arc(MARK_DOT_REST.x, MARK_DOT_REST.y, MARK_DOT_RADIUS, 0, Math.PI * 2);
         cx.fill();
       }}
     />

@@ -17,15 +17,21 @@ export function finishWhenMounted(
   task: (isAlive: () => boolean) => Promise<void>,
 ): void {
   let alive = true;
-  loading.set(true);
-  error.set(null);
-  void task(() => alive).finally(() => {
-    if (alive) {
-      loading.set(false);
-    }
-  });
   cleanup(() => {
     alive = false;
+  });
+  // Starts after the reactive run that called it: no signal is written inside that run.
+  queueMicrotask(() => {
+    if (!alive) {
+      return;
+    }
+    loading.set(true);
+    error.set(null);
+    void task(() => alive).finally(() => {
+      if (alive) {
+        loading.set(false);
+      }
+    });
   });
 }
 

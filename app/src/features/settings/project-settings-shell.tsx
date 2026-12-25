@@ -81,17 +81,20 @@ export function ProjectSettingsShell(props: ProjectSettingsShellProps) {
     if (client === boundClient && projectId === boundProject) {
       return;
     }
-    stopPending();
-    stopSecrets();
     boundClient = client;
     boundProject = projectId;
-    pendingCount.set(0);
-    secretRequestCount.set(0);
-    stopPending = bindPendingChanges(client, projectId, (next) => {
-      pendingCount.set(next.count);
-    });
-    stopSecrets = bindSecretRequests(client, projectId, (next) => {
-      secretRequestCount.set(next.count);
+    // Rebind after this run: the bindings report their counts straight away.
+    queueMicrotask(() => {
+      stopPending();
+      stopSecrets();
+      pendingCount.set(0);
+      secretRequestCount.set(0);
+      stopPending = bindPendingChanges(client, projectId, (next) => {
+        pendingCount.set(next.count);
+      });
+      stopSecrets = bindSecretRequests(client, projectId, (next) => {
+        secretRequestCount.set(next.count);
+      });
     });
   });
 

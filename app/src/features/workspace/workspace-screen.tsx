@@ -121,19 +121,25 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     if (section == null) {
       return;
     }
-    openSettingsSection(section);
-    props.onProjectSettingsSectionApplied?.();
+    // Written after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      openSettingsSection(section);
+      props.onProjectSettingsSectionApplied?.();
+    });
   });
   effect(() => {
     if (props.openMemory !== true) {
       return;
     }
-    nav.clearAndSelect({ type: "memory" });
-    props.onOpenMemoryApplied?.();
+    queueMicrotask(() => {
+      nav.clearAndSelect({ type: "memory" });
+      props.onOpenMemoryApplied?.();
+    });
   });
   effect(() => {
     if (selection().type !== "settings" && props.projectSettingsSection == null) {
-      requestedSettingsSection.set(null);
+      // Written after this run: the effect must not write a signal itself.
+      queueMicrotask(() => requestedSettingsSection.set(null));
     }
   });
   effect(() => {

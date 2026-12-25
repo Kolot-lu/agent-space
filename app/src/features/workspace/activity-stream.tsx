@@ -50,14 +50,20 @@ export function ActivityStream(props: ActivityStreamProps) {
     const agentId = props.agentId;
     const client = untracked(() => props.client);
     const onTurnFinished = untracked(() => props.onTurnFinished);
-    events.set([]);
-    liveBuffer.set([]);
-    historyReady.set(false);
-    loadError.set(null);
-    expandedOutputIds.set(new Set());
-
     let cancelled = false;
-    void (async () => {
+    // Reset and load after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+      events.set([]);
+      liveBuffer.set([]);
+      historyReady.set(false);
+      loadError.set(null);
+      expandedOutputIds.set(new Set());
+      void load();
+    });
+    const load = async (): Promise<void> => {
       try {
         const history = await tailAllEvents(client, agentId);
         if (cancelled) {
@@ -74,7 +80,7 @@ export function ActivityStream(props: ActivityStreamProps) {
         loadError.set(errorMessage(err));
         historyReady.set(true);
       }
-    })();
+    };
 
     const unsubscribe = client.subscribe((event: Event) => {
       if (event.type !== "agent_event_appended") {

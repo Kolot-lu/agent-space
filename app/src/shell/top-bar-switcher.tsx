@@ -32,7 +32,8 @@ export function TopBarSwitcher(props: TopBarSwitcherProps) {
     }
     const client = props.client;
     const projects = props.projects;
-    stoppedIds.set(new Set());
+    // Written after this run: the effect must not write a signal itself.
+    queueMicrotask(() => stoppedIds.set(new Set()));
     if (client == null) {
       return;
     }

@@ -1,3 +1,5 @@
+import { untracked } from "nsh";
+import { afterReactiveRun } from "../../ui/after-run";
 import type { DaemonClient } from "../../api";
 import {
   approveTask,
@@ -59,6 +61,10 @@ export async function loadReviewIfNeeded(
     return;
   }
   if (signals.reviewLoading()) {
+    return;
+  }
+  await afterReactiveRun();
+  if (untracked(signals.reviewLoading)) {
     return;
   }
   signals.reviewLoading.set(true);

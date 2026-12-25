@@ -47,7 +47,8 @@ export function bindBoardOverlaps(options: {
     if (nextProject == null) {
       projectId = null;
       columnKey = nextKey;
-      overlaps.set([]);
+      // Written after this run: the effect must not write a signal itself.
+      queueMicrotask(() => overlaps.set([]));
       return;
     }
     if (nextProject !== projectId || nextKey !== columnKey) {

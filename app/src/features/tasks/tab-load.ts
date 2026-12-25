@@ -1,3 +1,5 @@
+import { untracked } from "nsh";
+import { afterReactiveRun } from "../../ui/after-run";
 import { errorMessage } from "../../api";
 
 type SignalBox<T> = { (): T; set(v: T): void };
@@ -39,6 +41,10 @@ export async function loadTabIfNeeded<T>(
     return;
   }
   if (signals.loading()) {
+    return;
+  }
+  await afterReactiveRun();
+  if (untracked(signals.loading)) {
     return;
   }
   signals.loading.set(true);

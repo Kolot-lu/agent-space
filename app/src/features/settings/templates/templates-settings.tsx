@@ -47,7 +47,8 @@ export function TemplatesSettings(props: TemplatesSettingsProps) {
   });
 
   effect(() => {
-    void gallery.reload();
+    // Start after this run: `reload` writes signals straight away.
+    queueMicrotask(() => void gallery.reload());
   });
 
   return (

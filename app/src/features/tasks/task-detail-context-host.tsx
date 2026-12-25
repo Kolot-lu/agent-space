@@ -74,25 +74,34 @@ export function TaskDetailContextHost(props: TaskDetailContextHostProps) {
   effect(() => {
     const task = props.task;
     const active = props.active;
-    if (boundId !== task.id) {
-      boundId = task.id;
-      reset();
-    }
-    if (!active) {
-      wasActive = false;
-      return;
-    }
-    if (!wasActive && error() != null) {
-      error.set(null);
-    }
-    wasActive = true;
-    if (view() != null || missingSnapshot() || loading() || liveLoading()) {
-      return;
-    }
-    if (error() != null) {
-      return;
-    }
-    void load(false);
+    // The load decides from these; reading them keeps the effect subscribed.
+    view();
+    missingSnapshot();
+    loading();
+    liveLoading();
+    error();
+    // Writes land after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (boundId !== task.id) {
+        boundId = task.id;
+        reset();
+      }
+      if (!active) {
+        wasActive = false;
+        return;
+      }
+      if (!wasActive && error() != null) {
+        error.set(null);
+      }
+      wasActive = true;
+      if (view() != null || missingSnapshot() || loading() || liveLoading()) {
+        return;
+      }
+      if (error() != null) {
+        return;
+      }
+      void load(false);
+    });
   });
 
   return (

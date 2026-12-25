@@ -25,7 +25,8 @@ export function createComposerSources(input: ComposerSourcesInput): SuggestionSo
     const client = input.client();
     const project = input.project();
     if (client == null || project == null) {
-      skills.set([]);
+      // Written after this run: the effect must not write a signal itself.
+      queueMicrotask(() => skills.set([]));
       return;
     }
     void listSkills(client, project)

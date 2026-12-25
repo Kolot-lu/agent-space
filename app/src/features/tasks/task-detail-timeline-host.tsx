@@ -168,34 +168,44 @@ export function TaskDetailTimelineHost(props: TaskDetailTimelineHostProps) {
   }
 
   effect(() => {
-    if (!props.active) {
-      stopPlay();
-      wasActive = false;
-      return;
-    }
+    const active = props.active;
     const task = props.task;
-    if (boundId !== task.id) {
-      reset();
-      boundId = task.id;
-    }
     const print = props.fingerprint;
-    if (loadedFingerprint() != null && loadedFingerprint() !== print) {
-      loadedFingerprint.set(null);
-    }
-    const becameActive = !wasActive;
-    wasActive = true;
-    void loadTimelineIfNeeded(props.client, task, signals, {
-      fingerprint: print,
-      active: true,
-      force: becameActive && loadedFingerprint() != null,
+    // The load decides from these; reading them keeps the effect subscribed.
+    loadedFingerprint();
+    signals.timeline();
+    // Writes land after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (!active) {
+        stopPlay();
+        wasActive = false;
+        return;
+      }
+      if (boundId !== task.id) {
+        reset();
+        boundId = task.id;
+      }
+      if (loadedFingerprint() != null && loadedFingerprint() !== print) {
+        loadedFingerprint.set(null);
+      }
+      const becameActive = !wasActive;
+      wasActive = true;
+      void loadTimelineIfNeeded(props.client, task, signals, {
+        fingerprint: print,
+        active: true,
+        force: becameActive && loadedFingerprint() != null,
+      });
     });
   });
 
   effect(() => {
     const data = timeline();
     if (data?.from != null && playhead() === 0) {
-      playhead.set(data.from);
-      syncSelection(data.from);
+      const from = data.from;
+      queueMicrotask(() => {
+        playhead.set(from);
+        syncSelection(from);
+      });
     }
   });
 

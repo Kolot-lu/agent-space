@@ -40,7 +40,8 @@ export function ModelPicker(props: ModelPickerProps) {
     }
     const normalized = normalizeChoice(value, models);
     if (!choicesEqual(normalized, value)) {
-      props.onChange(normalized);
+      // The host writes its state in `onChange`: not inside this run.
+      queueMicrotask(() => props.onChange(normalized));
     }
   });
 

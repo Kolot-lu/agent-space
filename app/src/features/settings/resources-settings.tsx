@@ -49,8 +49,11 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
     if (props.client == null) {
       return;
     }
-    profile.bindEvents();
-    void profile.reload();
+    // Start after this run: both write signals straight away.
+    queueMicrotask(() => {
+      profile.bindEvents();
+      void profile.reload();
+    });
   });
 
   effect(() => {
@@ -66,12 +69,15 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
     if (dirty) {
       return;
     }
-    if (current == null || !draftsEqual(current, next)) {
-      draft.set(next);
-    }
-    if (base == null || !draftsEqual(base, next)) {
-      baseline.set(next);
-    }
+    // Written after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (current == null || !draftsEqual(current, next)) {
+        draft.set(next);
+      }
+      if (base == null || !draftsEqual(base, next)) {
+        baseline.set(next);
+      }
+    });
   });
 
   const errors = () => {

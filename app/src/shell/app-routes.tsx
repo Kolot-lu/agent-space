@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { LoadingIndicator } from "../ui";
+import { AppStarting } from "./app-starting";
 import type { AppSession } from "./app-session";
 import { SessionProviders } from "./session-providers";
 import { ShellLayout } from "./shell-layout";
@@ -15,9 +15,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
   return (
     <View class="flex-1 min-h-0">
       <If when={session.screen() === "starting"}>
-        <View testID="app-starting" class="flex-1 items-center justify-center bg-background">
-          <LoadingIndicator label="Starting" />
-        </View>
+        <AppStarting />
       </If>
       <If when={session.screen() === "welcome"}>
         <SessionProviders session={session} variant="welcome" />
