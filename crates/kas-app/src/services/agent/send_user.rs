@@ -1,14 +1,17 @@
 //! Send a human user message with optional attachments to a live agent.
 
 use super::AgentService;
-use crate::ports::{PromptAttachment, PromptDelivery, PromptInput};
+use super::steer::Incoming;
+use crate::ports::{PromptAttachment, PromptDelivery};
 use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
 use kas_domain::{AgentId, Attachment, AttachmentId};
 
 impl AgentService {
-    /// Records a user message with `attachments` and prompts the session (waking an asleep
-    /// agent; queued when the live-session cap is full).
+    /// Sends a human user message with `attachments`: prompts an idle agent (waking an asleep
+    /// one; queued when the live-session cap is full), steers a running turn when the provider
+    /// can, and otherwise queues it until the turn ends. The timeline records the message when
+    /// the agent receives it.
     ///
     /// Every id must exist and belong to the agent's project. Missing or foreign ids
     /// return [`crate::AppError::NotFound`] and record nothing.
@@ -24,28 +27,17 @@ impl AgentService {
         attachments: Vec<AttachmentId>,
     ) -> AppResult<PromptDelivery> {
         let agent = self.load_scoped_agent(scope, id).await?;
-        let loaded = self
-            .load_prompt_attachments(agent.project_id(), &attachments)
+        self.load_prompt_attachments(agent.project_id(), &attachments)
             .await?;
-        self.record_user_message_with(id, &text, attachments)
-            .await?;
-        let redactor = match self.redaction() {
-            Some(redaction) => redaction.ensure(agent.project_id()).await.ok(),
-            None => None,
+        let incoming = Incoming {
+            text,
+            attachments,
+            record: true,
         };
-        self.prompt_session(
-            id,
-            PromptInput {
-                text,
-                attachments: loaded,
-                redactor,
-            },
-            true,
-        )
-        .await
+        self.deliver(id, incoming).await
     }
 
-    async fn load_prompt_attachments(
+    pub(super) async fn load_prompt_attachments(
         &self,
         project: kas_domain::ProjectId,
         ids: &[AttachmentId],

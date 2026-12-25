@@ -60,6 +60,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::ProviderModelsChanged { provider } => Event::ProviderModelsChanged {
             provider: provider.as_str().to_owned(),
         },
+        AppEvent::PromptQueueChanged { agent, items } => prompt_queue_changed(agent, &items),
         AppEvent::AccountUsageChanged { provider } => Event::AccountUsageChanged {
             provider: provider.as_str().to_owned(),
         },
@@ -128,6 +129,13 @@ fn install_progress(
     Event::ProviderInstallProgress {
         provider: provider.as_str().to_owned(),
         progress: super::install_progress(progress),
+    }
+}
+
+fn prompt_queue_changed(agent: kas_domain::AgentId, items: &[kas_domain::QueuedPrompt]) -> Event {
+    Event::PromptQueueChanged {
+        agent: wire::AgentId::new(agent.to_string()),
+        prompts: items.iter().map(super::queued_prompt).collect(),
     }
 }
 

@@ -40,6 +40,7 @@ import type { PlanPhaseInput } from "./PlanPhaseInput";
 import type { ProjectIconInput } from "./ProjectIconInput";
 import type { ProjectId } from "./ProjectId";
 import type { QuestionId } from "./QuestionId";
+import type { QueuedPromptId } from "./QueuedPromptId";
 import type { RecordStatus } from "./RecordStatus";
 import type { RepoAccess } from "./RepoAccess";
 import type { RepoId } from "./RepoId";
@@ -272,6 +273,30 @@ agent: AgentId, } | { "type": "wake_agent",
 agent: AgentId, } | { "type": "start_queued_now", 
 /**
  * Queued agent.
+ */
+agent: AgentId, } | { "type": "list_queued_prompts", 
+/**
+ * Agent whose queue to list.
+ */
+agent: AgentId, } | { "type": "update_queued_prompt", 
+/**
+ * Queued prompt.
+ */
+prompt: QueuedPromptId, 
+/**
+ * New text.
+ */
+text: string, } | { "type": "remove_queued_prompt", 
+/**
+ * Queued prompt.
+ */
+prompt: QueuedPromptId, } | { "type": "clear_prompt_queue", 
+/**
+ * Agent whose queue to clear.
+ */
+agent: AgentId, } | { "type": "send_queued_now", 
+/**
+ * Agent whose queue to send.
  */
 agent: AgentId, } | { "type": "tail_events", 
 /**

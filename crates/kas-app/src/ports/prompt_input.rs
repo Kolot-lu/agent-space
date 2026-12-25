@@ -34,3 +34,14 @@ impl PromptInput {
         }
     }
 }
+
+/// Result of [`super::AgentSession::steer`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SteerOutcome {
+    /// The running turn received the input.
+    Injected,
+    /// No turn was running; nothing was sent.
+    NotRunning,
+    /// The session cannot steer; nothing was sent.
+    Unsupported,
+}

@@ -91,8 +91,8 @@ impl SeenUi {
             )
             .await
         {
-            CommandOutput::Done => self.capture_assistant_text().await,
-            other => panic!("expected Done, got {other:?}"),
+            CommandOutput::PromptDelivery { .. } => self.capture_assistant_text().await,
+            other => panic!("expected PromptDelivery, got {other:?}"),
         }
     }
 

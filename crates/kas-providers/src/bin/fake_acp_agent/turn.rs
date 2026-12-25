@@ -109,8 +109,12 @@ fn describe_blocks(blocks: &[ContentBlock]) -> String {
 }
 
 pub(crate) fn prompt_text(request: &PromptRequest) -> String {
+    prompt_blocks_text(&request.prompt)
+}
+
+pub(crate) fn prompt_blocks_text(blocks: &[ContentBlock]) -> String {
     let mut out = String::new();
-    for block in &request.prompt {
+    for block in blocks {
         if let ContentBlock::Text(text) = block {
             out.push_str(&text.text);
         }
@@ -219,7 +223,7 @@ async fn emit_updates(
     Ok(None)
 }
 
-fn notify_text_chunk(
+pub(crate) fn notify_text_chunk(
     cx: &agent_client_protocol::v1::ConnectionTo<Client>,
     session_id: &SessionId,
     text: &str,

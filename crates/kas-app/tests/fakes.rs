@@ -158,3 +158,9 @@ async fn onboarding_repo_suite() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn prompt_queue_suite() {
+    let repo = kas_app::testing::InMemoryPromptQueueRepo::new();
+    suites::prompt_queue::run(&repo, |_| async {}).await;
+}

@@ -77,18 +77,11 @@ impl Handler {
                     Err(error) => return Outcome::Failure { error },
                 }
             }
-            match self
-                .agents
-                .send_user_input(ProjectScope::Owner, id, text, parsed)
-                .await
-            {
-                Ok(delivery) => Outcome::Success {
-                    output: CommandOutput::PromptDelivery {
-                        delivery: mapping::prompt_delivery(delivery),
-                    },
-                },
-                Err(err) => failure(err),
-            }
+            super::prompt_queue::delivery_outcome(
+                self.agents
+                    .send_user_input(ProjectScope::Owner, id, text, parsed)
+                    .await,
+            )
         })
         .await
     }

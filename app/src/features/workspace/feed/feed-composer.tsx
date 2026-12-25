@@ -19,6 +19,7 @@ export type FeedComposerProps = Pick<
   | "onBindDrop"
   | "agents"
   | "toolbar"
+  | "queueAgentId"
 > & {
   readonly client: DaemonClient;
   readonly projectId: ProjectId;
@@ -57,6 +58,7 @@ export function FeedComposer(props: FeedComposerProps) {
           onSend={props.onSend}
           sending={props.sending}
           working={props.working}
+          queueAgentId={props.queueAgentId}
           onStop={props.onStop}
           pickFiles={props.pickFiles}
           onBindDrop={props.onBindDrop}

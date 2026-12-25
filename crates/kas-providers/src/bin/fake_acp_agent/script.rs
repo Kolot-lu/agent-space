@@ -38,6 +38,9 @@
 //! Optional per-turn `usage: { "input": 1200, "output": 340, "cache_read": 0, "cache_write": 0 }`
 //! is returned on the prompt result and also emitted as one ACP `usage_update`. The client maps
 //! the prompt-result counts onto billed token usage.
+//!
+//! Optional `initialize_meta` is returned as `_meta` on initialize; with
+//! `{"steering": {"supported": true}}` the agent advertises `_session/steering` (see `steer`).
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -70,6 +73,9 @@ pub(crate) struct Script {
     /// When true, `quota/status` never responds (non-blocking usage-read tests).
     #[serde(default)]
     pub(crate) hang_on_quota_status: bool,
+    /// `_meta` returned on `initialize` (for example the steering advertisement).
+    #[serde(default)]
+    pub(crate) initialize_meta: Option<serde_json::Map<String, Value>>,
 }
 
 /// Fake-agent `prompt_capabilities` advertised at `initialize`.

@@ -259,6 +259,8 @@ mod permissions;
 mod plan;
 #[path = "ws_client/preview.rs"]
 mod preview;
+#[path = "ws_client/prompt_queue.rs"]
+mod prompt_queue;
 #[path = "ws_client/questions.rs"]
 mod questions;
 #[path = "ws_client/repo_files.rs"]

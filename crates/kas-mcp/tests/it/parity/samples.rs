@@ -5,8 +5,8 @@ use kas_protocol::{
     CommandId, CommandLimits, ForgeMergeOptionsDto, ForgeSettingsDto, IsolationMode, MergeCheckDto,
     MergeEntryId, ModelChoice, ModelDefaults as WireDefaults, NewAgent,
     PermissionMode as WirePermissionMode, PermissionRequestId, ProjectIconInput,
-    ProjectId as WireProjectId, QuestionId, RepoId, SecretId, SecretScopeDto, SensitiveString,
-    TaskId,
+    ProjectId as WireProjectId, QuestionId, QueuedPromptId, RepoId, SecretId, SecretScopeDto,
+    SensitiveString, TaskId,
 };
 
 #[allow(clippy::too_many_lines)]
@@ -134,6 +134,22 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             agent: agent.clone(),
         },
         Command::StartQueuedNow {
+            agent: agent.clone(),
+        },
+        Command::ListQueuedPrompts {
+            agent: agent.clone(),
+        },
+        Command::UpdateQueuedPrompt {
+            prompt: QueuedPromptId::new("00000000-0000-0000-0000-000000000041"),
+            text: "edited".into(),
+        },
+        Command::RemoveQueuedPrompt {
+            prompt: QueuedPromptId::new("00000000-0000-0000-0000-000000000041"),
+        },
+        Command::ClearPromptQueue {
+            agent: agent.clone(),
+        },
+        Command::SendQueuedNow {
             agent: agent.clone(),
         },
         Command::TailEvents {

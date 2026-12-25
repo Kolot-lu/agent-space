@@ -52,6 +52,29 @@ pub(crate) fn prompt_delivery(delivery: app::PromptDelivery) -> wire::PromptDeli
     match delivery {
         app::PromptDelivery::Sent => wire::PromptDelivery::Sent,
         app::PromptDelivery::Queued { position } => wire::PromptDelivery::Queued { position },
+        app::PromptDelivery::Steered => wire::PromptDelivery::Steered,
+        app::PromptDelivery::QueuedForTurn { id, position } => {
+            wire::PromptDelivery::QueuedForTurn {
+                prompt: wire::QueuedPromptId::new(id.to_string()),
+                position,
+            }
+        }
+    }
+}
+
+/// Maps a queued prompt onto the wire.
+#[must_use]
+pub(crate) fn queued_prompt(prompt: &kas_domain::QueuedPrompt) -> wire::QueuedPromptDto {
+    wire::QueuedPromptDto {
+        id: wire::QueuedPromptId::new(prompt.id().to_string()),
+        agent: wire::AgentId::new(prompt.agent().to_string()),
+        text: prompt.text().to_owned(),
+        attachments: prompt
+            .attachments()
+            .iter()
+            .map(|id| super::ids::attachment_id_out(*id))
+            .collect(),
+        created_at: unix_millis(prompt.created_at()),
     }
 }
 

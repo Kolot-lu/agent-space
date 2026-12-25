@@ -13,7 +13,7 @@ use crate::dto::{
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
     MemoryRecordId, MergeEntryId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
-    RepoId, SecretId, TaskId, UploadId,
+    QueuedPromptId, RepoId, SecretId, TaskId, UploadId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -261,6 +261,37 @@ pub enum Command {
         /// Queued agent.
         agent: AgentId,
     },
+    /// Lists the prompts waiting for the agent's running turn to end, oldest first.
+    /// Returns [`CommandOutput::QueuedPrompts`](crate::CommandOutput::QueuedPrompts).
+    ListQueuedPrompts {
+        /// Agent whose queue to list.
+        agent: AgentId,
+    },
+    /// Replaces the text of a queued prompt that has not been sent yet.
+    /// Returns [`CommandOutput::QueuedPrompt`](crate::CommandOutput::QueuedPrompt).
+    UpdateQueuedPrompt {
+        /// Queued prompt.
+        prompt: QueuedPromptId,
+        /// New text.
+        text: String,
+    },
+    /// Removes one queued prompt. Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RemoveQueuedPrompt {
+        /// Queued prompt.
+        prompt: QueuedPromptId,
+    },
+    /// Removes every queued prompt of an agent.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    ClearPromptQueue {
+        /// Agent whose queue to clear.
+        agent: AgentId,
+    },
+    /// Sends the queued prompts now, joined into one prompt (after Stop, when the agent is
+    /// idle). Returns [`CommandOutput::PromptDelivery`](crate::CommandOutput::PromptDelivery).
+    SendQueuedNow {
+        /// Agent whose queue to send.
+        agent: AgentId,
+    },
     /// Tails agent events with `seq > after_seq`, ascending.
     /// Returns [`CommandOutput::AgentEvents`](crate::CommandOutput::AgentEvents).
     TailEvents {
@@ -279,7 +310,7 @@ pub enum Command {
         mode: PermissionMode,
     },
     /// Sends text to the project coordinator.
-    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    /// Returns [`CommandOutput::PromptDelivery`](crate::CommandOutput::PromptDelivery).
     SendToCoordinator {
         /// Project whose coordinator receives the text.
         project: ProjectId,

@@ -63,7 +63,7 @@ impl ProviderProfile {
         }
         let headless_cli = find_on_path("claude").unwrap_or_else(|| PathBuf::from("claude"));
         // Capabilities observed for Claude ACP: MCP + session/load work; terminal/create unused;
-        // mid-turn steering not wired.
+        // mid-turn steering via `_session/steering`.
         Ok(
             Self::new(ProviderId::new("claude")?, binary, Vec::new(), env)
                 .with_headless(
@@ -87,7 +87,8 @@ impl ProviderProfile {
                         .with_limit_dialect(LimitDialect::Claude)
                         .with_skills_dir(Some(".claude/skills"))
                         .with_env_deny(Some(EnvDenyStyle::ClaudeSettings))
-                        .with_extra_dirs(true),
+                        .with_extra_dirs(true)
+                        .with_steering(true),
                 )
                 .with_mode_config(CLAUDE_MODE_CONFIG)
                 .with_model_config(ModelConfigStyle::Passthrough)

@@ -30,7 +30,7 @@ test("composer Stop shows while working and calls onStop", async () => {
   await app.waitFor("id:harness-stop");
   await app.waitUntil(() =>
     screenTexts(app).some((t) =>
-      t.includes("coordinator is working · Esc or Stop to interrupt"),
+      t.includes("coordinator is working · Enter sends now or queues · Esc or Stop to interrupt"),
     ),
   );
   await app.press("id:harness-stop");
@@ -87,4 +87,17 @@ test("composer Enter sends via keyboard", async () => {
   await app.waitUntil(() => draftText(app).includes("ping"));
   await app.keyboard.press("Enter");
   await app.waitUntil(() => sentText(app).includes("ping"));
+});
+
+test("composer keeps Send next to Stop while the agent works", async () => {
+  const app = await openHarness("./tests/test-composer.tsx");
+  await app.waitFor("id:harness-composer");
+  await app.press("id:harness-set-working");
+  await app.waitFor("id:harness-stop");
+  await app.type("id:harness-composer", "while busy");
+  await app.waitUntil(() => draftText(app).includes("while busy"));
+  expect(app.shows("id:harness-send")).toBe(true);
+  await app.keyboard.press("Enter");
+  await app.waitUntil(() => sentText(app).includes("while busy"));
+  expect(app.shows("id:harness-stop")).toBe(true);
 });

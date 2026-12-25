@@ -58,12 +58,18 @@ impl McpHandler {
         Ok(crate::format::map_app_result(
             self.app
                 .agents()
-                .send_input(project_scope(&caller), id, args.text)
+                .send_or_queue(project_scope(&caller), id, args.text)
                 .await,
             |delivery| match delivery {
                 kas_app::PromptDelivery::Sent => text_ok(format!("input sent to {id}")),
                 kas_app::PromptDelivery::Queued { position } => text_ok(format!(
                     "queued (#{position}): {id} wakes when a session slot frees"
+                )),
+                kas_app::PromptDelivery::Steered => {
+                    text_ok(format!("input sent into {id}'s running turn"))
+                }
+                kas_app::PromptDelivery::QueuedForTurn { position, .. } => text_ok(format!(
+                    "queued (#{position}): {id} is working; it gets the input when its turn ends"
                 )),
             },
         ))

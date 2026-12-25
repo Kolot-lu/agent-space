@@ -231,6 +231,10 @@ impl MessageDeliverer for AgentService {
             .await
             .map(|_| ())
     }
+
+    async fn deliver_queued_prompts(&self, agent: AgentId) -> AppResult<bool> {
+        Ok(self.drain_prompt_queue(agent).await?.is_some())
+    }
 }
 
 /// Maps an agent's role in the project onto its MCP toolset.

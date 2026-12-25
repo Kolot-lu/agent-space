@@ -51,6 +51,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
         .get(&ProviderId::new("claude").expect("id"))
         .expect("claude");
     claude.assert_mcp_load_capabilities();
+    assert!(claude.supports_steering());
     assert_eq!(claude.skills_dir(), Some(".claude/skills"));
     assert_eq!(
         claude.capabilities().env_deny(),
@@ -60,6 +61,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
         .get(&ProviderId::new("cursor").expect("id"))
         .expect("cursor");
     cursor.assert_mcp_load_capabilities();
+    assert!(!cursor.supports_steering());
     assert_eq!(cursor.skills_dir(), None);
     assert_eq!(
         cursor.capabilities().env_deny(),
@@ -69,6 +71,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
         .get(&ProviderId::new("opencode").expect("id"))
         .expect("opencode");
     opencode.assert_mcp_load_capabilities();
+    assert!(!opencode.supports_steering());
     assert_eq!(opencode.skills_dir(), None);
     assert_eq!(opencode.capabilities().env_deny(), None);
     assert!(opencode.capabilities().extra_dirs());
@@ -78,6 +81,7 @@ fn builtin_and_fake_expose_expected_capabilities() {
         .get(&ProviderId::new("fake").expect("id"))
         .expect("fake");
     fake.assert_mcp_load_capabilities();
+    assert!(fake.supports_steering());
     assert_eq!(fake.skills_dir(), None);
     assert_eq!(fake.capabilities().env_deny(), None);
 }

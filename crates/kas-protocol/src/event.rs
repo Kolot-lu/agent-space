@@ -83,6 +83,13 @@ pub enum Event {
         /// Provider whose catalog was refreshed.
         provider: String,
     },
+    /// An agent's queued prompts changed (queued, edited, removed or sent).
+    PromptQueueChanged {
+        /// Agent whose queue changed.
+        agent: AgentId,
+        /// The whole queue after the change, oldest first.
+        prompts: Vec<crate::dto::QueuedPromptDto>,
+    },
     /// The stored account-usage snapshot for a provider changed. Clients refetch with
     /// [`Command::ListAccountUsage`](crate::Command::ListAccountUsage).
     AccountUsageChanged {

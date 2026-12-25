@@ -143,22 +143,24 @@ export async function tailAllEvents(
  * Sends text to the project's coordinator (`send_to_coordinator`).
  * The daemon may start the coordinator on the first message.
  * Pass `permissionMode` only when starting or overriding the first-message mode.
+ * Resolves with what happened: sent, steered into the running turn, or queued.
  */
 export async function sendToCoordinator(
   client: DaemonClient,
   project: ProjectId,
   text: string,
   permissionMode?: PermissionMode,
-): Promise<void> {
-  expectDone(
+): Promise<PromptDelivery> {
+  return expectOutput(
     await client.request({
       type: "send_to_coordinator",
       project,
       text,
       ...(permissionMode != null ? { permission_mode: permissionMode } : {}),
     }),
+    "prompt_delivery",
     "send_to_coordinator",
-  );
+  ).delivery;
 }
 
 /**

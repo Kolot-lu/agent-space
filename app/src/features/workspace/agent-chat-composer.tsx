@@ -2,12 +2,21 @@ import {
   createAttachmentCache,
   type DaemonClient,
 } from "../../api";
-import { View, type JSX } from "nsh";
-import type { Agent, AttachmentId, ProjectId } from "../../generated";
+import { View, cleanup, signal, type JSX } from "nsh";
+import type {
+  Agent,
+  AgentId,
+  AttachmentId,
+  ProjectId,
+  PromptDelivery,
+} from "../../generated";
 import { Composer, type ComposerHandle } from "../../ui";
 import { WorkingIndicator } from "./working-indicator";
 import { createComposerSources } from "./composer-suggestions";
 import { createComposerAttachments } from "./composer-attachments";
+import { DELIVERY_NOTE_MS, deliveryNote } from "./delivery-note";
+import { QueuedPrompts } from "./queued-prompts";
+import { createQueuedPrompts } from "./queued-prompts-state";
 import {
   defaultPickChatFiles,
   type PickChatFilesFn,
@@ -19,10 +28,13 @@ export type AgentChatComposerProps = {
   readonly client?: DaemonClient;
   readonly draft: string;
   readonly onDraft: (value: string) => void;
+  /** Resolves with what happened to the message (sent, steered or queued) when known. */
   readonly onSend: (
     text: string,
     attachments: readonly AttachmentId[],
-  ) => void | Promise<void>;
+  ) => void | Promise<PromptDelivery | void>;
+  /** Agent whose queued messages are shown when `agent` is not set (the coordinator Feed). */
+  readonly queueAgentId?: AgentId | null;
   readonly disabled?: boolean;
   readonly sending?: boolean;
   readonly working?: boolean;
@@ -67,6 +79,19 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
   const pickFiles = props.pickFiles ?? defaultPickChatFiles;
   const canAttach = () => props.client != null && props.disabled !== true;
   const targetName = () => props.targetName ?? props.agent?.name ?? "agent";
+  const queue = createQueuedPrompts({
+    client: () => props.client,
+    agent: () => props.agent?.id ?? props.queueAgentId ?? null,
+  });
+  const notice = signal<string | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(noticeTimer));
+
+  function showDelivery(delivery: PromptDelivery | void | null): void {
+    clearTimeout(noticeTimer);
+    notice.set(deliveryNote(delivery ?? null, targetName()));
+    noticeTimer = setTimeout(() => notice.set(null), DELIVERY_NOTE_MS);
+  }
   props.onBindDrop?.((paths) => attachments.addPaths(paths));
   props.onBindPasteImage?.((bytes, mime) =>
     attachments.addScreenshot(bytes, mime),
@@ -82,8 +107,13 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
 
   async function send(): Promise<void> {
     const ids = attachments.readyIds();
-    await props.onSend(props.draft, ids);
+    const delivery = await props.onSend(props.draft, ids);
     attachments.clear();
+    showDelivery(delivery);
+  }
+
+  async function sendQueuedNow(): Promise<void> {
+    showDelivery(await queue.sendNow());
   }
 
   return (
@@ -91,6 +121,12 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       <If when={props.working === true}>
         <WorkingIndicator />
       </If>
+      <QueuedPrompts
+        state={queue}
+        working={props.working === true}
+        onSendNow={() => void sendQueuedNow()}
+        testID={`${props.testID ?? "workspace-send-input"}-queue`}
+      />
     <Composer
       testID={props.testID ?? "workspace-send-input"}
       sendTestID={props.sendTestID ?? "workspace-send"}
@@ -104,6 +140,7 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       disabled={props.disabled}
       sending={props.sending}
       working={props.working}
+      notice={notice()}
       onStop={props.onStop}
       toolbar={props.toolbar}
       suggestions={sources}

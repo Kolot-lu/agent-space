@@ -84,6 +84,7 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repo_cloner::FakeRepoCloner;
 pub use repo_detector::FakeRepoDetector;
+pub use repos::InMemoryPromptQueueRepo;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeForgeLinkRepo, FakeMergeQueueRepo,
     FakeOnboardingRepo, FakeOutputBytesRepo, FakePlanRepo, FakeQuestionRepo, FakeReviewRepo,

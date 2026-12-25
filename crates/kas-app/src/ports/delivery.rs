@@ -11,6 +11,14 @@ pub trait MessageDeliverer: Send + Sync {
     /// # Errors
     /// Returns provider or runtime failures from the session.
     async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()>;
+
+    /// Sends the agent's queued prompts after its turn ended; `true` when they went out.
+    ///
+    /// # Errors
+    /// Returns provider, runtime or storage failures.
+    async fn deliver_queued_prompts(&self, _agent: AgentId) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
 /// Deliverer that accepts prompts and drops them (startup recovery / unwired UI).

@@ -228,6 +228,13 @@ fn sessions_ui_only(command: &Command) -> Option<Parity> {
         Command::WakeAgent { .. } | Command::StartQueuedNow { .. } => {
             Parity::UiOnly("user overrides; agents wake by send_input and queue automatically")
         }
+        Command::ListQueuedPrompts { .. }
+        | Command::UpdateQueuedPrompt { .. }
+        | Command::RemoveQueuedPrompt { .. }
+        | Command::ClearPromptQueue { .. }
+        | Command::SendQueuedNow { .. } => {
+            Parity::UiOnly("the user's own queued chat messages; send_input queues automatically")
+        }
         Command::GetSessionPolicy | Command::SetSessionPolicy { .. } | Command::GetSessionSlots => {
             Parity::UiOnly("session settings; agents read slots via get_system_load")
         }
@@ -432,6 +439,11 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SleepAgent { .. } => "SleepAgent",
         Command::WakeAgent { .. } => "WakeAgent",
         Command::StartQueuedNow { .. } => "StartQueuedNow",
+        Command::ListQueuedPrompts { .. } => "ListQueuedPrompts",
+        Command::UpdateQueuedPrompt { .. } => "UpdateQueuedPrompt",
+        Command::RemoveQueuedPrompt { .. } => "RemoveQueuedPrompt",
+        Command::ClearPromptQueue { .. } => "ClearPromptQueue",
+        Command::SendQueuedNow { .. } => "SendQueuedNow",
         Command::TailEvents { .. } => "TailEvents",
         Command::SetPermissionMode { .. } => "SetPermissionMode",
         Command::SendToCoordinator { .. } => "SendToCoordinator",

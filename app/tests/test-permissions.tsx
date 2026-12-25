@@ -141,7 +141,7 @@ function Harness() {
       reply({
         type: "response",
         id,
-        outcome: { status: "success", output: { type: "done" } },
+        outcome: { status: "success", output: { type: "prompt_delivery", delivery: { type: "sent" } } },
       });
     }
   }

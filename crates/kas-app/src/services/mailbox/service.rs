@@ -89,6 +89,20 @@ impl MailboxService {
         self.deliver_if_allowed(agent).await
     }
 
+    /// Runs after an agent's turn ended: queued prompts go first, then mail as in
+    /// [`Self::on_turn_finished`]. After a cancelled turn (Stop) queued prompts and mail both
+    /// wait, so the user decides when they go.
+    ///
+    /// # Errors
+    /// Returns [`AppError::NotFound`] when the agent is missing, deliverer or storage failures.
+    pub async fn after_turn(&self, agent: AgentId, cancelled: bool) -> AppResult<()> {
+        let queued = !self.deps.prompt_queue.list(agent).await?.is_empty();
+        if queued && (cancelled || self.deliverer.deliver_queued_prompts(agent).await?) {
+            return Ok(());
+        }
+        self.on_turn_finished(agent).await
+    }
+
     pub(super) async fn try_deliver_on_send(&self, agent: AgentId) -> AppResult<()> {
         let status = self.load_agent(agent).await?.status().clone();
         // Idle or Asleep (delivery wakes it) on send; Running waits for `on_turn_finished`;

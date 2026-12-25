@@ -4,7 +4,7 @@ use crate::ports::{CommandLimits, InstallProgress, ProviderSetupStatus, SystemLo
 use kas_domain::{
     Agent, AgentEvent, AgentId, BudgetStatus, ChangesetId, ClientKey, CommandRun, FeedEntry,
     ForgeLink, MergeEntry, Message, PermissionRequest, Project, ProjectId, ProviderId, QuestionId,
-    Report, SecretId, Task, TaskId,
+    QueuedPrompt, Report, SecretId, Task, TaskId,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -78,6 +78,13 @@ pub enum AppEvent {
     ProviderModelsChanged {
         /// Provider whose catalog changed.
         provider: ProviderId,
+    },
+    /// An agent's queued prompts changed (queued, edited, removed or sent).
+    PromptQueueChanged {
+        /// Agent whose queue changed.
+        agent: AgentId,
+        /// The whole queue after the change, oldest first.
+        items: Vec<QueuedPrompt>,
     },
     /// The stored account-usage snapshot for a provider was replaced.
     AccountUsageChanged {

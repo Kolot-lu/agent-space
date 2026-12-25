@@ -1,6 +1,6 @@
 //! Task list, mailbox messages, coordinator prompt and doctor commands.
 
-use super::{Handler, capped_limit, done, failure};
+use super::{Handler, capped_limit, failure};
 use crate::mapping;
 use kas_protocol::{CommandOutput, Outcome, PermissionMode};
 
@@ -27,10 +27,7 @@ impl Handler {
     ) -> Outcome {
         let mode = permission_mode.map(mapping::permission_mode_in);
         self.with_project_id(project, |id| async move {
-            match self.coordinator.send(id, text, mode).await {
-                Ok(()) => done(),
-                Err(err) => failure(err),
-            }
+            super::prompt_queue::delivery_outcome(self.coordinator.send(id, text, mode).await)
         })
         .await
     }

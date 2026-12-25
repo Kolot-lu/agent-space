@@ -1,4 +1,4 @@
-import { View, cleanup, effect, signal } from "nsh";
+import { View, cleanup, computed, effect, linkedSignal, signal, untracked } from "nsh";
 import { AttachmentChipRow } from "./attachment-chip-row";
 import { bindComposerKeys } from "./composer-bindings";
 import { ComposerEditorView } from "./composer-editor-view";
@@ -30,9 +30,28 @@ export function Composer(props: ComposerProps) {
   const maxHeight = () => props.maxHeight ?? DEFAULT_MAX_INPUT_HEIGHT;
   const targetName = () => props.targetName ?? "agent";
   const revision = signal(0);
-  const codePastePlain = signal<string | null>(null);
-  const longPastes = signal<LongPasteChip[]>([]);
-  const lastEmitted = signal(props.value);
+  /** Bumps each time the value turns blank (sent or cleared); paste chips and undo reset then. */
+  const blanked = computed<{ blank: boolean; count: number }>((prev) => {
+    const blank = props.value.trim() === "";
+    if (prev == null) {
+      return { blank, count: 0 };
+    }
+    if (blank === prev.blank) {
+      return prev;
+    }
+    return { blank, count: blank ? prev.count + 1 : prev.count };
+  });
+  const clears = computed(() => blanked().count);
+  const codePastePlain = linkedSignal<string | null>(() => {
+    clears();
+    return null;
+  });
+  const longPastes = linkedSignal<LongPasteChip[]>(() => {
+    clears();
+    return [];
+  });
+  /** Markdown last sent through `onChange` or applied from `props.value` (not reactive). */
+  let lastEmitted = props.value;
   const focused = signal(false);
   let applyingExternal = false;
   /** Skip the next props→editor sync; it is our own onChange echo. */
@@ -93,33 +112,28 @@ export function Composer(props: ComposerProps) {
     }
   });
 
+  // Pushes an outside value into the editor. Writes no signals: chips and the code-paste undo
+  // reset through `clears`, and the editor's own "revision" event updates `revision`.
   effect(() => {
     const incoming = props.value;
     if (skipNextSync) {
       skipNextSync = false;
-      lastEmitted.set(incoming);
+      lastEmitted = incoming;
       return;
     }
-    if (incoming === lastEmitted()) {
+    if (incoming === lastEmitted) {
       return;
     }
-    const explained = composeComposerMarkdown(
-      editor.getMarkdown(),
-      longPastes(),
+    lastEmitted = incoming;
+    const explained = untracked(() =>
+      composeComposerMarkdown(editor.getMarkdown(), longPastes()),
     );
     if (incoming === explained) {
-      lastEmitted.set(incoming);
       return;
     }
     applyingExternal = true;
-    if (incoming.trim() === "") {
-      codePastePlain.set(null);
-      longPastes.set([]);
-    }
     editor.setContent(incoming, "markdown");
-    lastEmitted.set(incoming);
     applyingExternal = false;
-    revision.set(editor.revision);
   });
 
   effect(() => {
@@ -145,22 +159,18 @@ export function Composer(props: ComposerProps) {
 
   function emitFromEditor(): void {
     const md = composeComposerMarkdown(editor.getMarkdown(), longPastes());
-    if (md === lastEmitted()) {
+    if (md === lastEmitted) {
       return;
     }
     skipNextSync = true;
-    lastEmitted.set(md);
+    lastEmitted = md;
     props.onChange(md);
   }
 
   function canSend(): boolean {
     const hasText = currentMarkdown().trim() !== "";
     const hasFiles = props.canSendAttachments === true;
-    return (
-      (hasText || hasFiles) &&
-      props.disabled !== true &&
-      props.working !== true
-    );
+    return (hasText || hasFiles) && props.disabled !== true;
   }
 
   function showStop(): boolean {
@@ -198,7 +208,7 @@ export function Composer(props: ComposerProps) {
 
   function editorPlaceholder(): string {
     if (showStop()) {
-      return `You can keep typing. Press Stop to interrupt ${targetName()}, then Send when ready.`;
+      return `Message ${targetName()} while it works: it gets the message now or when the turn ends.`;
     }
     return props.placeholder ?? `Message ${targetName()}…`;
   }
@@ -253,6 +263,7 @@ export function Composer(props: ComposerProps) {
         testID={testID()}
         targetName={targetName()}
         showStop={showStop()}
+        notice={props.notice ?? null}
         codePastePlain={codePastePlain()}
         onUndoCodePaste={undoCodePaste}
       />

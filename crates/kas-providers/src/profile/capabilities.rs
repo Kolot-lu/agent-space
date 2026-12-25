@@ -27,7 +27,8 @@ pub struct ProviderCapabilities {
     supports_terminal: bool,
     /// Whether ACP `session/load` works for this agent.
     supports_load: bool,
-    /// Mid-turn steering (inject input while a prompt is running). Not wired yet; stay false.
+    /// Mid-turn steering (inject input while a prompt is running), used only when the agent also
+    /// advertises it at `initialize`.
     supports_steering: bool,
     /// Whether the agent reliably signals finished context compaction on its ACP wire.
     compaction_signal: bool,

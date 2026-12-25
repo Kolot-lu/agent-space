@@ -76,7 +76,7 @@ pub(crate) use identity::{pending_work, started_by};
 pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_feed_entry_id,
     parse_memory_record_id, parse_merge_entry_id, parse_permission_request_id, parse_project_id,
-    parse_repo_id, parse_task_id, project_id_out,
+    parse_queued_prompt_id, parse_repo_id, parse_task_id, project_id_out,
 };
 pub(crate) use limit::limit_state;
 pub(crate) use memory::{memory_status, semantic_search_status};
@@ -118,7 +118,9 @@ pub(crate) use rules_import::{
 pub(crate) use secrets::{
     create_in, finding, import_in, imported, opt_env, secret, secret_id, secret_use, update_in,
 };
-pub(crate) use sessions::{prompt_delivery, session_policy, session_policy_in, session_slots};
+pub(crate) use sessions::{
+    prompt_delivery, queued_prompt, session_policy, session_policy_in, session_slots,
+};
 pub(crate) use settings::{
     model_defaults_in, model_settings, models_output, provider_info, role_name_in,
 };

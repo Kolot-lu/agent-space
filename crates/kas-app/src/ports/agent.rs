@@ -1,7 +1,7 @@
 //! Agent provider connector and live session ports.
 
 pub use super::launch_spec::LaunchSpec;
-use super::prompt_input::PromptInput;
+use super::prompt_input::{PromptInput, SteerOutcome};
 use crate::AppResult;
 use kas_domain::{
     AccountUsage, AgentEventKind, AttachmentId, AttachmentKind, ModelId, PermissionMode,
@@ -290,4 +290,17 @@ pub trait AgentSession: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Provider`] when the provider rejects the change.
     async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()>;
+
+    /// Whether [`Self::steer`] can inject input into a running turn on this session.
+    fn supports_steering(&self) -> bool {
+        false
+    }
+
+    /// Injects input into the running turn; never starts one ([`SteerOutcome::NotRunning`]).
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Provider`] when the provider rejects or times out the request.
+    async fn steer(&self, _input: PromptInput) -> AppResult<SteerOutcome> {
+        Ok(SteerOutcome::Unsupported)
+    }
 }

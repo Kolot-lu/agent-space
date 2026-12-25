@@ -6,7 +6,8 @@ use super::map;
 use super::permission::handle_permission_request;
 use super::quota;
 use super::session::{
-    AcpSession, LimitContext, SessionCommand, SessionLoopCtx, session_command_loop, stop_process,
+    AcpSession, LimitContext, SessionCommand, SessionLoopCtx, SteeringFlag, session_command_loop,
+    stop_process,
 };
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
@@ -63,6 +64,8 @@ pub(super) async fn start_session(
     let permission_mode = spec.permission_mode;
     let process_for_task = Arc::clone(&process);
     let provider_for_task = provider_name.clone();
+    let steering = SteeringFlag::new(profile.supports_steering());
+    let steering_for_task = steering.clone();
     tokio::spawn(async move {
         let run = run_connection(
             transport,
@@ -82,6 +85,7 @@ pub(super) async fn start_session(
             cmd_rx,
             ready_tx,
             quota_refresh,
+            steering_for_task,
         )
         .await;
         if let Err(_err) = run {
@@ -111,6 +115,7 @@ pub(super) async fn start_session(
         pending,
         process,
         prompt_caps,
+        steering,
     }))
 }
 
@@ -133,6 +138,7 @@ async fn run_connection(
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
     ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
     quota_refresh: Duration,
+    steering: SteeringFlag,
 ) -> ProviderResult<()> {
     let resuming = resume.is_some();
     let sink_n = Arc::clone(&sink);
@@ -173,6 +179,7 @@ async fn run_connection(
             transport,
             |cx: agent_client_protocol::v1::ConnectionTo<Agent>| async move {
                 let init = cx.send_request(initialize_request()).block_task().await?;
+                steering.record(init.meta.as_ref());
                 let prompt_caps = init.agent_capabilities.prompt_capabilities;
                 let quota_supported = init.agent_capabilities.quota.is_some();
                 let agent_supports_load = init.agent_capabilities.load_session;

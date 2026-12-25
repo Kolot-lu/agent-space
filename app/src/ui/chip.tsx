@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
-import { Button, Tooltip } from "nsh/base";
+import { Button } from "nsh/base";
 import { Icon, type IconColorToken, type IconName } from "./icons";
+import { textTooltip } from "./text-tooltip";
 
 export type ChipTone = "default" | "warning" | "fail";
 
@@ -61,7 +62,7 @@ export function Chip(props: ChipProps) {
         accessibilityLabel={chipAccessibilityLabel(props)}
         selected={selected}
         onPress={props.onPress}
-        tooltip={chipTooltip(props.tooltip)}
+        tooltip={textTooltip(props.tooltip)}
         class={[look, "hover:bg-surface-2"].join(" ")}
       >
         {body}
@@ -72,7 +73,7 @@ export function Chip(props: ChipProps) {
     <View
       testID={props.testID}
       accessibilityLabel={chipAccessibilityLabel(props)}
-      tooltip={chipTooltip(props.tooltip)}
+      tooltip={textTooltip(props.tooltip)}
       class={look}
     >
       {body}
@@ -205,18 +206,4 @@ function chipAccessibilityLabel(props: ChipProps): string {
     return `${props.label} ${props.value}`;
   }
   return props.label;
-}
-
-function chipTooltip(text: string | undefined) {
-  if (text == null || text === "") {
-    return undefined;
-  }
-  return (
-    <Tooltip
-      placement="bottom"
-      class="rounded-(--radius-sm) bg-popover px-2 py-1 border border-border shadow-sm max-w-[280px]"
-    >
-      <Text class="text-[12px] text-popover-foreground">{text}</Text>
-    </Tooltip>
-  );
 }

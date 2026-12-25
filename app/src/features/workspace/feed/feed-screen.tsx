@@ -11,6 +11,7 @@ import type {
   PermissionMode,
   PermissionRequest,
   Project,
+  PromptDelivery,
   ProviderInfo,
   Task,
   TaskId,
@@ -57,7 +58,7 @@ export type FeedScreenProps = {
     text: string,
     permissionMode?: PermissionMode,
     attachments?: readonly AttachmentId[],
-  ) => void | Promise<void>;
+  ) => void | Promise<PromptDelivery | void>;
   readonly pickFiles?: PickChatFilesFn;
   readonly onAnswer?: AnswerPermissionFn;
   readonly onSelectAgent?: (agentId: string) => void;
@@ -87,7 +88,7 @@ export function FeedScreen(props: FeedScreenProps) {
   async function submit(
     raw: string,
     attachments: readonly AttachmentId[],
-  ): Promise<void> {
+  ): Promise<PromptDelivery | void> {
     const text = raw.trim();
     if (text === "" && attachments.length === 0) {
       localError.set("Enter a message to send.");
@@ -100,8 +101,9 @@ export function FeedScreen(props: FeedScreenProps) {
         props.coordinator == null && localMode() !== DEFAULT_PERMISSION_MODE
           ? localMode()
           : undefined;
-      await props.onSend(text, modeForSend, attachments);
+      const delivery = await props.onSend(text, modeForSend, attachments);
       draft.set("");
+      return delivery;
     } catch (err) {
       localError.set(errorMessage(err));
     } finally {
@@ -239,6 +241,7 @@ export function FeedScreen(props: FeedScreenProps) {
           sending={isSending()}
           sendingVisible={isSending()}
           working={coordinatorWorking()}
+          queueAgentId={coordinatorId()}
           onStop={() => void stopCoordinator()}
           pickFiles={props.pickFiles}
           errorText={errorText()}

@@ -19,6 +19,7 @@ mod serde_opt;
 pub use command::{Command, NewAgent, SensitiveString};
 pub use dto::AnswerSourceDto;
 pub use dto::DirEntryDto;
+pub use dto::QueuedPromptDto;
 pub use dto::{
     AccountLabel, AccountUsageDto, Agent, AgentEvent, AgentEventKind, AgentKind, AgentStatus,
     AgentWorkspace, Answerer, ApproveOutcome, AttachmentDto, AttachmentKind, AuditOutcomeDto,
@@ -97,7 +98,8 @@ pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
-    QuestionId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId, UnixMillis, UploadId,
+    QuestionId, QueuedPromptId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId,
+    UnixMillis, UploadId,
 };
 pub use maintenance::{
     MaintenanceDaemon, MaintenanceHello, MaintenanceReply, MaintenanceRequest, MaintenanceStatus,

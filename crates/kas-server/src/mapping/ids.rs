@@ -99,6 +99,16 @@ pub(crate) fn parse_attachment_id(
     parse_uuid_id(id.as_str(), "attachment")
 }
 
+/// Parses a wire queued-prompt id into a domain id.
+///
+/// # Errors
+/// Returns [`ErrorCode::BadRequest`] when the string is not a UUID.
+pub(crate) fn parse_queued_prompt_id(
+    id: &wire::QueuedPromptId,
+) -> Result<domain::QueuedPromptId, ApiError> {
+    parse_uuid_id(id.as_str(), "queued prompt")
+}
+
 /// Domain agent id → wire.
 #[must_use]
 pub(crate) fn agent_id_out(id: domain::AgentId) -> wire::AgentId {

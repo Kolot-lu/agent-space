@@ -85,6 +85,7 @@ pub fn memory_deps_with_mcp(
         permissions,
         identity_undo: Arc::new(InMemoryIdentityUndoRepo::new()),
         limit_timers: Arc::new(InMemoryLimitTimerRepo::new()),
+        prompt_queue: Arc::new(crate::testing::InMemoryPromptQueueRepo::new()),
         account_usage: Arc::new(InMemoryAccountUsageRepo::new()),
         project_assets: Arc::new(FakeProjectAssets::new()),
         attachments: Arc::new(InMemoryAttachmentRepo::new()),

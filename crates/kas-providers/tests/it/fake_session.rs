@@ -300,6 +300,8 @@ mod mode;
 mod mode_hang;
 #[path = "fake_session/quota.rs"]
 mod quota;
+#[path = "fake_session/steer.rs"]
+mod steer;
 #[path = "fake_session/turns.rs"]
 mod turns;
 #[path = "fake_session/usage.rs"]

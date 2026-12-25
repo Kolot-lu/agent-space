@@ -49,7 +49,9 @@ export function apisFromClient(client: DaemonClient): CreateProjectApis {
     createFirstCommit: (id, repo) => createFirstCommit(client, id, repo),
     setProjectIsolation: (id, isolation) =>
       setProjectIsolation(client, id, isolation),
-    sendToCoordinator: (id, text) => sendToCoordinator(client, id, text),
+    sendToCoordinator: async (id, text) => {
+      await sendToCoordinator(client, id, text);
+    },
   };
 }
 

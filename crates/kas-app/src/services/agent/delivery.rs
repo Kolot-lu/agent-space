@@ -9,7 +9,7 @@ use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
     AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
-    PermissionRequest, PermissionRequestId, TokenUsage, ToolCallStatus, ToolKind,
+    PermissionRequest, PermissionRequestId, StopReason, TokenUsage, ToolCallStatus, ToolKind,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
@@ -45,7 +45,8 @@ impl EventSink for AgentEventSink {
             .bus
             .publish(AppEvent::AgentEventAppended { event });
         match kind {
-            AgentEventKind::TurnFinished { .. } => {
+            AgentEventKind::TurnFinished { stop_reason } => {
+                let cancelled = matches!(stop_reason, StopReason::Cancelled);
                 if let Some(active) = self.turn.finish(at) {
                     add_assignee_active_time(&self.deps, self.agent_id, active).await;
                 }
@@ -62,7 +63,7 @@ impl EventSink for AgentEventSink {
                 let mailbox = Arc::clone(&self.mailbox);
                 let agent_id = self.agent_id;
                 tokio::spawn(async move {
-                    if let Err(err) = mailbox.on_turn_finished(agent_id).await {
+                    if let Err(err) = mailbox.after_turn(agent_id, cancelled).await {
                         tracing::warn!(%agent_id, %err, "mailbox delivery after turn finished failed");
                     }
                 });

@@ -10,6 +10,7 @@ mod load;
 mod quota;
 mod script;
 mod sleeper;
+mod steer;
 mod turn;
 
 use agent_client_protocol::v1::schema::{
@@ -62,7 +63,8 @@ async fn main() -> Result<()> {
             async move |initialize: InitializeRequest, responder, _cx| {
                 responder.respond(
                     InitializeResponse::new(initialize.protocol_version)
-                        .agent_capabilities(agent_capabilities(&state_init.script)),
+                        .agent_capabilities(agent_capabilities(&state_init.script))
+                        .meta(steer::initialize_meta(&state_init.script)),
                 )
             },
             agent_client_protocol::on_receive_request!(),
@@ -97,6 +99,7 @@ async fn main() -> Result<()> {
             },
             agent_client_protocol::on_receive_request!(),
         )
+        .on_receive_request(steer::handle, agent_client_protocol::on_receive_request!())
         .on_receive_request(
             async move |request: SetSessionConfigOptionRequest, responder, _cx| {
                 handle_set_config(Arc::clone(&state_config), request, responder).await
@@ -113,6 +116,7 @@ async fn main() -> Result<()> {
                 let state = Arc::clone(&state_prompt);
                 let connection = cx.clone();
                 cx.spawn(async move {
+                    let _open = steer::TurnOpen::enter();
                     let (stop, usage) = run_prompt_turn(state, request, connection).await?;
                     responder.respond(prompt_response(stop, usage.as_ref()))
                 })

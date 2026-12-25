@@ -18,6 +18,7 @@ import type { Project } from "./Project";
 import type { ProjectId } from "./ProjectId";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionId } from "./QuestionId";
+import type { QueuedPromptDto } from "./QueuedPromptDto";
 import type { ReportDto } from "./ReportDto";
 import type { ResourceView } from "./ResourceView";
 import type { SemanticSearchStatus } from "./SemanticSearchStatus";
@@ -85,7 +86,15 @@ progress: InstallProgress, } | { "type": "provider_models_changed",
 /**
  * Provider whose catalog was refreshed.
  */
-provider: string, } | { "type": "account_usage_changed", 
+provider: string, } | { "type": "prompt_queue_changed", 
+/**
+ * Agent whose queue changed.
+ */
+agent: AgentId, 
+/**
+ * The whole queue after the change, oldest first.
+ */
+prompts: Array<QueuedPromptDto>, } | { "type": "account_usage_changed", 
 /**
  * Provider whose snapshot changed.
  */

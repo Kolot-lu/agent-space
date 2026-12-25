@@ -25,6 +25,7 @@ mod plan;
 mod preview;
 mod preview_shots;
 mod projects;
+mod prompt_queue;
 mod provider_setup;
 mod questions;
 mod remote;

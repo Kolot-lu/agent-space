@@ -172,7 +172,7 @@ export function bindRulesFakeDaemon(options: {
       return;
     }
     if (command.type === "send_to_coordinator") {
-      replyOk(id, { type: "done" });
+      replyOk(id, { type: "prompt_delivery", delivery: { type: "sent" } });
       return;
     }
     if (command.type === "approve_rule") {

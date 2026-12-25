@@ -129,6 +129,13 @@ impl Handler {
             Command::SleepAgent { agent } => self.sleep_agent(agent).await,
             Command::WakeAgent { agent } => self.wake_agent(agent).await,
             Command::StartQueuedNow { agent } => self.start_queued_now(agent).await,
+            Command::ListQueuedPrompts { agent } => self.list_queued_prompts(agent).await,
+            Command::UpdateQueuedPrompt { prompt, text } => {
+                self.update_queued_prompt(prompt, text).await
+            }
+            Command::RemoveQueuedPrompt { prompt } => self.remove_queued_prompt(prompt).await,
+            Command::ClearPromptQueue { agent } => self.clear_prompt_queue(agent).await,
+            Command::SendQueuedNow { agent } => self.send_queued_now(agent).await,
             Command::AnswerPermission { request, option_id } => {
                 self.answer_permission(request, option_id).await
             }

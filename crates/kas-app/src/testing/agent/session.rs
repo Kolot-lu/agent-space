@@ -1,6 +1,6 @@
 //! Controllable live session used by service tests.
 
-use crate::ports::{AgentSession, EventSink, PermissionPrompt};
+use crate::ports::{AgentSession, EventSink, PermissionPrompt, SteerOutcome};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{PermissionMode, SessionId};
@@ -21,6 +21,8 @@ pub struct FakeSessionRecord {
     pub permission_modes: Vec<PermissionMode>,
     /// Whether [`AgentSession::close`] was called.
     pub closed: bool,
+    /// Texts passed to [`AgentSession::steer`] that the fake reported as injected.
+    pub steers: Vec<String>,
 }
 
 /// Controllable live session that forwards timeline events through the sink from `start`.
@@ -33,6 +35,8 @@ pub struct FakeSession {
     pub(super) fail_next_cancel: Mutex<bool>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
+    /// `Some`: the session steers and [`AgentSession::steer`] answers with this outcome.
+    pub(super) steering: Mutex<Option<SteerOutcome>>,
 }
 
 impl FakeSession {
@@ -67,6 +71,12 @@ impl FakeSession {
     /// Makes the next [`AgentSession::set_permission_mode`] call sleep for `delay` before returning.
     pub fn delay_next_set_permission_mode(&self, delay: std::time::Duration) {
         *lock(&self.delay_next_set_permission_mode) = Some(delay);
+    }
+
+    /// Makes the session report steering support and answer [`AgentSession::steer`] with
+    /// `outcome` (`None` turns steering off again).
+    pub fn set_steering(&self, outcome: Option<SteerOutcome>) {
+        *lock(&self.steering) = outcome;
     }
 
     /// Emits an arbitrary timeline event through the session sink.
@@ -167,5 +177,17 @@ impl AgentSession for FakeSession {
         }
         lock(&self.record).permission_modes.push(mode);
         Ok(())
+    }
+
+    fn supports_steering(&self) -> bool {
+        lock(&self.steering).is_some()
+    }
+
+    async fn steer(&self, input: crate::ports::PromptInput) -> AppResult<SteerOutcome> {
+        let outcome = (*lock(&self.steering)).unwrap_or(SteerOutcome::Unsupported);
+        if outcome == SteerOutcome::Injected {
+            lock(&self.record).steers.push(input.text);
+        }
+        Ok(outcome)
     }
 }

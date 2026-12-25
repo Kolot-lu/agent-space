@@ -153,7 +153,7 @@ impl ProviderProfile {
         self.capabilities.supports_load()
     }
 
-    /// Whether mid-turn steering is supported (always false until wired).
+    /// Whether mid-turn steering may be used (the agent must also advertise it).
     #[must_use]
     pub fn supports_steering(&self) -> bool {
         self.capabilities.supports_steering()
@@ -165,12 +165,11 @@ impl ProviderProfile {
         self.capabilities.skills_dir()
     }
 
-    /// Defaults observed for ACP adapters: MCP and session/load on; terminal and steering off.
+    /// Defaults observed for ACP adapters: MCP and session/load on; terminal off.
     #[cfg(test)]
     pub(crate) fn assert_mcp_load_capabilities(&self) {
         assert!(self.supports_mcp());
         assert!(self.supports_load());
         assert!(!self.supports_terminal());
-        assert!(!self.supports_steering());
     }
 }

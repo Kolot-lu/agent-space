@@ -1,7 +1,7 @@
 //! Agent session policy (idle timeouts, live-session cap) and the slot/queue snapshot.
 
 use crate::{AppError, AppResult};
-use kas_domain::{AgentId, AgentKind, ProjectId};
+use kas_domain::{AgentId, AgentKind, ProjectId, QueuedPromptId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -130,6 +130,15 @@ pub enum PromptDelivery {
     /// The agent waits for a session slot; the prompt is sent when it starts.
     Queued {
         /// 1-based place in the start queue.
+        position: u32,
+    },
+    /// The running turn received it (live steering).
+    Steered,
+    /// Stored until the running turn ends, then sent with any other queued prompts.
+    QueuedForTurn {
+        /// The stored prompt.
+        id: QueuedPromptId,
+        /// 1-based place among the agent's queued prompts.
         position: u32,
     },
 }

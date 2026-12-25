@@ -27,10 +27,10 @@ pub use repos::{
     SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
     SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo,
     SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqlitePreviewRepo, SqliteProjectRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo,
-    SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo,
-    SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo,
-    SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo, SqliteUsageRepo,
+    SqlitePreviewRepo, SqliteProjectRepo, SqlitePromptQueueRepo, SqliteQuestionRepo,
+    SqliteRemoteAuditRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex,
+    SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
+    SqliteTemplateRepo, SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -123,6 +123,12 @@ impl Store {
     #[must_use]
     pub fn limit_timers(&self) -> SqliteLimitTimerRepo {
         SqliteLimitTimerRepo::new(self.db.clone())
+    }
+
+    /// Prompts queued behind running turns.
+    #[must_use]
+    pub fn prompt_queue(&self) -> SqlitePromptQueueRepo {
+        SqlitePromptQueueRepo::new(self.db.clone())
     }
 
     /// Latest account-usage snapshot repository.

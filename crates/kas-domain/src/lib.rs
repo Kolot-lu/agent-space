@@ -32,6 +32,7 @@ mod plan;
 mod preview;
 mod project;
 mod question;
+mod queued_prompt;
 mod remote;
 mod repo;
 mod repo_path;
@@ -87,8 +88,8 @@ pub use forge::{
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     McpServerId, MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId,
-    ProjectId, QuestionId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId,
-    UploadId,
+    ProjectId, QuestionId, QueuedPromptId, RepoId, ReportId, ReviewId, SecretId, SecretUseId,
+    SkillId, TaskId, UploadId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -131,6 +132,7 @@ pub use project::{
 pub use question::{
     AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionStatus, question_fingerprint,
 };
+pub use queued_prompt::QueuedPrompt;
 pub use remote::{
     AuditOutcome, ClientKey, DevicePermission, PairedClient, PairingCode, RemoteAuditEntry,
     RestorePairedClient, client_message, ct_eq, server_message,

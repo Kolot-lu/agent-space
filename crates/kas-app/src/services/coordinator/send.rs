@@ -2,6 +2,7 @@
 
 use super::CoordinatorService;
 use super::prompts::first_prompt;
+use crate::ports::PromptDelivery;
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentKind, AgentName, AgentStatus, MessageKind, PermissionMode, ProjectId, Recipient,
@@ -9,28 +10,31 @@ use kas_domain::{
 };
 
 impl CoordinatorService {
-    pub(super) async fn route_to_live(&self, agent: Agent, text: String) -> AppResult<()> {
-        if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Asleep) {
-            match self
+    pub(super) async fn route_to_live(
+        &self,
+        agent: Agent,
+        text: String,
+    ) -> AppResult<PromptDelivery> {
+        let scope = ProjectScope::Project(agent.project_id());
+        if matches!(
+            agent.status(),
+            AgentStatus::Created
+                | AgentStatus::Starting
+                | AgentStatus::Idle
+                | AgentStatus::Asleep
+                | AgentStatus::Running
+                | AgentStatus::WaitingPermission
+        ) {
+            return self
                 .agents
-                .send_input(
-                    ProjectScope::Project(agent.project_id()),
-                    agent.id(),
-                    text.clone(),
-                )
-                .await
-            {
-                Ok(_) => return Ok(()),
-                // Lost the race: the agent stopped being idle between our check above and the
-                // provider actually accepting the prompt. Fall through to the mailbox instead
-                // of losing the text.
-                Err(err) if is_turn_in_flight(&err) => {}
-                Err(err) => return Err(err),
-            }
+                .send_user_input(scope, agent.id(), text, Vec::new())
+                .await;
         }
+        // Paused, waiting for a limit, …: the mailbox holds it until the coordinator can work.
+        self.agents.record_user_message(agent.id(), &text).await?;
         self.mailbox
             .send(
-                ProjectScope::Project(agent.project_id()),
+                scope,
                 agent.project_id(),
                 Sender::User,
                 Recipient::Agent { id: agent.id() },
@@ -39,8 +43,8 @@ impl CoordinatorService {
                 text,
                 None,
             )
-            .await
-            .map(|_| ())
+            .await?;
+        Ok(PromptDelivery::Sent)
     }
 
     pub(super) async fn spawn_new(
@@ -97,11 +101,4 @@ impl CoordinatorService {
             .get(ProjectScope::Project(project), agent.id())
             .await
     }
-}
-
-/// True for the one error [`crate::ports::AgentSession::prompt`] returns when a turn is
-/// already running on the session (see `kas-providers::acp::session`): the specific race
-/// [`CoordinatorService::send`] falls back to the mailbox for.
-fn is_turn_in_flight(err: &AppError) -> bool {
-    matches!(err, AppError::Busy(_))
 }

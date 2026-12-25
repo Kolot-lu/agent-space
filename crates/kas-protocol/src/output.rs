@@ -404,8 +404,18 @@ pub enum CommandOutput {
     },
     /// What happened to a prompt.
     PromptDelivery {
-        /// Sent now or queued for a session slot.
+        /// Sent now, steered into the running turn, or queued.
         delivery: dto::PromptDelivery,
+    },
+    /// An agent's queued prompts, oldest first.
+    QueuedPrompts {
+        /// Waiting prompts.
+        prompts: Vec<dto::QueuedPromptDto>,
+    },
+    /// One queued prompt after an edit.
+    QueuedPrompt {
+        /// The edited prompt.
+        prompt: dto::QueuedPromptDto,
     },
     /// Cached project storage report.
     Storage {

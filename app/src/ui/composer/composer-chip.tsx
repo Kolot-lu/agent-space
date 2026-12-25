@@ -1,6 +1,7 @@
 import { Text, View, type JSX } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import { Icon, type IconName } from "../icons";
+import { textTooltip } from "../text-tooltip";
 
 export type ComposerChipProps = {
   readonly testID?: string;
@@ -57,7 +58,7 @@ export function ComposerChip(props: ComposerChipProps) {
           testID={props.testID}
           accessible
           accessibilityLabel={props.accessibilityLabel}
-          tooltip={props.tooltip}
+          tooltip={textTooltip(props.tooltip)}
           class={CHIP}
         >
           {body}
@@ -67,7 +68,7 @@ export function ComposerChip(props: ComposerChipProps) {
       <NshButton
         testID={props.testID}
         accessibilityLabel={props.accessibilityLabel}
-        tooltip={props.tooltip}
+        tooltip={textTooltip(props.tooltip)}
         disabled={props.disabled}
         busy={props.busy}
         selected={props.expanded}

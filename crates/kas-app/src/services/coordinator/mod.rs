@@ -4,7 +4,7 @@ mod ensure;
 mod prompts;
 mod send;
 
-use crate::ports::WorktreeRemoval;
+use crate::ports::{PromptDelivery, WorktreeRemoval};
 use crate::services::{AgentService, MailboxService, SettingsService};
 use crate::{AppError, AppEvent, AppResult, Deps};
 use kas_domain::{Agent, AgentWorkspace, PermissionMode, ProjectId};
@@ -82,7 +82,8 @@ impl CoordinatorService {
     }
 
     /// Ensures a coordinator is running, then delivers `text` to it: as a prompt now if it is
-    /// idle, or as a mailbox message (delivered once its current turn ends) if it is busy.
+    /// idle, into its running turn when the provider can steer, or queued until the turn ends.
+    /// Other statuses (paused, waiting for a limit) keep it as a mailbox message.
     ///
     /// When no coordinator exists yet, spawns one and puts `text` in the same first prompt as
     /// the bootstrap (no mailbox note).
@@ -97,7 +98,7 @@ impl CoordinatorService {
         project: ProjectId,
         text: String,
         initial_mode: Option<PermissionMode>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PromptDelivery> {
         let mode = initial_mode.unwrap_or(PermissionMode::Manual);
         let project_lock = self.lock_for(project);
         let _guard = project_lock.lock().await;
@@ -106,11 +107,9 @@ impl CoordinatorService {
             .await?;
         if outcome.included_first_message() {
             // UserMessage was recorded in `spawn_new` right after spawn.
-            return Ok(());
+            return Ok(PromptDelivery::Sent);
         }
-        let agent = outcome.agent();
-        self.agents.record_user_message(agent.id(), &text).await?;
-        self.route_to_live(agent, text).await
+        self.route_to_live(outcome.agent(), text).await
     }
 
     /// Removes a project from Kolot Agent Space without touching the project's own files.

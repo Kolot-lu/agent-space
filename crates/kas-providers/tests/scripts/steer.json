@@ -1,0 +1,15 @@
+{
+  "session_id": "sess-steer",
+  "initialize_meta": { "steering": { "supported": true } },
+  "turns": [
+    {
+      "on_prompt_contains": "long",
+      "updates": [
+        { "type": "assistant_text", "text": "start", "delay_ms": 50 },
+        { "type": "assistant_text", "text": "chunk-a", "delay_ms": 400 },
+        { "type": "assistant_text", "text": "chunk-b", "delay_ms": 400 },
+        { "type": "turn_finished", "stop_reason": "end_turn", "delay_ms": 200 }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ mod limit_resume;
 mod liveness;
 mod pause;
 mod permissions;
+mod prompt_queue;
 mod queue;
 mod read_guard;
 mod recover;
@@ -21,6 +22,7 @@ mod slots;
 mod spawn;
 mod spawn_workspace;
 mod state_note;
+mod steer;
 mod storage;
 mod tooling_launch;
 mod turn_time;
@@ -259,6 +261,13 @@ impl MessageDeliverer for LateBoundAgentDeliverer {
             // Not yet bound (should not happen past `build_agent_graph`) or the service was
             // dropped; nothing live to deliver into.
             None => Ok(()),
+        }
+    }
+
+    async fn deliver_queued_prompts(&self, agent: AgentId) -> AppResult<bool> {
+        match self.target.get().and_then(Weak::upgrade) {
+            Some(service) => service.deliver_queued_prompts(agent).await,
+            None => Ok(false),
         }
     }
 }

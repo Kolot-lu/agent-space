@@ -4,6 +4,7 @@ import type {
   AttachmentId,
   LimitState,
   PermissionRequest,
+  PromptDelivery,
   ProviderInfo,
 } from "../../generated";
 import type { CommandsStore } from "../commands";
@@ -28,7 +29,7 @@ export type AgentDetailProps = {
     agent: Agent,
     text: string,
     attachments?: readonly AttachmentId[],
-  ) => void | Promise<void>;
+  ) => void | Promise<PromptDelivery | void>;
   readonly pickFiles?: PickChatFilesFn;
   /** Screenshot harness: show the drop overlay without a real drag. */
   readonly previewDrop?: {

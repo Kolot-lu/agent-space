@@ -11,7 +11,8 @@ impl ProviderProfile {
     ///
     /// Pass the absolute path to the `fake-acp-agent` binary. Optional script path is passed as
     /// `FAKE_ACP_SCRIPT` (see the binary `--help`). MCP is enabled so coordinator-filter tests
-    /// can use `fake` as a coordinator provider.
+    /// can use `fake` as a coordinator provider. Steering is allowed; the script decides whether
+    /// the agent advertises it.
     ///
     /// # Errors
     /// Returns [`DomainError`] if the built-in `fake` provider id fails validation (it should not).
@@ -25,6 +26,7 @@ impl ProviderProfile {
         .with_supports_mcp(true)
         .with_supports_load(true)
         .with_compaction_signal(true)
+        .with_supports_steering(true)
         .with_fallback_models(fake_fallback_models()?))
     }
 }

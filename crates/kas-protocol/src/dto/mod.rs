@@ -26,6 +26,7 @@ mod preview;
 mod project;
 mod provider_setup;
 mod questions;
+mod queued_prompt;
 mod remote;
 mod report;
 mod resources;
@@ -119,6 +120,7 @@ pub use provider_setup::{
 pub use questions::{
     AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionStatusDto, SaveAsDto,
 };
+pub use queued_prompt::QueuedPromptDto;
 pub use remote::{
     AuditOutcomeDto, DevicePermission, PairedClientDto, PairingCodeDto, RemoteAuditDto,
 };

@@ -16,6 +16,7 @@ mod session;
 mod spawn;
 mod start;
 pub(crate) mod stdio;
+pub mod steering;
 
 pub use discover::{AcpModelDiscovery, DISCOVERY_TIMEOUT};
 

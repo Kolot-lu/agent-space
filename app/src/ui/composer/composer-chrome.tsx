@@ -67,31 +67,29 @@ export function ComposerChrome(props: ComposerChromeProps) {
             <View class="h-2.5 w-2.5 rounded-[2px] bg-background" />
           </NshButton>
         </If>
-        <If when={!props.showStop}>
-          <NshButton
-            testID={props.sendTestID}
-            accessibilityLabel="Send"
-            disabled={!props.sendEnabled}
-            busy={props.sending}
-            onPress={props.onSend}
-            class={
-              props.sendEnabled
-                ? "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-transparent bg-primary items-center justify-center self-start shadow-sm"
-                : "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-border bg-muted items-center justify-center self-start"
-            }
+        <NshButton
+          testID={props.sendTestID}
+          accessibilityLabel="Send"
+          disabled={!props.sendEnabled}
+          busy={props.sending}
+          onPress={props.onSend}
+          class={
+            props.sendEnabled
+              ? "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-transparent bg-primary items-center justify-center self-start shadow-sm"
+              : "h-(--control-h) px-2.5 rounded-(--radius-panel) border border-border bg-muted items-center justify-center self-start"
+          }
+        >
+          <Text
+            class="text-[13px] font-normal"
+            style={{
+              color: props.sendEnabled
+                ? token("primary-foreground")
+                : token("muted-foreground"),
+            }}
           >
-            <Text
-              class="text-[13px] font-normal"
-              style={{
-                color: props.sendEnabled
-                  ? token("primary-foreground")
-                  : token("muted-foreground"),
-              }}
-            >
-              Send
-            </Text>
-          </NshButton>
-        </If>
+            Send
+          </Text>
+        </NshButton>
       </View>
     </>
   );
@@ -104,6 +102,7 @@ export function ComposerFooter(props: {
   readonly testID: string;
   readonly targetName: string;
   readonly showStop: boolean;
+  readonly notice: string | null;
   readonly codePastePlain: string | null;
   readonly onUndoCodePaste: () => void;
 }) {
@@ -126,18 +125,27 @@ export function ComposerFooter(props: {
           />
         </View>
       </If>
-      <If when={props.showStop}>
+      <If when={props.notice != null}>
+        <Text
+          testID={`${props.testID}-notice`}
+          class="px-0.5 text-[11px] leading-[14px] text-fg-2"
+          accessibilityLiveRegion="polite"
+        >
+          {props.notice ?? ""}
+        </Text>
+      </If>
+      <If when={props.notice == null && props.showStop}>
         <View class="flex-row items-center gap-1.5 px-0.5">
           <View class="h-2 w-2 rounded-full bg-s-run" />
           <Text
             testID={`${props.testID}-working-hint`}
             class="text-[11px] leading-[14px] text-fg-2"
           >
-            {`${props.targetName} is working · Esc or Stop to interrupt`}
+            {`${props.targetName} is working · Enter sends now or queues · Esc or Stop to interrupt`}
           </Text>
         </View>
       </If>
-      <If when={!props.showStop}>
+      <If when={props.notice == null && !props.showStop}>
         <Text
           testID={`${props.testID}-hint`}
           class="px-0.5 text-[11px] leading-[14px] text-fg-3"

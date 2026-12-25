@@ -55,6 +55,13 @@ export {
 } from "./agents";
 export { listLimits, resumeAgentNow } from "./limits";
 export {
+  listQueuedPrompts,
+  updateQueuedPrompt,
+  removeQueuedPrompt,
+  clearPromptQueue,
+  sendQueuedNow,
+} from "./prompt-queue";
+export {
   capturePreviewScreenshot,
   getPreviewSettings,
   listPreviewScreenshots,

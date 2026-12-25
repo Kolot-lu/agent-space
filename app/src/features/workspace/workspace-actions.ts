@@ -17,6 +17,7 @@ import type {
   PermissionMode,
   PermissionRequest,
   Project,
+  PromptDelivery,
 } from "../../generated";
 import { refreshWorkspace, type WorkspaceSignals } from "./workspace-data";
 import { upsertAgent } from "./workspace-events";
@@ -38,14 +39,14 @@ export type WorkspaceBusy = {
   };
 };
 
-async function withBusy(
+async function withBusy<T>(
   flags: WorkspaceBusy,
-  fn: () => Promise<void>,
-): Promise<void> {
+  fn: () => Promise<T>,
+): Promise<T> {
   flags.busy.set(true);
   flags.error.set(null);
   try {
-    await fn();
+    return await fn();
   } catch (err) {
     flags.error.set(errorMessage(err));
     throw err;
@@ -74,20 +75,18 @@ export async function controlAgent(
   });
 }
 
-/** Sends prompt text to an agent. */
+/** Sends prompt text to an agent; resolves with sent, steered or queued. */
 export async function sendToAgent(
   client: DaemonClient,
   flags: WorkspaceBusy,
   agent: Agent,
   text: string,
   attachments: readonly AttachmentId[] = [],
-): Promise<void> {
-  await withBusy(flags, async () => {
-    await sendInput(client, agent.id, text, attachments);
-  });
+): Promise<PromptDelivery> {
+  return withBusy(flags, () => sendInput(client, agent.id, text, attachments));
 }
 
-/** Sends text to the coordinator and refreshes the workspace store. */
+/** Sends text to the coordinator, refreshes the workspace store, and says what happened. */
 export async function sendCoordinatorMessage(
   client: DaemonClient,
   project: Project,
@@ -97,14 +96,14 @@ export async function sendCoordinatorMessage(
   permissionMode?: PermissionMode,
   attachments: readonly AttachmentId[] = [],
   coordinatorId?: AgentId,
-): Promise<void> {
-  await withBusy(flags, async () => {
-    if (attachments.length > 0 && coordinatorId != null) {
-      await sendInput(client, coordinatorId, text, attachments);
-    } else {
-      await sendToCoordinator(client, project.id, text, permissionMode);
-    }
+): Promise<PromptDelivery> {
+  return withBusy(flags, async () => {
+    const delivery =
+      attachments.length > 0 && coordinatorId != null
+        ? await sendInput(client, coordinatorId, text, attachments)
+        : await sendToCoordinator(client, project.id, text, permissionMode);
     await refreshWorkspace(client, project, store);
+    return delivery;
   });
 }
 

@@ -254,6 +254,8 @@ export * from "./QuestionDto";
 export * from "./QuestionId";
 export * from "./QuestionStatusDto";
 export * from "./QueueReason";
+export * from "./QueuedPromptDto";
+export * from "./QueuedPromptId";
 export * from "./QueuedRepoDto";
 export * from "./QueuedStart";
 export * from "./QueuedStartKind";

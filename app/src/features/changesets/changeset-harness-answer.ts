@@ -90,7 +90,7 @@ export function answerHarness(
     return autonomyOk();
   }
   if (command.type === "send_to_coordinator") {
-    return { ok: { type: "done" } };
+    return { ok: { type: "prompt_delivery", delivery: { type: "sent" } } };
   }
   return { ok: { type: "changeset", changeset: sheet() } };
 }

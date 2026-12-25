@@ -150,6 +150,10 @@ define_id!(
     /// Identifies a [`ForgeLink`](crate::ForgeLink).
     ForgeLinkId
 );
+define_id!(
+    /// Identifies a [`QueuedPrompt`](crate::QueuedPrompt).
+    QueuedPromptId
+);
 
 #[cfg(test)]
 mod tests {

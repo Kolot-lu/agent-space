@@ -73,6 +73,7 @@ pub use ports::{
 };
 pub use ports::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateRepo};
 pub use ports::{PreviewRepo, ScreenshotLink, ScreenshotTaker};
+pub use ports::{PromptQueueRepo, SteerOutcome};
 pub use ports::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};
 pub use prompts::{COORDINATOR as COORDINATOR_PROMPT, INBOX as INBOX_PROMPT};
 pub use scope::{ProjectScope, Scoped};

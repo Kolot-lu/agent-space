@@ -4,7 +4,9 @@ use super::super::config::mode_config_value;
 use crate::limits::LimitDialect;
 use crate::profile::ModeConfigMap;
 use agent_client_protocol::v1::schema::{ContentBlock, PromptCapabilities};
-use kas_app::{AgentSession, AppError, AppResult, PipedProcess, PromptInput, RunningProcess};
+use kas_app::{
+    AgentSession, AppError, AppResult, PipedProcess, PromptInput, RunningProcess, SteerOutcome,
+};
 use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use time::UtcOffset;
@@ -41,6 +43,10 @@ pub(in crate::acp) enum SessionCommand {
         mode: PermissionMode,
         reply: oneshot::Sender<AppResult<()>>,
     },
+    Steer {
+        blocks: Vec<ContentBlock>,
+        reply: oneshot::Sender<AppResult<SteerOutcome>>,
+    },
     Close {
         reply: oneshot::Sender<AppResult<()>>,
     },
@@ -62,9 +68,21 @@ pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) process: Arc<dyn PipedProcess>,
     /// Prompt capabilities advertised by the agent at `initialize`.
     pub(in crate::acp) prompt_caps: PromptCapabilities,
+    /// Whether `_session/steering` may be used.
+    pub(in crate::acp) steering: super::SteeringFlag,
 }
 
 impl AcpSession {
+    async fn blocks(&self, input: &PromptInput) -> Vec<ContentBlock> {
+        crate::attachments::prompt_blocks(
+            &input.text,
+            &input.attachments,
+            &self.prompt_caps,
+            input.redactor.as_deref(),
+        )
+        .await
+    }
+
     async fn call(
         &self,
         kind: &str,
@@ -92,15 +110,32 @@ impl AgentSession for AcpSession {
     }
 
     async fn prompt(&self, input: PromptInput) -> AppResult<()> {
-        let blocks = crate::attachments::prompt_blocks(
-            &input.text,
-            &input.attachments,
-            &self.prompt_caps,
-            input.redactor.as_deref(),
-        )
-        .await;
+        let blocks = self.blocks(&input).await;
         self.call("prompt", |reply| SessionCommand::Prompt { blocks, reply })
             .await
+    }
+
+    fn supports_steering(&self) -> bool {
+        self.steering.is_on()
+    }
+
+    async fn steer(&self, input: PromptInput) -> AppResult<SteerOutcome> {
+        if !self.steering.is_on() {
+            return Ok(SteerOutcome::Unsupported);
+        }
+        let blocks = self.blocks(&input).await;
+        let (reply, answer) = oneshot::channel();
+        self.cmd_tx
+            .send(SessionCommand::Steer { blocks, reply })
+            .await
+            .map_err(|_| AppError::Provider("ACP session closed".to_owned()))?;
+        let outcome = answer
+            .await
+            .map_err(|_| AppError::Provider("ACP session dropped steer reply".to_owned()))??;
+        if outcome == SteerOutcome::Unsupported {
+            self.steering.turn_off();
+        }
+        Ok(outcome)
     }
 
     async fn cancel(&self) -> AppResult<()> {

@@ -27,6 +27,7 @@ pub mod permission_repo;
 pub mod plan_repo;
 pub mod preview_repo;
 pub mod project_repo;
+pub mod prompt_queue;
 pub mod question_repo;
 pub mod remote_repos;
 pub mod report_repo;

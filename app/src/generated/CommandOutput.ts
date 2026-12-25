@@ -65,6 +65,7 @@ import type { PromptDelivery } from "./PromptDelivery";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { ProviderSetupStatus } from "./ProviderSetupStatus";
 import type { QuestionDto } from "./QuestionDto";
+import type { QueuedPromptDto } from "./QueuedPromptDto";
 import type { RecordVersion } from "./RecordVersion";
 import type { RemoteAuditDto } from "./RemoteAuditDto";
 import type { RepoStatusDto } from "./RepoStatusDto";
@@ -451,9 +452,17 @@ auto_cap: number, } | { "type": "session_slots",
  */
 slots: SessionSlots, } | { "type": "prompt_delivery", 
 /**
- * Sent now or queued for a session slot.
+ * Sent now, steered into the running turn, or queued.
  */
-delivery: PromptDelivery, } | { "type": "storage", 
+delivery: PromptDelivery, } | { "type": "queued_prompts", 
+/**
+ * Waiting prompts.
+ */
+prompts: Array<QueuedPromptDto>, } | { "type": "queued_prompt", 
+/**
+ * The edited prompt.
+ */
+prompt: QueuedPromptDto, } | { "type": "storage", 
 /**
  * Accounting snapshot.
  */

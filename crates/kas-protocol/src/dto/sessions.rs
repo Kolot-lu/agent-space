@@ -1,6 +1,6 @@
 //! Agent session policy, live-session slots and prompt delivery on the wire.
 
-use crate::ids::{AgentId, ProjectId, UnixMillis};
+use crate::ids::{AgentId, ProjectId, QueuedPromptId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -73,7 +73,7 @@ pub struct SessionSlots {
 }
 
 /// What happened to a prompt sent to an agent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PromptDelivery {
     /// The live session accepted it.
@@ -81,6 +81,15 @@ pub enum PromptDelivery {
     /// The agent waits for a session slot; the prompt is sent when it starts.
     Queued {
         /// 1-based place in the start queue.
+        position: u32,
+    },
+    /// The agent's running turn received it (live steering).
+    Steered,
+    /// Stored until the running turn ends; then sent together with the other queued prompts.
+    QueuedForTurn {
+        /// The stored prompt (editable until sent).
+        prompt: QueuedPromptId,
+        /// 1-based place among the agent's queued prompts.
         position: u32,
     },
 }

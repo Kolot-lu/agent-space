@@ -131,3 +131,5 @@ mod first_turn;
 mod remove;
 #[path = "coordinator_service/send.rs"]
 mod send;
+#[path = "support/user_messages.rs"]
+mod user_messages;

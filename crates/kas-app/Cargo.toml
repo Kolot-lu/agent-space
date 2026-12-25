@@ -147,6 +147,11 @@ path = "tests/mailbox_notifier.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "prompt_queue"
+path = "tests/prompt_queue/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "limit_service"
 path = "tests/limit_service.rs"
 required-features = ["testing"]

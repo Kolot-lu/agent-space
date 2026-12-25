@@ -19,7 +19,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use time::OffsetDateTime;
 use tokio::sync::{Mutex, mpsc, oneshot};
-use tokio::time::{Instant, MissedTickBehavior};
 
 type PromptTask = tokio::task::JoinHandle<Result<(), agent_client_protocol::Error>>;
 type PendingPermissions = Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>;
@@ -74,7 +73,7 @@ pub(in crate::acp) async fn session_command_loop(
     cmd_rx: &mut mpsc::Receiver<SessionCommand>,
 ) -> Result<(), agent_client_protocol::Error> {
     let mut prompt_task: Option<PromptTask> = None;
-    let mut quota_ticker = quota_ticker(ctx.quota_refresh);
+    let mut quota_ticker = super::refresh::refresh_ticker(ctx.quota_refresh);
     loop {
         tokio::select! {
             command = cmd_rx.recv() => {
@@ -92,7 +91,7 @@ pub(in crate::acp) async fn session_command_loop(
                 prompt_task = None;
                 emit_prompt_error(&ctx, join).await;
             }
-            () = wait_quota_refresh(&mut quota_ticker) => {
+            () = super::refresh::wait_refresh(&mut quota_ticker) => {
                 quota::request_status(
                     ctx.cx.clone(),
                     Arc::clone(&ctx.sink),
@@ -102,23 +101,6 @@ pub(in crate::acp) async fn session_command_loop(
         }
     }
     Ok(())
-}
-
-fn quota_ticker(interval: Option<Duration>) -> Option<tokio::time::Interval> {
-    interval.map(|interval| {
-        let mut ticker = tokio::time::interval_at(Instant::now() + interval, interval);
-        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        ticker
-    })
-}
-
-async fn wait_quota_refresh(ticker: &mut Option<tokio::time::Interval>) {
-    match ticker.as_mut() {
-        Some(ticker) => {
-            ticker.tick().await;
-        }
-        None => std::future::pending().await,
-    }
 }
 
 async fn wait_prompt(
@@ -184,6 +166,17 @@ async fn handle_session_command(
                 mode,
             );
             let _ = reply.send(Ok(()));
+            LoopAction::Continue
+        }
+        SessionCommand::Steer { blocks, reply } => {
+            let open = ctx.turn_open.load(Ordering::Acquire);
+            super::steer::spawn_steer(
+                ctx.cx.clone(),
+                ctx.acp_session_id.clone(),
+                open,
+                blocks,
+                reply,
+            );
             LoopAction::Continue
         }
         SessionCommand::Close { reply } => {

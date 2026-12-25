@@ -1,19 +1,12 @@
 use super::*;
-use kas_app::ProjectScope;
-use kas_domain::AgentEventKind;
+use kas_app::{ProjectScope, PromptDelivery};
 
 async fn user_message_texts(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String> {
-    fx.deps
-        .event_log
-        .tail(agent_id, 0, 500)
-        .await
-        .expect("tail")
-        .into_iter()
-        .filter_map(|event| match event.kind {
-            AgentEventKind::UserMessage { text, .. } => Some(text),
-            _ => None,
-        })
-        .collect()
+    crate::user_messages::user_message_texts(&fx.deps, agent_id).await
+}
+
+async fn user_messages_are_empty(fx: &Fixture, agent_id: kas_domain::AgentId) -> bool {
+    user_message_texts(fx, agent_id).await.is_empty()
 }
 
 async fn inbox_bodies(fx: &Fixture, agent_id: kas_domain::AgentId) -> Vec<String> {
@@ -87,7 +80,7 @@ async fn send_spawns_with_bootstrap_and_user_text_no_mailbox() {
 }
 
 #[tokio::test]
-async fn send_to_busy_coordinator_queues_mailbox_note() {
+async fn send_to_busy_coordinator_queues_until_the_turn_ends() {
     let fx = fixture("fake-default").await;
     let (_git, project) = make_project(&fx, "busy-note").await;
     let agent = fx
@@ -96,16 +89,22 @@ async fn send_to_busy_coordinator_queues_mailbox_note() {
         .await
         .expect("ensure_started");
     // Bootstrap turn still running → status is Running / busy.
-    fx.coordinator
+    let delivery = fx
+        .coordinator
         .send(project.id(), "follow-up while busy".to_owned(), None)
         .await
         .expect("send");
-    let inbox = inbox_bodies(&fx, agent.id()).await;
-    assert_eq!(inbox, vec!["follow-up while busy".to_owned()]);
-    assert_eq!(
-        user_message_texts(&fx, agent.id()).await,
-        vec!["follow-up while busy".to_owned()],
-        "busy path records exactly one UserMessage before mailbox delivery"
+    assert!(matches!(delivery, PromptDelivery::QueuedForTurn { .. }));
+    assert_eq!(inbox_bodies(&fx, agent.id()).await, Vec::<String>::new());
+    let queued = fx
+        .agents
+        .queued_prompts(ProjectScope::Owner, agent.id())
+        .await
+        .expect("queue");
+    assert_eq!(queued.len(), 1);
+    assert!(
+        user_messages_are_empty(&fx, agent.id()).await,
+        "recorded when the coordinator receives it"
     );
 }
 
@@ -160,37 +159,26 @@ async fn direct_send_input_does_not_record_user_message() {
     );
 }
 
-/// `send` checks the coordinator's cached `Idle` status before calling `send_input`, so it can
-/// lose a race against the agent becoming busy again between the check and the actual prompt.
+/// A prompt refused because a turn just started waits in the queue instead of failing.
 #[tokio::test]
-async fn send_falls_back_to_mailbox_when_idle_check_loses_the_race() {
+async fn send_queues_when_the_idle_coordinator_turns_busy() {
     let fx = fixture("fake-default").await;
-    let (_git, project) = make_project(&fx, "idle-race").await;
-
-    let agent = fx
-        .coordinator
-        .ensure_started(project.id(), PermissionMode::Manual)
-        .await
-        .expect("ensure_started");
+    let (_git, project, agent) = ensure_idle_coordinator(&fx, "idle-race").await;
     let session = fx
         .connector
         .session(agent.id())
         .expect("fake session for spawned coordinator");
-    // The bootstrap turn is still running; finish it so the agent is `Idle` for `send`'s check.
-    session.emit_turn_finished().await;
-
-    // Simulate another turn starting between `send`'s `Idle` check and its `send_input` call.
+    // Simulate another turn starting between the status check and the prompt.
     session.fail_next_prompt();
-
-    fx.coordinator
+    let delivery = fx
+        .coordinator
         .send(project.id(), "user message".to_owned(), None)
         .await
-        .expect("send falls back to the mailbox instead of failing");
-
-    let inbox = inbox_bodies(&fx, agent.id()).await;
-    assert!(
-        inbox.contains(&"user message".to_owned()),
-        "text lost on the race must be queued through the mailbox: {inbox:?}"
+        .expect("send queues instead of failing");
+    assert!(matches!(delivery, PromptDelivery::QueuedForTurn { .. }));
+    assert_eq!(
+        user_message_texts(&fx, agent.id()).await,
+        vec!["user message".to_owned()]
     );
 }
 

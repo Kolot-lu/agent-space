@@ -37,6 +37,7 @@ mod preview;
 mod processes;
 mod project_assets;
 mod prompt_input;
+mod prompt_queue;
 mod provider_auth;
 mod provider_install;
 mod provider_setup;
@@ -127,7 +128,8 @@ pub use processes::{
     StdinMode,
 };
 pub use project_assets::ProjectAssets;
-pub use prompt_input::PromptInput;
+pub use prompt_input::{PromptInput, SteerOutcome};
+pub use prompt_queue::PromptQueueRepo;
 pub use provider_auth::{ProviderAuth, SignInStart, UrlOpener};
 pub use provider_install::{
     Artifact, ArtifactFetcher, CancelFlag, InstallPlan, InstallPlanner, Unpack, Verify,

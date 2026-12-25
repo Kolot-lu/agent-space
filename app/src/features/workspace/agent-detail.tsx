@@ -3,6 +3,7 @@ import { errorMessage } from "../../api";
 import type {
   Agent,
   AttachmentId,
+  PromptDelivery,
 } from "../../generated";
 import { agentCommandHintFor } from "../commands";
 import { agentSessionFacts } from "../sessions";
@@ -64,7 +65,7 @@ export function AgentDetail(props: AgentDetailProps) {
     agent: Agent,
     text: string,
     attachments: readonly AttachmentId[],
-  ): Promise<void> {
+  ): Promise<PromptDelivery | void> {
     const trimmed = text.trim();
     if (trimmed === "" && attachments.length === 0) {
       localError.set("Enter a message to send.");
@@ -75,8 +76,9 @@ export function AgentDetail(props: AgentDetailProps) {
     }
     localError.set(null);
     try {
-      await props.onSend(agent, trimmed, attachments);
+      const delivery = await props.onSend(agent, trimmed, attachments);
       draft.set("");
+      return delivery;
     } catch (err) {
       localError.set(errorMessage(err));
       throw err;

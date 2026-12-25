@@ -224,6 +224,7 @@ pub(super) fn app_deps(
         permissions: Arc::new(store.permissions()),
         identity_undo: Arc::new(store.identity_undo()),
         limit_timers: Arc::new(store.limit_timers()),
+        prompt_queue: Arc::new(store.prompt_queue()),
         account_usage: Arc::new(store.account_usage()),
         project_assets: Arc::new(project_assets),
         attachments: Arc::new(store.attachments()),

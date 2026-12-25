@@ -17,8 +17,10 @@ export type ComposerProps = ComposerPasteHandlers & {
   readonly accessibilityLabel?: string;
   readonly disabled?: boolean;
   readonly sending?: boolean;
-  /** Agent / coordinator is working; Stop replaces Send when `onStop` is set. */
+  /** Agent / coordinator is working; Stop shows next to Send when `onStop` is set. */
   readonly working?: boolean;
+  /** Short note under the field after a send (e.g. "Queued · sends when the turn ends"). */
+  readonly notice?: string | null;
   /** Interrupt the in-flight turn (wired to pause/cancel by the screen). */
   readonly onStop?: () => void;
   /** Name used in working copy and Stop’s accessibility label (e.g. agent name). */
