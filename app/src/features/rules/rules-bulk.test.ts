@@ -10,7 +10,8 @@ test("triage prompt lists ids and titles for a few proposals", () => {
   const text = triagePrompt([rule(1), rule(2)]);
   expect(text).toContain("the 2 proposed rules");
   expect(text).toContain("- rule-1: Rule 1");
-  expect(text).toContain("post_status");
+  expect(text).toContain("review_rule_proposals");
+  expect(text).toContain("I can undo");
   expect(text).not.toContain("list_rule_proposals");
 });
 

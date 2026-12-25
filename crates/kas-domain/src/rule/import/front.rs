@@ -8,6 +8,8 @@ use crate::rule::RuleScope;
 pub(super) struct FrontMatter {
     pub scope: RuleScope,
     pub applies_to: Vec<String>,
+    /// `.mdc` `description:` value, when set.
+    pub description: Option<String>,
     pub body: String,
     pub body_start_line: u32,
 }
@@ -19,6 +21,7 @@ pub(super) fn read_front_matter(format: RuleFileFormat, text: &str) -> FrontMatt
         return FrontMatter {
             scope: RuleScope::Project,
             applies_to: Vec::new(),
+            description: None,
             body: text.to_owned(),
             body_start_line: 1,
         };
@@ -27,6 +30,7 @@ pub(super) fn read_front_matter(format: RuleFileFormat, text: &str) -> FrontMatt
         return FrontMatter {
             scope: RuleScope::Project,
             applies_to: Vec::new(),
+            description: None,
             body: rest.to_owned(),
             body_start_line,
         };
@@ -36,6 +40,7 @@ pub(super) fn read_front_matter(format: RuleFileFormat, text: &str) -> FrontMatt
     FrontMatter {
         scope,
         applies_to,
+        description: parsed.description,
         body: rest.to_owned(),
         body_start_line,
     }
@@ -44,6 +49,7 @@ pub(super) fn read_front_matter(format: RuleFileFormat, text: &str) -> FrontMatt
 struct ParsedKeys {
     globs: Vec<String>,
     always_apply: bool,
+    description: Option<String>,
 }
 
 fn split_block(text: &str) -> Option<(&str, &str, u32)> {
@@ -72,6 +78,7 @@ fn split_block(text: &str) -> Option<(&str, &str, u32)> {
 fn parse_keys(yaml: &str) -> ParsedKeys {
     let mut globs = Vec::new();
     let mut always_apply = false;
+    let mut description = None;
     let mut in_glob_list = false;
     for raw in yaml.lines() {
         let line = raw.trim_end();
@@ -85,6 +92,10 @@ fn parse_keys(yaml: &str) -> ParsedKeys {
                 continue;
             }
             in_glob_list = false;
+        }
+        if let Some(value) = key_value(trimmed, "description") {
+            description = Some(unquote(value)).filter(|text| !text.is_empty());
+            continue;
         }
         if let Some(value) = key_value(trimmed, "alwaysApply") {
             always_apply = is_true(value);
@@ -101,6 +112,7 @@ fn parse_keys(yaml: &str) -> ParsedKeys {
     ParsedKeys {
         globs,
         always_apply,
+        description,
     }
 }
 

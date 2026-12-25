@@ -1,4 +1,4 @@
-//! Shared AGENTS.md-like fixture for import tests.
+//! Shared rule-file fixtures for import tests.
 
 pub(crate) const SAMPLE: &str = "\
 # Project instruction file
@@ -40,4 +40,41 @@ Short.
 ### Tests
 
 - Always run the crate tests before opening a review.
+";
+
+/// Cursor rule with a review checklist, a lead-in, temp links and one-word fragments.
+pub(crate) const CHECKLIST_MDC: &str = "\
+---
+description: API review
+globs: src/**/*.ts
+alwaysApply: false
+---
+# API review
+
+## Review checklist
+
+- [ ] PII minimized in responses
+- [x] Errors logged with request id
+
+## Error handling
+
+Return typed errors from every handler.
+Do this instead:
+- wrap failures in `ApiError` with a stable code
+- [Old notes](../tmp/abc/notes.md)
+
+## Module layout
+
+Each src/modules/<name>/ must follow:
+- index.ts exports the public surface only
+- tests live next to the code they cover
+
+## Art
+
+Art
+
+## Further reading
+
+- [Guide](https://example.com/guide)
+- <https://example.com/more>
 ";

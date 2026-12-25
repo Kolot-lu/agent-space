@@ -170,7 +170,7 @@ pub(crate) fn plant_onboard_fixture(root: &Path) {
     .expect("package.json");
     std::fs::write(
         root.join("CLAUDE.md"),
-        "# Rules\n\n- Keep the public API documented.\n- Prefer small focused commits.\n",
+        "# Rules\n\n## Docs\n\nKeep the public API documented.\n\n## Commits\n\nPrefer small focused commits.\n",
     )
     .expect("CLAUDE.md");
     std::fs::write(

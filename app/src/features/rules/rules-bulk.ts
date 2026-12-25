@@ -1,5 +1,5 @@
 import { signal } from "nsh";
-import { approveRule, errorMessage, sendToCoordinator } from "../../api";
+import { approveRule, errorMessage, rejectRule, sendToCoordinator } from "../../api";
 import type { Agent, RuleView } from "../../generated";
 import { rulesSession, type RulesDaemonHost } from "./rules-host";
 
@@ -25,14 +25,14 @@ export function hasLiveCoordinator(agents: readonly Agent[]): boolean {
 
 /**
  * Short triage request: ids and titles, or a pointer to `list_rule_proposals` when there are many.
- * Agents cannot approve or reject rules, so the coordinator recommends and the user decides.
+ * The coordinator decides each proposal itself with `review_rule_proposals`; the user can undo.
  */
 export function triagePrompt(proposed: readonly RuleView[]): string {
   const head =
-    `Please triage the ${proposed.length} proposed rules of this project. ` +
-    "Decide which are correct and which should be rejected (duplicates, wrong scope, outdated). " +
-    "You cannot approve or reject them yourself: answer with one post_status that lists the rules " +
-    "to reject, each with its id and a one-line reason. I approve the rest.";
+    `Please triage the ${proposed.length} proposed rules of this project and decide each one ` +
+    "with review_rule_proposals: approve the correct ones and reject duplicates, wrong scope, " +
+    "outdated text and fragments, each with a one-line reason. Your decisions apply right away " +
+    "and show in the Feed; I can undo any of them in Rules.";
   if (proposed.length > TRIAGE_INLINE_LIMIT) {
     return `${head}\nThere are too many to list here: call list_rule_proposals.`;
   }
@@ -40,9 +40,22 @@ export function triagePrompt(proposed: readonly RuleView[]): string {
   return `${head}\n${lines.join("\n")}`;
 }
 
-/** "Approve all" (sequential, stops on the first error) and "Ask the coordinator to triage". */
+/** Which bulk action runs or waits for confirmation. */
+export type BulkKind = "approve" | "reject";
+
+/** Progress and error copy for a bulk action. */
+export function bulkCopy(kind: BulkKind): { readonly running: string; readonly done: string } {
+  return kind === "approve"
+    ? { running: "Approving", done: "Approved" }
+    : { running: "Rejecting", done: "Rejected" };
+}
+
+/**
+ * "Approve all" / "Reject all" (sequential, stop on the first error) and coordinator triage.
+ */
 export function createRulesBulk(host: RulesBulkHost) {
-  const approveAllOpen = signal(false);
+  const confirmKind = signal<BulkKind | null>(null);
+  const bulkKind = signal<BulkKind>("approve");
   const bulkRunning = signal(false);
   const bulkDone = signal(0);
   const bulkTotal = signal(0);
@@ -52,25 +65,27 @@ export function createRulesBulk(host: RulesBulkHost) {
   const triageSent = signal(false);
   const triageError = signal<string | null>(null);
 
-  async function approveAll(): Promise<void> {
+  async function runAll(kind: BulkKind): Promise<void> {
     const ready = rulesSession(host);
     const ids = host.proposed().map((rule) => rule.record_id);
     if (ready == null || ids.length === 0) {
       return;
     }
-    approveAllOpen.set(false);
+    confirmKind.set(null);
+    bulkKind.set(kind);
     bulkRunning.set(true);
     bulkError.set(null);
     bulkDone.set(0);
     bulkTotal.set(ids.length);
     try {
       for (const ruleId of ids) {
-        await approveRule(ready.client, { projectId: ready.projectId, ruleId });
+        const params = { projectId: ready.projectId, ruleId };
+        await (kind === "approve" ? approveRule(ready.client, params) : rejectRule(ready.client, params));
         bulkDone.set(bulkDone() + 1);
       }
     } catch (caught) {
       if (host.alive()) {
-        bulkError.set(`Approved ${bulkDone()} of ${ids.length}: ${errorMessage(caught)}`);
+        bulkError.set(`${bulkCopy(kind).done} ${bulkDone()} of ${ids.length}: ${errorMessage(caught)}`);
       }
     } finally {
       if (host.alive()) {
@@ -110,14 +125,20 @@ export function createRulesBulk(host: RulesBulkHost) {
   }
 
   return {
-    approveAllOpen,
+    confirmKind,
+    bulkKind,
     bulkRunning,
     bulkDone,
     bulkTotal,
     bulkError,
-    openApproveAll: () => approveAllOpen.set(true),
-    closeApproveAll: () => approveAllOpen.set(false),
-    approveAll,
+    openConfirm: (kind: BulkKind) => confirmKind.set(kind),
+    closeConfirm: () => confirmKind.set(null),
+    approveAll: () => runAll("approve"),
+    rejectAll: () => runAll("reject"),
+    runConfirmed: () => {
+      const kind = confirmKind();
+      return kind == null ? Promise.resolve() : runAll(kind);
+    },
     triageOpen,
     triageSending,
     triageSent,

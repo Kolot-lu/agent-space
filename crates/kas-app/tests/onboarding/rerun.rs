@@ -1,7 +1,9 @@
 //! A second onboarding run keeps what exists and proposes only what is new.
 
 use super::support::{Fx, agents_findings, fixture, numbered_titles, seed_findings};
-use super::{agents_list, onboard_sheet, rule_counts, status_filter};
+use super::{
+    onboard_sheet, rule_counts, rule_sections, seed_rule_files, status_filter, titles_text,
+};
 use kas_domain::{ChangeKind, Changeset, RecordStatus};
 
 fn proposed_rules(sheet: &Changeset) -> usize {
@@ -22,7 +24,7 @@ async fn running_twice_keeps_the_same_proposal_count() {
     let fx = fixture().await;
     seed_rules(
         &fx,
-        &agents_list(&["Keep tests green always", "Prefer small focused commits"]),
+        &rule_sections(&["Keep tests green always", "Prefer small focused commits"]),
     );
     let first = onboard_sheet(&fx).await;
     assert_eq!(proposed_rules(&first), 2);
@@ -40,7 +42,7 @@ async fn rerun_adds_only_the_new_rule_and_skips_rejected_ones() {
     let fx = fixture().await;
     seed_rules(
         &fx,
-        &agents_list(&["Keep tests green always", "Prefer small focused commits"]),
+        &rule_sections(&["Keep tests green always", "Prefer small focused commits"]),
     );
     onboard_sheet(&fx).await;
     let waiting = fx
@@ -58,7 +60,7 @@ async fn rerun_adds_only_the_new_rule_and_skips_rejected_ones() {
         .expect("reject");
     fx.files.set_content(
         "AGENTS.md",
-        agents_list(&[
+        rule_sections(&[
             "**Keep** tests green, always!",
             "Prefer small focused commits",
             "Write docs for public APIs",
@@ -106,18 +108,19 @@ async fn changed_text_updates_the_waiting_proposal_in_place() {
 #[tokio::test]
 async fn cap_counts_proposals_that_still_wait() {
     let fx = fixture().await;
-    let titles = numbered_titles(90);
-    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
-    seed_rules(&fx, &agents_list(&refs));
-    assert_eq!(proposed_rules(&onboard_sheet(&fx).await), 90);
-    let more = numbered_titles(120);
-    let refs: Vec<&str> = more.iter().map(String::as_str).collect();
-    fx.files.set_content("AGENTS.md", agents_list(&refs));
-    let second = onboard_sheet(&fx).await;
-    assert_eq!(proposed_rules(&second), 10);
+    seed_rule_files(
+        &fx,
+        titles_text(&numbered_titles(0..160)),
+        titles_text(&numbered_titles(1000..1160)),
+    );
+    assert_eq!(proposed_rules(&onboard_sheet(&fx).await), 150);
+    assert_eq!(proposed_rules(&onboard_sheet(&fx).await), 150);
+    assert_eq!(rule_counts(&fx).await, (300, 0));
+    assert_eq!(proposed_rules(&onboard_sheet(&fx).await), 0);
     let last = fx.notes.recorded().last().cloned().expect("note");
     assert!(
+        last.1.contains("20 more rule sections not proposed"),
+        "{}",
         last.1
-            .contains("20 more rules not proposed: the review queue is full")
     );
 }

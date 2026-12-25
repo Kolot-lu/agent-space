@@ -200,8 +200,9 @@ fn weeks_if_stale(now: OffsetDateTime, then: OffsetDateTime) -> Option<u32> {
     u32::try_from(age.whole_weeks()).ok()
 }
 
+/// Title and body without an import `Source:` line, which every rule of a file shares.
 fn rule_text(title: &str, body: &str) -> String {
-    format!("{title} {body}")
+    format!("{title} {}", kas_domain::without_import_source(body))
 }
 
 fn kind_rank(kind: RuleIssueKind) -> u8 {

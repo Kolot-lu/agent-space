@@ -37,6 +37,7 @@ export {
   addRule,
   approveRule,
   rejectRule,
+  restoreRule,
   editRule,
   retireRule,
   confirmRule,

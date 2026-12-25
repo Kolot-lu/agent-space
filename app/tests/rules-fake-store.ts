@@ -24,6 +24,8 @@ export type RulesFakeState = {
   importError?: string;
   /** Approvals that succeed before `approve_rule` starts failing (unset: never fails). */
   approveFailAfter?: number;
+  /** Rejections that succeed before `reject_rule` starts failing (unset: never fails). */
+  rejectFailAfter?: number;
   /** Hide the coordinator from `list_agents`. */
   noCoordinator?: boolean;
 };
@@ -63,6 +65,7 @@ export function listedRules(
   const pool = [
     ...(wanted.includes("active") ? state.active : []),
     ...(wanted.includes("proposed") ? state.proposed : []),
+    ...(wanted.includes("retired") ? state.retired : []),
   ];
   if (tag == null || tag === "") {
     return pool;
@@ -208,12 +211,44 @@ export function editFakeRule(
 }
 
 export function retireFakeRule(state: RulesFakeState, ruleId: string): void {
+  const found = [...state.active, ...state.proposed].find((rule) => rule.record_id === ruleId);
   state.active = state.active.filter((rule) => rule.record_id !== ruleId);
   state.proposed = state.proposed.filter((rule) => rule.record_id !== ruleId);
+  if (found != null) {
+    state.retired = [{ ...found, status: "retired", updated_at: Date.now() }, ...state.retired];
+  }
 }
 
 export function rejectFakeRule(state: RulesFakeState, ruleId: string): void {
-  state.proposed = state.proposed.filter((rule) => rule.record_id !== ruleId);
+  if (state.proposed.some((rule) => rule.record_id === ruleId)) {
+    retireFakeRule(state, ruleId);
+  }
+}
+
+/** Moves a retired fake rule back to Proposed; null when it is not retired. */
+export function restoreFakeRule(state: RulesFakeState, ruleId: string): RuleView | null {
+  const found = state.retired.find((rule) => rule.record_id === ruleId);
+  if (found == null) {
+    return null;
+  }
+  const next: RuleView = { ...found, status: "proposed", updated_at: Date.now() };
+  state.retired = state.retired.filter((rule) => rule.record_id !== ruleId);
+  state.proposed = [next, ...state.proposed];
+  return next;
+}
+
+/** True when the next call of `kind` must fail; counts down the successes left. */
+export function fakeFailsNow(state: RulesFakeState, kind: "approve" | "reject"): boolean {
+  const key = kind === "approve" ? "approveFailAfter" : "rejectFailAfter";
+  const left = state[key];
+  if (left == null) {
+    return false;
+  }
+  if (left <= 0) {
+    return true;
+  }
+  state[key] = left - 1;
+  return false;
 }
 
 export function fakeConflicts(state: RulesFakeState) {

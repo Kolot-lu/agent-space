@@ -8,6 +8,7 @@ mod extras;
 mod files;
 mod many_repos;
 mod rerun;
+mod sections;
 mod support;
 
 use kas_app::{AppError, RuleFilter};
@@ -15,25 +16,35 @@ use kas_domain::{ChangeAuthor, ChangeKind, Changeset, ItemStatus, RecordStatus};
 use std::fmt::Write as _;
 use support::{
     Fx, SECRET, agents_findings, empty_findings, env_file, fixture, numbered_titles, rule_file,
-    seed_findings,
 };
 
-fn agents_list(titles: &[&str]) -> String {
+/// One `## <title>` section per title, its body repeating the title as a list item.
+fn rule_sections(titles: &[&str]) -> String {
     let mut text = String::new();
     for title in titles {
-        let _ = writeln!(text, "- {title}");
+        let _ = writeln!(text, "## {title}\n\n- {title}\n");
     }
     text
+}
+
+/// `AGENTS.md` in the main repo and `CLAUDE.md` in the second repo.
+fn seed_rule_files(fx: &Fx, agents: String, claude: String) {
+    fx.files.set_content("AGENTS.md", agents);
+    fx.files.set_content("CLAUDE.md", claude);
+    let mut second = empty_findings(&fx.path_b);
+    second.rule_files = vec![rule_file("CLAUDE.md")];
+    fx.detector.insert(fx.path_a.clone(), agents_findings(fx));
+    fx.detector.insert(fx.path_b.clone(), second);
 }
 
 fn seed_two_repos(fx: &Fx) {
     fx.files.set_content(
         "AGENTS.md",
-        agents_list(&["Keep tests green always", "Prefer small focused commits"]),
+        rule_sections(&["Keep tests green always", "Prefer small focused commits"]),
     );
     fx.files.set_content(
         "CLAUDE.md",
-        agents_list(&["Keep tests green always", "Write docs for public APIs"]),
+        rule_sections(&["Keep tests green always", "Write docs for public APIs"]),
     );
     fx.env_files
         .put(&fx.path_a, ".env", &format!("API_TOKEN={SECRET}\n"), false);
@@ -69,6 +80,30 @@ async fn rule_counts(fx: &Fx) -> (usize, usize) {
         .await
         .expect("active");
     (proposed.len(), active.len())
+}
+
+/// Bulk-imported proposals post one note that opens Rules → Proposed, never a Question each.
+async fn assert_one_rules_note(fx: &Fx) {
+    let messages = fx
+        .deps
+        .messages
+        .list_by_project(fx.project, 100)
+        .await
+        .expect("messages");
+    let rule_messages: Vec<_> = messages
+        .iter()
+        .filter(|message| message.subject().starts_with("Rule proposal"))
+        .collect();
+    assert_eq!(rule_messages.len(), 1, "{rule_messages:?}");
+    assert_eq!(
+        rule_messages[0].target(),
+        Some(kas_domain::MessageTarget::RuleProposals)
+    );
+    assert!(
+        rule_messages[0]
+            .body()
+            .starts_with("3 imported rule proposals")
+    );
 }
 
 fn assert_import_pending(sheet: &Changeset) {
@@ -118,6 +153,7 @@ async fn onboard_two_repos_builds_one_changeset() {
     assert!(matches!(sheet.items()[0].kind(), ChangeKind::StartIndexing));
     assert!(matches!(sheet.items()[0].status(), ItemStatus::Applied));
     assert_eq!(rule_counts(&fx).await, (3, 0));
+    assert_one_rules_note(&fx).await;
     assert_import_pending(&sheet);
     let stored = fx
         .service
@@ -148,19 +184,30 @@ async fn onboard_two_repos_builds_one_changeset() {
 }
 
 #[tokio::test]
-async fn rule_cap_stops_at_one_hundred() {
+async fn one_run_proposes_at_most_one_hundred_fifty_rules() {
     let fx = fixture().await;
-    let titles = numbered_titles(110);
-    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
-    fx.files.set_content("AGENTS.md", agents_list(&refs));
-    seed_findings(&fx, agents_findings(&fx));
+    let first = numbered_titles(0..160);
+    let second = numbered_titles(1000..1160);
+    seed_rule_files(&fx, titles_text(&first), titles_text(&second));
     let sheet = onboard_sheet(&fx).await;
     let rules = sheet
         .items()
         .iter()
         .filter(|item| matches!(item.kind(), ChangeKind::ProposeRule { .. }))
         .count();
-    assert_eq!(rules, 100);
+    assert_eq!(rules, 150);
+    let last = fx.notes.recorded().last().cloned().expect("note");
+    assert!(
+        last.1
+            .contains("170 more rule sections not proposed (at most 150 per run and 300 waiting)"),
+        "{}",
+        last.1
+    );
+}
+
+fn titles_text(titles: &[String]) -> String {
+    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
+    rule_sections(&refs)
 }
 
 async fn onboard_sheet(fx: &Fx) -> Changeset {

@@ -223,6 +223,7 @@ classify!(
         AddRule { .. },
         ApproveRule { .. },
         RejectRule { .. },
+        RestoreRule { .. },
         EditRule { .. },
         RetireRule { .. },
         ConfirmRule { .. },

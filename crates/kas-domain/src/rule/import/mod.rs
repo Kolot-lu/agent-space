@@ -1,12 +1,13 @@
 //! Deterministic import and export of project-rule files. Pure, no I/O.
 
 mod front;
+mod lines;
 mod render;
 mod scan;
 mod split;
 mod text;
 
-pub use text::make_title;
+pub use text::{make_title, rule_import_source, without_import_source};
 
 use super::{RuleGlob, RuleScope};
 use crate::PlanNodeId;
@@ -47,15 +48,15 @@ impl RuleFileFormat {
 /// One atomic rule candidate split out of a source file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportCandidate {
-    /// One-line rule text.
+    /// Section heading, or a title for a heading-less file.
     pub title: String,
-    /// Whole item or paragraph text.
+    /// Section text, trimmed, ending with a `Source:` reference when the path is known.
     pub body: String,
     /// File-level scope (Project, or Glob for a single `.mdc` pattern).
     pub scope: RuleScope,
-    /// At most one tag from the nearest `##`..`####` heading.
+    /// Always empty: the heading is the title.
     pub tags: Vec<String>,
-    /// 1-based start line of the item or paragraph.
+    /// 1-based line of the section heading (or of the file body).
     pub line: u32,
 }
 
@@ -68,10 +69,19 @@ pub struct ExportFile {
     pub content: String,
 }
 
-/// Splits `text` into at most 200 rule candidates, in file order.
+/// Splits `text` into at most 200 rule candidates, in file order: one per heading section,
+/// or one for a file without headings. Checklists, lead-ins, link-only lines and short
+/// fragments never become rules.
 #[must_use]
 pub fn split_rules(format: RuleFileFormat, text: &str) -> Vec<ImportCandidate> {
-    split::split_rules(format, text)
+    split::split_rules(format, None, text)
+}
+
+/// Same as [`split_rules`], with each body ending in `Source: <source> § <heading>`, the key
+/// that keeps re-imports of the same section idempotent (see [`rule_import_source`]).
+#[must_use]
+pub fn split_rule_file(format: RuleFileFormat, source: &str, text: &str) -> Vec<ImportCandidate> {
+    split::split_rules(format, Some(source), text)
 }
 
 /// Renders active rules into the given format. `module_names` labels Module groups.

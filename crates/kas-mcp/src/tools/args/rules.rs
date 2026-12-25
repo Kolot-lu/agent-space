@@ -39,3 +39,22 @@ pub(crate) struct RetireRuleArgs {
     #[serde(default)]
     pub reason: Option<String>,
 }
+
+/// One coordinator decision in `review_rule_proposals`.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct RuleDecisionArgs {
+    /// Proposed rule id (uuid) from `list_rule_proposals`.
+    pub rule_id: String,
+    /// `approve` or `reject`.
+    pub decision: String,
+    /// Why; shown to the user in the feed and on the proposal's message.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// `review_rule_proposals` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct ReviewRuleProposalsArgs {
+    /// Decisions, applied in order; a failed one does not stop the rest.
+    pub decisions: Vec<RuleDecisionArgs>,
+}

@@ -108,7 +108,7 @@ fn render_mdc_files_front_matter_and_duplicate_slugs() {
 }
 
 #[test]
-fn render_then_split_keeps_project_and_glob_titles() {
+fn render_then_split_keeps_groups_as_rules_with_their_scope() {
     let glob = RuleScope::Glob(RuleGlob::new("crates/**/*.rs").expect("glob"));
     let rules = vec![
         (
@@ -125,11 +125,13 @@ fn render_then_split_keeps_project_and_glob_titles() {
     let md = render_rules(RuleFileFormat::AgentsMd, &rules, &HashMap::new());
     let split_md = split_rules(RuleFileFormat::AgentsMd, &md[0].content);
     let md_titles: Vec<&str> = split_md.iter().map(|item| item.title.as_str()).collect();
-    assert!(md_titles.contains(&"Squash merges only"), "{md_titles:?}");
-    assert!(
-        md_titles.contains(&"No unwrap in library crates"),
-        "{md_titles:?}"
+    assert_eq!(
+        md_titles,
+        vec!["Whole project", "Files: `crates/**/*.rs`"],
+        "{split_md:?}"
     );
+    assert!(split_md[0].body.contains("Squash merges only"));
+    assert!(split_md[1].body.contains("No unwrap in library crates"));
     assert!(split_md.iter().all(|item| item.scope == RuleScope::Project));
 
     let mdc = render_rules(RuleFileFormat::CursorMdc, &rules, &HashMap::new());
@@ -139,12 +141,13 @@ fn render_then_split_keeps_project_and_glob_titles() {
     }
     let project = recovered
         .iter()
-        .find(|item| item.title == "Squash merges only")
+        .find(|item| item.body.contains("Squash merges only"))
         .expect("project");
+    assert_eq!(project.title, "Whole project");
     assert_eq!(project.scope, RuleScope::Project);
     let globbed = recovered
         .iter()
-        .find(|item| item.title == "No unwrap in library crates")
+        .find(|item| item.body.contains("No unwrap in library crates"))
         .expect("glob");
     assert_eq!(globbed.scope, glob);
 }

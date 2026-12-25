@@ -170,3 +170,29 @@ fn retire_transitions() {
         })
     );
 }
+
+#[test]
+fn reopen_puts_a_retired_rule_back_to_proposed() {
+    let mut rule = create(MemoryKind::Rule, "No unwrap", "body").expect("rule");
+    assert_eq!(
+        rule.reopen(),
+        Err(DomainError::InvalidTransition {
+            machine: "memory_record",
+            from: "proposed",
+            command: "reopen",
+        })
+    );
+    rule.activate().expect("activate");
+    rule.retire().expect("retire");
+    rule.reopen().expect("reopen");
+    assert_eq!(rule.status(), RecordStatus::Proposed);
+    rule.activate().expect("activate again");
+    assert!(rule.is_live());
+
+    let mut fact = create(MemoryKind::Fact, "Fact", "body").expect("fact");
+    fact.retire().expect("retire");
+    assert!(matches!(
+        fact.reopen(),
+        Err(DomainError::Invalid { field: "kind", .. })
+    ));
+}

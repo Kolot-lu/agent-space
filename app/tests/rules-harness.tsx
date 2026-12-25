@@ -17,6 +17,7 @@ export type RulesHarnessView =
   | "empty"
   | "no-sources"
   | "approve-fail"
+  | "reject-fail"
   | "no-coordinator";
 
 /**
@@ -33,6 +34,9 @@ export function mountRulesView(view: RulesHarnessView): void {
     );
     if (view === "approve-fail") {
       state.approveFailAfter = 1;
+    }
+    if (view === "reject-fail") {
+      state.rejectFailAfter = 1;
     }
     state.noCoordinator = view === "no-coordinator";
     const socket = new FakeWebSocket({ autoOpen: true });

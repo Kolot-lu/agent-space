@@ -121,6 +121,11 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
     if !facts.skipped.is_empty() {
         let _ = write!(text, ". skipped: {}", facts.skipped.join(", "));
     }
+    if facts.rules_new > 0 {
+        text.push_str(
+            ". Rules are proposed one per rule-file section; approve or reject them with review_rule_proposals",
+        );
+    }
     if facts.rules_updated > 0 {
         let _ = write!(
             text,
@@ -138,8 +143,10 @@ pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
     if facts.rules_capped > 0 {
         let _ = write!(
             text,
-            ". {} more rules not proposed: the review queue is full",
-            facts.rules_capped
+            ". {} more rule sections not proposed (at most {} per run and {} waiting); run onboarding again after review to propose them",
+            facts.rules_capped,
+            super::rules_sync::RULE_RUN_CAP,
+            super::rules_sync::RULE_CAP
         );
     }
     if facts.dropped_keys > 0 {

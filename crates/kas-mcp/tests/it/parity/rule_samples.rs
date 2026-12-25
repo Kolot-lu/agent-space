@@ -32,6 +32,10 @@ pub(super) fn rule_commands(project: &WireProjectId) -> Vec<Command> {
             rule_id: rule_id.clone(),
             reason: None,
         },
+        Command::RestoreRule {
+            project_id: project.clone(),
+            rule_id: rule_id.clone(),
+        },
         Command::EditRule {
             project_id: project.clone(),
             rule_id: rule_id.clone(),

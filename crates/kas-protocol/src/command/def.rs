@@ -1246,6 +1246,14 @@ pub enum Command {
         #[ts(optional)]
         reason: Option<String>,
     },
+    /// Puts a retired rule (rejected, or approved and later retired) back to Proposed.
+    /// Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
+    RestoreRule {
+        /// Project that owns the rule.
+        project_id: ProjectId,
+        /// Retired rule to restore.
+        rule_id: MemoryRecordId,
+    },
     /// Supersedes an Active rule. Returns [`CommandOutput::Rule`](crate::CommandOutput::Rule).
     EditRule {
         /// Project that owns the rule.

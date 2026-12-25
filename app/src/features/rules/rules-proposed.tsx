@@ -7,16 +7,20 @@ import { scopeIcon, scopeLabel, senderLabel } from "./rules-copy";
 import type { RulesBulk } from "./rules-bulk";
 import { RulesBulkBar } from "./rules-bulk-view";
 import type { RulesController } from "./rules-controller";
+import type { RulesRestore } from "./rules-restore";
+import { RulesRetired } from "./rules-retired";
 
 export type RulesProposedProps = {
   readonly controller: RulesController;
   /** Approve all and coordinator triage; the toolbar is hidden without it. */
   readonly bulk?: RulesBulk;
+  /** Rejected / retired list with Restore; hidden without it. */
+  readonly restore?: RulesRestore;
   readonly onOpenFeed?: () => void;
 };
 
 /**
- * Proposed rule cards with Approve, Edit and Reject.
+ * Proposed rule cards with Approve, Edit and Reject, then rejected rules with Restore.
  */
 export function RulesProposed(props: RulesProposedProps) {
   const controller = props.controller;
@@ -28,6 +32,7 @@ export function RulesProposed(props: RulesProposedProps) {
           title="No proposals"
           description="When an agent proposes a rule, it waits here for you."
         />
+        <RetiredSection controller={controller} restore={props.restore} />
       </If>
       <If when={controller.proposed().length > 0}>
         <If when={props.bulk}>
@@ -47,10 +52,22 @@ export function RulesProposed(props: RulesProposedProps) {
             >
               {(rule) => <ProposedCard controller={controller} rule={rule()} />}
             </Each>
+            <RetiredSection controller={controller} restore={props.restore} />
           </View>
         </Scroll>
       </If>
     </View>
+  );
+}
+
+function RetiredSection(props: {
+  readonly controller: RulesController;
+  readonly restore?: RulesRestore;
+}) {
+  return (
+    <If when={props.restore}>
+      {(restore) => <RulesRetired controller={props.controller} restore={restore()} />}
+    </If>
   );
 }
 

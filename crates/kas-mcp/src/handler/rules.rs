@@ -1,4 +1,6 @@
-//! Rule MCP tools: list matching rules, propose, list proposals, retire and stale.
+//! Rule MCP tools: list matching rules, propose, list and review proposals, retire and stale.
+
+mod review;
 
 use kas_app::{RuleFilter, RuleInput, RuleView, RulesService};
 use kas_domain::{AgentId, ProjectId, RecordStatus, RuleScope, RuleSource, Sender};
@@ -20,7 +22,7 @@ use crate::handler::tool_prelude::*;
 use crate::resolve::caller_from_ctx;
 use crate::resolve::parse_memory_record_id;
 use crate::resolve::require_coord_caller;
-use crate::tools::args::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs};
+use crate::tools::args::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs};
 
 const RULES_UNAVAILABLE: &str = "rules are not available";
 
@@ -87,7 +89,9 @@ impl McpHandler {
 #[tool_router(router = rules_coord_router, vis = "pub(crate)")]
 impl McpHandler {
     /// Lists proposed rules. Coordinator only.
-    #[tool(description = "List proposed rules with reason and proposer")]
+    #[tool(
+        description = "List proposed rules with reason and proposer; decide them with review_rule_proposals"
+    )]
     async fn list_rule_proposals(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -109,6 +113,35 @@ impl McpHandler {
         Ok(map_app_result(listed, |views| {
             text_ok(format_rule_proposals(&views))
         }))
+    }
+
+    /// Approves or rejects proposed rules on the user's behalf. Coordinator only.
+    #[tool(
+        description = "Decide rule proposals: decisions=[{rule_id, decision: approve|reject, reason?}]. \
+                       Use when the user asks you to triage proposals: you decide, not recommend. \
+                       Each decision is applied as you, shown in the feed with your reason, and \
+                       the user can undo it in Rules. Get ids from list_rule_proposals"
+    )]
+    async fn review_rule_proposals(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<ReviewRuleProposalsArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = require_coord_caller(&ctx, &self.tokens)?;
+        let Some(service) = self.app.rules() else {
+            return Ok(missing_rules());
+        };
+        let reviews = match review::parse_reviews(args.decisions) {
+            Ok(reviews) => reviews,
+            Err(message) => return Ok(text_err(message)),
+        };
+        match service.review_proposals(caller.project_id, reviews).await {
+            Ok(results) => {
+                review::post_feed_lines(self, caller.project_id, caller.agent_id, &results).await;
+                Ok(text_ok(review::format_results(&results)))
+            }
+            Err(err) => Ok(app_err(&err)),
+        }
     }
 
     /// Retires a rule. Coordinator only; does not activate.

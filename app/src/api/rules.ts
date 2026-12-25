@@ -127,6 +127,20 @@ export async function rejectRule(
   await sendRuleDone(client, "reject_rule", params);
 }
 
+/** Puts a retired rule back to Proposed (`restore_rule`). */
+export async function restoreRule(
+  client: DaemonClient,
+  projectId: ProjectId,
+  ruleId: MemoryRecordId,
+): Promise<RuleView> {
+  const outcome = await client.request({
+    type: "restore_rule",
+    project_id: projectId,
+    rule_id: ruleId,
+  });
+  return expectOutput(outcome, "rule", "restore_rule").rule;
+}
+
 /** Supersedes an Active rule (`edit_rule`). */
 export async function editRule(
   client: DaemonClient,

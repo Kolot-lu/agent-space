@@ -127,8 +127,8 @@ pub use review::{
 };
 pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{
-    ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleGate, RuleInput, RulePairIssue,
-    RuleView, RulesService, rule_issue_line,
+    ImportPreview, ImportPreviewItem, ImportSource, RuleDecision, RuleFilter, RuleGate, RuleInput,
+    RulePairIssue, RuleReview, RuleReviewResult, RuleView, RulesService, rule_issue_line,
 };
 pub use secrets::{
     EnvFinding, EnvImport, EnvImportItem, EnvImportResult, EnvKey, NewSecret, RedactingEventLog,

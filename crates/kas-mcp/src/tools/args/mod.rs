@@ -53,7 +53,9 @@ pub(crate) use memory::{
     RememberLinkArgs, RetireMemoryArgs, SearchMemoryArgs, SupersedeArgs,
 };
 
-pub(crate) use rules::{GetRulesArgs, ProposeRuleArgs, RetireRuleArgs};
+pub(crate) use rules::{
+    GetRulesArgs, ProposeRuleArgs, RetireRuleArgs, ReviewRuleProposalsArgs, RuleDecisionArgs,
+};
 pub(crate) use secrets::ListSecretsArgs;
 
 pub(crate) use plan::{

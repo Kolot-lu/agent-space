@@ -11,7 +11,8 @@ use kas_domain::{
 };
 
 impl RulesService {
-    /// Saves a Proposed rule. At most five open proposals per sender.
+    /// Saves a Proposed rule. At most five open proposals per sender. An agent proposal posts a
+    /// Question that targets the rule; imported ones share one note that opens Rules → Proposed.
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] when the sender already has five open proposals,
@@ -33,8 +34,18 @@ impl RulesService {
         let issues = self
             .check(project, &check_input, Some(view.record.id()))
             .await?;
-        self.post_proposal_question(project, by, view.record.id(), view.record.title(), &issues)
+        if source == RuleSource::Import {
+            self.upsert_import_note(project).await?;
+        } else {
+            self.post_proposal_question(
+                project,
+                by,
+                view.record.id(),
+                view.record.title(),
+                &issues,
+            )
             .await?;
+        }
         self.publish(project);
         Ok(view)
     }

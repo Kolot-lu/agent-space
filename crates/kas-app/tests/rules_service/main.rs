@@ -10,6 +10,7 @@ mod import;
 mod import_primary;
 mod pack;
 mod repos;
+mod review;
 mod service;
 mod support;
 mod wire;

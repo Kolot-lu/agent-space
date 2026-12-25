@@ -12,10 +12,12 @@ import {
   defaultRulesFakeState,
   editFakeRule,
   fakeConflicts,
+  fakeFailsNow,
   fakeStale,
   findFakeRule,
   listedRules,
   rejectFakeRule,
+  restoreFakeRule,
   retireFakeRule,
   ruleFromInput,
   setFakeChecks,
@@ -174,12 +176,9 @@ export function bindRulesFakeDaemon(options: {
       return;
     }
     if (command.type === "approve_rule") {
-      if (state.approveFailAfter != null) {
-        if (state.approveFailAfter <= 0) {
-          replyFail(id, "Rule store is busy.");
-          return;
-        }
-        state.approveFailAfter -= 1;
+      if (fakeFailsNow(state, "approve")) {
+        replyFail(id, "Rule store is busy.");
+        return;
       }
       const next = approveFakeRule(state, command.rule_id, command.edit);
       if (next == null) {
@@ -190,8 +189,21 @@ export function bindRulesFakeDaemon(options: {
       return;
     }
     if (command.type === "reject_rule") {
+      if (fakeFailsNow(state, "reject")) {
+        replyFail(id, "Rule store is busy.");
+        return;
+      }
       rejectFakeRule(state, command.rule_id);
       replyOk(id, { type: "done" });
+      return;
+    }
+    if (command.type === "restore_rule") {
+      const next = restoreFakeRule(state, command.rule_id);
+      if (next == null) {
+        replyFail(id, "Only a retired rule can be restored.");
+        return;
+      }
+      replyOk(id, { type: "rule", rule: next, history: [] });
       return;
     }
     if (command.type === "edit_rule") {

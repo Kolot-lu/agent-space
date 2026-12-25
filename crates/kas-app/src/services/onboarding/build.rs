@@ -1,16 +1,10 @@
 //! Turns repository findings into onboarding changeset items.
 
 use super::icon::icon_item;
-use super::rules_sync::{KnownRules, RulePlan, plan_rules};
+use super::rules_sync::{KnownRules, RulePlan, plan_rules, read_rules};
 use super::secrets_offer::offer_secrets;
 use crate::ports::RepoFiles;
-use kas_domain::{
-    ChangeKind, MemoryRecordId, Project, RepoFindings, RepoId, RuleFileFound, RuleInput, Secret,
-    split_rules,
-};
-use std::path::Path;
-
-const RULE_FILE_MAX_BYTES: u64 = 256 * 1024;
+use kas_domain::{ChangeKind, MemoryRecordId, Project, RepoFindings, RepoId, RuleInput, Secret};
 
 /// What the project already has, so a re-run proposes only what is new.
 pub(super) struct Known<'a> {
@@ -42,10 +36,10 @@ pub(super) async fn build_items(
     let mut candidates = Vec::new();
     let mut dropped_keys: usize = 0;
     for (repo_id, found) in findings.iter_mut() {
-        let Some(repo) = project.repos().iter().find(|repo| repo.id() == *repo_id) else {
+        if !project.repos().iter().any(|repo| repo.id() == *repo_id) {
             continue;
-        };
-        read_rules(files, repo.path(), &found.rule_files, &mut candidates).await;
+        }
+        read_rules(files, project, *repo_id, &found.rule_files, &mut candidates).await;
         dropped_keys = dropped_keys.saturating_add(offer_secrets(
             *repo_id,
             &mut found.env_files,
@@ -71,33 +65,5 @@ pub(super) async fn build_items(
         kept_rules: kept,
         capped_rules: capped,
         dropped_keys,
-    }
-}
-
-async fn read_rules(
-    files: &dyn RepoFiles,
-    root: &Path,
-    rule_files: &[RuleFileFound],
-    out: &mut Vec<RuleInput>,
-) {
-    for file in rule_files {
-        let Some(format) = file.format else {
-            continue;
-        };
-        let path = file.path.to_string_lossy().replace('\\', "/");
-        let Ok(Some(text)) = files.read(root, &path, RULE_FILE_MAX_BYTES).await else {
-            continue;
-        };
-        out.extend(
-            split_rules(format, &text)
-                .into_iter()
-                .map(|candidate| RuleInput {
-                    title: candidate.title,
-                    body: candidate.body,
-                    scope: candidate.scope,
-                    tags: candidate.tags,
-                    reason: None,
-                }),
-        );
     }
 }

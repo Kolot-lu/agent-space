@@ -45,6 +45,7 @@ export function createRulesController(options: RulesControllerOptions) {
   const tab = signal<RulesTab>(takeRequestedRulesTab() ?? "active");
   const active = signal<readonly RuleView[]>([]);
   const proposed = signal<readonly RuleView[]>([]);
+  const retired = signal<readonly RuleView[]>([]);
   const conflicts = signal<readonly RulePairIssue[]>([]);
   const stale = signal<readonly StaleRule[]>([]);
   const agents = signal<readonly Agent[]>([]);
@@ -178,6 +179,7 @@ export function createRulesController(options: RulesControllerOptions) {
   function applySnapshot(snap: RulesSnapshot): void {
     active.set(snap.active);
     proposed.set(snap.proposed);
+    retired.set(snap.retired);
     conflicts.set(snap.conflicts);
     stale.set(snap.stale);
     agents.set(snap.agents);
@@ -265,6 +267,7 @@ export function createRulesController(options: RulesControllerOptions) {
     setTab: (next: RulesTab) => tab.set(next),
     active,
     proposed,
+    retired,
     conflicts,
     stale,
     agents,

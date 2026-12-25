@@ -16,6 +16,7 @@ import { RulesImportView } from "./rules-import-view";
 import { RulesInspector } from "./rules-inspector";
 import { RulesProposed } from "./rules-proposed";
 import { RulesReason } from "./rules-reason";
+import { createRulesRestore } from "./rules-restore";
 import { RulesSheetView } from "./rules-sheet-view";
 import { RulesStale } from "./rules-stale";
 import type { ClipboardWrite } from "./rules-import";
@@ -48,14 +49,18 @@ export function RulesScreen(props: RulesScreenProps) {
   });
 
   let alive = true;
-  const bulk = createRulesBulk({
+  const host = {
     getClient: () => props.client,
     getProjectId: () => props.project.id,
     alive: () => alive,
     refresh: () => controller.reload(),
+  };
+  const bulk = createRulesBulk({
+    ...host,
     proposed: () => controller.proposed(),
     agents: () => controller.agents(),
   });
+  const restore = createRulesRestore(host);
 
   cleanup(() => {
     alive = false;
@@ -99,7 +104,12 @@ export function RulesScreen(props: RulesScreenProps) {
             <RulesActive controller={controller} />
           </If>
           <If when={controller.tab() === "proposed"}>
-            <RulesProposed controller={controller} bulk={bulk} onOpenFeed={props.onOpenFeed} />
+            <RulesProposed
+              controller={controller}
+              bulk={bulk}
+              restore={restore}
+              onOpenFeed={props.onOpenFeed}
+            />
           </If>
           <If when={controller.tab() === "conflicts"}>
             <RulesConflicts controller={controller} />

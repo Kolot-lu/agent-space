@@ -11,6 +11,7 @@ import {
   listRules,
   listStaleRules,
   rejectRule,
+  restoreRule,
   retireRule,
   setRuleChecks,
 } from "./rules";
@@ -163,6 +164,17 @@ test("rule write commands send the protocol payloads", async () => {
     project_id: SAMPLE_PROJECT_ID,
     rule_id: RULE_ID,
     reason: "no",
+  });
+
+  const restorePending = restoreRule(client, SAMPLE_PROJECT_ID, RULE_ID);
+  const restoreCommand = await exchange(socket, restorePending, {
+    status: "success",
+    output: { type: "rule", rule: RULE, history: [] },
+  });
+  expect(restoreCommand).toEqual({
+    type: "restore_rule",
+    project_id: SAMPLE_PROJECT_ID,
+    rule_id: RULE_ID,
   });
 
   const editPending = editRule(client, SAMPLE_PROJECT_ID, RULE_ID, INPUT);

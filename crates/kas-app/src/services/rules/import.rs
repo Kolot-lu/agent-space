@@ -8,7 +8,7 @@ use crate::services::lookup::load_project;
 use crate::{AppError, AppResult};
 use kas_domain::{
     ExportFile, PlanNodeId, ProjectId, RecordStatus, RuleFileFormat, RuleMeta, RuleSource, Sender,
-    render_rules, split_rules,
+    render_rules, split_rule_file,
 };
 use std::collections::HashMap;
 
@@ -72,7 +72,7 @@ impl RulesService {
             .await?
             .ok_or_else(|| AppError::Validation("file is binary, missing or too large".into()))?;
         let mut items = Vec::new();
-        for candidate in split_rules(source.format, &text) {
+        for candidate in split_rule_file(source.format, &source.path, &text) {
             let input = RuleInput {
                 title: candidate.title.clone(),
                 body: candidate.body.clone(),

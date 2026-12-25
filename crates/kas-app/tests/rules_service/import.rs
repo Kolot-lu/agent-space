@@ -9,8 +9,14 @@ use kas_domain::{
 const AGENTS: &str = "\
 # Rules
 
-- Always run clippy before opening a review.
+## Always run clippy before opening a review
+
+Always run clippy before opening a review.
+
+## Generated files
+
 - Keep generated files out of the crate sources.
+- [ ] Checklist steps never become rules
 ";
 
 #[tokio::test]
@@ -96,7 +102,26 @@ async fn preview_attaches_a_duplicate_issue() {
         .await
         .expect("preview");
     assert_eq!(preview.path, "AGENTS.md");
-    assert!(!preview.items.is_empty(), "{preview:?}");
+    let titles: Vec<&str> = preview
+        .items
+        .iter()
+        .map(|item| item.candidate.title.as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        vec![
+            "Always run clippy before opening a review",
+            "Generated files"
+        ]
+    );
+    assert!(
+        preview.items[1]
+            .candidate
+            .body
+            .ends_with("Source: AGENTS.md § Generated files"),
+        "{preview:?}"
+    );
+    assert!(!preview.items[1].candidate.body.contains("Checklist"));
     let hit = preview
         .items
         .iter()

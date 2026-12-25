@@ -146,7 +146,8 @@ pub use rule::{
     RuleGlob, RuleInput, RuleIssue, RuleIssueKind, RuleMeta, RuleScope, RuleSource, RuleTarget,
     STALE_WEEKS, StaleReason, StaleRule, classify_pair, glob_parts, has_negation, make_title,
     render_rules, rule_applies, rule_applies_in, rule_dedupe_key, rule_glob_matches,
-    rule_similarity, rule_text_key, rule_title_key, rule_tokens, scopes_overlap, split_rules,
+    rule_import_source, rule_similarity, rule_text_key, rule_title_key, rule_tokens,
+    scopes_overlap, split_rule_file, split_rules, without_import_source,
 };
 pub use secret::{
     DotenvParse, Redactor, Secret, SecretEnv, SecretImportItem, SecretKey, SecretName, SecretScope,

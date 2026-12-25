@@ -197,9 +197,9 @@ pub(crate) fn agents_findings(fx: &Fx) -> RepoFindings {
     first
 }
 
-/// Titles `Keep unique onboarding rule 000` … for `count` rules.
-pub(crate) fn numbered_titles(count: usize) -> Vec<String> {
-    (0..count)
+/// Titles `Keep unique onboarding rule 000` … for the numbers in `range`.
+pub(crate) fn numbered_titles(range: std::ops::Range<usize>) -> Vec<String> {
+    range
         .map(|n| format!("Keep unique onboarding rule {n:03}"))
         .collect()
 }

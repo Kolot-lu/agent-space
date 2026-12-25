@@ -396,6 +396,10 @@ impl Handler {
                 rule_id,
                 reason,
             } => self.reject_rule(project_id, rule_id, reason).await,
+            Command::RestoreRule {
+                project_id,
+                rule_id,
+            } => self.restore_rule(project_id, rule_id).await,
             Command::EditRule {
                 project_id,
                 rule_id,

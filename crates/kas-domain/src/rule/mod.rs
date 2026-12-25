@@ -21,7 +21,8 @@ pub use hygiene::{
     rule_similarity, rule_tokens, scopes_overlap,
 };
 pub use import::{
-    ExportFile, ImportCandidate, RuleFileFormat, make_title, render_rules, split_rules,
+    ExportFile, ImportCandidate, RuleFileFormat, make_title, render_rules, rule_import_source,
+    split_rule_file, split_rules, without_import_source,
 };
 pub use input::RuleInput;
 pub use meta::{RuleMeta, RuleSource};

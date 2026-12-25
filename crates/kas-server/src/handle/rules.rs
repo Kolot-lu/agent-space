@@ -70,6 +70,17 @@ impl Handler {
             .await
     }
 
+    pub(super) async fn restore_rule(
+        &self,
+        project_id: ProjectId,
+        rule_id: MemoryRecordId,
+    ) -> Outcome {
+        self.with_rule(project_id, rule_id, |project, id| async move {
+            written(self.rules.restore(project, id).await)
+        })
+        .await
+    }
+
     pub(super) async fn edit_rule(
         &self,
         project_id: ProjectId,

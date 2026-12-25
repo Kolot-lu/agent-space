@@ -49,7 +49,7 @@ function rule(id: string, title: string): RuleView {
   } as unknown as RuleView;
 }
 
-function message(n: number, subject: string, target?: Message["target"]): Message {
+function message(n: number, subject: string, target?: Message["target"], body?: string): Message {
   return {
     id: `22222222-2222-4222-8222-0000000000${String(n).padStart(2, "0")}`,
     project_id: MA_PROJECT,
@@ -57,7 +57,7 @@ function message(n: number, subject: string, target?: Message["target"]): Messag
     to: { type: "agent", id: WORKER.id },
     kind: "note",
     subject,
-    body: `${subject} body`,
+    body: body ?? `${subject} body`,
     created_at: 1_700_000_000_000 + n,
     ...(target != null ? { target } : {}),
   };
@@ -66,8 +66,18 @@ function message(n: number, subject: string, target?: Message["target"]): Messag
 export const MA_MESSAGES: Message[] = [
   message(1, "Approve the env import", { type: "changeset", id: MA_ONE }),
   message(2, "Review the setup", { type: "changeset", id: MA_TWO }),
-  message(3, "New rule proposal", { type: "rule", id: MA_RULE }),
-  message(4, "Many rule proposals", { type: "rule_proposals" }),
+  message(
+    3,
+    "Rule proposal",
+    { type: "rule", id: MA_RULE },
+    "Approve or reject the proposed rule: Run tests before commit",
+  ),
+  message(
+    4,
+    "Rule proposals",
+    { type: "rule_proposals" },
+    "3 imported rule proposals wait for review. Approve or reject them in Rules → Proposed, or ask the coordinator to decide.",
+  ),
   message(5, "Secrets need a look", { type: "page", page: "secrets" }),
   message(6, "Plain note"),
 ];

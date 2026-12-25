@@ -1106,7 +1106,15 @@ rule_id: MemoryRecordId,
 /**
  * Optional reject reason.
  */
-reason?: string, } | { "type": "edit_rule", 
+reason?: string, } | { "type": "restore_rule", 
+/**
+ * Project that owns the rule.
+ */
+project_id: ProjectId, 
+/**
+ * Retired rule to restore.
+ */
+rule_id: MemoryRecordId, } | { "type": "edit_rule", 
 /**
  * Project that owns the rule.
  */

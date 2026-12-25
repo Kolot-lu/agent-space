@@ -76,6 +76,18 @@ fn rule_commands_round_trip_all_scope_kinds() {
             "reason": "no"
         }),
     );
+    assert_cmd(
+        5,
+        Command::RestoreRule {
+            project_id: pid(),
+            rule_id: rid(RULE),
+        },
+        &json!({
+            "type": "restore_rule",
+            "project_id": PROJECT,
+            "rule_id": RULE
+        }),
+    );
 }
 
 #[test]

@@ -9,11 +9,13 @@ mod import;
 mod notify;
 mod proposals;
 mod query;
+mod review;
 mod service;
 mod types;
 mod write;
 
 pub use gate::RuleGate;
+pub use review::{RuleDecision, RuleReview, RuleReviewResult};
 pub use service::RulesService;
 pub use types::{
     ImportPreview, ImportPreviewItem, ImportSource, RuleFilter, RuleInput, RulePairIssue, RuleView,

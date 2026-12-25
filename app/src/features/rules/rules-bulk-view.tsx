@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import { AlertDialog, Banner, Button, ProgressBar } from "../../ui";
-import type { RulesBulk } from "./rules-bulk";
+import { bulkCopy, type BulkKind, type RulesBulk } from "./rules-bulk";
 
 export type RulesBulkBarProps = {
   readonly bulk: RulesBulk;
@@ -10,7 +10,7 @@ export type RulesBulkBarProps = {
 };
 
 /**
- * Proposed tab toolbar: Approve all (with a count confirm and progress) and coordinator triage.
+ * Proposed tab toolbar: Approve all / Reject all (count confirm, progress) and coordinator triage.
  */
 export function RulesBulkBar(props: RulesBulkBarProps) {
   const bulk = props.bulk;
@@ -23,12 +23,22 @@ export function RulesBulkBar(props: RulesBulkBarProps) {
           {props.count === 1 ? "1 proposal waits for you" : `${props.count} proposals wait for you`}
         </Text>
         <Button
-          label="Ask the coordinator to triage"
+          label="Ask the coordinator to decide"
           icon="message"
           size="sm"
           testID="rules-triage-open"
           disabled={bulk.bulkRunning()}
           onPress={bulk.openTriage}
+        />
+        <Button
+          label={`Reject all (${props.count})`}
+          icon="x"
+          size="sm"
+          variant="dangerOutline"
+          testID="rules-reject-all"
+          disabled={bulk.bulkRunning() || props.count === 0}
+          busy={bulk.bulkRunning() && bulk.bulkKind() === "reject"}
+          onPress={() => bulk.openConfirm("reject")}
         />
         <Button
           label={`Approve all (${props.count})`}
@@ -37,45 +47,67 @@ export function RulesBulkBar(props: RulesBulkBarProps) {
           variant="primary"
           testID="rules-approve-all"
           disabled={bulk.bulkRunning() || props.count === 0}
-          busy={bulk.bulkRunning()}
-          onPress={bulk.openApproveAll}
+          busy={bulk.bulkRunning() && bulk.bulkKind() === "approve"}
+          onPress={() => bulk.openConfirm("approve")}
         />
       </View>
       <If when={bulk.bulkRunning()}>
-        <View testID="rules-approve-all-progress" class="gap-1">
+        <View testID={`rules-${bulk.bulkKind()}-all-progress`} class="gap-1">
           <Text class="text-[12px] text-muted-foreground">
-            {`Approving ${bulk.bulkDone()} of ${bulk.bulkTotal()}…`}
+            {`${bulkCopy(bulk.bulkKind()).running} ${bulk.bulkDone()} of ${bulk.bulkTotal()}…`}
           </Text>
-          <ProgressBar value={percent()} accessibilityLabel="Approving proposals" />
+          <ProgressBar value={percent()} accessibilityLabel={`${bulkCopy(bulk.bulkKind()).running} proposals`} />
         </View>
       </If>
       <If when={bulk.bulkError()}>
         {(text) => (
-          <Text testID="rules-approve-all-error" class="text-[13px] text-destructive">
+          <Text testID={`rules-${bulk.bulkKind()}-all-error`} class="text-[13px] text-destructive">
             {text()}
           </Text>
         )}
       </If>
       <TriagePanel bulk={bulk} count={props.count} onOpenFeed={props.onOpenFeed} />
-      <AlertDialog
-        open={bulk.approveAllOpen()}
-        title={`Approve all ${props.count} proposed rules?`}
-        description="Every proposal becomes an active rule that agents follow. You can retire rules later one by one."
-        onDismiss={bulk.closeApproveAll}
-        testID="rules-approve-all-confirm"
-        actions={
-          <>
-            <Button label="Cancel" testID="rules-approve-all-cancel" onPress={bulk.closeApproveAll} />
-            <Button
-              label={`Approve ${props.count}`}
-              variant="primary"
-              testID="rules-approve-all-confirm-yes"
-              onPress={() => void bulk.approveAll()}
-            />
-          </>
-        }
-      />
+      <BulkConfirm bulk={bulk} count={props.count} />
     </View>
+  );
+}
+
+const CONFIRM: Record<BulkKind, { readonly title: string; readonly description: string; readonly verb: string }> = {
+  approve: {
+    title: "Approve all",
+    description: "Every proposal becomes an active rule that agents follow. You can retire rules later one by one.",
+    verb: "Approve",
+  },
+  reject: {
+    title: "Reject all",
+    description: "Every proposal is rejected. Rejected rules stay listed below and can be restored one by one.",
+    verb: "Reject",
+  },
+};
+
+function BulkConfirm(props: { readonly bulk: RulesBulk; readonly count: number }) {
+  const bulk = props.bulk;
+  const copy = () => CONFIRM[bulk.confirmKind() ?? "approve"];
+  const id = () => `rules-${bulk.confirmKind() ?? "approve"}-all`;
+  return (
+    <AlertDialog
+      open={bulk.confirmKind() != null}
+      title={`${copy().title} ${props.count} proposed rules?`}
+      description={copy().description}
+      onDismiss={bulk.closeConfirm}
+      testID={`${id()}-confirm`}
+      actions={
+        <>
+          <Button label="Cancel" testID={`${id()}-cancel`} onPress={bulk.closeConfirm} />
+          <Button
+            label={`${copy().verb} ${props.count}`}
+            variant={bulk.confirmKind() === "reject" ? "danger" : "primary"}
+            testID={`${id()}-confirm-yes`}
+            onPress={() => void bulk.runConfirmed()}
+          />
+        </>
+      }
+    />
   );
 }
 
@@ -130,9 +162,9 @@ function TriagePanel(props: RulesBulkBarProps) {
 
 function triageText(bulk: RulesBulk, count: number): string {
   if (bulk.triageSent()) {
-    return "Sent. The coordinator answers in the Feed with the rules it would reject; approve the rest here.";
+    return "Sent. The coordinator approves or rejects each proposal and posts its reasons in the Feed. You can undo any decision here.";
   }
-  const ask = `The coordinator reviews the ${count} proposals and tells you which to reject. It cannot approve or reject them itself.`;
+  const ask = `The coordinator decides the ${count} proposals itself: it approves or rejects each one with a reason in the Feed. You can undo any decision here.`;
   return bulk.coordinatorRunning()
     ? ask
     : `No coordinator is running; sending will start one. ${ask}`;

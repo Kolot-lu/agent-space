@@ -252,6 +252,29 @@ impl MemoryRecord {
         }
     }
 
+    /// Puts a retired rule back up for review (`Retired` → `Proposed`).
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] when the record is not a rule, or
+    /// [`DomainError::InvalidTransition`] when the record is not retired.
+    pub fn reopen(&mut self) -> Result<(), DomainError> {
+        if self.kind != MemoryKind::Rule {
+            return Err(DomainError::Invalid {
+                field: "kind",
+                reason: "only rules can be reopened",
+            });
+        }
+        if self.status != RecordStatus::Retired {
+            return Err(DomainError::InvalidTransition {
+                machine: "memory_record",
+                from: self.status.name(),
+                command: "reopen",
+            });
+        }
+        self.status = RecordStatus::Proposed;
+        Ok(())
+    }
+
     /// True when the record is [`RecordStatus::Active`].
     #[must_use]
     pub fn is_live(&self) -> bool {

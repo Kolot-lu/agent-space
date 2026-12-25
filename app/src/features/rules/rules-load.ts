@@ -19,6 +19,8 @@ import type { PlanNodeName } from "./rules-copy";
 export type RulesSnapshot = {
   readonly active: readonly RuleView[];
   readonly proposed: readonly RuleView[];
+  /** Rejected or retired rules, which the user can restore to Proposed. */
+  readonly retired: readonly RuleView[];
   readonly conflicts: readonly RulePairIssue[];
   readonly stale: readonly StaleRule[];
   readonly agents: readonly Agent[];
@@ -31,10 +33,11 @@ export async function loadRulesSnapshot(
   client: DaemonClient,
   projectId: ProjectId,
 ): Promise<RulesSnapshot> {
-  const [active, proposed, conflicts, stale, agents, overview, settings] =
+  const [active, proposed, retired, conflicts, stale, agents, overview, settings] =
     await Promise.all([
       listRules(client, { projectId, statuses: ["active"] }),
       listRules(client, { projectId, statuses: ["proposed"] }),
+      listRules(client, { projectId, statuses: ["retired"] }),
       listRuleConflicts(client, projectId),
       listStaleRules(client, projectId),
       listAgents(client, projectId),
@@ -50,7 +53,7 @@ export async function loadRulesSnapshot(
     settings.roles.map((item) => item.role),
     agents.map((agent) => agent.role),
   );
-  return { active, proposed, conflicts, stale, agents, nodes, roles };
+  return { active, proposed, retired, conflicts, stale, agents, nodes, roles };
 }
 
 function uniqueRoles(
