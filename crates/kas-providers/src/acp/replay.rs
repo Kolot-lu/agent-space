@@ -98,6 +98,37 @@ fn map_permission_item(prompt: PermissionPrompt) -> MappedTraffic {
     }
 }
 
+/// Snapshot row for a `ToolCall` event; optional fields appear only when set.
+fn tool_call_row(call: &AgentEventKind) -> Value {
+    let AgentEventKind::ToolCall {
+        title,
+        tool_kind,
+        description,
+        added,
+        removed,
+        ..
+    } = call
+    else {
+        return Value::Null;
+    };
+    let mut row = serde_json::json!({
+        "kind": "event",
+        "type": "tool_call",
+        "title": title,
+        "tool_kind": tool_kind,
+    });
+    for (key, value) in [
+        ("description", description.clone().map(Value::from)),
+        ("added", added.map(Value::from)),
+        ("removed", removed.map(Value::from)),
+    ] {
+        if let Some(value) = value {
+            row[key] = value;
+        }
+    }
+    row
+}
+
 /// Stable summary for snapshots: drop ids/text/token counts; collapse text chunks.
 #[must_use]
 pub(crate) fn summarize_traffic(items: &[MappedTraffic]) -> Vec<Value> {
@@ -125,16 +156,9 @@ pub(crate) fn summarize_traffic(items: &[MappedTraffic]) -> Vec<Value> {
                     "type": "thought"
                 }));
             }
-            MappedTraffic::Event(AgentEventKind::ToolCall {
-                title, tool_kind, ..
-            }) => {
+            MappedTraffic::Event(call @ AgentEventKind::ToolCall { .. }) => {
                 flush_text(&mut pending_text, &mut out);
-                out.push(serde_json::json!({
-                    "kind": "event",
-                    "type": "tool_call",
-                    "title": title,
-                    "tool_kind": tool_kind,
-                }));
+                out.push(tool_call_row(call));
             }
             MappedTraffic::Event(AgentEventKind::ToolResult { status, .. }) => {
                 flush_text(&mut pending_text, &mut out);

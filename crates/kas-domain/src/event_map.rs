@@ -26,10 +26,16 @@ pub(crate) fn map_kind_text(
             call_id,
             title,
             tool_kind,
+            description,
+            added,
+            removed,
         } => AgentEventKind::ToolCall {
             call_id,
             title: f(title),
             tool_kind,
+            description: description.map(&mut f),
+            added,
+            removed,
         },
         AgentEventKind::ToolResult {
             call_id,

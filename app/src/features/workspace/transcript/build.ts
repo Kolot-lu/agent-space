@@ -1,6 +1,8 @@
-import type { AgentEvent, ToolCallStatus } from "../../../generated";
+import type { AgentEvent, AgentEventKind, ToolCallStatus } from "../../../generated";
 import { sessionEventText } from "./format";
 import type { TranscriptItem } from "./types";
+
+type ToolItem = Extract<TranscriptItem, { readonly type: "tool" }>;
 
 /**
  * Groups sorted agent events into transcript items: consecutive assistant /
@@ -14,6 +16,7 @@ export function buildTranscriptItems(
 ): TranscriptItem[] {
   const resultByCall = collectToolResults(events);
   const items: TranscriptItem[] = [];
+  const toolRowByCall = new Map<string, { at: number; item: ToolItem }>();
   let index = 0;
   while (index < events.length) {
     const event = events[index]!;
@@ -47,17 +50,29 @@ export function buildTranscriptItems(
       continue;
     }
     if (kind.type === "tool_call") {
+      const existing = toolRowByCall.get(kind.call_id);
+      if (existing != null) {
+        // A later event for the same call (real command / path / counts): refresh the same row.
+        const refreshed = refreshTool(existing.item, kind);
+        items[existing.at] = refreshed;
+        toolRowByCall.set(kind.call_id, { at: existing.at, item: refreshed });
+        index += 1;
+        continue;
+      }
       const result = resultByCall.get(kind.call_id);
       const status = resolveToolStatus(events, index, result?.status);
-      items.push({
+      const item: ToolItem = {
         type: "tool",
         id: String(event.seq),
         callId: kind.call_id,
         title: kind.title,
         toolKind: kind.tool_kind,
+        ...toolExtras(kind),
         ...(status != null ? { status } : {}),
         output: result?.output,
-      });
+      };
+      toolRowByCall.set(kind.call_id, { at: items.length, item });
+      items.push(item);
       index += 1;
       continue;
     }
@@ -241,4 +256,24 @@ function previousToolTitle(items: readonly TranscriptItem[]): string | undefined
     }
   }
   return undefined;
+}
+
+type ToolCallKind = Extract<AgentEventKind, { readonly type: "tool_call" }>;
+
+function toolExtras(kind: ToolCallKind): Partial<ToolItem> {
+  return {
+    ...(kind.description != null ? { description: kind.description } : {}),
+    ...(kind.added != null ? { added: kind.added } : {}),
+    ...(kind.removed != null ? { removed: kind.removed } : {}),
+  };
+}
+
+/** Takes the update's title; keeps the first kind and earlier extras the update lacks. */
+function refreshTool(item: ToolItem, kind: ToolCallKind): ToolItem {
+  return {
+    ...item,
+    title: kind.title,
+    toolKind: kind.tool_kind === "other" ? item.toolKind : kind.tool_kind,
+    ...toolExtras(kind),
+  };
 }

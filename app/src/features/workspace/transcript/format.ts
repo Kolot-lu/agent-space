@@ -142,6 +142,18 @@ export function toolOutputLines(output: string): {
 }
 
 /**
+ * Toggle text for a tool result: "Show result (N lines)" / "Hide result", or the diff variant.
+ */
+export function toolResultToggleLabel(
+  isDiff: boolean,
+  expanded: boolean,
+  lineCount: number,
+): string {
+  const noun = isDiff ? "diff" : "result";
+  return expanded ? `Hide ${noun}` : `Show ${noun} (${lineCount} lines)`;
+}
+
+/**
  * Label for a tool kind in the Feed; empty when the kind is uninformative.
  */
 export function toolKindLabel(kind: ToolKind): string {

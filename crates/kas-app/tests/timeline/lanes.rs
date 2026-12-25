@@ -108,6 +108,9 @@ async fn append_turn(fx: &Fixture, worker: AgentId) {
             call_id: "c1".into(),
             title: "Read file".into(),
             tool_kind: ToolKind::Read,
+            description: None,
+            added: None,
+            removed: None,
         },
     )
     .await;

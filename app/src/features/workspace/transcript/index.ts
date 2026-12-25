@@ -5,11 +5,19 @@ export {
 } from "./types";
 export { buildTranscriptItems } from "./build";
 export {
+  describeTool,
+  humanizeToolName,
+  isBareOk,
+  KAS_TOOL_LABELS,
+  type ToolCard,
+} from "./tool-label";
+export {
   formatNonToolTranscriptText,
   sessionEventText,
   sleepReasonText,
   toolKindLabel,
   toolOutputLines,
+  toolResultToggleLabel,
   toolStatusLabel,
   transcriptItemText,
   truncateAtCharBoundary,

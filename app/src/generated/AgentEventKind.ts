@@ -40,7 +40,19 @@ title: string,
 /**
  * Tool classification.
  */
-tool_kind: ToolKind, } | { "type": "tool_result", 
+tool_kind: ToolKind, 
+/**
+ * What a command is for, when the provider sends it.
+ */
+description?: string, 
+/**
+ * Lines added by an edit, when known.
+ */
+added?: number, 
+/**
+ * Lines removed by an edit, when known.
+ */
+removed?: number, } | { "type": "tool_result", 
 /**
  * Provider call id.
  */

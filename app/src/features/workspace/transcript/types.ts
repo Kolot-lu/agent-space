@@ -32,6 +32,11 @@ export type TranscriptItem =
       readonly callId: string;
       readonly title: string;
       readonly toolKind: ToolKind;
+      /** What a command is for, when the provider sent it. */
+      readonly description?: string;
+      /** Edit line counts, when known. */
+      readonly added?: number;
+      readonly removed?: number;
       /** Absent when the turn ended with no result (no badge). */
       readonly status?: ToolCallStatus;
       readonly output?: string;

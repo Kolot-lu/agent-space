@@ -55,6 +55,19 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "tool_call",
+    "title": "ls -A /home/user/repo",
+    "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "tool_call",
+    "title": "ls -A /home/user/repo",
+    "tool_kind": "other",
+    "description": "List all files in the working directory"
+  },
+  {
+    "kind": "event",
     "type": "tool_result",
     "status": "completed"
   },

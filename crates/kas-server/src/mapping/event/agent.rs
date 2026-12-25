@@ -34,7 +34,17 @@ fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
             call_id,
             title,
             tool_kind,
-        } => tool_call(call_id, title, *tool_kind),
+            description,
+            added,
+            removed,
+        } => AgentEventKind::ToolCall {
+            call_id: call_id.clone(),
+            title: title.clone(),
+            tool_kind: tool_kind_wire(*tool_kind),
+            description: description.clone(),
+            added: *added,
+            removed: *removed,
+        },
         domain::AgentEventKind::ToolResult {
             call_id,
             status,
@@ -92,14 +102,6 @@ fn user_message(text: &str, attachments: &[domain::AttachmentId]) -> AgentEventK
             .copied()
             .map(crate::mapping::ids::attachment_id_out)
             .collect(),
-    }
-}
-
-fn tool_call(call_id: &str, title: &str, tool_kind: domain::ToolKind) -> AgentEventKind {
-    AgentEventKind::ToolCall {
-        call_id: call_id.to_owned(),
-        title: title.to_owned(),
-        tool_kind: tool_kind_wire(tool_kind),
     }
 }
 

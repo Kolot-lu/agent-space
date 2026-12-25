@@ -140,6 +140,15 @@ pub enum AgentEventKind {
         title: String,
         /// Tool classification.
         tool_kind: ToolKind,
+        /// What a command is for, when the provider sends it (redacted like `title`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+        /// Lines added by an edit, when known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        added: Option<u32>,
+        /// Lines removed by an edit, when known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        removed: Option<u32>,
     },
     /// A tool call finished or failed.
     ToolResult {
@@ -239,6 +248,9 @@ mod tests {
             call_id: "c1".into(),
             title: "Read file".into(),
             tool_kind: ToolKind::Read,
+            description: None,
+            added: None,
+            removed: None,
         };
         let json = serde_json::to_value(&kind).unwrap();
         let expected = serde_json::json!({

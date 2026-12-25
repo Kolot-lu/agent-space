@@ -247,7 +247,12 @@ fn last_tool_calls(events: &[AgentEvent]) -> Vec<ActivityToolCall> {
     for event in events {
         match &event.kind {
             AgentEventKind::ToolCall { call_id, title, .. } => {
-                calls.push((call_id.clone(), title.clone(), ToolCallStatus::Pending));
+                // A later event for the same call refreshes its title, not its position.
+                if let Some(row) = calls.iter_mut().find(|(id, _, _)| id == call_id) {
+                    row.1.clone_from(title);
+                } else {
+                    calls.push((call_id.clone(), title.clone(), ToolCallStatus::Pending));
+                }
             }
             AgentEventKind::ToolResult {
                 call_id, status, ..
@@ -287,4 +292,59 @@ fn agent_commands(
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kas_domain::ToolKind;
+
+    fn event(seq: u64, kind: AgentEventKind) -> AgentEvent {
+        AgentEvent {
+            agent_id: AgentId::from_uuid(uuid::Uuid::nil()),
+            seq,
+            at: OffsetDateTime::UNIX_EPOCH,
+            kind,
+        }
+    }
+
+    fn call(seq: u64, id: &str, title: &str) -> AgentEvent {
+        event(
+            seq,
+            AgentEventKind::ToolCall {
+                call_id: id.into(),
+                title: title.into(),
+                tool_kind: ToolKind::Execute,
+                description: None,
+                added: None,
+                removed: None,
+            },
+        )
+    }
+
+    #[test]
+    fn repeated_tool_call_events_update_one_row() {
+        let events = [
+            call(1, "c1", "Terminal"),
+            call(2, "c1", "ls -la"),
+            call(3, "c2", "pwd"),
+            event(
+                4,
+                AgentEventKind::ToolResult {
+                    call_id: "c1".into(),
+                    status: ToolCallStatus::Completed,
+                    output: None,
+                },
+            ),
+        ];
+        let calls = last_tool_calls(&events);
+        let rows: Vec<_> = calls.iter().map(|c| (c.title(), c.status())).collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("ls -la", ToolCallStatus::Completed),
+                ("pwd", ToolCallStatus::Pending)
+            ]
+        );
+    }
 }

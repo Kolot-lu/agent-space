@@ -118,6 +118,9 @@ fn text_kinds(value: &str) -> Vec<AgentEventKind> {
             call_id: "c1".into(),
             title: format!("run {value}"),
             tool_kind: ToolKind::Execute,
+            description: Some(format!("why {value}")),
+            added: None,
+            removed: None,
         },
         AgentEventKind::ToolResult {
             call_id: "c1".into(),

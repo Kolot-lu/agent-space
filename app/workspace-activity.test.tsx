@@ -23,11 +23,11 @@ test("history and live merge keep order without duplicates", async () => {
   ).toHaveLength(1);
 
   await app.press("id:activity-push-after");
-  await app.waitUntil(() => screenTexts(app).some((t) => t.includes("Read src")));
+  await app.waitUntil(() => screenTexts(app).some((t) => t === "src"));
   const after = screenTexts(app);
-  expect(after.some((t) => t.includes("Read src"))).toBe(true);
-  expect(after.some((t) => t === "ok" || t.includes("ok"))).toBe(true);
-  expect(after.some((t) => t.includes("file ok"))).toBe(true);
+  expect(after.some((t) => t === "src")).toBe(true);
+  expect(after.some((t) => t === "ok")).toBe(true);
+  expect(after.some((t) => t.startsWith("Show result"))).toBe(true);
 
   await app.press("id:activity-push-dup");
   await app.waitUntil(() => true);

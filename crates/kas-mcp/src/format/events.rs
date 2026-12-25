@@ -27,6 +27,7 @@ pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
             call_id,
             title,
             tool_kind,
+            ..
         } => format!(
             "tool_call {call_id} {} {title}",
             format_tool_kind(*tool_kind)

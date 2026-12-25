@@ -10,7 +10,7 @@ test("feed transcript groups chunks and opens at the latest message", async () =
   await app.waitUntil(() => screenTexts(app).some((t) => t.includes("Second turn")));
   const texts = screenTexts(app);
   expect(texts.some((t) => t.includes("Second turn: ready when you are."))).toBe(true);
-  expect(texts.some((t) => t.includes("Read FeedWorking.dc.html"))).toBe(true);
+  expect(texts.some((t) => t.includes("FeedWorking.dc.html"))).toBe(true);
   expect(texts.some((t) => t.includes("design ok") || t === "ok")).toBe(true);
   expect(texts.some((t) => t.includes("usage"))).toBe(false);
   expect(texts.some((t) => t.includes("Turn finished"))).toBe(false);

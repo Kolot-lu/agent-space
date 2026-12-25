@@ -236,6 +236,9 @@ impl AgentEventSink {
                 call_id: call_id.clone(),
                 title: message.to_owned(),
                 tool_kind: ToolKind::Edit,
+                description: None,
+                added: None,
+                removed: None,
             },
             AgentEventKind::ToolResult {
                 call_id,

@@ -6,6 +6,7 @@ mod discover;
 mod load;
 mod map;
 mod map_permission;
+mod map_tool;
 mod mcp;
 mod permission;
 mod quota;

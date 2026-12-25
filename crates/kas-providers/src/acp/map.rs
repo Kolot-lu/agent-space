@@ -6,6 +6,7 @@
 
 use super::compaction;
 pub(crate) use super::map_permission::map_permission_prompt;
+use super::map_tool::{diff_output, refresh};
 use agent_client_protocol::v1::schema::{
     ContentBlock, PlanEntryStatus as AcpPlanStatus, SessionUpdate, StopReason as AcpStopReason,
     ToolCallStatus as AcpStatus, ToolKind as AcpToolKind, Usage,
@@ -32,6 +33,9 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
                 call_id: call.tool_call_id.0.to_string(),
                 title: call.title,
                 tool_kind: map_tool_kind(call.kind),
+                description: None,
+                added: None,
+                removed: None,
             }];
             events.extend(compacted);
             events
@@ -54,8 +58,20 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
                         .content
                         .as_ref()
                         .and_then(|blocks| first_tool_text(blocks))
-                });
+                })
+                .or_else(|| diff_output(update.fields.content.as_deref()));
             let mut events = Vec::new();
+            // Later updates carry the real command / path; refresh the row's title.
+            if let Some(details) = refresh(&update.fields) {
+                events.push(AgentEventKind::ToolCall {
+                    call_id: update.tool_call_id.0.to_string(),
+                    title: details.title,
+                    tool_kind: update.fields.kind.map_or(ToolKind::Other, map_tool_kind),
+                    description: details.description,
+                    added: details.added,
+                    removed: details.removed,
+                });
+            }
             if let Some(status) = status {
                 events.push(AgentEventKind::ToolResult {
                     call_id: update.tool_call_id.0.to_string(),

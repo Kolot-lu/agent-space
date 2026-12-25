@@ -106,6 +106,9 @@ async fn activity_running_shows_tools_and_command() {
                 call_id: "c1".into(),
                 title: "Read src/lib.rs".into(),
                 tool_kind: ToolKind::Read,
+                description: None,
+                added: None,
+                removed: None,
             },
         )
         .await
