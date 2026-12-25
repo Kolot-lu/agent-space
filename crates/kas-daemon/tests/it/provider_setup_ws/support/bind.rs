@@ -353,8 +353,8 @@ fn test_semantic_status(enabled: bool) -> kas_app::SemanticSearchStatus {
             kas_app::ports::EmbedderStatus::Disabled
         },
         model: kas_app::SemanticModelInfo {
-            name: "EmbeddingGemma 300M".into(),
-            download_bytes: 1_256_483_589,
+            name: "EmbeddingGemma 300M (q4)".into(),
+            download_bytes: 218_727_651,
             location: std::env::temp_dir()
                 .join("kas-models")
                 .to_string_lossy()

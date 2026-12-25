@@ -59,8 +59,8 @@ async fn get_semantic_search_returns_model_info_and_set_publishes_the_event() {
     };
     assert!(!status.enabled);
     assert_eq!(status.embedder, EmbedderState::Disabled);
-    assert_eq!(status.model.name, "EmbeddingGemma 300M");
-    assert_eq!(status.model.download_bytes, 1_256_483_589);
+    assert_eq!(status.model.name, "EmbeddingGemma 300M (q4)");
+    assert_eq!(status.model.download_bytes, 218_727_651);
     assert!(status.model.location.contains("models"));
     assert!(std::path::Path::new(&status.model.location).is_absolute());
     assert_eq!(status.model.disk_free_bytes, 1);

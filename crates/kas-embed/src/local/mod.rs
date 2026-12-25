@@ -1,6 +1,7 @@
 //! Local `fastembed` embedder with lazy model download.
 
 mod kind;
+mod legacy;
 mod progress;
 
 use crate::error::{EmbedError, into_app_result, local_error};
@@ -131,7 +132,8 @@ impl LocalEmbedder {
     fn report_download(&self) {
         let total = self.config.model.download_bytes();
         let folder = self.config.cache_dir.join(self.config.model.cache_folder());
-        let done = download_done(cache_bytes(&folder), total);
+        let present = cache_bytes(&folder).saturating_sub(legacy::legacy_bytes(&folder));
+        let done = download_done(present, total);
         self.download_done.store(done, Ordering::SeqCst);
         self.set_status(EmbedderStatus::Downloading {
             done,
@@ -199,6 +201,7 @@ impl LocalEmbedder {
                 self.mark_used();
                 self.loaded_once.store(true, Ordering::SeqCst);
                 self.set_status(EmbedderStatus::Ready);
+                self.drop_legacy_files().await;
                 Ok(model)
             }
             Err(error) => {
@@ -208,6 +211,16 @@ impl LocalEmbedder {
                 Err(error)
             }
         }
+    }
+
+    /// Removes the old full-precision Gemma files once the current model has loaded.
+    async fn drop_legacy_files(&self) {
+        if self.config.model != LocalModel::EmbeddingGemma300M {
+            return;
+        }
+        let folder = self.config.cache_dir.join(self.config.model.cache_folder());
+        // Best effort: a failed join only leaves the old files on disk.
+        let _ = tokio::task::spawn_blocking(move || legacy::remove_legacy(&folder)).await;
     }
 
     async fn embed_loaded(

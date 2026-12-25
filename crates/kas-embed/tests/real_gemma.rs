@@ -6,7 +6,7 @@ use kas_app::ports::{EmbedMode, Embedder};
 use kas_embed::{LocalEmbedder, LocalEmbedderConfig, LocalModel};
 
 #[tokio::test]
-#[ignore = "downloads EmbeddingGemma (~1.2 GiB) and needs several GiB of RAM"]
+#[ignore = "downloads EmbeddingGemma (~210 MiB) and needs several GiB of RAM"]
 async fn embeddinggemma_downloads_and_ranks_related_pair() {
     let cache = tempfile::tempdir().expect("temp cache dir");
     let embedder = LocalEmbedder::new(LocalEmbedderConfig {

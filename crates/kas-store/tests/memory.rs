@@ -151,6 +151,47 @@ async fn changing_chunk_text_makes_it_unembedded() {
 }
 
 #[tokio::test]
+async fn vectors_from_the_previous_default_model_count_as_unembedded() {
+    let store = open_with_project(82, "ModelSwitch").await;
+    let project = ProjectId::from_uuid(Uuid::from_u128(82));
+    let previous = EmbedModel {
+        id: "embeddinggemma-300m".into(),
+        dim: 768,
+    };
+    let current = EmbedModel {
+        id: "embeddinggemma-300m-q4".into(),
+        dim: 768,
+    };
+    let index = store.search_index();
+    index
+        .upsert_chunks(
+            project,
+            &[record_chunk("switch", SearchKind::Learning, "note", "body")],
+        )
+        .await
+        .expect("upsert");
+    index
+        .store_vectors(project, &previous, &[("switch".into(), vec![0.1; 768])])
+        .await
+        .expect("vector");
+    assert_eq!(
+        index.coverage(project, &previous).await.expect("old"),
+        (1, 1)
+    );
+
+    assert_eq!(
+        index.coverage(project, &current).await.expect("new"),
+        (0, 1)
+    );
+    let pending = index
+        .unembedded(project, &current, 10)
+        .await
+        .expect("unembedded");
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].key, "switch");
+}
+
+#[tokio::test]
 async fn v12_fixture_migrates_to_v13_keeping_old_rows() {
     let dir = tempfile::tempdir().expect("temp");
     let path = dir.path().join("fixture.db");

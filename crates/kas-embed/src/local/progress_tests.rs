@@ -106,3 +106,38 @@ fn write_sized(path: &std::path::Path, bytes: u64) {
     let len = usize::try_from(bytes).expect("test file size");
     std::fs::write(path, vec![0_u8; len]).expect("cache file");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn old_full_precision_files_are_ignored_then_removed_after_load() {
+    let cache = tempfile::tempdir().expect("cache");
+    let folder = cache
+        .path()
+        .join(LocalModel::EmbeddingGemma300M.cache_folder());
+    let onnx = folder.join("snapshots").join("rev").join("onnx");
+    std::fs::create_dir_all(&onnx).expect("snapshot");
+    write_sized(&folder.join("blobs").join("old"), 500);
+    write_sized(&folder.join("blobs").join("new"), 40);
+    std::os::unix::fs::symlink(
+        folder.join("blobs").join("old"),
+        onnx.join("model.onnx_data"),
+    )
+    .expect("old link");
+    std::os::unix::fs::symlink(folder.join("blobs").join("new"), onnx.join("model_q4.onnx"))
+        .expect("new link");
+    let mut probe = LoadProbe::new(0);
+    probe.delay_ms = 80;
+    let probe = Arc::new(probe);
+    let embedder = Arc::new(embedder_in_cache(&probe, cache.path().to_path_buf()));
+    let handle = Arc::clone(&embedder);
+    let running = tokio::spawn(async move { handle.prepare().await });
+    match wait_downloading(embedder.as_ref()).await {
+        EmbedderStatus::Downloading { done, .. } => assert_eq!(done, 40),
+        other => panic!("expected downloading, got {other:?}"),
+    }
+    running.await.expect("load task").expect("prepare");
+    assert!(!folder.join("blobs").join("old").exists());
+    assert!(!onnx.join("model.onnx_data").exists());
+    assert!(folder.join("blobs").join("new").exists());
+    assert!(onnx.join("model_q4.onnx").exists());
+}

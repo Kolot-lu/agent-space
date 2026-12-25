@@ -65,8 +65,8 @@ async fn snapshot(
         enabled,
         embedder: kas_app::ports::Embedder::status(embedder).await,
         model: SemanticModelInfo {
-            name: "EmbeddingGemma 300M".into(),
-            download_bytes: 1_256_483_589,
+            name: "EmbeddingGemma 300M (q4)".into(),
+            download_bytes: 218_727_651,
             location: models_dir.to_string_lossy().into_owned(),
             disk_free_bytes: 1,
         },

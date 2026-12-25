@@ -5,7 +5,7 @@ use crate::AppResult;
 /// Identifier and dimension of an embedding model.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct EmbedModel {
-    /// Model id, for example `embeddinggemma-300m`.
+    /// Model id, for example `embeddinggemma-300m-q4`.
     pub id: String,
     /// Vector dimension.
     pub dim: u32,

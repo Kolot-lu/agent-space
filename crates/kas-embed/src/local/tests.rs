@@ -106,14 +106,11 @@ pub(super) fn embedder_with(probe: &Arc<LoadProbe>, model: LocalModel) -> LocalE
 
 #[test]
 fn download_bytes_match_the_documented_hub_sizes() {
-    assert_eq!(
-        LocalModel::EmbeddingGemma300M.download_bytes(),
-        1_256_483_589
-    );
+    assert_eq!(LocalModel::EmbeddingGemma300M.download_bytes(), 218_727_651);
     assert_eq!(LocalModel::JinaCodeV2Base.download_bytes(), 644_080_771);
     assert_eq!(
         LocalModel::EmbeddingGemma300M.display_name(),
-        "EmbeddingGemma 300M"
+        "EmbeddingGemma 300M (q4)"
     );
 }
 
@@ -321,7 +318,7 @@ async fn embed_error_sets_failed_then_retry() {
 #[test]
 fn model_ids_and_dims() {
     let gemma = LocalModel::EmbeddingGemma300M.embed_model();
-    assert_eq!(gemma.id, "embeddinggemma-300m");
+    assert_eq!(gemma.id, "embeddinggemma-300m-q4");
     assert_eq!(gemma.dim, 768);
     let jina = LocalModel::JinaCodeV2Base.embed_model();
     assert_eq!(jina.id, "jina-embeddings-v2-base-code");

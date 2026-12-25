@@ -66,7 +66,7 @@ impl TextModel for FastembedModel {
 
 fn embedding_model(model: LocalModel) -> EmbeddingModel {
     match model {
-        LocalModel::EmbeddingGemma300M => EmbeddingModel::EmbeddingGemma300M,
+        LocalModel::EmbeddingGemma300M => EmbeddingModel::EmbeddingGemma300MQ4,
         LocalModel::JinaCodeV2Base => EmbeddingModel::JinaEmbeddingsV2BaseCode,
     }
 }
