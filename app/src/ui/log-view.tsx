@@ -1,5 +1,6 @@
 import type { JSX } from "nsh";
 import { List, Text, View } from "nsh";
+import { JumpToLatestButton, createJumpToLatest } from "./jump-to-latest";
 
 export type LogLine = {
   readonly id: string;
@@ -39,6 +40,7 @@ export type LogViewProps = {
 export function LogView(props: LogViewProps) {
   const estimated = props.estimatedItemSize ?? 18;
   const renderItem = props.children ?? defaultLogRow;
+  const jump = createJumpToLatest(() => props.lines.length);
   return (
     <View
       testID={props.testID}
@@ -53,6 +55,8 @@ export function LogView(props: LogViewProps) {
         each={props.lines}
         keyExtractor={(line) => line.id}
         estimatedItemSize={estimated}
+        ref={jump.bindList}
+        onScroll={jump.onScroll}
         initialScrollAtEnd={props.followEnd !== false}
         maintainVisibleContentPosition={
           props.followEnd === false
@@ -73,8 +77,15 @@ export function LogView(props: LogViewProps) {
       >
         {(line) => renderItem(line)}
       </List>
+      <If when={props.followEnd !== false}>
+        <JumpToLatestButton state={jump} testID={jumpTestID(props.testID)} />
+      </If>
     </View>
   );
+}
+
+function jumpTestID(testID: string | undefined): string {
+  return testID == null ? "jump-to-latest" : `${testID}-jump`;
 }
 
 function defaultLogRow(item: () => LogItem): JSX.Element {

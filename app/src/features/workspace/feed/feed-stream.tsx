@@ -10,7 +10,12 @@ import type {
   Task,
   TaskId,
 } from "../../../generated";
-import { Button, ImageLightbox } from "../../../ui";
+import {
+  Button,
+  ImageLightbox,
+  JumpToLatestButton,
+  createJumpToLatest,
+} from "../../../ui";
 import { createActivityLightbox } from "../activity-lightbox";
 import { ActivityRow } from "../activity-row";
 import {
@@ -77,6 +82,8 @@ export function FeedStream(props: FeedStreamProps) {
     >;
   };
 
+  const jump = createJumpToLatest(() => rows().length);
+
   return (
     <View testID="feed-stream" class="flex-1 min-h-0 px-5 py-3 gap-2">
       <If when={activity.error() != null && activity.error() !== ""}>
@@ -106,6 +113,8 @@ export function FeedStream(props: FeedStreamProps) {
             each={rows()}
             keyExtractor={(row) => row.id}
             estimatedItemSize={56}
+            ref={jump.bindList}
+            onScroll={jump.onScroll}
             initialScrollAtEnd
             maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 48 }}
             contentClass="px-3 py-2.5"
@@ -144,6 +153,7 @@ export function FeedStream(props: FeedStreamProps) {
               );
             }}
           </List>
+          <JumpToLatestButton state={jump} testID="feed-stream-jump" />
         </View>
       </If>
       <If when={!activity.ready()}>

@@ -79,6 +79,11 @@ export {
   type LoadingIndicatorProps,
   type LoadingIndicatorVariant,
 } from "./loading-indicator";
+export {
+  JumpToLatestButton,
+  createJumpToLatest,
+  type JumpToLatest,
+} from "./jump-to-latest";
 export { LogView, type LogLine, type LogViewProps } from "./log-view";
 export { Panel, type PanelProps } from "./panel";
 export {

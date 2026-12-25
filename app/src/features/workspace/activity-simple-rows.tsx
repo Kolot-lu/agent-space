@@ -42,7 +42,7 @@ export function ActivityUserRow(props: ActivityItemProps) {
     return item.type === "user" ? item : null;
   };
   return (
-    <View class="items-end pl-10 gap-1.5">
+    <View class="items-end pl-10 py-4 gap-1.5">
       <If when={(user()?.text ?? "") !== ""}>
         <MonoSelectable
           testID={`activity-user-${props.item().id}`}

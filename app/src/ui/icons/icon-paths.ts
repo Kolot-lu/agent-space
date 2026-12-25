@@ -28,6 +28,7 @@ export type IconOp = IconPath | IconCircle | IconRect;
 
 export const ICON_NAMES = [
   "activity",
+  "arrow-down",
   "arrow-right",
   "book",
   "bot",
@@ -247,6 +248,7 @@ export const ICON_PATHS: Record<IconName, readonly IconOp[]> = {
     path("M19 10V6.5a1.5 1.5 0 0 0-1.5-1.5h0A1.5 1.5 0 0 0 16 6.5V10"),
     rect(3, 10, 18, 6, 2),
   ],
+  "arrow-down": [path("M12 5v14"), path("m19 12-7 7-7-7")],
   "arrow-right": [path("M5 12h14"), path("m12 5 7 7-7 7")],
   refresh: [
     path("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"),
