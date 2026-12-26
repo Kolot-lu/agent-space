@@ -1,7 +1,7 @@
-import { Text, View, cleanup, effect } from "nsh";
+import { Text, View, cleanup } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { Button, LoadingIndicator } from "../../ui";
+import { Button, LoadingIndicator, loadWhen } from "../../ui";
 import {
   createSemanticSearchController,
   type SemanticSearchController,
@@ -45,10 +45,10 @@ export function MemoryScreen(props: MemoryScreenProps) {
       getProjectId: () => props.project.id,
     });
 
-  effect(() => {
-    void controller.reload();
-    void records.reload();
-  });
+  loadWhen(
+    () => props.client,
+    () => Promise.all([controller.reload(), records.reload()]),
+  );
 
   cleanup(() => {
     controller.dispose();

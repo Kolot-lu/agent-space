@@ -1,8 +1,16 @@
-import { Text, View, effect, linkedSignal, resource, signal } from "nsh";
+import { Text, View, linkedSignal, resource, signal } from "nsh";
 import { errorMessage, type DaemonClient } from "../../api";
 import { getReviewerPolicy, setReviewerPolicy } from "../../api/reviewer";
 import type { ModelChoice, ModelOption, Project, ProviderInfo } from "../../generated";
-import { Banner, Button, Icon, Panel, SelectField, Switch } from "../../ui";
+import {
+  Banner,
+  Button,
+  Icon,
+  Panel,
+  SelectField,
+  Switch,
+  loadWhen,
+} from "../../ui";
 import { createModelCatalog } from "../settings/model-catalog";
 import { ModelPicker } from "../settings/model-picker";
 import {
@@ -40,16 +48,14 @@ export function ReviewerCard(props: ReviewerCardProps) {
   };
   const saveError = signal<string | null>(null);
 
-  effect(() => {
-    const pinned = policy()?.choice;
-    if (pinned == null) {
-      return;
-    }
-    void catalog
-      .loadProviders()
-      .then(() => catalog.loadModels(pinned.provider))
-      .catch((caught: unknown) => pickError.set(errorMessage(caught)));
-  });
+  loadWhen(
+    () => policy()?.choice,
+    (pinned) =>
+      catalog
+        .loadProviders()
+        .then(() => catalog.loadModels(pinned.provider))
+        .catch((caught: unknown) => pickError.set(errorMessage(caught))),
+  );
 
   async function save(): Promise<void> {
     saving.set(true);

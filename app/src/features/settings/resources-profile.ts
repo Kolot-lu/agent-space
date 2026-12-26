@@ -1,4 +1,3 @@
-import { afterReactiveRun } from "../../ui/after-run";
 import { cleanup, signal, untracked } from "nsh";
 import {
   errorMessage,
@@ -47,6 +46,11 @@ export function createResourcesProfileController(
   let unsub: (() => void) | null = null;
   let generation = 0;
 
+  cleanup(() => {
+    unsub?.();
+    unsub = null;
+  });
+
   function apply(next: ResourceView): void {
     view.set(next);
     loadError.set(null);
@@ -61,15 +65,10 @@ export function createResourcesProfileController(
       return;
     }
     unsub = onResourcesChanged(client, apply);
-    cleanup(() => {
-      unsub?.();
-      unsub = null;
-    });
   }
 
   async function reload(): Promise<void> {
     const client = options.getClient();
-    await afterReactiveRun();
     if (client == null) {
       loading.set(false);
       return;

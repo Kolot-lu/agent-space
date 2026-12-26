@@ -1,4 +1,3 @@
-import { afterReactiveRun } from "../../ui/after-run";
 import { batch, signal } from "nsh";
 import {
   deleteBudget,
@@ -90,7 +89,6 @@ export function createUsageController(getClient: () => DaemonClient | null) {
 
   async function reload(): Promise<void> {
     const client = getClient();
-    await afterReactiveRun();
     if (client == null) {
       return;
     }

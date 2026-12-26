@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect, signal } from "nsh";
+import { Text, View, cleanup, signal } from "nsh";
 import type { DaemonClient } from "../../../api";
 import type { Project } from "../../../generated";
 import type { SemanticSearchController } from "../../memory";
@@ -10,6 +10,7 @@ import {
   Panel,
   TextInput,
   displayHomePath,
+  loadWhen,
 } from "../../../ui";
 import { UpdatesSettings, type UpdatesController } from "../../updates";
 import { FieldError } from "../field-error";
@@ -57,11 +58,10 @@ export function DataSettings(props: DataSettingsProps) {
       reconnectDaemon: props.reconnectDaemon,
     });
 
-  effect(() => {
-    if (owned) {
-      void controller.reload();
-    }
-  });
+  loadWhen(
+    () => (owned ? props.client : null),
+    () => controller.reload(),
+  );
 
   cleanup(() => {
     if (owned) {

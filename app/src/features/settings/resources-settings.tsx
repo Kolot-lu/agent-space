@@ -2,7 +2,7 @@ import { Text, View, effect, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
 import { ResourcesStorageSummary } from "../storage";
-import { Toast } from "../../ui";
+import { Toast, loadWhen } from "../../ui";
 import type { CommandsStore } from "../commands";
 import { DeviceProfileCard } from "./device-profile-card";
 import { customLimitFields } from "./resources-copy";
@@ -45,16 +45,13 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
     },
   });
 
-  effect(() => {
-    if (props.client == null) {
-      return;
-    }
-    // Start after this run: both write signals straight away.
-    queueMicrotask(() => {
+  loadWhen(
+    () => props.client,
+    () => {
       profile.bindEvents();
-      void profile.reload();
-    });
-  });
+      return profile.reload();
+    },
+  );
 
   effect(() => {
     const limits = store.limits();

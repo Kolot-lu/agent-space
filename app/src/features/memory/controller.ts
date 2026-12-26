@@ -1,4 +1,3 @@
-import { afterReactiveRun } from "../../ui/after-run";
 import { cleanup, signal } from "nsh";
 import {
   errorMessage,
@@ -149,7 +148,6 @@ export function createSemanticSearchController(
 
   async function reload(): Promise<void> {
     const client = options.getClient();
-    await afterReactiveRun();
     if (client == null) {
       loadError.set("Daemon unreachable");
       loading.set(false);

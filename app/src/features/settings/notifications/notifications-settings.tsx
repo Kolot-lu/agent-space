@@ -1,5 +1,5 @@
-import { Text, View, effect } from "nsh";
-import { Banner, Button, Chip, Panel, Switch } from "../../../ui";
+import { Text, View } from "nsh";
+import { Banner, Button, Chip, Panel, Switch, loadWhen } from "../../../ui";
 import { SettingsPage } from "../settings-page";
 import { createNotifyEventsController } from "./controller";
 import { EVENT_ROWS, permissionNote, type NotifySettingsHost } from "./model";
@@ -13,10 +13,10 @@ export function NotificationsSettings(props: NotificationsSettingsProps) {
   const host = props.host;
   const controller = createNotifyEventsController(host);
 
-  effect(() => {
-    host.eventsDevice();
-    void controller.reload();
-  });
+  loadWhen(
+    () => host.eventsDevice(),
+    () => controller.reload(),
+  );
 
   const denied = () => host.permission() === "denied";
   const note = () => permissionNote(host.permission());

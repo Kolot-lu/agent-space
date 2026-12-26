@@ -1,7 +1,13 @@
 import { Scroll, Text, View, cleanup, effect } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { ModelHintDto, Project, StatsWindowDto } from "../../generated";
-import { Banner, LoadingIndicator, SegmentedControl, SelectField } from "../../ui";
+import {
+  Banner,
+  LoadingIndicator,
+  SegmentedControl,
+  SelectField,
+  loadWhen,
+} from "../../ui";
 import { createStatsController } from "./stats-controller";
 import {
   ALL_PROJECTS,
@@ -31,11 +37,14 @@ export function StatsSettings(props: StatsSettingsProps) {
     cleanup(() => controller.detach());
   });
 
-  effect(() => {
-    controller.window();
-    controller.projectId();
-    void controller.reload();
-  });
+  loadWhen(
+    () => ({
+      client: props.client,
+      window: controller.window(),
+      project: controller.projectId(),
+    }),
+    () => controller.reload(),
+  );
 
   const stats = () => controller.stats();
   const footnote = () => unattributedFootnote(stats()?.unattributed ?? 0);

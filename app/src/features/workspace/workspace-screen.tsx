@@ -7,6 +7,7 @@ import type {
   Project,
   Task,
 } from "../../generated";
+import { loadWhen } from "../../ui";
 import { createChangesSection } from "../changesets";
 import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
@@ -113,10 +114,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     project: () => props.project.id,
     show: () => nav.clearAndSelect({ type: "changes" }),
   });
-  effect(() => {
-    void refreshWorkspace(props.client, props.project, store);
-    void catalog.loadProviders().catch(() => undefined);
-  });
+  loadWhen(
+    () => ({ client: props.client, project: props.project }),
+    ({ client, project }) =>
+      Promise.all([
+        refreshWorkspace(client, project, store),
+        catalog.loadProviders().catch(() => undefined),
+      ]),
+  );
 
   const openSettingsSection = (section: ProjectSettingsSection): void => {
     requestedSettingsSection.set(section);
@@ -168,15 +173,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     cleanup(() => props.onBindOpenWaitingAgent?.(null));
   });
 
-  effect(() => {
-    const sel = selection();
-    if (sel.type === "tasks") {
-      void ensureTasksLoaded(props.client, props.project, store);
-    }
-    if (sel.type === "messages") {
-      void ensureMessagesLoaded(props.client, props.project, store);
-    }
-  });
+  loadWhen(
+    () => {
+      const kind = selection().type;
+      return kind === "tasks" || kind === "messages"
+        ? { kind, client: props.client, project: props.project }
+        : null;
+    },
+    ({ kind, client, project }) =>
+      kind === "tasks"
+        ? ensureTasksLoaded(client, project, store)
+        : ensureMessagesLoaded(client, project, store),
+  );
 
   effect(() => {
     const unsubscribe = props.client.subscribe((event) => {

@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect, signal, untracked } from "nsh";
+import { Text, View, cleanup, signal } from "nsh";
 import {
   errorMessage,
   resolveModel,
@@ -6,7 +6,7 @@ import {
   type DaemonClient,
 } from "../../api";
 import type { Agent, ModelChoice, ProjectId } from "../../generated";
-import { AppDialog } from "../../ui";
+import { AppDialog, loadWhen } from "../../ui";
 import {
   ProviderBlockedBanner,
   ProviderSignInDialog,
@@ -60,15 +60,13 @@ export function NewAgentSheet(props: NewAgentSheetProps) {
     }
   });
 
-  effect(() => {
-    if (!props.open) {
-      return;
-    }
-    untracked(() => {
+  loadWhen(
+    () => (props.open ? true : null),
+    () => {
       resetDraft();
-    });
-    void catalog.loadProviders();
-  });
+      return catalog.loadProviders();
+    },
+  );
 
   function resetDraft(): void {
     name.set("");

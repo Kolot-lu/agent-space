@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect } from "nsh";
+import { Text, View, cleanup } from "nsh";
 import type { DaemonClient } from "../../../api";
 import type { Project } from "../../../generated";
 import {
@@ -6,7 +6,14 @@ import {
   createSemanticSearchController,
   type SemanticSearchController,
 } from "../../memory";
-import { Button, Panel, ProgressBar, Switch, formatByteSize } from "../../../ui";
+import {
+  Button,
+  Panel,
+  ProgressBar,
+  Switch,
+  formatByteSize,
+  loadWhen,
+} from "../../../ui";
 import { dataRowHelp, dataRowLabel } from "../../memory/semantic-copy";
 
 export type SemanticSearchRowProps = {
@@ -27,9 +34,10 @@ export function SemanticSearchRow(props: SemanticSearchRowProps) {
       getProjectId: () => props.currentProject?.id ?? null,
     });
 
-  effect(() => {
-    void controller.reload();
-  });
+  loadWhen(
+    () => props.client,
+    () => controller.reload(),
+  );
 
   cleanup(() => {
     controller.dispose();

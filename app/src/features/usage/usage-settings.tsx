@@ -1,7 +1,7 @@
-import { Scroll, Text, View, effect } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { Button, LoadingIndicator } from "../../ui";
+import { Button, LoadingIndicator, loadWhen } from "../../ui";
 import { createUsageController } from "./usage-controller";
 import { USAGE_SUBTITLE, USAGE_TITLE } from "./usage-copy";
 import { UsageBudgets } from "./usage-budgets";
@@ -22,9 +22,10 @@ export type UsageSettingsProps = {
 export function UsageSettings(props: UsageSettingsProps) {
   const controller = createUsageController(() => props.client);
 
-  effect(() => {
-    void controller.reload();
-  });
+  loadWhen(
+    () => props.client,
+    () => controller.reload(),
+  );
 
   const summary = () => controller.session.summary();
 

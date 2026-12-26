@@ -1,4 +1,3 @@
-import { afterReactiveRun } from "../../ui/after-run";
 import { untracked } from "nsh";
 import {
   listAgents,
@@ -78,7 +77,6 @@ export async function refreshWorkspace(
   project: Project,
   store: WorkspaceSignals,
 ): Promise<void> {
-  await afterReactiveRun();
   store.loading.set(true);
   store.error.set(null);
   try {
@@ -112,7 +110,6 @@ export async function ensureTasksLoaded(
   if (untracked(() => store.tasks()) != null) {
     return;
   }
-  await afterReactiveRun();
   store.tasksLoading.set(true);
   store.error.set(null);
   try {
@@ -135,7 +132,6 @@ export async function ensureMessagesLoaded(
   if (untracked(() => store.messages()) != null) {
     return;
   }
-  await afterReactiveRun();
   try {
     await refreshMessages(client, project, store);
   } catch (err) {

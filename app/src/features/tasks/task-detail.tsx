@@ -1,4 +1,13 @@
-import { Text, View, cleanup, effect, keymap, signal } from "nsh";
+import {
+  Text,
+  View,
+  cleanup,
+  computed,
+  keymap,
+  linkedSignal,
+  signal,
+  untracked,
+} from "nsh";
 import type { DaemonClient } from "../../api";
 import type {
   Agent,
@@ -16,6 +25,7 @@ import {
   Tabs,
   type StatusKind,
   type TabItem,
+  loadWhen,
 } from "../../ui";
 import {
   loadReviewIfNeeded,
@@ -56,25 +66,33 @@ const TAB_ITEMS: readonly TabItem[] = [
  * Right-hand task detail: header, tabs, Spec / Context / Report / Review / Checkpoints / Timeline.
  */
 export function TaskDetail(props: TaskDetailProps) {
-  const tab = signal<DetailTab>("spec");
-  const reviewTarget = signal<ReviewTarget | null>(null);
+  // State that belongs to one task starts over when another task is shown.
+  const taskId = computed(() => props.task.id);
+  const perTask = <T,>(initial: () => T) =>
+    linkedSignal<T>(() => {
+      taskId();
+      return untracked(initial);
+    });
+  const tab = perTask<DetailTab>(() =>
+    props.task.status.type === "review" ? "review" : "spec",
+  );
+  const reviewTarget = perTask<ReviewTarget | null>(() => null);
   const reviewLoading = signal(false);
-  const reviewError = signal<string | null>(null);
-  const loadedFingerprint = signal<string | null>(null);
-  const outcome = signal<ApproveOutcome | null>(null);
-  const comment = signal("");
-  const busy = signal(false);
-  const sendError = signal<string | null>(null);
-  const actionError = signal<string | null>(null);
-  const liveTaskStatus = signal<TaskStatus>(props.task.status);
-  const liveStatus = signal<StatusKind>(taskStatusKind(props.task.status));
-  const liveStatusLabel = signal(taskStatusLabel(props.task.status));
-  const liveTitle = signal(props.task.title);
-  const liveRole = signal(props.task.role);
-  const liveSummary = signal<string | undefined>(props.task.summary);
-  const liveSpec = signal<TaskSpec>(props.task.spec);
-  const liveFingerprint = signal(taskFingerprint(props.task));
-  let boundId: string | null = null;
+  const reviewError = perTask<string | null>(() => null);
+  const loadedFingerprint = perTask<string | null>(() => null);
+  const outcome = perTask<ApproveOutcome | null>(() => null);
+  const comment = perTask(() => "");
+  const busy = perTask(() => false);
+  const sendError = perTask<string | null>(() => null);
+  const actionError = perTask<string | null>(() => null);
+  const liveTaskStatus = computed<TaskStatus>(() => props.task.status);
+  const liveStatus = computed<StatusKind>(() => taskStatusKind(props.task.status));
+  const liveStatusLabel = computed(() => taskStatusLabel(props.task.status));
+  const liveTitle = computed(() => props.task.title);
+  const liveRole = computed(() => props.task.role);
+  const liveSummary = computed(() => props.task.summary);
+  const liveSpec = computed<TaskSpec>(() => props.task.spec);
+  const liveFingerprint = computed(() => taskFingerprint(props.task));
   const reviewSignals = {
     tab,
     reviewTarget,
@@ -96,42 +114,20 @@ export function TaskDetail(props: TaskDetailProps) {
     });
   }
 
-  effect(() => {
-    const task = props.task;
-    const print = taskFingerprint(task);
-    // The review load decides from these; reading them keeps the effect subscribed.
-    tab();
-    loadedFingerprint();
-    reviewTarget();
-    // Writes land after this run: the effect must not write signals itself.
-    queueMicrotask(() => {
-      liveTaskStatus.set(task.status);
-      liveStatus.set(taskStatusKind(task.status));
-      liveStatusLabel.set(taskStatusLabel(task.status));
-      liveTitle.set(task.title);
-      liveRole.set(task.role);
-      liveSummary.set(task.summary);
-      liveSpec.set(task.spec);
-      liveFingerprint.set(print);
-      if (boundId !== task.id) {
-        boundId = task.id;
-        tab.set(task.status.type === "review" ? "review" : "spec");
-        reviewTarget.set(null);
-        reviewError.set(null);
-        loadedFingerprint.set(null);
-        outcome.set(null);
-        comment.set("");
-        busy.set(false);
-        sendError.set(null);
-        actionError.set(null);
-      } else if (loadedFingerprint() != null && loadedFingerprint() !== print) {
-        loadedFingerprint.set(null);
-      }
-      void loadReviewIfNeeded(props.client, task, reviewSignals, {
+  // Loads (or drops) the review whenever the task, the tab or what is loaded changes.
+  loadWhen(
+    () => ({
+      task: props.task,
+      print: liveFingerprint(),
+      tab: tab(),
+      loaded: loadedFingerprint(),
+      target: reviewTarget(),
+    }),
+    ({ task, print }) =>
+      loadReviewIfNeeded(props.client, task, reviewSignals, {
         fingerprint: print,
-      });
-    });
-  });
+      }),
+  );
 
   const repoLabel = (): string | undefined => {
     if (props.repoName != null && props.repoName !== "") {

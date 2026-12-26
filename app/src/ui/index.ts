@@ -64,7 +64,7 @@ export {
   type IconProps,
 } from "./icons";
 export { AppIconTile, Mark, PRODUCT_NAME, type AppIconTileProps, type MarkProps } from "./mark";
-export { afterReactiveRun } from "./after-run";
+export { loadWhen } from "./load-when";
 export { OrbitMark, type OrbitMarkProps } from "./orbit-mark";
 export {
   CommandPalette,

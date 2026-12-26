@@ -1,8 +1,8 @@
-import { Text, View, effect } from "nsh";
+import { Text, View } from "nsh";
 import { FolderPicker } from "folder-picker";
 import type { DaemonClient } from "../../api";
 import type { Project } from "../../generated";
-import { EmptyState, Toast } from "../../ui";
+import { EmptyState, Toast, loadWhen } from "../../ui";
 import { SettingsPage } from "../settings/settings-page";
 import { AsksSection } from "./asks-section";
 import { ChangeLocationDialog } from "./change-location";
@@ -39,13 +39,13 @@ export function StorageSettings(props: StorageSettingsProps) {
         ((title) => FolderPicker.pickFolder(title ?? null)),
     });
 
-  effect(() => {
-    if (!owned) {
-      return;
-    }
-    controller.bindEvents();
-    void controller.reload();
-  });
+  loadWhen(
+    () => (owned ? props.client : null),
+    () => {
+      controller.bindEvents();
+      return controller.reload();
+    },
+  );
 
   const report = () => controller.report();
   const hasItems = () =>
