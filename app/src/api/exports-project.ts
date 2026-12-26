@@ -1,4 +1,5 @@
 export { getDoctorReport } from "./doctor";
+export { getGitSetup, installGit, setGitIdentity } from "./git-setup";
 export {
   listTasks,
   getTaskReview,

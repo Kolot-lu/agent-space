@@ -503,6 +503,12 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             enabled: true,
         },
         Command::GetResources,
+        Command::GetGitSetup,
+        Command::InstallGit,
+        Command::SetGitIdentity {
+            name: "Dev".into(),
+            email: "dev@example.com".into(),
+        },
         Command::SetDeviceProfile {
             profile: Some(kas_protocol::DeviceProfile::Dedicated),
         },

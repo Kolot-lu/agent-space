@@ -14,6 +14,7 @@ mod dispatch;
 mod dispatch_projects;
 mod folders;
 mod forge;
+mod git_setup;
 mod limits;
 mod mailbox;
 mod memory;

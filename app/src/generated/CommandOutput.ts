@@ -25,6 +25,7 @@ import type { FileChange } from "./FileChange";
 import type { FolderScan } from "./FolderScan";
 import type { ForgeAccountDto } from "./ForgeAccountDto";
 import type { ForgeViewDto } from "./ForgeViewDto";
+import type { GitSetupDto } from "./GitSetupDto";
 import type { ImportReport } from "./ImportReport";
 import type { LimitState } from "./LimitState";
 import type { McpCatalogEntryDto } from "./McpCatalogEntryDto";
@@ -250,7 +251,11 @@ requests: Array<PermissionRequest>, } | { "type": "doctor",
 /**
  * Report.
  */
-report: DoctorReport, } | { "type": "providers", 
+report: DoctorReport, } | { "type": "git_setup", 
+/**
+ * Current setup.
+ */
+setup: GitSetupDto, } | { "type": "providers", 
 /**
  * Providers sorted by id.
  */

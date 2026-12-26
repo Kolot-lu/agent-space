@@ -13,6 +13,7 @@ mod daemon_run;
 mod doctor;
 mod folders;
 mod forge;
+mod git_setup;
 mod limit;
 mod memory;
 mod memory_records;
@@ -89,6 +90,7 @@ pub use forge::{
     ForgeMappedFrom, ForgeMergeOptionsDto, ForgePrState, ForgeRepoDto, ForgeRepoMapDto,
     ForgeSettingsDto, ForgeViewDto,
 };
+pub use git_setup::{GitInstallDto, GitSetupDto};
 pub use limit::LimitState;
 pub use memory::{EmbedderState, MemoryStatus, SemanticModelInfo, SemanticSearchStatus};
 pub use memory_records::{

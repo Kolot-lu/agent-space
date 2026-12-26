@@ -6,7 +6,7 @@ import {
   type ProjectIconCache,
 } from "../api";
 import { createCommandsStore } from "../features/commands";
-import { createProviderSetupStore } from "../features/providers";
+import { createGitSetupStore, createProviderSetupStore } from "../features/providers";
 import { createSessionsStore } from "../features/sessions";
 import type { ProjectCreatedOptions } from "../features/projects";
 import type {
@@ -69,6 +69,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const newProjectDevice = signal<string>(LOCAL_DEVICE);
   const iconCache = signal<ProjectIconCache | null>(null);
   const providerSetup = createProviderSetupStore({ onLoaded: () => start.settle() });
+  const gitSetup = createGitSetupStore();
   const commands = createCommandsStore();
   const sessions = createSessionsStore();
   const limits = createLimitsSession();
@@ -94,6 +95,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const clientBinding = createClientBinding({
     iconCache,
     providerSetup,
+    gitSetup,
     commands,
     sessions,
     limits,
@@ -143,6 +145,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     }
     void loadDoctor(doctorState, client);
     void providerSetup.load(client);
+    void gitSetup.load(client);
   }
 
   function refreshProjects(): void {
@@ -242,6 +245,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     doctorLoading,
     providers,
     providerSetup,
+    gitSetup,
     commands,
     sessions,
     limits,

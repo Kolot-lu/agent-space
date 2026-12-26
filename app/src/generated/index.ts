@@ -118,6 +118,8 @@ export * from "./ForgeViewDto";
 export * from "./FormatUpgrade";
 export * from "./ForwardRecord";
 export * from "./ForwardState";
+export * from "./GitInstallDto";
+export * from "./GitSetupDto";
 export * from "./HostFacts";
 export * from "./IconColor";
 export * from "./ImportChoice";

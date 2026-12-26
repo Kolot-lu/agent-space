@@ -922,7 +922,15 @@ enabled: boolean, } | { "type": "get_semantic_search" } | { "type": "get_resourc
 /**
  * Profile override, or `null` to detect.
  */
-profile: DeviceProfile | null, } | { "type": "set_fast_indexing", 
+profile: DeviceProfile | null, } | { "type": "get_git_setup" } | { "type": "install_git" } | { "type": "set_git_identity", 
+/**
+ * Commit author name; must not be empty.
+ */
+name: string, 
+/**
+ * Commit author email; must contain `@`.
+ */
+email: string, } | { "type": "set_fast_indexing", 
 /**
  * Whether indexing may speed up while the machine is idle and plugged in.
  */

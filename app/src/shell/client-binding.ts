@@ -1,6 +1,6 @@
 import { createProjectIconCache, type DaemonClient, type ProjectIconCache } from "../api";
 import type { createCommandsStore } from "../features/commands";
-import type { createProviderSetupStore } from "../features/providers";
+import type { createGitSetupStore, createProviderSetupStore } from "../features/providers";
 import type { SessionsStore } from "../features/sessions";
 import type { Event } from "../generated";
 import type { createAccountUsageSession } from "./account-usage-session";
@@ -12,6 +12,7 @@ type Box<T> = { (): T; set: (value: T) => void };
 export type ClientBindingDeps = {
   readonly iconCache: Box<ProjectIconCache | null>;
   readonly providerSetup: ReturnType<typeof createProviderSetupStore>;
+  readonly gitSetup: ReturnType<typeof createGitSetupStore>;
   readonly commands: ReturnType<typeof createCommandsStore>;
   readonly sessions: SessionsStore;
   readonly limits: ReturnType<typeof createLimitsSession>;
@@ -43,6 +44,7 @@ export function createClientBinding(deps: ClientBindingDeps) {
     deps.iconCache.set(cache);
     unbindEvents = client.subscribe((event) => deps.onEvent(event, client));
     void deps.providerSetup.load(client);
+    void deps.gitSetup.load(client);
     void deps.commands.loadAll(client);
     void deps.sessions.load(client);
     void deps.limits.load(client);

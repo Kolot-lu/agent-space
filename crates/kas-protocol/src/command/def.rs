@@ -1068,6 +1068,21 @@ pub enum Command {
         #[serde(default)]
         profile: Option<crate::DeviceProfile>,
     },
+    /// Reads whether git is installed and the global commit identity. UI-only.
+    /// Returns [`CommandOutput::GitSetup`](crate::CommandOutput::GitSetup).
+    GetGitSetup,
+    /// Starts the git install for this OS (macOS opens Apple's installer; Linux returns the
+    /// command to run). UI-only.
+    /// Returns [`CommandOutput::GitSetup`](crate::CommandOutput::GitSetup).
+    InstallGit,
+    /// Saves the global git `user.name` and `user.email`. UI-only.
+    /// Returns [`CommandOutput::GitSetup`](crate::CommandOutput::GitSetup).
+    SetGitIdentity {
+        /// Commit author name; must not be empty.
+        name: String,
+        /// Commit author email; must contain `@`.
+        email: String,
+    },
     /// Turns faster background indexing (idle and plugged in) on or off. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     SetFastIndexing {

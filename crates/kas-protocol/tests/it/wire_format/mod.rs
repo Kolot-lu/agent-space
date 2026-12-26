@@ -14,6 +14,7 @@ mod control;
 mod envelope;
 mod events;
 mod forge;
+mod git_setup;
 mod helpers;
 mod limits;
 mod maintenance;

@@ -22,6 +22,7 @@ mod folder_scan;
 mod forge;
 mod forge_types;
 mod gate;
+mod git_setup;
 mod launch_mcp;
 mod launch_prep;
 mod launch_spec;
@@ -107,6 +108,7 @@ pub use forge_types::{
     MergeResult, NewPullRequest,
 };
 pub use gate::{CompletionGate, GateFailure};
+pub use git_setup::{GitInstall, GitSetup, GitSetupPort, validate_identity};
 pub use launch_mcp::{LaunchMcpServer, LaunchTransport};
 pub use launch_prep::{LaunchPrep, NoopLaunchPrep};
 pub use limit_timers::{LimitState, LimitTimerRepo};

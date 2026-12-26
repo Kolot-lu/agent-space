@@ -14,6 +14,7 @@ export function SessionProviders(props: {
     <ProvidersScreen
       variant={props.variant}
       store={session.providerSetup}
+      gitSetup={session.gitSetup}
       catalog={session.providers() ?? undefined}
       doctorReport={session.report()}
       doctorError={session.doctorError()}

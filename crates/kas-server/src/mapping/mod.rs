@@ -16,6 +16,7 @@ mod error;
 mod event;
 mod files;
 mod forge;
+mod git_setup;
 mod identity;
 mod ids;
 mod limit;
@@ -72,6 +73,7 @@ pub(crate) use error::api_error;
 pub(crate) use event::{agent_event, event};
 pub(crate) use files::file_changes;
 pub(crate) use forge::{forge_account, forge_link, forge_view, settings_in};
+pub(crate) use git_setup::git_setup;
 pub(crate) use identity::{pending_work, started_by};
 pub(crate) use ids::{
     agent_id_out, parse_agent_id, parse_attachment_id, parse_command_id, parse_feed_entry_id,

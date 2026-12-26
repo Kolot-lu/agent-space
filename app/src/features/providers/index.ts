@@ -11,7 +11,8 @@ export {
 } from "./card-state";
 export { resolveStartScreen, type StartInputs, type StartScreen } from "./start-screen";
 export { ApiKeySheet, type ApiKeySheetProps } from "./api-key-sheet";
-export { GitToolRow, type GitToolRowProps } from "./git-tool-row";
+export { GitCard, type GitCardProps } from "./git-card";
+export { createGitSetupStore, type GitSetupStore } from "./git-store";
 export { ProviderCard, type ProviderCardProps } from "./provider-card";
 export {
   providerMeta,
@@ -23,6 +24,8 @@ export {
 } from "./providers-screen";
 export {
   SAMPLE_FIRST_RUN_STATUSES,
+  SAMPLE_GIT_READY,
+  sampleGitSetupStore,
   SAMPLE_SETUP_STATUSES,
 } from "./samples";
 export {

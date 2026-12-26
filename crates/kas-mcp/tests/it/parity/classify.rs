@@ -243,6 +243,15 @@ fn sessions_ui_only(command: &Command) -> Option<Parity> {
     })
 }
 
+fn git_setup_ui_only(command: &Command) -> Option<Parity> {
+    Some(match command {
+        Command::GetGitSetup | Command::InstallGit | Command::SetGitIdentity { .. } => {
+            Parity::UiOnly("device setup; agents never install git or change the user's identity")
+        }
+        _ => return None,
+    })
+}
+
 fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = mcp_settings_ui_only(command) {
         return parity;
@@ -256,7 +265,7 @@ fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = rules_ui_only(command) {
         return parity;
     }
-    if let Some(parity) = data_ui_only(command) {
+    if let Some(parity) = data_ui_only(command).or_else(|| git_setup_ui_only(command)) {
         return parity;
     }
     match command {
@@ -548,6 +557,9 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::GetNotifySettings => "GetNotifySettings",
         Command::SetNotifyEvent { .. } => "SetNotifyEvent",
         Command::GetResources => "GetResources",
+        Command::GetGitSetup => "GetGitSetup",
+        Command::InstallGit => "InstallGit",
+        Command::SetGitIdentity { .. } => "SetGitIdentity",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::SetFastIndexing { .. } => "SetFastIndexing",
         Command::UseAutomaticLimits => "UseAutomaticLimits",

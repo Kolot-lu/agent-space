@@ -43,7 +43,7 @@ pub use commands::{ProcessCommandRunner, SysinfoHostProbe, SysinfoMonitor};
 pub use env_guard::FsEnvGuardFiles;
 pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
-pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace};
+pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace, SystemGitSetup};
 pub use net::{OsListeningPorts, SysinfoProcessInfo};
 pub use process::{
     ChildHandle, DetachedSpec, KILL_TREE_GRACE, ProcessLine, ProcessRunner, ProcessTreeSpawner,

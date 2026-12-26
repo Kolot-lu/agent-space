@@ -236,6 +236,8 @@ mod feed;
 mod flow;
 #[path = "ws_client/forge.rs"]
 mod forge;
+#[path = "ws_client/git_setup.rs"]
+mod git_setup;
 #[path = "ws_client/handshake.rs"]
 mod handshake;
 #[path = "ws_client/limits.rs"]

@@ -1,3 +1,4 @@
+import { sampleGitSetupStore } from "../src/features/providers";
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { SAMPLE_FIRST_RUN_STATUSES, ProvidersScreen, createProviderSetupStore } from "../src/features/providers";
@@ -13,6 +14,7 @@ function DaemonMissingHarness() {
   return (
     <ProvidersScreen
       store={store}
+      gitSetup={sampleGitSetupStore()}
       catalog={SAMPLE_CATALOG_PROVIDERS}
       daemonMissing={installCommand("macos")}
       onRetryDaemon={() => undefined}

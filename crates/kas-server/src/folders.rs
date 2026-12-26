@@ -1,15 +1,16 @@
 //! Folder access for choosing project folders on this device: browsing and cloning stay inside
 //! the daemon user's home folder and the project storage zones.
 
-use kas_app::ports::RepoCloner;
+use kas_app::ports::{GitSetupPort, RepoCloner};
 use kas_app::{AppError, AppResult};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-/// What the UI may browse or clone into, plus the cloner.
+/// What the UI may browse or clone into, plus the device's git (cloner and setup).
 pub struct DeviceFolders {
     home: PathBuf,
     cloner: Option<Arc<dyn RepoCloner>>,
+    git_setup: Option<Arc<dyn GitSetupPort>>,
 }
 
 /// One sub-folder found by [`DeviceFolders::list`].
@@ -32,7 +33,11 @@ impl DeviceFolders {
     /// `home` is the daemon user's home folder. Without a cloner, cloning is refused.
     #[must_use]
     pub fn new(home: PathBuf) -> Self {
-        Self { home, cloner: None }
+        Self {
+            home,
+            cloner: None,
+            git_setup: None,
+        }
     }
 
     /// Adds the cloner that runs `git clone` on this device.
@@ -40,6 +45,19 @@ impl DeviceFolders {
     pub fn with_cloner(mut self, cloner: Arc<dyn RepoCloner>) -> Self {
         self.cloner = Some(cloner);
         self
+    }
+
+    /// Adds the git setup that detects, installs and configures git on this device.
+    #[must_use]
+    pub fn with_git_setup(mut self, setup: Arc<dyn GitSetupPort>) -> Self {
+        self.git_setup = Some(setup);
+        self
+    }
+
+    pub(crate) fn git_setup(&self) -> AppResult<&dyn GitSetupPort> {
+        self.git_setup.as_deref().ok_or_else(|| {
+            AppError::Runtime("git setup is not available on this device".to_owned())
+        })
     }
 
     pub(crate) fn cloner(&self) -> AppResult<&dyn RepoCloner> {

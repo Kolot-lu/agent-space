@@ -62,6 +62,7 @@ pub use ports::{
     ResumeEntry, StagedUpdate, StoredUpdate, UpdateInstaller, UpdateRecord, UpdateSettings,
     UpdateSettingsStore, UpdateStateFile,
 };
+pub use ports::{GitInstall, GitSetup, GitSetupPort, validate_identity};
 pub use ports::{
     LiveCap, MAX_IDLE_MINUTES, MAX_LIVE_CAP, PromptDelivery, QueuedKind, QueuedStartView,
     SessionPolicy, SessionSlotsView,

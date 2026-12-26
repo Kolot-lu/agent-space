@@ -189,6 +189,11 @@ pub enum CommandOutput {
         /// Report.
         report: DoctorReport,
     },
+    /// Git setup: install state and global identity.
+    GitSetup {
+        /// Current setup.
+        setup: dto::GitSetupDto,
+    },
     /// Registered providers.
     Providers {
         /// Providers sorted by id.

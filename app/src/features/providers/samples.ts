@@ -1,4 +1,5 @@
-import type { ProviderSetupStatus } from "../../generated";
+import type { GitSetupDto, ProviderSetupStatus } from "../../generated";
+import { createGitSetupStore } from "./git-store";
 
 function base(
   provider: string,
@@ -50,3 +51,17 @@ export const SAMPLE_FIRST_RUN_STATUSES: readonly ProviderSetupStatus[] = [
   SAMPLE_SETUP_STATUSES.found!,
   SAMPLE_SETUP_STATUSES.not_installed!,
 ];
+
+/** Git installed with a commit identity. */
+export const SAMPLE_GIT_READY: GitSetupDto = {
+  installed: true,
+  version: "2.47.1",
+  name: "Ana Lopez",
+  email: "ana@example.com",
+  install: { kind: "installer" },
+};
+
+/** A git setup store fixed on `setup`, with no daemon. */
+export function sampleGitSetupStore(setup: GitSetupDto = SAMPLE_GIT_READY) {
+  return createGitSetupStore({ initial: setup });
+}

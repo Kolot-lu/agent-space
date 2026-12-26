@@ -1,3 +1,4 @@
+import { sampleGitSetupStore } from "../src/features/providers";
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { SAMPLE_DOCTOR_REPORT } from "../src/features/doctor";
@@ -17,6 +18,7 @@ function ProvidersHarness() {
   return (
     <ProvidersScreen
       store={store}
+      gitSetup={sampleGitSetupStore()}
       catalog={SAMPLE_CATALOG_PROVIDERS}
       doctorReport={SAMPLE_DOCTOR_REPORT}
       onContinue={() => undefined}

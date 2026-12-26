@@ -14,9 +14,12 @@ mod push;
 mod repo_files;
 mod repo_status;
 mod review;
+mod setup;
+mod setup_install;
 mod workspace;
 
 pub use clone::GitRepoCloner;
 pub use folder_scan::GitFolderScanner;
 pub use repo_files::GitRepoFiles;
+pub use setup::SystemGitSetup;
 pub use workspace::GitWorkspace;

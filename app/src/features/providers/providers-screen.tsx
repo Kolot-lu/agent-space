@@ -8,7 +8,8 @@ import {
   providersAllowContinue,
   readyProviderCount,
 } from "./card-state";
-import { GitToolRow } from "./git-tool-row";
+import { GitCard } from "./git-card";
+import type { GitSetupStore } from "./git-store";
 import { ProvidersPageHeading, WelcomeHeading } from "./providers-heading";
 import { ProviderCard } from "./provider-card";
 import {
@@ -21,6 +22,8 @@ import type { ProviderSetupStore } from "./store";
 
 export type ProvidersScreenProps = {
   readonly store: ProviderSetupStore;
+  /** Git detection, install and commit identity for the git card. */
+  readonly gitSetup: GitSetupStore;
   readonly catalog?: readonly ProviderInfo[];
   readonly doctorReport?: DoctorReport | null;
   readonly doctorError?: string | null;
@@ -55,14 +58,6 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
 
   function setupCards(): ProviderSetupStatus[] {
     return setupCardStatuses(props.catalog, statuses());
-  }
-
-  function gitTool() {
-    const report = props.doctorReport ?? null;
-    if (report == null) {
-      return null;
-    }
-    return report.tools.find((tool) => tool.name === "git") ?? null;
   }
 
   const nameOf = (id: string): string => providerNameOf(id, props.catalog);
@@ -203,7 +198,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
               </View>
               <View class="flex-row flex-wrap gap-3">
                 <View class="flex-1 min-w-[280px] max-w-[480px]">
-                  <GitToolRow tool={gitTool()} checking={props.doctorLoading === true} />
+                  <GitCard store={props.gitSetup} optional={!isPage()} writeClipboard={props.writeClipboard} />
                 </View>
                 <Panel class="flex-1 min-w-[280px] max-w-[480px] p-3.5 gap-2 border-dashed">
                   <Text class="text-[13px] font-semibold text-foreground">No terminal needed</Text>

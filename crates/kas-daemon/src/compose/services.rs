@@ -131,7 +131,8 @@ impl AppServices {
                 update: Arc::clone(&update.service),
                 folders: Arc::new(
                     kas_server::DeviceFolders::new(home_dir())
-                        .with_cloner(Arc::new(kas_runtime::GitRepoCloner::new())),
+                        .with_cloner(Arc::new(kas_runtime::GitRepoCloner::new()))
+                        .with_git_setup(Arc::new(kas_runtime::SystemGitSetup::new())),
                 ),
                 set_semantic_search,
                 get_semantic_search,
