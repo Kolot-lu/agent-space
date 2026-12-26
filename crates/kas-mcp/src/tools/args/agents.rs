@@ -65,6 +65,18 @@ pub(crate) struct GetAgentOutputArgs {
     pub last_n: Option<u32>,
 }
 
+/// `set_agent_model` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SetAgentModelArgs {
+    /// Worker agent id (uuid).
+    pub agent: String,
+    /// Model id from `list_models` for the agent's provider.
+    pub model: String,
+    /// Reasoning effort that model lists in `list_models`; omit for the provider default.
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
+}
+
 /// `set_permission_mode` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct SetPermissionModeArgs {

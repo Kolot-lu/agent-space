@@ -3,7 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::support::call_tool;
-use crate::common::fixture::{create_other_project, fixture, settings_model};
+use crate::common::fixture::{create_other_project, fixture, register_catalog, settings_model};
 use crate::common::http::{post_ok, router_for, tool_names, tool_text};
 use crate::common::{INIT_BODY, LIST_BODY};
 use kas_app::AppEvent;
@@ -160,6 +160,53 @@ async fn set_permission_mode_respects_coordinator_cap() {
     )
     .await;
     assert!(coord.contains("only applies to worker agents"), "{coord}");
+}
+
+#[tokio::test]
+async fn set_agent_model_switches_a_running_worker() {
+    let fx = fixture("kas-mcp-http-wt").await;
+    register_catalog(&fx.connector, "claude", &["opus", "sonnet"]);
+    let worker = fx.worker_id.to_string();
+    let ok = call_tool(
+        &fx,
+        "set_agent_model",
+        &format!(r#"{{"agent":"{worker}","model":"sonnet"}}"#),
+    )
+    .await;
+    assert!(
+        ok.contains("model=sonnet") && ok.contains("applied live"),
+        "{ok}"
+    );
+    let session = fx.connector.session(fx.worker_id).expect("live session");
+    assert_eq!(session.record().models.len(), 1);
+    assert_eq!(session.record().models[0].model.as_str(), "sonnet");
+    let unknown = call_tool(
+        &fx,
+        "set_agent_model",
+        &format!(r#"{{"agent":"{worker}","model":"nope"}}"#),
+    )
+    .await;
+    assert!(unknown.contains("unknown model"), "{unknown}");
+    let coord = call_tool(
+        &fx,
+        "set_agent_model",
+        &format!(r#"{{"agent":"{}","model":"opus"}}"#, fx.coord_id),
+    )
+    .await;
+    assert!(coord.contains("only applies to worker agents"), "{coord}");
+}
+
+#[tokio::test]
+async fn set_agent_model_is_not_a_worker_tool() {
+    let fx = fixture("kas-mcp-http-wt").await;
+    let router = router_for(&fx, ToolsetKind::Worker);
+    let _ = post_ok(router.clone(), "tok-worker", INIT_BODY).await;
+    let listed = post_ok(router, "tok-worker", LIST_BODY).await;
+    assert!(
+        !tool_names(&listed)
+            .iter()
+            .any(|name| name == "set_agent_model")
+    );
 }
 
 #[tokio::test]

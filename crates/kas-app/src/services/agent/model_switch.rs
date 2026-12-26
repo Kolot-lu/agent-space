@@ -1,8 +1,8 @@
 //! Live model and reasoning-effort switch for one agent.
 
 use super::{AgentService, session_from_map};
-use crate::{AppError, AppResult, ProjectScope};
-use kas_domain::{Agent, AgentId, ModelChoice};
+use crate::{AppError, AppResult, ProjectScope, SettingsService};
+use kas_domain::{Agent, AgentId, ModelChoice, ModelId, ReasoningEffort};
 
 impl AgentService {
     /// Switches an agent's model (and reasoning effort) for its next prompts.
@@ -34,5 +34,30 @@ impl AgentService {
         }
         agent.set_model(choice);
         self.save_agent(agent).await
+    }
+
+    /// Validates `model` / `reasoning_effort` against the agent provider's catalog, then
+    /// switches as [`Self::set_model`] does. Shared by the UI command and the MCP tool.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] for an unknown model or effort or a provider that
+    /// cannot switch live, [`AppError::NotFound`] for a missing agent, or the failures of
+    /// [`Self::set_model`].
+    pub async fn switch_model(
+        &self,
+        settings: &SettingsService,
+        scope: ProjectScope,
+        id: AgentId,
+        model: String,
+        reasoning_effort: Option<String>,
+    ) -> AppResult<Agent> {
+        let current = self.load_scoped_agent(scope, id).await?;
+        let requested = ModelChoice {
+            provider: current.model().provider.clone(),
+            model: ModelId::new(model)?,
+            reasoning_effort: reasoning_effort.map(ReasoningEffort::new).transpose()?,
+        };
+        let choice = settings.canonical_model(&requested).await?;
+        self.set_model(scope, id, choice).await
     }
 }

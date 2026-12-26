@@ -11,7 +11,7 @@ use crate::resolve::{
     permission_mode_rank, project_scope, require_coord_agent, require_coord_caller,
 };
 use crate::tools::args::{
-    AgentRefArgs, GetAgentOutputArgs, ListMessagesArgs, SetPermissionModeArgs,
+    AgentRefArgs, GetAgentOutputArgs, ListMessagesArgs, SetAgentModelArgs, SetPermissionModeArgs,
 };
 use kas_app::AppError;
 use kas_domain::{Agent, AgentId, AgentKind, AgentName, ProjectId};
@@ -137,14 +137,11 @@ impl McpHandler {
     ) -> Result<CallToolResult, McpError> {
         let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
         let mode = parse_permission_mode(Some(args.mode.as_str()))?;
-        let target = match self.app.agents().get(project_scope(&caller), id).await {
-            Ok(agent) => agent,
-            Err(err) => return Ok(app_err(&err)),
-        };
-        if !matches!(target.kind(), AgentKind::Worker) {
-            return Ok(text_err(
-                "set_permission_mode only applies to worker agents, not the coordinator",
-            ));
+        if let Some(refusal) = self
+            .worker_target_refusal(&caller, id, "set_permission_mode")
+            .await
+        {
+            return Ok(refusal);
         }
         let coordinator = match self
             .app
@@ -176,6 +173,69 @@ impl McpHandler {
                 ))
             },
         ))
+    }
+
+    /// Switches a worker's model (and reasoning effort), live when it runs.
+    #[tool(
+        description = "Switch a worker's model and optional reasoning effort; works on running agents without a restart. Use ids from list_models"
+    )]
+    async fn set_agent_model(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<SetAgentModelArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (caller, id) = require_coord_agent(&ctx, &self.tokens, &args.agent)?;
+        if let Some(refusal) = self
+            .worker_target_refusal(&caller, id, "set_agent_model")
+            .await
+        {
+            return Ok(refusal);
+        }
+        let result = self
+            .app
+            .agents()
+            .switch_model(
+                self.app.settings(),
+                project_scope(&caller),
+                id,
+                args.model,
+                args.reasoning_effort,
+            )
+            .await;
+        let live = self.app.agents().has_live_session(id);
+        Ok(map_app_result(result, |agent| {
+            let model = &agent.model().model;
+            let effort = agent
+                .model()
+                .reasoning_effort
+                .as_ref()
+                .map_or(String::new(), |effort| format!(" effort={effort}"));
+            let applied = if live {
+                "applied live"
+            } else {
+                "saved for next start"
+            };
+            text_ok(format!(
+                "{} model={model}{effort} ({applied})",
+                agent.name()
+            ))
+        }))
+    }
+
+    /// The refusal for a worker-only tool whose target is not a worker; `None` when it is one.
+    async fn worker_target_refusal(
+        &self,
+        caller: &crate::McpCaller,
+        id: AgentId,
+        tool: &str,
+    ) -> Option<CallToolResult> {
+        match self.app.agents().get(project_scope(caller), id).await {
+            Ok(target) if matches!(target.kind(), AgentKind::Worker) => None,
+            Ok(_) => Some(text_err(format!(
+                "{tool} only applies to worker agents, not the coordinator"
+            ))),
+            Err(err) => Some(app_err(&err)),
+        }
     }
 }
 

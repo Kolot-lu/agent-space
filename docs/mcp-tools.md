@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 116 tools. Worker toolset: 44 tools.
+Coordinator toolset: 117 tools. Worker toolset: 44 tools.
 
 ## Areas
 
@@ -493,6 +493,18 @@ Send input text to an agent
 | --- | --- | --- | --- |
 | `agent` | string | yes | Agent id (uuid). |
 | `text` | string | yes | Prompt text. |
+
+### set_agent_model
+
+Roles: coordinator.
+
+Switch a worker's model and optional reasoning effort; works on running agents without a restart. Use ids from list_models
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agent` | string | yes | Worker agent id (uuid). |
+| `model` | string | yes | Model id from `list_models` for the agent's provider. |
+| `reasoning_effort` | string | no | Reasoning effort that model lists in `list_models`; omit for the provider default. |
 
 ### set_permission_mode
 
