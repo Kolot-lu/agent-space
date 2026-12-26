@@ -45,6 +45,7 @@ export function createSessionConnector(
       projectsError: deps.projectsError,
       projectsLoading: deps.projectsLoading,
       clientRef: deps.localClient,
+      onDaemonSource: (source) => updates.daemonSource.set(source),
       onEnsureResult: (result) => {
         outdatedDaemon.applyEnsureResult(result);
       },

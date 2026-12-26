@@ -1,6 +1,14 @@
 import { expect, test } from "nsh/test";
 import process from "process";
-import { daemonBinary, installCommand, isMissingProgram, withFallbackBinary } from "./daemon-binary";
+import {
+  bundledProgram,
+  daemonBinary,
+  installCommand,
+  isMissingProgram,
+  mustStopBeforeAppInstall,
+  resolveDaemonBinary,
+  withFallbackBinary,
+} from "./daemon-binary";
 
 test("an explicit binary wins over KAS_BINARY and PATH", () => {
   expect(daemonBinary({ binary: "/opt/kas" })).toBe("/opt/kas");
@@ -76,12 +84,12 @@ test("kas missing from PATH falls back to the install folder through the shell",
   expect(calls[calls.length - 1]?.command).toBe("/bin/sh");
 });
 
-test("nothing on PATH or in the install folder leaves the options unchanged", async () => {
+test("nothing on PATH, in the install folder or bundled leaves the options unchanged", async () => {
   const base = {
     dataDir: "/d",
     token: "t",
     run: async (command: string) => {
-      if (command === "kas") {
+      if (command === "kas" || command === bundledProgram("linux")) {
         throw enoent();
       }
       return { code: 1, stdout: "", stderr: "" };
@@ -90,12 +98,103 @@ test("nothing on PATH or in the install folder leaves the options unchanged", as
   expect(await withFallbackBinary(base, "linux")).toBe(base);
 });
 
-test("an explicit binary and Windows skip the fallback", async () => {
+test("the bundled program is named per system", () => {
+  expect(bundledProgram("macos")).toBe("asset:/bundled/kas");
+  expect(bundledProgram("linux")).toBe("asset:/bundled/kas");
+  expect(bundledProgram("windows")).toBe("asset:/bundled/kas.exe");
+});
+
+function lookup(present: string[], log: string[]) {
+  return async (command: string, args: string[]) => {
+    log.push(command === "/bin/sh" ? "install_folder" : command);
+    if (command === "/bin/sh") {
+      return { code: present.includes("install_folder") ? 0 : 1, stdout: "", stderr: "" };
+    }
+    if (!present.includes(command)) {
+      throw enoent();
+    }
+    return { code: 0, stdout: `kas 1 ${args.join(" ")}`, stderr: "" };
+  };
+}
+
+test("candidates are tried in order: PATH, install folder, bundled", async () => {
+  const log: string[] = [];
+  const result = await resolveDaemonBinary(
+    { dataDir: "/d", token: "t", run: lookup(["asset:/bundled/kas"], log) },
+    "macos",
+  );
+  expect(log).toEqual(["kas", "install_folder", "asset:/bundled/kas"]);
+  expect(result.source).toBe("bundled");
+  expect(daemonBinary(result.options)).toBe("asset:/bundled/kas");
+});
+
+test("the bundled daemon is not used while an earlier candidate exists", async () => {
+  for (const [present, source] of [
+    [["kas", "asset:/bundled/kas"], "path"],
+    [["install_folder", "asset:/bundled/kas"], "install_folder"],
+  ] as const) {
+    const log: string[] = [];
+    const result = await resolveDaemonBinary(
+      { dataDir: "/d", token: "t", run: lookup([...present], log) },
+      "macos",
+    );
+    expect(result.source).toBe(source);
+    expect(log.includes("asset:/bundled/kas")).toBe(false);
+  }
+});
+
+test("Windows goes from PATH straight to the bundled kas.exe", async () => {
+  const log: string[] = [];
+  const result = await resolveDaemonBinary(
+    { dataDir: "/d", token: "t", run: lookup(["asset:/bundled/kas.exe"], log) },
+    "windows",
+  );
+  expect(log).toEqual(["kas", "asset:/bundled/kas.exe"]);
+  expect(result.source).toBe("bundled");
+});
+
+test("every candidate missing leaves plain kas, so the spawn reports daemon_missing", async () => {
+  const log: string[] = [];
+  const result = await resolveDaemonBinary(
+    { dataDir: "/d", token: "t", run: lookup([], log) },
+    "macos",
+  );
+  expect(daemonBinary(result.options)).toBe("kas");
+  expect(log).toEqual(["kas", "install_folder", "asset:/bundled/kas"]);
+});
+
+test("an explicit binary never falls through to the bundled one", async () => {
+  const log: string[] = [];
+  const result = await resolveDaemonBinary(
+    { binary: "/opt/missing-kas", dataDir: "/d", token: "t", run: lookup([], log) },
+    "macos",
+  );
+  expect(result.source).toBe("env");
+  expect(log).toEqual([]);
+  expect(daemonBinary(result.options)).toBe("/opt/missing-kas");
+});
+
+test("only a bundled daemon on Windows is stopped before the app installs", () => {
+  expect(mustStopBeforeAppInstall("bundled", "windows")).toBe(true);
+  expect(mustStopBeforeAppInstall("bundled", "win32")).toBe(true);
+  expect(mustStopBeforeAppInstall("bundled", "macos")).toBe(false);
+  expect(mustStopBeforeAppInstall("bundled", "linux")).toBe(false);
+  expect(mustStopBeforeAppInstall("path", "windows")).toBe(false);
+  expect(mustStopBeforeAppInstall("env", "windows")).toBe(false);
+  expect(mustStopBeforeAppInstall(null, "windows")).toBe(false);
+});
+
+test("an explicit binary skips the fallback", async () => {
   const run = async () => {
     throw new Error("must not run");
   };
   const explicit = { binary: "/opt/kas", dataDir: "/d", token: "t", run };
   expect(await withFallbackBinary(explicit, "macos")).toBe(explicit);
-  const plain = { dataDir: "/d", token: "t", run };
+});
+
+test("Windows has no install-folder fallback", async () => {
+  const log: string[] = [];
+  const plain = { dataDir: "/d", token: "t", run: lookup([], log) };
   expect(await withFallbackBinary(plain, "windows")).toBe(plain);
+  expect(log.includes("install_folder")).toBe(false);
 });

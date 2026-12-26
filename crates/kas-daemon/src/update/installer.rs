@@ -1,10 +1,11 @@
 //! Executable swap, rollback, cleanup and restart over the runtime helpers.
 
+use super::bundle::{BUNDLED_REASON, is_bundled};
 use super::options::UpdateOptions;
 use kas_app::{AppError, AppResult, StagedUpdate, UpdateInstaller};
 use kas_runtime::update::{Os, can_install, cleanup_after_start, rollback, staged_path, swap};
 use kas_server::ShutdownHandle;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -81,6 +82,9 @@ impl UpdateInstaller for ExeInstaller {
         }
         if !self.has_key {
             return Err("this build has no update key".to_owned());
+        }
+        if is_bundled(&self.exe, Path::exists) {
+            return Err(BUNDLED_REASON.to_owned());
         }
         can_install(&self.exe)
     }

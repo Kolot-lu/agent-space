@@ -85,3 +85,30 @@ test("start checks now and then on the interval until stopped", async () => {
   stop();
   expect(cancelled).toBe(true);
 });
+
+test("beforeInstall runs before installAndRestart, and a failure cancels the install", async () => {
+  const log: string[] = [];
+  const api = fakeApi(UPDATE, log);
+  const updater = createAppUpdater({
+    api,
+    beforeInstall: async () => {
+      log.push("beforeInstall");
+    },
+  });
+  await updater.check();
+  await updater.installNow();
+  expect(log.slice(-2)).toEqual(["beforeInstall", "installAndRestart"]);
+
+  const failed: string[] = [];
+  const blocked = createAppUpdater({
+    api: fakeApi(UPDATE, failed),
+    beforeInstall: async () => {
+      throw new Error("daemon is busy");
+    },
+  });
+  await blocked.check();
+  await blocked.installNow();
+  expect(failed.includes("installAndRestart")).toBe(false);
+  expect(blocked.error()).toBe("daemon is busy");
+  expect(blocked.stage()).toBe("staged");
+});

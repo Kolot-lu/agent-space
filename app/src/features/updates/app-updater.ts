@@ -37,6 +37,8 @@ export type AppUpdaterOptions = {
   readonly intervalMs?: number;
   /** Replaces `setInterval` in tests; returns the cancel function. */
   readonly every?: (run: () => void, ms: number) => () => void;
+  /** Runs right before the app installs and restarts; a rejection cancels the install. */
+  readonly beforeInstall?: () => Promise<void>;
 };
 
 /**
@@ -111,6 +113,7 @@ export function createAppUpdater(options: AppUpdaterOptions = {}) {
         await api.download(percent.set);
         downloaded = true;
       }
+      await options.beforeInstall?.();
       await api.installAndRestart();
     } catch (caught) {
       error.set(errorMessage(caught));

@@ -1,6 +1,7 @@
 //! Daemon self-update adapters: release feed, installer, state file, startup and rollback.
 
 mod boot;
+mod bundle;
 mod feed;
 mod installer;
 mod keep_running;

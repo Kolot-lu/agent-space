@@ -10,6 +10,9 @@ export type RunFn = (
   options?: { cwd?: string; timeoutMs?: number },
 ) => Promise<{ code: number | null; stdout: string; stderr: string }>;
 
+/** Where the daemon program came from: `KAS_BINARY`/option, PATH, the install folder, or the app package. */
+export type DaemonSource = "env" | "path" | "install_folder" | "bundled";
+
 export type EnsureDaemonOptions = {
   /** Daemon binary; default `KAS_BINARY`, else `kas` from PATH (see `daemonBinary`). */
   binary?: string;
@@ -22,6 +25,8 @@ export type EnsureDaemonOptions = {
   /** Working directory for the child (must sit under an `fs.write` root). */
   cwd?: string;
   readyTimeoutMs?: number;
+  /** Told which source the lookup chose (`env`, `path`, `install_folder`, `bundled`). */
+  onSource?: (source: DaemonSource) => void;
   /** Injected for tests. */
   spawn?: SpawnFn;
   /** Injected `process.run` for `kas --version` (tests). */

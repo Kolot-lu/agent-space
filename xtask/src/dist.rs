@@ -1,5 +1,6 @@
 //! `cargo xtask dist`: release archives of the daemon and, with `--app`, the desktop app package.
 
+mod bundle;
 mod pack;
 mod stamp;
 mod sums;
@@ -81,12 +82,8 @@ pub(crate) fn run_dist(options: &DistOptions) -> Result<(), Error> {
     Ok(())
 }
 
-fn package_daemon(
-    workspace: &Path,
-    out: &Path,
-    version: &str,
-    triple: &str,
-) -> Result<String, Error> {
+/// Builds the release `kas` for `triple`, stamped with `version`; returns the built file.
+fn build_daemon(workspace: &Path, version: &str, triple: &str) -> Result<PathBuf, Error> {
     // The binary reports the version its manifests carry; keep them stamped until it is built.
     let stamped = Stamped::apply(workspace, version)?;
     let mut build = cargo_with_jobs(
@@ -105,15 +102,20 @@ fn package_daemon(
     build.current_dir(workspace);
     run_command("build", build)?;
     drop(stamped);
-    let file = if triple.contains("windows") {
-        "kas.exe"
-    } else {
-        "kas"
-    };
-    let binary = target_dir(workspace)
+    Ok(target_dir(workspace)
         .join(triple)
         .join("release")
-        .join(file);
+        .join(bundle::program_name(triple)))
+}
+
+fn package_daemon(
+    workspace: &Path,
+    out: &Path,
+    version: &str,
+    triple: &str,
+) -> Result<String, Error> {
+    let binary = build_daemon(workspace, version, triple)?;
+    let file = bundle::program_name(triple);
     let stage = out.join(format!(".stage-{triple}"));
     fresh_dir(&stage)?;
     fs::copy(&binary, stage.join(file)).map_err(io_error)?;
@@ -139,27 +141,46 @@ fn package_app(workspace: &Path, out: &Path, version: &str, triple: &str) -> Res
     if !matches!(os, "macos" | "linux" | "windows") {
         return Err(Error::UnsupportedOs { os: os.to_owned() });
     }
+    // The app ships the daemon it was built with: same version, same target.
+    let daemon = build_daemon(workspace, version, triple)?;
+    let app_dir = workspace.join("app");
     let stage = out.join(format!(".app-{triple}"));
     fresh_dir(&stage)?;
+    bundle::with_staged(&app_dir, &daemon, triple, || {
+        run_nsh_package(&app_dir, &stage, os, version)
+    })?;
+    finish_app(&stage, out, version, triple, os)
+}
+
+fn run_nsh_package(app_dir: &Path, stage: &Path, os: &str, version: &str) -> Result<(), Error> {
     let mut package = Command::new("nsh");
     package.args(["package", "--target", os, "--app-version", version, "-o"]);
-    package.arg(&stage).current_dir(workspace.join("app"));
+    package.arg(stage).current_dir(app_dir);
     // macOS signing: nsh signs only when asked, so without `KAS_SIGN_IDENTITY` pass `-` (ad hoc).
     if os == "macos" {
         package.args(["--sign", &sign_identity(env::var("KAS_SIGN_IDENTITY").ok())]);
     }
-    run_command("nsh package", package)?;
+    run_command("nsh package", package).map(drop)
+}
+
+fn finish_app(
+    stage: &Path,
+    out: &Path,
+    version: &str,
+    triple: &str,
+    os: &str,
+) -> Result<String, Error> {
     let name = app_archive_name(version, triple);
     let target = out.join(&name);
     if os == "macos" {
-        let bundle = find_with_extension(&stage, "app")?;
-        pack(&stage, &[&bundle], &target)?;
+        let bundle = find_with_extension(stage, "app")?;
+        pack(stage, &[&bundle], &target)?;
     } else {
         let ext = if os == "windows" { "zip" } else { "tar.gz" };
-        let produced = find_with_extension(&stage, ext)?;
+        let produced = find_with_extension(stage, ext)?;
         fs::copy(stage.join(produced), &target).map_err(io_error)?;
     }
-    fs::remove_dir_all(&stage).map_err(io_error)?;
+    fs::remove_dir_all(stage).map_err(io_error)?;
     Ok(name)
 }
 

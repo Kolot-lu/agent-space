@@ -46,12 +46,16 @@ them.
 
 ## Install
 
-The app package does **not** contain the daemon yet, so install two things: the
-`kas` daemon, then the desktop app. The app starts `kas` itself. It looks for it in
-this order: the path in `KAS_BINARY`, `kas` on your `PATH`, then the default install
-folder (`~/.local/bin` on macOS and Linux; `%LOCALAPPDATA%\kas\bin` on Windows via
-`PATH`, see below). If none is found, the app shows a "daemon not found" card with the
-install command.
+**App only:** the desktop app package includes the `kas` daemon, so downloading the app
+(section 2) is enough. The app starts `kas` itself. It looks for it in this order: the
+path in `KAS_BINARY`, `kas` on your `PATH`, the default install folder (`~/.local/bin`
+on macOS and Linux; `%LOCALAPPDATA%\kas\bin` on Windows via `PATH`, see below), and
+last the copy inside the app. A `kas` you installed yourself therefore always wins. The
+copy inside the app updates together with the app; the daemon does not update it on its
+own. On macOS the first open needs your approval (see "The app is not signed yet").
+
+Install the standalone daemon (section 1) when you want the command line, a background
+service, or a daemon that updates itself.
 
 ### 1. Install the daemon (`kas`)
 
@@ -128,7 +132,8 @@ If you need to stop everything at once, use the Panic button in the app or run
 
 ### If the app says the daemon was not found
 
-The app shows a card with the install command for your system. Run it, then press
+Only a build of the app that does not carry the daemon (for example one you built from
+source) shows this. The app shows a card with the install command for your system. Run it, then press
 **Retry** (on Windows, restart the app instead). To use a binary in another place, set
 `KAS_BINARY` to its full path when you start the app. If `kas` is installed but the
 app still cannot reach it, run `kas doctor` in a terminal.

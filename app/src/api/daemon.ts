@@ -9,7 +9,7 @@ import {
   daemonBinary,
   daemonMissingError,
   isMissingProgram,
-  withFallbackBinary,
+  resolveDaemonBinary,
 } from "./daemon-binary";
 import { DaemonError } from "./errors";
 import { parseKasVersionBuildId } from "./daemon-identity";
@@ -35,7 +35,8 @@ export { defaultDaemonDataDir, loadOrCreateUiToken, parseKasVersionBuildId };
 export async function ensureDaemonRunning(
   given: EnsureDaemonOptions,
 ): Promise<EnsureDaemonResult> {
-  const options = await withFallbackBinary(given);
+  const { options, source } = await resolveDaemonBinary(given);
+  given.onSource?.(source);
   const host = options.host ?? DEFAULT_UI_HOST;
   const port = options.port ?? DEFAULT_UI_PORT;
   const url = defaultUiUrl(host, port);

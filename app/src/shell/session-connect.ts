@@ -8,6 +8,7 @@ import {
   errorMessage,
   loadOrCreateUiToken,
   type ConnStatus,
+  type DaemonSource,
   type DaemonClient,
   type DaemonRunInfo,
   type EnsureDaemonResult,
@@ -27,6 +28,8 @@ type ConnectState = DoctorLoadState & {
     set: (value: DaemonClient | null) => void;
     (): DaemonClient | null;
   };
+  /** Which `kas` the lookup chose (also shown in Doctor). */
+  readonly onDaemonSource?: (source: DaemonSource) => void;
   readonly onEnsureResult?: (result: EnsureDaemonResult) => void;
   /** Spawn/connect failed before a client was opened. */
   readonly onConnectFailed?: (message: string) => void;
@@ -60,6 +63,7 @@ export function connectDaemon(state: ConnectState, connect: ConnectOptions = {})
         dataDir,
         token,
         forceShutdown: connect.forceShutdown,
+        onSource: state.onDaemonSource,
       });
       state.onEnsureResult?.(ensureResult);
       const previous = state.clientRef();

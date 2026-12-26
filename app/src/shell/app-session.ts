@@ -116,7 +116,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     reconnect: (connect) => connectSession(connect),
     getClient: () => localClient(),
   });
-  const updates = createUpdatesSession();
+  const updates = createUpdatesSession({ localClient: () => localClient() });
   const pending = createPendingBindings((provider) => limits.firstAgentId(provider));
   const pendingPermissionCount = pending.count;
   const quickSwitcherOpen = signal(false);
