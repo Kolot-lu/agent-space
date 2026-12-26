@@ -52,6 +52,11 @@ path = "tests/commands_service/main.rs"
 required-features = ["testing"]
 
 [[test]]
+name = "plan_import"
+path = "tests/plan_import/main.rs"
+required-features = ["testing"]
+
+[[test]]
 name = "services"
 path = "tests/services.rs"
 required-features = ["testing"]

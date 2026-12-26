@@ -61,6 +61,7 @@ pub fn test_changeset_services(parts: TestChangesetDeps) -> TestChangesets {
             autonomy: parts.autonomy,
             agents: parts.agents,
             tooling: parts.tooling,
+            plan: kas_app::PlanSlot::default(),
         },
     );
     let detector = Arc::new(FakeRepoDetector::new());

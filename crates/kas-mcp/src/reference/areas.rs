@@ -38,7 +38,11 @@ pub(super) const AREAS: &[Area] = &[
     Area {
         title: "Plan",
         intro: "Read and edit the project plan.",
-        routers: &[McpHandler::plan_read_router, McpHandler::plan_write_router],
+        routers: &[
+            McpHandler::plan_read_router,
+            McpHandler::plan_write_router,
+            McpHandler::coord_plan_import_router,
+        ],
     },
     Area {
         title: "Agents and models",

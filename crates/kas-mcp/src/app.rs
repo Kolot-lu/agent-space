@@ -42,6 +42,7 @@ pub struct McpApp {
     secrets: Option<Arc<SecretsService>>,
     changesets: Option<Arc<ChangesetService>>,
     tooling: Option<Arc<ToolingService>>,
+    plan_import: Option<Arc<kas_app::PlanImportService>>,
     usage: Option<Arc<UsageService>>,
     stats: Option<Arc<StatsService>>,
     onboarding: Option<Arc<OnboardingService>>,
@@ -82,6 +83,7 @@ impl Clone for McpApp {
             secrets: self.secrets.clone(),
             changesets: self.changesets.clone(),
             tooling: self.tooling.clone(),
+            plan_import: self.plan_import.clone(),
             usage: self.usage.clone(),
             stats: self.stats.clone(),
             onboarding: self.onboarding.clone(),
@@ -150,6 +152,7 @@ impl McpApp {
             secrets: None,
             changesets: None,
             tooling: None,
+            plan_import: None,
             usage: None,
             stats: None,
             onboarding: None,
@@ -220,6 +223,13 @@ impl McpApp {
     #[must_use]
     pub fn with_tooling(mut self, tooling: Arc<ToolingService>) -> Self {
         self.tooling = Some(tooling);
+        self
+    }
+
+    /// Attaches the plan import service (`import_plan`, `reconcile_plan`).
+    #[must_use]
+    pub fn with_plan_import(mut self, service: Arc<kas_app::PlanImportService>) -> Self {
+        self.plan_import = Some(service);
         self
     }
 
@@ -437,6 +447,12 @@ impl McpApp {
     #[must_use]
     pub fn tooling(&self) -> Option<&ToolingService> {
         self.tooling.as_deref()
+    }
+
+    /// Plan import service, when wired.
+    #[must_use]
+    pub fn plan_import(&self) -> Option<&kas_app::PlanImportService> {
+        self.plan_import.as_deref()
     }
 
     /// Token usage ledger, when wired.

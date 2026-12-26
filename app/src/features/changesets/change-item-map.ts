@@ -19,6 +19,7 @@ export const CHANGE_GROUPS = [
   "roles",
   "secrets",
   "indexing",
+  "plan",
   "autonomy",
   "tooling",
   "project",
@@ -37,6 +38,8 @@ export type ChangeItemView = {
   readonly secretKeys: readonly string[];
   /** Repo-relative image path of a `set_project_icon` item, else null. */
   readonly iconFile: string | null;
+  /** One line per imported item whose status disagrees with the code, else empty. */
+  readonly mismatches: readonly string[];
   readonly badge: string;
   readonly badgeKind: StatusKind;
   readonly error: string | null;
@@ -48,6 +51,7 @@ const GROUP_LABEL: Record<ChangeGroupId, string> = {
   roles: "Roles & models",
   secrets: "Secrets",
   indexing: "Indexing",
+  plan: "Plan import",
   autonomy: "Autonomy",
   tooling: "MCP servers and skills",
   project: "Project icon",
@@ -72,6 +76,7 @@ export function mapChangeItem(item: ChangeItemDto): ChangeItemView {
     source: sourceOf(item.kind),
     secretKeys: secretKeysOf(item.kind),
     iconFile: item.kind.type === "set_project_icon" ? item.kind.relative : null,
+    mismatches: mismatchesOf(item.kind),
     badge: badgeOf(item),
     badgeKind: badgeKindOf(item.status),
     error: item.status === "failed" ? item.error : null,
@@ -94,6 +99,8 @@ export function groupOf(kind: ChangeKindDto): ChangeGroupId {
       return "secrets";
     case "start_indexing":
       return "indexing";
+    case "import_plan":
+      return "plan";
     case "set_autonomy":
       return "autonomy";
     case "add_mcp_server":
@@ -132,6 +139,8 @@ function labelOf(kind: ChangeKindDto): string {
       return roleModelLabel(kind.role, kind.choice);
     case "start_indexing":
       return "Start code-map indexing";
+    case "import_plan":
+      return importPlanLabel(kind.summary);
     case "import_secrets":
       return `Legacy .env import (no longer supported): ${kind.items.length} ${kind.items.length === 1 ? "key" : "keys"} from ${kind.relative}`;
     case "set_autonomy":
@@ -181,6 +190,8 @@ function sourceOf(kind: ChangeKindDto): string {
       return kind.role;
     case "start_indexing":
       return "code map";
+    case "import_plan":
+      return kind.summary.files.join(", ");
     case "set_autonomy":
       return "autonomy policy";
     case "add_mcp_server":
@@ -209,6 +220,32 @@ function sourceOf(kind: ChangeKindDto): string {
     case "propose_secret":
       return proposedSecretSource(kind);
   }
+}
+
+type PlanSummary = Extract<ChangeKindDto, { type: "import_plan" }>["summary"];
+
+function importPlanLabel(summary: PlanSummary): string {
+  const counts = `${summary.phases} phases, ${summary.nodes} nodes, ${summary.tasks} tasks`;
+  return `Import plan: ${counts} (${summary.done} done, ${summary.in_progress} in progress)`;
+}
+
+const VERDICT_TEXT: Record<string, string> = {
+  marked_done_looks_missing: "marked done, looks missing",
+  marked_todo_looks_done: "marked todo, looks done",
+};
+
+function mismatchesOf(kind: ChangeKindDto): readonly string[] {
+  if (kind.type !== "import_plan") {
+    return [];
+  }
+  const lines = kind.summary.mismatches.map(
+    (item) =>
+      `${item.title} (${item.file}:${item.line}) — ${VERDICT_TEXT[item.verdict] ?? item.verdict}`,
+  );
+  if (kind.summary.more_mismatches > 0) {
+    lines.push(`… ${kind.summary.more_mismatches} more`);
+  }
+  return lines;
 }
 
 function secretKeysOf(kind: ChangeKindDto): readonly string[] {

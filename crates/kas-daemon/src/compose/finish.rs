@@ -147,7 +147,15 @@ pub(super) fn assemble_services(
         Arc::clone(&ready.settings),
     ));
     coordinator.bind_onboarding(Arc::clone(&wired.onboarding));
+    wired.changesets.bind_plan(Arc::clone(&ready.plan));
+    let plan_import = Arc::new(kas_app::PlanImportService::new(
+        Arc::clone(&ready.plan),
+        Arc::new(store.code_map()),
+        Arc::new(kas_runtime::GitRepoFiles::new()),
+        Arc::clone(&wired.changesets),
+    ));
     Ok(AppServices {
+        plan_import,
         transfer,
         changesets: wired.changesets,
         onboarding: wired.onboarding,

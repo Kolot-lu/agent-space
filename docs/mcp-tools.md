@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 114 tools. Worker toolset: 44 tools.
+Coordinator toolset: 116 tools. Worker toolset: 44 tools.
 
 ## Areas
 
@@ -290,6 +290,27 @@ Product and per-phase progress with P50/P85 forecast
 
 No parameters.
 
+### import_plan
+
+Roles: coordinator.
+
+Import an existing plan from .md files: phases, areas/modules, tasks with statuses, each keeping its source file:line, checked against the code map and git history. Flow: dry_run first (short preview + quality warnings) -> hints or outline if the preview looks wrong -> apply (one Safe changeset, undoable) -> reconcile_plan -> fix exceptions with the upsert tools. Never paste plan text; give file paths.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dry_run` | boolean | no | Preview only: nothing is stored. |
+| `files` | array of string | no | Plan files, repo-relative (`repo:path` in multi-repo projects). `.md`, `.markdown`, `.txt` only. The daemon reads them itself. |
+| `hints` | object | no | Parse hints, to re-run a dry run when the preview looks wrong. |
+| `hints.area_level` | integer | no | Heading level whose headings are top-level areas. |
+| `hints.done_words` | array of string | no | Extra words that mean done. |
+| `hints.ignore_files` | array of string | no | Files whose path contains one of these are skipped. |
+| `hints.ignore_sections` | array of string | no | Headings containing one of these are skipped with their content. |
+| `hints.module_level` | integer | no | Heading level whose headings are modules. |
+| `hints.phase_level` | integer | no | Heading level (1-6) whose headings are phases. |
+| `hints.phase_pattern` | string | no | Text (case-insensitive); headings containing it are phases. |
+| `hints.todo_words` | array of string | no | Extra words that mean todo. |
+| `outline` | any | no | A structure you built yourself instead of `files`: `{"phases":[{"number":1,"name":"..", "source":{"file":"docs/PLAN.md","line":3},"entries":[ENTRY]}],"entries":[ENTRY]}` where ENTRY = `{"title":"..","status":"todo\|in_progress\|done","text":"..","source":{"file":.., "line":..},"paths":[],"symbols":[],"keys":[],"children":[ENTRY]}`. An entry with children is a node, one without is a task. |
+
 ### link_nodes
 
 Roles: coordinator.
@@ -301,6 +322,16 @@ Link two plan nodes (from, to, kind=depends_on|uses)
 | `from` | string | yes | Source node id. |
 | `kind` | string | yes | Edge kind: `depends_on` or `uses`. |
 | `to` | string | yes | Target node id. |
+
+### reconcile_plan
+
+Roles: coordinator.
+
+Re-check imported plan items against the code map and git history. Returns only mismatches (marked done but looks missing, marked todo but looks done), at most 50. Optional scope: a plan node or phase id.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `scope` | string | no | A plan node or phase id (or its first characters); empty checks everything. |
 
 ### set_task_plan
 

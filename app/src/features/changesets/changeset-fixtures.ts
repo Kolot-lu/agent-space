@@ -288,3 +288,45 @@ export function historyChangesets(): ChangesetDto[] {
     ),
   ];
 }
+
+/** A finished plan import with a few items whose status disagrees with the code. */
+export function importReviewChangeset(): ChangesetDto {
+  return reviewChangeset({
+    author: { type: "agent", agent: "agent-1" },
+    reason: "Import plan from files: 3 phases, 24 nodes, 120 tasks",
+    items: [
+      {
+        index: 0,
+        kind: {
+          type: "import_plan",
+          summary: {
+            phases: 3,
+            nodes: 24,
+            tasks: 120,
+            done: 71,
+            in_progress: 4,
+            files: ["docs/PLAN.md", "docs/PHASE-2.md"],
+            mismatches: [
+              {
+                title: "Storage layer",
+                file: "docs/PLAN.md",
+                line: 14,
+                verdict: "marked_done_looks_missing",
+              },
+              {
+                title: "Search ranking",
+                file: "docs/PHASE-2.md",
+                line: 31,
+                verdict: "marked_todo_looks_done",
+              },
+            ],
+            more_mismatches: 3,
+          },
+        },
+        status: "applied",
+        error: null,
+        has_undo: true,
+      },
+    ],
+  });
+}

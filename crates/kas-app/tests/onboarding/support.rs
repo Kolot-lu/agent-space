@@ -81,6 +81,7 @@ pub(crate) async fn fixture() -> Fx {
             autonomy,
             agents,
             tooling,
+            plan: kas_app::PlanSlot::default(),
         },
     );
     let detector = Arc::new(FakeRepoDetector::new());

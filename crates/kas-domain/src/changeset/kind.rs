@@ -4,8 +4,9 @@ use super::class_rules::{raises_autonomy, repo_roles_class, roles_class};
 use super::copy_target::{target_has_hidden_component, validate_copy_target, validate_icon_source};
 use crate::{
     AgentId, AttachmentId, AutonomyPolicy, DomainError, McpServerInput, McpServerName, ModelChoice,
-    PendingSecretId, RepoAccess, RepoId, RoleFilter, RoleName, RuleInput, SecretEnv, SecretId,
-    SecretImportItem, SecretName, SecretScope, SkillInput, SkillName, TaskId,
+    ParsedPlan, PendingSecretId, Reconciliation, RepoAccess, RepoId, RoleFilter, RoleName,
+    RuleInput, SecretEnv, SecretId, SecretImportItem, SecretName, SecretScope, SkillInput,
+    SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -219,6 +220,15 @@ pub enum ChangeKind {
         #[serde(default)]
         existing: Option<SecretId>,
     },
+    /// Load an existing plan (phases, nodes, tasks with statuses) parsed from markdown files.
+    /// Safe; undo removes exactly what the import created. Re-importing skips what exists.
+    ImportPlan {
+        /// Parsed plan; every item keeps its source file and line.
+        plan: ParsedPlan,
+        /// One verdict per task of `plan`, same order (code map / git check at propose time).
+        #[serde(default)]
+        verdicts: Vec<Reconciliation>,
+    },
 }
 
 impl ChangeKind {
@@ -233,7 +243,8 @@ impl ChangeKind {
             | Self::RemoveMcpServer { .. }
             | Self::RemoveSkill { .. }
             | Self::AttachSkill { .. }
-            | Self::SetProjectIcon { .. } => ChangeClass::Safe,
+            | Self::SetProjectIcon { .. }
+            | Self::ImportPlan { .. } => ChangeClass::Safe,
             Self::ImportSecrets { .. }
             | Self::AddMcpServer { .. }
             | Self::SetMcpServerEnabled { enabled: true, .. }

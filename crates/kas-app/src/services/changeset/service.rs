@@ -33,7 +33,12 @@ pub struct ChangesetTargets {
     pub agents: Arc<AgentService>,
     /// Project MCP servers.
     pub tooling: Arc<ToolingService>,
+    /// Plan service for plan imports; filled by compose once the plan service exists.
+    pub plan: PlanSlot,
 }
+
+/// Late-bound plan service (it is built after the changeset service's other targets).
+pub type PlanSlot = Arc<std::sync::OnceLock<Arc<crate::PlanService>>>;
 
 /// Turns proposed settings batches into applied, pending or undone items.
 pub struct ChangesetService {
@@ -58,6 +63,11 @@ impl ChangesetService {
             feed,
             targets,
         })
+    }
+
+    /// Binds the plan service that applies and undoes plan imports (once; later calls are ignored).
+    pub fn bind_plan(&self, plan: Arc<crate::PlanService>) {
+        let _ = self.targets.plan.set(plan);
     }
 
     /// Classifies `kinds`, applies Safe items (all items when `author` is the user), then saves.

@@ -2,6 +2,7 @@
 import type { AttachmentId } from "./AttachmentId";
 import type { AutonomyPolicy } from "./AutonomyPolicy";
 import type { EnvImportItemDto } from "./EnvImportItemDto";
+import type { ImportPlanSummaryDto } from "./ImportPlanSummaryDto";
 import type { McpServerInputDto } from "./McpServerInputDto";
 import type { ModelChoice } from "./ModelChoice";
 import type { RepoAccess } from "./RepoAccess";
@@ -220,4 +221,8 @@ env: string,
 /**
  * Secret whose value is replaced; absent for a new secret.
  */
-existing?: SecretId, };
+existing?: SecretId, } | { "type": "import_plan", 
+/**
+ * Counts and mismatches.
+ */
+summary: ImportPlanSummaryDto, };

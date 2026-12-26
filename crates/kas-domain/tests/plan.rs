@@ -359,3 +359,35 @@ fn hours_zero_is_invalid() {
         })
     ));
 }
+
+#[test]
+fn imported_task_starts_in_given_status_and_moves_only_by_transition() {
+    use kas_domain::{
+        ProjectId, RoleName, SourceRef, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
+    };
+    let source = SourceRef {
+        file: "docs/PLAN.md".into(),
+        line: 3,
+    };
+    let build = |status| {
+        Task::imported(
+            TaskId::from_uuid(uuid::Uuid::from_u128(1)),
+            ProjectId::from_uuid(uuid::Uuid::from_u128(2)),
+            TaskTitle::new("Imported").expect("title"),
+            TaskSpec::default(),
+            RoleName::new("core").expect("role"),
+            (source.clone(), status),
+        )
+    };
+    let mut done = build(TaskStatus::Done);
+    assert_eq!(done.status(), &TaskStatus::Done);
+    assert_eq!(done.import_source(), Some(&source));
+    assert!(done.started_at().is_none() && done.finished_at().is_none());
+    assert!(
+        done.apply(TaskCommand::Start).is_err(),
+        "no way back from done"
+    );
+    let mut todo = build(TaskStatus::Todo);
+    todo.apply(TaskCommand::Start).expect("start");
+    assert_eq!(todo.status(), &TaskStatus::InProgress);
+}

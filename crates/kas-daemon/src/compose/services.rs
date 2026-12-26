@@ -56,6 +56,7 @@ pub(super) struct AppServices {
     pub(super) rules: Arc<RulesService>,
     pub(super) questions: Arc<kas_app::QuestionService>,
     pub(super) plan: Arc<PlanService>,
+    pub(super) plan_import: Arc<kas_app::PlanImportService>,
     pub(super) changesets: Arc<ChangesetService>,
     pub(super) onboarding: Arc<OnboardingService>,
     pub(super) tooling: Arc<kas_app::ToolingService>,

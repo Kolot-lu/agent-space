@@ -407,6 +407,7 @@ pub(crate) async fn fixture_with_log_caps(
             autonomy: Arc::clone(&autonomy),
             agents: Arc::clone(&agents),
             tooling: Arc::clone(&tooling),
+            plan: kas_app::PlanSlot::default(),
         },
     );
     let onboarding = OnboardingService::new(

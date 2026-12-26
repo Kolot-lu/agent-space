@@ -118,6 +118,7 @@ pub async fn service_bundle(
             autonomy: Arc::clone(&autonomy),
             agents,
             tooling: Arc::clone(&tooling),
+            plan: crate::PlanSlot::default(),
         },
     );
     ServiceBundle {

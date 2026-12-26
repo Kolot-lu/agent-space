@@ -60,8 +60,9 @@ pub use attachment::{
 };
 pub use autonomy::{AutonomyService, AutonomySnapshot};
 pub use changeset::{
-    ChangesetBrief, ChangesetService, ChangesetTargets, MySettings, ProjectSettingsView, RepoView,
-    RoleModelSource, RoleModelView, RuleCounts, SecretNameView, SecretProposal, SettingsSection,
+    ChangesetBrief, ChangesetService, ChangesetTargets, MySettings, PlanSlot, ProjectSettingsView,
+    RepoView, RoleModelSource, RoleModelView, RuleCounts, SecretNameView, SecretProposal,
+    SettingsSection,
 };
 pub use checkpoint::{
     CheckpointService, CheckpointTarget, RepoCheckpoints, RollbackOutcome, TaskCheckpoints,
@@ -101,8 +102,9 @@ pub use onboarding::{Onboarding, OnboardingService};
 pub use overlap::{Overlap, OverlapService};
 pub use panic::{PanicPreview, PanicReport, PanicService};
 pub use plan::{
-    NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, PlanService, ProgressReport,
-    TaskBrief, TaskPlanInput,
+    ImportedIds, MAX_IMPORT_FILES, MAX_MISMATCHES, NodeDetail, NodeView, PhaseDetail, PhaseView,
+    PlanImportOutcome, PlanImportRequest, PlanImportService, PlanMismatch, PlanOverview,
+    PlanService, ProgressReport, TaskBrief, TaskPlanInput,
 };
 pub use preview::{
     AgentRootsFromAgents, DEFAULT_SIZE, DEFAULT_WAIT_MS, Exclusions, IDLE_INTERVAL, PreviewPorts,

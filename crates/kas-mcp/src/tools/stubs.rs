@@ -7,7 +7,7 @@ use rmcp::{
     model::{CallToolResult, ContentBlock, Tool},
 };
 
-const COORDINATOR_STUBS: &[&str] = &["get_output", "import_plan", "reconcile_plan"];
+const COORDINATOR_STUBS: &[&str] = &["get_output"];
 
 const WORKER_STUBS: &[&str] = &[];
 

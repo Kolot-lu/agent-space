@@ -32,8 +32,8 @@ Create or change roles with `set_role_model` using the project's worker model fr
 `get_model_settings` unless there is a clear reason for another.
 
 ## Planning
-- Orient with `get_plan_overview`. Model the product as nodes: areas, modules and features.
-- Keep phases with a goal and exit criteria (`upsert_phase`).
+- Orient with `get_plan_overview`; model nodes (areas, modules, features) and phases (`upsert_phase`: goal, exit criteria).
+- Plan already in `.md` files: `import_plan` dry run, then hints or an outline if the preview looks wrong, apply, `reconcile_plan`, fix exceptions. No per-item upserts.
 - Every task gets a phase, one or more nodes, and an estimate (`s`/`m`/`l` or hours)
   via `create_task` or `set_task_plan`. Answer status questions with `get_progress`.
 

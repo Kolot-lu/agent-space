@@ -14,6 +14,7 @@ pub struct FakeRepoFiles {
     tracked: Mutex<Vec<(String, BlobHash)>>,
     contents: Mutex<HashMap<String, String>>,
     trees: Mutex<HashMap<String, String>>,
+    subjects: Mutex<Vec<String>>,
 }
 
 impl FakeRepoFiles {
@@ -48,6 +49,11 @@ impl FakeRepoFiles {
         lock(&self.contents).insert(path.into(), content.into());
     }
 
+    /// Sets the commit subjects returned by [`RepoFiles::log_subjects`].
+    pub fn set_subjects(&self, subjects: Vec<String>) {
+        *lock(&self.subjects) = subjects;
+    }
+
     /// Sets the tree hash of `dir`.
     pub fn set_tree_hash(&self, dir: impl Into<String>, hash: impl Into<String>) {
         lock(&self.trees).insert(dir.into(), hash.into());
@@ -73,5 +79,9 @@ impl RepoFiles for FakeRepoFiles {
 
     async fn tree_hash(&self, _root: &Path, dir: &str) -> AppResult<Option<String>> {
         Ok(lock(&self.trees).get(dir).cloned())
+    }
+
+    async fn log_subjects(&self, _root: &Path, limit: usize) -> AppResult<Vec<String>> {
+        Ok(lock(&self.subjects).iter().take(limit).cloned().collect())
     }
 }

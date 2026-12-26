@@ -20,6 +20,7 @@ mod merge_queue_text;
 mod onboarding_text;
 mod overlaps;
 mod permissions;
+mod plan_import;
 mod preview;
 mod project;
 mod questions;

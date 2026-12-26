@@ -50,7 +50,7 @@ async fn ensure_root_for_upsert(
     Ok(())
 }
 
-async fn create_product_root(
+pub(super) async fn create_product_root(
     service: &PlanService,
     project: ProjectId,
     title: &str,
@@ -166,7 +166,7 @@ fn validate_placement(
     Ok(())
 }
 
-fn next_order(nodes: &[PlanNode], parent: Option<PlanNodeId>) -> u32 {
+pub(super) fn next_order(nodes: &[PlanNode], parent: Option<PlanNodeId>) -> u32 {
     nodes
         .iter()
         .filter(|node| node.parent() == parent)

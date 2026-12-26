@@ -32,6 +32,10 @@ fn kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
                 "Import from .env files was removed. Add the secret on the Secrets screen instead."
                     .into(),
         }),
+        ChangeKindDto::ImportPlan { .. } => Err(ApiError {
+            code: kas_protocol::ErrorCode::BadRequest,
+            message: "Plan imports are started by the coordinator with import_plan.".into(),
+        }),
         ChangeKindDto::ProposeSecret { .. } => Err(ApiError {
             code: kas_protocol::ErrorCode::BadRequest,
             message: "Agents propose secrets with their own tool; add one on the Secrets screen."

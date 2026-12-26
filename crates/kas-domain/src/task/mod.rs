@@ -7,7 +7,9 @@ mod status;
 pub use estimate::{Estimate, TaskSize};
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
 
-use crate::{AgentId, DomainError, PhaseId, PlanNodeId, ProjectId, RoleName, TaskId, TaskTitle};
+use crate::{
+    AgentId, DomainError, PhaseId, PlanNodeId, ProjectId, RoleName, SourceRef, TaskId, TaskTitle,
+};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -47,6 +49,8 @@ pub struct Task {
     started_at: Option<OffsetDateTime>,
     #[serde(default)]
     finished_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    import_source: Option<SourceRef>,
 }
 
 impl Task {
@@ -75,7 +79,26 @@ impl Task {
             estimate: None,
             started_at: None,
             finished_at: None,
+            import_source: None,
         }
+    }
+
+    /// Creates a task for a plan import: the starting `status` comes from the imported plan
+    /// (no worker run, no start/finish times) and `source` marks it as imported. Later status
+    /// changes go through [`Task::apply`] like any other task.
+    #[must_use]
+    pub fn imported(
+        id: TaskId,
+        project_id: ProjectId,
+        title: TaskTitle,
+        spec: TaskSpec,
+        role: RoleName,
+        (source, status): (SourceRef, TaskStatus),
+    ) -> Self {
+        let mut task = Self::new(id, project_id, title, spec, role);
+        task.status = status;
+        task.import_source = Some(source);
+        task
     }
 
     /// Task identifier.

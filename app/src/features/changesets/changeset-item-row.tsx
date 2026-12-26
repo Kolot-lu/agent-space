@@ -43,6 +43,21 @@ export function ChangesetItemRow(props: ChangesetItemRowProps) {
         <If when={view().iconFile}>
           {(file) => <IconPreview index={props.item.index} file={file()} />}
         </If>
+        <If when={view().mismatches.length > 0}>
+          <View
+            testID={`changeset-item-${props.item.index}-mismatches`}
+            class="gap-0.5 px-2.5 py-2 rounded-(--radius-panel) border border-border bg-surface-2"
+          >
+            <Text class="text-[11px] leading-[14px] font-semibold text-fg-3">
+              Status does not match the code
+            </Text>
+            <Each of={[...view().mismatches]} key={(line) => line}>
+              {(line) => (
+                <Text class="text-[12px] leading-[16px] text-foreground">{line()}</Text>
+              )}
+            </Each>
+          </View>
+        </If>
         <Text class="text-[12px] leading-[16px] text-muted-foreground">
           {props.why}
         </Text>

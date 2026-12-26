@@ -3,8 +3,8 @@
 use super::kind::{ChangeClass, ChangeKind};
 use crate::{
     AutonomyPolicy, McpServerConfig, McpServerName, MemoryRecordId, ModelChoice, PendingSecretId,
-    ProjectIcon, RepoAccess, RepoId, RoleFilter, RoleName, SecretId, Skill, SkillId, SkillName,
-    TaskId,
+    PhaseId, PlanNodeId, ProjectIcon, RepoAccess, RepoId, RoleFilter, RoleName, SecretId, Skill,
+    SkillId, SkillName, TaskId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -133,6 +133,15 @@ pub enum UndoData {
     PrimaryRepo {
         /// Primary repo before the change, if the project had one.
         previous: Option<RepoId>,
+    },
+    /// Delete exactly what a plan import created.
+    ImportedPlan {
+        /// Nodes created by the import.
+        nodes: Vec<PlanNodeId>,
+        /// Phases created by the import.
+        phases: Vec<PhaseId>,
+        /// Tasks created by the import.
+        tasks: Vec<TaskId>,
     },
 }
 

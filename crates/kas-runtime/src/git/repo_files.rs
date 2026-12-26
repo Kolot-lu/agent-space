@@ -38,6 +38,15 @@ impl RepoFiles for GitRepoFiles {
     async fn tree_hash(&self, root: &Path, dir: &str) -> AppResult<Option<String>> {
         tree_hash(root, dir).await
     }
+
+    async fn log_subjects(&self, root: &Path, limit: usize) -> AppResult<Vec<String>> {
+        let count = format!("--max-count={limit}");
+        // A repo without commits has no HEAD; that is an empty history, not an error.
+        let Ok(stdout) = git(root, &["log", &count, "--format=%s"]).await else {
+            return Ok(Vec::new());
+        };
+        Ok(stdout.lines().map(str::to_owned).collect())
+    }
 }
 
 fn parse_ls_files(stdout: &str) -> AppResult<Vec<(String, BlobHash)>> {

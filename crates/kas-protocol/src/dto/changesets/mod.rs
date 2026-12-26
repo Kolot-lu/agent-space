@@ -1,12 +1,15 @@
 //! Settings changeset DTOs and re-exports of findings and settings views.
 
 mod findings;
+mod plan_import;
 mod settings;
 mod tooling;
 
 pub use tooling::{
     EnvBindingDto, McpServerInputDto, McpTransportDto, RoleFilterDto, SkillInputDto, SkillSourceDto,
 };
+
+pub use plan_import::{ImportMismatchDto, ImportPlanSummaryDto};
 
 pub use findings::{
     OnboardingEnvFileDto, OnboardingEnvSkipReasonDto, OnboardingFindingsDto, OnboardingIconDto,
@@ -233,6 +236,11 @@ pub enum ChangeKindDto {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         existing: Option<SecretId>,
+    },
+    /// An existing plan loaded from markdown files (read-only summary).
+    ImportPlan {
+        /// Counts and mismatches.
+        summary: ImportPlanSummaryDto,
     },
 }
 

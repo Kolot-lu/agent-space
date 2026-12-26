@@ -119,10 +119,14 @@ pub use permission::{
     Answerer, PermissionOption, PermissionOptionKind, PermissionRequest, PermissionStatus,
 };
 pub use plan::{
-    Confidence, DurationSample, EdgeKind, Forecast, LayoutOptions, NodeBox, NodeInput, NodeStatus,
-    Phase, PhaseInput, PlanEdge, PlanNode, PlanNodeKind, PlanPath, Progress, Reconciliation,
-    RemainingTask, SourceRef, TaskFacts, check_parent, forecast, layout_tree, rollup_all,
-    rollup_nodes, rollup_phase, task_progress,
+    Confidence, DurationSample, EdgeKind, Evidence, Forecast, ImportNode, ImportPhase,
+    ImportStatus, ImportTask, LayoutOptions, MAX_IMPORT_FILE_BYTES, MAX_IMPORT_NODES,
+    MAX_IMPORT_TASKS, NodeBox, NodeInput, NodeStatus, Outline, OutlineEntry, OutlineError,
+    OutlinePhase, ParseHints, ParsedPlan, Phase, PhaseInput, PlanEdge, PlanNode, PlanNodeKind,
+    PlanPath, PlanPathError, Progress, Reconciliation, RemainingTask, SourceRef, TaskFacts,
+    check_parent, check_plan_file_path, forecast, layout_tree, outline_to_plan, parse_plan,
+    parse_plan_with, reconcile_import_task, reconcile_item, reconcile_spec, rollup_all,
+    rollup_nodes, rollup_phase, task_progress, task_spec_text, worst_verdict,
 };
 pub use preview::{BindScope, ServerKind, label as label_server};
 pub use project::{

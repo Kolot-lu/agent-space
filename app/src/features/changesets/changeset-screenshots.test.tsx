@@ -50,6 +50,17 @@ test("screenshots of onboarding, review and the pending badge", async () => {
   await reviewDark.waitFor("id:changeset-item-1");
   await reviewDark.screenshot(`${SCREENSHOT_DIR}/review-dark.png`);
 
+  for (const scheme of ["light", "dark"] as const) {
+    const importShot = await open("./changeset-shot-import.tsx", {
+      platform: "macos",
+      width: 1100,
+      height: 700,
+      colorScheme: scheme,
+    });
+    await importShot.waitFor("id:changeset-item-0-mismatches");
+    await importShot.screenshot(`${SCREENSHOT_DIR}/plan-import-${scheme}.png`);
+  }
+
   const topbar = await open("./changeset-shot-topbar.tsx", {
     platform: "macos",
     width: 1100,

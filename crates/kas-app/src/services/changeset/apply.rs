@@ -96,6 +96,9 @@ pub(super) async fn apply_kind(
         ChangeKind::ProposeSecret { .. } => {
             super::secret_proposal::apply_proposed(targets, project, kind).await
         }
+        ChangeKind::ImportPlan { .. } => {
+            super::apply_plan::apply_plan(targets, project, kind).await
+        }
         ChangeKind::SetProjectIcon { repo, relative } => {
             super::apply_identity::apply_icon(deps, project, author, *repo, relative).await
         }
@@ -111,6 +114,7 @@ pub(super) async fn undo_kind(
 ) -> AppResult<()> {
     if super::apply_repo::undo_repo(deps, project, undo).await?
         || super::apply_identity::undo_icon(deps, project, undo).await?
+        || super::apply_plan::undo_plan(targets, project, undo).await?
     {
         return Ok(());
     }

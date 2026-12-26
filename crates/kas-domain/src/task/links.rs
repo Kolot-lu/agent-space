@@ -1,7 +1,7 @@
 //! Plan links, estimates and start/finish times on a task.
 
 use super::{Estimate, Task, TaskCommand, TaskStatus};
-use crate::{DomainError, PlanNodeId};
+use crate::{DomainError, PlanNodeId, SourceRef};
 use time::OffsetDateTime;
 
 const NODES_MAX: usize = 20;
@@ -76,5 +76,11 @@ impl Task {
     /// Sets or clears the estimate. Hour values should be built with [`Estimate::from_hours`].
     pub fn set_estimate(&mut self, estimate: Option<Estimate>) {
         self.estimate = estimate;
+    }
+
+    /// Where an imported task came from (`plan.import`); `None` for hand-made tasks.
+    #[must_use]
+    pub fn import_source(&self) -> Option<&SourceRef> {
+        self.import_source.as_ref()
     }
 }

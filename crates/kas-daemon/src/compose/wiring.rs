@@ -134,6 +134,7 @@ pub(super) fn build_mcp_surface(
         services.local_offset,
     )
     .with_plan(Arc::clone(&services.plan))
+    .with_plan_import(Arc::clone(&services.plan_import))
     .with_preview(Arc::clone(&services.preview))
     .with_sessions(Arc::clone(&services.sessions));
     let mcp_app = wire_worker_completion_gate(mcp_app, Arc::clone(&services.rules));

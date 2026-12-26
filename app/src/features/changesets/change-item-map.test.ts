@@ -283,6 +283,39 @@ test("project icon item gets its own group, a file-name label and the image path
   expect(view.actions).toEqual(["undo"]);
 });
 
+test("plan import item shows counts, source files and the mismatch lines", () => {
+  const view = mapChangeItem(
+    item(
+      {
+        type: "import_plan",
+        summary: {
+          phases: 2,
+          nodes: 5,
+          tasks: 9,
+          done: 4,
+          in_progress: 1,
+          files: ["docs/PLAN.md"],
+          mismatches: [
+            { title: "Storage", file: "docs/PLAN.md", line: 7, verdict: "marked_done_looks_missing" },
+          ],
+          more_mismatches: 2,
+        },
+      },
+      "applied",
+      true,
+    ),
+  );
+  expect(view.group).toBe("plan");
+  expect(view.groupLabel).toBe("Plan import");
+  expect(view.label).toBe("Import plan: 2 phases, 5 nodes, 9 tasks (4 done, 1 in progress)");
+  expect(view.source).toBe("docs/PLAN.md");
+  expect(view.mismatches).toEqual([
+    "Storage (docs/PLAN.md:7) — marked done, looks missing",
+    "… 2 more",
+  ]);
+  expect(view.actions).toEqual(["undo"]);
+});
+
 function item(
   kind: ChangeKindDto,
   status: ItemStatusDto,

@@ -15,6 +15,7 @@ import {
   OTHER_CHANGESET_ID,
   REVIEW_CHANGESET_ID,
   historyChangesets,
+  importReviewChangeset,
   pendingOnlyChangeset,
   reviewChangeset,
 } from "./changeset-fixtures";
@@ -26,6 +27,7 @@ import { ChangesPage } from "./changes-page";
 export type ChangesetHarnessMode =
   | "review"
   | "review-shot"
+  | "review-import"
   | "onboard"
   | "onboard-last"
   | "onboard-fail"
@@ -44,7 +46,9 @@ export function mountChangesetHarness(mode: ChangesetHarnessMode): void {
   function Harness() {
     const last = signal("");
     const log = { value: "" };
-    const sheet = signal(reviewChangeset());
+    const sheet = signal(
+      mode === "review-import" ? importReviewChangeset() : reviewChangeset(),
+    );
     const pending = signal(
       mode === "badge-empty"
         ? []
@@ -116,7 +120,13 @@ function HarnessBody(props: {
 }) {
   return (
     <View class="flex-1 min-h-0">
-      <If when={props.mode === "review" || props.mode === "review-shot"}>
+      <If
+        when={
+          props.mode === "review" ||
+          props.mode === "review-shot" ||
+          props.mode === "review-import"
+        }
+      >
         <ChangesetReviewScreen
           client={props.client}
           project={CHANGESET_PROJECT.id}

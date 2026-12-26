@@ -66,12 +66,12 @@ pub use autonomy::{AutonomyMode, AutonomyPolicy, AutonomyState, AutonomyStopReas
 pub use backup::{BackupInfo, BackupList, BackupReason, RestoreOutcome};
 pub use changesets::{
     ChangeAuthorDto, ChangeItemDto, ChangeKindDto, ChangesetBriefDto, ChangesetDto, EnvBindingDto,
-    ItemStatusDto, McpServerInputDto, McpTransportDto, OnboardingEnvFileDto,
-    OnboardingEnvSkipReasonDto, OnboardingFindingsDto, OnboardingIconDto, OnboardingIconFormatDto,
-    OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingRunDto, OnboardingStackItemDto,
-    OnboardingStackKindDto, ProjectSettingsDto, RepoOnboardingFindingsDto, RepoSettingsViewDto,
-    RoleFilterDto, RoleModelSourceDto, RoleModelViewDto, RuleCountsDto, SecretNameViewDto,
-    SettingsAutonomyDto, SettingsSectionDto, SkillInputDto, SkillSourceDto,
+    ImportMismatchDto, ImportPlanSummaryDto, ItemStatusDto, McpServerInputDto, McpTransportDto,
+    OnboardingEnvFileDto, OnboardingEnvSkipReasonDto, OnboardingFindingsDto, OnboardingIconDto,
+    OnboardingIconFormatDto, OnboardingPlanFileDto, OnboardingRuleFileDto, OnboardingRunDto,
+    OnboardingStackItemDto, OnboardingStackKindDto, ProjectSettingsDto, RepoOnboardingFindingsDto,
+    RepoSettingsViewDto, RoleFilterDto, RoleModelSourceDto, RoleModelViewDto, RuleCountsDto,
+    SecretNameViewDto, SettingsAutonomyDto, SettingsSectionDto, SkillInputDto, SkillSourceDto,
 };
 pub use command::{
     CommandClass, CommandLimits, CommandOrigin, CommandProgress, CommandRun, CommandStatus, Killer,

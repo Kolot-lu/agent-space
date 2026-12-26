@@ -3,6 +3,7 @@
 mod kind;
 mod kind_import;
 mod kind_in;
+mod kind_plan;
 #[cfg(test)]
 mod tests;
 mod tooling;

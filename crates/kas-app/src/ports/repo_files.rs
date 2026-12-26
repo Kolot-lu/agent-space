@@ -24,4 +24,13 @@ pub trait RepoFiles: Send + Sync {
     /// # Errors
     /// Returns git failures as [`crate::AppError::Runtime`].
     async fn tree_hash(&self, root: &Path, dir: &str) -> AppResult<Option<String>>;
+
+    /// Subjects of the latest `limit` commits on HEAD, newest first (`git log --format=%s`).
+    /// The default is empty, for fakes that have no history.
+    ///
+    /// # Errors
+    /// Returns git failures as [`crate::AppError::Runtime`].
+    async fn log_subjects(&self, _root: &Path, _limit: usize) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
 }

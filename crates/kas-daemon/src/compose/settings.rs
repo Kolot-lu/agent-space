@@ -57,6 +57,7 @@ pub(super) fn build_changesets(
             autonomy: Arc::clone(&graph.autonomy),
             agents: Arc::clone(&graph.agents),
             tooling: Arc::clone(&tooling),
+            plan: kas_app::PlanSlot::default(),
         },
     );
     (changesets, tooling)
