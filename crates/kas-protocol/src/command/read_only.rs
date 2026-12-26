@@ -211,6 +211,7 @@ classify!(
         FinishUpload { .. },
         CancelUpload { .. },
         ResumeAgentNow { .. },
+        RefreshAccountUsage,
         RememberMemoryRecord { .. },
         SupersedeMemoryRecord { .. },
         RetireMemoryRecord { .. },

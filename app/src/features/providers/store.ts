@@ -15,9 +15,11 @@ import {
   providerStatuses,
   providerUpdate,
   providerUseBinary,
+  listModels,
   type DaemonClient,
 } from "../../api";
-import type { InstallProgress, ProviderSetupStatus } from "../../generated";
+import type { InstallProgress, ModelOption, ProviderSetupStatus } from "../../generated";
+import { modelPrimaryTitle } from "../settings/model-catalog";
 
 export type ProviderAction =
   | "install"
@@ -49,6 +51,8 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
   const actionError = signal<Record<string, string | undefined>>({});
   let unsubState: (() => void) | null = null;
   let unsubProgress: (() => void) | null = null;
+  const models = signal<Record<string, readonly string[]>>({});
+  const modelsRequested = new Set<string>();
   let clientRef: DaemonClient | null = null;
 
   function setBusy(provider: string, action: ProviderAction | undefined): void {
@@ -59,7 +63,24 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     actionError.set({ ...actionError(), [provider]: message });
   }
 
+  /** Ready providers list their models; fetched once per provider, never for other states. */
+  function loadModelsFor(row: ProviderSetupStatus): void {
+    const client = clientRef;
+    if (client == null || row.state !== "ready" || modelsRequested.has(row.provider)) {
+      return;
+    }
+    modelsRequested.add(row.provider);
+    void listModels(client, row.provider).then(
+      (list: ModelOption[]) => {
+        const titles = [...new Set(list.map((model) => modelPrimaryTitle(model)))];
+        models.set({ ...models(), [row.provider]: titles });
+      },
+      () => modelsRequested.delete(row.provider),
+    );
+  }
+
   function upsertStatus(next: ProviderSetupStatus): void {
+    loadModelsFor(next);
     const current = statuses() ?? [];
     const index = current.findIndex((row) => row.provider === next.provider);
     if (index < 0) {
@@ -110,6 +131,7 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     try {
       const next = await providerStatuses(client);
       statuses.set(next);
+      next.forEach(loadModelsFor);
       error.set(null);
     } catch (err) {
       statuses.set(null);
@@ -221,6 +243,11 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     });
   }
 
+  /** Model titles of a ready provider; empty until the daemon has answered. */
+  function modelsOf(provider: string): readonly string[] {
+    return models()[provider] ?? [];
+  }
+
   function statusOf(provider: string): ProviderSetupStatus | null {
     return statuses()?.find((row) => row.provider === provider) ?? null;
   }
@@ -253,6 +280,7 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     signOut,
     switchAccount,
     statusOf,
+    modelsOf,
     seed,
     upsertStatus,
     applyInstallProgress,

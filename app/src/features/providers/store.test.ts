@@ -78,6 +78,19 @@ function recordingClient(statuses: ProviderSetupStatus[], sent: Sent[]) {
     subscribe: () => () => undefined,
     request: async (command: Sent) => {
       sent.push(command);
+      if (command.type === "list_models") {
+        return {
+          status: "success",
+          output: {
+            type: "models",
+            models: [
+              { id: "sonnet", display_name: "Sonnet", reasoning_efforts: [] },
+              { id: "opus[fast=true]", reasoning_efforts: [] },
+              { id: "opus[fast=false]", reasoning_efforts: [] },
+            ],
+          },
+        };
+      }
       if (command.type === "provider_statuses") {
         return { status: "success", output: { type: "provider_statuses", statuses } };
       }
@@ -101,7 +114,7 @@ async function commandsOf(
   const store = createProviderSetupStore();
   await store.load(recordingClient(statuses, sent));
   await run(store);
-  return sent.slice(1);
+  return sent.slice(1).filter((command) => command.type !== "list_models");
 }
 
 const types = (sent: Sent[]): string[] => sent.map((c) => c.type);
@@ -133,4 +146,16 @@ test("update and remove send their commands", async () => {
     await s.remove("claude");
   });
   expect(types(sent)).toEqual(["provider_update", "provider_remove"]);
+});
+
+test("a ready provider lists its models, a provider that is not ready does not ask", async () => {
+  const sent: Sent[] = [];
+  const store = createProviderSetupStore();
+  await store.load(
+    recordingClient([SAMPLE_SETUP_STATUSES.ready!, SAMPLE_SETUP_STATUSES.not_installed!], sent),
+  );
+  await wait(10);
+  expect(store.modelsOf(SAMPLE_SETUP_STATUSES.ready!.provider)).toEqual(["Sonnet", "opus"]);
+  expect(store.modelsOf(SAMPLE_SETUP_STATUSES.not_installed!.provider)).toEqual([]);
+  expect(sent.filter((command) => command.type === "list_models").length).toBe(1);
 });

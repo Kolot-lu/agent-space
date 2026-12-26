@@ -422,6 +422,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         },
         Command::ListLimits,
         Command::ListAccountUsage,
+        Command::RefreshAccountUsage,
         Command::ResumeAgentNow {
             agent: agent.clone(),
         },

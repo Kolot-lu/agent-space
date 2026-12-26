@@ -249,6 +249,7 @@ impl Handler {
             Command::ImportArchive { path, choices } => self.import_archive(path, choices).await,
             Command::ListLimits => self.list_limits().await,
             Command::ListAccountUsage => self.list_account_usage().await,
+            Command::RefreshAccountUsage => self.refresh_account_usage(),
             Command::ResumeAgentNow { agent } => self.resume_agent_now(agent).await,
             Command::AddAttachment {
                 project,

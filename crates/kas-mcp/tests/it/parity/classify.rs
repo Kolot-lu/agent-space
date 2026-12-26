@@ -326,7 +326,7 @@ fn classify_ui_only(command: &Command) -> Parity {
         | Command::GetPanicPreview
         | Command::Panic => Parity::UiOnly("daemon lifecycle and device-wide stops; user only"),
         Command::ListLimits => Parity::UiOnly("device-wide provider limits"),
-        Command::ListAccountUsage => Parity::UiOnly("device-wide account usage"),
+        Command::ListAccountUsage | Command::RefreshAccountUsage => Parity::UiOnly("device usage"),
         Command::AddAttachment { .. }
         | Command::AddAttachmentFromPath { .. }
         | Command::GetAttachmentContent { .. } => {
@@ -537,6 +537,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ImportArchive { .. } => "ImportArchive",
         Command::ListLimits => "ListLimits",
         Command::ListAccountUsage => "ListAccountUsage",
+        Command::RefreshAccountUsage => "RefreshAccountUsage",
         Command::BeginUpload { .. } => "BeginUpload",
         Command::UploadChunk { .. } => "UploadChunk",
         Command::FinishUpload { .. } => "FinishUpload",

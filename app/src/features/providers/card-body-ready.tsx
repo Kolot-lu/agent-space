@@ -1,6 +1,9 @@
 import { Text, View } from "nsh";
 import { Button, Icon } from "../../ui";
 
+/** Most model chips on one card; the rest are summarised as "+N more". */
+const MODEL_CHIP_LIMIT = 6;
+
 export type ReadyBodyProps = {
   readonly account: string;
   readonly models: readonly string[];
@@ -18,6 +21,8 @@ export function ReadySummary(props: {
   readonly modelsHint: boolean;
 }) {
   const count = props.models.length;
+  const shown = props.models.slice(0, MODEL_CHIP_LIMIT);
+  const more = count - shown.length;
   return (
     <View class="gap-2">
       <View class="flex-row items-center gap-1.5">
@@ -36,13 +41,16 @@ export function ReadySummary(props: {
           <Text class="text-[12px] text-fg-3">{count > 0 ? `Models (${count})` : "Models"}</Text>
           <If when={count > 0}>
             <View class="flex-row flex-wrap gap-1">
-              <Each of={[...props.models]}>
+              <Each of={[...shown]}>
                 {(model) => (
                   <View class="px-2 h-6 rounded-(--radius-pill) bg-muted items-center justify-center">
                     <Text class="text-[11px] text-foreground">{model()}</Text>
                   </View>
                 )}
               </Each>
+              <If when={more > 0}>
+                <Text class="text-[11px] text-fg-3 self-center">{`+${more} more`}</Text>
+              </If>
             </View>
           </If>
           <If when={count === 0}>

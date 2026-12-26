@@ -47,7 +47,7 @@ mod update;
 mod user_presence;
 mod util;
 
-pub use account_usage::sample_account_usage;
+pub use account_usage::{ClaudeConnected, CountingUsageProbe, sample_account_usage};
 pub use agent::{FakeConnector, FakeSession, FakeSessionRecord, FakeWorkspace, PushCall};
 pub use attachment_files::FakeAttachmentFiles;
 pub use backup_store::FakeBackupStore;

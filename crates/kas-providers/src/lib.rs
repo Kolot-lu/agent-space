@@ -28,7 +28,7 @@ mod profiles;
 mod registry;
 mod setup;
 
-pub use acp::{AcpConnector, AcpModelDiscovery, DISCOVERY_TIMEOUT, steering};
+pub use acp::{AcpAccountUsageProbe, AcpConnector, AcpModelDiscovery, DISCOVERY_TIMEOUT, steering};
 pub use catalog::{
     CatalogSource, ModelCatalog, ModelCatalogEntry, catalog_snapshot, parse_models_from_acp_jsonl,
     parse_models_from_session_new,

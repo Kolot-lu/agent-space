@@ -57,19 +57,7 @@ impl AcpModelDiscovery {
         &self,
         provider: &ProviderId,
     ) -> Result<Vec<ModelOption>, ProviderError> {
-        let temp = discovery_tempdir()?;
-        let mut spec = discovery_launch_spec(provider, temp.path().to_path_buf())?;
-        self.launch
-            .prepare(&mut spec)
-            .await
-            .map_err(|err| ProviderError::provider(err.to_string()))?;
-        let plan = SpawnPlan::from_registry(
-            &self.registry,
-            provider,
-            spec.binary_override.clone(),
-            spec.extra_env.clone(),
-            spec.cwd.clone(),
-        )?;
+        let (temp, plan) = prepare_plan(&self.registry, self.launch.as_ref(), provider).await?;
         let spawner = self.registry.spawner();
         let result = discover_with_plan(spawner.as_ref(), plan, self.timeout).await;
         drop(temp);
@@ -77,7 +65,29 @@ impl AcpModelDiscovery {
     }
 }
 
-fn discovery_tempdir() -> Result<TempDir, ProviderError> {
+/// Temp working dir plus the spawn plan for a provider process that never gets a prompt.
+pub(super) async fn prepare_plan(
+    registry: &ProviderRegistry,
+    launch: &dyn LaunchPrep,
+    provider: &ProviderId,
+) -> Result<(TempDir, SpawnPlan), ProviderError> {
+    let temp = discovery_tempdir()?;
+    let mut spec = discovery_launch_spec(provider, temp.path().to_path_buf())?;
+    launch
+        .prepare(&mut spec)
+        .await
+        .map_err(|err| ProviderError::provider(err.to_string()))?;
+    let plan = SpawnPlan::from_registry(
+        registry,
+        provider,
+        spec.binary_override.clone(),
+        spec.extra_env.clone(),
+        spec.cwd.clone(),
+    )?;
+    Ok((temp, plan))
+}
+
+pub(super) fn discovery_tempdir() -> Result<TempDir, ProviderError> {
     tempfile::Builder::new()
         .prefix("kas-models-")
         .tempdir()
@@ -128,7 +138,7 @@ async fn run_discovery_rpc(
         .collect())
 }
 
-async fn write_rpc(
+pub(super) async fn write_rpc(
     process: &dyn PipedProcess,
     id: u64,
     method: &str,
@@ -149,7 +159,7 @@ async fn write_rpc(
         .map_err(|err| ProviderError::runtime(format!("write rpc: {err}")))
 }
 
-async fn wait_for_result(
+pub(super) async fn wait_for_result(
     process: &dyn PipedProcess,
     expect_id: u64,
 ) -> Result<Value, ProviderError> {
@@ -193,7 +203,10 @@ async fn wait_for_result(
     }
 }
 
-fn discovery_launch_spec(provider: &ProviderId, cwd: PathBuf) -> Result<LaunchSpec, ProviderError> {
+pub(super) fn discovery_launch_spec(
+    provider: &ProviderId,
+    cwd: PathBuf,
+) -> Result<LaunchSpec, ProviderError> {
     let model = ModelId::new("discovery")
         .map_err(|err| ProviderError::provider(format!("invalid discovery model id: {err}")))?;
     Ok(LaunchSpec::new(
@@ -209,7 +222,7 @@ fn discovery_launch_spec(provider: &ProviderId, cwd: PathBuf) -> Result<LaunchSp
 }
 
 /// `initialize` params for discovery; advertises `session.compaction` like a real session.
-fn initialize_params() -> Value {
+pub(super) fn initialize_params() -> Value {
     json!({
         "protocolVersion": 1,
         "clientCapabilities": {

@@ -18,8 +18,10 @@ mod spawn;
 mod start;
 pub(crate) mod stdio;
 pub mod steering;
+mod usage_probe;
 
 pub use discover::{AcpModelDiscovery, DISCOVERY_TIMEOUT};
+pub use usage_probe::AcpAccountUsageProbe;
 
 use crate::error::into_app_result;
 use crate::registry::ProviderRegistry;

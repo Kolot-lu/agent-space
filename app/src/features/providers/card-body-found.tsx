@@ -12,16 +12,33 @@ export type FoundBodyProps = {
   readonly testID: string;
 };
 
+/** "We found X already installed", plus the version and account only when they are known. */
+export function foundSentence(name: string, status: ProviderSetupStatus): string {
+  const version = status.version?.trim() ?? "";
+  const email = status.account?.email?.trim() ?? "";
+  const plan = status.account?.plan?.trim() ?? "";
+  const who = formatAccountLabel(status.account);
+  const known = email !== "" || plan !== "";
+  const parts: string[] = [];
+  if (version !== "") {
+    parts.push(`version ${version}`);
+  }
+  if (known) {
+    parts.push(`signed in as ${who}`);
+  }
+  const base = `We found ${name} already installed`;
+  return parts.length === 0 ? `${base}.` : `${base} · ${parts.join(", ")}`;
+}
+
 /** `found` card body: Use it / pick among binaries / install fresh. */
 export function FoundBody(props: FoundBodyProps) {
   const path = props.status.binary?.path ?? props.status.found[0]?.path ?? "";
-  const account = formatAccountLabel(props.status.account);
-  const version = props.status.version ?? "unknown";
+  const sentence = foundSentence(props.name, props.status);
   return (
     <View class="flex-1 gap-3 justify-between">
       <View class="gap-1.5">
         <Text class="text-[13px] leading-[18px] text-foreground">
-          {`We found ${props.name} already installed · version ${version}, signed in as ${account}`}
+          {sentence}
         </Text>
         <Text class="text-[12px] leading-[16px] font-mono text-fg-3">{path}</Text>
         <If when={props.status.found.length > 1}>

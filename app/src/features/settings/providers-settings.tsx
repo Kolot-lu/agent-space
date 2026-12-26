@@ -52,6 +52,7 @@ export function ProvidersSettings(props: ProvidersSettingsProps) {
                     <ProviderCard
                       status={status()}
                       displayName={nameOf(id())}
+                      models={store.modelsOf(id())}
                       {...storeCardActions(store, id(), () => apiKeyProvider.set(id()))}
                       testID={`settings-provider-${id()}`}
                       writeClipboard={props.writeClipboard}

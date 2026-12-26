@@ -904,6 +904,11 @@ pub enum Command {
     /// Lists stored account-usage snapshots. UI-only (device-wide).
     /// Returns [`CommandOutput::AccountUsage`](crate::CommandOutput::AccountUsage).
     ListAccountUsage,
+    /// Asks the daemon to re-read account usage from every signed-in provider in the
+    /// background (at most once per provider every 30 s). Returns at once; fresher readings
+    /// arrive as `account_usage_changed`. UI-only (device-wide).
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    RefreshAccountUsage,
     /// Stores a pasted attachment from base64 bytes.
     /// Returns [`CommandOutput::Attachment`](crate::CommandOutput::Attachment).
     AddAttachment {

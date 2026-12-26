@@ -69,7 +69,7 @@ mod user_presence;
 mod workspace;
 mod workspace_types;
 
-pub use account_usage::AccountUsageRepo;
+pub use account_usage::{AccountUsageProbe, AccountUsageRepo, ConnectedProviders};
 pub use agent::{
     AgentConnector, AgentSession, EventSink, LaunchSpec, McpEndpoint, ModelOption, OWN_MCP_SERVER,
     PermissionPrompt, ProcessEnv, PromptAttachment, ProviderAvailability, ProviderHealth,

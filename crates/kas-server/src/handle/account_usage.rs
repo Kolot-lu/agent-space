@@ -15,4 +15,14 @@ impl Handler {
             Err(err) => failure(err),
         }
     }
+
+    /// Starts a background read of every signed-in provider and answers at once.
+    pub(super) fn refresh_account_usage(&self) -> Outcome {
+        if let Some(refresher) = self.deps.account_usage_refresh.get() {
+            refresher.kick();
+        }
+        Outcome::Success {
+            output: CommandOutput::Done,
+        }
+    }
 }

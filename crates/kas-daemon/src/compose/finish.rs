@@ -9,7 +9,7 @@ use super::wiring::{self, Host};
 use crate::config::Config;
 use crate::embed_jobs::spawn_embed_jobs;
 use crate::memory_jobs::spawn_memory_jobs;
-use crate::model_catalog_jobs::wire_model_catalog;
+use crate::model_catalog_jobs::{wire_account_usage_refresh, wire_model_catalog};
 use crate::summary_jobs::spawn_summary_jobs;
 use kas_app::{
     CoordinatorService, Deps, ForgeClients, ForgeService, LimitService, ModelCatalogService,
@@ -68,6 +68,7 @@ pub(super) async fn load_after_recovery(
     )?;
     let model_catalog =
         wire_model_catalog(&host.deps, store, host.connector.as_ref(), &provider_setup);
+    wire_account_usage_refresh(&host.deps, store, host.connector.as_ref(), &provider_setup);
     let memory_stack = wire_memory_jobs(config, host, governor, graph, store, &settings)?;
     let plan = plan::build_plan(&host.deps, store);
     let limits = limits::wire_limit_service(

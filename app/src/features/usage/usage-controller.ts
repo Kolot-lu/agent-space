@@ -4,6 +4,7 @@ import {
   errorMessage,
   getModelSettings,
   listAccountUsage,
+  refreshAccountUsage,
   listProjects,
   listProviders,
   listTasks,
@@ -93,6 +94,8 @@ export function createUsageController(getClient: () => DaemonClient | null) {
       return;
     }
     loading.set(true);
+    // Fire and forget: the daemon reads providers in the background and pushes the result.
+    void refreshAccountUsage(client).catch(() => undefined);
     try {
       await session.load(client);
       await loadPickers(client);

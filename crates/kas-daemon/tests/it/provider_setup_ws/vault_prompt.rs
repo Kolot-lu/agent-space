@@ -129,7 +129,7 @@ async fn providers_answer_while_the_keychain_prompt_is_open() {
     );
     assert_eq!(
         keychain.0.prompts(),
-        ["vault", "provider.claude.api_key"],
-        "the vault key, plus a one-time move of the key stored before the vault"
+        ["vault"],
+        "one start asks for the password once; the key stored before the vault is not read"
     );
 }

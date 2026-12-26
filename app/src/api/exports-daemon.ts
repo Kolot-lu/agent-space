@@ -73,7 +73,7 @@ export {
   watchPreview,
   type CaptureOptions,
 } from "./preview";
-export { listAccountUsage } from "./account-usage";
+export { listAccountUsage, refreshAccountUsage } from "./account-usage";
 export { listMessages, DEFAULT_LIST_MESSAGES_LIMIT } from "./messages";
 export { listFeed, listReports } from "./feed";
 export {

@@ -102,6 +102,7 @@ pub fn memory_deps_with_mcp(
         env_guard: Arc::new(FakeEnvGuardFiles::new()),
         kas_bin: None,
         redaction: Arc::new(std::sync::OnceLock::new()),
+        account_usage_refresh: Arc::new(std::sync::OnceLock::new()),
     }
 }
 

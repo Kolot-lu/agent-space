@@ -12,3 +12,4 @@ mod provider_auth_cli;
 mod sanitize_fixtures;
 mod session_load;
 mod tree_kill;
+mod usage_probe;

@@ -242,6 +242,7 @@ pub(super) fn app_deps(
         env_guard: Arc::new(FsEnvGuardFiles::new()) as Arc<dyn EnvGuardFiles>,
         kas_bin: std::env::current_exe().ok(),
         redaction: Arc::new(std::sync::OnceLock::new()),
+        account_usage_refresh: Arc::new(std::sync::OnceLock::new()),
     }
 }
 

@@ -153,6 +153,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                       <ProviderCard
                         status={status()}
                         displayName={nameOf(status().provider)}
+                        models={store.modelsOf(status().provider)}
                         {...storeCardActions(store, status().provider, () =>
                           apiKeyProvider.set(status().provider),
                         )}

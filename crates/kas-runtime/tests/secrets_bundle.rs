@@ -204,3 +204,18 @@ fn bundle_under_a_lost_key_is_set_aside() {
         Some("NEW")
     );
 }
+
+#[test]
+fn start_touches_only_the_vault_item() {
+    let (_dir, keychain, store, legacy) = with_legacy();
+    store.unlock().expect("unlock");
+    store.unlock().expect("unlock again");
+    let _ = store.get_loaded(&legacy).expect("loaded");
+    let _ = store.contains(&legacy);
+    let reads = keychain.0.reads.lock().unwrap().clone();
+    assert_eq!(
+        reads,
+        ["vault"],
+        "one keychain read at start, no legacy items"
+    );
+}

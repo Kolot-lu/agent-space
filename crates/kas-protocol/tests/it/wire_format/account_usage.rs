@@ -95,3 +95,18 @@ fn account_usage_changed_event_shape() {
         }),
     );
 }
+
+#[test]
+fn refresh_account_usage_command_shape() {
+    assert_wire(
+        &ClientMessage::Request {
+            id: RequestId(13),
+            command: Command::RefreshAccountUsage,
+        },
+        json!({
+            "type": "request",
+            "id": 13,
+            "command": { "type": "refresh_account_usage" }
+        }),
+    );
+}

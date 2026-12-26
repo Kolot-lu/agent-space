@@ -62,4 +62,6 @@ pub struct Deps {
     pub kas_bin: Option<PathBuf>,
     /// Project redaction cache, filled by compose after the vault is known.
     pub redaction: Arc<std::sync::OnceLock<Arc<crate::SecretRedaction>>>,
+    /// Account-usage refresher, filled by compose; the UI list command nudges it.
+    pub account_usage_refresh: Arc<std::sync::OnceLock<Arc<crate::AccountUsageRefresher>>>,
 }

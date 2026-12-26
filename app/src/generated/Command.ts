@@ -766,7 +766,7 @@ project: ProjectId, } | { "type": "remove_template",
 /**
  * Template id.
  */
-template: string, } | { "type": "list_limits" } | { "type": "list_account_usage" } | { "type": "add_attachment", 
+template: string, } | { "type": "list_limits" } | { "type": "list_account_usage" } | { "type": "refresh_account_usage" } | { "type": "add_attachment", 
 /**
  * Project that owns the attachment.
  */

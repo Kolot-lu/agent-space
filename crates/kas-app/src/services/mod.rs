@@ -1,5 +1,6 @@
 //! Application services (one per aggregate).
 
+mod account_usage_refresh;
 mod agent;
 mod agent_worktree;
 mod attachment;
@@ -48,6 +49,7 @@ mod transfer;
 mod update;
 mod usage;
 
+pub use account_usage_refresh::AccountUsageRefresher;
 pub use agent::{
     ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
     ReleasedCheckout, RepoSyncOutcome, UPDATE_RESUME_PROMPT, UpdateResume, build_agent_graph,
