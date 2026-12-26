@@ -27,6 +27,8 @@ impl Handler {
             self.agents.end_drain().await;
             return busy_outcome();
         }
+        // A forced stop during an update drain must stop the daemon, not swap and restart it.
+        self.update.cancel_pending_apply();
         for id in busy {
             // A stop that fails leaves the agent to the process teardown after shutdown.
             if let Err(err) = self.agents.stop(ProjectScope::Owner, id).await {

@@ -3,6 +3,7 @@
 mod boot;
 mod feed;
 mod installer;
+mod keep_running;
 mod keys;
 mod lock;
 mod options;
@@ -15,6 +16,7 @@ pub use boot::{
 };
 pub use feed::HttpReleaseFeed;
 pub use installer::{ExeInstaller, RestartRequest};
+pub use keep_running::{save as save_keep_running, take as take_keep_running};
 pub use keys::UPDATE_KEYS;
 pub use lock::{DataDirLock, LOCK_FILE};
 pub use options::{DEFAULT_FEED, FEED_ENV, HEALTH_DELAY, UpdateOptions};

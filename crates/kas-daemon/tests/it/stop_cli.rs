@@ -115,3 +115,51 @@ async fn waits_for_a_sidecar_that_follows_the_daemon() {
     assert_eq!(code, 0, "stderr={err}");
     assert!(out.contains("Sidecar stopped."), "{out}");
 }
+
+/// A sidecar started by hand never follows the daemon: `kas stop` signals it through the pid
+/// in the data folder and returns as soon as it is down, not after the whole wait.
+#[cfg(unix)]
+#[tokio::test]
+async fn signals_a_hand_started_sidecar_and_returns_when_it_is_down() {
+    stops_a_stand_in_sidecar(true).await;
+}
+
+/// The app starts the sidecar from its own process group: the pid alone has to be enough.
+#[cfg(unix)]
+#[tokio::test]
+async fn signals_a_sidecar_that_is_not_a_group_leader() {
+    stops_a_stand_in_sidecar(false).await;
+}
+
+#[cfg(unix)]
+async fn stops_a_stand_in_sidecar(own_group: bool) {
+    let harness = serve_ui(TOKEN, Arc::new(FakeConnector::new())).await;
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let mut command = tokio::process::Command::new("sleep");
+    command.arg("600").kill_on_drop(true);
+    if own_group {
+        command.process_group(0);
+    }
+    let mut child = command.spawn().expect("spawn the stand-in sidecar");
+    let pid = child.id().expect("pid");
+    std::fs::write(data_dir.path().join("connect.pid"), pid.to_string()).expect("pid file");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let sidecar_addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+        drop(listener);
+    });
+
+    let mut stop_args = args(harness.addr, sidecar_addr, false);
+    stop_args.data_dir = Some(data_dir.path().to_path_buf());
+    stop_args.wait = Duration::from_secs(30);
+    let started = std::time::Instant::now();
+    let (code, out, err) = stop(stop_args).await;
+    assert_eq!(code, 0, "stderr={err}");
+    assert!(out.contains("Sidecar stopped."), "{out}");
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "returned as soon as the sidecar was down: {:?}",
+        started.elapsed()
+    );
+}

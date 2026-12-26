@@ -58,7 +58,9 @@ async fn run(shutdown: ShutdownHandle, pending: WorkProbe, timing: IdleExit) {
             () = shutdown.wait() => return,
         }
         let idle = shutdown.clients() == 0 && !shutdown.keep_running() && !pending.any().await;
-        if clock.observe(idle, Instant::now()) >= timing.timeout {
+        let now = Instant::now();
+        let visit = shutdown.last_client_activity();
+        if clock.observe(idle, now, visit) >= timing.timeout {
             tracing::info!("no app and no pending work; the app-started daemon stops");
             shutdown.request();
             return;
@@ -74,12 +76,15 @@ struct IdleClock {
 
 impl IdleClock {
     /// Records one observation; returns how long the daemon has been idle (zero when busy).
-    fn observe(&mut self, idle: bool, now: Instant) -> Duration {
+    /// `visit` is when a client last connected or left: idle time never starts before it, so a
+    /// visit that began and ended between two observations still restarts the timer.
+    fn observe(&mut self, idle: bool, now: Instant, visit: Option<Instant>) -> Duration {
         if !idle {
             self.since = None;
             return Duration::ZERO;
         }
-        now.saturating_duration_since(*self.since.get_or_insert(now))
+        let since = *self.since.get_or_insert(now);
+        now.saturating_duration_since(visit.map_or(since, |visit| since.max(visit)))
     }
 }
 
@@ -104,15 +109,29 @@ mod tests {
     fn idle_time_grows_while_idle_and_resets_on_work() {
         let start = Instant::now();
         let mut clock = IdleClock::default();
-        assert_eq!(clock.observe(true, start), Duration::ZERO);
+        assert_eq!(clock.observe(true, start, None), Duration::ZERO);
         let later = start + Duration::from_secs(90);
-        assert_eq!(clock.observe(true, later), Duration::from_secs(90));
-        assert_eq!(clock.observe(false, later), Duration::ZERO);
+        assert_eq!(clock.observe(true, later, None), Duration::from_secs(90));
+        assert_eq!(clock.observe(false, later, None), Duration::ZERO);
         let again = later + Duration::from_secs(5);
-        assert_eq!(clock.observe(true, again), Duration::ZERO);
+        assert_eq!(clock.observe(true, again, None), Duration::ZERO);
         assert_eq!(
-            clock.observe(true, again + Duration::from_secs(1)),
+            clock.observe(true, again + Duration::from_secs(1), None),
             Duration::from_secs(1)
+        );
+    }
+
+    #[test]
+    fn a_visit_between_two_checks_restarts_the_idle_time() {
+        let start = Instant::now();
+        let mut clock = IdleClock::default();
+        assert_eq!(clock.observe(true, start, None), Duration::ZERO);
+        let visit = start + Duration::from_secs(20);
+        let later = start + Duration::from_secs(30);
+        assert_eq!(
+            clock.observe(true, later, Some(visit)),
+            Duration::from_secs(10),
+            "counted from the visit, not from the first check"
         );
     }
 }

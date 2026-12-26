@@ -26,11 +26,19 @@ pub(crate) struct Fx {
     pub dir: tempfile::TempDir,
     _git: tempfile::TempDir,
     _other_git: tempfile::TempDir,
+    /// Staging folders live in the shared temp folder and carry only the process id, so tests
+    /// that look at that folder must not overlap with tests that create them.
+    _serial: tokio::sync::OwnedMutexGuard<()>,
 }
 
 deref_to_bundle!(Fx);
 
 pub(crate) async fn fixture() -> Fx {
+    static TEMP_FOLDER: std::sync::OnceLock<Arc<tokio::sync::Mutex<()>>> =
+        std::sync::OnceLock::new();
+    let serial = Arc::clone(TEMP_FOLDER.get_or_init(Arc::default))
+        .lock_owned()
+        .await;
     let git = git_dir();
     let other_git = git_dir();
     let bundle = service_bundle("TplA", "TplB", git.path(), other_git.path()).await;
@@ -58,6 +66,7 @@ pub(crate) async fn fixture() -> Fx {
         dir: tempfile::tempdir().expect("dir"),
         _git: git,
         _other_git: other_git,
+        _serial: serial,
     }
 }
 

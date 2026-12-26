@@ -45,6 +45,7 @@ async fn run(args: ConnectCliArgs) -> Result<(), String> {
     let data_dir = resolve_data_dir(args.data_dir)?;
     let opener = IrohOpener::for_data_dir(&data_dir, Arc::new(SshOpener::new(data_dir.clone())))
         .map_err(|err| err.to_string())?;
+    let pid_dir = data_dir.clone();
     let mut options = SidecarOptions::new(data_dir, Arc::new(opener));
     options.listen = args.listen;
     let sidecar = Sidecar::bind(options)
@@ -53,10 +54,13 @@ async fn run(args: ConnectCliArgs) -> Result<(), String> {
     let bound = sidecar.local_addr().map_err(|err| err.to_string())?;
     tracing::info!(%bound, "sidecar listening");
     println!("kas connect: ws://{bound}/control and ws://{bound}/devices/<id>/ui");
-    sidecar
+    super::sidecar_pid::write(&pid_dir);
+    let served = sidecar
         .serve(stop_signal(args.exit_with_daemon))
         .await
-        .map_err(|err| err.to_string())
+        .map_err(|err| err.to_string());
+    super::sidecar_pid::remove(&pid_dir);
+    served
 }
 
 /// Ctrl-C / SIGTERM, or the followed daemon going away (three missed checks two seconds apart).

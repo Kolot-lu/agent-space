@@ -10,7 +10,8 @@ use kas_daemon::{
     UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar, init_tracing,
     launch_background, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
     run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair, run_panic_cli,
-    run_service, run_stop, run_update_cli, shutdown_signal, start_background, version_string,
+    run_service, run_stop, run_update_cli, save_keep_running, shutdown_signal, start_background,
+    take_keep_running, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -219,6 +220,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         .with_update(UpdateOptions::from_env())
         .with_started_by(started_by);
     let update_options = config.update.clone();
+    let state_dir = config.data_dir.clone();
     let (composed, startup) = compose_with_rollback(ComposeOptions {
         config,
         fake_binary: None,
@@ -231,11 +233,15 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     .await?;
     let update = composed.update.clone();
     start_background(&update, &startup).await;
+    if take_keep_running(&state_dir) {
+        composed.shutdown.set_keep_running(true);
+    }
     if started_by == kas_server::StartedBy::App {
         let timing = kas_server::IdleExit::after(Duration::from_secs(args.mode.idle_exit_secs));
         tokio::spawn(composed.idle_exit_task(timing));
     }
     let shutdown = composed.shutdown.clone();
+    let shutdown_state = shutdown.clone();
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);
     let iroh = composed.iroh.clone();
@@ -266,6 +272,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     // Agent CLIs and their children; `restart_now` execs without running destructors.
     processes.kill_all().await;
     if update.restart.is_requested() {
+        save_keep_running(&state_dir, shutdown_state.keep_running());
         drop(data_dir_lock);
         return Err(restart_now(&update_options));
     }

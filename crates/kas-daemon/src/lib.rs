@@ -60,6 +60,6 @@ pub use update::{
     DEFAULT_FEED, DataDirLock, ExeInstaller, FEED_ENV, HEALTH_DELAY, HttpReleaseFeed,
     JsonStateFile, LOCK_FILE, RestartRequest, STATE_FILE, StoreUnavailable, UPDATE_KEYS,
     UpdateOptions, UpdateRuntime, after_recovery, begin as begin_update, compose_with_rollback,
-    restart_now, rollback_and_restart, spawn_scheduler, start_background, store_failed,
-    watch_health,
+    restart_now, rollback_and_restart, save_keep_running, spawn_scheduler, start_background,
+    store_failed, take_keep_running, watch_health,
 };

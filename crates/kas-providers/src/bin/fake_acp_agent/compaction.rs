@@ -1,8 +1,8 @@
 //! Compaction signals for the scripted fake agent.
 
 use agent_client_protocol::v1::schema::{
-    CompactionStatus, CompactionUpdate, Meta, SessionId, SessionNotification, SessionUpdate,
-    ToolCall, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
+    CompactionStatus, CompactionUpdate, Meta, ReadTextFileRequest, SessionId, SessionNotification,
+    SessionUpdate, ToolCall, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
 };
 use agent_client_protocol::{Client, Result};
 use serde_json::json;
@@ -55,4 +55,15 @@ fn legacy_meta() -> Meta {
         serde_json::Value::Object(map) => map,
         _ => Meta::new(),
     }
+}
+
+/// Returns once the client has handled every compaction signal sent so far. The client answers
+/// requests after the notifications that preceded them, so a read request it always refuses is
+/// a barrier: the turn can end afterwards without racing the client's handling of the signal.
+pub(crate) async fn settle(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+) {
+    let barrier = ReadTextFileRequest::new(session_id.clone(), "/.kas-fake-compaction-barrier");
+    let _ = cx.send_request(barrier).block_task().await;
 }

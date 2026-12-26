@@ -104,6 +104,34 @@ async fn forced_shutdown_drains_so_nothing_new_starts() {
 }
 
 #[tokio::test]
+async fn forced_shutdown_during_an_update_drain_stops_without_applying() {
+    let harness = serve("secret").await;
+    let (mut ws, _git, _agent) = with_busy_agent(&harness).await;
+    harness.update.feed.offer(Some("1.2.0"));
+    send_request(&mut ws, RequestId(70), Command::CheckForUpdate).await;
+    expect_success(&mut ws, RequestId(70)).await;
+    let apply = Command::ApplyUpdate {
+        version: "1.2.0".into(),
+        force: false,
+    };
+    send_request(&mut ws, RequestId(71), apply).await;
+    expect_success(&mut ws, RequestId(71)).await;
+    assert_eq!(
+        harness.update.service.status().phase,
+        kas_app::UpdatePhase::Draining
+    );
+
+    expect_done(&mut ws, RequestId(72), Command::Shutdown { force: true }).await;
+    harness.update.service.tick().await;
+    assert!(harness.shutdown.is_requested());
+    assert_eq!(
+        harness.update.service.status().phase,
+        kas_app::UpdatePhase::Idle
+    );
+    assert_eq!(harness.update.installer_calls(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn keep_running_is_set_and_cleared_by_the_next_app() {
     let harness = serve("secret").await;
     let mut ws = app_session(&harness).await;
@@ -120,10 +148,26 @@ async fn keep_running_is_set_and_cleared_by_the_next_app() {
     );
 }
 
-/// A UI connection past `welcome`.
+#[tokio::test]
+async fn a_cli_client_does_not_clear_keep_running() {
+    let harness = serve("secret").await;
+    let mut app = app_session(&harness).await;
+    let keep = Command::SetKeepRunning { keep_running: true };
+    expect_done(&mut app, RequestId(43), keep).await;
+
+    let _cli = client_session(&harness, "kas-cli").await;
+    assert!(harness.shutdown.keep_running(), "a CLI visit keeps it");
+}
+
+/// A UI connection past `welcome`, as the app (`kas-ui`).
 async fn app_session(harness: &UiHarness) -> WsStream {
+    client_session(harness, "kas-ui").await
+}
+
+/// A UI connection past `welcome` from the named client.
+async fn client_session(harness: &UiHarness, client: &str) -> WsStream {
     let mut ws = connect(&harness.url).await;
-    send_client(&mut ws, &hello("secret", PROTOCOL_VERSION)).await;
+    send_client(&mut ws, &hello_message("secret", client)).await;
     expect_welcome(&mut ws).await;
     ws
 }

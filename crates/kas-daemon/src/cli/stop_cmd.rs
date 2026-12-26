@@ -10,7 +10,7 @@ use kas_remote::DEFAULT_LISTEN;
 use std::{
     io::{self, Write},
     net::SocketAddr,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
     time::Duration,
 };
@@ -57,10 +57,11 @@ pub async fn run_stop_io(args: StopCliArgs, out: &mut dyn Write, err: &mut dyn W
         let _ = writeln!(err, "error: no KAS daemon is running on {}", args.bind);
         return EXIT_NOT_RUNNING;
     }
-    let token = match resolve_data_dir(args.data_dir)
-        .and_then(|data_dir| resolve_token(args.token, None, &data_dir))
-    {
-        Ok(token) => token,
+    let (data_dir, token) = match resolve_data_dir(args.data_dir).and_then(|data_dir| {
+        let token = resolve_token(args.token, None, &data_dir)?;
+        Ok((data_dir, token))
+    }) {
+        Ok(resolved) => resolved,
         Err(message) => {
             let _ = writeln!(err, "error: {message}");
             return EXIT_FAILED;
@@ -103,16 +104,28 @@ pub async fn run_stop_io(args: StopCliArgs, out: &mut dyn Write, err: &mut dyn W
     }
     let _ = writeln!(out, "KAS daemon stopped.");
     if let Some(sidecar) = sidecar {
-        if gone(sidecar, args.wait).await {
+        if stop_sidecar(sidecar, &data_dir, args.wait).await {
             let _ = writeln!(out, "Sidecar stopped.");
         } else {
             let _ = writeln!(
                 out,
-                "A sidecar still listens on {sidecar}: it was started by hand; stop it with Ctrl+C."
+                "A sidecar still listens on {sidecar}: stop it with Ctrl+C in its terminal."
             );
         }
     }
     EXIT_OK
+}
+
+/// Asks the sidecar to exit (its pid is in the data folder) and waits until its port is free:
+/// as soon as it is down, at most `wait`. Without a recorded pid it can only wait for the
+/// sidecar to follow the daemon out on its own.
+pub(super) async fn stop_sidecar(addr: SocketAddr, data_dir: &Path, wait: Duration) -> bool {
+    if let Some(pid) = super::sidecar_pid::read(data_dir)
+        && let Err(error) = kas_runtime::kill_process(pid).await
+    {
+        tracing::warn!(%error, pid, "could not signal the sidecar");
+    }
+    gone(addr, wait).await
 }
 
 #[cfg(test)]

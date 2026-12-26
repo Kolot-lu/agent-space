@@ -10,7 +10,10 @@ use kas_protocol::{ApiError, Command, ErrorCode, Outcome};
 #[derive(Debug, Clone)]
 pub(crate) enum Session {
     /// Local token session: every command.
-    Local,
+    Local {
+        /// The UI app (client `kas-ui`), as opposed to a CLI command.
+        app: bool,
+    },
     /// Paired device: permission is re-read for every command.
     Device {
         /// Device public key.

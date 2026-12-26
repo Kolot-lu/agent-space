@@ -95,6 +95,7 @@ pub struct FakeInstaller {
     log: UpdateLog,
     blocked: Mutex<Option<String>>,
     fail_swap: Mutex<bool>,
+    fail_restart: Mutex<bool>,
 }
 
 impl FakeInstaller {
@@ -105,6 +106,7 @@ impl FakeInstaller {
             log,
             blocked: Mutex::new(None),
             fail_swap: Mutex::new(false),
+            fail_restart: Mutex::new(false),
         }
     }
 
@@ -116,6 +118,11 @@ impl FakeInstaller {
     /// Makes the swap fail.
     pub fn fail_swap(&self, fail: bool) {
         *lock(&self.fail_swap) = fail;
+    }
+
+    /// Makes the restart fail.
+    pub fn fail_restart(&self, fail: bool) {
+        *lock(&self.fail_restart) = fail;
     }
 
     fn record(&self, entry: impl Into<String>) {
@@ -149,6 +156,9 @@ impl UpdateInstaller for FakeInstaller {
 
     async fn restart(&self) -> AppResult<()> {
         self.record("restart");
+        if *lock(&self.fail_restart) {
+            return Err(AppError::Runtime("no service manager".to_owned()));
+        }
         Ok(())
     }
 }

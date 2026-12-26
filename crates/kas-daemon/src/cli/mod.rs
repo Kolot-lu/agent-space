@@ -14,6 +14,7 @@ mod service_args;
 mod service_cmd;
 mod service_env;
 mod shutdown;
+mod sidecar_pid;
 mod ssh_opener;
 mod stop_cmd;
 mod ui_client;

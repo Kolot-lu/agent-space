@@ -37,6 +37,75 @@ where
     }
 }
 
+/// Kills the process `pid`: its whole group when it leads one (as [`kill_tree`]), otherwise just
+/// that process, soft then hard as in [`kill_tree`]. For a process someone else started, whose
+/// group is not known to be its own.
+///
+/// # Errors
+/// Returns [`RuntimeError`] when the platform kill helper cannot be started.
+pub async fn kill_process(pid: u32) -> Result<(), RuntimeError> {
+    #[cfg(unix)]
+    {
+        if leads_group(pid).await {
+            return kill_process_group(pid, || {}).await;
+        }
+        soft_then_hard(
+            || signal_pid(pid, "TERM"),
+            || signal_pid(pid, "KILL"),
+            || async move { pid_running(pid).await },
+        )
+        .await
+    }
+    #[cfg(windows)]
+    {
+        kill_tree(pid).await
+    }
+}
+
+/// Whether `pid` is the leader of its own process group.
+#[cfg(unix)]
+async fn leads_group(pid: u32) -> bool {
+    let output = tokio::process::Command::new("ps")
+        .args(["-o", "pgid=", "-p", &pid.to_string()])
+        .output()
+        .await;
+    output.is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == pid.to_string())
+}
+
+#[cfg(unix)]
+async fn signal_pid(pid: u32, signal: &str) -> Result<(), RuntimeError> {
+    let args = [
+        "-s".to_owned(),
+        signal.to_owned(),
+        "--".to_owned(),
+        pid.to_string(),
+    ];
+    let status = null_status("kill", &args)
+        .await
+        .map_err(|source| RuntimeError::io(format!("kill -s {signal} -- {pid}"), source))?;
+    // Non-zero is fine when the process is already gone.
+    if status.success() || status.code() == Some(1) {
+        Ok(())
+    } else {
+        Err(RuntimeError::message(format!(
+            "kill -s {signal} -- {pid} exited with {status}"
+        )))
+    }
+}
+
+#[cfg(unix)]
+async fn pid_running(pid: u32) -> bool {
+    let args = [
+        "-s".to_owned(),
+        "0".to_owned(),
+        "--".to_owned(),
+        pid.to_string(),
+    ];
+    null_status("kill", &args)
+        .await
+        .is_ok_and(|status| status.success())
+}
+
 async fn soft_then_hard<Alive, Soft, Hard, SoftFut, HardFut, AliveFut>(
     soft: Soft,
     hard: Hard,

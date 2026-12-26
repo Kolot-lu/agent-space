@@ -58,6 +58,21 @@ impl UpdateService {
         }
     }
 
+    /// Forgets a pending apply (phase back to `Idle`) without ending the drain, so a shutdown that
+    /// follows stops the daemon instead of swapping and restarting it.
+    pub fn cancel_pending_apply(&self) {
+        let pending = matches!(
+            lock(&self.inner).phase,
+            UpdatePhase::Draining | UpdatePhase::Applying
+        );
+        if pending {
+            self.update(|inner| {
+                inner.phase = UpdatePhase::Idle;
+                inner.waiting_for.clear();
+            });
+        }
+    }
+
     pub(super) async fn continue_drain(self: &Arc<Self>, force: bool) -> AppResult<UpdateStatus> {
         if force {
             for (id, failure) in self.agents.pause_all().await.failures {
@@ -93,9 +108,9 @@ impl UpdateService {
             return self.abort_apply(err).await;
         }
         if let Err(err) = self.ports.installer.restart().await {
-            // The new binary is installed; a manual restart finishes the update.
-            self.update(|inner| inner.error = Some(err.to_string()));
-            return Err(err);
+            // The new binary is installed; a manual restart finishes the update. The daemon keeps
+            // running, so it must accept work again.
+            return self.abort_apply(err).await;
         }
         Ok(self.status())
     }

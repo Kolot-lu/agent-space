@@ -10,6 +10,9 @@ use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
 use kas_protocol::{ClientMessage, ErrorCode};
 
+/// Client name the UI app sends in its hello; only it clears the keep-running choice.
+pub(crate) const APP_CLIENT: &str = "kas-ui";
+
 /// Reads the first frame as a client message. `None` after the peer was told why it is refused.
 async fn first_frame(
     sender: &mut Sender,
@@ -83,8 +86,9 @@ pub(super) async fn authenticate(
         ClientMessage::Hello {
             protocol_version,
             token,
-            client: _,
+            client,
         } => {
+            let app = client == APP_CLIENT;
             let accepted = auth_token::accept(
                 sender,
                 protocol_version,
@@ -94,7 +98,7 @@ pub(super) async fn authenticate(
                 &state.identity,
             )
             .await;
-            accepted.map(|mismatch| (Session::Local, mismatch))
+            accepted.map(|mismatch| (Session::Local { app }, mismatch))
         }
         first @ ClientMessage::DeviceHello { .. } => device(sender, receiver, state, first).await,
         ClientMessage::PairRequest {

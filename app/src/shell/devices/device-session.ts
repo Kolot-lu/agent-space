@@ -13,6 +13,7 @@ import {
   type SidecarClient,
 } from "../../api";
 import { readSidecarToken } from "../../api";
+import { createSidecarRespawn, type RespawnClock } from "../../api/sidecar-respawn";
 import { ALL_DEVICES, LOCAL_DEVICE, type DeviceEntry } from "./model";
 import { loadDeviceNeedsYou, sortNeedsYou, type NeedsYouItem } from "./needs-you";
 import { createDeviceRegistry, type DeviceRegistry } from "./registry";
@@ -34,6 +35,8 @@ export type DeviceSessionOptions = {
   readonly connect?: () => Promise<{ sidecar: SidecarClient; token: string } | null>;
   /** Test seam: replaces making sure `kas connect` runs again after it exited with its daemon. */
   readonly ensureSidecar?: () => Promise<unknown>;
+  /** Test seam: the clock behind the sidecar restart backoff. */
+  readonly respawnClock?: RespawnClock;
   readonly createClient?: Parameters<typeof createDeviceRegistry>[0]["createClient"];
   /** A remote daemon rejected the hello for a protocol mismatch and offers a maintenance session. */
   readonly onMismatch?: (device: string, client: DaemonClient) => void;
@@ -69,7 +72,6 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   let token = "";
   let sidecar: SidecarClient | null = null;
   let unlink: (() => void) | null = null;
-  let reviving = false;
   const forwards = signal<ForwardOps | undefined>(undefined);
 
   const registry: DeviceRegistry = createDeviceRegistry({
@@ -151,25 +153,27 @@ export function createDeviceSession(options: DeviceSessionOptions) {
    * local daemon answers, a sidecar that is gone is started again; the existing client
    * reconnects to it by itself.
    */
-  async function revive(): Promise<void> {
-    if (reviving || options.localClient()?.status !== "open") {
-      return;
+  async function revive(): Promise<boolean> {
+    if (options.localClient()?.status !== "open") {
+      return false;
     }
-    reviving = true;
     try {
       await (options.ensureSidecar ?? ensureDefaultSidecar)();
       linkError.set(null);
+      return true;
     } catch (error) {
       linkError.set(errorMessage(error));
-    } finally {
-      reviving = false;
+      return false;
     }
   }
+
+  /** Restarts the sidecar after it exited: now, then with a growing wait while it keeps failing. */
+  const respawn = createSidecarRespawn({ attempt: revive, clock: options.respawnClock });
 
   async function start(): Promise<void> {
     options.onStart?.();
     if (sidecar != null) {
-      return revive();
+      return respawn.runNow();
     }
     try {
       const link = await (options.connect ?? connectIfDevices)();
@@ -182,7 +186,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
       linkError.set(null);
       unlink = link.sidecar.onLink((up) => {
         if (!up) {
-          void revive();
+          respawn.trigger();
         }
       });
       await registry.attach(link.sidecar, deviceOps(link.sidecar));
@@ -229,6 +233,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     dispose: () => {
       watched.forEach((stop) => stop());
       watched.clear();
+      respawn.stop();
       registry.dispose();
       unlink?.();
       sidecar?.stop();

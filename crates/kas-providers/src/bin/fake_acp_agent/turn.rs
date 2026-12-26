@@ -217,9 +217,11 @@ async fn emit_updates(
             }
             UpdateScript::Compaction { status, .. } => {
                 compaction::notify_update(cx, session_id, status.as_deref())?;
+                compaction::settle(cx, session_id).await;
             }
             UpdateScript::LegacyCompaction { .. } => {
                 compaction::notify_legacy(cx, session_id)?;
+                compaction::settle(cx, session_id).await;
             }
         }
     }

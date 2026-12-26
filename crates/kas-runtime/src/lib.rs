@@ -48,7 +48,7 @@ pub use net::{OsListeningPorts, SysinfoProcessInfo};
 pub use process::{
     ChildHandle, DetachedSpec, KILL_TREE_GRACE, ProcessLine, ProcessRunner, ProcessTreeSpawner,
     SpawnOptions, SshForward, SshForwardSet, SshForwardSpec, StdioKind, control_path_template,
-    kill_tree, spawn_detached,
+    kill_process, kill_tree, spawn_detached,
 };
 pub use progress::RunnerProgressParsers;
 pub use project_assets::FsProjectAssets;

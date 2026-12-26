@@ -76,7 +76,7 @@ async fn apply_adds_every_part_as_one_changeset_and_undo_reverses_it() {
         fx.autonomy.get(fx.other).await.expect("autonomy").policy,
         semi_policy()
     );
-    // Scratch folders carry the process id, so other tests running in parallel don't matter.
+    // The fixture serializes the tests of this file, so no other test has a staging folder open.
     let mine = format!("kas-template-{}-", std::process::id());
     assert!(
         std::fs::read_dir(std::env::temp_dir())

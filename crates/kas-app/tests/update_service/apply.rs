@@ -167,3 +167,27 @@ async fn manual_mode_never_applies_on_its_own() {
     assert_eq!(fx.service.status().phase, UpdatePhase::Ready);
     assert_eq!(fx.calls().len(), 0);
 }
+
+#[tokio::test]
+async fn restart_failure_ends_the_drain_and_reports_the_error() {
+    let fx = fixture().await;
+    fx.ready().await;
+    fx.installer.fail_restart(true);
+    assert!(fx.service.apply(NEXT, false).await.is_err());
+    let status = fx.service.status();
+    assert_eq!(status.phase, UpdatePhase::Ready);
+    assert!(status.error.is_some_and(|error| error.contains("service")));
+    assert!(!fx.agents.is_draining(), "new work is accepted again");
+}
+
+#[tokio::test]
+async fn cancel_pending_apply_resets_the_phase_but_keeps_the_drain() {
+    let fx = fixture().await;
+    let _agent = fx.draining_with("runner").await;
+    assert_eq!(fx.phase(), UpdatePhase::Draining);
+    fx.service.cancel_pending_apply();
+    assert_eq!(fx.phase(), UpdatePhase::Idle);
+    assert!(fx.agents.is_draining());
+    fx.service.tick().await;
+    assert_eq!(fx.calls().len(), 0, "the tick no longer applies");
+}

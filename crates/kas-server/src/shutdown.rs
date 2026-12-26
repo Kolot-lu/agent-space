@@ -1,9 +1,10 @@
 //! Process lifecycle for the UI WebSocket surface: the graceful shutdown signal, the connected UI
 //! clients, and whether the daemon stays up without them.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
+use tokio::time::Instant;
 
 /// Cloneable handle that asks the daemon process to stop accepting connections. It also counts
 /// connected UI clients and holds the "keep running without an app" choice, which the idle exit
@@ -19,6 +20,16 @@ struct Inner {
     notify: Notify,
     clients: AtomicUsize,
     keep_running: AtomicBool,
+    /// When a UI client last connected or disconnected.
+    last_client: Mutex<Option<Instant>>,
+}
+
+impl Inner {
+    fn touch(&self) {
+        if let Ok(mut last) = self.last_client.lock() {
+            *last = Some(Instant::now());
+        }
+    }
 }
 
 /// Counts one connected UI client until dropped.
@@ -30,6 +41,7 @@ pub(crate) struct ClientGuard {
 impl Drop for ClientGuard {
     fn drop(&mut self) {
         self.inner.clients.fetch_sub(1, Ordering::SeqCst);
+        self.inner.touch();
     }
 }
 
@@ -43,6 +55,7 @@ impl ShutdownHandle {
                 notify: Notify::new(),
                 clients: AtomicUsize::new(0),
                 keep_running: AtomicBool::new(false),
+                last_client: Mutex::new(None),
             }),
         }
     }
@@ -59,13 +72,14 @@ impl ShutdownHandle {
         self.inner.requested.load(Ordering::SeqCst)
     }
 
-    /// Counts an authenticated UI client while the guard lives. A local (token) client means the
-    /// app is back, so it clears the keep-running choice.
-    pub(crate) fn client_connected(&self, local: bool) -> ClientGuard {
-        if local {
+    /// Counts an authenticated UI client while the guard lives. The app coming back clears the
+    /// keep-running choice; a CLI command or a paired device does not.
+    pub(crate) fn client_connected(&self, app: bool) -> ClientGuard {
+        if app {
             self.set_keep_running(false);
         }
         self.inner.clients.fetch_add(1, Ordering::SeqCst);
+        self.inner.touch();
         ClientGuard {
             inner: Arc::clone(&self.inner),
         }
@@ -75,6 +89,13 @@ impl ShutdownHandle {
     #[must_use]
     pub fn clients(&self) -> usize {
         self.inner.clients.load(Ordering::SeqCst)
+    }
+
+    /// When a UI client last connected or disconnected; `None` before the first one. The idle
+    /// exit counts from here, so a visit between two of its checks still resets the timer.
+    #[must_use]
+    pub fn last_client_activity(&self) -> Option<Instant> {
+        self.inner.last_client.lock().ok().and_then(|last| *last)
     }
 
     /// Records whether the daemon stays up while no app is connected.
@@ -122,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn clients_are_counted_and_a_local_client_clears_keep_running() {
+    fn clients_are_counted_and_only_the_app_clears_keep_running() {
         let handle = ShutdownHandle::new();
         handle.set_keep_running(true);
         let device = handle.client_connected(false);
@@ -131,12 +152,27 @@ mod tests {
             handle.keep_running(),
             "a paired device does not clear the choice"
         );
+        let cli = handle.client_connected(false);
+        assert!(handle.keep_running(), "a CLI command does not clear it");
         let local = handle.client_connected(true);
-        assert_eq!(handle.clients(), 2);
+        assert_eq!(handle.clients(), 3);
         assert!(!handle.keep_running());
         drop(device);
+        drop(cli);
         drop(local);
         assert_eq!(handle.clients(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn connect_and_disconnect_both_record_the_last_activity() {
+        let handle = ShutdownHandle::new();
+        assert_eq!(handle.last_client_activity(), None);
+        let guard = handle.client_connected(false);
+        let connected = handle.last_client_activity().expect("connect recorded");
+        tokio::time::advance(std::time::Duration::from_secs(5)).await;
+        drop(guard);
+        let left = handle.last_client_activity().expect("disconnect recorded");
+        assert_eq!(left - connected, std::time::Duration::from_secs(5));
     }
 
     #[tokio::test]

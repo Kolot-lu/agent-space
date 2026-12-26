@@ -12,7 +12,7 @@ mod stdin;
 
 pub use child::ChildHandle;
 pub use detach::{DetachedSpec, spawn_detached};
-pub use kill::{KILL_TREE_GRACE, kill_tree};
+pub use kill::{KILL_TREE_GRACE, kill_process, kill_tree};
 pub(crate) use process_child::ProcessChild;
 pub use runner::{ProcessLine, ProcessRunner, SpawnOptions, StdioKind};
 pub use spawner::ProcessTreeSpawner;
