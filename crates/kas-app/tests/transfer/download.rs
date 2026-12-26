@@ -22,17 +22,7 @@ async fn read_all(fx: &super::support::Fx, id: DownloadId, size: u64) -> Vec<u8>
 #[tokio::test]
 async fn attachment_downloads_with_matching_size_and_hash() {
     let fx = fixture().await;
-    let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
-    fx.service
-        .upload_chunk(begun.upload, 0, HELLO.to_vec())
-        .await
-        .unwrap();
-    let att = fx.service.finish_upload(begun.upload).await.unwrap();
+    let att = fx.upload_hello().await;
 
     let info = fx
         .service

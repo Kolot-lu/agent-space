@@ -8,11 +8,7 @@ use uuid::Uuid;
 async fn upload_in_two_chunks_lands_in_the_attachment_store() {
     let fx = fixture().await;
     let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
+    let begun = fx.begin_hello().await;
     assert_eq!((begun.received, begun.chunk_bytes), (0, CHUNK_BYTES));
     assert!(begun.attachment.is_none());
 
@@ -43,15 +39,7 @@ async fn upload_in_two_chunks_lands_in_the_attachment_store() {
 async fn begin_resumes_from_the_persisted_byte_count() {
     let fx = fixture().await;
     let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
-    fx.service
-        .upload_chunk(begun.upload, 0, HELLO[..5].to_vec())
-        .await
-        .unwrap();
+    let begun = fx.begin_hello_partial().await;
 
     let again = fx
         .service
@@ -71,15 +59,7 @@ async fn begin_resumes_from_the_persisted_byte_count() {
 async fn resume_trusts_the_part_file_when_it_is_shorter_than_recorded() {
     let fx = fixture().await;
     let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
-    fx.service
-        .upload_chunk(begun.upload, 0, HELLO[..5].to_vec())
-        .await
-        .unwrap();
+    let begun = fx.begin_hello_partial().await;
     fx.files
         .delete_part(project, &begun.upload.to_string())
         .await

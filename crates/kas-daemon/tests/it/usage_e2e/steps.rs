@@ -64,19 +64,24 @@ impl Boot {
     }
 
     pub(super) async fn assert_budget_announced(&mut self) {
-        let events = self
-            .ui
-            .seen
-            .iter()
-            .filter(|frame| frame.contains("\"type\":\"usage_budget\""))
-            .count();
-        assert!(
-            events >= 1,
-            "expected a usage_budget event, seen {:?}",
-            self.ui.seen
-        );
+        // The pause, the event frame and the feed line land independently.
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            if self.budget_announced().await {
+                return;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "budget never announced, seen {:?}",
+                self.ui.seen
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    }
+
+    async fn budget_announced(&mut self) -> bool {
         let id = self.next_req();
-        match self
+        let output = self
             .ui
             .request(
                 id,
@@ -86,17 +91,19 @@ impl Boot {
                     limit: Some(50),
                 },
             )
-            .await
-        {
-            CommandOutput::Feed { entries } => {
-                let budget_lines = entries
-                    .iter()
-                    .filter(|entry| entry.text.contains("token budget"))
-                    .count();
-                assert!(budget_lines >= 1, "{entries:?}");
-            }
-            other => panic!("expected Feed, got {other:?}"),
-        }
+            .await;
+        let CommandOutput::Feed { entries } = output else {
+            panic!("expected Feed, got {output:?}");
+        };
+        let event_seen = self
+            .ui
+            .seen
+            .iter()
+            .any(|frame| frame.contains("\"type\":\"usage_budget\""));
+        event_seen
+            && entries
+                .iter()
+                .any(|entry| entry.text.contains("token budget"))
     }
 
     pub(super) async fn assert_spawn_refused(&mut self) {

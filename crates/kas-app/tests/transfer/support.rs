@@ -57,6 +57,40 @@ pub(crate) async fn fixture() -> Fx {
 }
 
 impl Fx {
+    /// Begins the standard 11-byte `hello.txt` upload.
+    pub(crate) async fn begin_hello(&self) -> kas_app::UploadState {
+        self.service
+            .begin_upload(
+                self.project.id(),
+                "hello.txt".into(),
+                None,
+                11,
+                HELLO_SHA.into(),
+            )
+            .await
+            .unwrap()
+    }
+
+    /// Begins the hello upload and sends its first five bytes.
+    pub(crate) async fn begin_hello_partial(&self) -> kas_app::UploadState {
+        let begun = self.begin_hello().await;
+        self.service
+            .upload_chunk(begun.upload, 0, HELLO[..5].to_vec())
+            .await
+            .unwrap();
+        begun
+    }
+
+    /// Uploads the whole hello file in one chunk and finishes it.
+    pub(crate) async fn upload_hello(&self) -> kas_domain::Attachment {
+        let begun = self.begin_hello().await;
+        self.service
+            .upload_chunk(begun.upload, 0, HELLO.to_vec())
+            .await
+            .unwrap();
+        self.service.finish_upload(begun.upload).await.unwrap()
+    }
+
     pub(crate) fn attachments(&self) -> AttachmentService {
         AttachmentService::new(self.deps.clone())
     }

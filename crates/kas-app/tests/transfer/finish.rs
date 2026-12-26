@@ -10,15 +10,7 @@ use uuid::Uuid;
 async fn finish_needs_every_byte_and_a_matching_hash() {
     let fx = fixture().await;
     let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
-    fx.service
-        .upload_chunk(begun.upload, 0, HELLO[..5].to_vec())
-        .await
-        .unwrap();
+    let begun = fx.begin_hello_partial().await;
     let early = fx.service.finish_upload(begun.upload).await.unwrap_err();
     assert!(is_validation(&early, "incomplete"));
 
@@ -37,11 +29,7 @@ async fn finish_needs_every_byte_and_a_matching_hash() {
 async fn finish_reuses_a_file_that_appeared_meanwhile() {
     let fx = fixture().await;
     let project = fx.project.id();
-    let begun = fx
-        .service
-        .begin_upload(project, "hello.txt".into(), None, 11, HELLO_SHA.into())
-        .await
-        .unwrap();
+    let begun = fx.begin_hello().await;
     fx.service
         .upload_chunk(begun.upload, 0, HELLO.to_vec())
         .await
