@@ -9,6 +9,7 @@ mod launch;
 mod lifecycle;
 mod limit_resume;
 mod liveness;
+mod model_switch;
 mod pause;
 mod permissions;
 mod prompt_queue;

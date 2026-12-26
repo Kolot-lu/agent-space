@@ -115,7 +115,7 @@ pub(super) async fn start_session(
     };
     Ok(Arc::new(AcpSession {
         session_id,
-        mode_map: session_config.mode_map,
+        config: session_config,
         cmd_tx,
         pending,
         process,
@@ -225,7 +225,7 @@ async fn run_connection(
                     pending,
                     quota_supported.then_some(quota_refresh),
                 );
-                loop_ctx.mode_map = session_config.mode_map;
+                loop_ctx.config = session_config;
                 start_ready_loop(
                     ready_tx,
                     session_id,

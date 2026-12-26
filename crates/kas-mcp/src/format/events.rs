@@ -65,6 +65,10 @@ pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
             Some(code) => format!("exited {code}"),
             None => "exited".into(),
         },
+        AgentEventKind::ContextUsage {
+            used_tokens,
+            window_tokens,
+        } => format!("context {used_tokens}/{window_tokens} tokens"),
         AgentEventKind::Compacted => "context compacted".into(),
         AgentEventKind::SessionClosed { reason } => {
             format!("session closed ({})", format_sleep_reason(*reason))

@@ -11,6 +11,7 @@ pub(crate) fn map_kind_text(
         AgentEventKind::Started
         | AgentEventKind::PermissionRequested { .. }
         | AgentEventKind::Usage { .. }
+        | AgentEventKind::ContextUsage { .. }
         | AgentEventKind::TurnFinished { .. }
         | AgentEventKind::Exited { .. }
         | AgentEventKind::Compacted

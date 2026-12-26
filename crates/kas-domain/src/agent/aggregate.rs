@@ -2,8 +2,8 @@
 
 use super::{AgentCommand, AgentKind, AgentStatus, AgentWorkspace, PermissionMode};
 use crate::{
-    AgentId, AgentName, DomainError, ModelChoice, ProjectId, RepoId, RoleName, SessionId,
-    TokenUsage,
+    AgentId, AgentName, ContextUsage, DomainError, ModelChoice, ProjectId, RepoId, RoleName,
+    SessionId, TokenUsage,
 };
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::SerializeStruct;
@@ -25,6 +25,7 @@ pub struct Agent {
     session_id: Option<SessionId>,
     workspace: Option<AgentWorkspace>,
     token_usage: TokenUsage,
+    context_usage: Option<ContextUsage>,
 }
 
 impl Agent {
@@ -51,6 +52,7 @@ impl Agent {
             session_id: None,
             workspace: None,
             token_usage: TokenUsage::default(),
+            context_usage: None,
         }
     }
 
@@ -120,6 +122,12 @@ impl Agent {
         self.token_usage
     }
 
+    /// Latest context window occupancy, if the provider reported one.
+    #[must_use]
+    pub fn context_usage(&self) -> Option<ContextUsage> {
+        self.context_usage
+    }
+
     /// Applies a lifecycle command; leaves status unchanged on error.
     ///
     /// # Errors
@@ -144,6 +152,11 @@ impl Agent {
         self.token_usage += usage;
     }
 
+    /// Stores the latest context window occupancy (not billed usage).
+    pub fn set_context_usage(&mut self, usage: ContextUsage) {
+        self.context_usage = Some(usage);
+    }
+
     /// Replaces the model selection.
     pub fn set_model(&mut self, model: ModelChoice) {
         self.model = model;
@@ -160,7 +173,8 @@ impl Serialize for Agent {
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("Agent", 11)?;
+        let len = 11 + usize::from(self.context_usage.is_some());
+        let mut state = serializer.serialize_struct("Agent", len)?;
         state.serialize_field("id", &self.id)?;
         state.serialize_field("project_id", &self.project_id)?;
         state.serialize_field("name", &self.name)?;
@@ -172,6 +186,9 @@ impl Serialize for Agent {
         state.serialize_field("session_id", &self.session_id)?;
         state.serialize_field("workspace", &self.workspace)?;
         state.serialize_field("token_usage", &self.token_usage)?;
+        if let Some(context) = &self.context_usage {
+            state.serialize_field("context_usage", context)?;
+        }
         state.end()
     }
 }
@@ -196,6 +213,7 @@ impl<'de> Deserialize<'de> for Agent {
             Workspace,
             WorktreePath,
             TokenUsage,
+            ContextUsage,
         }
 
         struct AgentVisitor;
@@ -223,6 +241,7 @@ impl<'de> Deserialize<'de> for Agent {
                 let mut workspace: Option<Option<AgentWorkspace>> = None;
                 let mut worktree_path: Option<Option<PathBuf>> = None;
                 let mut token_usage = None;
+                let mut context_usage: Option<Option<ContextUsage>> = None;
                 while let Some(key) = map.next_key()? {
                     match key {
                         Field::Id => id = Some(map.next_value()?),
@@ -237,6 +256,7 @@ impl<'de> Deserialize<'de> for Agent {
                         Field::Workspace => workspace = Some(map.next_value()?),
                         Field::WorktreePath => worktree_path = Some(map.next_value()?),
                         Field::TokenUsage => token_usage = Some(map.next_value()?),
+                        Field::ContextUsage => context_usage = Some(map.next_value()?),
                     }
                 }
                 let workspace = workspace.flatten().or_else(|| {
@@ -261,6 +281,7 @@ impl<'de> Deserialize<'de> for Agent {
                     workspace,
                     token_usage: token_usage
                         .ok_or_else(|| de::Error::missing_field("token_usage"))?,
+                    context_usage: context_usage.flatten(),
                 })
             }
         }
@@ -278,6 +299,7 @@ impl<'de> Deserialize<'de> for Agent {
             "workspace",
             "worktree_path",
             "token_usage",
+            "context_usage",
         ];
         deserializer.deserialize_struct("Agent", FIELDS, AgentVisitor)
     }

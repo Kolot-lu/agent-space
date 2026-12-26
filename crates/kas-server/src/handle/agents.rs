@@ -114,6 +114,27 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn set_agent_model(
+        &self,
+        agent: kas_protocol::AgentId,
+        model: String,
+        reasoning_effort: Option<String>,
+    ) -> Outcome {
+        self.agent_mutation(agent, |id| async move {
+            let current = self.agents.get(ProjectScope::Owner, id).await?;
+            let choice = kas_domain::ModelChoice {
+                provider: current.model().provider.clone(),
+                model: kas_domain::ModelId::new(model)?,
+                reasoning_effort: reasoning_effort
+                    .map(kas_domain::ReasoningEffort::new)
+                    .transpose()?,
+            };
+            let choice = self.settings.canonical_model(&choice).await?;
+            self.agents.set_model(ProjectScope::Owner, id, choice).await
+        })
+        .await
+    }
+
     pub(super) async fn answer_permission(
         &self,
         request: kas_protocol::PermissionRequestId,

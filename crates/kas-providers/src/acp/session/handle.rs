@@ -1,13 +1,12 @@
 //! ACP session handle implementing [`AgentSession`].
 
-use super::super::config::mode_config_value;
+use super::super::config::{SessionConfig, mode_config_value};
 use crate::limits::LimitDialect;
-use crate::profile::ModeConfigMap;
 use agent_client_protocol::v1::schema::{ContentBlock, PromptCapabilities};
 use kas_app::{
     AgentSession, AppError, AppResult, PipedProcess, PromptInput, RunningProcess, SteerOutcome,
 };
-use kas_domain::{PermissionMode, PermissionRequestId, SessionId};
+use kas_domain::{ModelChoice, PermissionMode, PermissionRequestId, SessionId};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use time::UtcOffset;
 use tokio::sync::{Mutex, mpsc, oneshot};
@@ -19,7 +18,7 @@ pub(in crate::acp) struct LimitContext {
     pub(in crate::acp) local_offset: UtcOffset,
 }
 
-/// Bound for ACP `session/set_config_option` when applying a live permission mode.
+/// Bound for ACP `session/set_config_option` when applying a live permission mode or model.
 ///
 /// The session actor must not await this inline: the provider may already be blocked on a
 /// permission answer and will never confirm the config change, which would deadlock the loop.
@@ -43,6 +42,10 @@ pub(in crate::acp) enum SessionCommand {
         mode: PermissionMode,
         reply: oneshot::Sender<AppResult<()>>,
     },
+    SetModel {
+        model: ModelChoice,
+        reply: oneshot::Sender<AppResult<()>>,
+    },
     Steer {
         blocks: Vec<ContentBlock>,
         reply: oneshot::Sender<AppResult<SteerOutcome>>,
@@ -60,8 +63,8 @@ pub(in crate::acp) async fn stop_process(process: &dyn PipedProcess) {
 
 pub(in crate::acp) struct AcpSession {
     pub(in crate::acp) session_id: SessionId,
-    /// ACP mode mapping from the provider profile (`None` = no live mode updates).
-    pub(in crate::acp) mode_map: Option<ModeConfigMap>,
+    /// ACP mode / model / effort mappings from the provider profile.
+    pub(in crate::acp) config: SessionConfig,
     pub(in crate::acp) cmd_tx: mpsc::Sender<SessionCommand>,
     pub(in crate::acp) pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     /// The provider process; `close` kills its whole tree.
@@ -171,11 +174,25 @@ impl AgentSession for AcpSession {
 
     async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()> {
         // Providers without a mode mapping are a no-op: app-level policy still reads the stored mode.
-        if mode_config_value(self.mode_map, mode).is_none() {
+        if mode_config_value(self.config.mode_map, mode).is_none() {
             return Ok(());
         }
         self.call("set_permission_mode", |reply| {
             SessionCommand::SetPermissionMode { mode, reply }
+        })
+        .await
+    }
+
+    async fn set_model(&self, model: &ModelChoice) -> AppResult<()> {
+        if self.config.model_style.is_none() {
+            return Err(AppError::Validation(
+                "this provider cannot switch models live".to_owned(),
+            ));
+        }
+        let model = model.clone();
+        self.call("set_model", |reply| SessionCommand::SetModel {
+            model,
+            reply,
         })
         .await
     }

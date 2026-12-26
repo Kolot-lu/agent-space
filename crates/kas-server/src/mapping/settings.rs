@@ -47,6 +47,7 @@ pub(crate) fn model_option(option: &AppModelOption) -> ModelOption {
         id: option.id.as_str().to_owned(),
         display_name: option.display_name.clone(),
         reasoning_efforts,
+        context_window: None,
     }
 }
 

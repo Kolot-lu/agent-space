@@ -19,6 +19,8 @@ pub struct FakeSessionRecord {
     pub answers: Vec<(kas_domain::PermissionRequestId, String)>,
     /// Modes passed to [`AgentSession::set_permission_mode`].
     pub permission_modes: Vec<PermissionMode>,
+    /// Choices passed to [`AgentSession::set_model`].
+    pub models: Vec<kas_domain::ModelChoice>,
     /// Whether [`AgentSession::close`] was called.
     pub closed: bool,
     /// Texts passed to [`AgentSession::steer`] that the fake reported as injected.
@@ -35,6 +37,7 @@ pub struct FakeSession {
     pub(super) fail_next_cancel: Mutex<bool>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
+    pub(super) fail_next_set_model: Mutex<bool>,
     /// `Some`: the session steers and [`AgentSession::steer`] answers with this outcome.
     pub(super) steering: Mutex<Option<SteerOutcome>>,
 }
@@ -66,6 +69,11 @@ impl FakeSession {
     /// Makes the next [`AgentSession::set_permission_mode`] call fail with a provider error.
     pub fn fail_next_set_permission_mode(&self) {
         *lock(&self.fail_next_set_permission_mode) = true;
+    }
+
+    /// Makes the next [`AgentSession::set_model`] call fail as "cannot switch live".
+    pub fn fail_next_set_model(&self) {
+        *lock(&self.fail_next_set_model) = true;
     }
 
     /// Makes the next [`AgentSession::set_permission_mode`] call sleep for `delay` before returning.
@@ -176,6 +184,20 @@ impl AgentSession for FakeSession {
             tokio::time::sleep(delay).await;
         }
         lock(&self.record).permission_modes.push(mode);
+        Ok(())
+    }
+
+    async fn set_model(&self, model: &kas_domain::ModelChoice) -> AppResult<()> {
+        {
+            let mut fail = lock(&self.fail_next_set_model);
+            if *fail {
+                *fail = false;
+                return Err(AppError::Validation(
+                    "this provider cannot switch models live".to_owned(),
+                ));
+            }
+        }
+        lock(&self.record).models.push(model.clone());
         Ok(())
     }
 

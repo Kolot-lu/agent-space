@@ -211,6 +211,7 @@ impl AgentConnector for FakeConnector {
             fail_next_cancel: Mutex::new(false),
             fail_next_set_permission_mode: Mutex::new(false),
             delay_next_set_permission_mode: Mutex::new(None),
+            fail_next_set_model: Mutex::new(false),
             steering: Mutex::new(None),
         });
         lock(&self.sessions).insert(agent_id, Arc::clone(&session));

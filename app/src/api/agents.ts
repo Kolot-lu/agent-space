@@ -178,6 +178,29 @@ export async function setPermissionMode(
 }
 
 /**
+ * Switches an agent's model and reasoning effort, live when it runs (`set_agent_model`).
+ * An omitted effort means the provider's default.
+ */
+export async function setAgentModel(
+  client: DaemonClient,
+  agent: AgentId,
+  model: string,
+  reasoningEffort?: string,
+): Promise<Agent> {
+  return expectAgent(
+    await client.request({
+      type: "set_agent_model",
+      agent,
+      model,
+      ...(reasoningEffort != null && reasoningEffort !== ""
+        ? { reasoning_effort: reasoningEffort }
+        : {}),
+    }),
+    "set_agent_model",
+  );
+}
+
+/**
  * Lists pending permission requests for a project (`list_pending_permissions`).
  */
 export async function listPendingPermissions(

@@ -239,6 +239,26 @@ impl SettingsService {
         })
     }
 
+    /// Validates a live model switch and returns the choice with its catalog model id.
+    ///
+    /// An empty catalog means the provider's models are not known, so `choice` is accepted as is.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] for an unknown model or unsupported effort, or catalog
+    /// lookup failures.
+    pub async fn canonical_model(&self, choice: &ModelChoice) -> AppResult<ModelChoice> {
+        let catalog = current_catalog(
+            self.catalogs.as_deref(),
+            self.connector.as_ref(),
+            &choice.provider,
+        )
+        .await?;
+        if catalog.models.is_empty() {
+            return Ok(choice.clone());
+        }
+        choice::resolve_choice(&catalog.models, choice).map_err(AppError::Validation)
+    }
+
     /// Validates `choice` and returns it with its catalog model id (see [`choice::resolve_choice`]).
     async fn canonical_choice(
         &self,

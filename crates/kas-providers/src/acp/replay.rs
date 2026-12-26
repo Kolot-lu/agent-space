@@ -175,6 +175,13 @@ pub(crate) fn summarize_traffic(items: &[MappedTraffic]) -> Vec<Value> {
                     "type": "usage",
                 }));
             }
+            MappedTraffic::Event(AgentEventKind::ContextUsage { .. }) => {
+                flush_text(&mut pending_text, &mut out);
+                out.push(serde_json::json!({
+                    "kind": "event",
+                    "type": "context_usage",
+                }));
+            }
             MappedTraffic::Event(AgentEventKind::Plan { entries }) => {
                 flush_text(&mut pending_text, &mut out);
                 out.push(serde_json::json!({

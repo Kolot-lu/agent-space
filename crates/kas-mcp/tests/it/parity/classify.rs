@@ -34,6 +34,9 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::SleepAgent { .. } => Parity::Tool("sleep_agent"),
         Command::TailEvents { .. } => Parity::Tool("get_agent_output"),
         Command::SetPermissionMode { .. } => Parity::Tool("set_permission_mode"),
+        Command::SetAgentModel { .. } => {
+            Parity::UiOnly("the composer's model chip; coordinators pick a model when spawning")
+        }
         Command::ListTasks { .. } => Parity::Tool("list_tasks"),
         Command::GetOverlaps { .. } => Parity::Tool("get_overlaps"),
         Command::ListPreviewServers { .. } => Parity::Tool("list_preview_servers"),
@@ -456,6 +459,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SendQueuedNow { .. } => "SendQueuedNow",
         Command::TailEvents { .. } => "TailEvents",
         Command::SetPermissionMode { .. } => "SetPermissionMode",
+        Command::SetAgentModel { .. } => "SetAgentModel",
         Command::SendToCoordinator { .. } => "SendToCoordinator",
         Command::ListTasks { .. } => "ListTasks",
         Command::GetOverlaps { .. } => "GetOverlaps",

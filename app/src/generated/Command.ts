@@ -317,7 +317,19 @@ agent: AgentId,
 /**
  * New permission handling mode.
  */
-mode: PermissionMode, } | { "type": "send_to_coordinator", 
+mode: PermissionMode, } | { "type": "set_agent_model", 
+/**
+ * Agent whose model to change.
+ */
+agent: AgentId, 
+/**
+ * New model id within the agent's provider.
+ */
+model: string, 
+/**
+ * Reasoning effort to use with the model; omit for the provider's default.
+ */
+reasoning_effort?: string, } | { "type": "send_to_coordinator", 
 /**
  * Project whose coordinator receives the text.
  */

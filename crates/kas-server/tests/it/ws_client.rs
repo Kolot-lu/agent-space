@@ -249,6 +249,8 @@ mod memory;
 mod merge_queue;
 #[path = "ws_client/messages.rs"]
 mod messages;
+#[path = "ws_client/model_switch.rs"]
+mod model_switch;
 #[path = "ws_client/notify.rs"]
 mod notify;
 #[path = "ws_client/onboarding_status.rs"]

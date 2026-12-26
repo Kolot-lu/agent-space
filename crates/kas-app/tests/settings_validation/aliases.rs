@@ -227,3 +227,26 @@ async fn project_defaults_store_canonical_ids() {
     );
     assert_eq!(stored.worker, requested("cursor", "default[]", None));
 }
+
+#[tokio::test]
+async fn live_model_switch_is_checked_against_the_catalog() {
+    let service = service(true).await;
+    let known = service
+        .canonical_model(&requested("claude", "opus", Some("high")))
+        .await
+        .expect("known model");
+    assert_eq!(known.model.as_str(), "opus");
+    let unknown = service
+        .canonical_model(&requested("claude", "no-such-model", None))
+        .await
+        .expect_err("unknown model");
+    assert!(
+        matches!(&unknown, AppError::Validation(message) if message.contains("unknown model")),
+        "{unknown:?}"
+    );
+    let effort = service
+        .canonical_model(&requested("claude", "opus", Some("turbo")))
+        .await
+        .expect_err("unsupported effort");
+    assert!(matches!(effort, AppError::Validation(_)), "{effort:?}");
+}

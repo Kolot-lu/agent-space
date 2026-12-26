@@ -64,6 +64,7 @@ export * from "./CommandRun";
 export * from "./CommandStatus";
 export * from "./Confidence";
 export * from "./ConnectPath";
+export * from "./ContextUsage";
 export * from "./ControlClientMessage";
 export * from "./ControlEvent";
 export * from "./ControlOutcome";

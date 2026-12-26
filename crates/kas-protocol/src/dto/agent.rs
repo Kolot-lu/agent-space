@@ -52,6 +52,15 @@ pub struct TokenUsage {
     pub cache_write: u64,
 }
 
+/// How full an agent's context window is (a snapshot, not billed tokens).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct ContextUsage {
+    /// Tokens currently held in the context window.
+    pub used_tokens: u64,
+    /// Size of the context window, in tokens.
+    pub window_tokens: u64,
+}
+
 /// Agent lifecycle status on the wire.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -119,6 +128,10 @@ pub struct Agent {
     pub workspace: Option<AgentWorkspace>,
     /// Accumulated token usage.
     pub token_usage: TokenUsage,
+    /// Latest context window occupancy, if the provider reported one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub context_usage: Option<ContextUsage>,
 }
 
 /// One extra repository checkout of an agent.

@@ -33,6 +33,15 @@ async fn fake_session_with_usage_emits_token_usage() {
             cache_write: 0,
         })
     );
+    // The `usage_update` is context occupancy: used tokens of the window, kept apart from billing.
+    let context = events.iter().find_map(|event| match event {
+        AgentEventKind::ContextUsage {
+            used_tokens,
+            window_tokens,
+        } => Some((*used_tokens, *window_tokens)),
+        _ => None,
+    });
+    assert_eq!(context, Some((1200, 1540)), "events: {events:?}");
     session.close().await.expect("close");
 }
 

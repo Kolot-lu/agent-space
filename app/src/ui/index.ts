@@ -27,11 +27,14 @@ export {
 } from "./composer";
 export {
   AttachmentChip,
+  ChipMenu,
   ComposerChip,
   DropOverlay,
   formatAttachmentClock,
   screenshotAttachmentName,
   type CommandEntry,
+  type ChipMenuOption,
+  type ChipMenuProps,
   type ComposerAttachmentChip,
   type ComposerChipProps,
   type DropOverlayProps,
@@ -105,6 +108,7 @@ export {
 } from "./radio-card";
 export { StatusPill, type StatusPillProps } from "./status-pill";
 export { Toast, type ToastProps } from "./toast";
+export { textTooltip } from "./text-tooltip";
 export {
   ResourceGauge,
   gaugeTone,

@@ -9,7 +9,8 @@ use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
     AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
-    PermissionRequest, PermissionRequestId, StopReason, TokenUsage, ToolCallStatus, ToolKind,
+    ContextUsage, PermissionRequest, PermissionRequestId, StopReason, TokenUsage, ToolCallStatus,
+    ToolKind,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
@@ -33,6 +34,14 @@ impl EventSink for AgentEventSink {
     async fn emit(&self, kind: AgentEventKind) {
         let at = self.deps.clock.now();
         self.turn.note_event(at);
+        if let AgentEventKind::ContextUsage {
+            used_tokens,
+            window_tokens,
+        } = kind
+        {
+            // A snapshot for the composer meter: kept on the agent, not in the timeline.
+            return self.record_context(used_tokens, window_tokens).await;
+        }
         let Ok(event) = self
             .deps
             .event_log
@@ -101,26 +110,7 @@ impl EventSink for AgentEventSink {
                     })
                     .await;
             }
-            AgentEventKind::Exited { exit_code } => {
-                // A session the daemon closed on purpose exits as expected.
-                if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
-                    && matches!(agent.status(), AgentStatus::Asleep | AgentStatus::Stopped)
-                {
-                    return;
-                }
-                let reason = match exit_code {
-                    Some(code) => format!("process exited with code {code}"),
-                    None => "process exited".to_owned(),
-                };
-                let fail_reason = reason.clone();
-                if self
-                    .apply_command(AgentCommand::Fail { reason })
-                    .await
-                    .is_ok()
-                {
-                    self.note_agent_failed(fail_reason, true).await;
-                }
-            }
+            AgentEventKind::Exited { exit_code } => self.on_exited(exit_code).await,
             AgentEventKind::Compacted => self.on_compacted().await,
             AgentEventKind::SessionClosed { .. }
             | AgentEventKind::SessionResumed { .. }
@@ -130,7 +120,8 @@ impl EventSink for AgentEventSink {
             | AgentEventKind::Thought { .. }
             | AgentEventKind::ToolCall { .. }
             | AgentEventKind::ToolResult { .. }
-            | AgentEventKind::Plan { .. } => {}
+            | AgentEventKind::Plan { .. }
+            | AgentEventKind::ContextUsage { .. } => {}
             AgentEventKind::Usage { usage } => {
                 self.record_usage(usage, at).await;
             }
@@ -254,6 +245,44 @@ impl AgentEventSink {
                     .bus
                     .publish(AppEvent::AgentEventAppended { event });
             }
+        }
+    }
+
+    async fn on_exited(&self, exit_code: Option<i32>) {
+        // A session the daemon closed on purpose exits as expected.
+        if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
+            && matches!(agent.status(), AgentStatus::Asleep | AgentStatus::Stopped)
+        {
+            return;
+        }
+        let reason = match exit_code {
+            Some(code) => format!("process exited with code {code}"),
+            None => "process exited".to_owned(),
+        };
+        let fail_reason = reason.clone();
+        if self
+            .apply_command(AgentCommand::Fail { reason })
+            .await
+            .is_ok()
+        {
+            self.note_agent_failed(fail_reason, true).await;
+        }
+    }
+
+    async fn record_context(&self, used_tokens: u64, window_tokens: u64) {
+        let usage = ContextUsage {
+            used_tokens,
+            window_tokens,
+        };
+        let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
+            return;
+        };
+        if agent.context_usage() == Some(usage) {
+            return;
+        }
+        agent.set_context_usage(usage);
+        if let Err(err) = save_agent(&self.deps, agent).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "could not store context usage");
         }
     }
 

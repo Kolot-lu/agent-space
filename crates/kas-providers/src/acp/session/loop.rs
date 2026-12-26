@@ -1,18 +1,17 @@
 //! Session command actor loop and live permission-mode updates.
 
-use super::super::config::mode_config_value;
+use super::super::config::{SessionConfig, live_model_changes, mode_config_value};
 use super::super::map;
 use super::super::quota;
 use super::acp_error_message;
 use super::handle::{APPLY_LIVE_MODE_TIMEOUT, LimitContext, SessionCommand};
 use crate::limits::{ErrorPayload, event_for_error};
-use crate::profile::ModeConfigMap;
 use agent_client_protocol::Agent;
 use agent_client_protocol::v1::schema::{
     CancelNotification, PromptRequest, SetSessionConfigOptionRequest,
 };
 use kas_app::{AppError, AppResult, EventSink};
-use kas_domain::{PermissionMode, PermissionRequestId};
+use kas_domain::PermissionRequestId;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,7 +27,7 @@ pub(in crate::acp) struct SessionLoopCtx {
     pub(in crate::acp) cx: agent_client_protocol::v1::ConnectionTo<Agent>,
     pub(in crate::acp) acp_session_id: agent_client_protocol::v1::schema::SessionId,
     pub(in crate::acp) provider_name: String,
-    pub(in crate::acp) mode_map: Option<ModeConfigMap>,
+    pub(in crate::acp) config: SessionConfig,
     pub(in crate::acp) limit: LimitContext,
     pub(in crate::acp) sink: Arc<dyn EventSink>,
     pub(in crate::acp) pending: PendingPermissions,
@@ -53,7 +52,7 @@ impl SessionLoopCtx {
             cx,
             acp_session_id,
             provider_name,
-            mode_map: None,
+            config: SessionConfig::default(),
             limit,
             sink,
             pending,
@@ -159,12 +158,16 @@ async fn handle_session_command(
             LoopAction::Continue
         }
         SessionCommand::SetPermissionMode { mode, reply } => {
-            spawn_apply_live_mode(
-                ctx.cx.clone(),
-                ctx.acp_session_id.clone(),
-                ctx.mode_map,
-                mode,
-            );
+            let changes = mode_config_value(ctx.config.mode_map, mode)
+                .map(|value| ("mode", value.to_owned()))
+                .into_iter()
+                .collect();
+            spawn_apply_live_config(ctx, "permission mode", changes);
+            let _ = reply.send(Ok(()));
+            LoopAction::Continue
+        }
+        SessionCommand::SetModel { model, reply } => {
+            spawn_apply_live_config(ctx, "model", live_model_changes(ctx.config, &model));
             let _ = reply.send(Ok(()));
             LoopAction::Continue
         }
@@ -257,50 +260,50 @@ async fn deliver_permission_answer(
     }
 }
 
-/// Spawns a bounded live-mode update so the session actor never awaits the provider inline.
-fn spawn_apply_live_mode(
-    cx: agent_client_protocol::v1::ConnectionTo<Agent>,
-    session_id: agent_client_protocol::v1::schema::SessionId,
-    mode_map: Option<ModeConfigMap>,
-    mode: PermissionMode,
+/// Spawns a bounded live `session/set_config_option` update so the session actor never awaits
+/// the provider inline; `what` names the setting in logs.
+fn spawn_apply_live_config(
+    ctx: &SessionLoopCtx,
+    what: &'static str,
+    changes: Vec<(&'static str, String)>,
 ) {
+    if changes.is_empty() {
+        return;
+    }
+    let cx = ctx.cx.clone();
+    let session_id = ctx.acp_session_id.clone();
     tokio::spawn(async move {
         match tokio::time::timeout(
             APPLY_LIVE_MODE_TIMEOUT,
-            apply_live_mode(&cx, &session_id, mode_map, mode),
+            apply_live_config(&cx, &session_id, changes),
         )
         .await
         {
             Ok(Ok(())) => {}
             Ok(Err(err)) => {
-                tracing::warn!(
-                    error = %err,
-                    "ACP session/set_config_option for permission mode failed"
-                );
+                tracing::warn!(error = %err, "ACP session/set_config_option for {what} failed");
             }
             Err(_) => {
-                tracing::warn!("ACP session/set_config_option for permission mode timed out");
+                tracing::warn!("ACP session/set_config_option for {what} timed out");
             }
         }
     });
 }
 
-async fn apply_live_mode(
+async fn apply_live_config(
     cx: &agent_client_protocol::v1::ConnectionTo<Agent>,
     session_id: &agent_client_protocol::v1::schema::SessionId,
-    mode_map: Option<ModeConfigMap>,
-    mode: PermissionMode,
+    changes: Vec<(&'static str, String)>,
 ) -> AppResult<()> {
-    let Some(value) = mode_config_value(mode_map, mode) else {
-        return Ok(());
-    };
-    cx.send_request(SetSessionConfigOptionRequest::new(
-        session_id.clone(),
-        "mode",
-        value,
-    ))
-    .block_task()
-    .await
-    .map(|_| ())
-    .map_err(|err| AppError::Provider(err.to_string()))
+    for (config_id, value) in changes {
+        cx.send_request(SetSessionConfigOptionRequest::new(
+            session_id.clone(),
+            config_id,
+            value.as_str(),
+        ))
+        .block_task()
+        .await
+        .map_err(|err| AppError::Provider(err.to_string()))?;
+    }
+    Ok(())
 }

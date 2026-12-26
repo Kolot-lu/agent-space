@@ -46,6 +46,7 @@ export {
   stopAgent,
   sendInput,
   sendToCoordinator,
+  setAgentModel,
   setPermissionMode,
   listPendingPermissions,
   answerPermission,

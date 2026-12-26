@@ -5,6 +5,10 @@ expression: summary
 [
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_call",
     "title": "codeagentswarm-tasks: check_active",
     "tool_kind": "other"
@@ -13,6 +17,14 @@ expression: summary
     "kind": "event",
     "type": "tool_result",
     "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -49,6 +61,14 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_call",
     "title": "Terminal",
     "tool_kind": "execute"
@@ -68,8 +88,16 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_result",
     "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -84,7 +112,23 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "assistant_text",
     "chunks": 3
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   }
 ]

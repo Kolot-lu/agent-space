@@ -59,6 +59,13 @@ fn agent_event_kind(kind: &domain::AgentEventKind) -> AgentEventKind {
         domain::AgentEventKind::Usage { usage } => AgentEventKind::Usage {
             usage: token_usage(*usage),
         },
+        domain::AgentEventKind::ContextUsage {
+            used_tokens,
+            window_tokens,
+        } => AgentEventKind::ContextUsage {
+            used_tokens: *used_tokens,
+            window_tokens: *window_tokens,
+        },
         domain::AgentEventKind::TurnFinished { stop_reason } => turn_finished(*stop_reason),
         domain::AgentEventKind::Error { message } => AgentEventKind::Error {
             message: message.clone(),

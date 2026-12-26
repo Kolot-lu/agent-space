@@ -92,7 +92,11 @@ pub(crate) fn map_session_update(update: SessionUpdate) -> Vec<AgentEventKind> {
                 })
                 .collect(),
         }],
-        // Unmapped updates include `usage_update`: context occupancy, not billed tokens.
+        // Context occupancy, kept apart from billed tokens (those come with the prompt result).
+        SessionUpdate::UsageUpdate(update) => vec![AgentEventKind::ContextUsage {
+            used_tokens: update.used,
+            window_tokens: update.size,
+        }],
         _ => Vec::new(),
     }
 }
@@ -202,11 +206,22 @@ mod tests {
     }
 
     #[test]
-    fn usage_update_is_not_billed_token_usage() {
+    fn usage_update_is_context_occupancy_not_billed_token_usage() {
         let events = map_session_update(SessionUpdate::UsageUpdate(UsageUpdate::new(
             39491, 1_000_000,
         )));
-        assert_eq!(events, Vec::<AgentEventKind>::new());
+        assert_eq!(
+            events,
+            vec![AgentEventKind::ContextUsage {
+                used_tokens: 39491,
+                window_tokens: 1_000_000,
+            }]
+        );
+        assert!(
+            events
+                .iter()
+                .all(|event| !matches!(event, AgentEventKind::Usage { .. }))
+        );
     }
 
     #[test]

@@ -177,6 +177,6 @@ pub use tooling::{
     Skill, SkillInput, SkillName, SkillSource, ToolSource,
 };
 pub use usage::{
-    BudgetLevel, BudgetPeriod, BudgetScope, BudgetStatus, DailyTokens, TokenBudget, TokenUsage,
-    UsageEntry, UsageGroup, UsageRow, UsageWindow, token_percent,
+    BudgetLevel, BudgetPeriod, BudgetScope, BudgetStatus, ContextUsage, DailyTokens, TokenBudget,
+    TokenUsage, UsageEntry, UsageGroup, UsageRow, UsageWindow, token_percent,
 };

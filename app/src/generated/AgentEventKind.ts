@@ -76,7 +76,15 @@ request_id: PermissionRequestId, } | { "type": "usage",
 /**
  * Usage delta or snapshot.
  */
-usage: TokenUsage, } | { "type": "turn_finished", 
+usage: TokenUsage, } | { "type": "context_usage", 
+/**
+ * Tokens currently held in the context window.
+ */
+used_tokens: number, 
+/**
+ * Size of the context window, in tokens.
+ */
+window_tokens: number, } | { "type": "turn_finished", 
 /**
  * Stop reason.
  */

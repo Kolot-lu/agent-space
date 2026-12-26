@@ -72,6 +72,7 @@ fn agent() -> Agent {
             cache_read: 0,
             cache_write: 0,
         },
+        context_usage: None,
     }
 }
 

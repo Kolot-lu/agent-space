@@ -309,6 +309,18 @@ pub enum Command {
         /// New permission handling mode.
         mode: PermissionMode,
     },
+    /// Switches an agent's model and optionally its reasoning effort, live when it runs.
+    /// Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
+    SetAgentModel {
+        /// Agent whose model to change.
+        agent: AgentId,
+        /// New model id within the agent's provider.
+        model: String,
+        /// Reasoning effort to use with the model; omit for the provider's default.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reasoning_effort: Option<String>,
+    },
     /// Sends text to the project coordinator.
     /// Returns [`CommandOutput::PromptDelivery`](crate::CommandOutput::PromptDelivery).
     SendToCoordinator {

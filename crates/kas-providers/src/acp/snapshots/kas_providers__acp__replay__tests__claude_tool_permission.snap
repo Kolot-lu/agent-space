@@ -5,6 +5,10 @@ expression: summary
 [
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_call",
     "title": "ToolSearch",
     "tool_kind": "other"
@@ -35,6 +39,10 @@ expression: summary
     "removed": 0
   },
   {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
     "kind": "permission",
     "tool_title": "Write edited-by-agent.txt",
     "options": [
@@ -59,14 +67,30 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_call",
     "title": "codeagentswarm-tasks: check_active",
     "tool_kind": "other"
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_result",
     "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -76,13 +100,33 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_result",
     "status": "completed"
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "assistant_text",
     "chunks": 19
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -109,8 +153,16 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_result",
     "status": "completed"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -131,6 +183,10 @@ expression: summary
     "tool_kind": "other",
     "added": 1,
     "removed": 0
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "permission",
@@ -157,9 +213,17 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "tool_call",
     "title": "codeagentswarm-tasks: set_terminal_status",
     "tool_kind": "other"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   },
   {
     "kind": "event",
@@ -168,7 +232,19 @@ expression: summary
   },
   {
     "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
     "type": "assistant_text",
     "chunks": 33
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
+  },
+  {
+    "kind": "event",
+    "type": "context_usage"
   }
 ]

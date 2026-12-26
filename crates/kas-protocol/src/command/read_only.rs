@@ -145,6 +145,7 @@ classify!(
         ClearPromptQueue { .. },
         SendQueuedNow { .. },
         SetPermissionMode { .. },
+        SetAgentModel { .. },
         SendToCoordinator { .. },
         CancelMerge { .. },
         RetryMerge { .. },

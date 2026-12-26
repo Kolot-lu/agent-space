@@ -27,6 +27,7 @@ export {
   type LongPasteChip,
 } from "./value";
 export { ComposerChip, type ComposerChipProps } from "./composer-chip";
+export { ChipMenu, type ChipMenuOption, type ChipMenuProps } from "./chip-menu";
 export {
   type CommandEntry,
   type MentionAgent,

@@ -37,6 +37,15 @@ impl TokenUsage {
     }
 }
 
+/// How full an agent's context window is right now (a snapshot, not billed tokens).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ContextUsage {
+    /// Tokens currently held in the context window.
+    pub used_tokens: u64,
+    /// Size of the context window, in tokens.
+    pub window_tokens: u64,
+}
+
 impl Add for TokenUsage {
     type Output = Self;
 

@@ -291,6 +291,13 @@ pub trait AgentSession: Send + Sync {
     /// Returns [`crate::AppError::Provider`] when the provider rejects the change.
     async fn set_permission_mode(&self, mode: PermissionMode) -> AppResult<()>;
 
+    /// Switches the live session's model and reasoning effort (provider-side) for later prompts.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when the provider cannot switch models live, or
+    /// [`crate::AppError::Provider`] when it rejects the change.
+    async fn set_model(&self, model: &kas_domain::ModelChoice) -> AppResult<()>;
+
     /// Whether [`Self::steer`] can inject input into a running turn on this session.
     fn supports_steering(&self) -> bool {
         false

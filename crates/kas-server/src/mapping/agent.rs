@@ -75,6 +75,10 @@ pub(crate) fn agent(agent: &domain::Agent) -> Agent {
         session_id: agent.session_id().map(|id| id.as_str().to_owned()),
         workspace: agent.workspace().map(agent_workspace),
         token_usage: token_usage(agent.token_usage()),
+        context_usage: agent.context_usage().map(|context| wire::ContextUsage {
+            used_tokens: context.used_tokens,
+            window_tokens: context.window_tokens,
+        }),
     }
 }
 

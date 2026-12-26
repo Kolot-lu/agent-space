@@ -15,4 +15,8 @@ display_name?: string,
 /**
  * Reasoning efforts this model accepts (string form); empty when unused.
  */
-reasoning_efforts: Array<string>, };
+reasoning_efforts: Array<string>, 
+/**
+ * Context window size in tokens, when the provider reports it.
+ */
+context_window?: number, };

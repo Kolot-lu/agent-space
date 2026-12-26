@@ -142,6 +142,11 @@ impl Handler {
             Command::SetPermissionMode { agent, mode } => {
                 self.set_permission_mode(agent, mode).await
             }
+            Command::SetAgentModel {
+                agent,
+                model,
+                reasoning_effort,
+            } => self.set_agent_model(agent, model, reasoning_effort).await,
             Command::TailEvents {
                 agent,
                 after_seq,

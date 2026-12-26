@@ -1,14 +1,16 @@
 import { effect } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Agent, PermissionMode, ProviderInfo } from "../../generated";
-import { ComposerChip, ProviderLogo, displayNameOf } from "../../ui";
 import {
   DEFAULT_PERMISSION_MODE,
   PermissionModeSelect,
   createPermissionModeChange,
 } from "../permissions";
-import { createModelCatalog, modelLabel } from "../settings/model-catalog";
+import { createModelCatalog } from "../settings/model-catalog";
 import { isTerminalAgentStatus } from "./agent-actions";
+import { contextMeter, type ContextMeter } from "./context-meter";
+import { ContextMeterChip } from "./context-meter-chip";
+import { ModelChips } from "./model-chips";
 
 export type ComposerToolbarProps = {
   /** The agent this composer talks to; absent before the coordinator exists. */
@@ -22,8 +24,8 @@ export type ComposerToolbarProps = {
 };
 
 /**
- * Composer toolbar chips: provider · model, reasoning effort and permission mode.
- * Model and effort only show what the agent runs with.
+ * Composer toolbar chips: provider · model, reasoning effort, context meter and permission
+ * mode. Model and effort switch the live agent; the meter shows how full its context is.
  */
 export function ComposerToolbar(props: ComposerToolbarProps) {
   const modeChange = createPermissionModeChange();
@@ -41,6 +43,14 @@ export function ComposerToolbar(props: ComposerToolbarProps) {
       ? props.onPendingMode != null
       : !isTerminalAgentStatus(props.agent.status);
 
+  const meter = (agent: Agent): ContextMeter | null =>
+    contextMeter(
+      agent.context_usage,
+      catalog
+        ?.modelsFor(agent.model.provider)
+        ?.find((option) => option.id === agent.model.model)?.context_window,
+    );
+
   function changeMode(next: PermissionMode): void {
     const agent = props.agent;
     if (agent == null) {
@@ -54,14 +64,18 @@ export function ComposerToolbar(props: ComposerToolbarProps) {
     <>
       <If when={props.agent}>
         {(agent) => (
-          <ModelChips
-            agent={agent()}
-            providers={props.providers ?? []}
-            modelText={modelLabel(
-              agent().model.model,
-              catalog?.modelsFor(agent().model.provider) ?? null,
-            )}
-          />
+          <>
+            <ModelChips
+              agent={agent()}
+              client={props.client}
+              providers={props.providers ?? []}
+              models={catalog?.modelsFor(agent().model.provider) ?? null}
+              disabled={props.disabled}
+            />
+            <If when={meter(agent()) != null}>
+              <ContextMeterChip meter={meter(agent()) as ContextMeter} testID="composer-context" />
+            </If>
+          </>
         )}
       </If>
       <If when={showMode()}>
@@ -73,42 +87,6 @@ export function ComposerToolbar(props: ComposerToolbarProps) {
           disabled={props.disabled === true || (props.agent != null && props.client == null)}
           busy={modeChange.busy()}
           error={modeChange.error()}
-        />
-      </If>
-    </>
-  );
-}
-
-function ModelChips(props: {
-  readonly agent: Agent;
-  readonly providers: readonly ProviderInfo[];
-  readonly modelText: string;
-}) {
-  const provider = () => displayNameOf(props.agent.model.provider, props.providers);
-  const effort = () => props.agent.model.reasoning_effort ?? "";
-  return (
-    <>
-      <ComposerChip
-        testID="composer-model"
-        leading={
-          <ProviderLogo
-            provider={props.agent.model.provider}
-            size={16}
-            displayName={provider()}
-          />
-        }
-        label={provider()}
-        detail={props.modelText}
-        accessibilityLabel={`Provider and model: ${provider()} ${props.modelText}`}
-        tooltip="Provider and model"
-      />
-      <If when={effort() !== ""}>
-        <ComposerChip
-          testID="composer-effort"
-          icon="lightbulb"
-          label={effort()}
-          accessibilityLabel={`Reasoning effort: ${effort()}`}
-          tooltip="Reasoning effort"
         />
       </If>
     </>

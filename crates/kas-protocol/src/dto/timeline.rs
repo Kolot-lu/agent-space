@@ -154,6 +154,13 @@ pub enum AgentEventKind {
         /// Usage delta or snapshot.
         usage: TokenUsage,
     },
+    /// Context window occupancy snapshot (not billed usage).
+    ContextUsage {
+        /// Tokens currently held in the context window.
+        used_tokens: u64,
+        /// Size of the context window, in tokens.
+        window_tokens: u64,
+    },
     /// Turn finished.
     TurnFinished {
         /// Stop reason.

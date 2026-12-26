@@ -283,6 +283,8 @@ mod drain;
 mod exec_env;
 #[path = "agent_service/lifecycle.rs"]
 mod lifecycle;
+#[path = "agent_service/model_switch.rs"]
+mod model_switch;
 #[path = "agent_service/permission_mode.rs"]
 mod permission_mode;
 #[path = "agent_service/permissions.rs"]

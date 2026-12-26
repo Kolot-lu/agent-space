@@ -42,6 +42,10 @@ pub struct ModelOption {
     pub display_name: Option<String>,
     /// Reasoning efforts this model accepts (string form); empty when unused.
     pub reasoning_efforts: Vec<String>,
+    /// Context window size in tokens, when the provider reports it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub context_window: Option<u64>,
 }
 
 /// Coordinator and worker model defaults.

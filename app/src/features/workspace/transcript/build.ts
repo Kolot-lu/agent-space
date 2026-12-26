@@ -79,6 +79,7 @@ export function buildTranscriptItems(
     if (
       kind.type === "tool_result" ||
       kind.type === "usage" ||
+      kind.type === "context_usage" ||
       kind.type === "turn_finished" ||
       kind.type === "compacted"
     ) {

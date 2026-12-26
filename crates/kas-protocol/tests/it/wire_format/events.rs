@@ -27,6 +27,7 @@ fn event_agent_status_shape() {
         session_id: None,
         workspace: None,
         token_usage: TokenUsage::default(),
+        context_usage: None,
     };
     let msg = ServerMessage::Event {
         event: Event::AgentSaved { agent },

@@ -161,6 +161,11 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             agent: agent.clone(),
             mode: WirePermissionMode::Manual,
         },
+        Command::SetAgentModel {
+            agent: agent.clone(),
+            model: "opus".into(),
+            reasoning_effort: None,
+        },
         Command::SendToCoordinator {
             project: project.clone(),
             text: "hi".into(),

@@ -3,6 +3,7 @@ import type { AgentId } from "./AgentId";
 import type { AgentKind } from "./AgentKind";
 import type { AgentStatus } from "./AgentStatus";
 import type { AgentWorkspace } from "./AgentWorkspace";
+import type { ContextUsage } from "./ContextUsage";
 import type { ModelChoice } from "./ModelChoice";
 import type { PermissionMode } from "./PermissionMode";
 import type { ProjectId } from "./ProjectId";
@@ -55,4 +56,8 @@ workspace?: AgentWorkspace,
 /**
  * Accumulated token usage.
  */
-token_usage: TokenUsage, };
+token_usage: TokenUsage, 
+/**
+ * Latest context window occupancy, if the provider reported one.
+ */
+context_usage?: ContextUsage, };

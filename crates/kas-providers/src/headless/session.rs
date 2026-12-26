@@ -205,4 +205,10 @@ impl AgentSession for HeadlessSession {
     async fn set_permission_mode(&self, _mode: PermissionMode) -> AppResult<()> {
         Ok(())
     }
+
+    async fn set_model(&self, _model: &kas_domain::ModelChoice) -> AppResult<()> {
+        Err(AppError::Validation(
+            "this provider cannot switch models live".to_owned(),
+        ))
+    }
 }

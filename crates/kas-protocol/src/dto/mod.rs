@@ -54,8 +54,8 @@ pub use account_usage::{
     UsageSource,
 };
 pub use agent::{
-    Agent, AgentKind, AgentStatus, AgentWorkspace, ModelChoice, PermissionMode, RepoCheckout,
-    TokenUsage,
+    Agent, AgentKind, AgentStatus, AgentWorkspace, ContextUsage, ModelChoice, PermissionMode,
+    RepoCheckout, TokenUsage,
 };
 pub use archive::{
     ArchiveOptions, ArchiveOrigin, ArchivePreview, EntityCount, ExportReport, ExportedProject,

@@ -17,7 +17,7 @@ pub(super) fn mode_config_value(
 }
 
 /// Profile data for the `session/set_config_option` calls made at session start.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct SessionConfig {
     /// Permission mode → ACP `mode` values.
     pub(super) mode_map: Option<ModeConfigMap>,
@@ -35,6 +35,24 @@ impl SessionConfig {
             effort_config: profile.effort_config(),
         }
     }
+}
+
+/// The `session/set_config_option` calls (config id, value) that switch a live session to
+/// `model`: the model, then its reasoning effort when the provider has an effort option.
+///
+/// Empty when the provider has no model option.
+pub(super) fn live_model_changes(
+    config: SessionConfig,
+    model: &ModelChoice,
+) -> Vec<(&'static str, String)> {
+    let Some(style) = config.model_style else {
+        return Vec::new();
+    };
+    let mut changes = vec![("model", style.value(&model.model))];
+    if let (Some(config_id), Some(effort)) = (config.effort_config, &model.reasoning_effort) {
+        changes.push((config_id, effort.as_str().to_owned()));
+    }
+    changes
 }
 
 /// Sets the model, permission mode and reasoning effort on a freshly created or reloaded
