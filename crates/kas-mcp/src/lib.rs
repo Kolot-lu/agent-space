@@ -10,6 +10,7 @@ mod auth;
 mod exec_secrets;
 mod format;
 mod handler;
+pub mod reference;
 mod resolve;
 mod resolve_ids;
 mod resolve_parse;

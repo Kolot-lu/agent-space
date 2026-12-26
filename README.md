@@ -167,7 +167,7 @@ App data lives in macOS `~/Library/Application Support/lu.kolot.kas`, Linux
 A **Rust daemon** owns state and processes. A thin **native UI** (nsh / TSX)
 talks to it over a local WebSocket API. Agents connect over **ACP** (Agent
 Client Protocol); the daemon also exposes **MCP** tools for coordinators
-and workers.
+and workers. See the [MCP tool reference](docs/mcp-tools.md).
 
 | Crate | Role |
 | --- | --- |

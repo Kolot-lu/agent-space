@@ -71,7 +71,12 @@ impl McpHandler {
     /// Handler exposing the worker toolset.
     #[must_use]
     pub(crate) fn worker(tokens: Arc<TokenRegistry>, app: McpApp) -> Self {
-        let tools = Self::common_router()
+        Self::with_router(tokens, app, Self::worker_tool_router())
+    }
+
+    /// Tool router of the worker toolset.
+    pub(crate) fn worker_tool_router() -> ToolRouter<Self> {
+        Self::common_router()
             + Self::attachments_router()
             + Self::memory_router()
             + Self::memory_write_router()
@@ -85,8 +90,7 @@ impl McpHandler {
             + Self::plan_read_router()
             + Self::rules_router()
             + Self::secrets_router()
-            + stubs::worker_stubs();
-        Self::with_router(tokens, app, tools)
+            + stubs::worker_stubs()
     }
 
     /// Builds a handler for the given toolset kind.
@@ -106,7 +110,8 @@ impl McpHandler {
         Self::with_router(tokens, app, tools)
     }
 
-    fn coordinator_tool_router() -> ToolRouter<Self> {
+    /// Tool router of the coordinator toolset.
+    pub(crate) fn coordinator_tool_router() -> ToolRouter<Self> {
         Self::common_router()
             + Self::attachments_router()
             + Self::memory_router()
