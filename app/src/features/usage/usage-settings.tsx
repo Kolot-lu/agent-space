@@ -16,6 +16,8 @@ export type UsageSettingsProps = {
   readonly client: DaemonClient;
   readonly projects?: readonly Project[] | null;
   readonly nowMs?: number;
+  /** Hides providers that are not set up. Omitted: show all. */
+  readonly isReady?: (provider: string) => boolean;
 };
 
 /** Settings › Usage & limits. */
@@ -68,6 +70,7 @@ export function UsageSettings(props: UsageSettingsProps) {
             usage={controller.accountUsage()}
             providers={controller.providers()}
             nowMs={props.nowMs}
+            isReady={props.isReady}
           />
           <If when={summary()}>
             {(value) => (

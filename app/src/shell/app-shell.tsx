@@ -14,6 +14,7 @@ import {
   createDiskBannerController,
 } from "../features/storage";
 import { isDevMode } from "../dev-mode";
+import { setupProviderIsReady } from "../features/providers";
 import { AppRoutes } from "./app-routes";
 import type { AppSession } from "./app-session";
 import type { UsageSummaryDto, UsageWindowDto } from "../generated";
@@ -123,6 +124,9 @@ export function AppShell(props: { readonly session: AppSession }) {
         onLimitChipPress={(provider) => session.openFirstWaitingAgent(provider)}
         usage={session.accountUsage.usage()}
         usageProviders={session.providers() ?? []}
+        isProviderReady={(provider) =>
+          setupProviderIsReady(session.providerSetup.statusOf(provider))
+        }
         usageNowMs={session.accountUsage.nowMs()}
         todayTokens={session.usage.summary()?.today ?? null}
         keptOut={keptOutOf(session.usage.summary(), session.usage.query().window)}

@@ -127,6 +127,13 @@ test("top bar gets Today N tokens from the usage session", async () => {
   expect(logOf(app)).toContain("Kept out of context last 7 days:");
 });
 
+test("top bar lists only connected providers", async () => {
+  const app = await openUsagePopover("./usage-harness-popover.tsx");
+  expect(app.shows("id:top-bar-usage-provider-claude")).toBe(true);
+  expect(app.shows("id:top-bar-usage-provider-opencode")).toBe(false);
+  expect(logOf(app)).not.toContain("opencode");
+});
+
 test("top bar hides kept-out when raw bytes are 0", async () => {
   const app = await openUsagePopover("./usage-harness-popover-empty.tsx");
   expect(app.shows("id:top-bar-usage-kept-out")).toBe(false);

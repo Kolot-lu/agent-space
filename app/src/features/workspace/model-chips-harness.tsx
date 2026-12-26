@@ -6,7 +6,7 @@ import { createToolingFake } from "../tooling/tooling-fake";
 import { AgentChatComposer } from "./agent-chat-composer";
 import { ComposerToolbar } from "./composer-toolbar";
 
-export type ModelChipsHarnessMode = "normal" | "warn" | "danger" | "unknown" | "reject";
+export type ModelChipsHarnessMode = "normal" | "warn" | "danger" | "unknown" | "reject" | "long";
 
 const MODELS: ModelOption[] = [
   { id: "opus", display_name: "Opus 5.5", reasoning_efforts: ["low", "medium", "high"], context_window: 400_000 },
@@ -14,12 +14,20 @@ const MODELS: ModelOption[] = [
   { id: "haiku", display_name: "Haiku 5.5", reasoning_efforts: [] },
 ];
 
+/** Claude-sized catalogue: more rows than fit in a short window. */
+const LONG_MODELS: ModelOption[] = Array.from({ length: 13 }, (_, index) => ({
+  id: `model-${index + 1}`,
+  display_name: `Claude model ${index + 1}`,
+  reasoning_efforts: ["low", "high"],
+}));
+
 const CONTEXT: Record<ModelChipsHarnessMode, ContextUsage | undefined> = {
   normal: { used_tokens: 144_000, window_tokens: 400_000 },
   warn: { used_tokens: 336_000, window_tokens: 400_000 },
   danger: { used_tokens: 388_000, window_tokens: 400_000 },
   unknown: undefined,
   reject: { used_tokens: 144_000, window_tokens: 400_000 },
+  long: { used_tokens: 144_000, window_tokens: 400_000 },
 };
 
 /**
@@ -30,14 +38,14 @@ export function mountModelChipsHarness(mode: ModelChipsHarnessMode): void {
   function Harness() {
     const agent = signal<Agent>(
       sampleAgent({
-        model: { provider: "claude", model: "opus", reasoning_effort: "high" },
+        model: { provider: "claude", model: mode === "long" ? "model-1" : "opus", reasoning_effort: "high" },
         context_usage: CONTEXT[mode],
         status: { type: "idle" },
       }),
     );
     const fake = createToolingFake("model-chips-harness", (command) => {
       if (command.type === "list_models") {
-        return { type: "models", provider: "claude", models: MODELS, source: "discovered" };
+        return { type: "models", provider: "claude", models: mode === "long" ? LONG_MODELS : MODELS, source: "discovered" };
       }
       if (command.type === "set_agent_model") {
         if (mode === "reject") {

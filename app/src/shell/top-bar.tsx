@@ -48,6 +48,8 @@ export type TopBarProps = {
   /** Latest account usage snapshots (`list_account_usage`). */
   readonly usage?: readonly AccountUsageDto[];
   readonly usageProviders?: readonly ProviderInfo[];
+  /** Usage popover lists only providers this returns true for. Omitted: all. */
+  readonly isProviderReady?: (provider: string) => boolean;
   readonly usageNowMs?: number;
   readonly todayTokens?: number | null;
   readonly keptOut?: TopBarUsageProps["keptOut"];
@@ -182,6 +184,7 @@ export function TopBar(props: TopBarProps) {
         usage={props.usage ?? []}
         providers={props.usageProviders ?? []}
         nowMs={props.usageNowMs}
+        isReady={props.isProviderReady}
         todayTokens={props.todayTokens}
         keptOut={props.keptOut}
         onOpen={props.onUsageOpen}

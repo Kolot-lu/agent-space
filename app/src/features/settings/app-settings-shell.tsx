@@ -111,6 +111,7 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             client={props.client}
             projects={props.projects}
             nowMs={props.nowMs}
+            isReady={props.isReady}
           />
         </If>
         <If when={props.section === "resources"}>

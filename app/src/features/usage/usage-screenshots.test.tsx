@@ -72,4 +72,15 @@ test("screenshots of the usage page, editor, empty state and popover", async () 
   await popover.press("id:top-bar-usage");
   await popover.waitFor("id:top-bar-usage-today");
   await popover.screenshot(`${SCREENSHOT_DIR}/usage-popover-light.png`);
+
+  const popoverDark = await open("./usage-harness-popover.tsx", {
+    platform: "macos",
+    width: 1440,
+    height: 900,
+    colorScheme: "dark",
+  });
+  await popoverDark.waitFor("id:top-bar-usage");
+  await popoverDark.press("id:top-bar-usage");
+  await popoverDark.waitFor("id:top-bar-usage-today");
+  await popoverDark.screenshot(`${SCREENSHOT_DIR}/usage-popover-dark.png`);
 });

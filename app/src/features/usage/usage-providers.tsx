@@ -4,6 +4,7 @@ import { Panel } from "../../ui";
 import { UsageProviderCard } from "../../shell/top-bar-usage";
 import {
   usageProviderBlocks,
+  type ProviderReady,
   type UsageProviderBlock,
 } from "../../shell/usage-format";
 
@@ -11,6 +12,7 @@ export type UsageProvidersProps = {
   readonly usage: readonly AccountUsageDto[];
   readonly providers: readonly ProviderInfo[];
   readonly nowMs?: number;
+  readonly isReady?: ProviderReady;
 };
 
 /** Provider limit cards reused from the usage popover blocks. */
@@ -20,6 +22,7 @@ export function UsageProviders(props: UsageProvidersProps) {
       props.usage,
       props.providers,
       props.nowMs ?? Date.now(),
+      props.isReady,
     ).map(withLimitCopy);
   return (
     <View

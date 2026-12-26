@@ -108,3 +108,37 @@ test("kept-out line uses window word, size and token estimate", () => {
     keptOutLine(12_582_912, 1_048_576, "last 7 days", (bytes) => `${bytes} B`),
   ).toBe("Kept out of context last 7 days: 11534336 B (≈ 2.9M tokens)");
 });
+
+const CURSOR_SNAPSHOT = { ...SAMPLE_ACCOUNT_USAGE_CLAUDE, provider: "cursor" };
+
+test("only connected providers are listed when readiness is known", () => {
+  const ready = (id: string) => id === "claude";
+  const blocks = usageProviderBlocks(
+    [SAMPLE_ACCOUNT_USAGE_CLAUDE, CURSOR_SNAPSHOT],
+    SAMPLE_PROVIDERS,
+    USAGE_NOW_MS,
+    ready,
+  );
+  expect(blocks.map((block) => block.provider)).toEqual(["claude"]);
+  expect(usageButtonVisible([], SAMPLE_PROVIDERS, () => false)).toBe(false);
+  expect(usageButtonVisible([CURSOR_SNAPSHOT], SAMPLE_PROVIDERS, () => false)).toBe(
+    false,
+  );
+  expect(usageButtonVisible([], SAMPLE_PROVIDERS, ready)).toBe(true);
+  expect(
+    usageProviderBlocks([], SAMPLE_PROVIDERS, USAGE_NOW_MS, () => false),
+  ).toEqual([]);
+});
+
+test("a reset time already passed is not shown as a countdown", () => {
+  expect(usageResetCopy(USAGE_NOW_MS - 3_600_000, USAGE_NOW_MS)).toBe(
+    "reset passed",
+  );
+  expect(usageResetCopy(USAGE_NOW_MS, USAGE_NOW_MS)).toBe("reset passed");
+  expect(usageResetCopy(USAGE_NOW_MS + 90 * 60_000, USAGE_NOW_MS)).toBe(
+    "resets in 1 h 30 min",
+  );
+  expect(usageAsOf(USAGE_NOW_MS - 30 * 3_600_000, USAGE_NOW_MS)).toMatch(
+    /^as of (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{2}:\d{2}$/,
+  );
+});

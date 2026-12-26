@@ -118,11 +118,28 @@ export function highestKnownPercent(
 export function usageButtonVisible(
   usage: readonly AccountUsageDto[],
   providers: readonly ProviderInfo[],
+  isReady?: ProviderReady,
 ): boolean {
-  if (usage.length > 0) {
+  if (usage.some((snapshot) => isConnected(snapshot.provider, isReady))) {
     return true;
   }
-  return availableProviders(visibleProviders(providers)).length > 0;
+  return connectedProviders(providers, isReady).length > 0;
+}
+
+/** True when the provider is set up and usable; no predicate means "all". */
+export type ProviderReady = (provider: string) => boolean;
+
+function isConnected(provider: string, isReady?: ProviderReady): boolean {
+  return isReady == null || isReady(provider);
+}
+
+function connectedProviders(
+  providers: readonly ProviderInfo[],
+  isReady?: ProviderReady,
+): ProviderInfo[] {
+  return availableProviders(visibleProviders(providers)).filter((provider) =>
+    isConnected(provider.id, isReady),
+  );
 }
 
 /**
@@ -147,6 +164,7 @@ export function usageButtonA11y(highest: number | null): string {
 
 /**
  * Reset clause: `resets in 2 h 10 min` under 24 h, else `resets Mon 09:00`.
+ * A reset time already behind `nowMs` means the reading is outdated: `reset passed`.
  */
 export function usageResetCopy(
   resetsAt: number | undefined,
@@ -154,6 +172,9 @@ export function usageResetCopy(
 ): string | null {
   if (resetsAt == null) {
     return null;
+  }
+  if (resetsAt <= nowMs) {
+    return "reset passed";
   }
   if (resetsAt - nowMs < DAY_MS) {
     return `resets in ${formatLimitRemaining(resetsAt, nowMs)}`;
@@ -194,25 +215,33 @@ export function usageAsOf(
   if (nowMs - observedAt <= STALE_MS) {
     return null;
   }
+  if (nowMs - observedAt > DAY_MS) {
+    const day = WEEKDAYS[new Date(observedAt).getDay()] ?? "Sun";
+    return `as of ${day} ${formatLimitClock(observedAt)}`;
+  }
   return `as of ${formatLimitClock(observedAt)}`;
 }
 
 /**
  * Popover blocks: snapshots first (server order), then available providers
- * with no reading.
+ * with no reading. With `isReady`, only connected (set-up) providers appear.
  */
 export function usageProviderBlocks(
   usage: readonly AccountUsageDto[],
   providers: readonly ProviderInfo[],
   nowMs: number,
+  isReady?: ProviderReady,
 ): UsageProviderBlock[] {
   const seen = new Set<string>();
   const blocks: UsageProviderBlock[] = [];
   for (const snapshot of usage) {
+    if (!isConnected(snapshot.provider, isReady)) {
+      continue;
+    }
     seen.add(snapshot.provider);
     blocks.push(blockFromSnapshot(snapshot, providers, nowMs));
   }
-  for (const provider of availableProviders(visibleProviders(providers))) {
+  for (const provider of connectedProviders(providers, isReady)) {
     if (seen.has(provider.id)) {
       continue;
     }

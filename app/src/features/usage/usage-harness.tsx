@@ -5,7 +5,7 @@ import {
   AppSettingsShell,
   type AppSettingsSection,
 } from "../settings";
-import type { UsageSummaryDto } from "../../generated";
+import type { ProviderInfo, UsageSummaryDto } from "../../generated";
 import { TopBar } from "../../shell/top-bar";
 import { USAGE_NOW_MS } from "../../shell/usage-sample";
 import { createUsageSession } from "../../shell/usage-session";
@@ -28,6 +28,14 @@ export type UsageHarnessMode =
   | "shot"
   | "shot-empty";
 
+/** Installed but never set up: the popover must not list it. */
+const UNCONNECTED_PROVIDER: ProviderInfo = {
+  id: "opencode",
+  display_name: "opencode",
+  supports_mcp: true,
+  availability: "available",
+};
+
 /** Top-bar-only popover mount used by the usage harness entries. */
 function usagePopoverBar(summary: UsageSummaryDto | null) {
   return (
@@ -39,7 +47,8 @@ function usagePopoverBar(summary: UsageSummaryDto | null) {
         showBrand
         devMode={false}
         usage={USAGE_ACCOUNT}
-        usageProviders={USAGE_PROVIDERS}
+        usageProviders={[...USAGE_PROVIDERS, UNCONNECTED_PROVIDER]}
+        isProviderReady={(provider) => provider !== UNCONNECTED_PROVIDER.id}
         usageNowMs={USAGE_NOW_MS}
         todayTokens={summary?.today ?? null}
         keptOut={summary == null ? null : keptOutFromSummary(summary)}

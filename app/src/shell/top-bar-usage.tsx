@@ -10,6 +10,7 @@ import {
   usageProviderBlocks,
   type UsageMeterRow,
   type UsagePoolBlock,
+  type ProviderReady,
   type UsageProviderBlock,
 } from "./usage-format";
 
@@ -17,6 +18,8 @@ export type TopBarUsageProps = {
   readonly usage: readonly AccountUsageDto[];
   readonly providers: readonly ProviderInfo[];
   readonly nowMs?: number;
+  /** Hides providers that are not set up. Omitted: show all. */
+  readonly isReady?: ProviderReady;
   readonly todayTokens?: number | null;
   readonly keptOut?: {
     raw: number;
@@ -41,7 +44,7 @@ export function TopBarUsage(props: TopBarUsageProps) {
 
   return (
     <If
-      when={usageButtonVisible(props.usage, props.providers)}
+      when={usageButtonVisible(props.usage, props.providers, props.isReady)}
     >
       <Popover
         open={open()}
@@ -84,6 +87,7 @@ export function TopBarUsage(props: TopBarUsageProps) {
               props.usage,
               props.providers,
               props.nowMs ?? Date.now(),
+              props.isReady,
             )}
             key={(block: UsageProviderBlock) => block.provider}
           >

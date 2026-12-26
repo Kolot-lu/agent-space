@@ -58,6 +58,14 @@ test("a rejected switch reverts the label and shows the error", async () => {
   expect(hasText(app, "Sonnet 5.5")).toBe(false);
 });
 
+test("a long model list opens inside a scroll viewport", async () => {
+  const app = await openHarness("long");
+  await app.press("id:composer-model");
+  await app.waitFor("id:composer-model-option-model-1");
+  expect(app.shows("id:composer-model-scroll")).toBe(true);
+  expect(app.shows("id:composer-model-option-model-13")).toBe(true);
+});
+
 test("screenshots of the context meter and the model menu", async () => {
   if (SCREENSHOT_DIR === "") {
     return;
@@ -73,5 +81,10 @@ test("screenshots of the context meter and the model menu", async () => {
     await menu.press("id:composer-model");
     await menu.waitFor("id:composer-model-option-sonnet");
     await menu.screenshot(`${SCREENSHOT_DIR}/model-menu-${scheme}.png`);
+    const long = await open("./model-chips-harness-long.tsx", { ...SIZE, colorScheme: scheme });
+    await long.waitFor("id:composer-model");
+    await long.press("id:composer-model");
+    await long.waitFor("id:composer-model-option-model-1");
+    await long.screenshot(`${SCREENSHOT_DIR}/model-menu-long-${scheme}.png`);
   }
 });
