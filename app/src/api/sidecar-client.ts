@@ -87,7 +87,7 @@ export function createSidecarClient(options: SidecarClientOptions): SidecarClien
       return;
     }
     if (message.type === "welcome") {
-      reconnect.resetAttempts();
+      reconnect.markOpen();
       setStatus("open");
     } else if (message.type === "rejected") {
       setStatus("error");

@@ -105,6 +105,9 @@ export function connectDaemon(state: ConnectState, connect: ConnectOptions = {})
             state.onMismatch?.(client);
           }
         },
+        onDrop: ({ reason }) => {
+          state.detail.set(`connection lost: ${reason}`);
+        },
         onWelcome: (info) => {
           state.detail.set(`daemon ${info.daemonVersion}`);
           void loadDoctor(state, client);

@@ -1,4 +1,6 @@
-type Listener = (event?: { data?: unknown }) => void;
+type FakeEvent = { data?: unknown; code?: number; reason?: string; message?: string };
+
+type Listener = (event?: FakeEvent) => void;
 
 /**
  * Minimal in-memory WebSocket stand-in for unit tests (no real network).
@@ -62,7 +64,14 @@ export class FakeWebSocket {
     this.emit("error");
   }
 
-  private emit(type: string, event?: { data?: unknown }): void {
+  /** The connection ends from the other side, as a broken or refused frame ends it. */
+  simulateDrop(code: number, reason: string, message: string): void {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.emit("error", { message });
+    this.emit("close", { code, reason });
+  }
+
+  private emit(type: string, event?: FakeEvent): void {
     const set = this.listeners.get(type);
     if (!set) {
       return;

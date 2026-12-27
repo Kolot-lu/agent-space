@@ -40,11 +40,16 @@ export type DaemonClientOptions = {
   /** Id of the remote device this client talks to; omitted for this device. */
   device?: string;
   requestTimeoutMs?: number;
+  /** Injected for tests: reconnect waits and the time after which they start over. */
+  backoffMs?: readonly number[];
+  stableMs?: number;
   /** Injected for tests (mock WebSocket). */
   createSocket?: (url: string) => WebSocket;
   onStatus?: (status: ConnStatus) => void;
   onEvent?: (event: Event) => void;
   onError?: (error: DaemonError) => void;
+  /** A welcomed connection closed on its own: why, and when the client retries. */
+  onDrop?: (drop: { reason: string; retryMs: number | null }) => void;
   /** Sees every response outcome before the caller does. */
   onOutcome?: (outcome: Outcome) => void;
   onWelcome?: (info: {
@@ -54,6 +59,18 @@ export type DaemonClientOptions = {
     run: DaemonRunInfo;
   }) => void;
 };
+
+type CloseDetails = { readonly code?: number; readonly reason?: string };
+
+/** "code 1006, Space limit exceeded": whatever the socket said about why it closed. */
+function closeReason(close: CloseDetails | undefined, failure: string): string {
+  const parts = [
+    close?.code == null ? "" : `code ${close.code}`,
+    close?.reason ?? "",
+    failure,
+  ].filter((part) => part !== "");
+  return parts.length === 0 ? "no reason given" : parts.join(", ");
+}
 
 /**
  * Owns one daemon WebSocket: hello/auth, request correlation, event fan-out,
@@ -72,6 +89,8 @@ export function createDaemonClient(options: DaemonClientOptions) {
   let wanted = false;
   let generation = 0;
   let nextRequestId = 1;
+  /** The current socket got a welcome, so losing it is a drop worth reporting. */
+  let welcomed = false;
   const events = createEventHub();
   let maintenance = createMaintenanceSession(sendRaw);
 
@@ -102,6 +121,8 @@ export function createDaemonClient(options: DaemonClientOptions) {
 
   const reconnect = createReconnectScheduler({
     autoReconnect,
+    backoffMs: options.backoffMs,
+    stableMs: options.stableMs,
     isWanted: () => wanted,
     connect: () => {
       openSocket();
@@ -124,7 +145,8 @@ export function createDaemonClient(options: DaemonClientOptions) {
     }
     switch (message.type) {
       case "welcome":
-        reconnect.resetAttempts();
+        welcomed = true;
+        reconnect.markOpen();
         setStatus("open");
         options.onWelcome?.({
           protocolVersion: message.protocol_version,
@@ -191,6 +213,8 @@ export function createDaemonClient(options: DaemonClientOptions) {
   }
 
   function bindSocket(ws: WebSocket, gen: number): void {
+    let failure = "";
+    welcomed = false;
     ws.addEventListener("open", () => {
       if (gen !== generation) {
         return;
@@ -205,7 +229,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
       const data = (event as { data?: unknown }).data;
       handleServerMessage(String(data));
     });
-    ws.addEventListener("close", () => {
+    ws.addEventListener("close", (event) => {
       if (gen !== generation) {
         return;
       }
@@ -215,12 +239,19 @@ export function createDaemonClient(options: DaemonClientOptions) {
       if (status !== "error") {
         setStatus("closed");
       }
-      reconnect.schedule();
+      const retryMs = reconnect.schedule();
+      if (welcomed) {
+        welcomed = false;
+        const reason = closeReason(event as CloseDetails | undefined, failure);
+        console.warn(`kas: daemon connection lost: ${reason}`);
+        options.onDrop?.({ reason, retryMs });
+      }
     });
-    ws.addEventListener("error", () => {
+    ws.addEventListener("error", (event) => {
       if (gen !== generation) {
         return;
       }
+      failure = (event as { message?: string } | undefined)?.message ?? "";
       try {
         ws.close();
       } catch {

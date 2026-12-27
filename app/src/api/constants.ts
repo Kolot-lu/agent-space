@@ -20,9 +20,13 @@ export function defaultUiUrl(
 
 /**
  * Reconnect backoff (ms): 250 → 8s, then stay at the last step.
- * Attempt index is clamped; reset to 0 after a successful welcome.
+ * Attempt index is clamped; reset to 0 once a connection stayed open for
+ * {@link RECONNECT_STABLE_MS}.
  */
 export const RECONNECT_BACKOFF_MS: readonly number[] = [250, 500, 1000, 2000, 4000, 8000];
+
+/** How long after a welcome a connection counts as stable. */
+export const RECONNECT_STABLE_MS = 30_000;
 
 export const DEFAULT_CLIENT_NAME = "kas-ui";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
