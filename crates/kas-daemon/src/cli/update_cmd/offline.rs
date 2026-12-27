@@ -20,7 +20,7 @@ pub(super) async fn run(
     io: &mut Io<'_>,
 ) -> u8 {
     let Some(base) = &options.feed_base else {
-        return io.fail("no release feed is configured");
+        return io.fail(options.refusal.unwrap_or("no release feed is configured"));
     };
     let exe = options.exe_path();
     let feed = match HttpReleaseFeed::new(

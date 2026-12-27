@@ -31,6 +31,10 @@ pub(super) async fn run(bind: SocketAddr, token: &str, check: bool, io: &mut Io<
         return io.fail(reason);
     }
     let Some(next) = status.available.clone() else {
+        // A daemon that checks nothing would otherwise only claim to be up to date.
+        if let Some(reason) = &status.cannot_install_reason {
+            io.say(reason);
+        }
         return io.up_to_date(&status.current);
     };
     io.announce(&status.current, &next);

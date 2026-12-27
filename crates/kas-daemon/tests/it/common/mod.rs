@@ -7,6 +7,7 @@
 
 mod flow;
 mod flow_finish;
+mod kas_bin;
 mod lists;
 mod mcp;
 mod onboard;
@@ -23,6 +24,7 @@ pub(crate) use flow::{
 pub(crate) use flow_finish::{
     answer_worker_permission, assert_worker_negatives, complete_and_assert_review,
 };
+pub(crate) use kas_bin::test_kas;
 pub(crate) use lists::{agent_named, list_agents, list_pending_permissions, list_tasks};
 pub(crate) use mcp::{
     await_event, call_tool, call_tool_ok, field_after, initialize_session,

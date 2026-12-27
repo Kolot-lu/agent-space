@@ -1,7 +1,7 @@
 //! Executable swap, rollback, cleanup and restart over the runtime helpers.
 
 use super::bundle::{BUNDLED_REASON, is_bundled};
-use super::options::UpdateOptions;
+use super::options::{FROM_SOURCE, UpdateOptions};
 use kas_app::{AppError, AppResult, StagedUpdate, UpdateInstaller};
 use kas_runtime::update::{Os, can_install, cleanup_after_start, rollback, staged_path, swap};
 use kas_server::ShutdownHandle;
@@ -30,6 +30,7 @@ pub struct ExeInstaller {
     exe: PathBuf,
     os: Os,
     version: String,
+    refusal: Option<&'static str>,
     has_key: bool,
     data_dir: PathBuf,
     shutdown: ShutdownHandle,
@@ -49,6 +50,7 @@ impl ExeInstaller {
         Self {
             os: Os::from_triple(&options.triple),
             version: options.version.clone(),
+            refusal: options.refusal,
             has_key: options
                 .keys
                 .iter()
@@ -77,8 +79,11 @@ async fn blocking(
 #[async_trait::async_trait]
 impl UpdateInstaller for ExeInstaller {
     fn can_install(&self) -> Result<(), String> {
+        if let Some(reason) = self.refusal {
+            return Err(reason.to_owned());
+        }
         if self.version == "0.0.0" {
-            return Err("this is a development build; it does not update itself".to_owned());
+            return Err(FROM_SOURCE.to_owned());
         }
         if !self.has_key {
             return Err("this build has no update key".to_owned());

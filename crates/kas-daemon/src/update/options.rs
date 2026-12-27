@@ -12,11 +12,30 @@ pub const FEED_ENV: &str = "KAS_UPDATE_FEED";
 /// How long a new binary must run before the update counts as healthy.
 pub const HEALTH_DELAY: Duration = Duration::from_secs(30);
 
+/// Set to `1` by the release workflow while it compiles; no other build may update itself.
+const RELEASE_BUILD: Option<&str> = option_env!("KAS_RELEASE_BUILD");
+/// Set for an isolated development instance, which keeps apart from the installed one.
+const ISOLATED_ENV: &str = "KAS_DEV_ISOLATED";
+
+/// What a binary that the release workflow did not build says about updating.
+pub(super) const FROM_SOURCE: &str =
+    "this is a development build from source; it does not update itself";
+
+/// Why this process must not update itself, if it must not.
+fn refusal(release_build: Option<&str>, isolated: bool) -> Option<&'static str> {
+    if release_build != Some("1") {
+        return Some(FROM_SOURCE);
+    }
+    isolated.then_some("this is an isolated development instance; it does not update itself")
+}
+
 /// Settings of the self-update wiring. Tests build their own values.
 #[derive(Debug, Clone)]
 pub struct UpdateOptions {
     /// Base URL of the release feed; `None` turns checking off.
     pub feed_base: Option<String>,
+    /// Why nothing may be checked or installed; `None` for a released binary.
+    pub refusal: Option<&'static str>,
     /// Version of the running binary.
     pub version: String,
     /// Public keys the checksum list is verified against.
@@ -35,6 +54,7 @@ impl UpdateOptions {
     pub fn disabled() -> Self {
         Self {
             feed_base: None,
+            refusal: None,
             version: env!("CARGO_PKG_VERSION").to_owned(),
             keys: UPDATE_KEYS.to_vec(),
             exe: None,
@@ -43,7 +63,8 @@ impl UpdateOptions {
         }
     }
 
-    /// The production setup: GitHub Releases, or the feed named by `KAS_UPDATE_FEED`.
+    /// The production setup: GitHub Releases, or the feed named by `KAS_UPDATE_FEED`. A build
+    /// that did not come from the release workflow, or an isolated instance, gets no feed.
     #[must_use]
     pub fn from_env() -> Self {
         let base = std::env::var(FEED_ENV)
@@ -55,8 +76,11 @@ impl UpdateOptions {
         let exe = std::env::current_exe()
             .ok()
             .map(|exe| resolve_exe(&exe).unwrap_or(exe));
+        let isolated = std::env::var_os(ISOLATED_ENV).is_some_and(|value| !value.is_empty());
+        let refusal = refusal(RELEASE_BUILD, isolated);
         Self {
-            feed_base: Some(base),
+            feed_base: refusal.is_none().then_some(base),
+            refusal,
             exe,
             ..Self::disabled()
         }
@@ -76,7 +100,21 @@ impl UpdateOptions {
 
 #[cfg(test)]
 mod tests {
-    use super::UpdateOptions;
+    use super::{UpdateOptions, refusal};
+
+    #[test]
+    fn only_a_released_binary_outside_an_isolated_instance_may_update() {
+        assert_eq!(refusal(Some("1"), false), None);
+        for (release_build, isolated, reason) in [
+            (None, false, "development build"),
+            (Some(""), false, "development build"),
+            (None, true, "development build"),
+            (Some("1"), true, "isolated"),
+        ] {
+            let refused = refusal(release_build, isolated).expect("refused");
+            assert!(refused.contains(reason), "{refused}");
+        }
+    }
 
     #[test]
     fn the_production_options_carry_the_executable_captured_at_construction() {

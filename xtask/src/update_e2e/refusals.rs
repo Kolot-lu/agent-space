@@ -12,7 +12,7 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 /// Larger than the daemon accepts (200 MiB).
 const HUGE: u64 = 300 * 1024 * 1024;
 
-pub(super) const SCENARIOS: [(&str, Scenario); 9] = [
+pub(super) const SCENARIOS: [(&str, Scenario); 10] = [
     ("refused: bad signature", bad_signature),
     ("refused: signature by an unknown key", unknown_key),
     ("refused: wrong hash in SHA256SUMS", wrong_hash),
@@ -22,6 +22,7 @@ pub(super) const SCENARIOS: [(&str, Scenario); 9] = [
     ("refused: older version (downgrade)", downgrade),
     ("refused: same version (replay)", replay),
     ("refused: development build (0.0.0)", development_build),
+    ("refused: build from source", build_from_source),
 ];
 
 /// Publishes `releases`, runs `kas update --yes` on the installed binary and checks that it
@@ -134,6 +135,19 @@ fn development_build(context: &Context) -> Result {
     refused(
         context,
         binary,
+        &releases,
+        &Signing::Key(&context.key),
+        1,
+        "development build",
+    )
+}
+
+/// A release version does not make a binary a release build.
+fn build_from_source(context: &Context) -> Result {
+    let releases = [context.next_release()];
+    refused(
+        context,
+        &context.builds.from_source.binary,
         &releases,
         &Signing::Key(&context.key),
         1,

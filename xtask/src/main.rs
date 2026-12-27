@@ -12,6 +12,7 @@ mod dist;
 mod gen_ts;
 mod run;
 mod steps;
+mod test_kas;
 mod update_e2e;
 
 use args::{XtaskCommand, parse_args};

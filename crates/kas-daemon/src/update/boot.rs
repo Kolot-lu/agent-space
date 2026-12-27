@@ -103,7 +103,8 @@ pub fn restart_now(options: &UpdateOptions) -> anyhow::Error {
     }
 }
 
-/// Composes the daemon, rolling the update back first when the new binary cannot start.
+/// Composes the daemon, rolling the update back first when the new binary cannot start. A
+/// daemon that never updates has nothing to roll back.
 ///
 /// # Errors
 /// The compose error, or the failure to roll back (a successful rollback restarts the process
@@ -113,12 +114,18 @@ pub async fn compose_with_rollback(
 ) -> anyhow::Result<(crate::Composed, StartupAction)> {
     let data_dir = options.config.data_dir.clone();
     let update = options.config.update.clone();
-    let action = begin(&data_dir).await;
+    let updates = update.refusal.is_none();
+    let action = if updates {
+        begin(&data_dir).await
+    } else {
+        StartupAction::Normal
+    };
     if let StartupAction::Rollback { reason } = &action {
         return Err(rollback_and_restart(&update, &data_dir, reason).await);
     }
     match crate::compose(options).await {
         Ok(composed) => Ok((composed, action)),
+        Err(err) if !updates => Err(err),
         Err(err) => match store_failed(&data_dir, &err).await {
             StartupAction::Rollback { reason } => {
                 Err(rollback_and_restart(&update, &data_dir, &reason).await)
@@ -135,7 +142,9 @@ pub async fn start_background(runtime: &UpdateRuntime, action: &StartupAction) {
     if *action == StartupAction::Watch {
         watch_health(runtime);
     }
-    spawn_scheduler(Arc::clone(&runtime.service));
+    if runtime.options.refusal.is_none() {
+        spawn_scheduler(Arc::clone(&runtime.service));
+    }
 }
 
 /// After the store is open and crashed agents are recovered: resumes the agents of an update.

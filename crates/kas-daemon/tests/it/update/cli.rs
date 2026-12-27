@@ -224,3 +224,21 @@ async fn a_running_daemon_is_asked_instead_of_updating_in_place() {
     assert_eq!(run.code, 0, "{}", run.err);
     assert!(run.out.contains(NEXT), "{}", run.out);
 }
+
+#[tokio::test]
+async fn a_build_from_source_says_it_does_not_update_itself() {
+    let host = host();
+    let mut options = options_for(None, host.exe.clone(), 1);
+    options.refusal = Some("this is a development build from source; it does not update itself");
+
+    let run = kas_update(
+        offline_args(host.data.path(), false, true),
+        options,
+        "",
+        false,
+    )
+    .await;
+
+    assert_eq!(run.code, 1);
+    assert!(run.err.contains("does not update itself"), "{}", run.err);
+}

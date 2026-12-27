@@ -157,12 +157,10 @@ impl Host {
         self.runs.set(n + 1);
         let log = self.logs.join(format!("run-{n}.log"));
         let file = File::create(&log).map_err(io_error)?;
-        let mut command = Command::new(&self.exe);
+        let mut command = crate::test_kas::command(&self.exe);
         command
             .args(args)
             .env("KAS_UPDATE_FEED", &self.feed)
-            .env_remove("KAS_UI_TOKEN")
-            .env_remove("KAS_SUPERVISED")
             .stdin(Stdio::null())
             .stdout(file.try_clone().map_err(io_error)?)
             .stderr(file);
