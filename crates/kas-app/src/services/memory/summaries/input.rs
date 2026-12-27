@@ -4,7 +4,7 @@ use super::MemoryService;
 use super::Walk;
 use crate::AppResult;
 use crate::services::memory::render_symbol;
-use kas_domain::{CodeMapSlice, FileIndex, Symbol};
+use kas_domain::{CodeMapSlice, Symbol};
 use std::collections::HashMap;
 
 /// Token budget passed to `code_map` when collecting signatures.
@@ -76,16 +76,6 @@ impl MemoryService {
         self.code_map(walk.project, Some(walk.repo), prefix, CODE_MAP_TOKENS)
             .await
     }
-
-    /// Immediate child folders of `path` inferred from indexed file paths of this repo.
-    pub(super) async fn child_folders(&self, walk: &Walk, path: &str) -> AppResult<Vec<String>> {
-        let files = self.memory.code_map.files(walk.project).await?;
-        let mine: Vec<FileIndex> = files
-            .into_iter()
-            .filter(|file| file.repo == Some(walk.repo))
-            .collect();
-        Ok(direct_children(path, &mine))
-    }
 }
 
 /// Takes the best symbol of each top-level folder in turn, so one folder cannot fill the list.
@@ -123,10 +113,11 @@ fn file_in_folder(file: &str, folder: &str) -> bool {
     }
 }
 
-fn direct_children(folder: &str, files: &[FileIndex]) -> Vec<String> {
+/// Immediate child folders of `folder` inferred from indexed file paths.
+pub(super) fn direct_children(folder: &str, files: &[String]) -> Vec<String> {
     let mut children = Vec::new();
     for file in files {
-        if let Some(child) = child_of(folder, &file.path)
+        if let Some(child) = child_of(folder, file)
             && !children.iter().any(|seen| seen == &child)
         {
             children.push(child);

@@ -3,7 +3,7 @@
 use super::ContextService;
 use super::relevance::{self, Scored, TaskTerms};
 use super::text::{pack_item, pack_section, pack_symbol_line, parent_folder, unique_folders};
-use crate::AppResult;
+use crate::{AppError, AppResult};
 use kas_domain::{PackItem, PackSection, PackSectionKind, PackSource, Project, RepoId, Task};
 
 /// Folders taken from task files or the best symbol matches.
@@ -38,7 +38,12 @@ impl ContextService {
         );
         let symbols = self.memory.indexed_symbols(task.project_id(), repo).await?;
         let area = self.role_area(task, project).await?;
-        let mut ranked = relevance::rank(symbols, &TaskTerms::of(task), &area);
+        let terms = TaskTerms::of(task);
+        // A large code map takes long enough to stall other requests, far more in a debug build.
+        let mut ranked =
+            tokio::task::spawn_blocking(move || relevance::rank(symbols, &terms, &area))
+                .await
+                .map_err(|err| AppError::Runtime(format!("ranking task context: {err}")))?;
         let folders = if named.is_empty() {
             ranked.retain(|item| item.score > 0.0);
             matched_folders(&ranked)

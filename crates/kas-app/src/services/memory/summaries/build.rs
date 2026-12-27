@@ -1,6 +1,7 @@
 //! Bottom-up summary refresh cached by git tree hash.
 
 use super::MemoryService;
+use super::input::direct_children;
 use crate::ports::SummaryRequest;
 use crate::services::lookup::{load_project, not_found};
 use crate::{AppError, AppEvent, AppResult};
@@ -24,6 +25,8 @@ pub(crate) struct Walk {
     pub(super) project: ProjectId,
     pub(super) repo: RepoId,
     root: PathBuf,
+    /// Indexed file paths of the repository, read once for the whole walk.
+    pub(super) files: Vec<String>,
     calls: u32,
 }
 
@@ -45,10 +48,12 @@ impl MemoryService {
             if only.is_some_and(|wanted| repo.id() != wanted) {
                 continue;
             }
+            let files = self.memory.code_map.file_blobs(project, repo.id()).await?;
             let mut walk = Walk {
                 project,
                 repo: repo.id(),
                 root: repo.path().to_path_buf(),
+                files: files.into_iter().map(|(path, _)| path).collect(),
                 calls: 0,
             };
             let view = self.build_summary(&mut walk, &folder, 0).await?;
@@ -97,7 +102,7 @@ impl MemoryService {
     }
 
     async fn summary_input(&self, walk: &mut Walk, path: &str, depth: usize) -> AppResult<String> {
-        let children = self.child_folders(walk, path).await?;
+        let children = direct_children(path, &walk.files);
         let mut built = Vec::new();
         for child in children {
             let text = self.child_text(walk, &child, depth).await?;

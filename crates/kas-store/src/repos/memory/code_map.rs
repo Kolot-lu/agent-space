@@ -172,12 +172,14 @@ impl CodeMapRepo for SqliteCodeMapRepo {
     ) -> AppResult<Vec<Symbol>> {
         let project = project.to_string();
         let repo = repo.map(|id| id.to_string());
-        let rows = blocking(&self.db, move |conn| {
-            load_outline_rows(conn, &project, repo)
+        let db = self.db.clone();
+        tokio::task::spawn_blocking(move || {
+            // The guard is a temporary: the shared connection is free before decoding starts.
+            let rows = load_outline_rows(&*db.lock()?, &project, repo)?;
+            decode_outlines(rows)
         })
-        .await?;
-        // Decoded and sorted here, after the shared connection is free again.
-        decode_outlines(rows)
+        .await
+        .map_err(StoreError::from)?
     }
 
     async fn top_folders(&self, project: ProjectId) -> AppResult<Vec<String>> {
