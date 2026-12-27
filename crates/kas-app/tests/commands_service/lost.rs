@@ -147,3 +147,21 @@ async fn a_broken_journal_does_not_fail_a_command() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_removed_agent_gets_no_note_about_lost_commands() {
+    let fx = fixture().await;
+    let mut agent = seed_idle_agent(&fx, "worker").await;
+    fx.runner.push_script(long_script(1));
+    let run = run_heavy(&fx, Some(agent.id()), WaitMode::Notify).await;
+    await_status(&fx.service, run.id(), running).await;
+    fx.service.shutdown().await;
+    agent.apply(kas_domain::AgentCommand::Stop).unwrap();
+    agent.remove(time::OffsetDateTime::UNIX_EPOCH).unwrap();
+    fx.deps.agents.save(&agent).await.unwrap();
+
+    restarted(&fx).report_lost().await.unwrap();
+
+    assert_eq!(fx.deliverer.notices(), []);
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+}

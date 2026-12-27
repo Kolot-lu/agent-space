@@ -261,3 +261,22 @@ async fn a_session_that_does_not_close_keeps_no_other_agent_from_being_saved() {
         assert!(fx.connector.session(id).unwrap().record().closed);
     }
 }
+
+#[tokio::test]
+async fn crash_recovery_leaves_removed_agents_alone() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    // Created with a workspace is what recovery would queue a start for.
+    let mut agent = seed_agent(&fx, project.id(), "gone", AgentStatus::Created, None).await;
+    agent.set_workspace(kas_domain::AgentWorkspace::InPlace {
+        cwd: project.root().to_path_buf(),
+    });
+    agent.remove(fx.deps.clock.now()).unwrap();
+    fx.deps.agents.save(&agent).await.unwrap();
+    let service = agents(&fx);
+
+    let recovered = service.recover_after_crash().await.unwrap();
+
+    assert_eq!(recovered, []);
+    assert_eq!(service.slots_snapshot().2.len(), 0);
+}

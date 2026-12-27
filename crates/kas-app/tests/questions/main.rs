@@ -409,3 +409,31 @@ async fn wait_open(fx: &support::Fx) -> kas_domain::QuestionId {
     }
     panic!("question was not filed");
 }
+
+#[tokio::test]
+async fn removing_the_asker_cancels_its_open_question() {
+    let fx = fx().await;
+    let id = filed_id(
+        fx.service
+            .ask(fx.worker, "Which branch?".into(), None, false)
+            .await
+            .expect("ask"),
+    );
+    fx.deps
+        .bus
+        .publish(kas_app::AppEvent::AgentDeleted { id: fx.worker });
+    let mut status = QuestionStatus::Open;
+    for _ in 0..100 {
+        status = fx
+            .service
+            .get(ProjectScope::Owner, id)
+            .await
+            .expect("question")
+            .status();
+        if status == QuestionStatus::Cancelled {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(status, QuestionStatus::Cancelled);
+}

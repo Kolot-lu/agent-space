@@ -108,6 +108,32 @@ async fn token_budget_stops_and_reports_use() {
 }
 
 #[tokio::test]
+async fn tokens_of_a_removed_agent_still_count() {
+    let fx = fixture().await;
+    set_budget(&fx, AutonomyMode::Auto, Some(100), None).await;
+    let mut agent = fx
+        .deps
+        .agents
+        .get(fx.worker)
+        .await
+        .expect("load")
+        .expect("agent");
+    agent.record_usage(TokenUsage {
+        input: 40,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+    });
+    if !agent.status().is_terminal() {
+        agent.apply(kas_domain::AgentCommand::Stop).expect("stop");
+    }
+    agent.remove(fx.deps.clock.now()).expect("remove");
+    fx.deps.agents.save(&agent).await.expect("save");
+
+    assert_eq!(snapshot(&fx).await.tokens_used, 40);
+}
+
+#[tokio::test]
 async fn time_budget_stops_and_resume_resets_clock() {
     let fx = fixture().await;
     set_budget(&fx, AutonomyMode::Manual, None, Some(2)).await;
