@@ -2,11 +2,13 @@
 
 mod current;
 mod estimate;
+mod hand_in;
 mod links;
 mod status;
 
 pub use current::{ambiguous_tasks, current_task};
 pub use estimate::{Estimate, TaskSize};
+pub use hand_in::HandIn;
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
 
 use crate::{
@@ -53,6 +55,8 @@ pub struct Task {
     finished_at: Option<OffsetDateTime>,
     #[serde(default)]
     import_source: Option<SourceRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    hand_ins: Vec<HandIn>,
 }
 
 impl Task {
@@ -82,6 +86,7 @@ impl Task {
             started_at: None,
             finished_at: None,
             import_source: None,
+            hand_ins: Vec::new(),
         }
     }
 
@@ -176,6 +181,24 @@ impl Task {
     pub fn apply(&mut self, command: TaskCommand) -> Result<(), DomainError> {
         self.status = self.status.transition(command)?;
         Ok(())
+    }
+
+    /// Commits handed in for review, one per writable checkout. Empty for tasks that were
+    /// never handed in from a worktree.
+    #[must_use]
+    pub fn hand_ins(&self) -> &[HandIn] {
+        &self.hand_ins
+    }
+
+    /// The commit handed in from `repo`.
+    #[must_use]
+    pub fn hand_in(&self, repo: crate::RepoId) -> Option<&HandIn> {
+        self.hand_ins.iter().find(|item| item.repo == repo)
+    }
+
+    /// Replaces the handed-in commits.
+    pub fn set_hand_ins(&mut self, hand_ins: Vec<HandIn>) {
+        self.hand_ins = hand_ins;
     }
 
     /// Sets or clears the phase.

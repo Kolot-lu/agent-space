@@ -30,8 +30,9 @@ pub struct CompleteArgs {
 /// What `complete_task` did with the report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Completion {
-    /// The task went to review and the report is stored on it.
-    Filed(Box<Task>, Box<Report>),
+    /// The task went to review and the report is stored on it. The note says when the
+    /// earlier handed-in commit was kept.
+    Filed(Box<Task>, Box<Report>, Option<String>),
     /// The agent has no open task, so the text went to the coordinator as plain mail.
     NoOpenTask {
         /// `false` when the project has no coordinator to read it.
@@ -44,7 +45,7 @@ impl Completion {
     #[must_use]
     pub fn filed(self) -> Option<(Task, Report)> {
         match self {
-            Self::Filed(task, report) => Some((*task, *report)),
+            Self::Filed(task, report, _) => Some((*task, *report)),
             Self::NoOpenTask { .. } => None,
         }
     }
@@ -144,9 +145,9 @@ impl ReportService {
         draft.validate()?;
         let summary =
             crate::services::secrets::mask_project_text(&self.deps, project, args.summary).await?;
-        let task = self
+        let (task, kept) = self
             .tasks
-            .complete(
+            .complete_noting(
                 crate::ProjectScope::Project(project),
                 assigned.id(),
                 summary,
@@ -160,7 +161,7 @@ impl ReportService {
         {
             tracing::warn!(%err, "reviewer on_task_in_review failed");
         }
-        Ok(Completion::Filed(Box::new(task), Box::new(report)))
+        Ok(Completion::Filed(Box::new(task), Box::new(report), kept))
     }
 
     async fn deliver_unfiled(&self, agent: &Agent, args: CompleteArgs) -> AppResult<bool> {

@@ -22,6 +22,7 @@ pub(crate) fn task_review(review: &AppReview) -> TaskReview {
             .agent
             .map(|id| kas_protocol::AgentId::new(id.to_string())),
         target: review_target(&review.target),
+        may_include: (!review.may_include.is_empty()).then(|| review.may_include.clone()),
     }
 }
 

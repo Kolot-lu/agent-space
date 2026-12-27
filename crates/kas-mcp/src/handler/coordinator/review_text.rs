@@ -180,6 +180,15 @@ pub(super) fn format_rollback_outcome(outcome: &RollbackOutcome) -> String {
 }
 
 pub(super) fn format_task_review(review: &TaskReview) -> String {
+    let mut text = format_review_target(review);
+    if !review.may_include.is_empty() {
+        text.push_str("\nThe diff may also contain work of these unapproved tasks: ");
+        text.push_str(&review.may_include.join(", "));
+    }
+    text
+}
+
+fn format_review_target(review: &TaskReview) -> String {
     match &review.target {
         ReviewTarget::NoAssignee => format!(
             "{}: no assignee (approve marks done only)",

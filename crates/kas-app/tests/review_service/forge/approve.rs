@@ -145,3 +145,11 @@ async fn pr_on_approve_off_keeps_the_local_path() {
     assert!(matches!(outcome, ApproveOutcome::Done { .. }));
     assert_eq!(fx.forge.count("create_pr"), 0);
 }
+
+#[tokio::test]
+async fn the_pull_request_gets_the_handed_in_commit() {
+    let fx = forge_fx().await;
+    let task = approved(&fx).await;
+    let point = task.hand_ins()[0].commit.clone();
+    assert_eq!(fx.fx.workspace.used_hand_ins(), [point]);
+}

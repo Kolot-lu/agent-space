@@ -3,8 +3,8 @@
 use super::FakeWorkspace;
 use crate::ports::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome, Workspace,
-    WorktreeRemoval,
+    HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
+    Workspace, WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -116,6 +116,79 @@ impl Workspace for FakeWorkspace {
             return result;
         }
         Ok(MergeOutcome::NothingToMerge)
+    }
+
+    async fn record_hand_in(&self, _worktree: &Path, _message: &str) -> AppResult<HandInHead> {
+        Ok(self.hand_ins.record())
+    }
+
+    async fn keep_commit(&self, repo: &Path, task: &str, commit: &str) -> AppResult<()> {
+        self.hand_ins.keep(repo, task, commit);
+        Ok(())
+    }
+
+    async fn release_commit(&self, repo: &Path, task: &str) -> AppResult<()> {
+        self.hand_ins.release(repo, task);
+        Ok(())
+    }
+
+    async fn commit_exists(&self, _repo: &Path, commit: &str) -> AppResult<bool> {
+        Ok(self.hand_ins.exists(commit))
+    }
+
+    async fn is_ancestor(&self, _repo: &Path, commit: &str, _rev: &str) -> AppResult<bool> {
+        Ok(self.hand_ins.is_merged(commit))
+    }
+
+    async fn commit_review(
+        &self,
+        repo: &Path,
+        _branch: &str,
+        target: &str,
+        _commit: &str,
+    ) -> AppResult<BranchReview> {
+        self.branch_review(repo, repo, target).await
+    }
+
+    async fn merge_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<MergeOutcome> {
+        self.hand_ins.used(commit);
+        let outcome = self.merge_branch(repo, repo, target, message).await?;
+        if matches!(
+            outcome,
+            MergeOutcome::Merged { .. } | MergeOutcome::NothingToMerge
+        ) {
+            self.hand_ins.merged(commit);
+        }
+        Ok(outcome)
+    }
+
+    async fn candidate_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome> {
+        self.hand_ins.used(commit);
+        self.merge_candidate(repo, repo, target, message).await
+    }
+
+    async fn push_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        branch: &str,
+        remote: &str,
+        auth: Option<&PushAuth>,
+    ) -> AppResult<PushOutcome> {
+        self.hand_ins.used(commit);
+        self.pushes.record(repo, branch, remote, auth)
     }
 
     async fn target_dirty(&self, _repo: &Path, _target: &str) -> AppResult<Vec<String>> {

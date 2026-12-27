@@ -10,8 +10,8 @@ mod sync;
 use crate::RuntimeError;
 use kas_app::{
     AdvanceOutcome, AppResult, BranchReview, CandidateOutcome, Checkpoint, CheckpointList,
-    FileChange, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
-    Workspace, WorktreeRemoval,
+    FileChange, HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout,
+    SyncOutcome, Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -127,6 +127,67 @@ impl Workspace for GitWorkspace {
         message: &str,
     ) -> AppResult<MergeOutcome> {
         super::merge::merge_branch(repo, worktree, target, message).await
+    }
+
+    async fn record_hand_in(&self, worktree: &Path, message: &str) -> AppResult<HandInHead> {
+        super::hand_in::record_hand_in(worktree, message).await
+    }
+
+    async fn keep_commit(&self, repo: &Path, task: &str, commit: &str) -> AppResult<()> {
+        super::hand_in::keep_commit(repo, task, commit).await
+    }
+
+    async fn release_commit(&self, repo: &Path, task: &str) -> AppResult<()> {
+        super::hand_in::release_commit(repo, task).await
+    }
+
+    async fn commit_exists(&self, repo: &Path, commit: &str) -> AppResult<bool> {
+        super::hand_in::commit_exists(repo, commit).await
+    }
+
+    async fn is_ancestor(&self, repo: &Path, commit: &str, rev: &str) -> AppResult<bool> {
+        super::helpers::is_ancestor(repo, commit, rev, &[]).await
+    }
+
+    async fn commit_review(
+        &self,
+        repo: &Path,
+        branch: &str,
+        target: &str,
+        commit: &str,
+    ) -> AppResult<BranchReview> {
+        super::hand_in::commit_review(repo, branch, target, commit).await
+    }
+
+    async fn merge_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<MergeOutcome> {
+        super::hand_in::merge_commit(repo, commit, target, message).await
+    }
+
+    async fn candidate_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome> {
+        super::hand_in::candidate_commit(repo, commit, target, message).await
+    }
+
+    async fn push_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        branch: &str,
+        remote: &str,
+        auth: Option<&PushAuth>,
+    ) -> AppResult<PushOutcome> {
+        super::push::push_commit_inner(repo, commit, branch, remote, auth).await
     }
 
     async fn target_dirty(&self, repo: &Path, target: &str) -> AppResult<Vec<String>> {

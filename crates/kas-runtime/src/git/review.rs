@@ -44,7 +44,7 @@ pub(super) async fn branch_review(
     })
 }
 
-async fn count_ahead(worktree: &Path, target: &str, branch: &str) -> AppResult<u32> {
+pub(super) async fn count_ahead(worktree: &Path, target: &str, branch: &str) -> AppResult<u32> {
     let range = format!("{target}..{branch}");
     let out = git(worktree, &["rev-list", "--count", &range])
         .await

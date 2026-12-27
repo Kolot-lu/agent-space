@@ -70,7 +70,7 @@ pub(super) async fn commit_worktree_if_dirty(
     Ok(true)
 }
 
-async fn merge_clean(
+pub(super) async fn merge_clean(
     repo: &Path,
     worktree: &Path,
     target: &str,

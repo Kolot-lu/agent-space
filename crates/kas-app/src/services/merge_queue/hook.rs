@@ -69,6 +69,7 @@ impl ReviewService {
             branch_target,
         );
         self.notify_coordinator(task.project_id(), note).await;
+        crate::services::hand_in::release(&self.deps, &done).await;
         if let Some(checkpoints) = &self.checkpoints
             && let Err(err) = checkpoints.prune().await
         {

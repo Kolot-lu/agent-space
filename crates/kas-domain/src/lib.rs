@@ -172,8 +172,8 @@ pub use storage::{
     classify_worktree, is_cache_dir_name,
 };
 pub use task::{
-    Estimate, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus, ambiguous_tasks,
-    current_task,
+    Estimate, HandIn, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus,
+    ambiguous_tasks, current_task,
 };
 pub use tooling::{
     EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,

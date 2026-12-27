@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub use super::workspace_types::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
+    HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
     WorktreeRemoval,
 };
 
@@ -123,6 +123,90 @@ pub trait Workspace: Send + Sync {
         target: &str,
         message: &str,
     ) -> AppResult<MergeOutcome>;
+
+    /// Commits a dirty agent worktree on its own branch and returns that branch and its head:
+    /// the hand-in point of a task.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] when git has no identity for the commit, or
+    /// [`crate::AppError::Runtime`] when the worktree is not on a branch or git fails.
+    async fn record_hand_in(&self, worktree: &Path, message: &str) -> AppResult<HandInHead>;
+
+    /// Keeps `commit` alive in `repo` under `refs/kas/hand-in/<task>`, whatever happens to
+    /// the branch it was made on.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Validation`] for an invalid task id component, or
+    /// [`crate::AppError::Runtime`] when git fails.
+    async fn keep_commit(&self, repo: &Path, task: &str, commit: &str) -> AppResult<()>;
+
+    /// Removes the ref made by [`Self::keep_commit`]; a missing ref is not an error.
+    ///
+    /// # Errors
+    /// As [`Self::keep_commit`].
+    async fn release_commit(&self, repo: &Path, task: &str) -> AppResult<()>;
+
+    /// True when `repo` still has the commit object.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git cannot run.
+    async fn commit_exists(&self, repo: &Path, commit: &str) -> AppResult<bool>;
+
+    /// True when `commit` exists and is contained in `rev` (a branch or commit of `repo`).
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git cannot run.
+    async fn is_ancestor(&self, repo: &Path, commit: &str, rev: &str) -> AppResult<bool>;
+
+    /// [`Self::branch_review`] of a recorded `commit`: later commits and dirty files of the
+    /// agent are left out. `branch` only labels the result.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn commit_review(
+        &self,
+        repo: &Path,
+        branch: &str,
+        target: &str,
+        commit: &str,
+    ) -> AppResult<BranchReview>;
+
+    /// [`Self::merge_branch`] of a recorded `commit`. Never touches the agent's worktree.
+    ///
+    /// # Errors
+    /// As [`Self::merge_branch`].
+    async fn merge_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<MergeOutcome>;
+
+    /// [`Self::merge_candidate`] of a recorded `commit`. Never touches the agent's worktree.
+    ///
+    /// # Errors
+    /// As [`Self::merge_candidate`].
+    async fn candidate_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+        message: &str,
+    ) -> AppResult<CandidateOutcome>;
+
+    /// [`Self::push_branch`] that pushes a recorded `commit` as `refs/heads/<branch>`.
+    ///
+    /// # Errors
+    /// As [`Self::push_branch`].
+    async fn push_commit(
+        &self,
+        repo: &Path,
+        commit: &str,
+        branch: &str,
+        remote: &str,
+        auth: Option<&PushAuth>,
+    ) -> AppResult<PushOutcome>;
 
     /// Dirty paths in the user's `repo` checkout when `target` is the checked-out branch.
     ///

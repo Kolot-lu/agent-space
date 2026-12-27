@@ -64,6 +64,13 @@ async fn thread_becomes_a_fix_task_that_pushes_and_resolves_on_approve() {
     assert_eq!(fx.forge.resolved(), vec!["t1".to_owned()]);
     assert_eq!(status(&fx, &fix).await, TaskStatus::Done);
     assert_eq!(links_of(&fx, is_thread).await[0].state(), PrState::Closed);
+    // Approving the original again must push the fix, not the commit it was handed in with.
+    let tasks = &fx.fx.tasks;
+    let commit = |id| async move {
+        let task = tasks.get(ProjectScope::Owner, id).await.expect("task");
+        task.hand_ins()[0].commit.clone()
+    };
+    assert_eq!(commit(original.id()).await, commit(fix.id()).await);
 }
 
 #[tokio::test]

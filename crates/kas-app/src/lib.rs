@@ -34,7 +34,7 @@ pub use ports::{
     DeviceProfile, DoctorReport, EnvDenyStyle, EnvGuardFiles, EnvGuardOutcome, EventLog, EventSink,
     FeedRepo, FileChange, FolderScan, FolderScanner, ForgeAccount, ForgeAuth, ForgeCheck,
     ForgeCheckRef, ForgeCi, ForgeClient, ForgeIssue, ForgeLinkRepo, ForgePr, ForgeThread,
-    GateFailure, HostFacts, HostProbe, IdGen, ImportedSkill, IndexPace, InstallPlan,
+    GateFailure, HandInHead, HostFacts, HostProbe, IdGen, ImportedSkill, IndexPace, InstallPlan,
     InstallPlanner, InstallProgress, InstallStep, LaunchMcpServer, LaunchPrep, LaunchSpec,
     LaunchTransport, LimitState, LimitTimerRepo, LimitsMode, McpAccess, McpEndpoint, McpToolset,
     MergeOutcome, MergeQueueRepo, MergeResult, MessageDeliverer, MessageRepo, ModelCatalogRepo,

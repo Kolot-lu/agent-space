@@ -110,10 +110,17 @@ impl ReviewService {
         let task = self.load_task(scope, task).await?;
         let agent = task.assignee();
         let target = self.resolve_target(&task).await?;
+        let may_include = match resolve_agent_checkouts(&self.deps, &task).await? {
+            CheckoutResolution::Worktrees { checkouts, .. } => {
+                crate::services::hand_in::may_include(&self.deps, &task, &checkouts).await?
+            }
+            _ => Vec::new(),
+        };
         Ok(TaskReview {
             task,
             agent,
             target,
+            may_include,
         })
     }
 
@@ -229,11 +236,8 @@ impl ReviewService {
             CheckoutResolution::Worktrees { checkouts, .. } => {
                 let mut repos = Vec::with_capacity(checkouts.len());
                 for paths in checkouts {
-                    let review = self
-                        .deps
-                        .workspace
-                        .branch_review(&paths.repo, &paths.worktree, &paths.default_branch)
-                        .await?;
+                    let review =
+                        crate::services::hand_in::review_checkout(&self.deps, task, &paths).await?;
                     repos.push(RepoReview {
                         repo: paths.repo_id,
                         repo_name: paths.repo_name,

@@ -18,4 +18,8 @@ agent?: AgentId,
 /**
  * Merge target classification.
  */
-target: ReviewTarget, };
+target: ReviewTarget, 
+/**
+ * Other unapproved tasks of the agent whose work may be part of the diff.
+ */
+may_include?: Array<string>, };

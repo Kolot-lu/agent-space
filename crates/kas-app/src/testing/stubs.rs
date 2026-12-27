@@ -118,6 +118,71 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
+    async fn record_hand_in(
+        &self,
+        _worktree: &Path,
+        _message: &str,
+    ) -> AppResult<crate::ports::HandInHead> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn keep_commit(&self, _repo: &Path, _task: &str, _commit: &str) -> AppResult<()> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn release_commit(&self, _repo: &Path, _task: &str) -> AppResult<()> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn commit_exists(&self, _repo: &Path, _commit: &str) -> AppResult<bool> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn is_ancestor(&self, _repo: &Path, _commit: &str, _rev: &str) -> AppResult<bool> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn commit_review(
+        &self,
+        _repo: &Path,
+        _branch: &str,
+        _target: &str,
+        _commit: &str,
+    ) -> AppResult<BranchReview> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn merge_commit(
+        &self,
+        _repo: &Path,
+        _commit: &str,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<MergeOutcome> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn candidate_commit(
+        &self,
+        _repo: &Path,
+        _commit: &str,
+        _target: &str,
+        _message: &str,
+    ) -> AppResult<crate::ports::CandidateOutcome> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
+    async fn push_commit(
+        &self,
+        _repo: &Path,
+        _commit: &str,
+        _branch: &str,
+        _remote: &str,
+        _auth: Option<&crate::ports::PushAuth>,
+    ) -> AppResult<crate::ports::PushOutcome> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
     async fn target_dirty(&self, _repo: &Path, _target: &str) -> AppResult<Vec<String>> {
         Err(AppError::Runtime("stub".into()))
     }

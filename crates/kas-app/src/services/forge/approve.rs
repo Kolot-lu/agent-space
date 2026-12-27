@@ -8,7 +8,7 @@ use crate::ports::PushOutcome;
 use crate::services::agent_worktree::ResolvedWorktree;
 use crate::services::review::{ApproveOutcome, OpenedPr, RepoFiles, RepoReview, ReviewService};
 use crate::{AppError, AppResult, CandidateOutcome};
-use kas_domain::{ForgeLink, ForgeLinkKind, PrState, RepoId, Task};
+use kas_domain::{ForgeLink, ForgeLinkKind, PrState, RepoId, Task, TaskId};
 use std::sync::Arc;
 
 pub(super) type Pair<'a> = (&'a RepoReview, &'a ResolvedWorktree);
@@ -39,6 +39,14 @@ impl ReviewService {
     /// Binds the forge service used by approve for mapped repositories.
     pub fn bind_forge(&self, forge: Arc<ForgeService>) {
         *crate::services::lock(&self.forge) = Some(forge);
+    }
+
+    /// Tasks whose pull requests `task` fixes; their work may be merged along with it.
+    pub(crate) async fn fixed_tasks(&self, task: &Task) -> AppResult<Vec<TaskId>> {
+        let Some(forge) = crate::services::lock(&self.forge).clone() else {
+            return Ok(Vec::new());
+        };
+        forge.fixed_tasks(task).await
     }
 
     pub(crate) async fn forge_approval(
@@ -176,21 +184,28 @@ impl ForgeService {
     async fn push(
         &self,
         ctx: &Ctx,
+        task: &Task,
         review: &RepoReview,
         paths: &ResolvedWorktree,
         repo: &MappedRepo,
     ) -> AppResult<PushOutcome> {
         let remote = push_url(&ctx.auth.api_base, &repo.slug);
-        self.deps
-            .workspace
-            .push_branch(
-                &paths.repo,
-                &paths.worktree,
-                &review.review.branch,
-                &remote,
-                Some(&ctx.push_auth()),
-            )
-            .await
+        let auth = ctx.push_auth();
+        let branch = &review.review.branch;
+        match task.hand_in(repo.repo) {
+            Some(point) => {
+                self.deps
+                    .workspace
+                    .push_commit(&paths.repo, &point.commit, branch, &remote, Some(&auth))
+                    .await
+            }
+            None => {
+                self.deps
+                    .workspace
+                    .push_branch(&paths.repo, &paths.worktree, branch, &remote, Some(&auth))
+                    .await
+            }
+        }
     }
 
     async fn push_refused(
@@ -237,7 +252,7 @@ impl ForgeService {
         if let Some(stop) = self.commit_pending(task, review, paths).await? {
             return Ok(Err(Step::Stop(stop)));
         }
-        match self.push(ctx, review, paths, repo).await? {
+        match self.push(ctx, task, review, paths, repo).await? {
             PushOutcome::Pushed { sha } => Ok(Ok(sha)),
             PushOutcome::Rejected { reason } => Ok(Err(self
                 .push_refused(ctx, task, review, repo, open, &reason)

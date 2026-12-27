@@ -3,7 +3,9 @@
 use super::checks;
 use super::outcome;
 use super::service::MergeQueueService;
-use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
+use crate::services::agent_worktree::{
+    CheckoutResolution, ResolvedWorktree, resolve_agent_checkouts,
+};
 use crate::{AdvanceOutcome, AppResult, CandidateOutcome};
 use kas_domain::{MAX_ADVANCE_ATTEMPTS, MergeEntry, MergeFailure, MergeStep, ProjectId, RepoId};
 use std::path::PathBuf;
@@ -77,13 +79,22 @@ async fn build_candidate(
     service: &MergeQueueService,
     entry: &MergeEntry,
 ) -> AppResult<CandidateOutcome> {
-    let paths = checkout_paths(service, entry).await?;
-    let title = task_title(service, entry).await?;
-    let message = format!("{title}\n\nMerged from {}.", entry.branch());
-    service
-        .deps
-        .workspace
-        .merge_candidate(&paths.0, &paths.1, entry.target(), &message)
+    let paths = checkout(service, entry).await?;
+    let task = load_task(service, entry).await?;
+    let message = format!(
+        "{}\n\nMerged from {}.",
+        task.title().as_str(),
+        entry.branch()
+    );
+    let workspace = &service.deps.workspace;
+    let Some(point) = task.hand_in(entry.repo()) else {
+        return workspace
+            .merge_candidate(&paths.repo, &paths.worktree, entry.target(), &message)
+            .await;
+    };
+    crate::services::hand_in::require_present(&service.deps, &paths, point).await?;
+    workspace
+        .candidate_commit(&paths.repo, &point.commit, entry.target(), &message)
         .await
 }
 
@@ -205,17 +216,19 @@ pub(super) async fn checkout_paths(
     service: &MergeQueueService,
     entry: &MergeEntry,
 ) -> AppResult<(PathBuf, PathBuf)> {
+    let found = checkout(service, entry).await?;
+    Ok((found.repo, found.worktree))
+}
+
+async fn checkout(service: &MergeQueueService, entry: &MergeEntry) -> AppResult<ResolvedWorktree> {
     let task = load_task(service, entry).await?;
     match resolve_agent_checkouts(&service.deps, &task).await? {
-        CheckoutResolution::Worktrees { checkouts, .. } => {
-            let found = checkouts
-                .into_iter()
-                .find(|item| item.repo_id == entry.repo())
-                .ok_or_else(|| {
-                    crate::AppError::Validation("workspace changed, reload the review".into())
-                })?;
-            Ok((found.repo, found.worktree))
-        }
+        CheckoutResolution::Worktrees { checkouts, .. } => checkouts
+            .into_iter()
+            .find(|item| item.repo_id == entry.repo())
+            .ok_or_else(|| {
+                crate::AppError::Validation("workspace changed, reload the review".into())
+            }),
         _ => Err(crate::AppError::Validation(
             "assignee has no worktree to merge".into(),
         )),
@@ -224,8 +237,4 @@ pub(super) async fn checkout_paths(
 
 async fn load_task(service: &MergeQueueService, entry: &MergeEntry) -> AppResult<kas_domain::Task> {
     service.load_task(entry.task()).await
-}
-
-async fn task_title(service: &MergeQueueService, entry: &MergeEntry) -> AppResult<String> {
-    Ok(load_task(service, entry).await?.title().as_str().to_owned())
 }

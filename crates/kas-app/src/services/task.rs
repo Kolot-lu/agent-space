@@ -137,6 +137,9 @@ impl TaskService {
         let mut task = self.get(scope, id).await?;
         let was_review = matches!(task.status(), TaskStatus::Review);
         task.apply_at(command, self.deps.clock.now())?;
+        if command == TaskCommand::SubmitForReview {
+            crate::services::hand_in::record(&self.deps, &mut task).await?;
+        }
         let task = self.save_task(task).await?;
         let reviewer = crate::services::lock(&self.reviewer)
             .as_ref()
@@ -178,6 +181,16 @@ impl TaskService {
         id: TaskId,
         summary: String,
     ) -> AppResult<Task> {
+        Ok(self.complete_noting(scope, id, summary).await?.0)
+    }
+
+    /// [`Self::complete`] that also says when the earlier hand-in point was kept.
+    pub(crate) async fn complete_noting(
+        &self,
+        scope: ProjectScope,
+        id: TaskId,
+        summary: String,
+    ) -> AppResult<(Task, Option<String>)> {
         let mut task = self.get(scope, id).await?;
         self.reject_if_gated(&task).await?;
         task.set_summary(Some(summary));
@@ -198,11 +211,33 @@ impl TaskService {
                 auto_labels.push(LABEL_SUBMITTED);
             }
         }
+        // Handing in again from Review moves the point, unless the agent has moved on: then
+        // its worktree holds the next task's work.
+        let next = if auto_labels.is_empty() {
+            self.assignee_next_task(&task).await?
+        } else {
+            None
+        };
+        let mut kept = None;
+        match next {
+            Some(next) if !task.hand_ins().is_empty() => kept = Some(kept_note(&task, &next)),
+            Some(_) => {}
+            None => crate::services::hand_in::record(&self.deps, &mut task).await?,
+        }
         let task = self.save_task(task).await?;
         for label in auto_labels {
             maybe_auto_checkpoint(&self.deps, &task, label).await;
         }
-        Ok(task)
+        Ok((task, kept))
+    }
+
+    async fn assignee_next_task(&self, task: &Task) -> AppResult<Option<Task>> {
+        let tasks = self.deps.tasks.list_by_project(task.project_id()).await?;
+        Ok(tasks.into_iter().find(|other| {
+            other.id() != task.id()
+                && other.assignee() == task.assignee()
+                && matches!(other.status(), TaskStatus::InProgress)
+        }))
     }
 
     async fn refresh_started_skills(&self, task: &Task) {
@@ -263,4 +298,17 @@ impl TaskService {
     async fn save_task(&self, task: Task) -> AppResult<Task> {
         crate::services::lookup::save_task(&self.deps, task).await
     }
+}
+
+fn kept_note(task: &Task, next: &Task) -> String {
+    let commits: Vec<String> = task
+        .hand_ins()
+        .iter()
+        .map(|point| point.commit.chars().take(7).collect())
+        .collect();
+    format!(
+        "The handed-in commit {} is kept, because \"{}\" is in progress.",
+        commits.join(", "),
+        next.title().as_str()
+    )
 }

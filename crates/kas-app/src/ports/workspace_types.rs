@@ -69,6 +69,15 @@ pub struct BranchReview {
     pub conflicts: Vec<String>,
 }
 
+/// Result of [`super::Workspace::record_hand_in`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HandInHead {
+    /// Branch of the worktree.
+    pub branch: String,
+    /// Full commit id of its head.
+    pub commit: String,
+}
+
 /// Result of [`super::Workspace::merge_branch`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MergeOutcome {

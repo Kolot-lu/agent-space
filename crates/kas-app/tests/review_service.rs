@@ -263,6 +263,8 @@ mod corrections;
 mod forge;
 #[path = "review_service/get.rs"]
 mod get;
+#[path = "review_service/hand_in.rs"]
+mod hand_in;
 #[path = "review_service/merge_queue/mod.rs"]
 mod merge_queue;
 #[path = "review_service/multi_repo.rs"]

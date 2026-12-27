@@ -280,6 +280,7 @@ impl PlanService {
                 && task.project_id() == project
                 && task.import_source().is_some()
             {
+                crate::services::hand_in::release(&self.deps, &task).await;
                 self.deps.tasks.delete(*id).await?;
             }
         }

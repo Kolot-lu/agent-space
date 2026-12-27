@@ -37,6 +37,18 @@ impl ReviewerService {
             && let Ok(view) = review.get(ProjectScope::Owner, task).await
         {
             text.push_str(&format_target(&view.target));
+            // Checkpoint diffs run against the live worktree, which may already hold the
+            // agent's next task.
+            if !view.task.hand_ins().is_empty() {
+                if !view.may_include.is_empty() {
+                    let _ = writeln!(
+                        text,
+                        "The diff may also contain work of these unapproved tasks: {}",
+                        view.may_include.join(", ")
+                    );
+                }
+                return cap_diff(text);
+            }
         }
         if let Some(checkpoints) = self.checkpoints()
             && let Ok(list) = checkpoints.list(ProjectScope::Owner, task).await

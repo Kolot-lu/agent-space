@@ -204,3 +204,18 @@ async fn approve_git_error_after_first_merge_is_partial() {
     assert!(reason.contains("merge failed"));
     assert_eq!(status(&fx, id).await, TaskStatus::Review);
 }
+
+#[tokio::test]
+async fn every_checkout_merges_its_own_handed_in_commit() {
+    let fx = fixture().await;
+    let (_, task) = prep(&fx, ahead("kas/multi"), ahead("kas/multi")).await;
+    approve(&fx, task).await;
+    let loaded = fx.tasks.get(ProjectScope::Owner, task).await.unwrap();
+    let points: Vec<String> = loaded
+        .hand_ins()
+        .iter()
+        .map(|item| item.commit.clone())
+        .collect();
+    assert_eq!(points.len(), 2);
+    assert_eq!(fx.workspace.used_hand_ins(), points);
+}

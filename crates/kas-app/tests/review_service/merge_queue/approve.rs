@@ -117,3 +117,14 @@ async fn wait_finished_and_digest_cover_exit_fail_and_kill() {
         .expect_err("missing");
     assert!(matches!(missing, kas_app::AppError::NotFound { .. }));
 }
+
+#[tokio::test]
+async fn the_queue_builds_its_candidate_from_the_handed_in_commit() {
+    let fx = armed().await;
+    push_green(&fx);
+    let task = queued_task(&fx).await;
+    approve(&fx, &task).await;
+    wait_merged(&fx, task.id()).await;
+    let point = task.hand_ins()[0].commit.clone();
+    assert_eq!(fx.review_fx.workspace.used_hand_ins(), [point]);
+}

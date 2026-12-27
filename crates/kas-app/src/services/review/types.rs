@@ -37,6 +37,8 @@ pub struct TaskReview {
     pub agent: Option<AgentId>,
     /// Merge target classification.
     pub target: ReviewTarget,
+    /// Other unapproved tasks of the agent whose work may be part of the diff.
+    pub may_include: Vec<String>,
 }
 
 /// One repository merge result under [`ApproveOutcome::Done`] / [`ApproveOutcome::Partial`].

@@ -16,9 +16,38 @@ pub(super) async fn push_branch_inner(
     auth: Option<&PushAuth>,
 ) -> AppResult<PushOutcome> {
     check_branch(worktree, branch).await?;
-    check_remote(remote)?;
     let sha = head_sha(worktree, branch).await?;
-    let args = push_args(remote, branch);
+    push_ref(worktree, sha, push_args(remote, branch), remote, auth).await
+}
+
+/// Pushes `commit` to `refs/heads/<branch>` on `remote` without forcing.
+pub(super) async fn push_commit_inner(
+    repo: &Path,
+    commit: &str,
+    branch: &str,
+    remote: &str,
+    auth: Option<&PushAuth>,
+) -> AppResult<PushOutcome> {
+    check_branch(repo, branch).await?;
+    let refspec = format!("{commit}:refs/heads/{branch}");
+    push_ref(
+        repo,
+        commit.to_owned(),
+        refspec_args(remote, &refspec),
+        remote,
+        auth,
+    )
+    .await
+}
+
+async fn push_ref(
+    cwd: &Path,
+    sha: String,
+    args: Vec<String>,
+    remote: &str,
+    auth: Option<&PushAuth>,
+) -> AppResult<PushOutcome> {
+    check_remote(remote)?;
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let helper = match auth {
         Some(_) => Some(AskpassDir::create().await?),
@@ -26,7 +55,7 @@ pub(super) async fn push_branch_inner(
     };
     let env = push_env(helper.as_ref(), auth);
     let env_refs: Vec<(&str, &OsStr)> = env.iter().map(|(k, v)| (*k, v.as_os_str())).collect();
-    let output = git_raw(worktree, &arg_refs, &env_refs).await;
+    let output = git_raw(cwd, &arg_refs, &env_refs).await;
     drop(helper);
     let output = output.map_err(AppError::from)?;
     if output.status_success {
@@ -47,7 +76,10 @@ pub(super) async fn push_branch_inner(
 
 /// Argv of the push child. Holds no credential; tests assert that.
 pub(super) fn push_args(remote: &str, branch: &str) -> Vec<String> {
-    let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
+    refspec_args(remote, &format!("refs/heads/{branch}:refs/heads/{branch}"))
+}
+
+fn refspec_args(remote: &str, refspec: &str) -> Vec<String> {
     [
         "-c",
         "credential.helper=",
@@ -56,7 +88,7 @@ pub(super) fn push_args(remote: &str, branch: &str) -> Vec<String> {
         "--porcelain",
         "--",
         remote,
-        refspec.as_str(),
+        refspec,
     ]
     .iter()
     .map(|item| (*item).to_owned())

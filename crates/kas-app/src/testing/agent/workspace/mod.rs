@@ -1,5 +1,6 @@
 //! Workspace that returns deterministic worktree paths under a root directory.
 
+mod hand_in;
 mod port;
 mod push;
 mod snapshot;
@@ -56,6 +57,7 @@ pub struct FakeWorkspace {
     pub(super) candidate_gate: Mutex<Option<Arc<Notify>>>,
     pub(super) advance_gate: Mutex<Option<Arc<Notify>>>,
     pushes: push::PushScript,
+    hand_ins: hand_in::HandInScript,
     snapshots: snapshot::SnapshotScript,
 }
 
@@ -95,6 +97,7 @@ impl FakeWorkspace {
             candidate_gate: Mutex::new(None),
             advance_gate: Mutex::new(None),
             pushes: push::PushScript::default(),
+            hand_ins: hand_in::HandInScript::default(),
             snapshots: snapshot::SnapshotScript::default(),
         }
     }

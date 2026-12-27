@@ -31,6 +31,8 @@ async fn approve_worktrees(
     let deps = &review_svc.deps;
     let checkouts = require_checkouts(deps, task, "assignee has no worktree to merge").await?;
     let pairs = match_by_repo(repos, &checkouts)?;
+    let exempt = review_svc.fixed_tasks(task).await?;
+    crate::services::hand_in::require_turn(deps, task, &checkouts, &exempt).await?;
     if let Some(refusal) = precheck_refusal(deps, &pairs).await? {
         return Ok(refusal);
     }
@@ -71,16 +73,20 @@ async fn merge_pairs(deps: &Deps, task: &Task, pairs: &[Pair<'_>]) -> AppResult<
     let mut merges = Vec::with_capacity(pairs.len());
     for (review, paths) in pairs.iter().copied() {
         let message = merge_message(task.title().as_str(), &review.review.branch);
-        let outcome = match deps
-            .workspace
-            .merge_branch(
-                &paths.repo,
-                &paths.worktree,
-                &review.review.target,
-                &message,
-            )
-            .await
-        {
+        let target = &review.review.target;
+        let attempt = match task.hand_in(paths.repo_id) {
+            Some(point) => {
+                deps.workspace
+                    .merge_commit(&paths.repo, &point.commit, target, &message)
+                    .await
+            }
+            None => {
+                deps.workspace
+                    .merge_branch(&paths.repo, &paths.worktree, target, &message)
+                    .await
+            }
+        };
+        let outcome = match attempt {
             Ok(outcome) => outcome,
             Err(err) if !merges.is_empty() => {
                 return Ok(Merged::Stopped(partial_stop(

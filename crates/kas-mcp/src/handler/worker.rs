@@ -124,7 +124,14 @@ impl McpHandler {
             Err(err) => return Ok(app_err(&err)),
         };
         let mut result = match done {
-            kas_app::Completion::Filed(task, _) => format!("completed {}", format_task(&task)),
+            kas_app::Completion::Filed(task, _, kept) => {
+                let mut reply = format!("completed {}", format_task(&task));
+                if let Some(note) = kept {
+                    reply.push('\n');
+                    reply.push_str(&note);
+                }
+                reply
+            }
             kas_app::Completion::NoOpenTask { delivered: true } => {
                 "no open task; your report was sent to the coordinator".to_owned()
             }

@@ -148,6 +148,10 @@ pub struct TaskReview {
     pub agent: Option<AgentId>,
     /// Merge target classification.
     pub target: ReviewTarget,
+    /// Other unapproved tasks of the agent whose work may be part of the diff.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub may_include: Option<Vec<String>>,
 }
 
 /// One repository merge result.

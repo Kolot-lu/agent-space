@@ -4,8 +4,9 @@ use super::approve::{ForgeApproval, Pair, Step};
 use super::context::{Ctx, MappedRepo};
 use super::fix::pr_branch;
 use super::service::ForgeService;
+use crate::services::agent_worktree::ResolvedWorktree;
 use crate::{AppError, AppResult};
-use kas_domain::{ForgeLink, ForgeLinkKind, PrState, Task};
+use kas_domain::{ForgeLink, ForgeLinkKind, PrState, Task, TaskId};
 
 impl ForgeService {
     /// Fix task: push to the pull-request branch, reply and resolve; no new pull request.
@@ -34,9 +35,52 @@ impl ForgeService {
                 Err(Step::Stop(outcome)) => return Ok(ForgeApproval::Stop(outcome)),
                 Err(_) => return Ok(ForgeApproval::NotApplicable),
             };
+            self.move_hand_in(task, pr.task(), pair.1).await?;
             self.finish_fix(ctx, repo, fix, &sha).await?;
         }
         Ok(ForgeApproval::FixPushed)
+    }
+
+    /// Tasks whose open pull requests `task` fixes.
+    pub(crate) async fn fixed_tasks(&self, task: &Task) -> AppResult<Vec<TaskId>> {
+        let links = self.links.list_task(task.id()).await?;
+        if !is_fix_task(&links) {
+            return Ok(Vec::new());
+        }
+        let all = self.links.list_project(task.project_id()).await?;
+        Ok(links
+            .iter()
+            .filter(|item| is_fix(item))
+            .filter_map(|fix| pull_request_of(&all, fix).ok())
+            .map(ForgeLink::task)
+            .collect())
+    }
+
+    /// The fix is now the head of the pull request, so approving the original task again
+    /// must not push its older commit.
+    async fn move_hand_in(
+        &self,
+        fix: &Task,
+        original: TaskId,
+        paths: &ResolvedWorktree,
+    ) -> AppResult<()> {
+        let repo = paths.repo_id;
+        let (Some(point), Some(mut task)) =
+            (fix.hand_in(repo), self.deps.tasks.get(original).await?)
+        else {
+            return Ok(());
+        };
+        let mut points = task.hand_ins().to_vec();
+        let Some(old) = points.iter_mut().find(|item| item.repo == repo) else {
+            return Ok(());
+        };
+        old.commit.clone_from(&point.commit);
+        self.deps
+            .workspace
+            .keep_commit(&paths.repo, &original.to_string(), &point.commit)
+            .await?;
+        task.set_hand_ins(points);
+        self.deps.tasks.save(&task).await
     }
 
     async fn finish_fix(

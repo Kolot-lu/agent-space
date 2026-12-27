@@ -25,7 +25,7 @@ pub(crate) async fn merge_candidate(
     }
 }
 
-async fn ready_candidate(
+pub(crate) async fn ready_candidate(
     repo: &Path,
     worktree: &Path,
     target: &str,

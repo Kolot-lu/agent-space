@@ -6,6 +6,7 @@ mod clone;
 pub(crate) mod cmd;
 pub(crate) mod exclude;
 mod folder_scan;
+mod hand_in;
 pub(crate) mod helpers;
 mod merge;
 mod merge_queue;
