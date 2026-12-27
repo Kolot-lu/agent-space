@@ -72,6 +72,7 @@ fn command_deps(
         storage: None,
         run_logs: None,
         output_bytes: None,
+        journal: None,
     }
 }
 

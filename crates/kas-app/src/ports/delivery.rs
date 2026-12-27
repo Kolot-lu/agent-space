@@ -12,6 +12,15 @@ pub trait MessageDeliverer: Send + Sync {
     /// Returns provider or runtime failures from the session.
     async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()>;
 
+    /// Saves a note from the system for the agent. `wake` also delivers it now, under the
+    /// usual mail policy. `Ok` means the note will not be lost.
+    ///
+    /// # Errors
+    /// The note could not be saved.
+    async fn post_notice(&self, agent: AgentId, body: String, _wake: bool) -> AppResult<()> {
+        self.deliver_inbox_prompt(agent, body).await
+    }
+
     /// Sends the agent's queued prompts after its turn ended; `true` when they went out.
     ///
     /// # Errors

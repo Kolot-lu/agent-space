@@ -3,7 +3,10 @@
 use super::data;
 use super::services::AppServices;
 use kas_app::ports::FeedRepo;
-use kas_app::{AgentService, CheckpointService, MailboxService, ProviderSetupService, SecretStore};
+use kas_app::{
+    AgentService, CheckpointService, CommandService, MailboxService, ProviderSetupService,
+    SecretStore,
+};
 use kas_store::Store;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -118,6 +121,18 @@ fn spawn_held_mail_release(mailbox: Arc<MailboxService>) {
         loop {
             tokio::time::sleep(HELD_MAIL_TICK).await;
             mailbox.release_held().await;
+        }
+    });
+}
+
+/// Tells agents which of their commands the last daemon left without a result. Runs after
+/// every service is bound, so a woken agent starts under the usual cap and queue.
+pub(super) fn spawn_lost_command_report(commands: Arc<CommandService>) {
+    tokio::spawn(async move {
+        match commands.report_lost().await {
+            Ok(0) => {}
+            Ok(count) => tracing::info!(count, "reported commands lost in the restart"),
+            Err(err) => tracing::warn!(%err, "report of lost commands failed"),
         }
     });
 }

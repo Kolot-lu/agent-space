@@ -43,6 +43,17 @@ impl MessageDeliverer for MailboxNotifier {
             .await
             .map(|_| ())
     }
+
+    async fn post_notice(&self, agent: AgentId, body: String, wake: bool) -> AppResult<()> {
+        let loaded = self.agents.get(agent).await?.ok_or(AppError::NotFound {
+            entity: "agent",
+            id: agent.to_string(),
+        })?;
+        let subject = notice_subject(&body);
+        self.mailbox
+            .post_system_note(loaded.project_id(), agent, subject, body, wake)
+            .await
+    }
 }
 
 fn notice_subject(body: &str) -> String {

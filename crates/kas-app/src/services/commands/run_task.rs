@@ -161,7 +161,10 @@ pub(super) async fn fail_before_start(service: &CommandService, id: CommandId, m
         .publish(AppEvent::CommandSaved { run: run.clone() });
     super::output_bytes::record_ended(service, id, &DigestTap::default()).await;
     service.store_digest(&run, &DigestTap::default(), &[]);
-    deliver_result_notify(service, &run, &DigestTap::default(), &[]).await;
+    if !service.is_stopping() {
+        deliver_result_notify(service, &run, &DigestTap::default(), &[]).await;
+    }
+    service.record(id).await;
 }
 
 pub(super) fn plain_fail_message(err: &AppError) -> String {

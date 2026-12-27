@@ -308,6 +308,7 @@ async fn finish_compose(
         .map_err(|err| anyhow::anyhow!("reviewer recovery: {err}"))?;
     services.coordinator.bind_secrets(secrets);
     sessions::start(&services.sessions, &services.agents);
+    startup::spawn_lost_command_report(Arc::clone(&services.commands));
     let update = build_update(&config, &store, &host, &services).await?;
     let handshake = services::Handshake {
         identity: services::identity(config.started_by),

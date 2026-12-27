@@ -8,6 +8,10 @@ use kas_domain::{CommandId, CommandStep};
 use std::sync::Arc;
 
 pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
+    if service.is_stopping() {
+        service.lock_state().starting.remove(&id);
+        return;
+    }
     let (argv, cwd, env, secrets) = {
         let mut state = service.lock_state();
         let Some(run) = state.runs.get(&id) else {
@@ -59,6 +63,7 @@ pub(super) async fn start_process(service: Arc<CommandService>, id: CommandId) {
                         .deps
                         .bus
                         .publish(AppEvent::CommandSaved { run: snapshot });
+                    service.record(id).await;
                     spawn_run_task(service, id, process);
                 }
                 None => {

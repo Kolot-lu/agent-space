@@ -26,6 +26,8 @@ pub struct CommandService {
     pub(super) deps: CommandDeps,
     pub(super) governor: Arc<ResourceGovernor>,
     state: Mutex<State>,
+    /// Serializes journal writes.
+    pub(super) journal_order: tokio::sync::Mutex<()>,
     self_weak: Weak<Self>,
     pub(super) redaction: Mutex<Option<Arc<crate::services::secrets::SecretRedaction>>>,
 }
@@ -39,6 +41,7 @@ impl CommandService {
             deps,
             governor,
             state: Mutex::new(State::new(limits)),
+            journal_order: tokio::sync::Mutex::new(()),
             self_weak: weak.clone(),
             redaction: Mutex::new(None),
         });
@@ -215,6 +218,7 @@ impl CommandService {
         self.deps.bus.publish(AppEvent::CommandSaved {
             run: created.clone(),
         });
+        self.record(id).await;
         if class.is_heavy() {
             self.requeue_waiting_now();
             self.drain_queue().await;
@@ -230,6 +234,11 @@ impl CommandService {
         kill: Option<(Killer, String)>,
         digest: Option<(DigestTap, Vec<String>)>,
     ) {
+        if self.is_stopping() {
+            // The next start reports it; the owner's session is closing now.
+            self.record(run.id()).await;
+            return;
+        }
         if let Some((ref by, ref reason)) = kill {
             deliver_kill_notify(self, &run, by, reason).await;
         }
@@ -239,10 +248,14 @@ impl CommandService {
         let (tap, failures) = digest.unwrap_or_default();
         self.store_digest(&run, &tap, &failures);
         deliver_result_notify(self, &run, &tap, &failures).await;
+        self.record(run.id()).await;
         self.drain_queue().await;
     }
 
     pub(super) async fn drain_queue(&self) {
+        if self.is_stopping() {
+            return;
+        }
         // Before a heavy command starts, make sure the build output leaves room for it.
         let waiting = !self.lock_state().queue.is_empty();
         if waiting && let Some(storage) = &self.deps.storage {

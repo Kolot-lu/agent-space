@@ -3,9 +3,9 @@
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
     FakeCommandRunner, FakeOutputBytesRepo, FakeProcessScript, FakeProgressParsers,
-    FakeRunLogStore, FakeSettingsRepo, FakeSystemMonitor, FixedClock, RecordingDeliverer,
-    RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen, manual_governor,
-    memory_deps, sample_model, write_bare_git_dir,
+    FakeRunLogStore, FakeSettingsRepo, FakeSystemMonitor, FixedClock, InMemoryCommandJournal,
+    RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen,
+    manual_governor, memory_deps, sample_model, write_bare_git_dir,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, NewProject, ProjectScope, ProjectService,
@@ -21,6 +21,8 @@ use std::time::Duration;
 use time::OffsetDateTime;
 
 pub(crate) struct Fixture {
+    pub(crate) command_deps: CommandDeps,
+    pub(crate) journal: Arc<InMemoryCommandJournal>,
     pub(crate) service: Arc<CommandService>,
     pub(crate) runner: Arc<FakeCommandRunner>,
     pub(crate) monitor: Arc<FakeSystemMonitor>,
@@ -103,6 +105,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
     let settings = Arc::new(FakeSettingsRepo::new());
     let run_logs = Arc::new(FakeRunLogStore::new());
     let output_bytes = Arc::new(FakeOutputBytesRepo::new());
+    let journal = Arc::new(InMemoryCommandJournal::new());
     let cmd_deps = CommandDeps {
         runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
         monitor: Arc::clone(&monitor) as Arc<dyn SystemMonitor>,
@@ -117,13 +120,16 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         storage: None,
         run_logs: Some(Arc::clone(&run_logs) as Arc<dyn kas_app::RunLogStore>),
         output_bytes: Some(Arc::clone(&output_bytes) as Arc<dyn kas_app::ports::OutputBytesRepo>),
+        journal: Some(Arc::clone(&journal) as Arc<dyn kas_app::CommandJournalRepo>),
     };
     let governor = manual_governor(
         Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
         limits,
     );
-    let service = CommandService::new(cmd_deps, governor);
+    let service = CommandService::new(cmd_deps.clone(), governor);
     Fixture {
+        command_deps: cmd_deps,
+        journal,
         service,
         runner,
         monitor,
@@ -137,6 +143,15 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         root,
         project_id: project.id(),
     }
+}
+
+/// The service of the next daemon: same stores, nothing in memory.
+pub(crate) fn restarted(fx: &Fixture) -> Arc<CommandService> {
+    let settings = Arc::clone(&fx.settings) as Arc<dyn kas_app::SettingsRepo>;
+    CommandService::new(
+        fx.command_deps.clone(),
+        manual_governor(settings, CommandLimits::default()),
+    )
 }
 
 pub(crate) async fn seed_idle_agent(fx: &Fixture, name: &str) -> Agent {

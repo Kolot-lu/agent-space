@@ -29,6 +29,8 @@ pub(super) struct State {
     pub(super) limits: CommandLimits,
     /// Heavy commands waiting to start (FIFO inside each project).
     pub(super) queue: VecDeque<CommandId>,
+    /// The daemon is stopping: nothing starts, no result is announced.
+    pub(super) stopping: bool,
     /// Project of the last heavy run admitted from the queue.
     pub(super) last_admitted_project: Option<ProjectId>,
     /// Heavy ids popped for start but not yet `Running` (counts toward the cap).
@@ -70,6 +72,7 @@ impl State {
         Self {
             limits,
             queue: VecDeque::new(),
+            stopping: false,
             last_admitted_project: None,
             starting: HashSet::new(),
             runs: HashMap::new(),

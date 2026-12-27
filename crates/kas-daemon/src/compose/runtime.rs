@@ -82,7 +82,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         input.local_offset,
     );
     usage.bind_agents(&agents);
-    let output_bytes = bind_output_bytes(input.store, &usage);
+    bind_output_bytes(input.store, &usage);
     agents.bind_usage(Arc::clone(&usage));
     reports.bind_usage(Arc::clone(&usage));
     spawn_usage_backfill(input.deps.clone(), Arc::clone(&usage));
@@ -102,7 +102,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         Arc::clone(&storage),
         Arc::clone(&input.governor),
         input.data_dir,
-        output_bytes,
+        input.store,
     )
     .await?;
     if let Some(redaction) = super::redaction::bound(input.deps) {
@@ -165,13 +165,8 @@ fn spawn_usage_backfill(deps: Deps, usage: Arc<UsageService>) {
     });
 }
 
-fn bind_output_bytes(
-    store: &Store,
-    usage: &UsageService,
-) -> Arc<dyn kas_app::ports::OutputBytesRepo> {
-    let output_bytes: Arc<dyn kas_app::ports::OutputBytesRepo> = Arc::new(store.output_bytes());
-    usage.bind_output_bytes(Arc::clone(&output_bytes));
-    output_bytes
+fn bind_output_bytes(store: &Store, usage: &UsageService) {
+    usage.bind_output_bytes(Arc::new(store.output_bytes()));
 }
 
 fn wire_storage(

@@ -144,6 +144,7 @@ async fn auto_fixture() -> AutoFx {
             storage: None,
             run_logs: None,
             output_bytes: None,
+            journal: None,
         },
         Arc::clone(&governor),
     );

@@ -4,7 +4,8 @@ use super::MailboxService;
 use crate::services::attachment::load_attachment;
 use crate::{AppResult, ProjectScope};
 use kas_domain::{
-    AttachmentId, Message, MessageId, MessageKind, MessageTarget, ProjectId, Recipient, Sender,
+    AgentId, AttachmentId, Message, MessageId, MessageKind, MessageTarget, ProjectId, Recipient,
+    Sender,
 };
 
 /// Content of one message as the sender writes it; fanned out to every recipient.
@@ -25,6 +26,37 @@ pub struct MessageDraft {
 }
 
 impl MailboxService {
+    /// Saves a system note for `agent` and, with `wake`, delivers it under the usual policy.
+    /// A failed delivery is only logged: the note stays unread in the inbox.
+    ///
+    /// # Errors
+    /// The note is not valid or could not be saved.
+    pub async fn post_system_note(
+        &self,
+        project: ProjectId,
+        agent: AgentId,
+        subject: String,
+        body: String,
+        wake: bool,
+    ) -> AppResult<()> {
+        let message = Message::new(
+            MessageId::from_uuid(self.deps.ids.next_uuid()),
+            project,
+            Sender::System,
+            Recipient::Agent { id: agent },
+            MessageKind::Note,
+            subject,
+            body,
+            None,
+            self.deps.clock.now(),
+        )?;
+        self.persist(&message).await?;
+        if wake && let Err(err) = self.try_deliver_on_send(agent).await {
+            tracing::warn!(agent_id = %agent, %err, "system note not delivered yet");
+        }
+        Ok(())
+    }
+
     /// Fan-out: Role/Broadcast → one stored [`Message`] per matching agent.
     ///
     /// Sender [`Sender::Agent`] must exist. Direct [`Recipient::Agent`] missing → [`crate::AppError::NotFound`]

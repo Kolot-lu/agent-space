@@ -241,10 +241,12 @@ impl CommandService {
         }
     }
 
-    /// Kills every running process tree (daemon shutdown).
+    /// Kills every running process tree (daemon shutdown). Queued runs do not start, and
+    /// owners hear of both from [`Self::report_lost`] after the next start.
     pub async fn shutdown(&self) {
         let running: Vec<CommandId> = {
-            let state = self.lock_state();
+            let mut state = self.lock_state();
+            state.stopping = true;
             state
                 .runs
                 .iter()
@@ -261,6 +263,8 @@ impl CommandService {
                     "daemon shutting down".to_owned(),
                 )
                 .await;
+            // The run task may have ended it first; the entry is written before we return.
+            self.record(id).await;
         }
     }
 

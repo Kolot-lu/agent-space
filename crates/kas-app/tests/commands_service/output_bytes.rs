@@ -155,6 +155,7 @@ async fn repo_failure_does_not_fail_the_run() {
     runner.push_script(quick_script(vec!["ok"], 0));
     let deps = CommandDeps {
         output_bytes: Some(Arc::new(FailingBytes) as Arc<dyn OutputBytesRepo>),
+        journal: None,
         runner: Arc::clone(&runner) as Arc<dyn kas_app::ports::CommandRunner>,
         parsers: Arc::new(FakeProgressParsers::new()) as Arc<dyn ProgressParsers>,
         monitor: Arc::clone(&fx.monitor) as Arc<dyn SystemMonitor>,

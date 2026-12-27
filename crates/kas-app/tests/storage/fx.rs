@@ -171,6 +171,7 @@ impl Fx {
                 runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
                 run_logs: None,
                 output_bytes: None,
+                journal: None,
             },
             Arc::clone(&self.governor),
         );

@@ -102,3 +102,33 @@ async fn deliver_pending_sends_unread_notes_to_an_idle_agent() {
     service.deliver_pending(agent.id()).await.unwrap();
     assert_one_delivery_to(&fx, agent.id());
 }
+
+#[tokio::test]
+async fn a_system_note_wakes_only_on_request_and_a_stopped_agent_keeps_it() {
+    let fx = fixture();
+    let mailbox = MailboxService::new(
+        fx.deps.clone(),
+        Arc::clone(&fx.deliverer) as Arc<dyn MessageDeliverer>,
+    );
+    let mut asleep = idle_commands();
+    asleep.push(AgentCommand::Sleep);
+    let mut stopped = idle_commands();
+    stopped.push(AgentCommand::Stop);
+    let asleep = save_agent(&fx.deps, fx.project, "asleep", "core", &asleep).await;
+    let stopped = save_agent(&fx.deps, fx.project, "stopped", "core", &stopped).await;
+    for (agent, wake) in [(asleep.id(), false), (stopped.id(), true)] {
+        mailbox
+            .post_system_note(fx.project, agent, "note".into(), "body".into(), wake)
+            .await
+            .unwrap();
+        assert_eq!(fx.deps.messages.inbox(agent, true).await.unwrap().len(), 1);
+    }
+    assert_eq!(fx.deliverer.recorded().len(), 0);
+
+    mailbox
+        .post_system_note(fx.project, asleep.id(), "note".into(), "body".into(), true)
+        .await
+        .unwrap();
+
+    assert_eq!(fx.deliverer.recorded().len(), 1);
+}

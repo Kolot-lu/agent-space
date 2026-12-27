@@ -552,6 +552,7 @@ fn mcp_command_service(
             storage: None,
             run_logs: Some(run_logs as Arc<dyn kas_app::RunLogStore>),
             output_bytes: Some(output_bytes),
+            journal: None,
         },
         Arc::clone(&governor),
     );

@@ -1,8 +1,8 @@
 //! Wire [`CommandService`] for the daemon (runner, monitor, parsers, ticker, governor).
 
 use kas_app::ports::{
-    CommandRunner, HostProbe, OutputBytesRepo, ProgressParsers, RunLogStore, SettingsRepo,
-    SystemMonitor,
+    CommandJournalRepo, CommandRunner, HostProbe, OutputBytesRepo, ProgressParsers, RunLogStore,
+    SettingsRepo, SystemMonitor,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, Deps, EventBus, MessageDeliverer, ResourceGovernor,
@@ -40,12 +40,14 @@ pub(super) async fn build_command_service(
     storage: Arc<kas_app::StorageService>,
     governor: Arc<ResourceGovernor>,
     data_dir: &Path,
-    output_bytes: Arc<dyn OutputBytesRepo>,
+    store: &kas_store::Store,
 ) -> anyhow::Result<Arc<CommandService>> {
     let sys = SysinfoMonitor::new().map_err(|err| anyhow::anyhow!("system monitor: {err}"))?;
     let parsers: Arc<dyn ProgressParsers> = Arc::new(RunnerProgressParsers::new());
     let runner: Arc<dyn CommandRunner> = Arc::new(ProcessCommandRunner::new());
     let monitor: Arc<dyn SystemMonitor> = Arc::new(sys);
+    let output_bytes: Arc<dyn OutputBytesRepo> = Arc::new(store.output_bytes());
+    let journal: Arc<dyn CommandJournalRepo> = Arc::new(store.command_journal());
     let run_logs: Arc<dyn RunLogStore> = Arc::new(FileRunLogStore::new(data_dir));
     storage.bind_run_logs(Arc::clone(&run_logs));
     let service = CommandService::new(
@@ -63,6 +65,7 @@ pub(super) async fn build_command_service(
             storage: Some(storage),
             run_logs: Some(Arc::clone(&run_logs)),
             output_bytes: Some(output_bytes),
+            journal: Some(journal),
         },
         Arc::clone(&governor),
     );

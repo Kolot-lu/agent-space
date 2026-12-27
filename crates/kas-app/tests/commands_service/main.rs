@@ -7,6 +7,7 @@ mod governor;
 mod guard;
 mod kill;
 mod kill_race;
+mod lost;
 mod misc;
 mod notify;
 mod output_bytes;
