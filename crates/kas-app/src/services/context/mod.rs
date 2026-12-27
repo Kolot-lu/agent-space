@@ -7,6 +7,7 @@ mod overview;
 mod plan;
 mod relevance;
 mod repos;
+mod safety;
 mod secrets;
 mod sections;
 mod service;

@@ -2,10 +2,13 @@
 
 use super::ContextService;
 use super::budget_hint::BUDGET_LINE;
+use super::safety::{safety_items, split_safety};
+use super::secrets::ENV_LINE;
 use super::text::{
     note_keyword_only, pack_item, pack_section, record_line, rule_item_text, sender_label,
     summary_pack_item, task_card,
 };
+use crate::services::RuleView;
 use crate::services::memory::snippet;
 use crate::{AppError, AppResult};
 use kas_domain::{
@@ -19,6 +22,21 @@ const MESSAGE_LIMIT: usize = 5;
 /// Learnings older than this are left out of packs.
 const LEARNING_MAX_AGE: Duration = Duration::days(30);
 const RULES_NOTE: &str = "rules: not available yet";
+
+/// Rule titles for the Rules section.
+fn rules_section(views: &[RuleView]) -> PackSection {
+    let items = views
+        .iter()
+        .map(|view| {
+            pack_item(
+                rule_item_text(view.record.title(), view.meta.scope()),
+                PackSource::Record(view.record.id()),
+            )
+        })
+        .collect();
+    pack_section(PackSectionKind::Rules, items)
+}
+
 /// Sections plus notes collected while reading memory.
 pub(super) struct Candidates {
     /// Candidate sections in any order; `fit_pack` reorders them.
@@ -32,6 +50,7 @@ impl ContextService {
     pub(in crate::services::context) async fn candidates(
         &self,
         task: &Task,
+        budget: u32,
     ) -> AppResult<Candidates> {
         let mut notes = Vec::new();
         if self.rules.is_none() {
@@ -39,44 +58,40 @@ impl ContextService {
         }
         let (project, repos) = self.task_repos(task).await?;
         let code = self.task_code(task, &project, repos.only()).await?;
+        let (safety, rules) = split_safety(self.task_rules(task).await?);
+        let safety = safety_items(&safety, task.id(), budget);
         let sections = vec![
-            self.task_section(task).await?,
+            self.task_section(task, safety).await?,
             self.overview_section(task, &mut notes).await?,
             self.modules_section(task, &code.folders).await?,
             code.code_map,
             self.records_section(task, repos.only(), &mut notes).await?,
-            self.rules_section(task).await?,
+            rules_section(&rules),
             self.messages_section(task).await?,
             self.skills_section(task).await?,
         ];
         Ok(Candidates { sections, notes })
     }
 
-    async fn rules_section(&self, task: &Task) -> AppResult<PackSection> {
+    /// Active rules that match the task, most specific first.
+    async fn task_rules(&self, task: &Task) -> AppResult<Vec<RuleView>> {
         let Some(rules) = self.rules.as_deref() else {
-            return Ok(pack_section(PackSectionKind::Rules, Vec::new()));
+            return Ok(Vec::new());
         };
         let target = rules.target_for_task(task).await?;
-        let views = rules.for_target(task.project_id(), &target).await?;
-        let items = views
-            .iter()
-            .map(|view| {
-                pack_item(
-                    rule_item_text(view.record.title(), view.meta.scope()),
-                    PackSource::Record(view.record.id()),
-                )
-            })
-            .collect();
-        Ok(pack_section(PackSectionKind::Rules, items))
+        rules.for_target(task.project_id(), &target).await
     }
 
-    async fn task_section(&self, task: &Task) -> AppResult<PackSection> {
-        let mut items = vec![pack_item(task_card(task), PackSource::Task(task.id()))];
+    /// The `.env` rule and the safety rules come first: a cut pack keeps its head.
+    async fn task_section(&self, task: &Task, safety: Vec<PackItem>) -> AppResult<PackSection> {
         let source = PackSource::Task(task.id());
-        items.push(pack_item(BUDGET_LINE.to_owned(), source));
+        let mut items = vec![pack_item(ENV_LINE.to_owned(), source.clone())];
+        items.extend(safety);
+        items.push(pack_item(task_card(task), source.clone()));
+        items.push(pack_item(BUDGET_LINE.to_owned(), source.clone()));
         items.extend(self.plan_pack_items(task).await?);
         for line in self.secrets_hints(task).await? {
-            items.push(pack_item(line, PackSource::Task(task.id())));
+            items.push(pack_item(line, source.clone()));
         }
         Ok(pack_section(PackSectionKind::Task, items))
     }

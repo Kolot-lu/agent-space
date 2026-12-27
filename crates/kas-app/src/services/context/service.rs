@@ -129,7 +129,7 @@ impl ContextService {
             self.deps.tasks.get(task).await?,
         )?)?;
         let budget = clamp_budget(budget);
-        let Candidates { sections, notes } = self.candidates(&loaded).await?;
+        let Candidates { sections, notes } = self.candidates(&loaded, budget).await?;
         let mut pack = fit_pack(task, budget, sections, self.deps.clock.now());
         pack.notes.extend(notes);
         Ok(pack)
