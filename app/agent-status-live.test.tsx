@@ -1,0 +1,26 @@
+import { expect, test } from "nsh/test";
+import { SAMPLE_AGENTS } from "./src/features/workspace/sample-agents";
+import { openHarness, screenTexts } from "./harness";
+
+const ROW = `id:workspace-agent-${SAMPLE_AGENTS.find((agent) => agent.name === "backend")!.id}`;
+
+test("a sidebar row follows the agent's status after it is on screen", async () => {
+  const app = await openHarness("./tests/test-agent-status-live.tsx");
+  await app.waitFor("id:status-live-root");
+  const before = app.accessibility(ROW)?.label;
+  expect(before).toContain("backend, ");
+  expect(before).not.toContain("Paused");
+  await app.press("id:status-live-pause");
+  expect(app.accessibility(ROW)?.label).toContain("backend, Paused");
+});
+
+test("an open quick switcher follows the agent's status", async () => {
+  const app = await openHarness("./tests/test-agent-status-live.tsx");
+  await app.waitFor("id:status-live-root");
+  await app.press("id:status-live-later");
+  await app.press("id:status-live-switcher");
+  await app.waitFor("id:quick-switcher");
+  expect(screenTexts(app)).toContain("backend");
+  expect(JSON.stringify(app.accessibility("id:quick-switcher"))).not.toContain("Failed");
+  await app.waitUntil(() => JSON.stringify(app.accessibility("id:quick-switcher")).includes("Failed"));
+});

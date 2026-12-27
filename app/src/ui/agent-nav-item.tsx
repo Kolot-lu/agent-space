@@ -50,11 +50,12 @@ export function AgentNavItem(props: AgentNavItemProps) {
       ? `${props.name}, ${props.statusLabel}, ${unread} unread`
       : `${props.name}, ${props.statusLabel}`;
   };
-  const rowClass = [
-    "group flex-row items-center gap-2 h-[26px] px-2 rounded-(--radius)",
-    props.selected ? "bg-accent-soft" : "",
-    props.class ?? "",
-  ].join(" ");
+  const rowClass = () =>
+    [
+      "group flex-row items-center gap-2 h-[26px] px-2 rounded-(--radius)",
+      props.selected ? "bg-accent-soft" : "",
+      props.class ?? "",
+    ].join(" ");
   const body = (
     <>
       <StatusDot
@@ -99,7 +100,7 @@ export function AgentNavItem(props: AgentNavItemProps) {
   );
   if (props.onPress == null) {
     return (
-      <View testID={props.testID} accessibilityLabel={label()} class={rowClass}>
+      <View testID={props.testID} accessibilityLabel={label()} class={rowClass()}>
         {body}
       </View>
     );
@@ -110,7 +111,7 @@ export function AgentNavItem(props: AgentNavItemProps) {
       selected={props.selected}
       testID={props.testID}
       accessibilityLabel={label()}
-      class={`${rowClass} hover:bg-surface-2 active:bg-surface-3 selected:bg-accent-soft`}
+      class={`${rowClass()} hover:bg-surface-2 active:bg-surface-3 selected:bg-accent-soft`}
     >
       {body}
     </NshButton>

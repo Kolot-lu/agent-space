@@ -60,10 +60,9 @@ function AgentList(props: AgentsGroupBodyProps) {
     <View testID="workspace-agent-list" class="pl-5 pb-1 gap-px">
       <Each of={props.ordered} key={(a: Agent) => a.id}>
         {(agent, index) => {
-          const status = mapAgentStatus(
-            agent().status,
-            props.queuePosition?.(agent().id) ?? null,
-          );
+          // A row outlives many states of its agent: read the status on every use.
+          const status = () =>
+            mapAgentStatus(agent().status, props.queuePosition?.(agent().id) ?? null);
           const n = index() + 1;
           const commandHint = () => {
             const runs = props.commandsStore?.runs() ?? null;
@@ -79,8 +78,8 @@ function AgentList(props: AgentsGroupBodyProps) {
               <AgentNavItem
                 testID={`workspace-agent-${agent().id}`}
                 name={agent().name}
-                statusLabel={status.label}
-                dotClass={status.dotClass}
+                statusLabel={status().label}
+                dotClass={status().dotClass}
                 unreadCount={props.unreadByAgent?.()?.get(agent().id) ?? 0}
                 limitHint={limitResumeHint(agent().status)}
                 shortcutHint={n <= 9 ? keymap.label(`mod+${n}`) : null}
