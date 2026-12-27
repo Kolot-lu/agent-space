@@ -33,6 +33,7 @@ export {
 } from "./daemon-lifecycle";
 export { loadQuitChoice, saveQuitChoice, type QuitChoice } from "./daemon-quit-pref";
 export { isBusyAgentStatus } from "./agent-busy";
+export { probeWebSocket } from "./daemon-probe";
 export { expectOutput } from "./expect-output";
 export {
   DAEMON_UNREACHABLE,

@@ -17,6 +17,7 @@ const APIS = {
   listProjects: async () => PROJECTS,
   listAgents: async () => [...SAMPLE_AGENTS, IDLE],
   pendingWork: async () => NO_PENDING_WORK,
+  isReachable: async () => true,
 };
 
 test("listAllAgents returns every agent across projects", async () => {

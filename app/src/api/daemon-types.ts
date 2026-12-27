@@ -35,7 +35,7 @@ export type EnsureDaemonOptions = {
   isReachable?: (url: string) => Promise<boolean>;
   createSocket?: (url: string) => WebSocket;
   /** Injected handshake; default opens a socket, hellos, returns `build_id`. */
-  probeBuildId?: (url: string, token: string) => Promise<string | null>;
+  probeBuildId?: (url: string, token: string) => Promise<string | null | undefined>;
   /** Injected shutdown; default sends `Command::Shutdown` over a short-lived client. */
   requestShutdown?: (
     url: string,
@@ -55,4 +55,6 @@ export type EnsureDaemonResult =
   | { kind: "already_running" }
   | { kind: "spawned"; pid: number | null }
   | { kind: "restarted"; pid: number | null }
-  | { kind: "outdated_busy" };
+  | { kind: "outdated_busy" }
+  /** Something listens but did not answer the hello in time: its build is unknown. */
+  | { kind: "unanswered" };

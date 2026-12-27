@@ -33,18 +33,21 @@ export async function readLocalBuildId(
   }
 }
 
-/** Short-lived hello; returns the remote daemon's `build_id` from Welcome. */
+/**
+ * Short-lived hello; returns the remote daemon's `build_id` from Welcome, `null` when it
+ * answers without one (or refuses the hello), `undefined` when it does not answer in time.
+ */
 export async function handshakeBuildId(
   url: string,
   token: string,
   createSocket: ((url: string) => WebSocket) | undefined,
-): Promise<string | null> {
-  return withShortLivedSocket<string | null>({
+): Promise<string | null | undefined> {
+  return withShortLivedSocket<string | null | undefined>({
     url,
     createSocket,
     timeoutMs: 2_000,
-    onTimeout: null,
-    onOpenFailed: null,
+    onTimeout: undefined,
+    onOpenFailed: undefined,
     onOpen: (socket, finish) => {
       if (
         !trySendJson(socket, helloMessage(token, PROTOCOL_VERSION, DEFAULT_CLIENT_NAME))

@@ -20,6 +20,9 @@ type SpawnAndWait = (
   options: EnsureDaemonOptions,
 ) => Promise<EnsureDaemonResult>;
 
+/** Outdated builds already reported as kept, so retries do not repeat the warning. */
+const reportedBusy = new Set<string>();
+
 /**
  * When a daemon is already reachable: compare build ids and restart if outdated. An isolated
  * instance only touches a daemon that accepts its own token; any other one gets no shutdown.
@@ -34,6 +37,11 @@ export async function ensureCurrentBuild(
   const probeBuild =
     options.probeBuildId ?? ((u, token) => handshakeBuildId(u, token, options.createSocket));
   const remoteBuildId = await probeBuild(url, options.token);
+  // A busy daemon can be slow to answer. That is no sign of an old build, so it is left alone.
+  if (remoteBuildId === undefined) {
+    console.warn("kas: the daemon did not answer in time; keeping it");
+    return { kind: "unanswered" };
+  }
   if (remoteBuildId === null && (options.isolated ?? currentInstance().isolated)) {
     throw new DaemonError(
       "unauthorized",
@@ -53,7 +61,11 @@ export async function ensureCurrentBuild(
     ((u, token, force) => sendShutdown(u, token, options.createSocket, force));
   const shutdown = await requestShutdown(url, options.token, options.forceShutdown === true);
   if (shutdown === "busy") {
-    console.warn("kas: running daemon is outdated but work is pending; keeping it");
+    const build = `${url} ${remoteBuildId}`;
+    if (!reportedBusy.has(build)) {
+      reportedBusy.add(build);
+      console.warn("kas: running daemon is outdated but work is pending; keeping it");
+    }
     return { kind: "outdated_busy" };
   }
   if (shutdown !== "ok") {

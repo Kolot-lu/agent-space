@@ -11,6 +11,7 @@ import {
   type DaemonSource,
   type DaemonClient,
   type DaemonRunInfo,
+  type EnsureDaemonOptions,
   type EnsureDaemonResult,
 } from "../api";
 import { loadDoctor, type DoctorLoadState } from "./session-loads";
@@ -39,16 +40,23 @@ type ConnectState = DoctorLoadState & {
     client: DaemonClient,
     info: { daemonVersion: string; run: DaemonRunInfo },
   ) => void;
+  /** Injected for tests. */
+  readonly ensure?: (options: EnsureDaemonOptions) => Promise<EnsureDaemonResult>;
+  readonly loadToken?: (dataDir: string) => Promise<string>;
+  readonly createClient?: typeof createDaemonClient;
 };
 
 /** How one (re)connect treats an outdated daemon. */
 export type ConnectOptions = {
   /** The user confirmed stopping its work: the restart uses a forced shutdown. */
   readonly forceShutdown?: boolean;
+  /** Open a new client even over a working one: the daemon is about to restart. */
+  readonly replaceClient?: boolean;
 };
 
 /**
  * Ensure the daemon is up, open a client, and load Doctor + provider setup on welcome.
+ * An open connection is kept unless ensure started another daemon.
  * Resolves after ensure + client start (or after a connect failure is reported).
  */
 export function connectDaemon(state: ConnectState, connect: ConnectOptions = {}): Promise<void> {
@@ -56,10 +64,13 @@ export function connectDaemon(state: ConnectState, connect: ConnectOptions = {})
   return (async () => {
     try {
       const dataDir = defaultDaemonDataDir();
-      const token = await loadOrCreateUiToken(dataDir);
+      const token = await (state.loadToken ?? loadOrCreateUiToken)(dataDir);
       state.daemonMissing?.set(null);
-      state.detail.set("ensuring daemon");
-      const ensureResult = await ensureDaemonRunning({
+      const open = state.clientRef()?.status === "open";
+      if (!open) {
+        state.detail.set("ensuring daemon");
+      }
+      const ensureResult = await (state.ensure ?? ensureDaemonRunning)({
         dataDir,
         token,
         forceShutdown: connect.forceShutdown,
@@ -67,8 +78,17 @@ export function connectDaemon(state: ConnectState, connect: ConnectOptions = {})
       });
       state.onEnsureResult?.(ensureResult);
       const previous = state.clientRef();
+      const sameDaemon = ensureResult.kind !== "spawned" && ensureResult.kind !== "restarted";
+      if (sameDaemon && !connect.replaceClient && previous?.status === "open") {
+        if (state.doctorError() != null) {
+          void loadDoctor(state, previous);
+        } else {
+          state.doctorLoading.set(false);
+        }
+        return;
+      }
       previous?.dispose();
-      const client = createDaemonClient({
+      const client = (state.createClient ?? createDaemonClient)({
         token,
         onStatus: (next) => {
           state.status.set(next);

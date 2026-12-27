@@ -6,6 +6,9 @@ export type IdleWatchScheduler = (
   ms: number,
 ) => { clear: () => void };
 
+/** Longest wait between automatic restart attempts that keep failing. */
+export const OUTDATED_RETRY_CAP_MS = 60_000;
+
 /**
  * Calls `onIdle` once after agents stay non-busy for `debounceMs`.
  * Going busy again cancels the pending call.
@@ -13,6 +16,8 @@ export type IdleWatchScheduler = (
 export function createIdleWatch(options: {
   readonly onIdle: () => void;
   readonly debounceMs?: number;
+  /** Failed attempts so far: each one doubles the wait, up to {@link OUTDATED_RETRY_CAP_MS}. */
+  readonly failures?: () => number;
   readonly schedule?: IdleWatchScheduler;
 }) {
   const debounceMs = options.debounceMs ?? OUTDATED_IDLE_DEBOUNCE_MS;
@@ -36,7 +41,7 @@ export function createIdleWatch(options: {
     pending = schedule(() => {
       pending = null;
       options.onIdle();
-    }, debounceMs);
+    }, Math.min(debounceMs * 2 ** (options.failures?.() ?? 0), OUTDATED_RETRY_CAP_MS));
   }
 
   function dispose(): void {

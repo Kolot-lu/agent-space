@@ -37,7 +37,7 @@ export function AppSettingsPage(props: { readonly session: AppSession }) {
             loading: session.doctorLoading(),
             onRecheck: session.recheckDoctor,
           }}
-          reconnectDaemon={() => session.connectDaemon()}
+          reconnectDaemon={() => session.connectDaemon({ replaceClient: true })}
           projects={session.projects()}
           devices={{
             extra: (

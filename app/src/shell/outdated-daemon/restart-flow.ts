@@ -4,6 +4,7 @@ import {
   isDaemonGone,
   listAgents,
   listProjects,
+  probeWebSocket,
   stopAgent,
   type DaemonClient,
 } from "../../api";
@@ -18,6 +19,8 @@ export type RestartFlowApis = {
   ) => Promise<Agent[]>;
   readonly stopAgent: (client: DaemonClient, agent: AgentId) => Promise<Agent>;
   readonly pendingWork: (client: DaemonClient) => Promise<PendingWork>;
+  /** True while something accepts connections at the client's daemon address. */
+  readonly isReachable: (client: DaemonClient) => Promise<boolean>;
 };
 
 /** Lists every agent across all projects. */
@@ -47,23 +50,36 @@ export async function stopBusyAgents(
   }
 }
 
+/** `free`: a restart would be accepted. `unknown`: the daemon could not be asked. */
+export type RestartReadiness = "free" | "working" | "unknown";
+
 /**
- * True when a plain shutdown would be accepted. Idle agents are not enough: commands, merges
- * and queued starts block it too. A daemon that is gone needs a reconnect, so it counts as
- * restartable; any other failed check does not.
+ * Whether a plain shutdown would be accepted. Idle agents are not enough: commands, merges and
+ * queued starts block it too. A failed request is not proof that the daemon is gone (the client
+ * may still be connecting, or the daemon is slow or ignores the command), so only a daemon that
+ * no longer accepts connections counts as `free`: the reconnect then starts the current one.
  */
-export async function canRestartNow(
+export async function restartReadiness(
   client: DaemonClient,
-  apis: Pick<RestartFlowApis, "pendingWork">,
-): Promise<boolean> {
+  apis: Pick<RestartFlowApis, "pendingWork" | "isReachable">,
+): Promise<RestartReadiness> {
   try {
-    return workTotal(await apis.pendingWork(client)) === 0;
+    return workTotal(await apis.pendingWork(client)) === 0 ? "free" : "working";
   } catch (error) {
-    return isDaemonGone(error);
+    if (!isDaemonGone(error)) {
+      return "unknown";
+    }
+    return (await apis.isReachable(client)) ? "unknown" : "free";
   }
 }
 
 /** Default API wiring for production. */
 export function defaultRestartFlowApis(): RestartFlowApis {
-  return { listProjects, listAgents, stopAgent, pendingWork: getPendingWork };
+  return {
+    listProjects,
+    listAgents,
+    stopAgent,
+    pendingWork: getPendingWork,
+    isReachable: (client) => probeWebSocket(client.url, undefined),
+  };
 }

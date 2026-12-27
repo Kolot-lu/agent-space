@@ -57,6 +57,7 @@ const NO_STOP_APIS = {
     throw new Error(`unexpected stop ${id}`);
   },
   pendingWork: async (): Promise<PendingWork> => NO_PENDING_WORK,
+  isReachable: async () => false,
 };
 
 /** Outdated controller bound to a fake client, with a manual idle timer. */
@@ -162,6 +163,7 @@ test("Restart now stops busy agents then reconnects with a forced stop; failure 
         return { ...agent, status: { type: "stopped" } };
       },
       pendingWork: NO_STOP_APIS.pendingWork,
+      isReachable: NO_STOP_APIS.isReachable,
     },
   });
   controller.applyEnsureResult({ kind: "outdated_busy" });

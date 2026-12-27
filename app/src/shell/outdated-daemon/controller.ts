@@ -15,9 +15,9 @@ import {
   type OutdatedDaemonPhase,
 } from "./phase";
 import {
-  canRestartNow,
   defaultRestartFlowApis,
   listAllAgents,
+  restartReadiness,
   stopBusyAgents,
   type RestartFlowApis,
 } from "./restart-flow";
@@ -47,12 +47,15 @@ export function createOutdatedDaemonController(
   let unbindEvents: (() => void) | null = null;
   let watchClient: DaemonClient | null = null;
   let restartInFlight = false;
+  /** Checks or restarts that failed in a row; each one delays the next automatic attempt. */
+  let failures = 0;
   let disposed = false;
   const apis = options.apis ?? defaultRestartFlowApis();
 
   const idleWatch = createIdleWatch({
     debounceMs: options.debounceMs,
     schedule: options.schedule,
+    failures: () => failures,
     onIdle: () => {
       void restartWhenFree();
     },
@@ -80,18 +83,23 @@ export function createOutdatedDaemonController(
   }
 
   /**
-   * Restarts only when the daemon has no pending work. A reconnect it would answer with
-   * `busy` drops the live client for nothing and, repeated, leaves the app disconnected.
+   * Restarts only when the daemon has no pending work (or is gone). A reconnect it would
+   * answer with `busy` achieves nothing.
    */
   async function restartWhenFree(): Promise<void> {
     const client = options.getClient();
-    const free = client == null || (await canRestartNow(client, apis));
+    const readiness = client == null ? "free" : await restartReadiness(client, apis);
     if (disposed || restartInFlight || !showsOutdatedBanner(phase())) {
       return;
     }
-    if (free && !anyBusy()) {
+    if (readiness === "free" && !anyBusy()) {
       await runRestart({ stopBusy: false });
       return;
+    }
+    if (readiness === "working") {
+      failures = 0;
+    } else if (readiness === "unknown") {
+      failures += 1;
     }
     syncIdleWatch();
   }
@@ -142,7 +150,9 @@ export function createOutdatedDaemonController(
    */
   function applyEnsureResult(result: EnsureDaemonResult): void {
     const wasRestarting = restartInFlight || phase().kind === "restarting";
-    if (result.kind === "outdated_busy" && wasRestarting) {
+    const refused = result.kind === "outdated_busy" || result.kind === "unanswered";
+    if (refused && wasRestarting) {
+      failures += 1;
       phase.set(
         restartFailedPhase(
           "Daemon is still busy and could not restart. Try again when agents finish.",
@@ -157,10 +167,12 @@ export function createOutdatedDaemonController(
       }
       return;
     }
-    const next = phaseFromEnsureResult(result);
+    // An unanswered daemon tells nothing new: the banner stays as it is.
+    const next = result.kind === "unanswered" ? phase() : phaseFromEnsureResult(result);
     phase.set(next);
     restartInFlight = false;
     if (next.kind === "up_to_date") {
+      failures = 0;
       stopWatching();
       return;
     }
@@ -172,6 +184,7 @@ export function createOutdatedDaemonController(
 
   /** Connect/`ensureDaemon` threw; leave restarting and keep the banner. */
   function applyConnectFailed(message: string): void {
+    failures += 1;
     phase.set(restartFailedPhase(message));
     restartInFlight = false;
     const client = options.getClient();
