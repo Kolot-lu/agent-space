@@ -251,3 +251,58 @@ async fn folders_left_out_give_the_overview_only_a_few_lines() {
     // Five lines stand in for the folder; the overview's own symbol list may repeat one.
     assert!((1..=6).contains(&of_last), "{of_last}: {overview}");
 }
+
+const CHAT: &str = "You didn't name a module, so tell me which one you meant.";
+
+#[tokio::test]
+async fn a_chat_reply_is_asked_for_again() {
+    let fx = fixture().await;
+    set_hash(&fx, "", "root");
+    fx.fakes
+        .summarizer
+        .reply_with(&[CHAT, "An app that coordinates agents."]);
+    let view = fx
+        .service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("overview");
+    assert_eq!(view.summary.text, "An app that coordinates agents.");
+    assert_eq!(fx.fakes.summarizer.calls().len(), 2);
+}
+
+#[tokio::test]
+async fn two_chat_replies_keep_the_previous_summary() {
+    let fx = fixture().await;
+    set_hash(&fx, "", "new");
+    save_summary(&fx, "", "The previous overview.", "old").await;
+    fx.fakes.summarizer.reply_with(&[CHAT, CHAT]);
+    assert!(fx.service.refresh_summary(fx.project, "").await.is_err());
+    assert_eq!(fx.fakes.summarizer.calls().len(), 2);
+    let kept = fx
+        .service
+        .module_summary(fx.project, "")
+        .await
+        .expect("previous");
+    assert_eq!(kept.summary.text, "The previous overview.");
+    assert!(kept.stale);
+}
+
+#[tokio::test]
+async fn a_stored_chat_reply_reads_as_missing_and_is_rebuilt() {
+    let fx = fixture().await;
+    set_hash(&fx, "", "root");
+    save_summary(&fx, "", CHAT, "root").await;
+    let hidden = fx.service.module_summary(fx.project, "").await;
+    assert!(matches!(hidden, Err(kas_app::AppError::NotFound { .. })));
+    fx.service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("rebuilt");
+    let shown = fx
+        .service
+        .module_summary(fx.project, "")
+        .await
+        .expect("overview");
+    assert!(!shown.stale);
+    assert_ne!(shown.summary.text, CHAT);
+}

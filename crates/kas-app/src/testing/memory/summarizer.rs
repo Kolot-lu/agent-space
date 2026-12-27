@@ -4,6 +4,7 @@ use crate::AppError;
 use crate::AppResult;
 use crate::ports::{Summarizer, SummaryRequest};
 use crate::testing::util::lock;
+use std::collections::VecDeque;
 use std::sync::Mutex;
 
 /// Returns `"summary of <path>: <first 80 chars of input>"` and records each call.
@@ -11,6 +12,7 @@ use std::sync::Mutex;
 pub struct FakeSummarizer {
     calls: Mutex<Vec<SummaryRequest>>,
     error: Mutex<Option<AppError>>,
+    replies: Mutex<VecDeque<String>>,
 }
 
 impl FakeSummarizer {
@@ -18,6 +20,11 @@ impl FakeSummarizer {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Answers the next calls with `replies`, in order, before echoing again.
+    pub fn reply_with(&self, replies: &[&str]) {
+        lock(&self.replies).extend(replies.iter().map(|reply| (*reply).to_owned()));
     }
 
     /// Makes every later [`Summarizer::summarize`] call fail with `error`.
@@ -47,6 +54,9 @@ impl Summarizer for FakeSummarizer {
         lock(&self.calls).push(request.clone());
         if let Some(error) = lock(&self.error).clone() {
             return Err(error);
+        }
+        if let Some(reply) = lock(&self.replies).pop_front() {
+            return Ok(reply);
         }
         let preview: String = request.input.chars().take(80).collect();
         Ok(format!("summary of {}: {preview}", request.path))

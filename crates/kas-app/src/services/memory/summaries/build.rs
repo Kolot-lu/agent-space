@@ -2,6 +2,7 @@
 
 use super::MemoryService;
 use super::input::direct_children;
+use super::reply::addresses_a_person;
 use crate::ports::SummaryRequest;
 use crate::services::lookup::{load_project, not_found};
 use crate::{AppError, AppEvent, AppResult};
@@ -19,8 +20,6 @@ const OVERVIEW_WORDS: u32 = 200;
 const MAX_DEPTH: u32 = 3;
 /// Summarize calls allowed in one [`MemoryService::refresh_summary`].
 const MAX_CALLS: u32 = 30;
-/// Code-map lines that stand in for a folder the call cap left out. There can be many of those.
-const SKIPPED_LINES: usize = 5;
 /// Ends the source hash of a summary written before every folder below it had one. Such a hash
 /// matches no tree, so the summary reads as stale and the next refresh goes on from it.
 const PARTIAL_MARK: &str = "+partial";
@@ -91,7 +90,7 @@ impl MemoryService {
             .get(walk.project, walk.repo, path)
             .await?;
         let (input, complete) = self.summary_input(walk, path, depth).await?;
-        let text = self.call_summarizer(walk, path, input).await?;
+        let text = self.call_summarizer(walk, path, depth, input).await?;
         let summary = ModuleSummary {
             project: walk.project,
             repo: walk.repo,
@@ -157,33 +156,21 @@ impl MemoryService {
             Ok(view) => Ok((view.summary.text, !view.stale)),
             Err(err) => {
                 tracing::debug!(path = child, error = %err, "child summary skipped");
-                Ok((self.child_code_map_lines(walk, child).await?, true))
+                let text = match self.older_summary(walk, child).await? {
+                    Some(text) => text,
+                    None => self.child_code_map_lines(walk, child).await?,
+                };
+                Ok((text, true))
             }
         }
     }
 
-    /// The older summary of a folder the cap left out, else a few of its code-map lines.
-    async fn waiting_child_text(&self, walk: &Walk, child: &str) -> AppResult<String> {
-        let older = self
-            .memory
-            .summaries
-            .get(walk.project, walk.repo, child)
-            .await?;
-        if let Some(summary) = older {
-            return Ok(summary.text);
-        }
-        let lines = self.child_code_map_lines(walk, child).await?;
-        Ok(lines
-            .lines()
-            .take(SKIPPED_LINES)
-            .collect::<Vec<_>>()
-            .join("\n"))
-    }
-
+    /// One summary, asked for a second time when the first answer talks to a person.
     async fn call_summarizer(
         &self,
         walk: &mut Walk,
         path: &str,
+        depth: u32,
         input: String,
     ) -> AppResult<String> {
         if walk.calls >= MAX_CALLS {
@@ -195,16 +182,29 @@ impl MemoryService {
         } else {
             FOLDER_WORDS
         };
-        self.memory
-            .summarizer
-            .summarize(SummaryRequest {
-                project: walk.project,
-                repo: walk.repo,
-                path: path.to_owned(),
-                input,
-                max_words,
-            })
-            .await
+        let request = SummaryRequest {
+            project: walk.project,
+            repo: walk.repo,
+            path: path.to_owned(),
+            input,
+            max_words,
+        };
+        let mut text = self.memory.summarizer.summarize(request.clone()).await?;
+        // The second try must leave a call for each of the `depth` folders open above.
+        if addresses_a_person(&text) && walk.calls.saturating_add(depth) < MAX_CALLS {
+            walk.calls = walk.calls.saturating_add(1);
+            text = self.memory.summarizer.summarize(request).await?;
+        }
+        if addresses_a_person(&text) {
+            tracing::warn!(
+                path,
+                "summary not stored: it reads like a reply to a person"
+            );
+            return Err(AppError::Provider(
+                "summary reads like a reply to a person".into(),
+            ));
+        }
+        Ok(text)
     }
 
     async fn current_hash(&self, walk: &Walk, path: &str) -> AppResult<String> {
@@ -229,7 +229,8 @@ impl MemoryService {
         else {
             return Ok(None);
         };
-        if summary.source_hash == hash {
+        // A chat reply stored before this check is rebuilt even though its tree is unchanged.
+        if summary.source_hash == hash && !addresses_a_person(&summary.text) {
             Ok(Some(SummaryView {
                 summary,
                 stale: false,

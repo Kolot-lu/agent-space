@@ -1,5 +1,6 @@
 //! Read views: `code_map` slice within a token budget and `module_summary` with staleness.
 
+use super::summaries::addresses_a_person;
 use super::{MemoryService, lookup_project};
 use crate::AppResult;
 use crate::services::lookup::not_found;
@@ -68,10 +69,12 @@ impl MemoryService {
                 entity: "module summary",
                 id: path.to_owned(),
             })?;
+        // A stored chat reply counts as missing, so callers ask for a new one and never show it.
+        let stored = self.memory.summaries.get(project, repo, &folder).await?;
         let summary = not_found(
             "module summary",
             path.to_owned(),
-            self.memory.summaries.get(project, repo, &folder).await?,
+            stored.filter(|summary| !addresses_a_person(&summary.text)),
         )?;
         let stale = match loaded.repos().iter().find(|item| item.id() == repo) {
             None => true,

@@ -4,9 +4,11 @@ mod agent_summarizer;
 mod build;
 mod input;
 mod queue;
+mod reply;
 
 pub use agent_summarizer::AgentSummarizer;
 pub(crate) use queue::SummaryQueue;
+pub(super) use reply::addresses_a_person;
 
 use super::MemoryService;
 use kas_domain::ProjectId;

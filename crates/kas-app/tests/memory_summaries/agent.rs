@@ -210,3 +210,18 @@ async fn empty_text_is_an_error() {
     let err = summarizer.summarize(request(&fx)).await.expect_err("empty");
     assert!(matches!(err, AppError::Provider(message) if message == "empty summary"));
 }
+
+#[tokio::test]
+async fn the_project_overview_is_not_asked_for_as_a_module() {
+    let (fx, summarizer, connector) = summarizer(Script::Text, Duration::from_secs(2)).await;
+    let mut overview = request(&fx);
+    overview.path = String::new();
+    summarizer.summarize(overview).await.expect("text");
+    let prompts = format!("{:?}", connector.last_session().record().prompts);
+    assert!(
+        prompts.contains("overview of the whole project"),
+        "{prompts}"
+    );
+    assert!(!prompts.contains("this module"), "{prompts}");
+    assert!(prompts.contains("do not address"), "{prompts}");
+}

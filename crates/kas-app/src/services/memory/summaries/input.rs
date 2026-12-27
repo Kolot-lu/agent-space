@@ -2,6 +2,7 @@
 
 use super::MemoryService;
 use super::Walk;
+use super::reply::addresses_a_person;
 use crate::AppResult;
 use crate::services::memory::render_symbol;
 use kas_domain::{CodeMapSlice, Symbol};
@@ -11,6 +12,8 @@ use std::collections::HashMap;
 const CODE_MAP_TOKENS: u32 = 1500;
 /// Code-map lines kept on the project overview.
 const OVERVIEW_LINES: usize = 40;
+/// Code-map lines that stand in for a folder the call cap left out. There can be many of those.
+const SKIPPED_LINES: usize = 5;
 
 impl MemoryService {
     /// Direct-file signatures of `path` plus already-built child summary texts.
@@ -75,6 +78,31 @@ impl MemoryService {
         let prefix = (!path.is_empty()).then_some(path);
         self.code_map(walk.project, Some(walk.repo), prefix, CODE_MAP_TOKENS)
             .await
+    }
+
+    /// The older summary of a folder the cap left out, else a few of its code-map lines.
+    pub(super) async fn waiting_child_text(&self, walk: &Walk, child: &str) -> AppResult<String> {
+        if let Some(text) = self.older_summary(walk, child).await? {
+            return Ok(text);
+        }
+        let lines = self.child_code_map_lines(walk, child).await?;
+        Ok(lines
+            .lines()
+            .take(SKIPPED_LINES)
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
+    /// The stored summary of `path`, however old, unless it is a chat reply.
+    pub(super) async fn older_summary(&self, walk: &Walk, path: &str) -> AppResult<Option<String>> {
+        let stored = self
+            .memory
+            .summaries
+            .get(walk.project, walk.repo, path)
+            .await?;
+        Ok(stored
+            .map(|summary| summary.text)
+            .filter(|text| !addresses_a_person(text)))
     }
 }
 

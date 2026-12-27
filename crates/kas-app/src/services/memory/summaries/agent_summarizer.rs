@@ -124,9 +124,16 @@ async fn close_session(session: &dyn AgentSession) {
 }
 
 fn prompt_for(request: &SummaryRequest) -> String {
+    let subject = if request.path.is_empty() {
+        "Write an overview of the whole project from the folder summaries and main symbols below: \
+         what it is for, its main parts and how they work together."
+    } else {
+        "Describe what this module is for, the main types, and how it is used."
+    };
     format!(
-        "Write at most {} words of plain text. Do not use markdown headings. \
-         Describe what this module is for, the main types, and how it is used.\n\n{}",
+        "Write at most {} words of plain text. Do not use markdown headings. {subject} \
+         The text is stored and read later as it is: state facts about the code, do not address \
+         anyone, do not ask questions and do not mention what you were or were not given.\n\n{}",
         request.max_words, request.input
     )
 }
