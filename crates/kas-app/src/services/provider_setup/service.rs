@@ -3,6 +3,7 @@
 use super::busy_job;
 use super::classify;
 use super::install::ActiveInstall;
+use super::shared_probe::{ProviderChanges, SharedProbe};
 use super::sign_in::SignInTiming;
 use super::stubs::{NoopUrlOpener, UnconfiguredProviderAuth};
 use crate::events::{AppEvent, EventBus};
@@ -46,6 +47,7 @@ pub struct ProviderSetupService {
     pub(super) last_problems: Arc<Mutex<HashMap<String, SetupProblem>>>,
     pub(super) sign_in_poll: Duration,
     pub(super) sign_in_timeout: Duration,
+    pub(super) changes: Arc<ProviderChanges>,
 }
 
 impl ProviderSetupService {
@@ -62,6 +64,8 @@ impl ProviderSetupService {
         install: ProviderInstallPorts,
     ) -> Self {
         let timing = SignInTiming::default();
+        let changes = Arc::new(ProviderChanges::default());
+        let setup = Arc::new(SharedProbe::new(setup, Arc::clone(&changes)));
         Self {
             connector,
             setup,
@@ -77,6 +81,7 @@ impl ProviderSetupService {
             last_problems: Arc::new(Mutex::new(HashMap::new())),
             sign_in_poll: timing.poll,
             sign_in_timeout: timing.timeout,
+            changes,
         }
     }
 
@@ -112,8 +117,14 @@ impl ProviderSetupService {
                 bus: Arc::clone(&self.bus),
                 installs: Arc::clone(&self.installs),
                 last_problems: Arc::clone(&self.last_problems),
+                changes: Arc::clone(&self.changes),
             },
         }
+    }
+
+    /// How many sign-ins, installs, key and binary changes `provider` has had since start.
+    pub(crate) fn change_count(&self, provider: &ProviderId) -> u64 {
+        self.changes.count(provider)
     }
 
     /// Status of every available provider, in catalog order.
@@ -163,6 +174,7 @@ impl ProviderSetupService {
         self.ensure_available(provider)?;
         self.settings.save_provider_binary(provider, &path).await?;
         self.clear_last_problem(provider);
+        self.changes.note(provider);
         let status = self.assemble(provider, Some(path)).await?;
         self.publish(status.clone());
         Ok(status)
@@ -182,6 +194,7 @@ impl ProviderSetupService {
         self.ensure_available(provider)?;
         let item = SecretKey::provider_api_key(provider);
         off_worker(&self.secrets, move |store| store.set(&item, key)).await?;
+        self.changes.note(provider);
         let status = self.assemble(provider, None).await?;
         self.publish(status.clone());
         Ok(status)
@@ -195,6 +208,7 @@ impl ProviderSetupService {
         self.ensure_available(provider)?;
         let item = SecretKey::provider_api_key(provider);
         off_worker(&self.secrets, move |store| store.delete(&item)).await?;
+        self.changes.note(provider);
         let status = self.assemble(provider, None).await?;
         self.publish(status.clone());
         Ok(status)

@@ -2,6 +2,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "model_catalog/retry.rs"]
+mod retry;
+
 use kas_app::testing::{
     FakeConnector, FakeModelCatalogRepo, FakeModelDiscovery, FakeSettingsRepo, FixedClock,
     InMemorySecretStore, RecordingEventBus, ScriptedProviderSetup,
@@ -17,6 +20,7 @@ use time::{Duration, OffsetDateTime};
 
 struct Fixture {
     service: ModelCatalogService,
+    setup: Arc<ProviderSetupService>,
     repo: Arc<FakeModelCatalogRepo>,
     discovery: Arc<FakeModelDiscovery>,
     bus: Arc<RecordingEventBus>,
@@ -63,12 +67,13 @@ fn fixture() -> Fixture {
         Arc::clone(&connector) as Arc<dyn kas_app::AgentConnector>,
         Arc::clone(&repo) as Arc<dyn ModelCatalogRepo>,
         Arc::clone(&discovery) as Arc<dyn kas_app::ModelDiscovery>,
-        setup,
+        Arc::clone(&setup),
         Arc::clone(&clock) as Arc<dyn kas_app::Clock>,
         Arc::clone(&bus) as Arc<dyn EventBus>,
     );
     Fixture {
         service,
+        setup,
         repo,
         discovery,
         bus,
@@ -197,6 +202,8 @@ async fn concurrent_refresh_one_discovery() {
     let a = spawn_refresh(Arc::clone(&service), provider.clone());
     tokio::task::yield_now().await;
     let b = spawn_refresh(service, provider);
+    // Both callers are waiting on the blocked discovery before it is released.
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     release.send(()).expect("release");
     let first = a.await.expect("join").expect("a");
     let second = b.await.expect("join").expect("b");

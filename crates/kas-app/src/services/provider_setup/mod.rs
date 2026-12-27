@@ -4,6 +4,7 @@ mod busy_job;
 mod classify;
 mod install;
 mod service;
+mod shared_probe;
 mod sign_in;
 mod status_overlay;
 mod stubs;

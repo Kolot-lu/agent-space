@@ -8,6 +8,7 @@ mod limit_classify;
 mod model_discovery;
 mod no_direct_spawn;
 mod opencode_profile;
+mod process_crowd;
 mod provider_auth_cli;
 mod sanitize_fixtures;
 mod session_load;

@@ -6,8 +6,13 @@ use kas_app::testing::{
     ClaudeConnected, CountingUsageProbe, FixedClock, InMemoryAccountUsageRepo, RecordingEventBus,
     sample_account_usage,
 };
-use kas_app::{AccountUsageProbe, AccountUsageRefresher, AccountUsageRepo, AppEvent, Clock};
+use kas_app::{
+    AccountUsageProbe, AccountUsageRefresher, AccountUsageRepo, AppError, AppEvent, AppResult,
+    Clock,
+};
+use kas_domain::{AccountUsage, ProviderId};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use time::OffsetDateTime;
 
@@ -124,4 +129,39 @@ async fn the_refresh_button_reads_now_but_not_twice_in_a_row() {
         "within the minimum gap"
     );
     assert_eq!(reads(&fx), 2);
+}
+
+#[derive(Default)]
+struct SlowFailingProbe(std::sync::atomic::AtomicUsize);
+
+#[async_trait::async_trait]
+impl AccountUsageProbe for SlowFailingProbe {
+    async fn read(&self, _: &ProviderId) -> AppResult<Option<AccountUsage>> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        Err(AppError::Provider("boom".into()))
+    }
+}
+
+#[tokio::test]
+async fn overlapping_requests_start_one_probe() {
+    let probe = Arc::new(SlowFailingProbe::default());
+    let fx = fx();
+    let refresher = Arc::new(AccountUsageRefresher::new(
+        fx.repo,
+        Arc::clone(&probe) as Arc<dyn AccountUsageProbe>,
+        Arc::new(ClaudeConnected),
+        Arc::new(fx.bus),
+        fx.clock,
+    ));
+    let calls: Vec<_> = (0..50)
+        .map(|_| {
+            let refresher = Arc::clone(&refresher);
+            tokio::spawn(async move { refresher.refresh_now().await })
+        })
+        .collect();
+    for call in calls {
+        call.await.expect("join").expect("refresh");
+    }
+    assert_eq!(probe.0.load(Ordering::SeqCst), 1);
 }

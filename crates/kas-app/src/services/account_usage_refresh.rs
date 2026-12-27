@@ -37,6 +37,8 @@ pub struct AccountUsageRefresher {
     bus: Arc<dyn EventBus>,
     clock: Arc<dyn Clock>,
     health: Mutex<HashMap<ProviderId, Health>>,
+    /// Held while providers are read, so overlapping requests never probe side by side.
+    reading: tokio::sync::Mutex<()>,
 }
 
 impl AccountUsageRefresher {
@@ -56,6 +58,7 @@ impl AccountUsageRefresher {
             bus,
             clock,
             health: Mutex::new(HashMap::new()),
+            reading: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -96,6 +99,7 @@ impl AccountUsageRefresher {
     }
 
     async fn refresh(&self, manual: bool) -> AppResult<usize> {
+        let _reading = self.reading.lock().await;
         let stored = self.repo.list().await?;
         let mut done = 0;
         for provider in self.providers.connected().await {

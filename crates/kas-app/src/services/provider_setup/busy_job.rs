@@ -1,6 +1,7 @@
 //! Shared ports and finish helpers for install / sign-in background jobs.
 
 use super::install::ActiveInstall;
+use super::shared_probe::ProviderChanges;
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{
     CancelFlag, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo,
@@ -24,6 +25,7 @@ pub(super) struct SharedJobPorts {
     pub(super) bus: Arc<dyn EventBus>,
     pub(super) installs: Arc<Mutex<HashMap<String, ActiveInstall>>>,
     pub(super) last_problems: Arc<Mutex<ProblemMap>>,
+    pub(super) changes: Arc<ProviderChanges>,
 }
 
 /// Ports both install and sign-in background tasks need.
@@ -37,6 +39,7 @@ impl BusyJobPorts {
     pub(super) fn finish_ok(&self, status: ProviderSetupStatus) {
         self.clear_slot();
         lock(&self.shared.last_problems).remove(self.provider.as_str());
+        self.shared.changes.note(&self.provider);
         self.shared
             .bus
             .publish(AppEvent::ProviderStateChanged { status });

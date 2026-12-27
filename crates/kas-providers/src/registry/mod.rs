@@ -5,11 +5,11 @@ use crate::error::{ProviderError, ProviderResult};
 use crate::process::Spawner;
 use crate::profile::ProviderProfile;
 use crate::profiles::setup_spec_for;
-use kas_app::{ProcessSpawner, ProviderHealth};
+use kas_app::{ProcessSpawner, ProviderHealth, SingleFlight};
 use kas_domain::ProviderId;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use time::UtcOffset;
 
@@ -21,6 +21,8 @@ pub struct ProviderRegistry {
     local_offset: UtcOffset,
     /// Starts every provider process (sessions, discovery, health probes).
     spawner: Spawner,
+    /// Health checks that are running now; every clone of the registry shares them.
+    checks: SingleFlight<ProviderHealth>,
 }
 
 impl Default for ProviderRegistry {
@@ -37,6 +39,7 @@ impl ProviderRegistry {
             profiles: HashMap::new(),
             local_offset: UtcOffset::UTC,
             spawner: Spawner::default(),
+            checks: SingleFlight::default(),
         }
     }
 
@@ -206,7 +209,33 @@ impl ProviderRegistry {
     pub(crate) async fn check_health(
         &self,
         provider: &ProviderId,
-        chosen: Option<&std::path::Path>,
+        chosen: Option<&Path>,
+    ) -> ProviderHealth {
+        // A check starts the provider CLI: concurrent callers share the running one.
+        let key = format!("{provider}|{}", chosen.unwrap_or(Path::new("")).display());
+        let registry = self.clone();
+        let id = provider.clone();
+        let binary = chosen.map(Path::to_path_buf);
+        let shared = self
+            .checks
+            .run(key, || async move {
+                registry.run_health_check(&id, binary.as_deref()).await
+            })
+            .await;
+        shared.unwrap_or_else(|| ProviderHealth {
+            provider: provider.clone(),
+            installed: false,
+            version: None,
+            logged_in: None,
+            problems: vec![format!("the check of provider `{provider}` stopped")],
+            fix_hint: None,
+        })
+    }
+
+    async fn run_health_check(
+        &self,
+        provider: &ProviderId,
+        chosen: Option<&Path>,
     ) -> ProviderHealth {
         match self.get(provider) {
             Ok(profile) if profile.provider().as_str() == "fake" => ProviderHealth {
@@ -230,7 +259,7 @@ impl ProviderRegistry {
                         check(
                             provider.clone(),
                             profile.binary().clone(),
-                            chosen.map(std::path::Path::to_path_buf),
+                            chosen.map(Path::to_path_buf),
                             self.spawner(),
                         )
                         .await

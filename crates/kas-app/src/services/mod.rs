@@ -40,6 +40,7 @@ mod rules;
 mod secrets;
 mod sessions;
 mod settings;
+mod single_flight;
 mod stats;
 mod storage;
 mod task;
@@ -144,6 +145,7 @@ pub use secrets::{
 };
 pub use sessions::{SessionPorts, SessionService};
 pub use settings::{SettingsService, resolve_model};
+pub use single_flight::SingleFlight;
 pub use stats::StatsService;
 pub use storage::{BuildOutput, LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;

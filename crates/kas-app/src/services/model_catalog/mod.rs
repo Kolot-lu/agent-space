@@ -1,19 +1,18 @@
 //! Live and stored provider model catalogs.
 
-use super::ProviderSetupService;
+mod backoff;
+
+use super::{ProviderSetupService, SingleFlight};
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{
     AgentConnector, Clock, ModelCatalogRepo, ModelCatalogSource, ModelDiscovery, ModelOption,
-    ProviderSetupState, StoredModelCatalog, Timestamp,
+    ProviderSetupState, ProviderSetupStatus, StoredModelCatalog, Timestamp,
 };
-use crate::services::lock;
 use crate::{AppError, AppResult};
+use backoff::{DiscoveryBackoff, DiscoveryInputs};
 use kas_domain::ProviderId;
-use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::Mutex;
 use time::Duration as TimeDuration;
-use tokio::sync::broadcast;
 
 /// How long a discovered catalog stays fresh before background refresh.
 pub const CATALOG_STALE_AFTER: TimeDuration = TimeDuration::hours(24);
@@ -33,7 +32,8 @@ pub struct ModelCatalogView {
 
 /// Loads, refreshes and serves per-provider model catalogs.
 pub struct ModelCatalogService {
-    inflight: Arc<Mutex<HashMap<String, broadcast::Sender<AppResult<ModelCatalogView>>>>>,
+    discovering: SingleFlight<AppResult<ModelCatalogView>>,
+    backoff: Arc<DiscoveryBackoff>,
     connector: Arc<dyn AgentConnector>,
     repo: Arc<dyn ModelCatalogRepo>,
     discovery: Arc<dyn ModelDiscovery>,
@@ -53,9 +53,9 @@ impl ModelCatalogService {
         clock: Arc<dyn Clock>,
         bus: Arc<dyn EventBus>,
     ) -> Self {
-        let slots = Arc::new(Mutex::new(HashMap::new()));
         Self {
-            inflight: slots,
+            discovering: SingleFlight::default(),
+            backoff: Arc::default(),
             bus,
             clock,
             setup,
@@ -92,8 +92,8 @@ impl ModelCatalogService {
 
     /// Runs discovery when the provider is Ready; saves and emits on success.
     ///
-    /// Concurrent calls for the same provider share one discovery process. Discovery runs in a
-    /// spawned task so a dropped/aborted caller cannot leave a stuck `inflight` entry.
+    /// Concurrent calls for the same provider share one discovery process. This is the call for
+    /// a user who asks now: it does not wait after earlier failures.
     ///
     /// # Errors
     /// [`AppError::Validation`] when not Ready; discovery/storage failures otherwise.
@@ -103,41 +103,13 @@ impl ModelCatalogService {
         if status.state != ProviderSetupState::Ready {
             return Err(AppError::Validation(format!("sign in to {provider} first")));
         }
-        let key = provider.as_str().to_owned();
-        let mut rx = {
-            let mut map = lock(&self.inflight);
-            if let Some(tx) = map.get(&key) {
-                tx.subscribe()
-            } else {
-                let (tx, rx) = broadcast::channel(1);
-                map.insert(key.clone(), tx.clone());
-                drop(map);
-                let job = RefreshJob {
-                    provider: provider.clone(),
-                    provider_version: status.version.clone(),
-                    repo: Arc::clone(&self.repo),
-                    discovery: Arc::clone(&self.discovery),
-                    clock: Arc::clone(&self.clock),
-                    bus: Arc::clone(&self.bus),
-                    guard: InflightGuard {
-                        map: Arc::clone(&self.inflight),
-                        key: key.clone(),
-                    },
-                    tx,
-                };
-                tokio::spawn(job.run());
-                rx
-            }
-        };
-        match rx.recv().await {
-            Ok(result) => result,
-            Err(broadcast::error::RecvError::Closed | broadcast::error::RecvError::Lagged(_)) => {
-                self.catalog(provider).await
-            }
-        }
+        self.discover(provider, &status).await
     }
 
     /// Refreshes when Ready and the stored catalog is missing, version-mismatched, or stale.
+    ///
+    /// After a failed discovery this waits longer each time before it tries again, until the
+    /// provider is signed in anew or its binary, version or account changes.
     ///
     /// # Errors
     /// Same as [`Self::refresh`] when a refresh runs.
@@ -147,13 +119,42 @@ impl ModelCatalogService {
     ) -> AppResult<Option<ModelCatalogView>> {
         let status = self.setup.status(provider).await?;
         if status.state != ProviderSetupState::Ready {
+            self.backoff.clear(provider);
             return Ok(None);
         }
         let stored = self.repo.load(provider).await?;
-        if !is_stale(stored.as_ref(), status.version.as_deref(), self.clock.now()) {
+        let now = self.clock.now();
+        let inputs = DiscoveryInputs::new(&status, self.setup.change_count(provider));
+        if !is_stale(stored.as_ref(), status.version.as_deref(), now)
+            || self.backoff.waiting(provider, &inputs, now)
+        {
             return Ok(None);
         }
-        self.refresh(provider).await.map(Some)
+        self.discover(provider, &status).await.map(Some)
+    }
+
+    async fn discover(
+        &self,
+        provider: &ProviderId,
+        status: &ProviderSetupStatus,
+    ) -> AppResult<ModelCatalogView> {
+        let changes = self.setup.change_count(provider);
+        let job = RefreshJob {
+            inputs: DiscoveryInputs::new(status, changes),
+            provider: provider.clone(),
+            provider_version: status.version.clone(),
+            repo: Arc::clone(&self.repo),
+            discovery: Arc::clone(&self.discovery),
+            clock: Arc::clone(&self.clock),
+            bus: Arc::clone(&self.bus),
+            backoff: Arc::clone(&self.backoff),
+        };
+        // A discovery started before a sign-in or a new binary is not this caller's.
+        let key = format!("{provider}#{changes}");
+        match self.discovering.run(key, || job.run()).await {
+            Some(result) => result,
+            None => self.catalog(provider).await,
+        }
     }
 }
 
@@ -182,16 +183,16 @@ pub(crate) async fn current_catalog(
 struct RefreshJob {
     provider: ProviderId,
     provider_version: Option<String>,
+    inputs: DiscoveryInputs,
     repo: Arc<dyn ModelCatalogRepo>,
     discovery: Arc<dyn ModelDiscovery>,
     clock: Arc<dyn Clock>,
     bus: Arc<dyn EventBus>,
-    guard: InflightGuard,
-    tx: broadcast::Sender<AppResult<ModelCatalogView>>,
+    backoff: Arc<DiscoveryBackoff>,
 }
 
 impl RefreshJob {
-    async fn run(self) {
+    async fn run(self) -> AppResult<ModelCatalogView> {
         let result = run_refresh(
             &self.provider,
             self.provider_version,
@@ -201,20 +202,13 @@ impl RefreshJob {
             self.bus.as_ref(),
         )
         .await;
-        let _ = self.tx.send(result);
-        drop(self.guard);
-    }
-}
-
-/// Removes the provider's `inflight` sender when dropped (including on panic / cancel of the job).
-struct InflightGuard {
-    map: Arc<Mutex<HashMap<String, broadcast::Sender<AppResult<ModelCatalogView>>>>>,
-    key: String,
-}
-
-impl Drop for InflightGuard {
-    fn drop(&mut self) {
-        lock(&self.map).remove(&self.key);
+        match &result {
+            Ok(_) => self.backoff.clear(&self.provider),
+            Err(_) => self
+                .backoff
+                .failed(&self.provider, self.inputs, self.clock.now()),
+        }
+        result
     }
 }
 
