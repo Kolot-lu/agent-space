@@ -13,6 +13,9 @@ import {
 
 type NonToolTranscriptItem = Exclude<TranscriptItem, { readonly type: "tool" }>;
 
+/** A permission row with its title from the pending store, so a redraw gets the same object. */
+const titledRows = new WeakMap<TranscriptItem, TranscriptItem>();
+
 /**
  * Keeps only still-pending permission rows and fills titles from the pending store.
  */
@@ -35,11 +38,16 @@ export function visibleTranscriptItems(
       request.tool_title !== ""
         ? request.tool_title
         : item.toolTitle;
-    result.push(
-      toolTitle != null && toolTitle !== ""
-        ? { ...item, toolTitle }
-        : item,
-    );
+    if (toolTitle == null || toolTitle === "" || toolTitle === item.toolTitle) {
+      result.push(item);
+      continue;
+    }
+    let titled = titledRows.get(item);
+    if (titled?.type !== "permission" || titled.toolTitle !== toolTitle) {
+      titled = { ...item, toolTitle };
+      titledRows.set(item, titled);
+    }
+    result.push(titled);
   }
   return result;
 }

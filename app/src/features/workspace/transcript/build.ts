@@ -4,6 +4,8 @@ import type { TranscriptItem } from "./types";
 
 type ToolItem = Extract<TranscriptItem, { readonly type: "tool" }>;
 
+type ToolResult = { readonly status: ToolCallStatus; readonly output?: string };
+
 /**
  * Groups sorted agent events into transcript items: consecutive assistant /
  * thought chunks become one message, tool_call + tool_result fold by call_id,
@@ -14,239 +16,205 @@ type ToolItem = Extract<TranscriptItem, { readonly type: "tool" }>;
 export function buildTranscriptItems(
   events: readonly AgentEvent[],
 ): TranscriptItem[] {
-  const resultByCall = collectToolResults(events);
+  const builder = createTranscriptBuilder();
+  for (const event of events) {
+    builder.append(event);
+  }
+  return builder.items;
+}
+
+/**
+ * Groups events one at a time, in `seq` order. An event costs the same after a long history
+ * as after a short one, and a row it does not change stays the same object.
+ */
+export function createTranscriptBuilder() {
   const items: TranscriptItem[] = [];
-  const toolRowByCall = new Map<string, { at: number; item: ToolItem }>();
-  let index = 0;
-  while (index < events.length) {
-    const event = events[index]!;
-    const kind = event.kind;
-    if (kind.type === "user_message") {
-      items.push({
-        type: "user",
-        id: String(event.seq),
-        text: kind.text,
-        attachments: kind.attachments ?? [],
-        at: event.at,
-      });
-      index += 1;
-      continue;
+  /** When each row started, by the row's index. Rows are never removed or reordered. */
+  const ats: number[] = [];
+  const resultByCall = new Map<string, ToolResult>();
+  const rowByCall = new Map<string, number>();
+  /** Tool rows that show `in_progress` because they have no result yet. */
+  const running = new Set<number>();
+  let previous: AgentEventKind["type"] | null = null;
+  /** The reply row that may still get chunks. */
+  let replying: number | null = null;
+
+  function push(item: TranscriptItem, at: number): void {
+    items.push(item);
+    ats.push(at);
+  }
+
+  /** Adds `text` to the run the previous event belongs to. */
+  function extendRun(text: string): void {
+    const run = items[items.length - 1] as Extract<TranscriptItem, { readonly text: string }>;
+    items[items.length - 1] = { ...run, text: run.text + text };
+  }
+
+  /**
+   * A reply stops streaming at the first event after its chunks that is not `usage`.
+   * True when a row changed.
+   */
+  function closeReply(): boolean {
+    if (replying == null) {
+      return false;
     }
-    if (kind.type === "assistant_text") {
-      const { text, nextIndex, id } = joinTextRun(events, index, "assistant_text");
-      items.push({
-        type: "message",
-        id,
-        text,
-        streaming: isAssistantReplyStreaming(events, nextIndex),
-      });
-      index = nextIndex;
-      continue;
+    const reply = items[replying] as Extract<TranscriptItem, { readonly type: "message" }>;
+    items[replying] = { ...reply, streaming: false };
+    replying = null;
+    return true;
+  }
+
+  /** The turn is over: calls without a result lose their badge. True when a row changed. */
+  function closeTools(): boolean {
+    const changed = running.size > 0;
+    for (const index of running) {
+      const { status: _status, ...item } = items[index] as ToolItem;
+      items[index] = item;
     }
-    if (kind.type === "thought") {
-      const { text, nextIndex, id } = joinTextRun(events, index, "thought");
-      items.push({ type: "thought", id, text });
-      index = nextIndex;
-      continue;
+    running.clear();
+    return changed;
+  }
+
+  function toolCall(event: AgentEvent, kind: ToolCallKind): void {
+    const existing = rowByCall.get(kind.call_id);
+    if (existing != null) {
+      // A later event for the same call (real command / path / counts): refresh the same row.
+      items[existing] = refreshTool(items[existing] as ToolItem, kind);
+      return;
     }
-    if (kind.type === "tool_call") {
-      const existing = toolRowByCall.get(kind.call_id);
-      if (existing != null) {
-        // A later event for the same call (real command / path / counts): refresh the same row.
-        const refreshed = refreshTool(existing.item, kind);
-        items[existing.at] = refreshed;
-        toolRowByCall.set(kind.call_id, { at: existing.at, item: refreshed });
-        index += 1;
-        continue;
-      }
-      const result = resultByCall.get(kind.call_id);
-      const status = resolveToolStatus(events, index, result?.status);
-      const item: ToolItem = {
+    const result = resultByCall.get(kind.call_id);
+    if (result == null) {
+      running.add(items.length);
+    }
+    rowByCall.set(kind.call_id, items.length);
+    push(
+      {
         type: "tool",
         id: String(event.seq),
         callId: kind.call_id,
         title: kind.title,
         toolKind: kind.tool_kind,
         ...toolExtras(kind),
-        ...(status != null ? { status } : {}),
+        status: result?.status ?? "in_progress",
         output: result?.output,
-      };
-      toolRowByCall.set(kind.call_id, { at: items.length, item });
-      items.push(item);
-      index += 1;
-      continue;
-    }
-    if (
-      kind.type === "tool_result" ||
-      kind.type === "usage" ||
-      kind.type === "context_usage" ||
-      kind.type === "turn_finished" ||
-      kind.type === "compacted"
-    ) {
-      index += 1;
-      continue;
-    }
-    if (kind.type === "session_closed" || kind.type === "session_resumed") {
-      items.push({
-        type: "session",
-        id: String(event.seq),
-        closed: kind.type === "session_closed",
-        text: sessionEventText(kind),
-      });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "started") {
-      items.push({ type: "started", id: String(event.seq) });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "error") {
-      items.push({
-        type: "error",
-        id: String(event.seq),
-        message: kind.message,
-      });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "limit_hit") {
-      items.push({
-        type: "limit",
-        id: String(event.seq),
-        kind: kind.kind,
-        ...(kind.resets_at != null ? { resetsAt: kind.resets_at } : {}),
-        message: kind.message,
-      });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "exited") {
-      items.push({
-        type: "exited",
-        id: String(event.seq),
-        exitCode: kind.exit_code,
-      });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "plan") {
-      items.push({
-        type: "plan",
-        id: String(event.seq),
-        entries: kind.entries,
-      });
-      index += 1;
-      continue;
-    }
-    if (kind.type === "permission_requested") {
-      items.push({
-        type: "permission",
-        id: String(event.seq),
-        requestId: kind.request_id,
-        toolTitle: previousToolTitle(items),
-      });
-      index += 1;
-      continue;
-    }
-    const _exhaustive: never = kind;
-    return _exhaustive;
+      },
+      event.at,
+    );
   }
-  return items;
-}
 
-function collectToolResults(
-  events: readonly AgentEvent[],
-): Map<string, { status: ToolCallStatus; output?: string }> {
-  const resultByCall = new Map<string, { status: ToolCallStatus; output?: string }>();
-  for (const event of events) {
-    if (event.kind.type === "tool_result") {
-      resultByCall.set(event.kind.call_id, {
-        status: event.kind.status,
-        output: event.kind.output,
-      });
+  /** Adds the next event; true when a row was added or changed. */
+  function append(event: AgentEvent): boolean {
+    const kind = event.kind;
+    const last = previous;
+    previous = kind.type;
+    const continues = last === kind.type;
+    const ended =
+      kind.type !== "usage" && !(kind.type === "assistant_text" && continues) && closeReply();
+    switch (kind.type) {
+      case "user_message":
+        push(
+          {
+            type: "user",
+            id: String(event.seq),
+            text: kind.text,
+            attachments: kind.attachments ?? [],
+            at: event.at,
+          },
+          event.at,
+        );
+        return true;
+      case "assistant_text":
+        if (continues) {
+          extendRun(kind.text);
+        } else {
+          push({ type: "message", id: String(event.seq), text: kind.text, streaming: true }, event.at);
+          replying = items.length - 1;
+        }
+        return true;
+      case "thought":
+        if (continues) {
+          extendRun(kind.text);
+        } else {
+          push({ type: "thought", id: String(event.seq), text: kind.text }, event.at);
+        }
+        return true;
+      case "tool_call":
+        toolCall(event, kind);
+        return true;
+      case "tool_result": {
+        resultByCall.set(kind.call_id, { status: kind.status, output: kind.output });
+        const index = rowByCall.get(kind.call_id);
+        if (index == null) {
+          return ended;
+        }
+        running.delete(index);
+        items[index] = { ...(items[index] as ToolItem), status: kind.status, output: kind.output };
+        return true;
+      }
+      case "usage":
+      case "context_usage":
+      case "compacted":
+        return ended;
+      case "turn_finished":
+        return closeTools() || ended;
+      case "session_closed":
+      case "session_resumed":
+        push(
+          {
+            type: "session",
+            id: String(event.seq),
+            closed: kind.type === "session_closed",
+            text: sessionEventText(kind),
+          },
+          event.at,
+        );
+        return true;
+      case "started":
+        push({ type: "started", id: String(event.seq) }, event.at);
+        return true;
+      case "error":
+        closeTools();
+        push({ type: "error", id: String(event.seq), message: kind.message }, event.at);
+        return true;
+      case "limit_hit":
+        closeTools();
+        push(
+          {
+            type: "limit",
+            id: String(event.seq),
+            kind: kind.kind,
+            ...(kind.resets_at != null ? { resetsAt: kind.resets_at } : {}),
+            message: kind.message,
+          },
+          event.at,
+        );
+        return true;
+      case "exited":
+        closeTools();
+        push({ type: "exited", id: String(event.seq), exitCode: kind.exit_code }, event.at);
+        return true;
+      case "plan":
+        push({ type: "plan", id: String(event.seq), entries: kind.entries }, event.at);
+        return true;
+      case "permission_requested":
+        push(
+          {
+            type: "permission",
+            id: String(event.seq),
+            requestId: kind.request_id,
+            toolTitle: previousToolTitle(items),
+          },
+          event.at,
+        );
+        return true;
+      default: {
+        const _exhaustive: never = kind;
+        return _exhaustive;
+      }
     }
   }
-  return resultByCall;
-}
 
-/**
- * Result status when present; `in_progress` while the turn is still open;
- * `undefined` (no badge) once turn_finished / exited / error closed the turn
- * without a result.
- */
-function resolveToolStatus(
-  events: readonly AgentEvent[],
-  callIndex: number,
-  resultStatus: ToolCallStatus | undefined,
-): ToolCallStatus | undefined {
-  if (resultStatus != null) {
-    return resultStatus;
-  }
-  if (turnClosedAfter(events, callIndex)) {
-    return undefined;
-  }
-  return "in_progress";
-}
-
-function turnClosedAfter(
-  events: readonly AgentEvent[],
-  callIndex: number,
-): boolean {
-  for (let i = callIndex + 1; i < events.length; i += 1) {
-    const type = events[i]!.kind.type;
-    if (
-      type === "turn_finished" ||
-      type === "exited" ||
-      type === "error" ||
-      type === "limit_hit"
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function joinTextRun(
-  events: readonly AgentEvent[],
-  start: number,
-  type: "assistant_text" | "thought",
-): { text: string; nextIndex: number; id: string } {
-  const first = events[start]!;
-  const parts: string[] = [];
-  let index = start;
-  while (index < events.length) {
-    const kind = events[index]!.kind;
-    if (kind.type !== type) {
-      break;
-    }
-    parts.push(kind.text);
-    index += 1;
-  }
-  return {
-    text: parts.join(""),
-    nextIndex: index,
-    id: String(first.seq),
-  };
-}
-
-/**
- * A reply is still streaming when nothing after its last chunk has closed the
- * turn or started another row (tool, thought, user message, …). Trailing
- * `usage` alone does not end streaming; `turn_finished` / error / exited do.
- */
-function isAssistantReplyStreaming(
-  events: readonly AgentEvent[],
-  afterIndex: number,
-): boolean {
-  for (let i = afterIndex; i < events.length; i += 1) {
-    const type = events[i]!.kind.type;
-    if (type === "usage") {
-      continue;
-    }
-    return false;
-  }
-  return true;
+  return { items, ats, append };
 }
 
 function previousToolTitle(items: readonly TranscriptItem[]): string | undefined {

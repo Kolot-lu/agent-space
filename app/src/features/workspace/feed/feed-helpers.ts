@@ -73,19 +73,25 @@ export function sortFeedByTime(
 }
 
 /**
- * Interleaves coordinator activity with feed lines by Unix ms.
- * Activity rows win ties so chat stays above a simultaneous report.
+ * Puts agent rows and feed rows in time order; at the same time an agent row comes first.
+ * Each list keeps its own order (agent rows by `seq`, feed rows by time), so nothing is sorted.
  */
-export function interleaveByTime(rows: readonly StreamRow[]): StreamRow[] {
-  return [...rows].sort((a, b) => {
-    if (a.at !== b.at) {
-      return a.at - b.at;
+export function interleaveByTime<A extends StreamRow, F extends StreamRow>(
+  activity: readonly A[],
+  feed: readonly F[],
+): Array<A | F> {
+  const rows: Array<A | F> = [];
+  let next = 0;
+  for (const row of activity) {
+    while (next < feed.length && feed[next]!.at < row.at) {
+      rows.push(feed[next++]!);
     }
-    if (a.source !== b.source) {
-      return a.source === "activity" ? -1 : 1;
-    }
-    return a.id.localeCompare(b.id);
-  });
+    rows.push(row);
+  }
+  while (next < feed.length) {
+    rows.push(feed[next++]!);
+  }
+  return rows;
 }
 
 /**

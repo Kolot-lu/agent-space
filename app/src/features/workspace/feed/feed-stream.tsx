@@ -2,7 +2,6 @@ import { List, Text, View, computed, signal } from "nsh";
 import { createAttachmentCache, type DaemonClient } from "../../../api";
 import type {
   Agent,
-  AgentEvent,
   AgentId,
   FeedEntryDto,
   PermissionRequest,
@@ -18,14 +17,10 @@ import {
 } from "../../../ui";
 import { createActivityLightbox } from "../activity-lightbox";
 import { ActivityRow } from "../activity-row";
-import {
-  buildTranscriptItems,
-  visibleTranscriptItems,
-  type TranscriptItem,
-} from "../transcript";
-import { createFeedActivity, toggleExpandedId } from "./feed-activity";
+import { createAgentTranscript, toggleExpandedId } from "../agent-transcript";
+import { visibleTranscriptItems, type TranscriptItem } from "../transcript";
 import { FeedEntryRow } from "./feed-entry-row";
-import { interleaveByTime, type StreamRow } from "./feed-helpers";
+import { interleaveByTime, sortFeedByTime, type StreamRow } from "./feed-helpers";
 
 type ActivityRowModel = StreamRow & {
   readonly source: "activity";
@@ -58,29 +53,41 @@ export function FeedStream(props: FeedStreamProps) {
   const expandedOutputIds = signal<ReadonlySet<string>>(new Set());
   const attachmentCache = createAttachmentCache(props.client);
   const lightbox = createActivityLightbox();
-  const activity = createFeedActivity({
+  const activity = createAgentTranscript({
     client: () => props.client,
-    coordinatorId: () => props.coordinatorId,
+    agentId: () => props.coordinatorId,
   });
 
-  const rows = (): RowModel[] => {
-    const timed = timedActivity(
-      visibleTranscriptItems(
-        buildTranscriptItems(activity.events()),
-        props.pending ?? [],
-      ),
-      activity.events(),
-    );
-    const feedRows: FeedRowModel[] = props.entries.map((entry) => ({
-      source: "feed",
-      id: `feed-${entry.id}`,
-      at: entry.at,
-      entry,
-    }));
-    return interleaveByTime([...timed, ...feedRows]) as Array<
-      ActivityRowModel | FeedRowModel
-    >;
-  };
+  // Row objects are kept per source object, so a redraw leaves finished rows as they are.
+  const activityModels = new WeakMap<TranscriptItem, ActivityRowModel>();
+  const feedModels = new WeakMap<FeedEntryDto, FeedRowModel>();
+  const feedRows = computed(() =>
+    sortFeedByTime(props.entries).map((entry) => {
+      let row = feedModels.get(entry);
+      if (row == null) {
+        row = { source: "feed", id: `feed-${entry.id}`, at: entry.at, entry };
+        feedModels.set(entry, row);
+      }
+      return row;
+    }),
+  );
+  const activityRows = computed(() => {
+    const { items, ats } = activity.transcript();
+    let index = 0;
+    // The shown rows are the items in order, some left out and permission rows retitled.
+    return visibleTranscriptItems(items, props.pending ?? []).map((item) => {
+      while (items[index]!.id !== item.id) {
+        index += 1;
+      }
+      let row = activityModels.get(item);
+      if (row == null) {
+        row = { source: "activity", id: `activity-${item.id}`, at: ats[index]!, item };
+        activityModels.set(item, row);
+      }
+      return row;
+    });
+  });
+  const rows = computed((): RowModel[] => interleaveByTime(activityRows(), feedRows()));
 
   const jump = createJumpToLatest(() => rows().length);
 
@@ -173,17 +180,4 @@ export function FeedStream(props: FeedStreamProps) {
       />
     </View>
   );
-}
-
-function timedActivity(
-  items: readonly TranscriptItem[],
-  events: readonly AgentEvent[],
-): ActivityRowModel[] {
-  const atBySeq = new Map(events.map((event) => [String(event.seq), event.at]));
-  return items.map((item) => ({
-    source: "activity" as const,
-    id: `activity-${item.id}`,
-    at: atBySeq.get(item.id) ?? 0,
-    item,
-  }));
 }

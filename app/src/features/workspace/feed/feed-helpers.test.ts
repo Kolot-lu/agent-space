@@ -45,24 +45,17 @@ test("sortFeedByTime orders oldest first", () => {
   expect(oldestFeedId(rows)).toBe("a");
 });
 
-test("interleaveByTime mixes activity and feed by at", () => {
-  const mixed = interleaveByTime([
-    {
-      source: "feed",
-      id: "feed-2",
-      at: 30,
-      entry: feed("feed-2", 30, "status"),
-    },
-    { source: "activity", id: "act-1", at: 10 },
-    {
-      source: "feed",
-      id: "feed-1",
-      at: 20,
-      entry: feed("feed-1", 20, "report"),
-    },
-    { source: "activity", id: "act-2", at: 20 },
-  ]);
-  expect(mixed.map((row) => row.id)).toEqual([
+test("interleaveByTime mixes activity and feed by at, activity first at the same time", () => {
+  const row = (id: string, at: number) =>
+    ({ source: "feed", id, at, entry: feed(id, at, "status") }) as const;
+  const mixed = interleaveByTime(
+    [
+      { source: "activity", id: "act-1", at: 10 },
+      { source: "activity", id: "act-2", at: 20 },
+    ],
+    [row("feed-1", 20), row("feed-2", 30)],
+  );
+  expect(mixed.map((item) => item.id)).toEqual([
     "act-1",
     "act-2",
     "feed-1",
