@@ -6,6 +6,7 @@ import {
   SAMPLE_WORKSPACE_PROJECT,
   WorkspaceScreen,
 } from "../src/features/workspace";
+import { sampleRun } from "../src/features/commands";
 import { Button } from "../src/ui";
 import { createFakeWorkspaceClient } from "./fake-workspace-client";
 
@@ -85,7 +86,15 @@ function Harness() {
               problem: null,
             },
           ],
-          running: [],
+          running: [
+            sampleRun({
+              id: "run-1",
+              agent: agent.id,
+              argv: ["cargo", "test"],
+              class: "test",
+              status: { type: "running", pid: 42 },
+            }),
+          ],
         },
       };
     }

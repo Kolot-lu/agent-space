@@ -34,7 +34,7 @@ test("removing an agent asks first, then drops it and closes its window", async 
   expect(app.shows("id:workspace-detail-name")).toBe(false);
 });
 
-test("unsaved work is listed and needs a second yes", async () => {
+test("unsaved work and a running command are listed and need a second yes", async () => {
   const app = await openWindowOf("frontend");
   await ask(app);
   await app.press("id:remove-agent-confirm");
@@ -42,6 +42,7 @@ test("unsaved work is listed and needs a second yes", async () => {
   expect(screenTexts(app)).toContain("/work/frontend (kas/frontend)");
   expect(screenTexts(app)).toContain("5 uncommitted files: src/a.ts, src/b.ts (+3 more)");
   expect(screenTexts(app)).toContain("1 unmerged commit: feat: cart");
+  expect(screenTexts(app)).toContain("Running: cargo test");
   expect(app.shows(`id:workspace-agent-${AGENT.frontend}`)).toBe(true);
   await app.press("id:remove-agent-confirm");
   await app.waitFor(`id:workspace-agent-${AGENT.frontend}`, { state: "gone" });
