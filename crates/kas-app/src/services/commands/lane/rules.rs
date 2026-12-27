@@ -8,7 +8,7 @@ pub(super) const LIGHT_MIN_RUNS: usize = 3;
 /// No kept run of a light command took longer than this.
 pub(super) const LIGHT_MAX_DURATION: Duration = Duration::minutes(3);
 /// A light command never used more than this fraction of the machine's memory.
-pub(super) const LIGHT_MEMORY_DIVISOR: u64 = 8;
+pub(super) const LIGHT_MEMORY_DIVISOR: u64 = 6;
 /// Room kept for a running heavy command whose past peak is unknown: this fraction of the
 /// machine's memory on top of what it uses now.
 pub(super) const UNKNOWN_HEAVY_GROWTH_DIVISOR: u64 = 8;
@@ -79,8 +79,9 @@ mod tests {
 
     #[test]
     fn three_small_successful_runs_make_a_command_light() {
-        let big = run(90, Some(2 * GIB), true);
-        assert_eq!(light_peak(&[good(), big, good()], 16 * GIB), Some(2 * GIB));
+        let limit = 16 * GIB / LIGHT_MEMORY_DIVISOR;
+        let big = run(90, Some(limit), true);
+        assert_eq!(light_peak(&[good(), big, good()], 16 * GIB), Some(limit));
         assert_eq!(light_peak(&[good(), good()], 16 * GIB), None);
     }
 
@@ -94,7 +95,8 @@ mod tests {
 
     #[test]
     fn one_run_over_a_limit_makes_it_heavy() {
-        for over in [run(181, Some(GIB), false), run(90, Some(2 * GIB + 1), true)] {
+        let limit = 16 * GIB / LIGHT_MEMORY_DIVISOR;
+        for over in [run(181, Some(GIB), false), run(90, Some(limit + 1), true)] {
             assert_eq!(light_peak(&[over, good(), good(), good()], 16 * GIB), None);
         }
     }
