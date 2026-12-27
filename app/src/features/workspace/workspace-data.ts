@@ -70,7 +70,8 @@ export function syncUnreadFromMessages(store: WorkspaceSignals): void {
 }
 
 /**
- * Reloads agents, messages and pending permissions for the project.
+ * Reloads agents, messages and pending permissions for the project. A failure shows the
+ * error and keeps what was already loaded.
  */
 export async function refreshWorkspace(
   client: DaemonClient,
@@ -92,7 +93,11 @@ export async function refreshWorkspace(
       store.tasks.set(await listTasks(client, project.id));
     }
   } catch (err) {
-    store.agents.set(null);
+    // A slow daemon is no reason to empty the sidebar: agents of this project stay.
+    const shown = untracked(() => store.agents());
+    if (shown != null && !shown.every((agent) => agent.project_id === project.id)) {
+      store.agents.set(null);
+    }
     store.error.set(errorMessage(err));
   } finally {
     store.loading.set(false);
