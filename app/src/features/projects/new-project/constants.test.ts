@@ -21,3 +21,11 @@ test("setup message asks first when identity edit is off", () => {
   expect(message).toBe(COORDINATOR_SETUP_MESSAGE_ASK);
   expect(message.includes("Ask before each change")).toBe(true);
 });
+
+test("both setup messages ask for repository access and the whole onboarding note", () => {
+  for (const message of [COORDINATOR_SETUP_MESSAGE_EDIT, COORDINATOR_SETUP_MESSAGE_ASK]) {
+    expect(message).toContain("set_repo_access");
+    expect(message).toContain("propose_settings_change");
+    expect(message).toContain("onboarding note in full");
+  }
+});
