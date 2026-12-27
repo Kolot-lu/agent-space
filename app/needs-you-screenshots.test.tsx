@@ -35,6 +35,7 @@ test("screenshots of the Needs you list light and dark", async () => {
       colorScheme: scheme,
     });
     await list.waitFor("id:needs-you-question-q-new");
+    await list.press("id:needs-you-question-q-new >> id:question-option-0");
     await list.screenshot(`${SCREENSHOT_DIR}/needs-you-list-${scheme}.png`);
   }
 });

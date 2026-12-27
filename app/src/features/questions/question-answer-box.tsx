@@ -11,9 +11,11 @@ export type QuestionAnswerBoxProps = {
   readonly client: DaemonClient;
   readonly questionId: QuestionId;
   readonly options?: readonly QuestionOptionDto[];
-  /** Several options may be chosen; they are sent with Send. */
+  /** Several options may be chosen. */
   readonly multiple?: boolean;
   readonly onAnswered?: () => void;
+  /** Adds Dismiss: withdraws the question; the agent learns that this was not a yes. */
+  readonly onDismiss?: () => Promise<unknown>;
 };
 
 function createDraft() {
@@ -37,8 +39,8 @@ function draftOf(id: QuestionId): ReturnType<typeof createDraft> {
 }
 
 /**
- * Inline answer: the proposed options, the user's own words, Save as rule, Send.
- * Choosing an option of a single-choice question sends it at once.
+ * Inline answer: the proposed options, the user's own words, Save as rule, Send, Dismiss.
+ * Choosing an option only selects it: an answer can be an approval, so only Send sends.
  */
 export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
   const draft = draftOf(props.questionId);
@@ -76,17 +78,31 @@ export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
     }
   }
 
-  function choose(index: number): void {
-    if (props.multiple !== true) {
-      void send([index]);
+  async function dismiss(): Promise<void> {
+    if (sending() || props.onDismiss == null) {
       return;
     }
+    sending.set(true);
+    error.set(null);
+    try {
+      await props.onDismiss();
+      drafts.delete(props.questionId);
+    } catch (err) {
+      error.set(errorMessage(err));
+    } finally {
+      sending.set(false);
+    }
+  }
+
+  function choose(index: number): void {
     const chosen = draft.chosen();
-    draft.chosen.set(
-      chosen.includes(index)
-        ? chosen.filter((item) => item !== index)
-        : [...chosen, index].sort((a, b) => a - b),
-    );
+    if (chosen.includes(index)) {
+      draft.chosen.set(chosen.filter((item) => item !== index));
+    } else {
+      draft.chosen.set(
+        props.multiple === true ? [...chosen, index].sort((a, b) => a - b) : [index],
+      );
+    }
   }
 
   return (
@@ -147,6 +163,17 @@ export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
           busy={sending()}
           onPress={() => void send(draft.chosen())}
         />
+        <If when={props.onDismiss != null}>
+          <Button
+            testID="question-dismiss"
+            label="Dismiss"
+            size="sm"
+            variant="ghost"
+            class="ml-auto"
+            disabled={sending()}
+            onPress={() => void dismiss()}
+          />
+        </If>
       </View>
       <If when={error() != null && error() !== ""}>
         <Text

@@ -1,4 +1,4 @@
-import { Text, View, computed, signal } from "nsh";
+import { Text, View, computed, linkedSignal, signal } from "nsh";
 import {
   errorMessage,
   isBusyAgentStatus,
@@ -81,7 +81,8 @@ export function FeedScreen(props: FeedScreenProps) {
     client: () => props.client,
     project: () => props.project,
   });
-  const highlightId = signal<string | null>(null);
+  // The latest of a click in the history and a pressed notification.
+  const highlightId = linkedSignal<string | null>(() => props.highlightQuestionId ?? null);
   const questions =
     props.questions ??
     createUserQuestions({ client: () => props.client, projectId: () => props.project.id });
@@ -274,7 +275,7 @@ export function FeedScreen(props: FeedScreenProps) {
           questions={questions()}
           client={props.client}
           tasks={props.tasks}
-          highlightQuestionId={highlightId() ?? props.highlightQuestionId}
+          highlightQuestionId={highlightId()}
           agents={props.agents}
           answeringId={props.answeringId}
           answerError={props.answerError}

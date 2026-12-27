@@ -111,6 +111,14 @@ function Harness() {
   return (
     <View testID="needs-harness" class="flex-1 bg-background p-3">
       <Button
+        testID="needs-harness-restore"
+        label="Ask the colour again"
+        onPress={() => {
+          open.set([...open(), question("q-new", "Which colour?", Date.now())]);
+          changed();
+        }}
+      />
+      <Button
         testID="needs-harness-add"
         label="Another question"
         onPress={() => {
