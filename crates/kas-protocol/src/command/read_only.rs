@@ -159,6 +159,8 @@ classify!(
         ApproveTask { .. },
         SendBackTask { .. },
         EditTask { .. },
+        CancelTask { .. },
+        ReopenTask { .. },
         CreateCheckpoint { .. },
         RollbackCheckpoint { .. },
         AnswerPermission { .. },

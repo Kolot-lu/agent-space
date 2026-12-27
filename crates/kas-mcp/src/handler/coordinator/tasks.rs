@@ -12,7 +12,7 @@ use crate::resolve::{
 use crate::tools::args::{
     AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs, UpdateTaskArgs,
 };
-use kas_app::EditedTask;
+use kas_app::{CancelledTask, EditedTask};
 use kas_domain::{Sender, TaskCommand, TaskSpec};
 
 #[tool_router(router = coord_tasks_router, vis = "pub(crate)")]
@@ -59,7 +59,7 @@ impl McpHandler {
 
     /// Applies a workflow command to a task.
     #[tool(
-        description = "Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock). approve merges the handed-in commit into the default branch of each repository; close_without_merge=true closes it without a merge. request_changes requires comment."
+        description = "Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock, cancel, reopen). approve merges the handed-in commit into the default branch of each repository; close_without_merge=true closes it without a merge. request_changes requires comment. cancel gives up a task that is not done (comment: the reason), so nothing of it is merged; reopen brings it back as todo without assignee."
     )]
     async fn update_task(
         &self,
@@ -80,6 +80,22 @@ impl McpHandler {
             )),
             TaskCommand::Approve => Ok(map_approve_outcome(
                 self.app.review().approve(scope, id).await,
+            )),
+            TaskCommand::Cancel => {
+                let by = Sender::Agent {
+                    id: caller.agent_id,
+                };
+                Ok(map_app_result(
+                    self.app
+                        .review()
+                        .cancel_task(scope, id, args.comment, by)
+                        .await,
+                    |cancelled| text_ok(cancelled_text(&cancelled)),
+                ))
+            }
+            TaskCommand::Reopen => Ok(map_formatted_task(
+                "reopened",
+                self.app.review().reopen_task(scope, id).await,
             )),
             TaskCommand::RequestChanges => {
                 let Some(comment) = args.comment else {
@@ -174,6 +190,20 @@ impl McpHandler {
             Err(err) => Ok(app_err(&err)),
         }
     }
+}
+
+fn cancelled_text(cancelled: &CancelledTask) -> String {
+    let mut text = format!("cancelled {}", crate::format::format_task(&cancelled.task));
+    if !cancelled.dependents.is_empty() {
+        let names: Vec<String> = cancelled
+            .dependents
+            .iter()
+            .map(|task| format!("\"{}\" ({})", task.title().as_str(), task.id()))
+            .collect();
+        text.push_str("\nThese depend on it and are no longer held back: ");
+        text.push_str(&names.join(", "));
+    }
+    text
 }
 
 fn edited_text(edited: &EditedTask) -> String {

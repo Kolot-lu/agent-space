@@ -362,6 +362,7 @@ export * from "./SystemLoad";
 export * from "./SystemLoadSnapshot";
 export * from "./Task";
 export * from "./TaskBrief";
+export * from "./TaskCancellation";
 export * from "./TaskCheckpoints";
 export * from "./TaskContextKind";
 export * from "./TaskContextView";

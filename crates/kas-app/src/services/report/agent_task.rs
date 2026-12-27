@@ -34,9 +34,13 @@ impl ReportService {
                 });
         }
         refuse_ambiguous(&tasks, agent.id())?;
-        Ok(current_task(&tasks, agent.id())
+        let current = current_task(&tasks, agent.id())
             .filter(|task| !matches!(task.status(), TaskStatus::Blocked { .. }))
-            .cloned())
+            .cloned();
+        if current.is_none() {
+            refuse_after_cancel(&tasks, agent.id())?;
+        }
+        Ok(current)
     }
 
     pub(super) async fn in_progress_task(
@@ -53,6 +57,22 @@ impl ReportService {
             .find(|task| {
                 task.assignee() == Some(agent) && matches!(task.status(), TaskStatus::InProgress)
             }))
+    }
+}
+
+/// A report with no task named must not pass for the work that was cancelled meanwhile:
+/// refused until the agent has finished something after the cancellation.
+fn refuse_after_cancel(tasks: &[Task], agent: AgentId) -> AppResult<()> {
+    let mine = || tasks.iter().filter(|task| task.assignee() == Some(agent));
+    let last_done = mine().filter_map(Task::finished_at).max();
+    let cancelled = mine()
+        .filter_map(|task| task.cancellation().map(|c| (c.at, task)))
+        .max_by_key(|(at, _)| *at);
+    match cancelled {
+        Some((at, task)) if last_done.is_none_or(|done| done < at) => {
+            crate::services::task::refuse_cancelled(task)
+        }
+        _ => Ok(()),
     }
 }
 

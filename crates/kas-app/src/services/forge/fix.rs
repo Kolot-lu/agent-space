@@ -104,12 +104,12 @@ impl ForgeService {
     ) -> AppResult<usize> {
         let mut open = 0;
         for link in Self::fix_links(links, repo, pr) {
-            let done = self
-                .deps
-                .tasks
-                .get(link.task())
-                .await?
-                .is_none_or(|task| *task.status() == kas_domain::TaskStatus::Done);
+            let done = self.deps.tasks.get(link.task()).await?.is_none_or(|task| {
+                matches!(
+                    task.status(),
+                    kas_domain::TaskStatus::Done | kas_domain::TaskStatus::Cancelled
+                )
+            });
             if !done {
                 open += 1;
             }

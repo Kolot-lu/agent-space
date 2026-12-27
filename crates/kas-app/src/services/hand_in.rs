@@ -2,7 +2,7 @@
 
 use super::agent_worktree::{CheckoutResolution, ResolvedWorktree, resolve_agent_checkouts};
 use crate::{AppError, AppResult, BranchReview, Deps};
-use kas_domain::{HandIn, RepoId, ResumeStatus, Task, TaskId, TaskStatus};
+use kas_domain::{AgentId, HandIn, RepoId, ResumeStatus, Task, TaskId, TaskStatus};
 use time::OffsetDateTime;
 
 /// Commits what the assignee has in each checkout, records it on `task` and keeps the commit
@@ -265,7 +265,7 @@ pub(crate) async fn require_turn(
     let current = (point.at, task.id());
     for other in deps.tasks.list_by_project(task.project_id()).await? {
         if other.id() == task.id()
-            || *other.status() == TaskStatus::Done
+            || matches!(other.status(), TaskStatus::Done | TaskStatus::Cancelled)
             || exempt.contains(&other.id())
         {
             continue;
@@ -307,11 +307,20 @@ pub(crate) async fn may_include(
     }
     let current = (point.at, task.id());
     let mut titles = Vec::new();
-    for other in deps.tasks.list_by_project(task.project_id()).await? {
+    let all = deps.tasks.list_by_project(task.project_id()).await?;
+    for other in &all {
         if other.id() == task.id()
             || *other.status() == TaskStatus::Done
             || other.assignee() != Some(point.agent)
         {
+            continue;
+        }
+        if let Some(cancellation) = other.cancellation() {
+            // Its commits stay on the branch until a later hand-in is approved.
+            let started_before = other.started_at().is_some_and(|at| at < point.at);
+            if started_before && !approved_since(&all, point.agent, cancellation.at) {
+                titles.push(format!("{} (cancelled)", other.title().as_str()));
+            }
             continue;
         }
         let since: Option<OffsetDateTime> = other
@@ -324,12 +333,23 @@ pub(crate) async fn may_include(
                     .flatten()
             });
         if since.is_some_and(|at| (at, other.id()) < current)
-            && !landed(deps, &other, checkouts).await?
+            && !landed(deps, other, checkouts).await?
         {
             titles.push(other.title().as_str().to_owned());
         }
     }
     Ok(titles)
+}
+
+fn approved_since(tasks: &[Task], agent: AgentId, since: OffsetDateTime) -> bool {
+    tasks
+        .iter()
+        .filter(|task| *task.status() == TaskStatus::Done)
+        .any(|task| {
+            task.hand_ins()
+                .iter()
+                .any(|point| point.agent == agent && point.at > since)
+        })
 }
 
 /// In review, also while blocked from there; any other open task with a point was sent back.

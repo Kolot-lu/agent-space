@@ -16,6 +16,8 @@ export function taskStatusKind(status: TaskStatus): StatusKind {
       return "done";
     case "blocked":
       return "failed";
+    case "cancelled":
+      return "idle";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -38,6 +40,8 @@ export function taskStatusLabel(status: TaskStatus): string {
       return "Done";
     case "blocked":
       return "Blocked";
+    case "cancelled":
+      return "Cancelled";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;

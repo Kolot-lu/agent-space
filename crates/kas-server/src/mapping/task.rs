@@ -2,7 +2,9 @@
 
 use super::time::unix_millis;
 use kas_domain::{self as domain};
-use kas_protocol::{self as wire, ResumeStatus, Task, TaskEdit, TaskSpec, TaskStatus};
+use kas_protocol::{
+    self as wire, ResumeStatus, Task, TaskCancellation, TaskEdit, TaskSpec, TaskStatus,
+};
 
 /// Maps a domain task to the wire DTO.
 #[must_use]
@@ -25,6 +27,11 @@ pub(crate) fn task(task: &domain::Task) -> Task {
         summary: task.summary().map(str::to_owned),
         edits: (!task.edits().is_empty()).then(|| task.edits().iter().map(task_edit).collect()),
         text_changed_after_hand_in: task.text_changed_after_hand_in().then_some(true),
+        cancellation: task.cancellation().map(|cancellation| TaskCancellation {
+            at: unix_millis(cancellation.at),
+            by: super::message::sender(&cancellation.by),
+            reason: cancellation.reason.clone(),
+        }),
     }
 }
 
@@ -52,6 +59,7 @@ pub(crate) fn task_status(status: &domain::TaskStatus) -> TaskStatus {
         domain::TaskStatus::InProgress => TaskStatus::InProgress,
         domain::TaskStatus::Review => TaskStatus::Review,
         domain::TaskStatus::Done => TaskStatus::Done,
+        domain::TaskStatus::Cancelled => TaskStatus::Cancelled,
         domain::TaskStatus::Blocked { resume_to } => TaskStatus::Blocked {
             resume_to: match resume_to {
                 domain::ResumeStatus::Todo => ResumeStatus::Todo,

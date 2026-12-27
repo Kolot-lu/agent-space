@@ -331,11 +331,17 @@ async fn save_learnings(
     }
 }
 
-/// The task line, then the whole description of a task that is not done.
+/// The task line, then the whole description of an open task, or why it was cancelled.
 fn described_task(task: &kas_domain::Task) -> String {
     let mut text = format_task(task);
     let description = &task.spec().description;
-    if *task.status() != TaskStatus::Done && !description.is_empty() {
+    if let Some(cancellation) = task.cancellation() {
+        text.push_str("\nStop working on it.");
+        if let Some(reason) = &cancellation.reason {
+            text.push_str(" Reason: ");
+            text.push_str(reason);
+        }
+    } else if *task.status() != TaskStatus::Done && !description.is_empty() {
         text.push('\n');
         text.push_str(description);
     }

@@ -32,6 +32,9 @@ pub enum TaskStatus {
         /// Status to restore on unblock.
         resume_to: ResumeStatus,
     },
+    /// No longer wanted: never merged and not counted as work. Only [`TaskCommand::Reopen`]
+    /// leaves it.
+    Cancelled,
 }
 
 /// Commands that drive [`TaskStatus`] transitions.
@@ -50,6 +53,10 @@ pub enum TaskCommand {
     Block,
     /// Unblock and restore the remembered status.
     Unblock,
+    /// Give the task up, from any status but done.
+    Cancel,
+    /// Bring a cancelled task back as not started.
+    Reopen,
 }
 
 impl TaskStatus {
@@ -78,6 +85,11 @@ impl TaskStatus {
                 ResumeStatus::InProgress => Self::InProgress,
                 ResumeStatus::Review => Self::Review,
             }),
+            (
+                Self::Todo | Self::InProgress | Self::Review | Self::Blocked { .. },
+                TaskCommand::Cancel,
+            ) => Ok(Self::Cancelled),
+            (Self::Cancelled, TaskCommand::Reopen) => Ok(Self::Todo),
             (from, command) => Err(DomainError::InvalidTransition {
                 machine: "task",
                 from: from.name(),
@@ -95,6 +107,7 @@ impl TaskStatus {
             Self::Review => "review",
             Self::Done => "done",
             Self::Blocked { .. } => "blocked",
+            Self::Cancelled => "cancelled",
         }
     }
 }
@@ -110,6 +123,8 @@ impl TaskCommand {
             Self::RequestChanges => "request_changes",
             Self::Block => "block",
             Self::Unblock => "unblock",
+            Self::Cancel => "cancel",
+            Self::Reopen => "reopen",
         }
     }
 }
@@ -213,6 +228,35 @@ mod tests {
                 from: "blocked",
                 command: "block",
             }
+        );
+    }
+
+    #[test]
+    fn cancel_leaves_every_open_status_and_only_reopen_brings_it_back() {
+        for from in [
+            TaskStatus::Todo,
+            TaskStatus::InProgress,
+            TaskStatus::Review,
+            TaskStatus::Blocked {
+                resume_to: ResumeStatus::Review,
+            },
+        ] {
+            let cancelled = from.transition(TaskCommand::Cancel).unwrap();
+            assert_eq!(cancelled, TaskStatus::Cancelled);
+        }
+        assert!(TaskStatus::Done.transition(TaskCommand::Cancel).is_err());
+        for command in [
+            TaskCommand::Start,
+            TaskCommand::SubmitForReview,
+            TaskCommand::Approve,
+            TaskCommand::Block,
+            TaskCommand::Cancel,
+        ] {
+            assert!(TaskStatus::Cancelled.transition(command).is_err());
+        }
+        assert_eq!(
+            TaskStatus::Cancelled.transition(TaskCommand::Reopen),
+            Ok(TaskStatus::Todo)
         );
     }
 }

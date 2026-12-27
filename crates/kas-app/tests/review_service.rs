@@ -257,6 +257,8 @@ pub(crate) fn review_with_failing_mailbox(deps: Deps) -> Arc<ReviewService> {
 
 #[path = "review_service/approve.rs"]
 mod approve;
+#[path = "review_service/cancel.rs"]
+mod cancel;
 #[path = "review_service/corrections.rs"]
 mod corrections;
 #[path = "review_service/edit.rs"]

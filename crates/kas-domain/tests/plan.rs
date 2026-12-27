@@ -391,3 +391,16 @@ fn imported_task_starts_in_given_status_and_moves_only_by_transition() {
     todo.apply(TaskCommand::Start).expect("start");
     assert_eq!(todo.status(), &TaskStatus::InProgress);
 }
+
+#[test]
+fn a_cancelled_task_is_neither_work_to_do_nor_work_done() {
+    let done = facts(1, TaskStatus::Done, 4.0, &[], None);
+    let cancelled = facts(2, TaskStatus::Cancelled, 4.0, &[], None);
+
+    let with_one_done = kas_domain::rollup_all(&[done, cancelled.clone()]);
+    let only_cancelled = kas_domain::rollup_all(&[cancelled]);
+
+    assert_eq!((with_one_done.percent, with_one_done.tasks_total), (100, 1));
+    assert_eq!(only_cancelled.status, kas_domain::NodeStatus::Empty);
+    assert_eq!(only_cancelled.tasks_done, 0);
+}

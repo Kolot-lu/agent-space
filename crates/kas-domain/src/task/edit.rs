@@ -54,7 +54,7 @@ impl Task {
     /// Returns whether anything changed: a call that changes nothing leaves no history.
     ///
     /// # Errors
-    /// Returns [`DomainError::Invalid`] for a done task.
+    /// Returns [`DomainError::Invalid`] for a done or cancelled task.
     pub fn edit(
         &mut self,
         title: Option<TaskTitle>,
@@ -62,10 +62,10 @@ impl Task {
         by: Sender,
         at: OffsetDateTime,
     ) -> Result<bool, DomainError> {
-        if matches!(self.status, TaskStatus::Done) {
+        if matches!(self.status, TaskStatus::Done | TaskStatus::Cancelled) {
             return Err(DomainError::Invalid {
                 field: "task",
-                reason: "a done task cannot be edited",
+                reason: "a done or cancelled task cannot be edited",
             });
         }
         let title = title.filter(|title| *title != self.title);

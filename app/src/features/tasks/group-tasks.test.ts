@@ -82,12 +82,13 @@ test("upsertTask inserts new and replaces existing by id", () => {
   expect(moved[1].status.type).toBe("in_progress");
 });
 
-test("countOpenTasks excludes done", () => {
+test("countOpenTasks excludes done and cancelled", () => {
   expect(
     countOpenTasks([
       task("a", { type: "todo" }),
       task("b", { type: "done" }),
       task("c", { type: "blocked", resume_to: "review" }),
+      task("d", { type: "cancelled" }),
     ]),
   ).toBe(2);
 });

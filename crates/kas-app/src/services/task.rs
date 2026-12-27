@@ -96,6 +96,7 @@ impl TaskService {
     ) -> AppResult<Task> {
         let mut task = self.get(scope, id).await?;
         if let Some(agent_id) = assignee {
+            refuse_cancelled(&task)?;
             self.require_assignee(scope, &task, agent_id).await?;
         }
         task.assign(assignee);
@@ -141,7 +142,13 @@ impl TaskService {
         id: TaskId,
         command: TaskCommand,
     ) -> AppResult<Task> {
+        if matches!(command, TaskCommand::Cancel | TaskCommand::Reopen) {
+            return Err(AppError::Validation(
+                "cancel and reopen have their own calls".into(),
+            ));
+        }
         let mut task = self.get(scope, id).await?;
+        refuse_cancelled(&task)?;
         let was_review = matches!(task.status(), TaskStatus::Review);
         task.apply_at(command, self.deps.clock.now())?;
         if command == TaskCommand::SubmitForReview {
@@ -199,6 +206,7 @@ impl TaskService {
         summary: String,
     ) -> AppResult<(Task, Option<String>)> {
         let mut task = self.get(scope, id).await?;
+        refuse_cancelled(&task)?;
         self.reject_if_gated(&task).await?;
         task.set_summary(Some(summary));
         let status = task.status().clone();
@@ -213,7 +221,10 @@ impl TaskService {
                 auto_labels.push(LABEL_SUBMITTED);
             }
             // InProgress → Review; Done/Blocked → InvalidTransition via apply_at.
-            TaskStatus::InProgress | TaskStatus::Done | TaskStatus::Blocked { .. } => {
+            TaskStatus::InProgress
+            | TaskStatus::Done
+            | TaskStatus::Cancelled
+            | TaskStatus::Blocked { .. } => {
                 task.apply_at(TaskCommand::SubmitForReview, now)?;
                 auto_labels.push(LABEL_SUBMITTED);
             }
@@ -305,6 +316,22 @@ impl TaskService {
     async fn save_task(&self, task: Task) -> AppResult<Task> {
         crate::services::lookup::save_task(&self.deps, task).await
     }
+}
+
+/// Nothing more happens to a cancelled task until it is reopened.
+pub(crate) fn refuse_cancelled(task: &Task) -> AppResult<()> {
+    let Some(cancellation) = task.cancellation() else {
+        return Ok(());
+    };
+    let reason = cancellation
+        .reason
+        .as_ref()
+        .map_or_else(String::new, |reason| format!(" ({reason})"));
+    Err(AppError::Validation(format!(
+        "task \"{}\" was cancelled{reason}; it is not worked on or merged. Stop, unless the \
+         coordinator reopens it",
+        task.title().as_str()
+    )))
 }
 
 fn kept_note(task: &Task, next: &Task) -> String {

@@ -211,7 +211,7 @@ fn open_roles(snap: &PlanSnapshot, node: PlanNodeId) -> Vec<RoleName> {
     let subtree = descendant_ids(&snap.nodes, node);
     let mut roles = Vec::new();
     for task in &snap.tasks {
-        if matches!(task.status(), TaskStatus::Done) {
+        if matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled) {
             continue;
         }
         if task.nodes().iter().any(|id| subtree.contains(id)) && !roles.contains(task.role()) {

@@ -535,6 +535,22 @@ pub enum Command {
         #[ts(optional)]
         description: Option<String>,
     },
+    /// Cancels a task that is not done. Nothing of it is merged.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    CancelTask {
+        /// Task to cancel.
+        task: TaskId,
+        /// Why, up to 500 characters; shown to the assignee.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        reason: Option<String>,
+    },
+    /// Brings a cancelled task back as not started, without an assignee.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    ReopenTask {
+        /// Task to bring back.
+        task: TaskId,
+    },
     /// Loads the assembled timeline of one task.
     /// Returns [`CommandOutput::TaskTimeline`](crate::CommandOutput::TaskTimeline).
     GetTaskTimeline {

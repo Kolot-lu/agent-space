@@ -1,5 +1,6 @@
 //! Task aggregate and task specification.
 
+mod cancel;
 mod current;
 mod edit;
 mod estimate;
@@ -7,6 +8,7 @@ mod hand_in;
 mod links;
 mod status;
 
+pub use cancel::Cancellation;
 pub use current::{ambiguous_tasks, current_task};
 pub use edit::TaskEdit;
 pub use estimate::{Estimate, TaskSize};
@@ -63,6 +65,8 @@ pub struct Task {
     edits: Vec<TaskEdit>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     text_changed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cancellation: Option<Cancellation>,
 }
 
 impl Task {
@@ -95,6 +99,7 @@ impl Task {
             hand_ins: Vec::new(),
             edits: Vec::new(),
             text_changed: false,
+            cancellation: None,
         }
     }
 

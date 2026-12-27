@@ -60,12 +60,10 @@ impl ForgeService {
             }
             self.update_link(link, |fields| fields.state = PrState::Closed)
                 .await?;
-            let open = self
-                .deps
-                .tasks
-                .get(link.task())
-                .await?
-                .filter(|task| *task.status() != TaskStatus::Done);
+            let open =
+                self.deps.tasks.get(link.task()).await?.filter(|task| {
+                    !matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled)
+                });
             if let Some(task) = open {
                 let body = format!(
                     "A review thread on pull request #{} was resolved on the forge before its fix task \"{}\" finished. The task was not cancelled.",

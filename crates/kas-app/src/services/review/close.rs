@@ -19,7 +19,9 @@ impl ReviewService {
         scope: ProjectScope,
         task_id: TaskId,
     ) -> AppResult<Vec<RepoMerge>> {
+        let _decision = self.decisions.lock().await;
         let task = self.load_task(scope, task_id).await?;
+        crate::services::task::refuse_cancelled(&task)?;
         if *task.status() != TaskStatus::Review {
             return Err(AppError::Validation(
                 "task must be in review to close".into(),

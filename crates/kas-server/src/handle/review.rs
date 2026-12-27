@@ -70,4 +70,34 @@ impl Handler {
         })
         .await
     }
+
+    pub(super) async fn cancel_task(
+        &self,
+        task: kas_protocol::TaskId,
+        reason: Option<String>,
+    ) -> Outcome {
+        self.with_task(task, |id| async move {
+            super::mapped(
+                self.review
+                    .cancel_task(ProjectScope::Owner, id, reason, Sender::User)
+                    .await,
+                |cancelled| CommandOutput::Task {
+                    task: mapping::task(&cancelled.task),
+                },
+            )
+        })
+        .await
+    }
+
+    pub(super) async fn reopen_task(&self, task: kas_protocol::TaskId) -> Outcome {
+        self.with_task(task, |id| async move {
+            super::mapped(
+                self.review.reopen_task(ProjectScope::Owner, id).await,
+                |task| CommandOutput::Task {
+                    task: mapping::task(&task),
+                },
+            )
+        })
+        .await
+    }
 }

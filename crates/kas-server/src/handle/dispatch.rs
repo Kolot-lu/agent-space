@@ -115,6 +115,8 @@ impl Handler {
                 title,
                 description,
             } => self.edit_task(task, title, description).await,
+            Command::CancelTask { task, reason } => self.cancel_task(task, reason).await,
+            Command::ReopenTask { task } => self.reopen_task(task).await,
             Command::GetTaskTimeline { task } => self.get_task_timeline(task).await,
             Command::ListCheckpoints { task } => self.list_checkpoints(task).await,
             Command::CreateCheckpoint { task, label } => self.create_checkpoint(task, label).await,

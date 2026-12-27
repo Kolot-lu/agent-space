@@ -5,6 +5,7 @@ use super::notes::format_send_back_body;
 use super::types::{ApproveOutcome, RepoReview, ReviewTarget, TaskReview};
 use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
 use crate::services::checkpoint::{CheckpointService, LABEL_SENT_BACK, maybe_auto_checkpoint};
+use crate::services::task::refuse_cancelled;
 use crate::{
     AppError, AppResult, AutonomyService, Deps, MailboxService, ProjectScope, RulesService,
 };
@@ -25,6 +26,8 @@ pub struct ReviewService {
     pub(super) reviewer: Arc<Mutex<Option<Weak<crate::ReviewerService>>>>,
     pub(crate) merge_queue: Arc<Mutex<Option<Arc<crate::MergeQueueService>>>>,
     pub(crate) forge: Arc<Mutex<Option<Arc<crate::ForgeService>>>>,
+    /// Held while a task is approved or cancelled, so a cancelled one never merges.
+    pub(super) decisions: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl ReviewService {
@@ -40,6 +43,7 @@ impl ReviewService {
             reviewer: Arc::new(Mutex::new(None)),
             merge_queue: Arc::new(Mutex::new(None)),
             forge: Arc::new(Mutex::new(None)),
+            decisions: Arc::default(),
         })
     }
 
@@ -76,6 +80,7 @@ impl ReviewService {
             reviewer: Arc::clone(&self.reviewer),
             merge_queue: Arc::clone(&self.merge_queue),
             forge: Arc::clone(&self.forge),
+            decisions: Arc::clone(&self.decisions),
         })
     }
 
@@ -129,7 +134,9 @@ impl ReviewService {
     /// # Errors
     /// Returns [`AppError::Validation`] when the task is not in Review, or storage/runtime failures.
     pub async fn approve(&self, scope: ProjectScope, task_id: TaskId) -> AppResult<ApproveOutcome> {
+        let _decision = self.decisions.lock().await;
         let task = self.load_task(scope, task_id).await?;
+        refuse_cancelled(&task)?;
         if *task.status() != TaskStatus::Review {
             return Err(AppError::Validation(
                 "task must be in review to approve".into(),
@@ -164,6 +171,7 @@ impl ReviewService {
     ) -> AppResult<Task> {
         let comment = send_back_comment(&comment)?;
         let before = self.load_task(scope, task_id).await?;
+        refuse_cancelled(&before)?;
         if *before.status() != TaskStatus::Review {
             return Err(AppError::Validation(
                 "task must be in review to request changes".into(),

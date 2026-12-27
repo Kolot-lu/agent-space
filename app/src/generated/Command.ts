@@ -506,7 +506,19 @@ title?: string,
 /**
  * New description.
  */
-description?: string, } | { "type": "get_task_timeline", 
+description?: string, } | { "type": "cancel_task", 
+/**
+ * Task to cancel.
+ */
+task: TaskId, 
+/**
+ * Why, up to 500 characters; shown to the assignee.
+ */
+reason?: string, } | { "type": "reopen_task", 
+/**
+ * Task to bring back.
+ */
+task: TaskId, } | { "type": "get_task_timeline", 
 /**
  * Task whose timeline to load.
  */

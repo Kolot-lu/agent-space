@@ -29,9 +29,11 @@ pub(crate) struct CreateTaskArgs {
 pub(crate) struct UpdateTaskArgs {
     /// Task id (uuid).
     pub task: String,
-    /// Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock.
+    /// Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock,
+    /// cancel, reopen.
     pub command: String,
     /// Required when `command` is `request_changes` (1..=4000 characters after trim).
+    /// With `cancel`, the optional reason (up to 500 characters).
     #[serde(default)]
     pub comment: Option<String>,
     /// With `approve`: mark the task done without merging its branch.

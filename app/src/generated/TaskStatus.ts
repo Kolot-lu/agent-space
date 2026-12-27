@@ -8,4 +8,4 @@ export type TaskStatus = { "type": "todo" } | { "type": "in_progress" } | { "typ
 /**
  * Status to restore on unblock.
  */
-resume_to: ResumeStatus, };
+resume_to: ResumeStatus, } | { "type": "cancelled" };

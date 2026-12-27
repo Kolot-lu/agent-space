@@ -129,6 +129,7 @@ fn format_task_status(status: &TaskStatus) -> String {
         TaskStatus::Review => "review".into(),
         TaskStatus::Done => "done".into(),
         TaskStatus::Blocked { .. } => "blocked".into(),
+        TaskStatus::Cancelled => "cancelled".into(),
     }
 }
 

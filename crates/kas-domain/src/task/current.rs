@@ -48,6 +48,6 @@ fn rank(status: &TaskStatus) -> Option<u8> {
         TaskStatus::Todo => Some(1),
         TaskStatus::Review => Some(2),
         TaskStatus::Blocked { .. } => Some(3),
-        TaskStatus::Done => None,
+        TaskStatus::Done | TaskStatus::Cancelled => None,
     }
 }

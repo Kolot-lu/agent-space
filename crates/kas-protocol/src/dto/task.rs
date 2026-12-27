@@ -47,6 +47,8 @@ pub enum TaskStatus {
         /// Status to restore on unblock.
         resume_to: ResumeStatus,
     },
+    /// No longer wanted: never merged and not counted as work.
+    Cancelled,
 }
 
 /// Task snapshot on the wire.
@@ -88,6 +90,23 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub text_changed_after_hand_in: Option<bool>,
+    /// Present while the task is cancelled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cancellation: Option<TaskCancellation>,
+}
+
+/// Who gave a task up, when and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskCancellation {
+    /// When it was cancelled.
+    pub at: UnixMillis,
+    /// Who cancelled it.
+    pub by: Sender,
+    /// Why, when said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
 }
 
 /// One change of a task's text: who made it and what it replaced.

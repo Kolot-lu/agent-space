@@ -162,6 +162,7 @@ fn sample_task() -> Task {
         summary: None,
         edits: None,
         text_changed_after_hand_in: None,
+        cancellation: None,
     }
 }
 

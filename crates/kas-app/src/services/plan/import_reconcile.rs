@@ -137,7 +137,10 @@ impl PlanImportService {
         let tasks = self.plan.deps.tasks.list_by_project(project).await?;
         let mut per_node: HashMap<PlanNodeId, Vec<Reconciliation>> = HashMap::new();
         let mut out = Vec::new();
-        for task in tasks.iter().filter(|t| t.import_source().is_some()) {
+        for task in tasks
+            .iter()
+            .filter(|t| t.import_source().is_some() && *t.status() != TaskStatus::Cancelled)
+        {
             let linked = task.nodes().iter().any(|n| in_nodes.contains(n));
             let in_scope_phase = in_phase.is_some_and(|p| task.phase_id() == Some(p));
             if scope.is_some() && !linked && !in_scope_phase {

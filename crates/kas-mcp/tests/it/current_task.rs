@@ -103,3 +103,18 @@ async fn the_coordinator_edits_a_task_and_is_warned_about_work_in_review() {
     let review = call_coord_tool(&fx, "get_task_review", &id).await;
     assert!(review.contains("changed after the hand-in"), "{review}");
 }
+
+#[tokio::test]
+async fn a_cancelled_task_is_not_completed_by_its_worker() {
+    let fx = fixture("kas-mcp-cancel-task").await;
+    let task = seed_task(&fx, "Unwanted", Some(fx.worker_id)).await;
+    let cancel = format!(r#"{{"task":"{task}","command":"cancel","comment":"changed our mind"}}"#);
+
+    let cancelled = call_coord_tool(&fx, "update_task", &cancel).await;
+    assert!(cancelled.starts_with("cancelled"), "{cancelled}");
+    let mine = call_worker_tool(&fx, "get_my_task", "{}").await;
+    assert!(mine.contains("Reason: changed our mind"), "{mine}");
+    let done = call_worker_tool(&fx, "complete_task", r#"{"summary":"done"}"#).await;
+    assert!(done.contains("was cancelled"), "{done}");
+    assert_eq!(status(&fx, task).await, TaskStatus::Cancelled);
+}

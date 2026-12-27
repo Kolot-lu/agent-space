@@ -43,5 +43,6 @@ pub(super) fn task_status_label(status: &TaskStatus) -> &'static str {
         TaskStatus::Review => "review",
         TaskStatus::Done => "done",
         TaskStatus::Blocked { .. } => "blocked",
+        TaskStatus::Cancelled => "cancelled",
     }
 }

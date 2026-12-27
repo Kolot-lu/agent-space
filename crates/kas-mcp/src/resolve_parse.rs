@@ -216,6 +216,8 @@ pub(crate) fn parse_task_command(raw: &str) -> Result<TaskCommand, McpError> {
         "request_changes" => Ok(TaskCommand::RequestChanges),
         "block" => Ok(TaskCommand::Block),
         "unblock" => Ok(TaskCommand::Unblock),
+        "cancel" => Ok(TaskCommand::Cancel),
+        "reopen" => Ok(TaskCommand::Reopen),
         other => Err(bad_args(format!("unknown task command: {other}"))),
     }
 }

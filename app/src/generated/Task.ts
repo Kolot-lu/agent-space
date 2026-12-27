@@ -2,6 +2,7 @@
 import type { AgentId } from "./AgentId";
 import type { PhaseId } from "./PhaseId";
 import type { ProjectId } from "./ProjectId";
+import type { TaskCancellation } from "./TaskCancellation";
 import type { TaskEdit } from "./TaskEdit";
 import type { TaskId } from "./TaskId";
 import type { TaskSpec } from "./TaskSpec";
@@ -62,4 +63,8 @@ edits?: Array<TaskEdit>,
 /**
  * Present and true when the text changed after the work in review was handed in.
  */
-text_changed_after_hand_in?: boolean, };
+text_changed_after_hand_in?: boolean, 
+/**
+ * Present while the task is cancelled.
+ */
+cancellation?: TaskCancellation, };

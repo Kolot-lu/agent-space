@@ -133,8 +133,8 @@ pub use resources::{
     derived_limits, detect_profile,
 };
 pub use review::{
-    ApproveOutcome, EditedTask, OpenedPr, RepoFiles, RepoMerge, RepoReview, ReviewService,
-    ReviewTarget, TaskReview,
+    ApproveOutcome, CancelledTask, EditedTask, OpenedPr, RepoFiles, RepoMerge, RepoReview,
+    ReviewService, ReviewTarget, TaskReview,
 };
 pub use reviewer::{ReviewSubmit, ReviewerService};
 pub use rules::{

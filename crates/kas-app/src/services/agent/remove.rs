@@ -218,7 +218,8 @@ impl AgentService {
     async fn unassign_open_tasks(&self, agent: &Agent) -> AppResult<()> {
         let tasks = self.deps.tasks.list_by_project(agent.project_id()).await?;
         for mut task in tasks {
-            let open = !matches!(task.status(), TaskStatus::Done) && !task.awaits_approval();
+            let closed = matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled);
+            let open = !closed && !task.awaits_approval();
             if task.assignee() == Some(agent.id()) && open {
                 task.assign(None);
                 crate::services::lookup::save_task(&self.deps, task).await?;

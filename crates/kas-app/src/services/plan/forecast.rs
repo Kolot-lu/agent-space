@@ -102,7 +102,7 @@ fn remaining_tasks(
     let mut tasks: Vec<&Task> = snap
         .tasks
         .iter()
-        .filter(|task| !matches!(task.status(), TaskStatus::Done))
+        .filter(|task| !matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled))
         .filter(|task| phase.is_none_or(|id| task.phase_id() == Some(id)))
         .collect();
     tasks.sort_by_key(|task| task.id());

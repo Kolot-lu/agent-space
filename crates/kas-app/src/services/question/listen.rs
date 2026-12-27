@@ -42,7 +42,9 @@ async fn react(service: &QuestionService, event: AppEvent) -> AppResult<()> {
             service.drop_stopped(agent.id()).await
         }
         AppEvent::AgentDeleted { id } => service.drop_removed(id).await,
-        AppEvent::TaskSaved { task } if *task.status() == TaskStatus::Done => {
+        AppEvent::TaskSaved { task }
+            if matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled) =>
+        {
             service.drop_task(task.project_id(), task.id()).await
         }
         AppEvent::TaskDeleted { id } => service.drop_deleted_task(id).await,

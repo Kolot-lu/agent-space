@@ -74,7 +74,7 @@ async fn status_text(
         .list(project)
         .await?
         .iter()
-        .filter(|task| !matches!(task.status(), TaskStatus::Done))
+        .filter(|task| !matches!(task.status(), TaskStatus::Done | TaskStatus::Cancelled))
         .map(kas_domain::Task::id)
         .collect();
     let repos = entity

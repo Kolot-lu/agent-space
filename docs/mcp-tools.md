@@ -245,13 +245,13 @@ Get a short review summary for a task (branch, files, conflicts)
 
 Roles: coordinator.
 
-Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock). approve merges the handed-in commit into the default branch of each repository; close_without_merge=true closes it without a merge. request_changes requires comment.
+Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock, cancel, reopen). approve merges the handed-in commit into the default branch of each repository; close_without_merge=true closes it without a merge. request_changes requires comment. cancel gives up a task that is not done (comment: the reason), so nothing of it is merged; reopen brings it back as todo without assignee.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `close_without_merge` | boolean | no | With `approve`: mark the task done without merging its branch. |
-| `command` | string | yes | Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock. |
-| `comment` | string | no | Required when `command` is `request_changes` (1..=4000 characters after trim). |
+| `command` | string | yes | Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock, cancel, reopen. |
+| `comment` | string | no | Required when `command` is `request_changes` (1..=4000 characters after trim). With `cancel`, the optional reason (up to 500 characters). |
 | `task` | string | yes | Task id (uuid). |
 
 ## Plan

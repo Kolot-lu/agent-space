@@ -262,6 +262,13 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             title: None,
             description: None,
         },
+        Command::CancelTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            reason: None,
+        },
+        Command::ReopenTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+        },
         Command::SendBackTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             comment: "please fix".into(),

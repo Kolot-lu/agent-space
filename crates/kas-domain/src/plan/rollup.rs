@@ -53,11 +53,11 @@ pub struct TaskFacts {
     pub phase: Option<PhaseId>,
 }
 
-/// Progress of one task: Todo 0, `InProgress` 0.5, Review 0.9, Done 1. Blocked uses `resume_to`.
+/// Progress of one task: Todo and cancelled 0, `InProgress` 0.5, Review 0.9, Done 1. Blocked uses `resume_to`.
 #[must_use]
 pub fn task_progress(status: &TaskStatus) -> f64 {
     match status {
-        TaskStatus::Todo => 0.0,
+        TaskStatus::Todo | TaskStatus::Cancelled => 0.0,
         TaskStatus::InProgress => 0.5,
         TaskStatus::Review => 0.9,
         TaskStatus::Done => 1.0,
@@ -166,6 +166,12 @@ fn subtree_needs_check(
 }
 
 fn progress_of(tasks: &[&TaskFacts], needs_check: bool) -> Progress {
+    // A cancelled task is neither work to do nor work done.
+    let tasks: Vec<&TaskFacts> = tasks
+        .iter()
+        .copied()
+        .filter(|task| task.status != TaskStatus::Cancelled)
+        .collect();
     let tasks_total = u32::try_from(tasks.len()).unwrap_or(u32::MAX);
     if tasks.is_empty() {
         return Progress {
@@ -185,7 +191,7 @@ fn progress_of(tasks: &[&TaskFacts], needs_check: bool) -> Progress {
     let mut all_done = true;
     let mut any_not_todo = false;
 
-    for task in tasks {
+    for task in &tasks {
         let weight = task.estimate_hours;
         let progress = task_progress(&task.status);
         hours_total += weight;

@@ -174,8 +174,8 @@ pub use storage::{
     is_cache_dir_name, is_dependency_dir_name, low_free_line,
 };
 pub use task::{
-    Estimate, HandIn, ResumeStatus, Task, TaskCommand, TaskEdit, TaskSize, TaskSpec, TaskStatus,
-    ambiguous_tasks, current_task,
+    Cancellation, Estimate, HandIn, ResumeStatus, Task, TaskCommand, TaskEdit, TaskSize, TaskSpec,
+    TaskStatus, ambiguous_tasks, current_task,
 };
 pub use tooling::{
     EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,

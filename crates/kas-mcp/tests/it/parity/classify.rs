@@ -56,7 +56,10 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         Command::GetForge { .. } => Parity::Tool("get_forge_status"),
         Command::SyncForgeNow { .. } => Parity::Tool("sync_forge_now"),
         Command::GetTaskReview { .. } => Parity::Tool("get_task_review"),
-        Command::ApproveTask { .. } | Command::SendBackTask { .. } => Parity::Tool("update_task"),
+        Command::ApproveTask { .. }
+        | Command::SendBackTask { .. }
+        | Command::CancelTask { .. }
+        | Command::ReopenTask { .. } => Parity::Tool("update_task"),
         Command::EditTask { .. } => Parity::Tool("edit_task"),
         Command::GetTaskTimeline { .. } => Parity::UiOnly("Tasks timeline screen; UI-only"),
         Command::ListCheckpoints { .. } => Parity::Tool("list_checkpoints"),
@@ -488,6 +491,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ApproveTask { .. } => "ApproveTask",
         Command::SendBackTask { .. } => "SendBackTask",
         Command::EditTask { .. } => "EditTask",
+        Command::CancelTask { .. } => "CancelTask",
+        Command::ReopenTask { .. } => "ReopenTask",
         Command::GetTaskTimeline { .. } => "GetTaskTimeline",
         Command::ListCheckpoints { .. } => "ListCheckpoints",
         Command::CreateCheckpoint { .. } => "CreateCheckpoint",

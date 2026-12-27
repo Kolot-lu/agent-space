@@ -97,7 +97,8 @@ impl AutonomyService {
         if state.is_stopped() {
             return Ok(());
         }
-        let tasks = self.deps.tasks.list_by_project(project).await?;
+        let mut tasks = self.deps.tasks.list_by_project(project).await?;
+        tasks.retain(|row| *row.status() != TaskStatus::Cancelled);
         if !tasks.is_empty() && tasks.iter().all(|row| *row.status() == TaskStatus::Done) {
             self.apply_stop(project, AutonomyStopReason::PlanFinished)
                 .await?;
