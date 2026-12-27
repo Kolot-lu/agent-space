@@ -92,6 +92,16 @@ pub enum Command {
         /// Requested access.
         access: crate::dto::RepoAccess,
     },
+    /// Forgets the access chosen for one role, so the default applies again.
+    /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
+    ResetRepoAccess {
+        /// Project that owns the repository.
+        project: ProjectId,
+        /// Repository whose access is reset.
+        repo: RepoId,
+        /// Role whose access is reset.
+        role: String,
+    },
     /// Makes a repository the project's primary repo.
     /// Returns [`CommandOutput::Project`](crate::CommandOutput::Project).
     SetPrimaryRepo {

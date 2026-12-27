@@ -235,3 +235,15 @@ async fn only_ignored_directories_without_tracked_or_env_files_are_build_output(
         assert!(!check("ignored-link").await, "a symlink is never followed");
     }
 }
+
+#[tokio::test]
+async fn scan_does_not_offer_idle_agent_folders() {
+    let zone = tempdir().unwrap();
+    write_zone_ignore(zone.path());
+    fs::create_dir_all(zone.path().join("idle").join("worker")).unwrap();
+    let snapshot = FsStorageScanner::new()
+        .scan(zone.path(), None, &[])
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items, []);
+}

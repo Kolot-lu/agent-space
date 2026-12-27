@@ -253,6 +253,7 @@ fn git_setup_ui_only(command: &Command) -> Option<Parity> {
     })
 }
 
+#[allow(clippy::too_many_lines)]
 fn classify_ui_only(command: &Command) -> Parity {
     if let Some(parity) = mcp_settings_ui_only(command) {
         return parity;
@@ -288,6 +289,7 @@ fn classify_ui_only(command: &Command) -> Parity {
         }
         Command::SetRepoRoles { .. }
         | Command::SetRepoAccess { .. }
+        | Command::ResetRepoAccess { .. }
         | Command::SetPrimaryRepo { .. } => {
             Parity::UiOnly("the user assigns repo roles, repo access and the primary repo")
         }
@@ -433,6 +435,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CreateFirstCommit { .. } => "CreateFirstCommit",
         Command::SetRepoRoles { .. } => "SetRepoRoles",
         Command::SetRepoAccess { .. } => "SetRepoAccess",
+        Command::ResetRepoAccess { .. } => "ResetRepoAccess",
         Command::SetPrimaryRepo { .. } => "SetPrimaryRepo",
         Command::UpdateProject { .. } => "UpdateProject",
         Command::SetProjectIconImage { .. } => "SetProjectIconImage",

@@ -89,7 +89,7 @@ impl McpHandler {
 
     /// Proposes a settings changeset as the calling coordinator.
     #[tool(
-        description = "Propose settings changes (reason, items[] tagged JSON). Safe items apply now; sensitive items wait for the user."
+        description = "Propose settings changes (reason, items[] tagged JSON). Safe items apply now; sensitive items wait for the user. set_repo_access takes access write, read, none or default."
     )]
     async fn propose_settings_change(
         &self,

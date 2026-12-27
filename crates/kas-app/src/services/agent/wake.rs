@@ -260,14 +260,18 @@ pub(super) fn needs_start(status: &AgentStatus) -> bool {
     matches!(status, AgentStatus::Asleep | AgentStatus::Created)
 }
 
+/// Folder to start the agent's session in. An idle folder removed with the stopped agent or
+/// by the user is made again.
 pub(super) fn agent_cwd(agent: &Agent) -> AppResult<PathBuf> {
-    agent
-        .workspace()
-        .map(|workspace| workspace.cwd().to_path_buf())
-        .ok_or_else(|| {
-            AppError::Runtime(format!(
-                "agent `{}` has no working directory to start in",
-                agent.id()
-            ))
-        })
+    let workspace = agent.workspace().ok_or_else(|| {
+        AppError::Runtime(format!(
+            "agent `{}` has no working directory to start in",
+            agent.id()
+        ))
+    })?;
+    if let Some(folder) = workspace.idle_folder() {
+        std::fs::create_dir_all(folder)
+            .map_err(|err| AppError::Runtime(format!("create {}: {err}", folder.display())))?;
+    }
+    Ok(workspace.cwd().to_path_buf())
 }

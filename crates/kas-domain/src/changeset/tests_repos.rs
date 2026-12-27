@@ -55,6 +55,7 @@ fn repo_access_is_safe_only_when_narrower() {
         role: role.clone(),
         from,
         access,
+        reset: false,
     };
     let cases = [
         (RepoAccess::Write, RepoAccess::Read, ChangeClass::Safe),

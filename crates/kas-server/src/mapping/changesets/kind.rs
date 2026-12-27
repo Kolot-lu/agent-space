@@ -154,6 +154,7 @@ fn repo_kind_out(kind: &ChangeKind) -> ChangeKindDto {
         role,
         from,
         access,
+        reset,
     } = kind
     {
         return ChangeKindDto::SetRepoAccess {
@@ -162,6 +163,7 @@ fn repo_kind_out(kind: &ChangeKind) -> ChangeKindDto {
             role: role.as_str().to_owned(),
             from: Some(crate::mapping::repo_access_out(*from)),
             access: crate::mapping::repo_access_out(*access),
+            reset: *reset,
         };
     }
     let ChangeKind::SetPrimaryRepo { repo, name, from } = kind else {

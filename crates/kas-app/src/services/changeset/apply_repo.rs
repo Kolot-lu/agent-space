@@ -20,8 +20,16 @@ pub(super) async fn apply_repo(
             role,
             from,
             access,
+            reset,
             ..
-        } => apply_access(deps, project, *repo, role, *from, *access).await,
+        } => {
+            let change = AccessChange {
+                from: *from,
+                access: *access,
+                reset: *reset,
+            };
+            apply_access(deps, project, *repo, role, change).await
+        }
         ChangeKind::SetPrimaryRepo { repo, from, .. } => {
             apply_primary(deps, project, *repo, *from).await
         }
@@ -85,14 +93,25 @@ async fn apply_roles(
     Ok(Some(UndoData::RepoRoles { repo, previous }))
 }
 
+#[derive(Clone, Copy)]
+struct AccessChange {
+    from: RepoAccess,
+    access: RepoAccess,
+    reset: bool,
+}
+
 async fn apply_access(
     deps: &Deps,
     project: ProjectId,
     repo: RepoId,
     role: &RoleName,
-    from: RepoAccess,
-    access: RepoAccess,
+    change: AccessChange,
 ) -> AppResult<Option<UndoData>> {
+    let AccessChange {
+        from,
+        access,
+        reset,
+    } = change;
     let loaded = load_project(deps, project).await?;
     let found = find_repo(&loaded, repo)?;
     let previous = loaded.access_for(found, role);
@@ -104,9 +123,20 @@ async fn apply_access(
             "stored repo access no longer matches `from`".into(),
         ));
     }
-    ProjectService::new(deps.clone())
-        .set_repo_access(project, repo, role, access)
-        .await?;
+    let projects = ProjectService::new(deps.clone());
+    if reset {
+        // The default moves with the other repos; apply only the one that was approved.
+        if loaded.default_access(found, role) != access {
+            return Err(AppError::Validation(
+                "the default repo access changed since this was proposed".into(),
+            ));
+        }
+        projects.reset_repo_access(project, repo, role).await?;
+    } else {
+        projects
+            .set_repo_access(project, repo, role, access)
+            .await?;
+    }
     Ok(Some(UndoData::RepoAccess {
         repo,
         role: role.clone(),

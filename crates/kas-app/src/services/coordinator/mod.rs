@@ -150,10 +150,17 @@ impl CoordinatorService {
             }
         }
         for agent in &agents {
-            let Some(AgentWorkspace::Worktree { cwd, .. } | AgentWorkspace::ReadOnly { cwd, .. }) =
-                agent.workspace()
-            else {
-                continue;
+            if let Some(folder) = agent.workspace().and_then(AgentWorkspace::idle_folder) {
+                let _kept = tokio::fs::remove_dir(folder).await;
+            }
+            // A read-only agent's cwd may be a plain folder, so only its snapshots are worktrees.
+            let cwd = match agent.workspace() {
+                Some(AgentWorkspace::Worktree { cwd, .. }) => cwd,
+                Some(AgentWorkspace::ReadOnly { read_only, .. }) => match read_only.first() {
+                    Some(snapshot) => &snapshot.path,
+                    None => continue,
+                },
+                _ => continue,
             };
             match self.deps.workspace.remove_worktree(&zone, cwd).await {
                 Ok(WorktreeRemoval::Removed) => {}

@@ -181,8 +181,13 @@ pub enum ChangeKindDto {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         from: Option<crate::dto::RepoAccess>,
-        /// Requested access.
+        /// Requested access; with `reset`, the default filled by the service.
         access: crate::dto::RepoAccess,
+        /// Forget the role's choice so the default applies.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(as = "Option<bool>")]
+        #[ts(optional)]
+        reset: bool,
     },
     /// Change the roles assigned to a repository. `from` may be omitted; the service fills it.
     SetRepoRoles {

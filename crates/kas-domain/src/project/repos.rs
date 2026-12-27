@@ -34,17 +34,25 @@ impl Project {
     /// on the primary repo for a role that writes nowhere and None everywhere else.
     #[must_use]
     pub fn access_for(&self, repo: &Repo, role: &RoleName) -> RepoAccess {
-        repo.chosen_access(role).unwrap_or_else(|| {
-            let primary = self
-                .primary_repo()
-                .is_some_and(|item| item.id() == repo.id());
-            let writes_somewhere = self.repos().iter().any(|item| item.roles().contains(role));
-            if primary && !writes_somewhere {
-                RepoAccess::Write
-            } else {
-                RepoAccess::None
-            }
-        })
+        repo.chosen_access(role)
+            .unwrap_or_else(|| self.default_access(repo, role))
+    }
+
+    /// What `role` gets in `repo` once no choice is made for it there.
+    #[must_use]
+    pub fn default_access(&self, repo: &Repo, role: &RoleName) -> RepoAccess {
+        let primary = self
+            .primary_repo()
+            .is_some_and(|item| item.id() == repo.id());
+        let writes_elsewhere = self
+            .repos()
+            .iter()
+            .any(|item| item.id() != repo.id() && item.roles().contains(role));
+        if primary && !writes_elsewhere {
+            RepoAccess::Write
+        } else {
+            RepoAccess::None
+        }
     }
 
     /// Repos `role` gets a writable checkout of. Primary is first when present.

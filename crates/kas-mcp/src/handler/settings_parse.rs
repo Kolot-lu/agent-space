@@ -34,11 +34,25 @@ fn parse_one(index: usize, value: &Value) -> Result<ChangeKind, String> {
     if !known_kind(kind) {
         return Err(format!("item {index}: unknown change kind `{kind}`"));
     }
-    let parsed: ChangeKind = serde_json::from_value(value.clone())
+    let parsed: ChangeKind = serde_json::from_value(with_default_access(kind, value))
         .map_err(|err| format!("item {index}: invalid {kind}: {err}"))?;
     reject_copy_target(index, &parsed)?;
     reject_icon_path(index, &parsed)?;
     Ok(parsed)
+}
+
+/// `set_repo_access` with `access: "default"` resets the role's choice; the service fills
+/// the access that results.
+fn with_default_access(kind: &str, value: &Value) -> Value {
+    let mut value = value.clone();
+    if kind == "set_repo_access"
+        && value.get("access").and_then(Value::as_str) == Some("default")
+        && let Some(item) = value.as_object_mut()
+    {
+        item.insert("access".into(), "none".into());
+        item.insert("reset".into(), true.into());
+    }
+    value
 }
 
 fn known_kind(kind: &str) -> bool {
@@ -123,6 +137,17 @@ mod tests {
         assert!(matches!(
             access.as_slice(),
             [ChangeKind::SetRepoAccess { .. }]
+        ));
+        let reset = parse_change_items(&[json!({
+            "type": "set_repo_access",
+            "repo": "00000000-0000-0000-0000-000000000007",
+            "role": "ui",
+            "access": "default"
+        })])
+        .expect("reset");
+        assert!(matches!(
+            reset.as_slice(),
+            [ChangeKind::SetRepoAccess { reset: true, .. }]
         ));
         let icon = parse_change_items(&[json!({
             "type": "set_project_icon",

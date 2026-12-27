@@ -5,8 +5,8 @@ use super::wake::{Admission, needs_start};
 use crate::ports::{McpToolset, MessageDeliverer, PromptDelivery, PromptInput, QueuedKind};
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
-    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus, ModelChoice,
-    PermissionMode, ProjectId, RoleName,
+    Agent, AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, AgentStatus,
+    AgentWorkspace, ModelChoice, PermissionMode, ProjectId, RoleName,
 };
 
 impl AgentService {
@@ -190,6 +190,10 @@ impl AgentService {
         agent.apply(AgentCommand::Stop)?;
         self.clear_spawn_warning(id);
         let saved = self.save_agent(agent).await?;
+        if let Some(folder) = saved.workspace().and_then(AgentWorkspace::idle_folder) {
+            // Only an empty folder goes; a restart makes it again.
+            let _kept = tokio::fs::remove_dir(folder).await;
+        }
         if let Some(storage) = self.storage() {
             storage.schedule_scan(saved.project_id());
         }

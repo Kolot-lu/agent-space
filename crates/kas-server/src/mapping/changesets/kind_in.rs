@@ -119,12 +119,14 @@ fn repo_kind_in(kind: ChangeKindDto) -> Result<ChangeKind, ApiError> {
             role,
             from,
             access,
+            reset,
         } => Ok(ChangeKind::SetRepoAccess {
             repo: crate::mapping::ids::parse_repo_id(&repo)?,
             name,
             role: role_name_in(role)?,
             from: crate::mapping::repo_access_in(from.unwrap_or(kas_protocol::RepoAccess::None)),
             access: crate::mapping::repo_access_in(access),
+            reset,
         }),
         ChangeKindDto::SetPrimaryRepo { repo, name, from } => Ok(ChangeKind::SetPrimaryRepo {
             repo: crate::mapping::ids::parse_repo_id(&repo)?,

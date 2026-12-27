@@ -6,7 +6,7 @@ use super::workspace_pick::{
     sync_targets, workspace_after_release,
 };
 use crate::{AppError, AppResult, SyncOutcome};
-use kas_domain::{Agent, AgentId, AgentWorkspace, ProjectId, Repo, RepoId};
+use kas_domain::{Agent, AgentId, AgentWorkspace, IsolationMode, Project, ProjectId, Repo, RepoId};
 use std::path::{Path, PathBuf};
 
 /// Sync result for one repository checkout.
@@ -74,8 +74,10 @@ impl AgentService {
 
     /// Detaches checkouts without deleting files.
     ///
-    /// `repo` none releases every checkout and returns the agent to the project root.
-    /// Releasing the cwd repo makes the next remaining checkout the cwd.
+    /// `repo` none releases every checkout. Releasing the cwd repo makes the next remaining
+    /// checkout the cwd. With no checkout left the agent keeps a place without write access: its
+    /// read-only snapshots, else an empty folder in the project's `.kas` zone. In a project that
+    /// works in place it returns to the project root.
     ///
     /// # Errors
     /// [`AppError::NotFound`] when the agent, project or repo is missing, or storage failures.
@@ -98,10 +100,13 @@ impl AgentService {
         }
         let project = self.load_project(entity.project_id()).await?;
         let released = released_checkouts(&project, &workspace, repo)?;
-        let next = workspace_after_release(&workspace, repo, project.root());
-        if matches!(next, AgentWorkspace::InPlace { .. }) {
-            self.remove_snapshots(&project, &workspace).await;
-        }
+        let next = match workspace_after_release(&workspace, repo) {
+            Some(next) => next,
+            None => {
+                self.workspace_without_checkouts(&project, &entity, &workspace)
+                    .await?
+            }
+        };
         entity.set_workspace(next);
         self.save_agent(entity).await?;
         self.schedule_storage_scan(project.id());
@@ -146,8 +151,38 @@ impl AgentService {
         Ok(outcomes)
     }
 
+    async fn workspace_without_checkouts(
+        &self,
+        project: &Project,
+        agent: &Agent,
+        released: &AgentWorkspace,
+    ) -> AppResult<AgentWorkspace> {
+        if project.isolation() == IsolationMode::InPlace {
+            self.remove_snapshots(project, released).await;
+            return Ok(AgentWorkspace::InPlace {
+                cwd: project.root().to_path_buf(),
+            });
+        }
+        let read_only = released.read_only_checkouts().to_vec();
+        let cwd = match read_only.first() {
+            Some(snapshot) => snapshot.path.clone(),
+            None => self.idle_folder(project, agent).await?,
+        };
+        Ok(AgentWorkspace::ReadOnly { cwd, read_only })
+    }
+
+    /// Empty `<zone>/idle/<agent>` folder for an agent that holds no repository.
+    async fn idle_folder(&self, project: &Project, agent: &Agent) -> AppResult<PathBuf> {
+        let zone = self.zone_for(project).await?;
+        let folder = zone.join("idle").join(agent.name().as_str());
+        tokio::fs::create_dir_all(&folder)
+            .await
+            .map_err(|err| AppError::Runtime(format!("create {}: {err}", folder.display())))?;
+        Ok(folder)
+    }
+
     /// Removes the agent's read-only snapshots. A snapshot with local changes stays on disk.
-    async fn remove_snapshots(&self, project: &kas_domain::Project, workspace: &AgentWorkspace) {
+    async fn remove_snapshots(&self, project: &Project, workspace: &AgentWorkspace) {
         let Ok(zone) = self.zone_for(project).await else {
             return;
         };

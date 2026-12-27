@@ -2,7 +2,7 @@
 
 use crate::{AppError, AppResult};
 use kas_domain::{Agent, AgentWorkspace, Project, Repo, RepoAccess, RepoCheckout, RepoId};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::workspace_ops::ReleasedCheckout;
 
@@ -93,23 +93,19 @@ pub(super) fn attach_checkout(
     }
 }
 
+/// The workspace holding the checkouts left after releasing `repo`; `None` when none is left.
 pub(super) fn workspace_after_release(
     workspace: &AgentWorkspace,
     repo: Option<RepoId>,
-    root: &Path,
-) -> AgentWorkspace {
+) -> Option<AgentWorkspace> {
     let remaining = remaining_after_release(workspace, repo);
-    match remaining.split_first() {
-        None => AgentWorkspace::InPlace {
-            cwd: root.to_path_buf(),
-        },
-        Some((first, rest)) => AgentWorkspace::Worktree {
-            cwd: first.path.clone(),
-            repo: first.repo,
-            others: rest.to_vec(),
-            read_only: workspace.read_only_checkouts().to_vec(),
-        },
-    }
+    let (first, rest) = remaining.split_first()?;
+    Some(AgentWorkspace::Worktree {
+        cwd: first.path.clone(),
+        repo: first.repo,
+        others: rest.to_vec(),
+        read_only: workspace.read_only_checkouts().to_vec(),
+    })
 }
 
 fn remaining_after_release(workspace: &AgentWorkspace, repo: Option<RepoId>) -> Vec<RepoCheckout> {

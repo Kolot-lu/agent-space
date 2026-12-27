@@ -103,7 +103,7 @@ async fn in_place_agent_gets_no_snapshot_only_a_line() {
 }
 
 #[tokio::test]
-async fn releasing_all_or_the_last_checkout_removes_snapshots() {
+async fn releasing_all_or_the_last_checkout_keeps_snapshots() {
     for repo in [None, Some(true)] {
         let (fx, repos, service, agent) =
             spawned(PermissionMode::Manual, IsolationMode::Worktrees).await;
@@ -112,9 +112,9 @@ async fn releasing_all_or_the_last_checkout_removes_snapshots() {
             .release_workspace(agent.id(), repo.map(|_| repos.backend))
             .await
             .unwrap();
-        assert!(fx.workspace.removed().contains(&snapshot));
+        assert!(!fx.workspace.removed().contains(&snapshot));
         let saved = agent_row(&service, agent.id()).await;
-        assert_eq!(saved.workspace().unwrap().read_only_checkouts(), []);
+        assert_eq!(snapshot_path(&saved, &repos), snapshot);
     }
 }
 
@@ -298,4 +298,62 @@ async fn a_repo_set_to_read_or_none_cannot_be_requested_for_writing() {
             .unwrap_err();
         assert!(refused.to_string().contains("may not write"), "{refused}");
     }
+}
+
+async fn release_all(access: RepoAccess) -> (Fixture, TwoRepos, AgentService, Agent) {
+    let mut fx = fixture();
+    let repos = choose(&mut fx, RepoAccess::Write, access).await;
+    let (service, agent) = spawn_worker(&fx, repos.project.id(), PermissionMode::Manual).await;
+    service.release_workspace(agent.id(), None).await.unwrap();
+    let saved = agent_row(&service, agent.id()).await;
+    (fx, repos, service, saved)
+}
+
+#[tokio::test]
+async fn releasing_everything_leaves_a_folder_without_write_access() {
+    let (_fx, repos, service, agent) = release_all(RepoAccess::None).await;
+    let workspace = agent.workspace().unwrap();
+    assert!(matches!(workspace, AgentWorkspace::ReadOnly { .. }));
+    assert_eq!(workspace.checkouts(), []);
+    assert_eq!(workspace.read_only_checkouts(), []);
+    let cwd = workspace.cwd().to_path_buf();
+    assert_ne!(cwd, repos.project.root());
+    assert!(cwd.is_dir(), "{cwd:?}");
+    assert!(cwd.parent().unwrap().ends_with("idle"), "{cwd:?}");
+
+    let path = service
+        .request_workspace(agent.id(), None, None)
+        .await
+        .unwrap();
+    let saved = agent_row(&service, agent.id()).await;
+    let workspace = saved.workspace().unwrap();
+    assert!(matches!(workspace, AgentWorkspace::Worktree { .. }));
+    assert_eq!(workspace.cwd(), path);
+}
+
+#[tokio::test]
+async fn releasing_everything_keeps_the_read_only_snapshots() {
+    let (fx, repos, service, agent) = release_all(RepoAccess::Read).await;
+    let workspace = agent.workspace().unwrap();
+    assert!(matches!(workspace, AgentWorkspace::ReadOnly { .. }));
+    let snapshot = snapshot_path(&agent, &repos);
+    assert_eq!(workspace.cwd(), snapshot);
+    assert!(!fx.workspace.removed().contains(&snapshot));
+
+    service
+        .request_workspace(agent.id(), None, None)
+        .await
+        .unwrap();
+    let saved = agent_row(&service, agent.id()).await;
+    assert_eq!(snapshot_path(&saved, &repos), snapshot);
+}
+
+#[tokio::test]
+async fn the_idle_folder_goes_with_a_stopped_agent_and_returns_with_it() {
+    let (_fx, _repos, service, agent) = release_all(RepoAccess::None).await;
+    let cwd = agent.workspace().unwrap().cwd().to_path_buf();
+    service.stop(ProjectScope::Owner, agent.id()).await.unwrap();
+    assert!(!cwd.exists(), "{cwd:?}");
+    service.restart(agent.id()).await.unwrap();
+    assert!(cwd.is_dir(), "{cwd:?}");
 }

@@ -137,7 +137,19 @@ role: string,
 /**
  * Requested access.
  */
-access: RepoAccess, } | { "type": "set_primary_repo", 
+access: RepoAccess, } | { "type": "reset_repo_access", 
+/**
+ * Project that owns the repository.
+ */
+project: ProjectId, 
+/**
+ * Repository whose access is reset.
+ */
+repo: RepoId, 
+/**
+ * Role whose access is reset.
+ */
+role: string, } | { "type": "set_primary_repo", 
 /**
  * Project that owns the repository.
  */

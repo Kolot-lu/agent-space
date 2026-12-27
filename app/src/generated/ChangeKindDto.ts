@@ -163,9 +163,13 @@ role: string,
  */
 from?: RepoAccess, 
 /**
- * Requested access.
+ * Requested access; with `reset`, the default filled by the service.
  */
-access: RepoAccess, } | { "type": "set_repo_roles", 
+access: RepoAccess, 
+/**
+ * Forget the role's choice so the default applies.
+ */
+reset?: boolean, } | { "type": "set_repo_roles", 
 /**
  * Repository whose roles change.
  */

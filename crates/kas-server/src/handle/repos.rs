@@ -63,6 +63,23 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn reset_repo_access(
+        &self,
+        project: kas_protocol::ProjectId,
+        repo: kas_protocol::RepoId,
+        role: String,
+    ) -> Outcome {
+        let role = match kas_domain::RoleName::new(role) {
+            Ok(role) => role,
+            Err(err) => return domain_failure(err),
+        };
+        let projects = &self.projects;
+        self.with_repo(project, repo, |id, repo_id| async move {
+            map_project(projects.reset_repo_access(id, repo_id, &role).await)
+        })
+        .await
+    }
+
     pub(super) async fn set_primary_repo(
         &self,
         project: kas_protocol::ProjectId,

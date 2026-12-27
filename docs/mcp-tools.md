@@ -1301,7 +1301,7 @@ Preview applying a template to this project: lines to add (+), keep (~) or skip 
 
 Roles: coordinator.
 
-Propose settings changes (reason, items[] tagged JSON). Safe items apply now; sensitive items wait for the user.
+Propose settings changes (reason, items[] tagged JSON). Safe items apply now; sensitive items wait for the user. set_repo_access takes access write, read, none or default.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

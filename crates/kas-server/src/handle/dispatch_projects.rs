@@ -47,6 +47,14 @@ impl Handler {
                 self.set_repo_access(project.clone(), repo.clone(), role.clone(), *access)
                     .await
             }
+            Command::ResetRepoAccess {
+                project,
+                repo,
+                role,
+            } => {
+                self.reset_repo_access(project.clone(), repo.clone(), role.clone())
+                    .await
+            }
             Command::SetPrimaryRepo { project, repo } => {
                 self.set_primary_repo(project.clone(), repo.clone()).await
             }

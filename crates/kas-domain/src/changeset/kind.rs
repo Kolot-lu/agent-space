@@ -180,8 +180,11 @@ pub enum ChangeKind {
         /// Access stored when the item was proposed. Filled by the service.
         #[serde(default)]
         from: RepoAccess,
-        /// Requested access.
+        /// Requested access; with `reset`, the default filled by the service.
         access: RepoAccess,
+        /// Forget the role's choice so the default applies.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reset: bool,
     },
     /// Use a PNG/JPEG file from a repository as the project icon. Safe; undo restores the
     /// previous icon. Applies only over the default monogram icon.

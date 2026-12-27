@@ -45,6 +45,15 @@ pub enum AgentWorkspace {
 }
 
 impl AgentWorkspace {
+    /// The empty folder of an agent that holds no repository at all.
+    #[must_use]
+    pub fn idle_folder(&self) -> Option<&Path> {
+        match self {
+            Self::ReadOnly { cwd, read_only } if read_only.is_empty() => Some(cwd),
+            _ => None,
+        }
+    }
+
     /// Returns the working directory for this workspace.
     #[must_use]
     pub fn cwd(&self) -> &Path {

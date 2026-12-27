@@ -4,7 +4,7 @@ use super::ChangesetTargets;
 use crate::services::attachment::load_attachment;
 use crate::services::lookup::load_project;
 use crate::{AppResult, Deps, ProjectScope};
-use kas_domain::{ChangeAuthor, ChangeKind, Project, ProjectId, RepoId};
+use kas_domain::{ChangeAuthor, ChangeKind, Project, ProjectId, RepoAccess, RepoId, RoleName};
 
 /// Fills `SetMcpServerRoles.from` from the stored server. User `AddMcpServer`
 /// values that look secret move into the vault. Other authors may name vault
@@ -83,18 +83,12 @@ async fn normalize_one(
             })
         }
         ChangeKind::SetRepoAccess {
-            repo, role, access, ..
-        } => {
-            let loaded = load_project(deps, project).await?;
-            let found = find_repo(&loaded, repo)?;
-            Ok(ChangeKind::SetRepoAccess {
-                repo,
-                name: found.name().as_str().to_owned(),
-                from: loaded.access_for(found, &role),
-                role,
-                access,
-            })
-        }
+            repo,
+            role,
+            access,
+            reset,
+            ..
+        } => repo_access_kind(deps, project, repo, role, access, reset).await,
         ChangeKind::SetPrimaryRepo { repo, .. } => {
             let loaded = load_project(deps, project).await?;
             let found = find_repo(&loaded, repo)?;
@@ -138,6 +132,32 @@ fn refuse_removed_or_valued(kind: &ChangeKind) -> AppResult<()> {
         )),
         _ => Ok(()),
     }
+}
+
+/// Fills the name, the effective access now and, for a reset, the access it leads to.
+async fn repo_access_kind(
+    deps: &Deps,
+    project: ProjectId,
+    repo: RepoId,
+    role: RoleName,
+    access: RepoAccess,
+    reset: bool,
+) -> AppResult<ChangeKind> {
+    let loaded = load_project(deps, project).await?;
+    let found = find_repo(&loaded, repo)?;
+    let access = if reset {
+        loaded.default_access(found, &role)
+    } else {
+        access
+    };
+    Ok(ChangeKind::SetRepoAccess {
+        repo,
+        name: found.name().as_str().to_owned(),
+        from: loaded.access_for(found, &role),
+        role,
+        access,
+        reset,
+    })
 }
 
 pub(super) fn find_repo(project: &Project, repo: RepoId) -> AppResult<&kas_domain::Repo> {

@@ -33,7 +33,7 @@ async fn release_one_repo_and_cwd_moves() {
     );
     service.release_workspace(agent.id(), None).await.unwrap();
     let saved = agent_row(&service, agent.id()).await;
-    assert_eq!(saved.workspace().unwrap().cwd(), repos.project.root());
+    assert_ne!(saved.workspace().unwrap().cwd(), repos.project.root());
     assert_eq!(
         saved.workspace().unwrap().checkouts(),
         Vec::<kas_domain::RepoCheckout>::new()

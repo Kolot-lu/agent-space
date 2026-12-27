@@ -57,7 +57,9 @@ fn walk_zone(zone: &Path, device: u64) -> Result<Vec<ScannedNode>, RuntimeError>
         let name = name.to_string_lossy();
         let path = entry.path();
         match name.as_ref() {
-            ".gitignore" | "README.txt" => {}
+            // `idle` holds the working folders of agents without a checkout; cleanup must not
+            // take one away.
+            ".gitignore" | "README.txt" | "idle" => {}
             "worktrees" => {
                 items.extend(walk_worktrees(zone, &path, device, false)?);
             }

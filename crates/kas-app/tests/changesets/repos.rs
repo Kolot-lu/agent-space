@@ -113,6 +113,45 @@ fn access_kind(repo: kas_domain::RepoId, access: RepoAccess) -> ChangeKind {
         role: core(),
         from: RepoAccess::None,
         access,
+        reset: false,
+    }
+}
+
+#[tokio::test]
+async fn resetting_repo_access_brings_back_the_default() {
+    for chosen in [RepoAccess::Write, RepoAccess::Read, RepoAccess::None] {
+        let fx = fixture().await;
+        let projects = kas_app::ProjectService::new(fx.deps.clone());
+        projects
+            .set_repo_access(fx.project, fx.repo, &core(), chosen)
+            .await
+            .expect("choose");
+        let reset = ChangeKind::SetRepoAccess {
+            repo: fx.repo,
+            name: String::new(),
+            role: core(),
+            from: RepoAccess::None,
+            access: RepoAccess::None,
+            reset: true,
+        };
+        let mut set = propose(&fx, ChangeAuthor::User, "reset", vec![reset]).await;
+        if matches!(set.items()[0].status(), ItemStatus::Pending) {
+            set = fx
+                .service
+                .approve(fx.project, set.id(), None)
+                .await
+                .expect("approve");
+        }
+        assert!(
+            matches!(set.items()[0].status(), ItemStatus::Applied),
+            "{chosen:?}: {:?}",
+            set.items()[0].status()
+        );
+        let project = fx.deps.projects.get(fx.project).await.unwrap().unwrap();
+        let repo = &project.repos()[0];
+        assert_eq!(repo.chosen_access(&core()), None, "{chosen:?}");
+        // The only repo is primary and the role writes nowhere else.
+        assert_eq!(project.access_for(repo, &core()), RepoAccess::Write);
     }
 }
 

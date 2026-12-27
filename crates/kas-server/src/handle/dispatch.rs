@@ -22,6 +22,7 @@ impl Handler {
             | Command::CreateFirstCommit { .. }
             | Command::SetRepoRoles { .. }
             | Command::SetRepoAccess { .. }
+            | Command::ResetRepoAccess { .. }
             | Command::SetPrimaryRepo { .. }
             | Command::AddRepo { .. }
             | Command::RemoveRepo { .. }
