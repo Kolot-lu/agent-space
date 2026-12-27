@@ -25,7 +25,11 @@ pub(super) const AREAS: &[Area] = &[
     Area {
         title: "Worker task flow",
         intro: "What a worker uses to read its task, report progress, ask questions and finish.",
-        routers: &[McpHandler::worker_router, McpHandler::worker_review_router],
+        routers: &[
+            McpHandler::worker_router,
+            McpHandler::withdraw_question_router,
+            McpHandler::worker_review_router,
+        ],
     },
     Area {
         title: "Tasks",
@@ -55,9 +59,10 @@ pub(super) const AREAS: &[Area] = &[
     },
     Area {
         title: "Questions and permissions",
-        intro: "Answer agent questions and permission requests.",
+        intro: "Ask the user, answer agent questions and permission requests.",
         routers: &[
             McpHandler::coord_questions_router,
+            McpHandler::coord_ask_user_router,
             McpHandler::coord_permissions_router,
         ],
     },

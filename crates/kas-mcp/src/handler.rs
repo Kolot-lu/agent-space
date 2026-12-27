@@ -35,6 +35,7 @@ pub(crate) mod plan_write;
 mod project_identity;
 mod project_ops;
 mod question_fmt;
+mod question_shared;
 mod role_model_reply;
 mod rules;
 mod secrets;
@@ -82,6 +83,7 @@ impl McpHandler {
             + Self::memory_write_router()
             + Self::memory_context_router()
             + Self::worker_router()
+            + Self::withdraw_question_router()
             + Self::merge_queue_router()
             + Self::worker_review_router()
             + Self::commands_router()
@@ -150,6 +152,8 @@ impl McpHandler {
             + Self::rules_router()
             + Self::rules_coord_router()
             + Self::coord_questions_router()
+            + Self::coord_ask_user_router()
+            + Self::withdraw_question_router()
             + stubs::coordinator_stubs()
     }
 

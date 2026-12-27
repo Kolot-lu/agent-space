@@ -8,6 +8,7 @@ mod merge_queue;
 mod models;
 mod plan;
 mod project;
+mod question;
 mod reviewer;
 mod rules;
 mod secrets;
@@ -34,6 +35,7 @@ pub(crate) use project::{
     AskCoordinatorArgs, CompleteTaskArgs, NoteArgs, PostStatusArgs, SetProjectIsolationArgs,
     UpdateProjectArgs,
 };
+pub(crate) use question::{AskUserArgs, OptionArgs, WithdrawQuestionArgs};
 
 pub(crate) use models::{
     ListModelsArgs, ModelChoiceArgs, ModelDefaultsArgs, SetProjectModelsArgs, SetRoleModelArgs,

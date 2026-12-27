@@ -1,10 +1,11 @@
-//! Coordinator list / answer / escalate tools for worker questions.
+//! Coordinator list / answer / escalate tools for open questions.
 
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::question_fmt::{format_question_full, format_question_line};
 use crate::handler::tool_prelude::*;
 use crate::resolve::{project_scope, require_coord_caller};
+use crate::tools::args::OptionArgs;
 use kas_app::SaveAs;
 use kas_domain::{AnswerSource, MemoryRecordId, QuestionId};
 use schemars::JsonSchema;
@@ -54,6 +55,12 @@ pub(crate) struct EscalateQuestionArgs {
     /// Optional note for the user.
     #[serde(default)]
     pub note: Option<String>,
+    /// Up to 5 answers for the user to choose from.
+    #[serde(default)]
+    pub options: Vec<OptionArgs>,
+    /// Whether several options can be chosen.
+    #[serde(default)]
+    pub multiple: bool,
 }
 
 #[tool_router(router = coord_questions_router, vis = "pub(crate)")]
@@ -133,7 +140,7 @@ impl McpHandler {
     }
 
     /// Escalates an open question to the user.
-    #[tool(description = "Escalate a coordinator question to the user")]
+    #[tool(description = "Put a worker's question before the user, with options if you have them")]
     async fn escalate_question(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -147,7 +154,13 @@ impl McpHandler {
         };
         Ok(map_app_result(
             questions
-                .escalate(project_scope(&caller), id, args.note)
+                .escalate_with(
+                    project_scope(&caller),
+                    id,
+                    args.note,
+                    args.options.into_iter().map(Into::into).collect(),
+                    args.multiple,
+                )
                 .await,
             |question| text_ok(format!("escalated {}", question.id())),
         ))

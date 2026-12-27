@@ -149,7 +149,9 @@ impl McpHandler {
     }
 
     /// Asks the project coordinator a question.
-    #[tool(description = "Ask the coordinator a question")]
+    #[tool(
+        description = "Ask the coordinator a question. The same text as an open question joins it. An earlier answer of the user is information, not permission for a new action."
+    )]
     async fn ask_coordinator(
         &self,
         ctx: RequestContext<RoleServer>,

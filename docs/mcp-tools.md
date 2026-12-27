@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 117 tools. Worker toolset: 44 tools.
+Coordinator toolset: 119 tools. Worker toolset: 45 tools.
 
 ## Areas
 
@@ -109,7 +109,7 @@ What a worker uses to read its task, report progress, ask questions and finish.
 
 Roles: worker.
 
-Ask the coordinator a question
+Ask the coordinator a question. The same text as an open question joins it. An earlier answer of the user is information, not permission for a new action.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -169,6 +169,17 @@ Submit a review verdict, summary and findings for the running review
 | `findings` | array | no | Findings. |
 | `summary` | string | yes | Summary of the review. |
 | `verdict` | string | yes | Verdict: `approve` or `request_changes`. |
+
+### withdraw_question
+
+Roles: coordinator, worker.
+
+Stop waiting for a question you asked; if nobody else waits it is cancelled. join=<id of an open question that asks the same> gets you its answer instead.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Question you no longer wait for. |
+| `join` | string | no | Open question to wait for instead, because it asks the same. |
 
 ## Tasks
 
@@ -587,7 +598,7 @@ Stop an agent
 
 ## Questions and permissions
 
-Answer agent questions and permission requests.
+Ask the user, answer agent questions and permission requests.
 
 ### answer_permission
 
@@ -614,16 +625,28 @@ Answer a coordinator question
 | `record` | string | no | Memory record id cited as the answer source. |
 | `save_as` | string | no | Optional `fact`, `decision` or `rule`. |
 
+### ask_user
+
+Roles: coordinator.
+
+Ask the user 1-4 questions only they can decide; one notification. Returns at once: all answers arrive together as one mailbox message, so go on with work that does not need them, and do not repeat the question in your text. Offer options and mark one recommended. An earlier answer returned here is information, not permission for a new action: for an approval set ask_again.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `questions` | array | yes | 1 to 4 questions. |
+
 ### escalate_question
 
 Roles: coordinator.
 
-Escalate a coordinator question to the user
+Put a worker's question before the user, with options if you have them
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | string | yes | Question id. |
+| `multiple` | boolean | no | Whether several options can be chosen. |
 | `note` | string | no | Optional note for the user. |
+| `options` | array | no | Up to 5 answers for the user to choose from. |
 
 ### list_permission_requests
 

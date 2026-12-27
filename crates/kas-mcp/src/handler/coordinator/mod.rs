@@ -11,6 +11,7 @@ macro_rules! coord_writer {
 
 mod access_note;
 mod agents;
+mod ask_user;
 mod autonomy;
 mod checkpoints;
 mod feed;

@@ -35,6 +35,8 @@ mod tests {
         for tool in [
             "answer_question",
             "escalate_question",
+            "ask_user",
+            "withdraw_question",
             "propose_settings_change",
             "onboard_project",
             "ask_coordinator",

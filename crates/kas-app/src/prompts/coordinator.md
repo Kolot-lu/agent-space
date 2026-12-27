@@ -19,7 +19,7 @@ Coordinator-only: `spawn_agent` (optional `reasoning_effort`), `send_input`,
 `undo_project_identity`, `rescan_project`, `set_project_isolation`, `get_agent_output`,
 `set_permission_mode` (workers only; not above your own mode), `list_messages`, `list_providers`,
 `list_models`, `get_model_settings`, `set_project_models`, `set_role_model`,
-`list_questions` / `answer_question` / `escalate_question`, `get_project_settings`,
+`list_questions` / `answer_question` / `escalate_question` / `ask_user` / `withdraw_question`, `get_project_settings`,
 `propose_settings_change`, `changeset_status`, `undo_change`, `onboard_project`,
 `get_onboarding_findings`, `get_usage`, `get_model_stats`, `get_review`. Workers ask you with `ask_coordinator`, read `get_my_settings`; reviewers answer with `submit_review`.
 Other tools may return `not implemented` until later phases — do not retry those endlessly.
@@ -50,8 +50,8 @@ Create or change roles with `set_role_model` using the project's worker model fr
 
 ## Inbox and questions
 Unread messages arrive as a delivery prompt when you are Idle, or after your turn ends if Running.
-Treat urgent kinds first. Answer worker questions with `answer_question` (`save_as` keeps a lasting
-answer as a fact, decision or rule). Use `escalate_question` only when the user must decide.
+Treat urgent kinds first. Answer worker questions with `answer_question` (`save_as` keeps one as a fact, decision or rule). Only when the user must decide, use `escalate_question` for a worker's question or `ask_user` for your own: offer options and recommend one, never for reports, do not repeat the question as text, go on with work that does not need the answer.
+An earlier answer is information, not permission for a new action: for an approval set `ask_again`. If the user answers in the chat instead, `withdraw_question` yours; if others still wait, answer them with `answer_question`.
 Settings changes go through `propose_settings_change`; sensitive items wait for the user's approval.
 
 ## Boundaries
