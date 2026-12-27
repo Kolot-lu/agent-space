@@ -3,13 +3,14 @@ import { SelectField } from "../../ui";
 import {
   ACCESS_OPTIONS,
   accessText,
+  defaultAccess,
   effectiveAccess,
   type EffectiveAccess,
 } from "./repo-access";
 import type { RepoAccess } from "../../generated";
 import type { RepositoriesController } from "./repositories-controller";
 
-/** Role ↔ repository matrix: each cell picks Write, Read or None from a dropdown. */
+/** Role ↔ repository matrix: each cell picks the default, Write, Read or None. */
 export function RepositoriesMatrix(props: {
   readonly controller: RepositoriesController;
 }) {
@@ -50,6 +51,7 @@ export function RepositoriesMatrix(props: {
                     repoId={repo().id}
                     repoName={repo().name}
                     access={effectiveAccess(controller.repos(), repo(), role())}
+                    fallback={defaultAccess(controller.repos(), repo(), role())}
                     controller={controller}
                   />
                 )}
@@ -72,15 +74,16 @@ function MatrixCell(props: {
   readonly repoId: string;
   readonly repoName: string;
   readonly access: EffectiveAccess;
+  /** What picking the default would give. */
+  readonly fallback: RepoAccess;
   readonly controller: RepositoriesController;
 }) {
   const label = () => `${props.role} access to ${props.repoName}: ${accessText(props.access)}`;
   const value = () => (props.access.chosen ? props.access.access : "default");
-  // The default is listed only while it applies: there is no command to reset to it.
-  const options = () =>
-    props.access.chosen
-      ? ACCESS_OPTIONS
-      : [{ value: "default", label: accessText(props.access) }, ...ACCESS_OPTIONS];
+  const options = () => [
+    { value: "default", label: accessText({ access: props.fallback, chosen: false }) },
+    ...ACCESS_OPTIONS,
+  ];
   return (
     <View class="flex-1 min-w-0 pr-2">
       <SelectField
@@ -90,7 +93,12 @@ function MatrixCell(props: {
         options={options()}
         testID={`repositories-cell-${props.role}-${props.repoName}`}
         onChange={(next) => {
-          if (next !== value() && next !== "default") {
+          if (next === value()) {
+            return;
+          }
+          if (next === "default") {
+            void props.controller.resetAccess(props.repoId, props.role);
+          } else {
             void props.controller.setAccess(props.repoId, props.role, next as RepoAccess);
           }
         }}

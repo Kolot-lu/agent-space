@@ -270,6 +270,14 @@ test("repo access item reads old → new and marks narrowing safe", () => {
   expect(unknown.badge).toBe("Applied");
 });
 
+test("a repo access reset reads as a return to the default and names its access", () => {
+  const reset = mapChangeItem(
+    item({ type: "set_repo_access", repo: REPO, name: "backend", role: "coordinator", from: "read", access: "write", reset: true }, "pending", false),
+  );
+  expect(reset.label).toBe("Repo access · coordinator: reset backend to default, write (was read)");
+  expect(reset.badge).toBe("Needs approval · sensitive");
+});
+
 test("project icon item gets its own group, a file-name label and the image path", () => {
   const view = mapChangeItem(
     item({ type: "set_project_icon", repo: REPO, relative: "assets/brand/logo.png" }, "applied", true),

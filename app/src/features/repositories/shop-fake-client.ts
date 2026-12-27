@@ -120,6 +120,7 @@ function answer(command: Command, state: State): FakeReply {
     case "set_repo_roles":
       return patchRepo(state.project, command.repo, { roles: command.roles });
     case "set_repo_access":
+    case "reset_repo_access":
       return setAccess(state.project, state.options.accessError, command);
     case "set_primary_repo":
       return setPrimary(state, command.repo);

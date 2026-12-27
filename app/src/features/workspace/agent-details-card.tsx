@@ -28,8 +28,14 @@ function factsOf(props: AgentDetailsCardProps): Fact[] {
     ["Provider", props.providerLabel, false],
     ["Model", props.modelLabel, false],
   ];
-  if (agent.workspace != null) {
-    facts.push([WORKSPACE_LABEL[agent.workspace.kind], displayProjectPath(agent.workspace.cwd, props.remoteDevice), true]);
+  const workspace = agent.workspace;
+  if (workspace != null) {
+    // A read-only agent that released every snapshot has no folder worth naming.
+    facts.push(
+      workspace.kind === "read_only" && workspace.read_only.length === 0
+        ? [WORKSPACE_LABEL.read_only, "Holds no repository now", false]
+        : [WORKSPACE_LABEL[workspace.kind], displayProjectPath(workspace.cwd, props.remoteDevice), true],
+    );
   }
   facts.push(["Tokens", formatTokenUsageDetail(agent.token_usage) || "none yet", false]);
   return facts;

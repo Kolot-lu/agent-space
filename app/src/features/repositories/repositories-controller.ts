@@ -9,6 +9,7 @@ import {
   listAgents,
   listProjects,
   removeRepo,
+  resetRepoAccess,
   setMergeChecks,
   setPrimaryRepo,
   setRepoAccess,
@@ -49,6 +50,8 @@ export type RepositoriesController = {
   readonly restartRole: () => string | null;
   /** Sets what the role gets on the repository. */
   readonly setAccess: (repo: RepoId, role: string, access: RepoAccess) => Promise<void>;
+  /** Forgets the role's choice on the repository, so the default applies. */
+  readonly resetAccess: (repo: RepoId, role: string) => Promise<void>;
   readonly makePrimary: (repo: RepoId) => Promise<void>;
   readonly saveChecks: (
     repo: RepoId,
@@ -84,6 +87,20 @@ export function createRepositoriesController(
         !isTerminalAgentStatus(agent.status),
     );
 
+  const applyProject = (next: Project): void => {
+    project.set(next);
+    actionError.set(null);
+  };
+
+  const changeAccess = async (role: string, change: () => Promise<Project>): Promise<void> => {
+    try {
+      applyProject(await change());
+      restartRole.set((await hasStartedAgents(role)) ? role : null);
+    } catch (caught) {
+      actionError.set(errorMessage(caught));
+    }
+  };
+
   const reload = (): Promise<void> =>
     runGuardedLoad({ alive: () => alive, loading, error }, async () => {
       const [projects, settings, nextStatuses, modes] = await Promise.all([
@@ -107,11 +124,6 @@ export function createRepositoriesController(
       }
       statuses.set(map);
     });
-
-  const applyProject = (next: Project): void => {
-    project.set(next);
-    actionError.set(null);
-  };
 
   const unsub = client.subscribe((event) => {
     if (event.type === "project_saved" && event.project.id === initial.id) {
@@ -167,14 +179,10 @@ export function createRepositoriesController(
         actionError.set(errorMessage(caught));
       }
     },
-    setAccess: async (repoId, role, access) => {
-      try {
-        applyProject(await setRepoAccess(client, initial.id, repoId, role, access));
-        restartRole.set((await hasStartedAgents(role)) ? role : null);
-      } catch (caught) {
-        actionError.set(errorMessage(caught));
-      }
-    },
+    setAccess: (repo, role, access) =>
+      changeAccess(role, () => setRepoAccess(client, initial.id, repo, role, access)),
+    resetAccess: (repo, role) =>
+      changeAccess(role, () => resetRepoAccess(client, initial.id, repo, role)),
     makePrimary: async (repo) => {
       try {
         applyProject(await setPrimaryRepo(client, initial.id, repo));

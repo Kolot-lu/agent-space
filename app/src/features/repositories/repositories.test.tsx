@@ -175,8 +175,36 @@ test("choosing Write over the default is a real choice", async () => {
   await app.waitUntil(() => commandLog(app).includes('"type":"set_repo_access"'));
   await app.waitUntil(() => !app.texts().join("\n").includes("Default (Write)"));
   await app.press(cell);
-  await app.waitFor(`${cell}-option-none`);
-  expect(app.shows(`${cell}-option-default`)).toBe(false);
+  await app.waitFor(`${cell}-option-default`);
+});
+
+test("picking the default after a choice sends reset_repo_access and shows the default", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  const cell = "id:repositories-cell-backend-backend";
+  await app.waitFor(cell);
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-read`);
+  await app.press(`${cell}-option-read`);
+  await app.waitFor("id:repositories-reader-backend-backend");
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-default`);
+  await app.press(`${cell}-option-default`);
+  await app.waitUntil(() => commandLog(app).includes('"type":"reset_repo_access"'));
+  await app.waitUntil(() => !app.shows("id:repositories-reader-backend-backend"));
+  expect(app.texts().join("\n")).toContain("Default (Write)");
+});
+
+test("a failed reset keeps the choice and shows the error", async () => {
+  const app = await openRepos("./shop-harness-repositories-access-error.tsx");
+  const cell = "id:repositories-cell-coordinator-backend";
+  await app.waitFor(cell);
+  expect(app.shows("id:repositories-reader-backend-coordinator")).toBe(true);
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-default`);
+  await app.press(`${cell}-option-default`);
+  await app.waitFor("id:repositories-action-error");
+  expect(commandLog(app)).toContain('"type":"reset_repo_access"');
+  expect(app.shows("id:repositories-reader-backend-coordinator")).toBe(true);
 });
 
 test("a change for a role with open agents says when it applies", async () => {

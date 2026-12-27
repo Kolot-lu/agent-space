@@ -18,11 +18,14 @@ export function patchRepo(
   return { type: "project", project: next };
 }
 
-/** `set_repo_access`: moves the role between roles / readers / denied, or fails. */
+/**
+ * `set_repo_access` moves the role between roles / readers / denied, `reset_repo_access`
+ * takes it out of all three; either can fail.
+ */
 export function setAccess(
   project: Signal<Project>,
   error: string | undefined,
-  command: Extract<Command, { type: "set_repo_access" }>,
+  command: Extract<Command, { type: "set_repo_access" | "reset_repo_access" }>,
 ): FakeReply {
   if (error != null) {
     return { fail: error };
@@ -30,11 +33,12 @@ export function setAccess(
   const repo = project().repos.find((item) => item.id === command.repo);
   const without = (list?: string[]) =>
     (list ?? []).filter((role) => role !== command.role);
+  const access = command.type === "set_repo_access" ? command.access : null;
   const add = (on: boolean, list?: string[]) =>
     on ? [...without(list), command.role] : without(list);
   return patchRepo(project, command.repo, {
-    roles: add(command.access === "write", repo?.roles),
-    readers: add(command.access === "read", repo?.readers),
-    denied: add(command.access === "none", repo?.denied),
+    roles: add(access === "write", repo?.roles),
+    readers: add(access === "read", repo?.readers),
+    denied: add(access === "none", repo?.denied),
   });
 }

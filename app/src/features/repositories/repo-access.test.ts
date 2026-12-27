@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { ProjectRepo } from "../../generated";
-import { accessText, effectiveAccess } from "./repo-access";
+import { accessText, defaultAccess, effectiveAccess } from "./repo-access";
 
 function repo(
   name: string,
@@ -38,5 +38,26 @@ for (const [name, repos, expected] of cases) {
     expect(repos.map((item) => accessText(effectiveAccess(repos, item, "qa")))).toEqual([
       ...expected,
     ]);
+  });
+}
+
+const defaults: readonly [string, readonly ProjectRepo[], readonly string[]][] = [
+  ["a choice on the only repo", [repo("a", { ...primary, denied: ["qa"] })], ["write"]],
+  ["Write on the only repo", [repo("a", { ...primary, roles: ["qa"] })], ["write"]],
+  [
+    "Write on the primary does not count against itself",
+    [repo("a", { ...primary, roles: ["qa"] }), repo("b")],
+    ["write", "none"],
+  ],
+  [
+    "Write on the other repo takes the primary default away",
+    [repo("a", { ...primary, readers: ["qa"] }), repo("b", { roles: ["qa"] })],
+    ["none", "none"],
+  ],
+];
+
+for (const [name, repos, expected] of defaults) {
+  test(`default access: ${name}`, () => {
+    expect(repos.map((item) => defaultAccess(repos, item, "qa"))).toEqual([...expected]);
   });
 }

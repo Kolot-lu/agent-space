@@ -260,11 +260,15 @@ const ACCESS_RANK = { write: 2, read: 1, none: 0 } as const;
 
 type RepoAccessKind = Extract<ChangeKindDto, { type: "set_repo_access" }>;
 
-/** "Repo access · backend: write to api (was none)" — new access first, old one when known. */
+/**
+ * "Repo access · backend: write to api (was none)" — new access first, old one when known.
+ * A reset names the default it leads to.
+ */
 function repoAccessLabel(kind: RepoAccessKind): string {
   const repo = kind.name || kind.repo;
-  const what =
-    kind.access === "write"
+  const what = kind.reset
+    ? `reset ${repo} to default, ${ACCESS_NAME[kind.access].toLowerCase()}`
+    : kind.access === "write"
       ? `write to ${repo}`
       : kind.access === "read"
         ? `read ${repo}`

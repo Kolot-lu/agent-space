@@ -20,10 +20,21 @@ export type EffectiveAccess = {
 };
 
 /**
- * The choice (`roles` = write, `readers` = read, `denied` = none), else the
- * daemon's default: write on the primary repo for a role that writes nowhere,
- * none otherwise.
+ * What the role gets on the repo without a choice, as the daemon counts it: write on the
+ * primary repo for a role that writes in no other repo, none otherwise.
  */
+export function defaultAccess(
+  repos: readonly ProjectRepo[],
+  repo: ProjectRepo,
+  role: string,
+): RepoAccess {
+  const writesElsewhere = repos.some(
+    (item) => item.id !== repo.id && (item.roles ?? []).includes(role),
+  );
+  return repo.primary === true && !writesElsewhere ? "write" : "none";
+}
+
+/** The choice (`roles` = write, `readers` = read, `denied` = none), else the default. */
 export function effectiveAccess(
   repos: readonly ProjectRepo[],
   repo: ProjectRepo,
@@ -38,8 +49,7 @@ export function effectiveAccess(
   if ((repo.denied ?? []).includes(role)) {
     return { access: "none", chosen: true };
   }
-  const writesSomewhere = repos.some((item) => (item.roles ?? []).includes(role));
-  return { access: repo.primary === true && !writesSomewhere ? "write" : "none", chosen: false };
+  return { access: defaultAccess(repos, repo, role), chosen: false };
 }
 
 export function accessText(effective: EffectiveAccess): string {
