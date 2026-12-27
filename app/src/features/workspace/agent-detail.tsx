@@ -2,6 +2,7 @@ import { Text, View, effect, signal, computed } from "nsh";
 import { errorMessage } from "../../api";
 import type {
   Agent,
+  AgentId,
   AttachmentId,
   PromptDelivery,
 } from "../../generated";
@@ -20,7 +21,8 @@ import { createAgentQuestions } from "./agent-question";
 import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { AgentSidePanel } from "./agent-side-panel";
-import { agentActionFlags } from "./agent-actions";
+import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
+import { StoppedAgentBar } from "./stopped-agent-bar";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
 export type { AgentDetailProps } from "./agent-detail-props";
@@ -31,6 +33,10 @@ export type { AgentDetailProps } from "./agent-detail-props";
 export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
+  /** The message that waits until the user agrees to start its stopped agent. */
+  const asking = signal<{ readonly agentId: AgentId; readonly go: () => void } | null>(null);
+  /** The agent being started for a message. */
+  const starting = signal<AgentId | null>(null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
   const asked = createAgentQuestions({
@@ -75,15 +81,41 @@ export function AgentDetail(props: AgentDetailProps) {
     if (props.onSend == null) {
       return;
     }
+    // The message on its way is still in the field: Enter must not send it twice.
+    if (starting() === agent.id) {
+      return new Promise<never>(() => undefined);
+    }
     localError.set(null);
+    const resume = isTerminalAgentStatus(agent.status) ? props.onResume : undefined;
+    if (resume != null) {
+      // Cancel or an edit drops the question; this send then never happens.
+      await new Promise<void>((go) => asking.set({ agentId: agent.id, go }));
+      asking.set(null);
+      starting.set(agent.id);
+    }
     try {
+      await resume?.(agent);
       const delivery = await props.onSend(agent, trimmed, attachments);
-      draft.set("");
+      // Keep what was typed while the message was on its way.
+      if (draft() === text) {
+        draft.set("");
+      }
       return delivery;
     } catch (err) {
       localError.set(errorMessage(err));
       throw err;
+    } finally {
+      if (resume != null) {
+        starting.set(null);
+      }
     }
+  }
+
+  function editDraft(value: string): void {
+    if (value !== draft()) {
+      asking.set(null);
+    }
+    draft.set(value);
   }
 
   return (
@@ -126,10 +158,7 @@ export function AgentDetail(props: AgentDetailProps) {
           return (
           <View class="flex-1 flex-row min-w-0 min-h-0">
           <ChatDropHost
-            enabled={
-              props.client != null &&
-              agentActionFlags(agentSig().status).canSend
-            }
+            enabled={props.client != null}
             targetName={agentSig().name}
             onDropPaths={(paths) => {
               void dropPaths?.(paths);
@@ -194,6 +223,20 @@ export function AgentDetail(props: AgentDetailProps) {
                   disabled={props.busy === true}
                 />
               </If>
+              <If when={isTerminalAgentStatus(agentSig().status)}>
+                <StoppedAgentBar
+                  agent={agentSig()}
+                  asking={asking()?.agentId === agentSig().id}
+                  disabled={props.busy === true || starting() === agentSig().id}
+                  onStart={
+                    props.onResume != null
+                      ? () => void runAction(props.onResume, agentSig())
+                      : undefined
+                  }
+                  onStartAndSend={() => asking()?.go()}
+                  onCancel={() => asking.set(null)}
+                />
+              </If>
               <AgentDetailPermission
                 agent={agentSig()}
                 pending={props.pending ?? []}
@@ -205,18 +248,14 @@ export function AgentDetail(props: AgentDetailProps) {
                 agent={agentSig()}
                 client={props.client}
                 draft={draft()}
-                onDraft={(value) => draft.set(value)}
+                onDraft={editDraft}
                 onSend={(text, attachments) =>
                   submitSend(agentSig(), text, attachments)
                 }
-                disabled={!agentActionFlags(agentSig().status).canSend}
                 placeholder={
                   agentSig().status.type === "asleep" ? "Message to wake this agent" : undefined
                 }
-                sending={
-                  props.busy === true &&
-                  agentActionFlags(agentSig().status).canSend
-                }
+                sending={props.busy === true || starting() === agentSig().id}
                 working={
                   agentActionFlags(agentSig().status).canPause &&
                   props.onPause != null

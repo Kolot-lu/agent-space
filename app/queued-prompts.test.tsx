@@ -49,3 +49,14 @@ test("a message sent while the agent works says it was queued", async () => {
   await app.waitFor("id:workspace-send-input-notice");
   expect(screenTexts(app)).toContain("Queued (#3) · sends when the turn ends");
 });
+
+test("the coordinator can be written to while its turn runs and the message is queued", async () => {
+  const app = await openHarness("./tests/test-feed-queue.tsx");
+  await app.waitFor("id:feed-composer");
+  await app.type("id:feed-composer", "one more thing");
+  await app.press("id:feed-send");
+  await app.waitFor("id:feed-composer-queue-item-1");
+  expect(screenTexts(app)).toContain("Queued (#1) · sends when the turn ends");
+  expect(screenTexts(app)).toContain("one more thing");
+  expect(app.value("id:feed-composer")).toBe("");
+});

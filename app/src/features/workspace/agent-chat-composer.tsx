@@ -133,7 +133,8 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       stopTestID={props.stopTestID ?? "workspace-composer-stop"}
       value={props.draft}
       onChange={props.onDraft}
-      onSend={() => void send()}
+      // The caller shows why a send failed; the text and the attachments stay.
+      onSend={() => void send().catch(() => undefined)}
       placeholder={props.placeholder ?? "Message the agent"}
       accessibilityLabel={props.accessibilityLabel ?? "Message the agent"}
       targetName={targetName()}

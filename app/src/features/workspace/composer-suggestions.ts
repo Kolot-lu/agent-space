@@ -1,4 +1,4 @@
-import { effect, signal } from "nsh";
+import { computed, effect, signal } from "nsh";
 import { listRepoFiles, type DaemonClient } from "../../api";
 import { listSkills } from "../../api/tooling";
 import type { Agent, ProjectId } from "../../generated";
@@ -21,9 +21,11 @@ export type ComposerSourcesInput = {
  */
 export function createComposerSources(input: ComposerSourcesInput): SuggestionSources {
   const skills = signal<readonly CommandEntry[]>([]);
+  // By value: a save of the addressed agent must not read the skills again.
+  const projectId = computed(() => input.project() ?? null);
   effect(() => {
     const client = input.client();
-    const project = input.project();
+    const project = projectId();
     if (client == null || project == null) {
       // Written after this run: the effect must not write a signal itself.
       queueMicrotask(() => skills.set([]));

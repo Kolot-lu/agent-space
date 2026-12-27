@@ -7,7 +7,6 @@ export type AgentActionFlags = {
   readonly canPause: boolean;
   readonly canResume: boolean;
   readonly canStop: boolean;
-  readonly canSend: boolean;
 };
 
 /**
@@ -18,7 +17,7 @@ export function isTerminalAgentStatus(status: AgentStatus): boolean {
 }
 
 /**
- * Derives Pause / Resume / Stop / Send enablement from {@link AgentStatus}.
+ * Derives Pause / Resume / Stop enablement from {@link AgentStatus}.
  * Mirrors the daemon: pause from running/waiting_*, resume from paused, stopped or failed,
  * stop from any non-terminal status.
  */
@@ -33,7 +32,6 @@ export function agentActionFlags(status: AgentStatus): AgentActionFlags {
     // A stopped or failed agent starts again with its session.
     canResume: type === "paused" || terminal,
     canStop: !terminal,
-    canSend: !terminal && type !== "created",
   };
 }
 
