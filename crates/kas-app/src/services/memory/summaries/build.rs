@@ -16,9 +16,14 @@ const FOLDER_WORDS: u32 = 120;
 /// Project overview summaries stay within this many words.
 const OVERVIEW_WORDS: u32 = 200;
 /// Nested folders deeper than this use code-map lines instead of a summary.
-const MAX_DEPTH: usize = 3;
+const MAX_DEPTH: u32 = 3;
 /// Summarize calls allowed in one [`MemoryService::refresh_summary`].
 const MAX_CALLS: u32 = 30;
+/// Code-map lines that stand in for a folder the call cap left out. There can be many of those.
+const SKIPPED_LINES: usize = 5;
+/// Ends the source hash of a summary written before every folder below it had one. Such a hash
+/// matches no tree, so the summary reads as stale and the next refresh goes on from it.
+const PARTIAL_MARK: &str = "+partial";
 
 /// Shared counters for one refresh walk of a single repository.
 pub(crate) struct Walk {
@@ -33,7 +38,8 @@ pub(crate) struct Walk {
 impl MemoryService {
     /// Builds or returns the cached summary of `path` (`""` is the project overview).
     ///
-    /// A fresh cache hit skips the model. Missing or stale children are built first.
+    /// A fresh cache hit skips the model. Missing or stale children are built first, as far as
+    /// the call cap allows; the view is stale when some had to wait for a later refresh.
     /// A plain path walks every repository; `name:path` walks that repository only.
     /// The returned view is the requested repository, or the primary repository.
     ///
@@ -73,7 +79,7 @@ impl MemoryService {
         &self,
         walk: &mut Walk,
         path: &str,
-        depth: usize,
+        depth: u32,
     ) -> AppResult<SummaryView> {
         let hash = self.current_hash(walk, path).await?;
         if let Some(view) = self.fresh_cached(walk, path, &hash).await? {
@@ -84,53 +90,94 @@ impl MemoryService {
             .summaries
             .get(walk.project, walk.repo, path)
             .await?;
-        let input = self.summary_input(walk, path, depth).await?;
+        let (input, complete) = self.summary_input(walk, path, depth).await?;
         let text = self.call_summarizer(walk, path, input).await?;
         let summary = ModuleSummary {
             project: walk.project,
             repo: walk.repo,
             path: path.to_owned(),
             text,
-            source_hash: hash,
+            source_hash: if complete {
+                hash
+            } else {
+                format!("{hash}{PARTIAL_MARK}")
+            },
             generated_at: self.deps.clock.now(),
         };
         self.store_summary(&summary, previous.as_ref()).await?;
         Ok(SummaryView {
             summary,
-            stale: false,
+            stale: !complete,
         })
     }
 
-    async fn summary_input(&self, walk: &mut Walk, path: &str, depth: usize) -> AppResult<String> {
+    /// Prompt input of `path`, and whether nothing below it had to wait.
+    async fn summary_input(
+        &self,
+        walk: &mut Walk,
+        path: &str,
+        depth: u32,
+    ) -> AppResult<(String, bool)> {
         let children = direct_children(path, &walk.files);
         let mut built = Vec::new();
+        let mut complete = true;
         for child in children {
-            let text = self.child_text(walk, &child, depth).await?;
+            let (text, whole) = self.child_text(walk, &child, depth).await?;
+            complete &= whole;
             built.push((child, text));
         }
-        if path.is_empty() {
-            self.overview_input(walk, &built).await
+        let input = if path.is_empty() {
+            self.overview_input(walk, &built).await?
         } else {
-            self.folder_input(walk, path, &built).await
+            self.folder_input(walk, path, &built).await?
+        };
+        Ok((input, complete))
+    }
+
+    /// What the parent reads about `child`, and `false` when a later refresh can tell more.
+    async fn child_text(
+        &self,
+        walk: &mut Walk,
+        child: &str,
+        depth: u32,
+    ) -> AppResult<(String, bool)> {
+        if depth >= MAX_DEPTH {
+            return Ok((self.child_code_map_lines(walk, child).await?, true));
+        }
+        if let Some(hash) = self.memory.files.tree_hash(&walk.root, child).await? {
+            if let Some(view) = self.fresh_cached(walk, child, &hash).await? {
+                return Ok((view.summary.text, true));
+            }
+            // This child needs a call, and so does each of the `depth + 1` folders open above it.
+            if walk.calls.saturating_add(depth).saturating_add(1) >= MAX_CALLS {
+                return Ok((self.waiting_child_text(walk, child).await?, false));
+            }
+        }
+        match Box::pin(self.build_summary(walk, child, depth + 1)).await {
+            Ok(view) => Ok((view.summary.text, !view.stale)),
+            Err(err) => {
+                tracing::debug!(path = child, error = %err, "child summary skipped");
+                Ok((self.child_code_map_lines(walk, child).await?, true))
+            }
         }
     }
 
-    async fn child_text(&self, walk: &mut Walk, child: &str, depth: usize) -> AppResult<String> {
-        if depth >= MAX_DEPTH || walk.calls.saturating_add(1) >= MAX_CALLS {
-            return self.child_code_map_lines(walk, child).await;
+    /// The older summary of a folder the cap left out, else a few of its code-map lines.
+    async fn waiting_child_text(&self, walk: &Walk, child: &str) -> AppResult<String> {
+        let older = self
+            .memory
+            .summaries
+            .get(walk.project, walk.repo, child)
+            .await?;
+        if let Some(summary) = older {
+            return Ok(summary.text);
         }
-        if let Some(hash) = self.memory.files.tree_hash(&walk.root, child).await?
-            && let Some(view) = self.fresh_cached(walk, child, &hash).await?
-        {
-            return Ok(view.summary.text);
-        }
-        match Box::pin(self.build_summary(walk, child, depth + 1)).await {
-            Ok(view) => Ok(view.summary.text),
-            Err(err) => {
-                tracing::debug!(path = child, error = %err, "child summary skipped");
-                self.child_code_map_lines(walk, child).await
-            }
-        }
+        let lines = self.child_code_map_lines(walk, child).await?;
+        Ok(lines
+            .lines()
+            .take(SKIPPED_LINES)
+            .collect::<Vec<_>>()
+            .join("\n"))
     }
 
     async fn call_summarizer(

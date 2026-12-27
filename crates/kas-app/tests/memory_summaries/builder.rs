@@ -170,3 +170,84 @@ async fn overview_uses_top_level_summaries() {
         overview.input
     );
 }
+
+/// Root, `crates`, and forty folders that each hold a `src`: far more than one refresh may call.
+async fn many_folders() -> super::support::Fixture {
+    let fx = fixture().await;
+    set_hash(&fx, "", "root");
+    set_hash(&fx, "crates", "hc");
+    for index in 0..40 {
+        let folder = format!("crates/m{index:02}");
+        save_file(&fx, &format!("{folder}/src/lib.rs"), "fn item()").await;
+        set_hash(&fx, &folder, &format!("h{index:02}"));
+        set_hash(&fx, &format!("{folder}/src"), &format!("s{index:02}"));
+    }
+    fx
+}
+
+#[tokio::test]
+async fn first_refresh_writes_the_overview_and_later_ones_finish_the_folders() {
+    let fx = many_folders().await;
+    let mut calls_before = 0;
+    let mut runs = 0;
+    loop {
+        let view = fx
+            .service
+            .refresh_summary(fx.project, "")
+            .await
+            .expect("refresh");
+        let calls = fx.fakes.summarizer.paths();
+        assert_eq!(view.summary.path, "");
+        assert!(calls.len() - calls_before <= 30, "run {runs}");
+        assert_eq!(calls.last().map(String::as_str), Some(""), "run {runs}");
+        calls_before = calls.len();
+        runs += 1;
+        let shown = fx
+            .service
+            .module_summary(fx.project, "")
+            .await
+            .expect("overview");
+        assert_eq!(shown.stale, view.stale, "run {runs}");
+        if !view.stale {
+            break;
+        }
+        assert!(runs < 6, "no end after {runs} runs");
+    }
+    assert!(runs > 1);
+    for index in 0..40 {
+        for path in [
+            format!("crates/m{index:02}"),
+            format!("crates/m{index:02}/src"),
+        ] {
+            let shown = fx.service.module_summary(fx.project, &path).await;
+            assert!(shown.is_ok_and(|view| !view.stale), "{path}");
+        }
+    }
+    fx.service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("cached");
+    assert_eq!(fx.fakes.summarizer.paths().len(), calls_before);
+}
+
+#[tokio::test]
+async fn folders_left_out_give_the_overview_only_a_few_lines() {
+    let fx = fixture().await;
+    set_hash(&fx, "", "root");
+    for index in 0..35 {
+        let folder = format!("m{index:02}");
+        for file in 0..9 {
+            save_file(&fx, &format!("{folder}/f{file}.rs"), "fn item()").await;
+        }
+        set_hash(&fx, &folder, &format!("h{index:02}"));
+    }
+    fx.service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("overview");
+    let calls = fx.fakes.summarizer.calls();
+    let overview = &calls.last().expect("overview call").input;
+    let of_last = overview.matches("m34/f").count();
+    // Five lines stand in for the folder; the overview's own symbol list may repeat one.
+    assert!((1..=6).contains(&of_last), "{of_last}: {overview}");
+}
