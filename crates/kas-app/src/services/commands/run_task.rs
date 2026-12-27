@@ -9,7 +9,8 @@ use crate::ports::{ProgressParser, RunLogWriter};
 use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{CommandId, CommandStep};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 const PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
 pub(super) fn spawn_run_task(

@@ -1,10 +1,12 @@
 //! Digest budget, run-log search/read, truncation and open-once throughput.
 
-use super::support::{await_deliveries, await_status, fixture, run_heavy, seed_idle_agent};
+use super::support::{
+    Fixture, await_deliveries, await_status, fixture, run_heavy, seed_idle_agent,
+};
 use kas_app::testing::{FakeProcessScript, FakeRunLogStore};
 use kas_app::{RunLogStore, RunLogWriter, TRUNCATED_MIDDLE_MARKER};
-use kas_domain::{CommandStatus, DIGEST_BUDGET, WaitMode};
-use std::time::Instant;
+use kas_domain::{CommandRun, CommandStatus, DIGEST_BUDGET, WaitMode};
+use std::time::{Duration, Instant};
 
 #[tokio::test]
 async fn large_failing_run_digest_names_failures_and_stays_in_budget() {
@@ -101,11 +103,11 @@ async fn run_log_truncate_emits_middle_marker() {
     assert_eq!(hit.number, 50, "{hits:?}");
 }
 
-#[tokio::test]
-async fn two_hundred_k_lines_open_once_and_finish_quickly() {
+/// Runs a command that prints `count` lines and returns how long it took to finish.
+async fn timed_run(count: usize) -> (Fixture, CommandRun, Duration) {
     let fx = fixture().await;
     let agent = seed_idle_agent(&fx, "throughput").await;
-    let lines: Vec<String> = (0..200_000)
+    let lines: Vec<String> = (0..count)
         .map(|i| format!("line-{i} {}", "y".repeat(16)))
         .collect();
     fx.runner.push_script(FakeProcessScript {
@@ -117,15 +119,29 @@ async fn two_hundred_k_lines_open_once_and_finish_quickly() {
     });
     let started = Instant::now();
     let run = run_heavy(&fx, Some(agent.id()), WaitMode::Detached).await;
-    let _ = await_status(&fx.service, run.id(), |s| {
+    let run = await_status(&fx.service, run.id(), |s| {
         matches!(s, CommandStatus::Exited { .. })
     })
     .await;
     let elapsed = started.elapsed();
+    (fx, run, elapsed)
+}
+
+#[tokio::test]
+async fn two_hundred_k_lines_open_once_and_keep_their_pace() {
+    let (_, _, small) = timed_run(20_000).await;
+    let (fx, run, large) = timed_run(200_000).await;
     assert_eq!(fx.run_logs.open_count(), 1);
     let hits = fx.run_logs.search(&run, "line-199999", 1, 0).unwrap();
     assert!(
         hits.iter().any(|l| l.text.contains("line-199999")),
-        "elapsed={elapsed:?} hits={hits:?}"
+        "{hits:?}"
+    );
+    // Compared with a run of the same test, so a busy computer slows both. Ten times the
+    // lines cost about ten times as much; cost that grows per line would be near a hundred.
+    let allowed = small.max(Duration::from_millis(500)) * 40;
+    assert!(
+        large <= allowed,
+        "20k lines: {small:?}, 200k lines: {large:?}"
     );
 }

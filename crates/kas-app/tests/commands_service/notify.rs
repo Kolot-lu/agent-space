@@ -47,7 +47,7 @@ async fn notify_fires_once_with_result_body() {
     assert_eq!(fx.deliverer.recorded().len(), 1);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn progress_throttled_and_output_tail() {
     let fx = fixture().await;
     let lines: Vec<String> = (0..30)
@@ -76,12 +76,17 @@ async fn progress_throttled_and_output_tail() {
         .published()
         .into_iter()
         .filter_map(|event| match event {
-            AppEvent::CommandSaved { run } if run.progress().is_some() => Some(run),
+            AppEvent::CommandSaved { run }
+                if run.progress().is_some() && !run.status().is_finished() =>
+            {
+                Some(run)
+            }
             _ => None,
         })
         .collect();
-    // Many progress lines over ~1.5s with 1/s throttle → a handful, not one per line.
-    assert!((1..10).contains(&progress_events.len()));
+    // Six progress lines, one every 250 ms of the paused clock: the first is published,
+    // and the next one a full second later.
+    assert_eq!(progress_events.len(), 2, "{progress_events:?}");
     let tail = fx.service.output(ProjectScope::Owner, run.id(), 5).unwrap();
     assert_eq!(tail.len(), 5);
     assert_eq!(tail.last().map(String::as_str), Some("out 29"));

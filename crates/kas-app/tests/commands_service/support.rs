@@ -257,35 +257,55 @@ pub(crate) async fn run_heavy_for(fx: &Fixture, project: ProjectId) -> CommandRu
         .unwrap()
 }
 
+/// Upper limit of every wait in this suite. A passing test never gets near it, and a busy
+/// computer must not fail one.
+const PATIENCE: Duration = Duration::from_mins(1);
+
+/// Polls `check` until it returns `Ok`. A wait that gives up says what it saw last.
+pub(crate) async fn eventually<T, S: std::fmt::Debug>(
+    what: &str,
+    mut check: impl AsyncFnMut() -> Result<T, S>,
+) -> T {
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let seen = match check().await {
+            Ok(found) => return found,
+            Err(seen) => seen,
+        };
+        assert!(
+            tokio::time::Instant::now() <= deadline,
+            "timed out waiting for {what}, last={seen:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 pub(crate) async fn await_status(
     service: &CommandService,
     id: CommandId,
     pred: impl Fn(&CommandStatus) -> bool,
 ) -> CommandRun {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
-    loop {
+    eventually("a command status", async || {
         let run = service.get(ProjectScope::Owner, id).unwrap();
         if pred(run.status()) {
-            return run;
+            Ok(run)
+        } else {
+            Err(run.status().clone())
         }
-        assert!(
-            tokio::time::Instant::now() <= deadline,
-            "timed out waiting for status, last={:?}",
-            run.status()
-        );
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    })
+    .await
 }
 
 pub(crate) async fn await_deliveries(fx: &Fixture, count: usize) {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
-    loop {
-        if fx.deliverer.recorded().len() >= count {
-            return;
+    eventually("deliveries", async || {
+        let recorded = fx.deliverer.recorded();
+        if recorded.len() >= count {
+            Ok(())
+        } else {
+            Err(recorded)
         }
-        assert!(tokio::time::Instant::now() <= deadline);
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
+    })
+    .await;
 }
 
 /// Secrets service over in-memory ports, sharing the fixture's deps.

@@ -10,9 +10,9 @@ use kas_domain::{
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
-use std::time::Instant;
 use time::OffsetDateTime;
 use tokio::sync::watch;
+use tokio::time::Instant;
 
 /// Max lines kept per run in the output ring buffer.
 pub(super) const OUTPUT_RING: usize = 2_000;

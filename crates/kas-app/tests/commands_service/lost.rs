@@ -127,13 +127,11 @@ async fn a_finished_command_leaves_the_journal() {
     let run = run_heavy(&fx, Some(agent), WaitMode::Notify).await;
     await_status(&fx.service, run.id(), CommandStatus::is_finished).await;
     super::support::await_deliveries(&fx, 1).await;
-    for _ in 0..100 {
-        if fx.journal.list().await.unwrap().is_empty() {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
-    panic!("the entry stayed");
+    super::support::eventually("an empty journal", async || {
+        let left = fx.journal.list().await.unwrap();
+        if left.is_empty() { Ok(()) } else { Err(left) }
+    })
+    .await;
 }
 
 #[tokio::test]
