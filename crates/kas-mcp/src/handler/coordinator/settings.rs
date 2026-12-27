@@ -167,7 +167,13 @@ impl McpHandler {
             changesets
                 .propose(project, ChangeAuthor::Agent { agent }, reason, kinds)
                 .await,
-            |sheet| text_ok(format_item_results(&sheet)),
+            |sheet| {
+                text_ok(format!(
+                    "changeset {}\n{}",
+                    sheet.id(),
+                    format_item_results(&sheet)
+                ))
+            },
         ))
     }
 

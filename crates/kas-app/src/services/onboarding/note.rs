@@ -105,7 +105,7 @@ impl NoteFacts {
 pub(super) fn coordinator_note(facts: &NoteFacts) -> String {
     let id = facts.id.map_or_else(String::new, |id| id.to_string());
     let mut text = format!(
-        "onboarding {id}: {} repos ({} skipped), {} rules proposed — call get_onboarding_findings({id}) and propose roles, models and checks with propose_settings_change",
+        "onboarding {id}: {} repos ({} skipped), {} rules proposed — call get_onboarding_findings({id}) and propose roles, repository access, models and checks with propose_settings_change",
         facts.repos,
         facts.skipped.len(),
         facts.rules_new

@@ -37,6 +37,23 @@ async fn coordinator_and_worker_tool_names_omit_approve_reject_retry() {
 }
 
 #[tokio::test]
+async fn a_new_role_without_repository_access_gets_a_hint() {
+    let fx = fixture("kas-mcp-settings-access").await;
+    let args = r#"{"role":"docs,lead","provider":"fake","model":"role-model"}"#;
+    let reply = call_coord_tool(&fx, "set_role_model", args).await;
+    assert!(
+        reply.contains("role docs has no repository access"),
+        "{reply}"
+    );
+    assert!(
+        !reply.contains("role lead has no repository access"),
+        "{reply}"
+    );
+    let removed = call_coord_tool(&fx, "set_role_model", r#"{"role":"docs","remove":true}"#).await;
+    assert!(!removed.contains("no repository access"), "{removed}");
+}
+
+#[tokio::test]
 async fn propose_applies_safe_and_leaves_sensitive_pending() {
     let fx = fixture("kas-mcp-settings-propose").await;
     let repo = project_repo(&fx).await;
@@ -44,6 +61,7 @@ async fn propose_applies_safe_and_leaves_sensitive_pending() {
         r#"{{"reason":"role and primary repo","items":[{{"type":"set_role_model","role":"lead","choice":{{"provider":"fake","model":"role-model","reasoning_effort":null}}}},{{"type":"set_primary_repo","repo":"{repo}"}}]}}"#
     );
     let proposed = call_coord_tool(&fx, "propose_settings_change", &args).await;
+    assert!(proposed.starts_with("changeset "), "{proposed}");
     assert!(proposed.contains("0 applied"), "{proposed}");
     assert!(
         proposed.contains("1 waiting for approval (sensitive)"),

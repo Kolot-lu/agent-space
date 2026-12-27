@@ -2,14 +2,14 @@
 
 use crate::services::append_path_fallback;
 use crate::{AppResult, Deps};
-use kas_domain::{Attachment, Message, MessageKind};
+use kas_domain::{Attachment, Message, MessageKind, Sender};
 use std::path::{Path, PathBuf};
 
 /// Maximum characters of each message body included in a delivery digest.
 const DIGEST_BODY_CHARS: usize = 200;
 
 /// Largest text, in bytes, that one reply carrying mail to an agent holds before it pages.
-/// A delivered answer is cut only beyond this.
+/// A delivery keeps answers and system notes whole until their bodies add up to this.
 pub const MESSAGE_REPLY_CAP: usize = 16 * 1024;
 
 /// Whether the subject only repeats the start of the body, so printing both says it twice.
@@ -22,8 +22,10 @@ pub fn subject_repeats_body(message: &Message) -> bool {
 pub(super) fn format_digest(messages: &[Message]) -> String {
     let mut lines = Vec::with_capacity(messages.len().saturating_add(1));
     lines.push("Unread mailbox messages:".to_owned());
+    let mut used = 0_usize;
     for message in messages {
-        let body = digest_body(message);
+        let body = digest_body(message, MESSAGE_REPLY_CAP.saturating_sub(used));
+        used = used.saturating_add(body.len());
         if subject_repeats_body(message) {
             lines.push(format!("- {body}"));
         } else {
@@ -68,19 +70,34 @@ async fn load_digest_files(deps: &Deps, messages: &[Message]) -> Vec<(Attachment
     files
 }
 
-/// The body as delivered: an answer in full, other mail short. A cut body names the call
-/// that returns the rest.
-fn digest_body(message: &Message) -> String {
+/// The body as delivered: an answer or a system note in full, other mail short. `room` is
+/// what is left of the delivery's cap: once a whole body no longer fits it is cut short too,
+/// except the first, which is cut at the cap. A cut body names the call that returns the rest.
+fn digest_body(message: &Message, room: usize) -> String {
     let body = message.body();
-    let shown = if message.kind() == MessageKind::Answer {
+    let short = || body.chars().take(DIGEST_BODY_CHARS).collect();
+    let shown = if !delivered_whole(message) {
+        short()
+    } else if body.len() <= room {
+        body.to_owned()
+    } else if room == MESSAGE_REPLY_CAP {
         kas_domain::truncate_bytes(body, MESSAGE_REPLY_CAP)
     } else {
-        body.chars().take(DIGEST_BODY_CHARS).collect()
+        short()
     };
     if shown.len() == body.len() {
         return shown;
     }
     format!("{shown}… (full text: read_inbox id={})", message.id())
+}
+
+/// System notes are bounded where they are built and meant to be read at once.
+fn delivered_whole(message: &Message) -> bool {
+    match message.kind() {
+        MessageKind::Answer => true,
+        MessageKind::Note => *message.from() == Sender::System,
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -139,5 +156,17 @@ mod tests {
             digest.ends_with("- cargo test -p kas-app exited 0"),
             "{digest}"
         );
+    }
+
+    #[test]
+    fn a_batch_over_the_cap_is_shortened_with_hints() {
+        let note = |tag: &str| {
+            let body = tag.repeat(MESSAGE_REPLY_CAP / 4 * 3);
+            message(MessageKind::Answer, tag, &body)
+        };
+        let digest = format_digest(&[note("a"), note("b")]);
+        assert!(digest.len() < MESSAGE_REPLY_CAP, "{}", digest.len());
+        assert!(digest.contains(&"a".repeat(MESSAGE_REPLY_CAP / 4 * 3)));
+        assert_eq!(digest.matches("full text: read_inbox id=").count(), 1);
     }
 }

@@ -83,3 +83,40 @@ async fn on_turn_finished_while_running_prompts_session() {
     g.mailbox.on_turn_finished(agent.id()).await.unwrap();
     await_prompt_contains(&g.connector, agent.id(), "deliver on turn end").await;
 }
+
+#[tokio::test]
+async fn the_onboarding_note_arrives_whole() {
+    let g = live_graph("notifier-onboarding").await;
+    let agent = spawn_worker(&g, "lead").await;
+    let notifier = MailboxNotifier::new(Arc::clone(&g.mailbox), Arc::clone(&g.deps.agents));
+    let checklist = kas_app::prompts::ONBOARDING;
+    notifier
+        .deliver_inbox_prompt(agent.id(), format!("onboarding 1: 1 repos\n\n{checklist}"))
+        .await
+        .unwrap();
+    await_prompt_contains(&g.connector, agent.id(), "set_repo_access").await;
+    await_prompt_contains(&g.connector, agent.id(), checklist.trim_end()).await;
+}
+
+#[tokio::test]
+async fn a_failed_command_digest_arrives_whole() {
+    let g = live_graph("notifier-digest").await;
+    let agent = spawn_worker(&g, "runner").await;
+    let notifier = MailboxNotifier::new(Arc::clone(&g.mailbox), Arc::clone(&g.deps.agents));
+    let digest = kas_domain::render_digest(&kas_domain::CommandDigest {
+        status_line: "cargo test exited 101".into(),
+        progress: Some("412 passed, 20 failed".into()),
+        failures: (0..20)
+            .map(|n| format!("suite::long_failing_test_{n}"))
+            .collect(),
+        error_lines: vec![(7, "error: assertion failed".into())],
+        tail: vec!["error: test run failed".into()],
+        total_lines: 900,
+        more_hint: "Full log: search_command_output".into(),
+    });
+    notifier
+        .deliver_inbox_prompt(agent.id(), digest.clone())
+        .await
+        .unwrap();
+    await_prompt_contains(&g.connector, agent.id(), digest.trim_end()).await;
+}

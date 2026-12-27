@@ -167,7 +167,10 @@ async fn onboard_two_repos_builds_one_changeset() {
     );
     assert!(!notes[0].1.contains(":.env.example —"));
     assert!(!notes[0].1.contains("API_TOKEN"));
+    assert!(notes[0].1.starts_with("onboarding "));
     assert!(notes[0].1.contains("## Onboarding an existing project"));
+    assert!(notes[0].1.contains("set_repo_access"));
+    assert!(notes[0].1.contains("repository access, models"));
     assert!(
         notes[0]
             .1

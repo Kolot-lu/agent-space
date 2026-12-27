@@ -130,6 +130,7 @@ impl McpHandler {
             Ok(choice) => choice,
             Err(message) => return Ok(text_err(message)),
         };
+        let project = self.app.projects().get(caller.project_id).await.ok();
         let mut lines = Vec::new();
         for role in roles {
             let result = self
@@ -147,6 +148,9 @@ impl McpHandler {
                 &role,
                 choice.as_ref(),
             ));
+            if let (Some(project), Some(_)) = (&project, &choice) {
+                lines.extend(super::role_model_reply::access_hint(project, &role));
+            }
         }
         Ok(text_ok(lines.join("\n")))
     }

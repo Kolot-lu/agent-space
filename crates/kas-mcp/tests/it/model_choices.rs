@@ -145,8 +145,12 @@ async fn one_call_sets_several_roles_and_names_only_them() {
         r#"{"role":"web, api","provider":"cursor","model":"default"}"#,
     )
     .await;
+    let changed: Vec<_> = text
+        .lines()
+        .filter(|line| !line.starts_with("note: "))
+        .collect();
     assert_eq!(
-        text.lines().collect::<Vec<_>>(),
+        changed,
         [
             "role web provider=cursor model=default",
             "role api provider=cursor model=default",
@@ -164,8 +168,9 @@ async fn onboarding_role_proposals_apply_without_failures() {
     ]}"#;
     let proposed = call_ok(&fx, "propose_settings_change", args).await;
     assert!(!proposed.contains("failed"), "{proposed}");
+    assert!(proposed.starts_with("changeset "), "{proposed}");
     assert_eq!(
-        proposed.lines().collect::<Vec<_>>(),
+        proposed.lines().skip(1).collect::<Vec<_>>(),
         ["0 applied", "1 applied"]
     );
     let settings = call_ok(&fx, "get_model_settings", "{}").await;

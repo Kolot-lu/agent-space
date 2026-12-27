@@ -2,7 +2,7 @@
 
 use crate::format::bad_args;
 use crate::resolve::parse_role_name;
-use kas_domain::{ModelChoice, ProjectId, RoleName};
+use kas_domain::{ModelChoice, Project, ProjectId, RepoAccess, RoleName};
 use rmcp::ErrorData as McpError;
 use std::fmt::Write as _;
 
@@ -34,8 +34,7 @@ pub(super) fn role_lines(
     requested: Option<&ModelChoice>,
 ) -> Vec<String> {
     let settings = app.settings();
-    let for_coordinator = role.as_str().eq_ignore_ascii_case("coordinator")
-        || role.as_str().eq_ignore_ascii_case("lead");
+    let for_coordinator = is_coordinator(role);
     let resolved = settings.resolve(for_coordinator, project, role, None);
     let stored = settings.role_override(project, role);
     let origin = if stored.is_some() {
@@ -48,6 +47,26 @@ pub(super) fn role_lines(
         lines.extend(choice_notes(asked, saved));
     }
     lines
+}
+
+/// A reminder that a worker role without repository access still needs it, in a project that
+/// has repositories.
+pub(super) fn access_hint(project: &Project, role: &RoleName) -> Option<String> {
+    let coordinator = is_coordinator(role);
+    let has_access = project
+        .repos()
+        .iter()
+        .any(|repo| repo.access_of(role) != RepoAccess::None);
+    if coordinator || has_access || project.repos().is_empty() {
+        return None;
+    }
+    Some(format!(
+        "note: role {role} has no repository access yet: propose `set_repo_access` for it with `propose_settings_change`"
+    ))
+}
+
+fn is_coordinator(role: &RoleName) -> bool {
+    role.as_str().eq_ignore_ascii_case("coordinator") || role.as_str().eq_ignore_ascii_case("lead")
 }
 
 /// Notes on what the settings service changed: a resolved alias or a dropped effort.
