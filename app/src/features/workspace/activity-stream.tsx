@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect, signal, untracked } from "nsh";
+import { Text, View, cleanup, computed, effect, signal, untracked } from "nsh";
 import {
   createAttachmentCache,
   errorMessage,
@@ -46,8 +46,11 @@ export function ActivityStream(props: ActivityStreamProps) {
   const attachmentCache = createAttachmentCache(props.client);
   const lightbox = createActivityLightbox();
 
+  // The caller reads the id off the agent, which is a new object after every save.
+  const shownAgent = computed(() => props.agentId);
+
   effect(() => {
-    const agentId = props.agentId;
+    const agentId = shownAgent();
     const client = untracked(() => props.client);
     const onTurnFinished = untracked(() => props.onTurnFinished);
     let cancelled = false;
