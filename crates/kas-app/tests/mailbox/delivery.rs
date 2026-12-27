@@ -1,5 +1,4 @@
 use super::*;
-use kas_app::ProjectScope;
 
 #[tokio::test]
 async fn idle_delivers_immediately() {
@@ -34,34 +33,6 @@ async fn paused_holds() {
     assert_eq!(fx.deliverer.recorded().len(), 0);
     let inbox = service.inbox(agent.id(), true).await.unwrap();
     assert_eq!(inbox.len(), 1);
-}
-
-#[tokio::test]
-async fn loop_guard_trips() {
-    let fx = fixture();
-    let (agent, _) = idle_worker(&fx).await;
-    let service = mailbox_with_policy(
-        &fx,
-        DeliveryPolicy {
-            max_auto_deliveries_per_hour: 2,
-        },
-    );
-    for i in 1..=3 {
-        service
-            .send(
-                ProjectScope::Owner,
-                fx.project,
-                Sender::User,
-                Recipient::Agent { id: agent.id() },
-                MessageKind::Note,
-                format!("msg-{i}"),
-                format!("body-{i}"),
-                None,
-            )
-            .await
-            .unwrap();
-    }
-    assert_eq!(fx.deliverer.recorded().len(), 2);
 }
 
 #[tokio::test]

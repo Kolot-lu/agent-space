@@ -128,6 +128,12 @@ pub(crate) fn format_waiting_limit(
     }
 }
 
+/// Note for an agent whose mail from another agent is held as a loop.
+#[must_use]
+pub(crate) fn format_held_mail(until: OffsetDateTime, local_offset: UtcOffset) -> String {
+    format!("mail held until {}", hhmm(until, local_offset))
+}
+
 fn hhmm(at: OffsetDateTime, local_offset: UtcOffset) -> String {
     let local = at.to_offset(local_offset);
     format!("{:02}:{:02}", local.hour(), local.minute())

@@ -285,8 +285,7 @@ async fn finish_compose(
             notify,
         },
     )?;
-    startup::spawn_forge_resume(Arc::clone(&services.forge));
-    startup::spawn_vault_unlock(vault, Arc::clone(&services.provider_setup));
+    startup::spawn_service_tasks(vault, &services, redaction::feed(&store, &host.deps));
     services.reviewer.bind(
         Arc::clone(&services.agents),
         Arc::clone(&services.review),

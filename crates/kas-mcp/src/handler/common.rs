@@ -1,8 +1,8 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    SessionNote, app_err, format_agent_with_limits, format_message_full, format_message_page,
-    map_app_list, map_app_result, text_err, text_ok,
+    SessionNote, app_err, format_agent_with_limits, format_held_mail, format_message_full,
+    format_message_page, map_app_list, map_app_result, text_err, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::message_target::{check_target_in_project, parse_message_target};
@@ -16,6 +16,7 @@ use kas_app::MessageDraft;
 use kas_domain::{Sender, SkillName};
 use schemars::JsonSchema;
 use serde::Deserialize;
+use std::fmt::Write as _;
 
 #[tool_router(router = common_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -42,7 +43,14 @@ impl McpHandler {
         Ok(map_app_list(
             agents.list(project).await,
             "(no agents)",
-            |agent| format_agent_with_limits(agent, &limits, offset, note(agent)),
+            |agent| {
+                let mut line = format_agent_with_limits(agent, &limits, offset, note(agent));
+                if let Some(until) = self.app.mailbox().held_until(agent.id()) {
+                    line.push(' ');
+                    line.push_str(&format_held_mail(until, offset));
+                }
+                line
+            },
         ))
     }
 
@@ -93,7 +101,7 @@ impl McpHandler {
                     draft,
                 )
                 .await,
-            |stored| text_ok(format!("sent {} message(s)", stored.len())),
+            |stored| text_ok(sent_reply(&self.app, &stored)),
         ))
     }
 
@@ -184,6 +192,23 @@ impl McpHandler {
             |text| text_ok(format_skill_text(&text)),
         ))
     }
+}
+
+/// The send confirmation, naming every recipient whose delivery is held.
+fn sent_reply(app: &crate::app::McpApp, stored: &[kas_domain::Message]) -> String {
+    let mut text = format!("sent {} message(s)", stored.len());
+    for message in stored {
+        if let kas_domain::Recipient::Agent { id } = message.to()
+            && let Some(until) = app.mailbox().held_until(*id)
+        {
+            let held = format_held_mail(until, app.local_offset());
+            let _ = write!(
+                text,
+                "\ndelivery to {id}: {held}, or until one of you works (mail loop)"
+            );
+        }
+    }
+    text
 }
 
 /// `get_skill` arguments.

@@ -177,6 +177,8 @@ pub(crate) async fn assert_inbox_cleared_after_delivery(
 mod broadcast;
 #[path = "mailbox/delivery.rs"]
 mod delivery;
+#[path = "mailbox/loop_guard.rs"]
+mod loop_guard;
 #[path = "support/same_missing.rs"]
 mod same_missing;
 #[path = "mailbox/scope.rs"]

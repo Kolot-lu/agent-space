@@ -10,6 +10,7 @@ mod exec_resolve;
 mod forge;
 mod full_text;
 mod gate;
+mod held_mail;
 mod limits;
 mod mcp_http;
 mod merge_queue;

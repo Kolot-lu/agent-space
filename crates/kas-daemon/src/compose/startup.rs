@@ -1,7 +1,9 @@
 //! Listener bind, store open, vault unlock, checkpoint prune and crash recovery.
 
 use super::data;
-use kas_app::{AgentService, CheckpointService, ProviderSetupService, SecretStore};
+use super::services::AppServices;
+use kas_app::ports::FeedRepo;
+use kas_app::{AgentService, CheckpointService, MailboxService, ProviderSetupService, SecretStore};
 use kas_store::Store;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -63,7 +65,7 @@ pub(super) fn spawn_merge_queue_resume(queue: Arc<kas_app::MergeQueueService>) {
 }
 
 /// Starts the poller of every project that has a forge connection.
-pub(super) fn spawn_forge_resume(forge: Arc<kas_app::ForgeService>) {
+fn spawn_forge_resume(forge: Arc<kas_app::ForgeService>) {
     tokio::spawn(async move {
         if let Err(err) = forge.resume().await {
             tracing::warn!(%err, "forge resume on daemon start failed");
@@ -77,7 +79,7 @@ const VAULT_RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(60);
 /// Opens the vault on a blocking thread right after start, so a password prompt shows while
 /// the user is at the app. Nothing waits for it: provider cards show "checking" until it opens,
 /// then settle. A failed attempt is retried with a growing pause.
-pub(super) fn spawn_vault_unlock(vault: Arc<dyn SecretStore>, setup: Arc<ProviderSetupService>) {
+fn spawn_vault_unlock(vault: Arc<dyn SecretStore>, setup: Arc<ProviderSetupService>) {
     tokio::spawn(async move {
         let mut pause = std::time::Duration::from_secs(1);
         loop {
@@ -91,6 +93,32 @@ pub(super) fn spawn_vault_unlock(vault: Arc<dyn SecretStore>, setup: Arc<Provide
             pause = (pause * 2).min(VAULT_RETRY_MAX);
         }
         setup.vault_opened().await;
+    });
+}
+
+/// Starts the background work of the assembled services.
+pub(super) fn spawn_service_tasks(
+    vault: Arc<dyn SecretStore>,
+    services: &AppServices,
+    feed: Arc<dyn FeedRepo>,
+) {
+    services.mailbox.bind_feed(feed);
+    spawn_forge_resume(Arc::clone(&services.forge));
+    spawn_vault_unlock(vault, Arc::clone(&services.provider_setup));
+    spawn_held_mail_release(Arc::clone(&services.mailbox));
+}
+
+/// How often held mail is checked again.
+const HELD_MAIL_TICK: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Delivers mail the loop guard held, once the rule allows it, without waiting for a new
+/// message or a turn end.
+fn spawn_held_mail_release(mailbox: Arc<MailboxService>) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(HELD_MAIL_TICK).await;
+            mailbox.release_held().await;
+        }
     });
 }
 

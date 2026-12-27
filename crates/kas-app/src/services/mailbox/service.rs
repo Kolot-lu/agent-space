@@ -1,22 +1,24 @@
 //! [`MailboxService`] send, inbox, mark-read and auto-delivery.
 
 use super::DeliveryPolicy;
-use crate::ports::MessageDeliverer;
+use super::guard::LoopGuard;
+use crate::ports::{FeedRepo, MessageDeliverer};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
     Agent, AgentId, AgentStatus, Message, MessageId, ProjectId, Recipient, RoleName, Sender,
 };
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use time::{Duration, OffsetDateTime};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
 
 /// Sends and delivers mailbox messages according to recipient agent status.
 pub struct MailboxService {
     pub(super) deps: Deps,
     pub(super) deliverer: Arc<dyn MessageDeliverer>,
-    policy: DeliveryPolicy,
-    /// Timestamps of successful auto-deliveries per agent (loop guard).
-    deliveries: Mutex<HashMap<AgentId, Vec<OffsetDateTime>>>,
+    pub(super) policy: DeliveryPolicy,
+    pub(super) guard: LoopGuard,
+    pub(super) feed: OnceLock<Arc<dyn FeedRepo>>,
+    /// Whether unread mail from before this start has been queued.
+    pub(super) restored: AtomicBool,
 }
 
 impl MailboxService {
@@ -37,7 +39,9 @@ impl MailboxService {
             deps,
             deliverer,
             policy,
-            deliveries: Mutex::new(HashMap::new()),
+            guard: LoopGuard::default(),
+            feed: OnceLock::new(),
+            restored: AtomicBool::new(false),
         }
     }
 
@@ -114,7 +118,7 @@ impl MailboxService {
     }
 
     /// Delivers unread mail to an `Idle` agent (after a queued agent started); other statuses
-    /// keep it. Loop guard applies.
+    /// keep it. The loop guard applies.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the agent is missing, deliverer or storage failures.
@@ -125,48 +129,20 @@ impl MailboxService {
         self.deliver_if_allowed(agent).await
     }
 
-    /// Attempts auto-delivery unless the loop guard has already reached the hourly limit.
-    ///
-    /// After a successful deliver, the timestamp is recorded. When deliveries for this agent in
-    /// the last hour are already ≥ `max_auto_deliveries_per_hour`, delivery is skipped and
-    /// messages stay unread in the inbox.
+    /// Delivers unread mail. Mail of a looping pair stays unread; the rest still goes out.
     async fn deliver_if_allowed(&self, agent: AgentId) -> AppResult<()> {
-        let now = self.deps.clock.now();
-        if self.loop_guard_tripped(agent, now) {
+        let mut batch = self.deps.messages.inbox(agent, true).await?;
+        self.hold_loops(agent, &mut batch).await?;
+        if batch.is_empty() {
             return Ok(());
         }
-        let unread = self.deps.messages.inbox(agent, true).await?;
-        if unread.is_empty() {
-            return Ok(());
-        }
-        let digest = super::digest::format_digest_with_files(&self.deps, &unread).await?;
+        let digest = super::digest::format_digest_with_files(&self.deps, &batch).await?;
         self.deliverer.deliver_inbox_prompt(agent, digest).await?;
         // Mark only after a successful deliver so a failed attempt retries next turn.
-        for message in &unread {
+        for message in &batch {
             self.mark_read(message.id()).await?;
         }
-        self.record_delivery(agent, now);
-        Ok(())
-    }
-
-    fn loop_guard_tripped(&self, agent: AgentId, now: OffsetDateTime) -> bool {
-        let max = self.policy.max_auto_deliveries_per_hour;
-        if max == 0 {
-            return true;
-        }
-        let Ok(mut map) = self.deliveries.lock() else {
-            return true;
-        };
-        let window_start = now - Duration::hours(1);
-        let entries = map.entry(agent).or_default();
-        entries.retain(|at| *at > window_start);
-        entries.len() >= max as usize
-    }
-
-    fn record_delivery(&self, agent: AgentId, at: OffsetDateTime) {
-        if let Ok(mut map) = self.deliveries.lock() {
-            map.entry(agent).or_default().push(at);
-        }
+        self.count_exchanges(agent, &batch).await
     }
 
     pub(super) async fn require_sender_exists(&self, from: &Sender) -> AppResult<()> {

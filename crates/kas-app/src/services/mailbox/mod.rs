@@ -1,6 +1,8 @@
 //! Mailbox `send` / `inbox` / `mark_read` with delivery policy and loop guard.
 
 mod digest;
+mod guard;
+mod hold;
 mod policy;
 mod send;
 mod service;

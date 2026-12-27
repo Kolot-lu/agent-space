@@ -87,11 +87,12 @@ impl MailboxService {
             attachments,
             target: None,
         };
-        self.send_draft(scope, project, from, to, draft).await
+        self.fan_out(scope, project, from, to, draft, false).await
     }
 
     /// Like [`Self::send_with_attachments`], with the content in one [`MessageDraft`]; also stores
-    /// `draft.target`.
+    /// `draft.target`. This is the free mail an agent writes itself: unlike mail sent with
+    /// [`Self::send`], the loop guard may hold it.
     ///
     /// # Errors
     /// Same as [`Self::send_with_attachments`].
@@ -102,6 +103,18 @@ impl MailboxService {
         from: Sender,
         to: Recipient,
         draft: MessageDraft,
+    ) -> AppResult<Vec<Message>> {
+        self.fan_out(scope, project, from, to, draft, true).await
+    }
+
+    async fn fan_out(
+        &self,
+        scope: ProjectScope,
+        project: ProjectId,
+        from: Sender,
+        to: Recipient,
+        draft: MessageDraft,
+        free: bool,
     ) -> AppResult<Vec<Message>> {
         let MessageDraft {
             kind,
@@ -133,6 +146,9 @@ impl MailboxService {
             )?
             .with_attachments(attachments.clone())
             .with_target(target);
+            if free {
+                self.guard.mark_free(id);
+            }
             self.persist(&message).await?;
             stored.push(message);
             self.try_deliver_on_send(agent_id).await?;

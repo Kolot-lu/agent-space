@@ -2,8 +2,9 @@
 
 use crate::app::McpApp;
 use crate::format::{
-    SessionNote, app_err, format_agent, format_agent_activity, format_agent_event, format_message,
-    format_message_full, map_app_list, map_app_result, text_err, text_ok,
+    SessionNote, app_err, format_agent, format_agent_activity, format_agent_event,
+    format_held_mail, format_message, format_message_full, map_app_list, map_app_result, text_err,
+    text_ok,
 };
 use crate::handler::{McpHandler, tool_prelude::*};
 use crate::resolve::{
@@ -91,6 +92,10 @@ impl McpHandler {
             self.app.local_offset(),
             session,
         );
+        if let Some(until) = self.app.mailbox().held_until(agent.id()) {
+            text.push('\n');
+            text.push_str(&format_held_mail(until, self.app.local_offset()));
+        }
         if let Some(line) = crate::handler::question_fmt::waiting_for_agent(
             &self.app,
             caller.project_id,

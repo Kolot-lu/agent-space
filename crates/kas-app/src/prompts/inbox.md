@@ -18,7 +18,8 @@ Unread mailbox items were delivered into this turn. Process them before new work
 
 ## Delivery rules (daemon)
 - Idle → delivered immediately; Running → after your turn ends; Paused/Stopped → held until resume.
-- Loop guard may stop auto-delivery if you resume too often — then stay Idle and wait for the user.
+- Two agents that only write to each other, with no work in between, get their mail held for a
+  while. Do the work, or stop replying; reports, questions, answers and results always arrive.
 
 ## Style
 Acknowledge briefly what you handled. Prefer tool calls over long prose. Do not re-list the entire
