@@ -203,5 +203,18 @@ export function worktreeSubLabel(item: StorageItem): string | null {
   }
   const cacheBytes = item.children.reduce((sum, child) => sum + child.bytes, 0);
   const files = Math.max(0, item.bytes - cacheBytes);
-  return `${formatStorageSize(files)} files · ${formatStorageSize(cacheBytes)} cache inside (Free)`;
+  return `${formatStorageSize(files)} files · ${formatStorageSize(cacheBytes)} cache inside (${cacheClassText(item.children)})`;
+}
+
+/** What may happen to the caches: all free, all kept, or how much of them is free. */
+function cacheClassText(caches: readonly StorageItem[]): string {
+  const free = caches.filter((cache) => cache.class.type === "free");
+  if (free.length === caches.length) {
+    return "Free";
+  }
+  if (free.length === 0) {
+    return "Keep";
+  }
+  const bytes = free.reduce((sum, cache) => sum + cache.bytes, 0);
+  return `${formatStorageSize(bytes)} Free`;
 }

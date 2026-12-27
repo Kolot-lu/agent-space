@@ -210,6 +210,32 @@ async fn all_free_and_auto_removes_worktree_once_with_cache_child() {
 }
 
 #[tokio::test]
+async fn a_cache_git_no_longer_calls_build_output_is_not_deleted() {
+    let fx = fx().await;
+    let zone = fx.storage.zone_root(&fx.project).await.unwrap();
+    let worktree = zone.join("worktrees").join("idle").join("repo");
+    let cache = worktree.join("src").join("dist");
+    std::fs::create_dir_all(&cache).unwrap();
+    let mut node = worktree_node("worktrees/idle/repo", worktree, false);
+    let rel = "worktrees/idle/repo/src/dist";
+    node.children = vec![scanned(StorageItemKind::Cache, rel, cache.clone(), 4)];
+    fx.plant(vec![node]);
+    fx.scan().await;
+    let report = fx.storage.report(fx.project.id()).await.unwrap();
+    let id = report.items[0].children[0].id;
+    fx.scanner.refuse_build_output(cache);
+
+    let refused = fx
+        .storage
+        .cleanup(fx.project.id(), CleanupRequest::Item(id), Actor::User, true)
+        .await;
+
+    let message = refused.expect_err("refused").to_string();
+    assert!(message.contains("was not deleted"), "{message}");
+    assert_eq!(fx.scanner.removed().len(), 0);
+}
+
+#[tokio::test]
 async fn checkout_of_a_removed_agent_is_left_behind_and_still_named_after_it() {
     let fx = fx().await;
     let path = dirty_worker(&fx).await;

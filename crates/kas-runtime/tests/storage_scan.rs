@@ -44,6 +44,7 @@ async fn scan_reports_sizes_nested_caches_and_zero_symlinks() {
         .create_worktree(zone.path(), &agent, repo.path())
         .await
         .unwrap();
+    fs::write(worktree.join(".gitignore"), "target/\n").unwrap();
     fs::create_dir_all(worktree.join("src").join("target")).unwrap();
     fs::write(
         worktree.join("src").join("target").join("blob"),
@@ -246,4 +247,106 @@ async fn scan_does_not_offer_idle_agent_folders() {
         .await
         .unwrap();
     assert_eq!(snapshot.items, []);
+}
+
+/// A worktree whose repository ignores `target/` and `build/`, with a tracked `src/dist`.
+async fn worktree_with_folders() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let repo = tempdir().unwrap();
+    init_git_repo(repo.path());
+    fs::write(repo.path().join(".gitignore"), "target/\nbuild/\n").unwrap();
+    fs::create_dir_all(repo.path().join("src/dist")).unwrap();
+    fs::write(repo.path().join("src/dist/pack.rs"), "source").unwrap();
+    fs::create_dir_all(repo.path().join("build")).unwrap();
+    fs::write(repo.path().join("build/kept.sh"), "tracked").unwrap();
+    kas_runtime::testing::run_in(repo.path(), &["git", "add", ".gitignore", "src"]);
+    kas_runtime::testing::run_in(repo.path(), &["git", "add", "--force", "build/kept.sh"]);
+    kas_runtime::testing::run_in(repo.path(), &["git", "commit", "-m", "folders"]);
+    let zone = tempdir().unwrap();
+    write_zone_ignore(zone.path());
+    let (_legacy, workspace) = legacy_workspace();
+    let agent = AgentName::new("worker").unwrap();
+    let worktree = checkout_into(&workspace, zone.path(), &agent, repo.path()).await;
+    fs::create_dir_all(worktree.join("target")).unwrap();
+    fs::write(worktree.join("target/blob"), "output").unwrap();
+    fs::write(
+        worktree.join("build/output"),
+        "ignored next to a tracked file",
+    )
+    .unwrap();
+    fs::create_dir_all(worktree.join("src/node_modules")).unwrap();
+    fs::write(
+        worktree.join("src/node_modules/notes"),
+        "untracked, not ignored",
+    )
+    .unwrap();
+    (repo, zone, worktree)
+}
+
+async fn caches(zone: &Path) -> Vec<String> {
+    let snapshot = FsStorageScanner::new().scan(zone, None, &[]).await.unwrap();
+    snapshot
+        .items
+        .iter()
+        .flat_map(|item| &item.children)
+        .map(|cache| {
+            cache
+                .abs_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn only_ignored_folders_without_tracked_files_are_caches() {
+    let (_repo, zone, worktree) = worktree_with_folders().await;
+    let scanner = FsStorageScanner::new();
+
+    assert_eq!(caches(zone.path()).await, ["target"]);
+    assert!(
+        scanner
+            .is_build_output(&worktree, &worktree.join("target"))
+            .await
+    );
+    for kept in ["src/dist", "build", "src/node_modules"] {
+        let dir = worktree.join(kept);
+        assert!(!scanner.is_build_output(&worktree, &dir).await, "{kept}");
+    }
+}
+
+#[tokio::test]
+async fn a_folder_that_gains_a_tracked_file_after_the_scan_is_refused() {
+    let (_repo, zone, worktree) = worktree_with_folders().await;
+    assert_eq!(caches(zone.path()).await, ["target"]);
+
+    kas_runtime::testing::run_in(&worktree, &["git", "add", "--force", "target/blob"]);
+
+    let target = worktree.join("target");
+    assert!(
+        !FsStorageScanner::new()
+            .is_build_output(&worktree, &target)
+            .await
+    );
+}
+
+#[tokio::test]
+async fn without_a_git_checkout_nothing_is_a_cache() {
+    // Inside a repository that ignores everything here: git must not answer for it.
+    let repo = tempdir().unwrap();
+    init_git_repo(repo.path());
+    let zone = repo.path().join(".kas");
+    let folder = zone.join("worktrees/worker/app/target");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("blob"), "who knows").unwrap();
+    write_zone_ignore(&zone);
+
+    assert_eq!(caches(&zone).await, Vec::<String>::new());
+    let worktree = zone.join("worktrees/worker/app");
+    assert!(
+        !FsStorageScanner::new()
+            .is_build_output(&worktree, &folder)
+            .await
+    );
 }

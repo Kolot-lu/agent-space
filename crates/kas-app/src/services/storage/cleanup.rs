@@ -241,6 +241,9 @@ async fn remove_item(pass: &mut CleanupPass<'_>, item: &StorageItem, actor: &str
             }
         }
     } else {
+        if item.kind == StorageItemKind::Cache {
+            require_build_output(pass, item).await?;
+        }
         let target = pass
             .zone
             .join(item.rel_path.replace('/', std::path::MAIN_SEPARATOR_STR));
@@ -268,6 +271,29 @@ async fn remove_item(pass: &mut CleanupPass<'_>, item: &StorageItem, actor: &str
         project: pass.project,
     });
     Ok(())
+}
+
+/// The scan can be old: git is asked again right before a cache folder is deleted.
+async fn require_build_output(pass: &CleanupPass<'_>, item: &StorageItem) -> AppResult<()> {
+    let dir = abs_for(pass, item);
+    // Both `worktrees/<agent>/<repo>/…` and `legacy/<agent>/<repo>/…`.
+    let parts = item.rel_path.split('/').count().saturating_sub(3);
+    let worktree = dir.ancestors().nth(parts);
+    if let Some(worktree) = worktree
+        && pass
+            .service
+            .deps
+            .scanner
+            .is_build_output(worktree, &dir)
+            .await
+    {
+        return Ok(());
+    }
+    Err(AppError::Validation(format!(
+        "`{}` was not deleted: git no longer calls it build output (it is not ignored, holds \
+         tracked files or an .env file, or git could not be asked)",
+        item.rel_path
+    )))
 }
 
 fn abs_for(pass: &CleanupPass<'_>, item: &StorageItem) -> std::path::PathBuf {

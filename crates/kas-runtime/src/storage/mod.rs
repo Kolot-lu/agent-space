@@ -42,6 +42,7 @@ impl StorageScanner for FsStorageScanner {
                 .map_err(|err| AppError::Runtime(format!("storage scan task: {err}")))?
                 .map_err(AppError::from)?;
         fill_worktree_facts(&mut snapshot.items, &branches).await;
+        keep_only_build_output(&mut snapshot.items).await;
         Ok(snapshot)
     }
 
@@ -94,6 +95,24 @@ async fn fill_worktree_facts(items: &mut [ScannedNode], branches: &[RepoDefaultB
         item.dirty = dirty;
         // A detached read-only snapshot has no branch of its own, so it never holds unmerged work.
         item.unmerged = unmerged && !is_snapshot(&item.abs_path);
+    }
+}
+
+/// The walk picks cache folders by name; only those git calls build output stay listed. The
+/// others count as part of their worktree.
+async fn keep_only_build_output(items: &mut [ScannedNode]) {
+    for item in items {
+        if item.kind != StorageItemKind::Worktree || item.children.is_empty() {
+            continue;
+        }
+        let dirs: Vec<_> = item
+            .children
+            .iter()
+            .map(|child| child.abs_path.clone())
+            .collect();
+        let outputs = build_output::build_outputs(&item.abs_path, &dirs).await;
+        item.children
+            .retain(|child| outputs.contains(&child.abs_path));
     }
 }
 
