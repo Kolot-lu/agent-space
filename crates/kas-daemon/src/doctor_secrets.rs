@@ -1,22 +1,21 @@
 //! Doctor lines for project secret redaction.
 
-use kas_app::{ProjectRepo, SecretRedaction, SecretStore};
+use crate::secrets_backend::SecretsBackend;
+use kas_app::{ProjectRepo, SecretRedaction};
 use std::path::Path;
 use std::sync::Arc;
 
 const HONEST_LIMIT: &str = "an agent with a shell can still read a value it got injected and send it somewhere. Redaction keeps values out of transcripts, stored data and the model's context in normal use; it is not a sandbox. Use test-only credentials for agents.";
 
-/// Doctor lines for the default data directory.
-pub(crate) async fn redaction_lines() -> Vec<String> {
-    match crate::config::default_data_dir() {
-        Ok(data_dir) => redaction_lines_for(&data_dir).await,
-        Err(_) => format_lines(0),
-    }
-}
-
-/// Same as [`redaction_lines`] for a given data directory (tests pass a temp dir).
-pub(crate) async fn redaction_lines_for(data_dir: &Path) -> Vec<String> {
-    format_lines(count_values(data_dir).await)
+/// Doctor lines for the default data directory: the backend in use, then redaction.
+pub(crate) async fn redaction_lines(backend: SecretsBackend) -> Vec<String> {
+    let values = match crate::config::default_data_dir() {
+        Ok(data_dir) => count_values(&data_dir, backend).await,
+        Err(_) => 0,
+    };
+    let mut lines = vec![format!("secrets backend: {}", backend.label())];
+    lines.extend(format_lines(values));
+    lines
 }
 
 /// Formats the redaction status and the honest-limit sentence.
@@ -28,7 +27,7 @@ pub(crate) fn format_lines(values: usize) -> Vec<String> {
     ]
 }
 
-async fn count_values(data_dir: &Path) -> usize {
+async fn count_values(data_dir: &Path, backend: SecretsBackend) -> usize {
     let path = data_dir.join("kas.db");
     let Ok(store) = (if path.is_file() {
         kas_store::open(&path)
@@ -41,11 +40,15 @@ async fn count_values(data_dir: &Path) -> usize {
         return 0;
     };
     let ids: Vec<_> = projects.iter().map(kas_domain::Project::id).collect();
-    let redaction = SecretRedaction::new(
-        Arc::new(store.secrets()),
-        Arc::new(crate::compose::vault_chain(data_dir)) as Arc<dyn SecretStore>,
-        Arc::new(store.agents()),
-    );
+    // Nothing to count, so do not create a file vault just to say so.
+    if ids.is_empty() {
+        return 0;
+    }
+    let Ok(vault) = backend.open(data_dir) else {
+        return 0;
+    };
+    let redaction =
+        SecretRedaction::new(Arc::new(store.secrets()), vault, Arc::new(store.agents()));
     redaction.value_count(&ids).await.unwrap_or(0)
 }
 

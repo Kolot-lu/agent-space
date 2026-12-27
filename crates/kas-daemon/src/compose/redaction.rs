@@ -5,22 +5,8 @@ use kas_app::{
     Deps, RedactingEventLog, RedactingFeedRepo, RedactingMemoryRepo, RedactingReportRepo,
     SecretRedaction, SecretStore,
 };
-use kas_runtime::{
-    FileVaultSecretStore, KeychainBundleStore, KeyringSecretStore, SecretStoreChain,
-};
 use kas_store::Store;
-use std::path::Path;
 use std::sync::Arc;
-
-/// Vault bundle keyed by one keychain item; encrypted file vault under `<data dir>/secrets`
-/// when the OS has no keychain.
-pub(crate) fn vault_chain(
-    data_dir: &Path,
-) -> SecretStoreChain<KeychainBundleStore<KeyringSecretStore>, FileVaultSecretStore> {
-    let dir = data_dir.join("secrets");
-    let bundle = KeychainBundleStore::new(KeyringSecretStore::new("agent-space"), &dir);
-    SecretStoreChain::lazy(bundle, move || FileVaultSecretStore::open(&dir))
-}
 
 /// Builds the project redactor cache and installs it on `deps`.
 pub(super) fn install(

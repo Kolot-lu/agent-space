@@ -1,9 +1,10 @@
 //! Wiring of the project-archive adapters, shared by `serve` and the offline CLI.
 
+use crate::secrets_backend::SecretsBackend;
 use kas_app::ports::{FolderScanner, IdGen, RepoCloner};
 use kas_app::{
     AgentRepo, ArchiveDeps, ArchiveOrigin, DataService, EventBus, ProjectRepo, SecretRedaction,
-    SecretRepo, SecretStore, SettingsRepo,
+    SecretRepo, SettingsRepo,
 };
 use kas_runtime::{FsArchiveUnpacker, GitFolderScanner, GitRepoCloner};
 use kas_store::{ArchiveReader, SCHEMA_VERSION, Store};
@@ -49,7 +50,7 @@ pub(crate) fn offline_data_service(data_dir: &Path) -> anyhow::Result<Arc<DataSe
         anyhow::bail!("no database in {}", data_dir.display());
     }
     let store = Store::try_open(&db_path).map_err(|err| anyhow::anyhow!("{err}"))?;
-    let vault: Arc<dyn SecretStore> = Arc::new(crate::compose::vault_chain(data_dir));
+    let vault = SecretsBackend::from_env()?.open(data_dir)?;
     let agents = Arc::new(store.agents()) as Arc<dyn AgentRepo>;
     let redaction = SecretRedaction::new(Arc::new(store.secrets()), vault, Arc::clone(&agents));
     let data = DataService::new(

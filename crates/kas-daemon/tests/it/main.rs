@@ -28,6 +28,7 @@ mod remote_iroh;
 mod remote_sidecar;
 mod review_corrections_ws;
 mod reviewer_e2e;
+mod secrets_backend_cli;
 mod service_cli;
 mod service_install_script;
 mod skills_e2e;

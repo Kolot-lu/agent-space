@@ -52,7 +52,7 @@ pub(super) fn prepare_host(
     let settings_repo: Arc<dyn SettingsRepo> = Arc::new(store.settings());
     let secrets: Arc<dyn SecretStore> = match opts.secrets {
         Some(store) => store,
-        None => Arc::new(super::vault_chain(&config.data_dir)),
+        None => config.secrets_backend.open(&config.data_dir)?,
     };
     let roots = SearchRoots::host();
     let workspace = GitWorkspace::new(config.worktrees_dir())

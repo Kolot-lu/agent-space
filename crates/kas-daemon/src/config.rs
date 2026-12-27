@@ -1,5 +1,6 @@
 //! Process configuration loaded once at startup.
 
+use crate::secrets_backend::SecretsBackend;
 use crate::update::UpdateOptions;
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -50,6 +51,8 @@ pub struct Config {
     pub update: UpdateOptions,
     /// Who started this process (`kas serve --started-by`, `--supervised`).
     pub started_by: kas_server::StartedBy,
+    /// Where secret values are kept (see [`SecretsBackend::from_env`]).
+    pub secrets_backend: SecretsBackend,
 }
 
 impl Config {
@@ -70,6 +73,7 @@ impl Config {
             iroh: None,
             update: UpdateOptions::disabled(),
             started_by: kas_server::StartedBy::Manual,
+            secrets_backend: SecretsBackend::Keychain,
         }
     }
 
@@ -98,6 +102,13 @@ impl Config {
     #[must_use]
     pub fn with_started_by(mut self, started_by: kas_server::StartedBy) -> Self {
         self.started_by = started_by;
+        self
+    }
+
+    /// Returns the config with the given secret backend.
+    #[must_use]
+    pub fn with_secrets_backend(mut self, secrets_backend: SecretsBackend) -> Self {
+        self.secrets_backend = secrets_backend;
         self
     }
 

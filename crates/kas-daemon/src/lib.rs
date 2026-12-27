@@ -26,6 +26,7 @@ mod migrate;
 mod model_catalog_jobs;
 mod overlap_jobs;
 mod plan_index_jobs;
+mod secrets_backend;
 mod semantic_search;
 mod storage_jobs;
 mod summary_jobs;
@@ -55,6 +56,7 @@ pub use identity::{
 };
 pub use kas_app::ArchiveOptions;
 pub use migrate::migrate_legacy_data_dir;
+pub use secrets_backend::SecretsBackend;
 pub use tracing_init::init_tracing;
 pub use update::{
     DEFAULT_FEED, DataDirLock, ExeInstaller, FEED_ENV, HEALTH_DELAY, HttpReleaseFeed,

@@ -6,12 +6,12 @@ use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
     ConnectCliArgs, DataDirLock, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs,
-    PanicCliArgs, SchemaTooNewError, ServeArgs, StopArgs, StopCliArgs, UpdateArgs, UpdateCliArgs,
-    UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar, init_tracing,
-    launch_background, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
-    run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair, run_panic_cli,
-    run_service, run_stop, run_update_cli, save_keep_running, shutdown_signal, start_background,
-    take_keep_running, version_string,
+    PanicCliArgs, SchemaTooNewError, SecretsBackend, ServeArgs, StopArgs, StopCliArgs, UpdateArgs,
+    UpdateCliArgs, UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar,
+    init_tracing, launch_background, migrate_legacy_data_dir, restart_now, run_backup_list,
+    run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair,
+    run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running, shutdown_signal,
+    start_background, take_keep_running, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -187,6 +187,8 @@ async fn update(args: UpdateArgs) -> ExitCode {
 }
 
 async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
+    // Checked first: a wrong value must not migrate data or start a background daemon.
+    let secrets_backend = SecretsBackend::from_env()?;
     let data_dir = if let Some(path) = args.data_dir {
         path
     } else {
@@ -218,7 +220,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         .with_allow_remote(args.allow_remote)
         .with_iroh(iroh)
         .with_update(UpdateOptions::from_env())
-        .with_started_by(started_by);
+        .with_started_by(started_by)
+        .with_secrets_backend(secrets_backend);
     let update_options = config.update.clone();
     let state_dir = config.data_dir.clone();
     let (composed, startup) = compose_with_rollback(ComposeOptions {

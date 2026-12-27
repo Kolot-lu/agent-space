@@ -21,8 +21,6 @@ mod templates;
 mod transfer;
 mod wiring;
 
-pub(crate) use redaction::vault_chain;
-
 use crate::config::Config;
 use kas_app::services::{ContextService, MemoryService};
 use kas_app::{
@@ -54,7 +52,7 @@ pub struct ComposeOptions {
     /// When unset, a default script is written under `data_dir`.
     pub fake_script: Option<PathBuf>,
     /// Optional secret store. Tests inject [`kas_app::testing::InMemorySecretStore`];
-    /// production leaves this `None` and uses the OS keychain.
+    /// production leaves this `None` and uses [`Config::secrets_backend`].
     pub secrets: Option<Arc<dyn SecretStore>>,
     /// Host local UTC offset for provider limit-reset clock phrases (default UTC).
     pub local_offset: UtcOffset,

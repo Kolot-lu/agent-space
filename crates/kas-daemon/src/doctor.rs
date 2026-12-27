@@ -1,6 +1,7 @@
 //! Minimal CLI health checks (providers + git). Lives here until a shared `DoctorService` exists.
 
 use crate::compose::doctor_connector;
+use crate::secrets_backend::SecretsBackend;
 use kas_app::{
     AgentConnector, DoctorReport, ProviderAvailability, ProviderHealth, ProviderSetupService,
     ProviderSetupState, SettingsRepo, ToolHealth,
@@ -118,11 +119,12 @@ pub fn format_report(
 /// # Errors
 /// Returns an error when the connector cannot be built.
 pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
+    let backend = SecretsBackend::from_env()?;
     let connector = doctor_connector(fake_binary, stored_provider_binaries())?;
     let report = collect_report(&connector).await;
     let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));
     lines.extend(crate::doctor_env::env_deny_lines(&connector.providers()));
-    lines.extend(crate::doctor_secrets::redaction_lines().await);
+    lines.extend(crate::doctor_secrets::redaction_lines(backend).await);
     if let Some(line) = data_safety_line() {
         lines.push(line);
     }
