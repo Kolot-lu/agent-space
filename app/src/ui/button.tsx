@@ -33,12 +33,13 @@ const LABEL_CLASS: Record<ButtonVariant, string> = {
  * Text button: 28 px (24 sm), radius from tokens, primary / danger / ghost / link variants.
  */
 export function Button(props: ButtonProps) {
-  const variant = props.variant ?? "default";
+  // Read on every use: a selectable option changes its variant after it was drawn.
+  const variant = (): ButtonVariant => props.variant ?? "default";
   const size = props.size ?? "default";
   const labelClass = () =>
-    props.disabled === true ? "text-muted-foreground" : LABEL_CLASS[variant];
+    props.disabled === true ? "text-muted-foreground" : LABEL_CLASS[variant()];
   const iconColor = () =>
-    props.disabled === true ? "muted-foreground" : BUTTON_ICON_COLOR[variant];
+    props.disabled === true ? "muted-foreground" : BUTTON_ICON_COLOR[variant()];
   return (
     <Pressable
       kind="label"
@@ -57,7 +58,7 @@ export function Button(props: ButtonProps) {
         )}
       </If>
       <Text
-        class={`${variant === "link" ? "text-[12px]" : "text-[13px]"} font-normal ${labelClass()}`}
+        class={`${variant() === "link" ? "text-[12px]" : "text-[13px]"} font-normal ${labelClass()}`}
       >
         {props.label}
       </Text>
