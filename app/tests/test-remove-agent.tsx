@@ -93,6 +93,7 @@ function Harness() {
               argv: ["cargo", "test"],
               class: "test",
               status: { type: "running", pid: 42 },
+              queuedAgo: 1000,
             }),
           ],
         },
