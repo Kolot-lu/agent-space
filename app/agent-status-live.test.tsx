@@ -24,3 +24,16 @@ test("an open quick switcher follows the agent's status", async () => {
   expect(JSON.stringify(app.accessibility("id:quick-switcher"))).not.toContain("Failed");
   await app.waitUntil(() => JSON.stringify(app.accessibility("id:quick-switcher")).includes("Failed"));
 });
+
+test("every state is named on its icon, and a new permission request shows at once", async () => {
+  const app = await openHarness("./tests/test-agent-states.tsx");
+  await app.waitFor("id:agent-states");
+  const row = (name: string) => app.accessibility(`id:workspace-agent-agent-${name}`)?.label;
+  expect(row("working")).toContain("working, Running");
+  expect(row("command")).toContain("command, Waiting for command");
+  expect(row("question")).toContain("question, Needs you");
+  expect(row("stopped")).toContain("stopped, Stopped");
+  expect(row("ready")).toContain("ready, Idle");
+  await app.press("id:agent-states-ask");
+  expect(row("ready")).toContain("ready, Needs you");
+});

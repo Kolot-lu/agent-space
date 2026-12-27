@@ -43,6 +43,7 @@ import {
   syncUnreadFromMessages,
   type WorkspaceSignals,
 } from "./workspace-data";
+import type { AgentFacts } from "./agent-status";
 
 export type WorkspacePanesProps = {
   readonly project: Project;
@@ -61,6 +62,7 @@ export type WorkspacePanesProps = {
   readonly pending: readonly PermissionRequest[];
   readonly questions: () => readonly QuestionDto[];
   readonly highlightQuestionId?: string | null;
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
   readonly answeringId: string | null;
   readonly answerError: string | null;
   readonly busy: boolean;
@@ -163,6 +165,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           onNewAgent={props.onNewAgent}
           onRemove={props.onRemoveAgent}
           onSelectCommands={props.onSelectCommands}
+          factsFor={props.factsFor}
         />
       </If>
       <If when={props.selection.type === "tasks"}>
@@ -227,6 +230,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>
         <AgentDetail
           agent={props.selectedAgent}
+          factsFor={props.factsFor}
           agents={props.roster}
           client={props.client}
           busy={props.busy}

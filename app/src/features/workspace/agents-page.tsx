@@ -11,7 +11,7 @@ import {
   commandsPanelAgent,
   projectCommandCounts,
 } from "./agents-page-model";
-import { mapAgentStatus } from "./agent-status";
+import { mapAgentStatus, type AgentFacts } from "./agent-status";
 import { sortAgents } from "./sort-agents";
 import { formatTokenCount, totalTokens } from "./token-format";
 
@@ -29,6 +29,7 @@ export type AgentsPageProps = {
   readonly onNewAgent?: () => void;
   readonly onRemove?: (agent: Agent) => void;
   readonly onSelectCommands?: () => void;
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
 };
 
 const COL = {
@@ -138,7 +139,7 @@ function AgentRow(props: {
   readonly onChoose: () => void;
 }) {
   const agent = () => props.agent;
-  const status = () => mapAgentStatus(agent().status);
+  const status = () => mapAgentStatus(agent().status, null, props.page.factsFor?.(agent().id));
   const flags = () => agentActionFlags(agent().status);
   const pendingCount = () => props.page.pending.filter((r) => r.agent_id === agent().id).length;
   const hint = () =>
@@ -183,6 +184,7 @@ function AgentRow(props: {
           status={status().kind}
           label={pendingCount() > 0 ? `${status().label} · ${pendingCount()}` : status().label}
           testID={`agents-page-status-${agent().name}`}
+          tooltip={status().tooltip}
         />
       </View>
       <View class={`${COL.waiting} min-w-0`}>

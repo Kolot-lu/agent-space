@@ -15,6 +15,12 @@ test("every status token resolves to a vendored icon", () => {
     asleep: statusToken("asleep").icon,
     todo: statusToken("todo").icon,
     review: statusToken("review").icon,
+    starting: statusToken("starting").icon,
+    command: statusToken("command").icon,
+    question: statusToken("question").icon,
+    limit: statusToken("limit").icon,
+    ready: statusToken("ready").icon,
+    stopped: statusToken("stopped").icon,
   };
   for (const kind of STATUS_KINDS) {
     const name = mapped[kind];

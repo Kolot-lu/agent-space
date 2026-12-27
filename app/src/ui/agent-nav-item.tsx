@@ -1,15 +1,18 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import { ProviderLogo } from "./provider-logo";
-import { StatusDot } from "./status-dot";
+import { AgentStateIcon } from "./agent-state-icon";
+import type { StatusKind } from "./tokens";
 
 export type AgentNavItemProps = {
   /** Mono display name. */
   readonly name: string;
   /** Human status word (also used in accessibility). */
   readonly statusLabel: string;
-  /** Theme color class for the status dot (e.g. `bg-s-run`). */
-  readonly dotClass: string;
+  /** State shown by the icon before the name. */
+  readonly statusKind: StatusKind;
+  /** Sentence shown when the icon is hovered. */
+  readonly statusTooltip: string;
   /**
    * Right-side hint: unread count when &gt; 0, else optional limit-waiting
    * slot (time string when the protocol provides it).
@@ -28,7 +31,7 @@ export type AgentNavItemProps = {
 };
 
 /**
- * Sidebar agent row: status dot (never colour alone) + mono name + hint.
+ * Sidebar agent row: state icon (never colour alone) + mono name + hint.
  */
 export function AgentNavItem(props: AgentNavItemProps) {
   const unreadCount = () => props.unreadCount ?? 0;
@@ -58,9 +61,10 @@ export function AgentNavItem(props: AgentNavItemProps) {
     ].join(" ");
   const body = (
     <>
-      <StatusDot
-        toneClass={props.dotClass}
-        accessibilityLabel={props.statusLabel}
+      <AgentStateIcon
+        kind={props.statusKind}
+        tooltip={props.statusTooltip}
+        testID={props.testID != null ? `${props.testID}-state` : undefined}
       />
       <Text class="flex-1 min-w-0 font-mono text-[12px] leading-[16px] text-foreground truncate">
         {props.name}

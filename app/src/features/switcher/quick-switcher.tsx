@@ -2,8 +2,8 @@ import type { JSX } from "nsh";
 import { Text, View, signal } from "nsh";
 import type { CommandEntry, CommandItem } from "nsh/base";
 import type { Agent, Task } from "../../generated";
-import { CommandPalette, Icon, StatusDot, type IconName } from "../../ui";
-import { mapAgentStatus } from "../workspace/agent-status";
+import { CommandPalette, AgentStateIcon, Icon, type IconName } from "../../ui";
+import { mapAgentStatus, type AgentFacts } from "../workspace/agent-status";
 import {
   buildSwitcherItems,
   filterSwitcherItems,
@@ -29,6 +29,7 @@ export type QuickSwitcherProps = {
   readonly onSelectAgent: (agent: Agent) => void;
   readonly onSelectTask: () => void;
   readonly onNewAgent?: () => void;
+  readonly factsFor?: (agent: Agent["id"]) => AgentFacts;
 };
 
 /**
@@ -107,7 +108,7 @@ export function QuickSwitcher(props: QuickSwitcherProps) {
         query.set("");
         props.onOpenChange(false);
       }}
-      renderItem={(entry) => renderSwitcherRow(entry, byCommandId(entry.id))}
+      renderItem={(entry) => renderSwitcherRow(entry, byCommandId(entry.id), props.factsFor)}
     />
   );
 }
@@ -115,15 +116,13 @@ export function QuickSwitcher(props: QuickSwitcherProps) {
 function renderSwitcherRow(
   entry: CommandEntry,
   item: SwitcherItem | null,
+  factsFor: QuickSwitcherProps["factsFor"],
 ): JSX.Element {
   if (item?.kind === "agent") {
-    const status = mapAgentStatus(item.status);
+    const status = () => mapAgentStatus(item.status, null, factsFor?.(item.id as Agent["id"]));
     return (
       <View class="flex-1 flex-row items-center gap-2 min-w-0">
-        <StatusDot
-          toneClass={status.dotClass}
-          accessibilityLabel={status.label}
-        />
+        <AgentStateIcon kind={status().kind} tooltip={status().tooltip} />
         <Text class="flex-1 min-w-0 font-mono text-[12px] text-foreground truncate">
           {item.label}
         </Text>

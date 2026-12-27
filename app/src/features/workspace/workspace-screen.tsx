@@ -16,6 +16,7 @@ import { createPendingPermissionsStore } from "../permissions";
 import { createUserQuestions } from "../questions";
 import { createProposedRuleCount } from "../rules";
 import { QuickSwitcher } from "../switcher";
+import { agentFacts, type AgentFacts } from "./agent-status";
 import { countOpenTasks } from "../tasks";
 import {
   AgentsSidebar,
@@ -81,6 +82,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   });
   /** What "Needs you" holds: the sidebar and the top bar show the same number. */
   const needsYou = (): number => pending().length + questions().length;
+  const factsFor = (agent: AgentId): AgentFacts =>
+    agentFacts(agent, pending(), questions(), props.commandsStore?.runs() ?? []);
   const highlightQuestionId = signal<string | null>(null);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
@@ -295,6 +298,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectAppSettings={props.onSettings}
         onSelectProviders={props.onProviders}
         providers={catalog.providers() ?? []}
+        factsFor={factsFor}
       />
       <If when={props.pageActive === true}>
         <View testID="workspace-page" class="flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
@@ -318,6 +322,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           messages={messages()}
           pending={pending()}
           questions={questions}
+          factsFor={factsFor}
           highlightQuestionId={highlightQuestionId()}
           answeringId={answeringId()}
           answerError={answerError()}
@@ -354,6 +359,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectAgent={nav.selectAgent}
         onSelectTask={() => nav.clearAndSelect({ type: "tasks" })}
         onNewAgent={nav.openNewAgent}
+        factsFor={factsFor}
       />
       <If when={removing()}>
         {(agent) => (

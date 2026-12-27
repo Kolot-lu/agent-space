@@ -1,11 +1,14 @@
 import { Text, View } from "nsh";
 import { Icon } from "./icons";
+import { textTooltip } from "./text-tooltip";
 import { statusToken, type StatusKind } from "./tokens";
 
 export type BadgeProps = {
   readonly status: StatusKind;
   /** Override the default status label. */
   readonly label?: string;
+  /** Sentence shown on hover. */
+  readonly tooltip?: string;
   readonly testID?: string;
   readonly class?: string;
 };
@@ -21,6 +24,7 @@ export function Badge(props: BadgeProps) {
     <View
       testID={props.testID}
       accessibilityLabel={label()}
+      tooltip={textTooltip(props.tooltip)}
       class={[
         "flex-row items-center gap-1 self-start rounded-(--radius-pill)",
         "h-(--status-h) pl-1.5 pr-2",

@@ -6,7 +6,7 @@ import {
   type CommandsStore,
 } from "../commands";
 import { AgentNavItem, EmptyState, LoadingIndicator, displayNameOf } from "../../ui";
-import { limitResumeHint, mapAgentStatus } from "./agent-status";
+import { limitResumeHint, mapAgentStatus, type AgentFacts } from "./agent-status";
 import type { WorkspaceSelection } from "./workspace-selection";
 
 export type AgentsGroupBodyProps = {
@@ -19,6 +19,7 @@ export type AgentsGroupBodyProps = {
   readonly commandsStore?: CommandsStore;
   /** 1-based slot-queue position of an agent, from the sessions store. */
   readonly queuePosition?: (agent: AgentId) => number | null;
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
   readonly onSelectCommands?: () => void;
   readonly onSelect?: (agent: Agent) => void;
 };
@@ -62,7 +63,11 @@ function AgentList(props: AgentsGroupBodyProps) {
         {(agent, index) => {
           // A row outlives many states of its agent: read the status on every use.
           const status = () =>
-            mapAgentStatus(agent().status, props.queuePosition?.(agent().id) ?? null);
+            mapAgentStatus(
+              agent().status,
+              props.queuePosition?.(agent().id) ?? null,
+              props.factsFor?.(agent().id),
+            );
           const n = index() + 1;
           const commandHint = () => {
             const runs = props.commandsStore?.runs() ?? null;
@@ -79,7 +84,8 @@ function AgentList(props: AgentsGroupBodyProps) {
                 testID={`workspace-agent-${agent().id}`}
                 name={agent().name}
                 statusLabel={status().label}
-                dotClass={status().dotClass}
+                statusKind={status().kind}
+                statusTooltip={status().tooltip}
                 unreadCount={props.unreadByAgent?.()?.get(agent().id) ?? 0}
                 limitHint={limitResumeHint(agent().status)}
                 shortcutHint={n <= 9 ? keymap.label(`mod+${n}`) : null}

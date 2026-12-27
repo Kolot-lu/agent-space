@@ -168,6 +168,7 @@ export function AgentDetail(props: AgentDetailProps) {
             <AgentDetailHeader
               agent={agentSig()}
               busy={props.busy}
+              facts={props.factsFor?.(agentSig().id)}
               showLimit={showLimit()}
               waitLabel={asked.waitLabel()}
               limit={activeLimit()}

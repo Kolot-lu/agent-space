@@ -1,6 +1,7 @@
 import type { DaemonClient } from "../../api";
 import type {
   Agent,
+  AgentId,
   AttachmentId,
   LimitState,
   PermissionRequest,
@@ -12,6 +13,7 @@ import type { AnswerPermissionFn } from "../permissions";
 import type { SessionsStore } from "../sessions";
 import type { ComposerHandle } from "../../ui";
 import type { PickChatFilesFn } from "./pick-chat-files";
+import type { AgentFacts } from "./agent-status";
 import type { AgentSideOptions } from "./agent-side-panel";
 import type { AgentActionHandlers } from "./agent-actions-props";
 
@@ -24,6 +26,7 @@ export type AgentDetailProps = {
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
   readonly commandsStore?: CommandsStore;
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
   readonly onSelectCommands?: () => void;
   readonly onSend?: (
     agent: Agent,

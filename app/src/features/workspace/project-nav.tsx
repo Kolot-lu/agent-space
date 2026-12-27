@@ -6,6 +6,7 @@ import type { CommandsStore } from "../commands";
 import { SessionSlotsChip, type SessionsStore } from "../sessions";
 import { Icon, IconButton, SideItem } from "../../ui";
 import { SidebarCaption } from "./agents-sidebar-chrome";
+import type { AgentFacts } from "./agent-status";
 import { AgentsGroupBody } from "./agents-sidebar-group";
 import { sortAgents } from "./sort-agents";
 import type { WorkspaceSelection } from "./workspace-selection";
@@ -37,6 +38,7 @@ export type ProjectNavProps = {
   readonly onSelectAgent?: (agent: Agent) => void;
   readonly onNewAgent?: () => void;
   readonly onSelectCommands?: () => void;
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
 };
 
 type NavRow = {
@@ -120,6 +122,7 @@ export function ProjectNav(props: ProjectNavProps) {
               unreadByAgent={props.unreadByAgent}
               ordered={ordered()}
               providers={props.providers}
+              factsFor={props.factsFor}
               commandsStore={props.commandsStore}
               queuePosition={props.sessionsStore?.queuePosition}
               onSelectCommands={props.onSelectCommands}

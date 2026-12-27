@@ -4,6 +4,7 @@ import type { Agent, AgentId, Project, ProviderInfo } from "../../generated";
 import type { CommandsStore } from "../commands";
 import type { SessionsStore } from "../sessions";
 import { SidebarBrand, SidebarFooter, SidebarFrame, SidebarRule } from "./agents-sidebar-chrome";
+import type { AgentFacts } from "./agent-status";
 import { ProjectNav, type ProjectNavTarget } from "./project-nav";
 import type { WorkspaceSelection } from "./workspace-selection";
 
@@ -47,6 +48,7 @@ export type AgentsSidebarProps = {
   readonly onSelectAppSettings?: () => void;
   readonly onSelectProviders?: () => void;
   readonly providers?: readonly ProviderInfo[];
+  readonly factsFor?: (agent: AgentId) => AgentFacts;
 };
 
 /**
@@ -75,6 +77,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           commandsStore={props.commandsStore}
           sessionsStore={props.sessionsStore}
           providers={props.providers}
+          factsFor={props.factsFor}
           onNavigate={(target) => props.onNavigate?.(target)}
           onSelectAgent={props.onSelect}
           onNewAgent={props.onNewAgent}

@@ -10,7 +10,7 @@ import { AgentDetailActions } from "./agent-detail-actions";
 import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 import { AgentLimitPill } from "./agent-limit-pill";
 import { agentSessionAction } from "./agent-actions";
-import { agentStatusPillLabel, mapAgentStatus } from "./agent-status";
+import { agentStatusPillLabel, mapAgentStatus, type AgentFacts } from "./agent-status";
 import {
   formatTokenCount,
   formatTokenUsageDetail,
@@ -31,6 +31,7 @@ export type AgentDetailHeaderProps = {
   readonly runAction: AgentRunAction;
   /** Session slot facts from the sessions store (queue position, closed limit wait). */
   readonly session?: AgentSessionFacts;
+  readonly facts?: AgentFacts;
 } & AgentActionHandlers;
 
 
@@ -39,7 +40,10 @@ export type AgentDetailHeaderProps = {
  */
 export function AgentDetailHeader(props: AgentDetailHeaderProps) {
   const queuePosition = () => props.session?.queuePosition ?? null;
-  const waiting = () => props.waitLabel != null && props.waitLabel !== "";
+  const view = () => mapAgentStatus(props.agent.status, queuePosition(), props.facts);
+  // A question with the user is in the state itself; a wait for the coordinator is not.
+  const waiting = () =>
+    props.waitLabel != null && props.waitLabel !== "" && view().kind !== "question";
   return (
     <View class="px-5 py-3 border-b border-border gap-2 flex-none">
       <View class="flex-row items-center gap-2 flex-wrap">
@@ -54,16 +58,9 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
           else={
             <Badge
               testID="workspace-detail-status"
-              status={
-                waiting()
-                  ? "waiting"
-                  : mapAgentStatus(props.agent.status, queuePosition()).kind
-              }
-              label={
-                waiting()
-                  ? props.waitLabel!
-                  : agentStatusPillLabel(props.agent.status, queuePosition())
-              }
+              status={waiting() ? "waiting" : view().kind}
+              label={waiting() ? props.waitLabel! : agentStatusPillLabel(view())}
+              tooltip={waiting() ? undefined : view().tooltip}
             />
           }
         >
