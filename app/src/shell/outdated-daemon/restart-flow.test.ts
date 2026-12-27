@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import type { DaemonClient } from "../../api";
+import { NO_PENDING_WORK, type DaemonClient } from "../../api";
 import type { Agent, Project } from "../../generated";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../../features/workspace";
 import { BUSY_SAMPLE_AGENT_IDS } from "./fake-scheduler";
@@ -16,6 +16,7 @@ const PROJECTS: Project[] = [SAMPLE_WORKSPACE_PROJECT];
 const APIS = {
   listProjects: async () => PROJECTS,
   listAgents: async () => [...SAMPLE_AGENTS, IDLE],
+  pendingWork: async () => NO_PENDING_WORK,
 };
 
 test("listAllAgents returns every agent across projects", async () => {

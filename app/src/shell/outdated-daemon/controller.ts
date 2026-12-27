@@ -15,6 +15,7 @@ import {
   type OutdatedDaemonPhase,
 } from "./phase";
 import {
+  canRestartNow,
   defaultRestartFlowApis,
   listAllAgents,
   stopBusyAgents,
@@ -46,13 +47,14 @@ export function createOutdatedDaemonController(
   let unbindEvents: (() => void) | null = null;
   let watchClient: DaemonClient | null = null;
   let restartInFlight = false;
+  let disposed = false;
   const apis = options.apis ?? defaultRestartFlowApis();
 
   const idleWatch = createIdleWatch({
     debounceMs: options.debounceMs,
     schedule: options.schedule,
     onIdle: () => {
-      void runRestart({ stopBusy: false });
+      void restartWhenFree();
     },
   });
 
@@ -75,6 +77,23 @@ export function createOutdatedDaemonController(
       return;
     }
     idleWatch.noteAnyBusy(anyBusy());
+  }
+
+  /**
+   * Restarts only when the daemon has no pending work. A reconnect it would answer with
+   * `busy` drops the live client for nothing and, repeated, leaves the app disconnected.
+   */
+  async function restartWhenFree(): Promise<void> {
+    const client = options.getClient();
+    const free = client == null || (await canRestartNow(client, apis));
+    if (disposed || restartInFlight || !showsOutdatedBanner(phase())) {
+      return;
+    }
+    if (free && !anyBusy()) {
+      await runRestart({ stopBusy: false });
+      return;
+    }
+    syncIdleWatch();
   }
 
   function applyAgent(agent: Agent): void {
@@ -223,6 +242,7 @@ export function createOutdatedDaemonController(
   }
 
   function dispose(): void {
+    disposed = true;
     stopWatching();
   }
 

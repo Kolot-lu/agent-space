@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
-import type { DaemonClient } from "../../api";
-import type { Agent, Event, Project } from "../../generated";
+import { DaemonError, NO_PENDING_WORK, type DaemonClient } from "../../api";
+import type { Agent, Event, PendingWork, Project } from "../../generated";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../../features/workspace";
 import { createOutdatedDaemonController, type OutdatedDaemonController } from "./controller";
 import { BUSY_SAMPLE_AGENT_IDS, manualScheduler } from "./fake-scheduler";
@@ -56,10 +56,14 @@ const NO_STOP_APIS = {
   stopAgent: async (_c: DaemonClient, id: string): Promise<Agent> => {
     throw new Error(`unexpected stop ${id}`);
   },
+  pendingWork: async (): Promise<PendingWork> => NO_PENDING_WORK,
 };
 
 /** Outdated controller bound to a fake client, with a manual idle timer. */
-function waitingController(onReconnect: (c: OutdatedDaemonController) => void) {
+function waitingController(
+  onReconnect: (c: OutdatedDaemonController) => void,
+  pendingWork: () => Promise<PendingWork> = NO_STOP_APIS.pendingWork,
+) {
   const scheduler = manualScheduler();
   const { client, emit } = fakeClient();
   let reconnects = 0;
@@ -69,7 +73,7 @@ function waitingController(onReconnect: (c: OutdatedDaemonController) => void) {
       onReconnect(controller);
     },
     getClient: () => client,
-    apis: NO_STOP_APIS,
+    apis: { ...NO_STOP_APIS, pendingWork },
     schedule: scheduler.schedule,
   });
   controller.applyEnsureResult({ kind: "outdated_busy" });
@@ -87,6 +91,46 @@ test("all agents idle after debounce restarts once via reconnect", async () => {
   await wait(0);
   expect(reconnects()).toBe(1);
   expect(controller.showsBanner()).toBe(false);
+  controller.dispose();
+});
+
+test("idle agents with a running command keep the connection until the command ends", async () => {
+  let work: PendingWork = { ...NO_PENDING_WORK, commands: 1 };
+  const { controller, scheduler, reconnects } = waitingController(
+    (c) => c.applyEnsureResult({ kind: "restarted", pid: 1 }),
+    async () => work,
+  );
+  for (let check = 0; check < 3; check += 1) {
+    scheduler.fire();
+    await wait(0);
+    expect(reconnects()).toBe(0);
+    expect(controller.phase()).toEqual({ kind: "outdated_waiting" });
+    expect(scheduler.isPending()).toBe(true);
+  }
+  work = NO_PENDING_WORK;
+  scheduler.fire();
+  await wait(0);
+  expect(reconnects()).toBe(1);
+  expect(controller.showsBanner()).toBe(false);
+  controller.dispose();
+});
+
+test("a failed work check keeps the connection; a daemon that is gone reconnects", async () => {
+  let failure: Error = new Error("unknown command");
+  const { controller, scheduler, reconnects } = waitingController(
+    (c) => c.applyEnsureResult({ kind: "spawned", pid: 1 }),
+    async () => {
+      throw failure;
+    },
+  );
+  scheduler.fire();
+  await wait(0);
+  expect(reconnects()).toBe(0);
+  expect(scheduler.isPending()).toBe(true);
+  failure = new DaemonError("disconnected", "socket is not open");
+  scheduler.fire();
+  await wait(0);
+  expect(reconnects()).toBe(1);
   controller.dispose();
 });
 
@@ -117,6 +161,7 @@ test("Restart now stops busy agents then reconnects with a forced stop; failure 
         const agent = SAMPLE_AGENTS.find((a) => a.id === id)!;
         return { ...agent, status: { type: "stopped" } };
       },
+      pendingWork: NO_STOP_APIS.pendingWork,
     },
   });
   controller.applyEnsureResult({ kind: "outdated_busy" });

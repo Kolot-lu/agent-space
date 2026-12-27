@@ -1,11 +1,14 @@
 import {
+  getPendingWork,
   isBusyAgentStatus,
+  isDaemonGone,
   listAgents,
   listProjects,
   stopAgent,
   type DaemonClient,
 } from "../../api";
-import type { Agent, AgentId, Project, ProjectId } from "../../generated";
+import { workTotal } from "../../features/settings";
+import type { Agent, AgentId, PendingWork, Project, ProjectId } from "../../generated";
 
 export type RestartFlowApis = {
   readonly listProjects: (client: DaemonClient) => Promise<Project[]>;
@@ -14,6 +17,7 @@ export type RestartFlowApis = {
     project: ProjectId,
   ) => Promise<Agent[]>;
   readonly stopAgent: (client: DaemonClient, agent: AgentId) => Promise<Agent>;
+  readonly pendingWork: (client: DaemonClient) => Promise<PendingWork>;
 };
 
 /** Lists every agent across all projects. */
@@ -43,7 +47,23 @@ export async function stopBusyAgents(
   }
 }
 
+/**
+ * True when a plain shutdown would be accepted. Idle agents are not enough: commands, merges
+ * and queued starts block it too. A daemon that is gone needs a reconnect, so it counts as
+ * restartable; any other failed check does not.
+ */
+export async function canRestartNow(
+  client: DaemonClient,
+  apis: Pick<RestartFlowApis, "pendingWork">,
+): Promise<boolean> {
+  try {
+    return workTotal(await apis.pendingWork(client)) === 0;
+  } catch (error) {
+    return isDaemonGone(error);
+  }
+}
+
 /** Default API wiring for production. */
 export function defaultRestartFlowApis(): RestartFlowApis {
-  return { listProjects, listAgents, stopAgent };
+  return { listProjects, listAgents, stopAgent, pendingWork: getPendingWork };
 }
