@@ -9,11 +9,19 @@ export function waitingSince(question: QuestionDto): number {
   return question.escalated_at ?? question.created_at;
 }
 
-/** The questions the user has to answer, the longest waiting first. */
+/**
+ * The questions the user has to answer, the longest waiting first; the questions of one
+ * call stay together, in the order they were asked.
+ */
 export function forUser(questions: readonly QuestionDto[]): QuestionDto[] {
   return questions
     .filter((question) => question.status === "escalated")
-    .sort((a, b) => waitingSince(a) - waitingSince(b) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        waitingSince(a) - waitingSince(b) ||
+        (a.group ?? a.id).localeCompare(b.group ?? b.id) ||
+        (a.position ?? 0) - (b.position ?? 0),
+    );
 }
 
 /** A project's questions for the user, read again on every `question_changed`. */

@@ -58,6 +58,10 @@ function Harness() {
       ],
       multiple: true,
     }),
+    // As an older daemon sends it: none of the new fields.
+    question("q-plain", "Old style?", Date.now() - 60_000),
+    question("q-second", "Second of one call?", Date.now() - 30_000, { group: "g", position: 1 }),
+    question("q-first", "First of one call?", Date.now() - 30_000, { group: "g", position: 0 }),
     question("q-coordinator", "Not for the user", Date.now(), { status: "open" }),
   ]);
   const sent = signal("");
@@ -70,6 +74,12 @@ function Harness() {
       open.set(untracked(() => open()).filter((row) => row.id !== command.id));
       changed();
       return { type: "question", question: question(command.id, "", 0, { status: "answered" }) };
+    }
+    if (command.type === "cancel_question") {
+      sent.set(`dismissed:${command.id}`);
+      open.set(untracked(() => open()).filter((row) => row.id !== command.id));
+      changed();
+      return { type: "question", question: question(command.id, "", 0, { status: "cancelled" }) };
     }
     return null;
   });

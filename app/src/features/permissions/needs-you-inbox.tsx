@@ -1,5 +1,5 @@
-import { Scroll, Text, View, cleanup, signal } from "nsh";
-import type { DaemonClient } from "../../api";
+import { Scroll, Text, View, cleanup, effect, signal, type ScrollRef } from "nsh";
+import { cancelQuestion, type DaemonClient } from "../../api";
 import type { Agent, PermissionRequest, QuestionDto, Task } from "../../generated";
 import { Button, EmptyState, Panel } from "../../ui";
 import { QuestionRow } from "../questions/question-row";
@@ -37,6 +37,21 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
   const clock = setInterval(() => now.set(Date.now()), CLOCK_MS);
   cleanup(() => clearInterval(clock));
 
+  // The question a notification pointed at is brought into view once it is laid out.
+  let scroller: ScrollRef | undefined;
+  const tops = new Map<string, number>();
+  let shown: string | null = null;
+  function reveal(): void {
+    const id = props.highlightQuestionId;
+    const top = id == null ? undefined : tops.get(id);
+    if (id == null || top == null || id === shown) {
+      return;
+    }
+    shown = id;
+    scroller?.scrollTo({ y: top, animated: false });
+  }
+  effect(reveal);
+
   return (
     <View
       testID={props.testID ?? "needs-you-inbox"}
@@ -58,6 +73,9 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
       </If>
       <If when={count() > 0}>
         <Scroll
+          ref={(ref: ScrollRef) => {
+            scroller = ref;
+          }}
           testID="needs-you-list"
           class="flex-1 min-h-0"
           contentClass="gap-2 pb-2"
@@ -98,14 +116,22 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
           </Each>
           <Each of={questions()} key={(q: QuestionDto) => q.id}>
             {(question) => (
-              <QuestionRow
-                question={question()}
-                client={props.client!}
-                agents={props.agents}
-                tasks={props.tasks}
-                nowMs={now()}
-                highlighted={props.highlightQuestionId === question().id}
-              />
+              <View
+                onLayout={(event) => {
+                  tops.set(question().id, event.bounds.origin.y);
+                  reveal();
+                }}
+              >
+                <QuestionRow
+                  question={question()}
+                  client={props.client!}
+                  agents={props.agents}
+                  tasks={props.tasks}
+                  nowMs={now()}
+                  highlighted={props.highlightQuestionId === question().id}
+                  onDismiss={() => cancelQuestion(props.client!, question().id)}
+                />
+              </View>
             )}
           </Each>
         </Scroll>

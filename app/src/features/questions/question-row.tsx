@@ -1,7 +1,7 @@
-import { Text, View } from "nsh";
-import type { DaemonClient } from "../../api";
+import { Text, View, signal } from "nsh";
+import { errorMessage, type DaemonClient } from "../../api";
 import type { Agent, QuestionDto, Task } from "../../generated";
-import { Panel } from "../../ui";
+import { Button, Panel } from "../../ui";
 import { QuestionAnswerBox } from "./question-answer-box";
 import { waitingSince } from "./user-questions";
 
@@ -12,6 +12,8 @@ export type QuestionRowProps = {
   readonly tasks?: readonly Task[] | null;
   readonly nowMs: number;
   readonly highlighted?: boolean;
+  /** Withdraws the question; the agent learns that this was not a yes. */
+  readonly onDismiss: () => Promise<unknown>;
 };
 
 /** "just now", "5 min", "3 h" or "2 d". */
@@ -40,6 +42,22 @@ export function QuestionRow(props: QuestionRowProps) {
     props.tasks?.find((task) => task.id === props.question.task)?.title ?? "";
   const context = () => props.question.context?.trim() ?? "";
   const note = () => props.question.escalate_note?.trim() ?? "";
+  const dismissing = signal(false);
+  const dismissError = signal<string | null>(null);
+  async function dismiss(): Promise<void> {
+    if (dismissing()) {
+      return;
+    }
+    dismissing.set(true);
+    dismissError.set(null);
+    try {
+      await props.onDismiss();
+    } catch (err) {
+      dismissError.set(errorMessage(err));
+    } finally {
+      dismissing.set(false);
+    }
+  }
 
   return (
     <View testID={`needs-you-question-${props.question.id}`}>
@@ -68,6 +86,18 @@ export function QuestionRow(props: QuestionRowProps) {
           options={props.question.options}
           multiple={props.question.multiple}
         />
+        <Button
+          testID="question-dismiss"
+          label="Dismiss"
+          size="sm"
+          variant="ghost"
+          class="self-start"
+          disabled={dismissing()}
+          onPress={() => void dismiss()}
+        />
+        <If when={dismissError() != null}>
+          <Text class="text-[12px] leading-[16px] text-destructive">{dismissError() ?? ""}</Text>
+        </If>
       </Panel>
     </View>
   );
