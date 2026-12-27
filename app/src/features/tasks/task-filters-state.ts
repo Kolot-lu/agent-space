@@ -1,4 +1,4 @@
-import { cleanup, effect, linkedSignal } from "nsh";
+import { cleanup, computed, effect, linkedSignal } from "nsh";
 import { onPlanChanged, type DaemonClient } from "../../api";
 import type { Project, Task, TaskId } from "../../generated";
 import {
@@ -34,18 +34,20 @@ export function bindTaskFilters(props: {
   readonly project: () => Project;
   readonly tasks: () => readonly Task[] | null;
 }): TaskFilterState {
+  // By id: saving the open project must keep the selection and the plan data.
+  const projectId = computed(() => props.project().id);
   // Both follow the project: a new project starts from a clean slate.
   const selected = linkedSignal<TaskFilters>(() => {
-    props.project();
+    projectId();
     return NO_FILTERS;
   });
   const links = linkedSignal<TaskPlanLinks>(() => {
-    props.project();
+    projectId();
     return NO_PLAN_LINKS;
   });
 
   effect(() => {
-    const project = props.project().id;
+    const project = projectId();
     const client = props.client;
     let live = true;
     const load = () =>

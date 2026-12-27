@@ -27,9 +27,12 @@ export function ChangesPage(props: ChangesPageProps) {
     readonly project: ProjectId;
     readonly sheets: readonly ChangesetDto[];
   } | null>(null);
+  // By value: a saved project must not read the changesets again.
+  const projectId = computed(() => props.project);
+  const shownClient = computed(() => props.client);
   effect(() => {
-    const project = props.project;
-    const stop = bindOpenChangesets(props.client, project, (sheets) => {
+    const project = projectId();
+    const stop = bindOpenChangesets(shownClient(), project, (sheets) => {
       report.set({ project, sheets });
     });
     cleanup(stop);

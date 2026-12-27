@@ -35,9 +35,11 @@ export function PendingChangesBadge(props: PendingChangesBadgeProps) {
   const firstId = () => current()?.firstId ?? null;
   const testID = () => props.testID ?? "top-bar-pending-changes";
 
+  const shownClient = computed(() => props.client ?? null);
+  const shownProject = computed(() => props.projectId ?? null);
   effect(() => {
-    const client = props.client ?? null;
-    const projectId = props.projectId ?? null;
+    const client = shownClient();
+    const projectId = shownProject();
     if (client == null || projectId == null) {
       return;
     }

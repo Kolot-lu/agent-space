@@ -1,4 +1,4 @@
-import { effect, signal, untracked } from "nsh";
+import { computed, effect, signal, untracked } from "nsh";
 import {
   approveChange,
   errorMessage,
@@ -126,10 +126,14 @@ export function createReviewController(options: {
     askOpen.set(true);
   }
 
+  // By value: a saved project must not read the changeset again.
+  const shownProject = computed(options.project);
+  const shownChangeset = computed(options.changeset);
+  const shownClient = computed(options.client);
   effect(() => {
-    options.project();
-    options.changeset();
-    const client = options.client();
+    shownProject();
+    shownChangeset();
+    const client = shownClient();
     void load();
     bindChangesetReload(
       client,

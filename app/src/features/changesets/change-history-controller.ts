@@ -1,4 +1,4 @@
-import { effect, signal, untracked } from "nsh";
+import { computed, effect, signal, untracked } from "nsh";
 import {
   errorMessage,
   listAgents,
@@ -73,9 +73,12 @@ export function createHistoryController(options: {
     return expanded()[id] === true;
   }
 
+  // By value: a saved project must not read the history again.
+  const shownProject = computed(options.project);
+  const shownClient = computed(options.client);
   effect(() => {
-    options.project();
-    const client = options.client();
+    shownProject();
+    const client = shownClient();
     void load();
     bindChangesetReload(
       client,

@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect, signal } from "nsh";
+import { Text, View, cleanup, computed, effect, signal } from "nsh";
 import {
   getMergeQueue,
   onMergeQueueChanged,
@@ -36,13 +36,15 @@ export function TasksScreen(props: TasksScreenProps) {
   const selectedId = signal<TaskId | null>(null);
   const view = signal<TasksView>("board");
   const queueEntries = signal<MergeEntryDto[]>([]);
+  // By id: saving the open project must not read its queue and links again.
+  const projectId = computed(() => props.project.id);
   const boardOverlaps = bindBoardOverlaps({
     client: props.client,
     tasks: () => props.tasks,
   });
   const forgeLinks = bindForgeLinks({
     client: () => props.client,
-    project: () => props.project.id,
+    project: projectId,
   });
   const taskFilters = bindTaskFilters({
     client: props.client,
@@ -54,7 +56,7 @@ export function TasksScreen(props: TasksScreenProps) {
 
   effect(() => {
     const client = props.client;
-    const project = props.project.id;
+    const project = projectId();
     void getMergeQueue(client, project)
       .then((entries) => queueEntries.set(entries))
       .catch(() => undefined);

@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { cleanup, computed, effect, signal, untracked } from "nsh";
 import type { Event } from "../../generated";
 import type { DaemonClient } from "../../api";
 import type { QuestionDto, Task, TimelineEntry } from "../../generated";
@@ -38,15 +38,22 @@ export function createTimelineQuestionMatch(options: {
     }
   }
 
+  // By id: saving the task must not read the questions again.
+  const taskId = computed(() => options.task().id);
+  const projectId = computed(() => options.task().project_id);
+  const shownClient = computed(options.client);
+  const active = computed(options.active);
+
   effect(() => {
-    if (!options.active()) {
+    if (!active()) {
       return;
     }
-    const task = options.task();
-    const client = options.client();
+    taskId();
+    const project = projectId();
+    const client = shownClient();
     void load();
     const unsubscribe = client.subscribe((event: Event) => {
-      if (event.type === "question_changed" && event.project === task.project_id) {
+      if (event.type === "question_changed" && event.project === project) {
         void load();
       }
     });

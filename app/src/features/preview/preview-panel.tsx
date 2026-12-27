@@ -38,19 +38,27 @@ export type PreviewPanelProps = {
  * and the latest screenshots. Live while `active`.
  */
 export function PreviewPanel(props: PreviewPanelProps) {
-  const store = createPreviewStore(props.client);
-  const cache = props.cache ?? createAttachmentCache(props.client);
   const opened = signal<{ readonly shot: AttachmentDto; readonly src: string } | null>(null);
   const remote = () => isRemoteClient(props.client);
-  const device = props.client.device;
-  const forwards =
-    props.forwards != null && device != null
-      ? createForwardsStore(props.forwards, device)
-      : undefined;
+  const shownClient = computed(() => props.client);
+  // Everything that talks to the daemon belongs to one client: a replaced client gets its own.
+  const session = computed(() => {
+    const client = shownClient();
+    return untracked(() => ({
+      store: createPreviewStore(client),
+      cache: props.cache ?? createAttachmentCache(client),
+      forwards:
+        props.forwards != null && client.device != null
+          ? createForwardsStore(props.forwards, client.device)
+          : undefined,
+    }));
+  });
+  const store = () => session().store;
+  const forwards = () => session().forwards;
   const contextOf = (port: number) => ({
     remote: remote(),
     deviceName: props.deviceName,
-    forward: forwards?.forwardOf(port),
+    forward: forwards()?.forwardOf(port),
   });
 
   // By value: showing the same agent again would close the watch and empty both lists.
@@ -58,6 +66,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
   const active = computed(() => props.active);
 
   effect(() => {
+    const { store, forwards } = session();
     const agent = shownAgent();
     if (!active()) {
       store.hide();
@@ -75,7 +84,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
   });
 
   const open = (port: number) => {
-    const url = `http://localhost:${forwards?.forwardOf(port)?.local_port ?? port}`;
+    const url = `http://localhost:${forwards()?.forwardOf(port)?.local_port ?? port}`;
     if (props.onOpenUrl != null) {
       props.onOpenUrl(url);
     } else {
@@ -96,52 +105,52 @@ export function PreviewPanel(props: PreviewPanelProps) {
         <Text class="text-[11px] font-semibold uppercase tracking-wider text-fg-3">
           Servers · detected
         </Text>
-        <If when={store.error() != null}>
+        <If when={store().error() != null}>
           <View testID="preview-error" class="gap-1.5">
-            <Text class="text-[12px] leading-[16px] text-destructive">{store.error()}</Text>
+            <Text class="text-[12px] leading-[16px] text-destructive">{store().error()}</Text>
             <Button
               label="Retry"
               size="sm"
               testID="preview-retry"
-              onPress={() => void store.retry()}
+              onPress={() => void store().retry()}
               class="self-start"
             />
           </View>
         </If>
-        <If when={store.error() == null && !store.loading() && store.servers().length === 0}>
+        <If when={store().error() == null && !store().loading() && store().servers().length === 0}>
           <Text testID="preview-empty" class="text-[12px] leading-[18px] text-muted-foreground">
             No servers yet. When this agent starts a dev server, it shows up here.
           </Text>
         </If>
-        <Each of={sortServers(store.servers())} key={(s) => `${s.pid}:${s.port}`}>
+        <Each of={sortServers(store().servers())} key={(s) => `${s.pid}:${s.port}`}>
           {(server) => (
             <ServerRow
               server={server()}
               address={contextOf(server().port)}
               viewOnly={props.viewOnly === true}
-              busy={store.capturing() === server().port}
-              locked={store.capturing() != null}
-              error={store.captureErrors()[server().port]}
+              busy={store().capturing() === server().port}
+              locked={store().capturing() != null}
+              error={store().captureErrors()[server().port]}
               forwarding={
-                forwards == null
+                forwards() == null
                   ? undefined
                   : {
-                      busy: forwards.busy()[server().port] === true,
-                      error: forwards.errors()[server().port],
-                      onForward: () => void forwards.open(server().port),
-                      onStop: () => void forwards.close(server().port),
+                      busy: forwards()!.busy()[server().port] === true,
+                      error: forwards()!.errors()[server().port],
+                      onForward: () => void forwards()?.open(server().port),
+                      onStop: () => void forwards()?.close(server().port),
                     }
               }
               onOpen={() => open(server().port)}
               onCopy={() => copy(copyableAddress(server(), contextOf(server().port)))}
-              onShot={() => void store.capture(server().port)}
+              onShot={() => void store().capture(server().port)}
             />
           )}
         </Each>
       </View>
       <Gallery
-        shots={store.shots()}
-        cache={cache}
+        shots={store().shots()}
+        cache={session().cache}
         onOpen={(shot, src) => opened.set({ shot, src })}
       />
       <ImageLightbox

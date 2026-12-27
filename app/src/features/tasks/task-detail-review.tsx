@@ -1,4 +1,4 @@
-import { Scroll, Text, View, signal } from "nsh";
+import { Scroll, Text, View, computed, signal } from "nsh";
 import type { DaemonClient } from "../../api";
 import type {
   ApproveOutcome,
@@ -39,13 +39,18 @@ export type TaskDetailReviewProps = {
 export function TaskDetailReview(props: TaskDetailReviewProps) {
   const reviewOpen = signal(false);
   const held = signal(false);
+  // By value: these come from the task, so a saved task would read every block again.
+  const client = computed(() => props.client);
+  const project = computed(() => props.project);
+  const task = computed(() => props.task);
+  const reviewed = computed(() => reviewHost(client(), project(), task()));
   return (
     <Scroll
       testID="task-detail-review"
       class="flex-1 min-h-0"
       contentClass="gap-3.5 pb-4"
     >
-      <If when={reviewHost(props)}>
+      <If when={reviewed()}>
         {(host) => (
           <View class="gap-3.5">
             <ReviewerBlock client={host().client} project={host().project} task={host().task} onOpenChange={(open) => reviewOpen.set(open)} />
@@ -108,15 +113,19 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
   );
 }
 
-function reviewHost(props: TaskDetailReviewProps): {
+function reviewHost(
+  client: DaemonClient | undefined,
+  project: ProjectId | undefined,
+  task: TaskId | undefined,
+): {
   readonly client: DaemonClient;
   readonly project: ProjectId;
   readonly task: TaskId;
 } | null {
-  if (props.client == null || props.project == null || props.task == null) {
+  if (client == null || project == null || task == null) {
     return null;
   }
-  return { client: props.client, project: props.project, task: props.task };
+  return { client, project, task };
 }
 
 function mergeTargetOf(target: ReviewTarget | null): string {

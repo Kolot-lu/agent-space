@@ -1,4 +1,4 @@
-import { cleanup, effect } from "nsh";
+import { cleanup, computed, effect } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Event, ProjectId } from "../../generated";
 import {
@@ -14,9 +14,12 @@ export function bindProjectAutonomy(options: {
   readonly client: () => DaemonClient | null;
   readonly projectId: () => ProjectId | null;
 }): () => ProjectAutonomyStore | null {
+  // By value: a saved project must not read the policy again.
+  const shownClient = computed(options.client);
+  const shownProject = computed(options.projectId);
   effect(() => {
-    const client = options.client();
-    const projectId = options.projectId();
+    const client = shownClient();
+    const projectId = shownProject();
     if (client == null || projectId == null) {
       return;
     }

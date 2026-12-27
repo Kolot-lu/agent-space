@@ -1,4 +1,4 @@
-import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
+import { Scroll, Text, View, cleanup, computed, effect, linkedSignal, signal, untracked } from "nsh";
 import {
   loadPrModeRepos,
   onMergeQueueChanged,
@@ -50,7 +50,8 @@ export type TasksQueueProps = {
  */
 export function TasksQueue(props: TasksQueueProps) {
   const entries = signal<MergeEntryDto[]>([]);
-  const repos = signal<ProjectRepo[]>(props.project.repos);
+  // A saved project brings its repositories with it, so they need no read.
+  const repos = linkedSignal<ProjectRepo[]>(() => props.project.repos);
   const prMode = signal<PrModeRepos>(new Map());
   const loading = signal(true);
   const busy = signal(false);
@@ -70,19 +71,21 @@ export function TasksQueue(props: TasksQueueProps) {
     waitingCount(repos(), shownTasks(), props.agents, shownEntries()) === 0 &&
     sections().every((section) => section.optedIn);
 
+  const projectId = computed(() => props.project.id);
   effect(() => {
     const client = props.client;
-    const project = props.project;
+    const id = projectId();
+    const project = untracked(() => props.project);
     // Start after this run: the loads write signals straight away.
     queueMicrotask(() => {
       loading.set(true);
-      void loadPrModeRepos(client, project.id).then((modes) => prMode.set(modes));
+      void loadPrModeRepos(client, id).then((modes) => prMode.set(modes));
       void reloadTasksQueue(client, project, entries, repos, error).finally(() =>
         loading.set(false),
       );
     });
     const stop = onMergeQueueChanged(client, (changedProject, entry) => {
-      if (changedProject !== project.id) {
+      if (changedProject !== id) {
         return;
       }
       entries.update((list) => upsertQueueEntry(list, entry));
