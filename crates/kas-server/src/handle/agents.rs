@@ -1,6 +1,6 @@
 //! Agent lifecycle and timeline command handlers.
 
-use super::{Handler, agent_ok, capped_limit, done, failure};
+use super::{Handler, agent_ok, capped_limit, done, failure, mapped};
 use crate::mapping;
 use kas_app::ProjectScope;
 use kas_domain::Answerer;
@@ -117,6 +117,20 @@ impl Handler {
     pub(super) async fn stop_agent(&self, agent: kas_protocol::AgentId) -> Outcome {
         self.agent_mutation(agent, |id| self.agents.stop(ProjectScope::Owner, id))
             .await
+    }
+
+    pub(super) async fn remove_agent(
+        &self,
+        agent: kas_protocol::AgentId,
+        confirm: bool,
+    ) -> Outcome {
+        self.with_agent_id(agent, |id| async move {
+            let removal = self.agents.remove(ProjectScope::Owner, id, confirm).await;
+            mapped(removal, |removal| CommandOutput::AgentRemoval {
+                removal: mapping::agent_removal(&removal),
+            })
+        })
+        .await
     }
 
     pub(super) async fn set_permission_mode(

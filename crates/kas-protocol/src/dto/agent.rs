@@ -1,6 +1,7 @@
 //! Agent-related DTOs on the wire.
 
-use crate::ids::{AgentId, ProjectId, UnixMillis};
+use crate::dto::CommandRun;
+use crate::ids::{AgentId, ProjectId, RepoId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -175,4 +176,37 @@ pub enum AgentWorkspace {
         /// Every snapshot, the cwd one first.
         read_only: Vec<RepoCheckout>,
     },
+}
+
+/// A checkout of an agent that holds work found nowhere else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UnsavedCheckout {
+    /// Repository of the checkout.
+    pub repo: RepoId,
+    /// Checkout folder.
+    pub path: String,
+    /// Branch; `null` when detached.
+    pub branch: Option<String>,
+    /// First changed or untracked paths.
+    pub files: Vec<String>,
+    /// All changed or untracked paths.
+    pub file_count: u32,
+    /// First commits missing from the default branch, `<short id> <subject>`.
+    pub commits: Vec<String>,
+    /// All commits missing from the default branch.
+    pub commit_count: u32,
+    /// Why the checkout could not be read; it then counts as holding work.
+    pub problem: Option<String>,
+}
+
+/// Answer of `remove_agent`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AgentRemoval {
+    /// False when the agent holds work or runs commands and `confirm` was not set; nothing
+    /// was changed then.
+    pub removed: bool,
+    /// Checkouts with work of their own. They stay on disk.
+    pub unsaved: Vec<UnsavedCheckout>,
+    /// Commands that were running; removal kills them.
+    pub running: Vec<CommandRun>,
 }

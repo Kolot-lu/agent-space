@@ -132,6 +132,10 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::StopAgent {
             agent: agent.clone(),
         },
+        Command::RemoveAgent {
+            agent: agent.clone(),
+            confirm: false,
+        },
         Command::SleepAgent {
             agent: agent.clone(),
         },

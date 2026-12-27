@@ -253,6 +253,18 @@ pub enum Command {
         /// Agent to stop.
         agent: AgentId,
     },
+    /// Removes an agent that is not working; its history stays and no checkout is deleted.
+    /// With unsaved work or running commands and no `confirm` it only lists them.
+    /// Returns [`CommandOutput::AgentRemoval`](crate::CommandOutput::AgentRemoval).
+    RemoveAgent {
+        /// Agent to remove.
+        agent: AgentId,
+        /// Remove although the agent holds unsaved work or runs commands.
+        #[serde(default)]
+        #[ts(as = "Option<bool>")]
+        #[ts(optional)]
+        confirm: bool,
+    },
     /// Closes an idle agent's session; it keeps its history and wakes on the next message.
     /// Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
     SleepAgent {

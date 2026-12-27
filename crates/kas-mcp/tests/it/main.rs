@@ -26,6 +26,7 @@ mod questions_coord;
 mod questions_scope;
 mod remaining_scope;
 mod remaining_scope_rest;
+mod remove_agent;
 mod reports;
 mod reviewer;
 mod secrets;

@@ -128,6 +128,27 @@ impl McpHandler {
         run_agent_control(self, &ctx, &args, control).await
     }
 
+    /// Removes a worker from the project; never one with unsaved work.
+    #[tool(
+        description = "Remove a worker that is not working from the project; its history stays. With unsaved work or running commands nothing is removed and they are listed: only the user can remove such an agent, in the app"
+    )]
+    async fn remove_agent(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<AgentRefArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        let id = crate::resolve::parse_agent_id(&args.agent)?;
+        // Never confirmed here: giving up unsaved work is the user's decision.
+        Ok(crate::format::map_app_result(
+            self.app
+                .agents()
+                .remove(project_scope(&caller), id, false)
+                .await,
+            |removal| text_ok(removal_text(id, &removal)),
+        ))
+    }
+
     /// Closes an idle agent's session; it keeps its history and wakes on the next message.
     #[tool(
         description = "Close an idle agent's session to free memory; it keeps its history and wakes on the next message"
@@ -139,6 +160,43 @@ impl McpHandler {
     ) -> Result<CallToolResult, McpError> {
         run_agent_control(self, &ctx, &target, AgentControl::Sleep).await
     }
+}
+
+fn removal_text(id: kas_domain::AgentId, removal: &kas_app::AgentRemoval) -> String {
+    if removal.removed {
+        return format!("removed {id}");
+    }
+    let mut lines = vec![format!(
+        "nothing was removed: {id} holds work that is nowhere else; the user can remove it in \
+         the app"
+    )];
+    for checkout in &removal.unsaved {
+        let work = &checkout.work;
+        let branch = work.branch.as_deref().unwrap_or("detached");
+        lines.push(format!(
+            "{} ({branch}): {} uncommitted files, {} commits not in the default branch",
+            checkout.path.display(),
+            work.file_count,
+            work.commit_count
+        ));
+        if let Some(problem) = &checkout.problem {
+            lines.push(format!("  could not be read: {problem}"));
+        }
+        lines.extend(
+            work.commits
+                .iter()
+                .map(|commit| format!("  commit {commit}")),
+        );
+        lines.extend(work.files.iter().map(|file| format!("  file {file}")));
+    }
+    for run in &removal.running {
+        lines.push(format!(
+            "running command {}: {}",
+            run.id(),
+            run.argv().join(" ")
+        ));
+    }
+    lines.join("\n")
 }
 
 /// Spawn result; a spawn that waits for a session slot says so.

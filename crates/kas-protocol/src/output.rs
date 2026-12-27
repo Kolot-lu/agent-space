@@ -47,6 +47,11 @@ pub enum CommandOutput {
         /// Agent.
         agent: Agent,
     },
+    /// What removing an agent did, or what stands in its way.
+    AgentRemoval {
+        /// Outcome of the removal.
+        removal: dto::AgentRemoval,
+    },
     /// Agent timeline events.
     AgentEvents {
         /// Events in ascending sequence order.

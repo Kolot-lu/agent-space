@@ -273,7 +273,15 @@ agent: AgentId, } | { "type": "stop_agent",
 /**
  * Agent to stop.
  */
-agent: AgentId, } | { "type": "sleep_agent", 
+agent: AgentId, } | { "type": "remove_agent", 
+/**
+ * Agent to remove.
+ */
+agent: AgentId, 
+/**
+ * Remove although the agent holds unsaved work or runs commands.
+ */
+confirm?: boolean, } | { "type": "sleep_agent", 
 /**
  * Agent to put to sleep.
  */

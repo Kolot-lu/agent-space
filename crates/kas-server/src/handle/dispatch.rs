@@ -127,6 +127,7 @@ impl Handler {
             Command::PauseAgent { agent } => self.pause_agent(agent).await,
             Command::ResumeAgent { agent } => self.resume_agent(agent).await,
             Command::StopAgent { agent } => self.stop_agent(agent).await,
+            Command::RemoveAgent { agent, confirm } => self.remove_agent(agent, confirm).await,
             Command::SleepAgent { agent } => self.sleep_agent(agent).await,
             Command::WakeAgent { agent } => self.wake_agent(agent).await,
             Command::StartQueuedNow { agent } => self.start_queued_now(agent).await,

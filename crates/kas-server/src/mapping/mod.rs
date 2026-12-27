@@ -54,7 +54,9 @@ mod update;
 mod usage;
 
 pub(crate) use account_usage::account_usage;
-pub(crate) use agent::{agent, model_choice, model_choice_in, permission_mode_in, spawn_fields};
+pub(crate) use agent::{
+    agent, agent_removal, model_choice, model_choice_in, permission_mode_in, spawn_fields,
+};
 pub(crate) use archive::{
     archive_choices_in, archive_options_in, archive_preview, export_report, import_report,
 };

@@ -3,10 +3,11 @@
 use kas_app::AppError;
 use kas_domain::{self as domain, DomainError};
 use kas_protocol::{
-    self as wire, Agent, AgentKind, AgentStatus, AgentWorkspace, ApiError, ModelChoice,
-    PermissionMode, TokenUsage,
+    self as wire, Agent, AgentKind, AgentRemoval, AgentStatus, AgentWorkspace, ApiError,
+    ModelChoice, PermissionMode, TokenUsage, UnsavedCheckout,
 };
 
+use super::command::command_run;
 use super::error::api_error;
 use super::time::unix_millis;
 
@@ -109,6 +110,29 @@ fn checkout_dto(checkout: &domain::RepoCheckout) -> wire::RepoCheckout {
     wire::RepoCheckout {
         repo: checkout.repo.to_string(),
         path: checkout.path.to_string_lossy().into_owned(),
+    }
+}
+
+/// Maps the answer of an agent removal.
+#[must_use]
+pub(crate) fn agent_removal(removal: &kas_app::AgentRemoval) -> AgentRemoval {
+    AgentRemoval {
+        removed: removal.removed,
+        unsaved: removal
+            .unsaved
+            .iter()
+            .map(|checkout| UnsavedCheckout {
+                repo: wire::RepoId::new(checkout.repo.to_string()),
+                path: checkout.path.display().to_string(),
+                branch: checkout.work.branch.clone(),
+                files: checkout.work.files.clone(),
+                file_count: checkout.work.file_count,
+                commits: checkout.work.commits.clone(),
+                commit_count: checkout.work.commit_count,
+                problem: checkout.problem.clone(),
+            })
+            .collect(),
+        running: removal.running.iter().map(command_run).collect(),
     }
 }
 

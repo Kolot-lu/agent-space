@@ -3,6 +3,7 @@ import type { AccountUsageDto } from "./AccountUsageDto";
 import type { Agent } from "./Agent";
 import type { AgentEvent } from "./AgentEvent";
 import type { AgentId } from "./AgentId";
+import type { AgentRemoval } from "./AgentRemoval";
 import type { ApproveOutcome } from "./ApproveOutcome";
 import type { ArchivePreview } from "./ArchivePreview";
 import type { AttachmentDto } from "./AttachmentDto";
@@ -139,7 +140,11 @@ agents: Array<Agent>, } | { "type": "agent",
 /**
  * Agent.
  */
-agent: Agent, } | { "type": "agent_events", 
+agent: Agent, } | { "type": "agent_removal", 
+/**
+ * Outcome of the removal.
+ */
+removal: AgentRemoval, } | { "type": "agent_events", 
 /**
  * Events in ascending sequence order.
  */

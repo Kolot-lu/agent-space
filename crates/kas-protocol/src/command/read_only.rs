@@ -138,6 +138,7 @@ classify!(
         PauseAgent { .. },
         ResumeAgent { .. },
         StopAgent { .. },
+        RemoveAgent { .. },
         SleepAgent { .. },
         WakeAgent { .. },
         StartQueuedNow { .. },

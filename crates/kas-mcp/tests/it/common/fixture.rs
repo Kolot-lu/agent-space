@@ -254,6 +254,7 @@ pub(crate) async fn fixture_with_log_caps(
         Arc::clone(&workspace_port),
         Arc::clone(&governor),
     );
+    agents.bind_commands(&commands);
     agents.bind_storage(Arc::clone(&storage));
     let overlap_notes = Arc::new(RecordingDeliverer::new());
     let overlap = kas_app::OverlapService::new(deps.clone(), overlap_notes);

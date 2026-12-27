@@ -58,6 +58,7 @@ async fn coordinator_cannot_control_or_message_foreign_agent() {
     hide_agent_tool(&fx, "resume_agent", &foreign_id).await;
     hide_agent_tool(&fx, "stop_agent", &foreign_id).await;
     hide_agent_tool(&fx, "sleep_agent", &foreign_id).await;
+    hide_agent_tool(&fx, "remove_agent", &foreign_id).await;
     hide_named(
         &fx,
         "send_input",

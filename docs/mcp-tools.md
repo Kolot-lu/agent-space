@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 119 tools. Worker toolset: 45 tools.
+Coordinator toolset: 120 tools. Worker toolset: 45 tools.
 
 ## Areas
 
@@ -475,6 +475,16 @@ No parameters.
 Roles: coordinator.
 
 Pause an agent
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agent` | string | yes | Agent id (uuid). |
+
+### remove_agent
+
+Roles: coordinator.
+
+Remove a worker that is not working from the project; its history stays. With unsaved work or running commands nothing is removed and they are listed: only the user can remove such an agent, in the app
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
