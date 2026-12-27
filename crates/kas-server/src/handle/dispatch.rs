@@ -545,8 +545,9 @@ impl Handler {
             Command::AnswerQuestion {
                 id,
                 answer,
+                chosen,
                 save_as,
-            } => self.answer_question(id, answer, save_as).await,
+            } => self.answer_question(id, answer, chosen, save_as).await,
             Command::EscalateQuestion { id, note } => self.escalate_question(id, note).await,
             Command::CancelQuestion { id } => self.cancel_question(id).await,
             Command::ListChangesets {

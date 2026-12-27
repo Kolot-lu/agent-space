@@ -107,6 +107,10 @@ wire_id!(
     QuestionId
 );
 wire_id!(
+    /// Opaque id of the questions one agent asked in one call.
+    QuestionGroupId
+);
+wire_id!(
     /// Opaque standing token-budget id string on the wire.
     BudgetId
 );

@@ -3,7 +3,6 @@
 use super::{Handler, failure, mapped};
 use crate::mapping;
 use kas_app::ProjectScope;
-use kas_domain::AnswerSource;
 use kas_protocol::{CommandOutput, Outcome, ProjectId, QuestionId, SaveAsDto};
 
 impl Handler {
@@ -42,13 +41,20 @@ impl Handler {
         &self,
         id: QuestionId,
         answer: String,
+        chosen: Option<Vec<u32>>,
         save_as: Option<SaveAsDto>,
     ) -> Outcome {
         let save_as = save_as.map(mapping::save_as_in);
         self.with_parsed_question(id, |id| async move {
             match self
                 .questions
-                .answer(ProjectScope::Owner, id, answer, AnswerSource::User, save_as)
+                .answer_as_user(
+                    ProjectScope::Owner,
+                    id,
+                    chosen.unwrap_or_default(),
+                    answer,
+                    save_as,
+                )
                 .await
             {
                 Ok(outcome) => question_ok(&outcome.question),

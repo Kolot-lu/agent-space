@@ -818,6 +818,7 @@ fn question_samples(project: &WireProjectId) -> impl Iterator<Item = Command> {
         Command::AnswerQuestion {
             id: id.clone(),
             answer: "yes".into(),
+            chosen: None,
             save_as: None,
         },
         Command::EscalateQuestion {

@@ -1,6 +1,8 @@
-//! Coordinator-question DTOs for the UI wire.
+//! Question DTOs for the UI wire.
 
-use crate::ids::{AgentId, MemoryRecordId, MessageId, ProjectId, QuestionId, TaskId, UnixMillis};
+use crate::ids::{
+    AgentId, MemoryRecordId, MessageId, ProjectId, QuestionGroupId, QuestionId, TaskId, UnixMillis,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -45,18 +47,40 @@ pub enum AnswerSourceDto {
     },
 }
 
+/// One answer a question proposes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct QuestionOptionDto {
+    /// Short name.
+    pub label: String,
+    /// What choosing it means.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub description: Option<String>,
+    /// The asker would choose this one.
+    pub recommended: bool,
+}
+
 /// Stored answer of a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestionAnswerDto {
-    /// Answer text.
+    /// The answer as one text: chosen labels and own words.
     pub text: String,
+    /// Indices of the options the user chose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chosen: Option<Vec<u32>>,
+    /// What the user wrote in their own words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub own_text: Option<String>,
     /// Who produced the answer.
     pub source: AnswerSourceDto,
     /// When the answer was recorded.
     pub at: UnixMillis,
 }
 
-/// One coordinator question as the UI reads it.
+/// One question as the UI reads it. It waits for the user when its status is
+/// `escalated`; `open` waits for the coordinator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QuestionDto {
     /// Question id.
@@ -89,6 +113,26 @@ pub struct QuestionDto {
     pub answered_at: Option<UnixMillis>,
     /// When the question was escalated.
     pub escalated_at: Option<UnixMillis>,
+    /// Proposed answers. Free text is always possible as well.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub options: Option<Vec<QuestionOptionDto>>,
+    /// Whether several options can be chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub multiple: Option<bool>,
+    /// Questions with the same group were asked in one call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub group: Option<QuestionGroupId>,
+    /// Place within the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub position: Option<u32>,
+    /// Everybody waiting for the answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub waiting: Option<Vec<AgentId>>,
 }
 
 /// Optional persistence of an accepted answer.

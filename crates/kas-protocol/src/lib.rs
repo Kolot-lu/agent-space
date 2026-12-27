@@ -54,11 +54,11 @@ pub use dto::{
     PreviewServerDto, ProfileSource, Progress, ProgressReport, Project, ProjectIcon,
     ProjectIconInput, ProjectRepo, ProjectSettingsDto, ProviderAvailability, ProviderBinary,
     ProviderCheck, ProviderInfo, ProviderSetupState, ProviderSetupStatus, QuestionAnswerDto,
-    QuestionDto, QuestionStatusDto, QueueReason, QueuedRepoDto, Recipient, Reconciliation,
-    RecordStatus, RecordVersion, RemoteAuditDto, RepoAccess, RepoCheckout, RepoCheckpoints,
-    RepoFiles, RepoMerge, RepoOnboardingFindingsDto, RepoReview, RepoSettingsViewDto,
-    RepoStatusDto, ReportDto, ReportOutcome, ResourceBudget, ResourceView, RestoreOutcome,
-    ResumeStatus, ReviewFindingDto, ReviewStateDto, ReviewTarget, ReviewVerdictDto,
+    QuestionDto, QuestionOptionDto, QuestionStatusDto, QueueReason, QueuedRepoDto, Recipient,
+    Reconciliation, RecordStatus, RecordVersion, RemoteAuditDto, RepoAccess, RepoCheckout,
+    RepoCheckpoints, RepoFiles, RepoMerge, RepoOnboardingFindingsDto, RepoReview,
+    RepoSettingsViewDto, RepoStatusDto, ReportDto, ReportOutcome, ResourceBudget, ResourceView,
+    RestoreOutcome, ResumeStatus, ReviewFindingDto, ReviewStateDto, ReviewTarget, ReviewVerdictDto,
     ReviewerPolicyDto, RoleFilterDto, RoleModel, RoleModelSourceDto, RoleModelViewDto,
     RollbackOutcome, RuleBatch, RuleCheck, RuleCountsDto, RuleExportFile, RuleFileFormat,
     RuleImportCandidate, RuleImportPreview, RuleImportSource, RuleInput, RuleIssue, RuleIssueKind,
@@ -99,8 +99,8 @@ pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
-    QuestionId, QueuedPromptId, RepoId, ReportId, RequestId, ReviewId, SecretId, TaskId,
-    UnixMillis, UploadId,
+    QuestionGroupId, QuestionId, QueuedPromptId, RepoId, ReportId, RequestId, ReviewId, SecretId,
+    TaskId, UnixMillis, UploadId,
 };
 pub use maintenance::{
     MaintenanceDaemon, MaintenanceHello, MaintenanceReply, MaintenanceRequest, MaintenanceStatus,

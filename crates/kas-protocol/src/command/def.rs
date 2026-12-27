@@ -1654,8 +1654,12 @@ pub enum Command {
     AnswerQuestion {
         /// Question to answer.
         id: QuestionId,
-        /// Answer text.
+        /// The user's own words; may be empty when options are chosen.
         answer: String,
+        /// Indices of the chosen options.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        chosen: Option<Vec<u32>>,
         /// Optional save-as choice.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
@@ -1671,7 +1675,7 @@ pub enum Command {
         #[ts(optional)]
         note: Option<String>,
     },
-    /// Cancels an open or escalated question.
+    /// The user dismisses an open or escalated question.
     /// Returns [`CommandOutput::Question`](crate::CommandOutput::Question).
     CancelQuestion {
         /// Question to cancel.

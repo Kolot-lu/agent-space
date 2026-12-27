@@ -120,7 +120,8 @@ pub use provider_setup::{
     ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
 };
 pub use questions::{
-    AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionStatusDto, SaveAsDto,
+    AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionOptionDto, QuestionStatusDto,
+    SaveAsDto,
 };
 pub use queued_prompt::QueuedPromptDto;
 pub use remote::{

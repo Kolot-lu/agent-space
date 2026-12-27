@@ -2,10 +2,12 @@
 
 use super::time::unix_millis;
 use kas_app::SaveAs;
-use kas_domain::{self as domain, AnswerSource, Question, QuestionAnswer, QuestionStatus};
+use kas_domain::{
+    self as domain, AnswerSource, Question, QuestionAnswer, QuestionOption, QuestionStatus,
+};
 use kas_protocol::{
     self as wire, AnswerSourceDto, ApiError, ErrorCode, QuestionAnswerDto, QuestionDto,
-    QuestionStatusDto, SaveAsDto,
+    QuestionOptionDto, QuestionStatusDto, SaveAsDto,
 };
 
 /// Maps a domain question onto the wire DTO.
@@ -29,6 +31,28 @@ pub(crate) fn question(question: &Question) -> QuestionDto {
         updated_at: unix_millis(question.updated_at()),
         answered_at: question.answered_at().map(unix_millis),
         escalated_at: question.escalated_at().map(unix_millis),
+        options: (!question.options().is_empty())
+            .then(|| question.options().iter().map(option_out).collect()),
+        multiple: question.multiple().then_some(true),
+        group: question
+            .user_place()
+            .map(|(group, _)| wire::QuestionGroupId::new(group.to_string())),
+        position: question.user_place().map(|(_, position)| position),
+        waiting: Some(
+            question
+                .asks()
+                .into_iter()
+                .map(|ask| wire::AgentId::new(ask.agent.to_string()))
+                .collect(),
+        ),
+    }
+}
+
+fn option_out(option: &QuestionOption) -> QuestionOptionDto {
+    QuestionOptionDto {
+        label: option.label.clone(),
+        description: option.description.clone(),
+        recommended: option.recommended,
     }
 }
 
@@ -66,6 +90,8 @@ fn status_out(status: QuestionStatus) -> QuestionStatusDto {
 fn answer_out(answer: &QuestionAnswer) -> QuestionAnswerDto {
     QuestionAnswerDto {
         text: answer.text().to_owned(),
+        chosen: (!answer.chosen().is_empty()).then(|| answer.chosen().to_vec()),
+        own_text: answer.own_text().map(ToOwned::to_owned),
         source: source_out(answer.source()),
         at: unix_millis(answer.at()),
     }

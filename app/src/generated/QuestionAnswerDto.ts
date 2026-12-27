@@ -7,9 +7,17 @@ import type { UnixMillis } from "./UnixMillis";
  */
 export type QuestionAnswerDto = { 
 /**
- * Answer text.
+ * The answer as one text: chosen labels and own words.
  */
 text: string, 
+/**
+ * Indices of the options the user chose.
+ */
+chosen?: Array<number>, 
+/**
+ * What the user wrote in their own words.
+ */
+own_text?: string, 
 /**
  * Who produced the answer.
  */

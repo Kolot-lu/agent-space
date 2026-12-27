@@ -3,13 +3,16 @@ import type { AgentId } from "./AgentId";
 import type { MessageId } from "./MessageId";
 import type { ProjectId } from "./ProjectId";
 import type { QuestionAnswerDto } from "./QuestionAnswerDto";
+import type { QuestionGroupId } from "./QuestionGroupId";
 import type { QuestionId } from "./QuestionId";
+import type { QuestionOptionDto } from "./QuestionOptionDto";
 import type { QuestionStatusDto } from "./QuestionStatusDto";
 import type { TaskId } from "./TaskId";
 import type { UnixMillis } from "./UnixMillis";
 
 /**
- * One coordinator question as the UI reads it.
+ * One question as the UI reads it. It waits for the user when its status is
+ * `escalated`; `open` waits for the coordinator.
  */
 export type QuestionDto = { 
 /**
@@ -71,4 +74,24 @@ answered_at: UnixMillis | null,
 /**
  * When the question was escalated.
  */
-escalated_at: UnixMillis | null, };
+escalated_at: UnixMillis | null, 
+/**
+ * Proposed answers. Free text is always possible as well.
+ */
+options?: Array<QuestionOptionDto>, 
+/**
+ * Whether several options can be chosen.
+ */
+multiple?: boolean, 
+/**
+ * Questions with the same group were asked in one call.
+ */
+group?: QuestionGroupId, 
+/**
+ * Place within the group.
+ */
+position?: number, 
+/**
+ * Everybody waiting for the answer.
+ */
+waiting?: Array<AgentId>, };

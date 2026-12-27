@@ -1488,9 +1488,13 @@ id: QuestionId, } | { "type": "answer_question",
  */
 id: QuestionId, 
 /**
- * Answer text.
+ * The user's own words; may be empty when options are chosen.
  */
 answer: string, 
+/**
+ * Indices of the chosen options.
+ */
+chosen?: Array<number>, 
 /**
  * Optional save-as choice.
  */

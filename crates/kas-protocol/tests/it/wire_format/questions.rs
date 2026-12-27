@@ -32,6 +32,7 @@ fn question_command_shapes() {
         command: Command::AnswerQuestion {
             id: QuestionId::new("q1"),
             answer: "yes".into(),
+            chosen: Some(vec![1]),
             save_as: Some(SaveAsDto::Fact),
         },
     };
@@ -44,6 +45,7 @@ fn question_command_shapes() {
                 "type": "answer_question",
                 "id": "q1",
                 "answer": "yes",
+                "chosen": [1],
                 "save_as": "fact"
             }
         }),
@@ -63,6 +65,8 @@ fn question_output_shape() {
         status: QuestionStatusDto::Answered,
         answer: Some(QuestionAnswerDto {
             text: "Here.".into(),
+            chosen: None,
+            own_text: None,
             source: AnswerSourceDto::User,
             at: UnixMillis(3),
         }),
@@ -72,6 +76,11 @@ fn question_output_shape() {
         updated_at: UnixMillis(3),
         answered_at: Some(UnixMillis(3)),
         escalated_at: None,
+        options: None,
+        multiple: None,
+        group: None,
+        position: None,
+        waiting: None,
     };
     let payload = sample_question_json();
     assert_wire(

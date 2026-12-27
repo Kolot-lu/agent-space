@@ -138,6 +138,7 @@ async fn question_commands_round_trip_and_user_answer_source() {
         Command::AnswerQuestion {
             id: wire_id.clone(),
             answer: "kas-store".into(),
+            chosen: None,
             save_as: None,
         },
     )
