@@ -45,7 +45,7 @@ pub enum AgentStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AgentCommand {
-    /// Begin starting the agent (from Created or Stopped).
+    /// Begin starting the agent (from Created, Stopped, Asleep or Failed).
     Start,
     /// Provider session became ready.
     SessionReady,
@@ -90,9 +90,12 @@ impl AgentStatus {
     /// Returns [`DomainError::InvalidTransition`] when the command is not allowed.
     pub fn transition(&self, command: AgentCommand) -> Result<Self, DomainError> {
         match (self, command) {
-            (Self::Created | Self::Stopped | Self::Asleep, AgentCommand::Start) => {
-                Ok(Self::Starting)
-            }
+            // `Failed` may start again: its provider process died, but a recorded session can
+            // still be resumed (see `AgentService::restart`).
+            (
+                Self::Created | Self::Stopped | Self::Asleep | Self::Failed { .. },
+                AgentCommand::Start,
+            ) => Ok(Self::Starting),
             (Self::Idle, AgentCommand::Sleep) => Ok(Self::Asleep),
             (Self::Starting, AgentCommand::SessionReady)
             | (Self::Running, AgentCommand::TurnFinished) => Ok(Self::Idle),

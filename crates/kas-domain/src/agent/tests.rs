@@ -28,6 +28,18 @@ fn apply_leaves_status_unchanged_on_error() {
 }
 
 #[test]
+fn failed_agent_can_start_again() {
+    let mut agent = sample_agent(PermissionMode::Manual);
+    agent
+        .apply(AgentCommand::Fail {
+            reason: "transport closed".into(),
+        })
+        .unwrap();
+    agent.apply(AgentCommand::Start).unwrap();
+    assert_eq!(agent.status().name(), "starting");
+}
+
+#[test]
 fn set_permission_mode_updates_mode() {
     let mut agent = sample_agent(PermissionMode::Manual);
     assert_eq!(agent.permission_mode(), PermissionMode::Manual);

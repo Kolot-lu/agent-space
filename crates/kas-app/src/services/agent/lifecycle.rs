@@ -36,17 +36,18 @@ impl AgentService {
         self.spawn_agent(project, draft, false).await
     }
 
-    /// Restarts a previously [`AgentStatus::Stopped`] agent that still has a recorded session
-    /// id and working directory, issuing fresh MCP credentials and reloading the provider
-    /// session when the provider can (a fresh session otherwise, or when the reload fails).
+    /// Restarts a previously [`AgentStatus::Stopped`] or [`AgentStatus::Failed`] agent that
+    /// still has a recorded session id and working directory, issuing fresh MCP credentials
+    /// and reloading the provider session when the provider can (a fresh session otherwise,
+    /// or when the reload fails).
     ///
-    /// Used by [`crate::services::CoordinatorService`] to bring a stopped project coordinator
-    /// back without creating a new agent row.
+    /// Used by [`crate::services::CoordinatorService`] to bring a stopped or failed project
+    /// coordinator back without creating a new agent row.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`] when the agent is missing, [`AppError::Runtime`] when it
     /// has no recorded session or working directory, [`AppError::Domain`] when it is not
-    /// `Stopped`, or provider failures.
+    /// `Stopped` or `Failed`, or provider failures.
     pub async fn restart(&self, id: AgentId) -> AppResult<Agent> {
         self.refuse_while_draining(Some(id))?;
         let mut agent = self.load_agent(id).await?;

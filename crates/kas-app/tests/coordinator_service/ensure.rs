@@ -70,6 +70,40 @@ async fn spawn_uses_manual_permission_mode() {
     );
 }
 
+/// A coordinator whose provider process died must come back on the next message instead of
+/// blocking the project's chat with "failed with no session to resume".
+#[tokio::test]
+async fn ensure_started_resumes_failed_coordinator_with_session() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_project(&fx, "failed-coordinator").await;
+    let first = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("first ensure_started");
+    let mut failed = coordinator_on(&fx, project.id()).await;
+    assert!(failed.session_id().is_some(), "spawn records a session");
+    failed
+        .apply(kas_domain::AgentCommand::Fail {
+            reason: "Incoming transport closed".into(),
+        })
+        .expect("fail");
+    fx.deps.agents.save(&failed).await.expect("save failed");
+
+    let resumed = fx
+        .coordinator
+        .ensure_started(project.id(), PermissionMode::Manual)
+        .await
+        .expect("failed coordinator must resume");
+
+    assert_eq!(resumed.id(), first.id(), "same coordinator row is reused");
+    assert!(
+        !resumed.status().is_terminal(),
+        "resumed coordinator is live, got {}",
+        resumed.status().name()
+    );
+}
+
 #[tokio::test]
 async fn ensure_started_rejects_provider_without_mcp() {
     let fx = fixture("fake-default").await;

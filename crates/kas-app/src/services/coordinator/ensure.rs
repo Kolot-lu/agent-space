@@ -18,9 +18,13 @@ impl CoordinatorService {
         let existing = self.find_coordinator(project).await?;
         match existing {
             Some(agent) if !agent.status().is_terminal() => Ok(EnsureOutcome::Existing(agent)),
+            // A failed coordinator (its provider process died) resumes its recorded session
+            // like a stopped one; otherwise the project's chat stays blocked for good.
             Some(agent)
-                if matches!(agent.status(), AgentStatus::Stopped)
-                    && agent.session_id().is_some() =>
+                if matches!(
+                    agent.status(),
+                    AgentStatus::Stopped | AgentStatus::Failed { .. }
+                ) && agent.session_id().is_some() =>
             {
                 Ok(EnsureOutcome::Existing(
                     self.agents.restart(agent.id()).await?,
