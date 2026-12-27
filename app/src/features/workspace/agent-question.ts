@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { cleanup, computed, effect, signal, untracked } from "nsh";
 import {
   listQuestions,
   type DaemonClient,
@@ -49,8 +49,12 @@ export function createAgentQuestions(options: {
     }
   }
 
+  // By id: a saved agent is a new object with the same questions.
+  const shownAgent = computed(() => options.agent()?.id ?? null);
+
   effect(() => {
-    const agent = options.agent();
+    shownAgent();
+    const agent = untracked(options.agent);
     const client = options.client();
     let stale = false;
     // Reset and load after this run: the effect must not write signals itself.

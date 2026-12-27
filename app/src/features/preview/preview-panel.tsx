@@ -1,4 +1,4 @@
-import { Clipboard, Text, View, effect, openUrl, signal, untracked } from "nsh";
+import { Clipboard, Text, View, effect, openUrl, signal, untracked, computed } from "nsh";
 import {
   createAttachmentCache,
   isRemoteClient,
@@ -53,9 +53,13 @@ export function PreviewPanel(props: PreviewPanelProps) {
     forward: forwards?.forwardOf(port),
   });
 
+  // By value: showing the same agent again would close the watch and empty both lists.
+  const shownAgent = computed(() => props.agent);
+  const active = computed(() => props.active);
+
   effect(() => {
-    const agent = props.agent;
-    if (!props.active) {
+    const agent = shownAgent();
+    if (!active()) {
       store.hide();
       forwards?.hide();
       return;

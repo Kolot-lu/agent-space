@@ -1,4 +1,4 @@
-import { Text, View, effect, signal } from "nsh";
+import { Text, View, effect, signal, computed } from "nsh";
 import { errorMessage } from "../../api";
 import type {
   Agent,
@@ -38,12 +38,13 @@ export function AgentDetail(props: AgentDetailProps) {
     agent: () => props.agent,
   });
 
+  // The provider only: a failed load must not be asked again on every save of the agent.
+  const provider = computed(() => props.agent?.model.provider ?? null);
   effect(() => {
-    const agent = props.agent;
-    if (agent == null || catalog == null) {
-      return;
+    const id = provider();
+    if (id != null && catalog != null) {
+      void catalog.loadModels(id).catch(() => undefined);
     }
-    void catalog.loadModels(agent.model.provider).catch(() => undefined);
   });
 
   async function runAction(

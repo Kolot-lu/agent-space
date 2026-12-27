@@ -43,7 +43,9 @@ export function ActivityStream(props: ActivityStreamProps) {
   const historyReady = signal(false);
   const loadError = signal<string | null>(null);
   const expandedOutputIds = signal<ReadonlySet<string>>(new Set());
-  const attachmentCache = createAttachmentCache(props.client);
+  // A replaced client gets its own cache and a fresh subscription.
+  const shownClient = computed(() => props.client);
+  const attachmentCache = computed(() => createAttachmentCache(shownClient()));
   const lightbox = createActivityLightbox();
 
   // The caller reads the id off the agent, which is a new object after every save.
@@ -51,7 +53,7 @@ export function ActivityStream(props: ActivityStreamProps) {
 
   effect(() => {
     const agentId = shownAgent();
-    const client = untracked(() => props.client);
+    const client = shownClient();
     const onTurnFinished = untracked(() => props.onTurnFinished);
     let cancelled = false;
     // Reset and load after this run: the effect must not write signals itself.
@@ -151,7 +153,7 @@ export function ActivityStream(props: ActivityStreamProps) {
               isOutputExpanded={isOutputExpanded}
               onToggleOutput={toggleOutput}
               providerName={props.providerName}
-              attachmentCache={attachmentCache}
+              attachmentCache={attachmentCache()}
               onOpenImage={lightbox.open}
             />
           )}

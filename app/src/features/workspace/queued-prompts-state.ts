@@ -37,9 +37,12 @@ export function createQueuedPrompts(options: QueuedPromptsOptions) {
   const error = signal<string | null>(null);
   let generation = 0;
 
+  // By value: the caller reads the id off an agent that is a new object after every save.
+  const shownAgent = computed(() => options.agent());
+
   effect(() => {
     const client = options.client();
-    const agent = options.agent();
+    const agent = shownAgent();
     generation += 1;
     const gen = generation;
     if (client == null || agent == null) {

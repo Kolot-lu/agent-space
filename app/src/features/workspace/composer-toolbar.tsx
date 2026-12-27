@@ -1,4 +1,4 @@
-import { effect } from "nsh";
+import { effect, computed } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Agent, PermissionMode, ProviderInfo } from "../../generated";
 import {
@@ -30,10 +30,12 @@ export type ComposerToolbarProps = {
 export function ComposerToolbar(props: ComposerToolbarProps) {
   const modeChange = createPermissionModeChange();
   const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
+  // The provider only: a failed load must not be asked again on every save of the agent.
+  const provider = computed(() => props.agent?.model.provider ?? null);
   effect(() => {
-    const agent = props.agent;
-    if (agent != null && catalog != null) {
-      void catalog.loadModels(agent.model.provider).catch(() => undefined);
+    const id = provider();
+    if (id != null && catalog != null) {
+      void catalog.loadModels(id).catch(() => undefined);
     }
   });
   const mode = (): PermissionMode =>
