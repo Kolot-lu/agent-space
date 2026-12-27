@@ -27,6 +27,14 @@ import {
   REVIEW_TASK_TODO,
 } from "./tasks-review-sample";
 
+export const LONG_TITLES = [
+  "Keep the review panel readable when a task carries a very long title that has to wrap onto several lines",
+  "Move the repository access settings next to the role they belong to so nobody has to search for them",
+  "Say on the memory page that a project waits for its turn while another one is being indexed",
+];
+
+export const APPROVE_REFUSAL = `approve "${LONG_TITLES[0]}" first: it was handed in earlier by the same agent and is not approved yet`;
+
 export type TasksReviewHarnessView =
   | "board"
   | "spec"
@@ -41,6 +49,9 @@ export type TasksReviewHarnessView =
   | "review-approve-conflicts"
   | "review-inplace"
   | "review-empty"
+  | "review-may-include-one"
+  | "review-may-include-long"
+  | "review-refused"
   | "checkpoints"
   | "checkpoints-empty"
   | "checkpoints-inplace"
@@ -122,6 +133,15 @@ export function mountTasksReviewView(view: TasksReviewHarnessView): void {
           "22222222-2222-4222-8222-222222222202",
         ),
       ]);
+    }
+    if (view === "review-may-include-one") {
+      daemon.setMayInclude(["Add the export button"]);
+    }
+    if (view === "review-may-include-long") {
+      daemon.setMayInclude(LONG_TITLES);
+    }
+    if (view === "review-refused") {
+      daemon.setApproveRefusal(APPROVE_REFUSAL);
     }
     if (view === "review-queued") {
       daemon.setApproveOutcome({

@@ -79,6 +79,7 @@ export function TaskDetail(props: TaskDetailProps) {
   const reviewTarget = perTask<ReviewTarget | null>(() => null);
   const reviewLoading = signal(false);
   const reviewError = perTask<string | null>(() => null);
+  const mayInclude = perTask<readonly string[]>(() => []);
   const loadedFingerprint = perTask<string | null>(() => null);
   const outcome = perTask<ApproveOutcome | null>(() => null);
   const comment = perTask(() => "");
@@ -98,6 +99,7 @@ export function TaskDetail(props: TaskDetailProps) {
     reviewTarget,
     reviewLoading,
     reviewError,
+    mayInclude,
     loadedFingerprint,
   };
 
@@ -220,6 +222,7 @@ export function TaskDetail(props: TaskDetailProps) {
             loading={reviewLoading()}
             error={reviewError()}
             target={reviewTarget()}
+            mayInclude={mayInclude()}
             outcome={outcome()}
             comment={comment()}
             onCommentChange={(value) => {

@@ -6,7 +6,7 @@ import type {
   ReviewTarget,
   TaskStatus,
 } from "../../generated";
-import { Button } from "../../ui";
+import { Banner, Button } from "../../ui";
 import { ReviewerDecideNote } from "../reviewer/reviewer-block";
 import { ReviewSendBack } from "./review-send-back";
 import { TaskDetailReviewRepo } from "./task-detail-review-repo";
@@ -14,6 +14,7 @@ import { TaskDetailReviewRepo } from "./task-detail-review-repo";
 export type ReviewLoadedProps = {
   readonly status: TaskStatus;
   readonly target: ReviewTarget;
+  readonly mayInclude: readonly string[];
   readonly outcome: ApproveOutcome | null;
   readonly comment: string;
   readonly onCommentChange: (value: string) => void;
@@ -73,6 +74,9 @@ export function ReviewLoaded(props: ReviewLoadedProps) {
         </If>
         <If when={repos().length > 0}>
           <View class="gap-3.5">
+            <If when={!isDone() && props.mayInclude.length > 0}>
+              <MayIncludeNotice titles={props.mayInclude} />
+            </If>
             <Each of={repos()} key={(entry: RepoReview) => entry.repo}>
               {(entry) => (
                 <TaskDetailReviewRepo
@@ -117,6 +121,24 @@ export function ReviewLoaded(props: ReviewLoadedProps) {
         </If>
       </If>
     </>
+  );
+}
+
+function MayIncludeNotice(props: { readonly titles: readonly string[] }) {
+  const titles = () => props.titles.map((title) => `“${title}”`).join(", ");
+  return (
+    <Banner
+      tone="warn"
+      testID="review-may-include"
+      class="rounded-(--radius) border"
+    >
+      <Text
+        testID="review-may-include-text"
+        class="text-[13px] leading-[18px] text-foreground"
+      >
+        {`This diff may also contain work from: ${titles()}`}
+      </Text>
+    </Banner>
   );
 }
 

@@ -7,7 +7,7 @@ import type {
   TaskId,
   TaskStatus,
 } from "../../generated";
-import { LoadingIndicator } from "../../ui";
+import { Banner, LoadingIndicator } from "../../ui";
 import { ReviewerBlock } from "../reviewer/reviewer-block";
 import { ReviewMergeQueue } from "./review-merge-queue";
 import { ReviewPullRequest } from "./review-pull-request";
@@ -19,6 +19,7 @@ export type TaskDetailReviewProps = {
   readonly loading: boolean;
   readonly error: string | null;
   readonly target: ReviewTarget | null;
+  readonly mayInclude: readonly string[];
   readonly outcome: ApproveOutcome | null;
   readonly comment: string;
   readonly onCommentChange: (value: string) => void;
@@ -80,6 +81,7 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
         <ReviewLoaded
           status={props.status}
           target={props.target as ReviewTarget}
+          mayInclude={props.mayInclude}
           outcome={props.outcome}
           comment={props.comment}
           onCommentChange={props.onCommentChange}
@@ -92,9 +94,15 @@ export function TaskDetailReview(props: TaskDetailReviewProps) {
         />
       </If>
       <If when={props.actionError != null}>
-        <Text testID="review-action-error" class="text-[13px] text-destructive">
-          {props.actionError}
-        </Text>
+        <Banner
+          tone="fail"
+          testID="review-action-error"
+          class="rounded-(--radius) border"
+        >
+          <Text class="text-[13px] leading-[18px] text-foreground">
+            {props.actionError}
+          </Text>
+        </Banner>
       </If>
     </Scroll>
   );

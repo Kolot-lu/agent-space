@@ -24,6 +24,11 @@ export type ReviewLoadSignals = {
   };
   readonly reviewLoading: { (): boolean; set(v: boolean): void };
   readonly reviewError: { (): string | null; set(v: string | null): void };
+  /** Other unapproved tasks whose work may be part of the diff. */
+  readonly mayInclude: {
+    (): readonly string[];
+    set(v: readonly string[]): void;
+  };
   readonly loadedFingerprint: {
     (): string | null;
     set(v: string | null): void;
@@ -66,10 +71,12 @@ export async function loadReviewIfNeeded(
   try {
     const review = await getTaskReview(client, task.id);
     signals.reviewTarget.set(review.target);
+    signals.mayInclude.set(review.may_include ?? []);
     signals.loadedFingerprint.set(options.fingerprint);
   } catch (err) {
     signals.reviewError.set(errorMessage(err));
     signals.reviewTarget.set(null);
+    signals.mayInclude.set([]);
     signals.loadedFingerprint.set(null);
   } finally {
     signals.reviewLoading.set(false);

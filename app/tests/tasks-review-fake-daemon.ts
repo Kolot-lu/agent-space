@@ -30,6 +30,10 @@ export type TasksReviewDaemon = {
   readonly setTasks: (tasks: Task[]) => void;
   readonly lastCommand: () => string | null;
   readonly setApproveOutcome: (outcome: ApproveOutcome) => void;
+  /** `may_include` of every review; absent until set. */
+  readonly setMayInclude: (titles: string[]) => void;
+  /** Makes `approve_task` fail with this message. */
+  readonly setApproveRefusal: (message: string) => void;
   readonly setMergeQueue: (entries: MergeEntryDto[]) => void;
   readonly setProject: (project: Project) => void;
   readonly pushMergeQueueChanged: (entry: MergeEntryDto) => void;
@@ -63,6 +67,8 @@ export function bindTasksReviewFakeDaemon(args: {
       },
     ],
   };
+  let mayInclude: string[] | undefined;
+  let approveRefusal: string | null = null;
   const checkpointState: CheckpointHandlerState = {
     lists: new Map(),
     rollbackPaused: true,
@@ -126,7 +132,10 @@ export function bindTasksReviewFakeDaemon(args: {
         id,
         outcome: {
           status: "success",
-          output: { type: "task_review", review: reviewForTask(task) },
+          output: {
+            type: "task_review",
+            review: { ...reviewForTask(task), may_include: mayInclude },
+          },
         },
       });
       return;
@@ -143,6 +152,17 @@ export function bindTasksReviewFakeDaemon(args: {
               code: "invalid_transition",
               message: "task is not in review",
             },
+          },
+        });
+        return;
+      }
+      if (approveRefusal != null) {
+        reply({
+          type: "response",
+          id,
+          outcome: {
+            status: "failure",
+            error: { code: "bad_request", message: approveRefusal },
           },
         });
         return;
@@ -257,6 +277,12 @@ export function bindTasksReviewFakeDaemon(args: {
       tasks = next;
     },
     lastCommand: () => lastCommand,
+    setMayInclude: (titles) => {
+      mayInclude = titles;
+    },
+    setApproveRefusal: (message) => {
+      approveRefusal = message;
+    },
     setApproveOutcome: (outcome) => {
       approveOutcome = outcome;
     },
