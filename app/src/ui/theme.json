@@ -106,7 +106,7 @@
       "accent-foreground": "#1C1C1F",
       "accent-soft": "#5AA2FF26",
       "destructive": "#FF7B7B",
-      "destructive-foreground": "#1C1C1F",
+      "destructive-foreground": "#FFFFFF",
       "destructive-solid": "#C9252F",
       "destructive-soft": "#FF6B6B21",
       "border": "#46464E",
