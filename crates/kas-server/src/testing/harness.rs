@@ -62,6 +62,7 @@ pub async fn serve_ui_with(
         monitor: _,
         governor,
     } = test_command_service(&deps, &mailbox);
+    agents.bind_commands(&commands);
     let TestStorage {
         service: storage,
         scanner: storage_scanner,

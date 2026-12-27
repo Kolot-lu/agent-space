@@ -75,7 +75,7 @@ impl AgentService {
     /// # Errors
     /// Returns [`AppError::NotFound`] when missing, or storage failures.
     pub async fn get(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
-        self.load_scoped_agent(scope, id).await
+        scope.check(self.load_agent(id).await?)
     }
 
     /// Lists agents of a project ordered by name.
@@ -113,7 +113,7 @@ impl AgentService {
         self.refuse_while_draining(Some(id))?;
         let gate = self.liveness.session_lock(id);
         let held = gate.lock().await;
-        let mut agent = self.load_agent(id).await?;
+        let mut agent = self.load_present_agent(id).await?;
         if needs_start(agent.status()) {
             let kind = match agent.status() {
                 AgentStatus::Created => QueuedKind::Spawn,

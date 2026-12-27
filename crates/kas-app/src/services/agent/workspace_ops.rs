@@ -1,6 +1,7 @@
 //! Request, release and sync of an agent's project checkouts.
 
 use super::AgentService;
+use super::working_copy::working_copy_of;
 use super::workspace_pick::{
     attach_checkout, released_checkouts, require_write, resolve_agent_repo, resolve_repo,
     sync_targets, workspace_after_release,
@@ -47,7 +48,7 @@ impl AgentService {
         repo: Option<RepoId>,
         branch: Option<String>,
     ) -> AppResult<PathBuf> {
-        let mut entity = self.load_agent(agent).await?;
+        let mut entity = self.load_present_agent(agent).await?;
         let project = self.load_project(entity.project_id()).await?;
         let repo_entity = resolve_agent_repo(&project, &entity, repo)?;
         if let Some(path) = entity
@@ -86,7 +87,7 @@ impl AgentService {
         agent: AgentId,
         repo: Option<RepoId>,
     ) -> AppResult<Vec<ReleasedCheckout>> {
-        let mut entity = self.load_agent(agent).await?;
+        let mut entity = self.load_present_agent(agent).await?;
         let Some(workspace) = entity.workspace().cloned() else {
             return Ok(Vec::new());
         };
@@ -125,7 +126,7 @@ impl AgentService {
         agent: AgentId,
         repo: Option<RepoId>,
     ) -> AppResult<Vec<RepoSyncOutcome>> {
-        let entity = self.load_agent(agent).await?;
+        let entity = self.load_present_agent(agent).await?;
         let Some(workspace) = entity.workspace() else {
             return Err(AppError::Validation("agent has no worktree to sync".into()));
         };
@@ -209,7 +210,7 @@ impl AgentService {
             None => {
                 self.deps
                     .workspace
-                    .create_worktree(zone, agent.name(), repo.path())
+                    .create_worktree(zone, &working_copy_of(agent), repo.path())
                     .await
             }
             Some(name) => {
@@ -217,7 +218,7 @@ impl AgentService {
                     .workspace
                     .create_worktree_on(
                         zone,
-                        agent.name(),
+                        &working_copy_of(agent),
                         repo.path(),
                         name,
                         repo.default_branch(),

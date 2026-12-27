@@ -83,6 +83,15 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
+    async fn agent_name_taken(
+        &self,
+        _zone: &Path,
+        _agent: &AgentName,
+        _repos: &[PathBuf],
+    ) -> AppResult<bool> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
     async fn unsaved_work(
         &self,
         _checkout: &Path,

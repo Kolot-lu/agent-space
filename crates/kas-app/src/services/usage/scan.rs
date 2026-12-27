@@ -22,7 +22,7 @@ pub(crate) async fn usage_events(
     project: ProjectId,
     since: OffsetDateTime,
 ) -> AppResult<Vec<UsageHit>> {
-    let agents = deps.agents.list_by_project(project).await?;
+    let agents = deps.agents.list_all_by_project(project).await?;
     let mut hits = Vec::new();
     for agent in agents {
         let events = deps.event_log.tail(agent.id(), 0, TAIL_LIMIT).await?;

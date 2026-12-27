@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 
 /// Stored agent totals for `project`.
 pub(super) async fn stored_tokens(deps: &Deps, project: ProjectId) -> AppResult<u64> {
-    let agents = deps.agents.list_by_project(project).await?;
+    let agents = deps.agents.list_all_by_project(project).await?;
     Ok(agents
         .iter()
         .map(|agent| agent.token_usage().total())

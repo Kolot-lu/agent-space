@@ -80,6 +80,18 @@ pub trait Workspace: Send + Sync {
     /// Returns [`crate::AppError::Runtime`] when git operations fail.
     async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome>;
 
+    /// Whether a worktree for `agent` would pick up earlier work: its folder under
+    /// `<zone>/worktrees` exists, or one of `repos` already has its branch.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git or filesystem operations fail.
+    async fn agent_name_taken(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repos: &[PathBuf],
+    ) -> AppResult<bool>;
+
     /// Uncommitted files and own commits of `checkout`. A commit whose change is already in
     /// `default_branch` under another id does not count. An unknown branch or a failed
     /// comparison counts every commit; `None` (a detached snapshot) counts commits that no

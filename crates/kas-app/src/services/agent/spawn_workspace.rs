@@ -41,6 +41,7 @@ impl AgentService {
         }
         self.refuse_if_disk_paused(project)?;
         let zone = self.zone_for(project).await?;
+        let agent_name = &self.working_copy_name(project, &zone, agent_name).await?;
         let (cwd_repo, others_repos) = pick_cwd_repo(project, role, &committed)?;
         let cwd = self
             .deps
@@ -76,6 +77,7 @@ impl AgentService {
     ) -> AppResult<(AgentWorkspace, PathBuf, Option<String>)> {
         self.refuse_if_disk_paused(project)?;
         let zone = self.zone_for(project).await?;
+        let agent_name = &self.working_copy_name(project, &zone, agent_name).await?;
         let (read_only, dirty) = self
             .create_read_snapshots(project, &zone, agent_name, role, scan)
             .await?;

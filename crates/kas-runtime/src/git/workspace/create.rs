@@ -48,6 +48,26 @@ pub(super) fn worktree_branch_name(zone: &Path, agent: &AgentName) -> String {
     format!("kas/{}/{}", zone_short_id(zone), agent.as_str())
 }
 
+pub(super) async fn agent_name_taken(
+    zone: &Path,
+    agent: &AgentName,
+    repos: &[std::path::PathBuf],
+) -> kas_app::AppResult<bool> {
+    if crate::git::helpers::path_exists(&zone.join("worktrees").join(agent.as_str())).await? {
+        return Ok(true);
+    }
+    let branch = format!("refs/heads/{}", worktree_branch_name(zone, agent));
+    for repo in repos {
+        let found =
+            crate::git::cmd::git_raw(repo, &["show-ref", "--verify", "--quiet", &branch], &[])
+                .await?;
+        if found.status_success {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Default branch of `repo` (`symbolic-ref --short HEAD`), or `HEAD` when detached.
 pub(super) async fn default_branch_name(repo: &Path) -> Result<String, RuntimeError> {
     match git(repo, &["symbolic-ref", "--short", "HEAD"]).await {

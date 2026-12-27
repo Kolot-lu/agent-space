@@ -53,9 +53,9 @@ mod usage;
 
 pub use account_usage_refresh::AccountUsageRefresher;
 pub use agent::{
-    ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentService, PauseAll,
-    ReleasedCheckout, RepoSyncOutcome, UPDATE_RESUME_PROMPT, UpdateResume, build_agent_graph,
-    is_busy_status,
+    ActivityCommand, ActivityTask, ActivityToolCall, AgentActivity, AgentRemoval, AgentService,
+    PauseAll, ReleasedCheckout, RepoSyncOutcome, UPDATE_RESUME_PROMPT, UnsavedCheckout,
+    UpdateResume, build_agent_graph, is_busy_status,
 };
 pub(crate) use attachment::append_path_fallback;
 pub use attachment::{

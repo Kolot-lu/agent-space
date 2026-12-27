@@ -145,6 +145,15 @@ impl Workspace for GitWorkspace {
         super::hand_in::commit_exists(repo, commit).await
     }
 
+    async fn agent_name_taken(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        repos: &[PathBuf],
+    ) -> AppResult<bool> {
+        create::agent_name_taken(zone, agent, repos).await
+    }
+
     async fn unsaved_work(
         &self,
         checkout: &Path,

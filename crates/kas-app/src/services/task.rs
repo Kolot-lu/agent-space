@@ -120,7 +120,14 @@ impl TaskService {
                 id: agent_id.to_string(),
             })?;
         ProjectScope::Project(task.project_id()).check_ref(&agent)?;
-        scope.check_ref(&agent)
+        scope.check_ref(&agent)?;
+        if agent.is_removed() {
+            return Err(AppError::Validation(format!(
+                "agent `{}` was removed",
+                agent.name().as_str()
+            )));
+        }
+        Ok(())
     }
 
     /// Applies a workflow command via [`Task::apply_at`] with the service clock.

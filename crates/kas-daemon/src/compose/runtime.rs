@@ -105,6 +105,7 @@ pub(super) async fn wire_runtime(input: RuntimeInput<'_>) -> anyhow::Result<Runt
         input.store,
     )
     .await?;
+    agents.bind_commands(&commands);
     if let Some(redaction) = super::redaction::bound(input.deps) {
         commands.bind_redaction(Arc::clone(&redaction));
         agents.bind_redaction(redaction);

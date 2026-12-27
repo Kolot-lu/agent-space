@@ -12,6 +12,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use time::OffsetDateTime;
 
+#[derive(Clone, Copy)]
+struct Agents<'a> {
+    owners: &'a [Agent],
+    present: &'a [Agent],
+}
+
 pub(super) async fn classify_nodes(
     service: &StorageService,
     project: &Project,
@@ -20,6 +26,16 @@ pub(super) async fn classify_nodes(
     now: OffsetDateTime,
 ) -> AppResult<Vec<StorageItem>> {
     let marks = marks_map(service, project.id()).await?;
+    // Present agents first, so a folder two agents used names the current one.
+    let mut owners = agents.to_vec();
+    owners.sort_by_key(Agent::is_removed);
+    // A removed agent holds nothing any more; its checkouts are only still named after it.
+    let mut present = owners.clone();
+    present.retain(|agent| !agent.is_removed());
+    let agents = Agents {
+        owners: &owners,
+        present: &present,
+    };
     let mut items = Vec::new();
     for node in nodes {
         items.push(classify_one(service, project.id(), node, agents, &marks, now).await?);
@@ -31,11 +47,11 @@ async fn classify_one(
     service: &StorageService,
     project: ProjectId,
     node: ScannedNode,
-    agents: &[Agent],
+    agents: Agents<'_>,
     marks: &HashMap<String, StorageMark>,
     now: OffsetDateTime,
 ) -> AppResult<StorageItem> {
-    let hint = hint_for(&node, agents, now);
+    let hint = hint_for(&node, agents.present, now);
     let (stored, approval_requested_by) = marks.get(&node.rel_path).map_or((None, None), |mark| {
         (mark.auto_since, mark.approval_requested_by)
     });
@@ -56,7 +72,7 @@ async fn classify_one(
         rel_path: node.rel_path,
         bytes: node.bytes,
         class: hint.into_class(auto_since, now),
-        agent: owner_agent(&node.abs_path, agents),
+        agent: owner_agent(&node.abs_path, agents.owners),
         approval_requested_by,
         modified_at: node.modified_at,
         children,

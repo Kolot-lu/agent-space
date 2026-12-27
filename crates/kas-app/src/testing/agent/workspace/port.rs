@@ -60,6 +60,15 @@ impl Workspace for FakeWorkspace {
         Ok(SnapshotCheckout { path, kept_dirty })
     }
 
+    async fn agent_name_taken(
+        &self,
+        zone: &Path,
+        agent: &AgentName,
+        _repos: &[PathBuf],
+    ) -> AppResult<bool> {
+        Ok(zone.join("worktrees").join(agent.as_str()).exists())
+    }
+
     async fn unsaved_work(
         &self,
         checkout: &Path,

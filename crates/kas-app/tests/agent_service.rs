@@ -293,6 +293,8 @@ mod permissions;
 mod read_only;
 #[path = "agent_service/recover.rs"]
 mod recover;
+#[path = "agent_service/remove.rs"]
+mod remove;
 #[path = "support/same_missing.rs"]
 mod same_missing;
 #[path = "agent_service/scope.rs"]

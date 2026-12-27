@@ -71,7 +71,7 @@ pub(super) async fn load_inputs(
     project: ProjectId,
     snap: &PlanSnapshot,
 ) -> AppResult<ForecastInputs> {
-    let agents = service.deps.agents.list_by_project(project).await?;
+    let agents = service.deps.agents.list_all_by_project(project).await?;
     let mut providers = HashMap::new();
     for agent in agents {
         providers.insert(agent.id(), agent.model().provider.clone());

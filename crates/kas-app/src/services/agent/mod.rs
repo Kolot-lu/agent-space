@@ -16,6 +16,7 @@ mod prompt_queue;
 mod queue;
 mod read_guard;
 mod recover;
+mod remove;
 mod repos_line;
 mod send_user;
 mod sleep;
@@ -29,10 +30,12 @@ mod tooling_launch;
 mod turn_time;
 mod user_message;
 mod wake;
+mod working_copy;
 mod workspace_ops;
 mod workspace_pick;
 
 pub use drain::{UPDATE_RESUME_PROMPT, UpdateResume, is_busy_status};
+pub use remove::{AgentRemoval, UnsavedCheckout};
 pub use workspace_ops::{ReleasedCheckout, RepoSyncOutcome};
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
@@ -71,6 +74,7 @@ pub struct AgentService {
     liveness: Arc<liveness::Liveness>,
     slots: Mutex<slots::Slots>,
     preview: Mutex<Option<Weak<crate::services::PreviewService>>>,
+    commands: Mutex<Option<Weak<crate::services::CommandService>>>,
 }
 
 impl AgentService {
@@ -96,6 +100,7 @@ impl AgentService {
             liveness: Arc::new(liveness::Liveness::default()),
             slots: Mutex::new(slots::Slots::default()),
             preview: Mutex::new(None),
+            commands: Mutex::new(None),
         }
     }
 
@@ -205,8 +210,13 @@ impl AgentService {
         load_agent(&self.deps, id).await
     }
 
+    /// An agent to act on: in `scope` and not removed.
     async fn load_scoped_agent(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
-        scope.check(self.load_agent(id).await?)
+        present(scope.check(self.load_agent(id).await?)?)
+    }
+
+    async fn load_present_agent(&self, id: AgentId) -> AppResult<Agent> {
+        present(self.load_agent(id).await?)
     }
 
     async fn save_agent(&self, agent: Agent) -> AppResult<Agent> {
@@ -282,6 +292,17 @@ fn session_from_map(
 
 async fn load_agent(deps: &Deps, id: AgentId) -> AppResult<Agent> {
     crate::services::lookup::not_found("agent", id.to_string(), deps.agents.get(id).await?)
+}
+
+/// A removed agent is history: it can be read but takes no command, prompt or mail.
+fn present(agent: Agent) -> AppResult<Agent> {
+    if agent.is_removed() {
+        return Err(AppError::Validation(format!(
+            "agent `{}` was removed",
+            agent.name().as_str()
+        )));
+    }
+    Ok(agent)
 }
 
 async fn save_agent(deps: &Deps, agent: Agent) -> AppResult<Agent> {

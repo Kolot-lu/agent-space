@@ -123,7 +123,8 @@ impl MailboxService {
     /// # Errors
     /// Returns [`AppError::NotFound`] when the agent is missing, deliverer or storage failures.
     pub async fn deliver_pending(&self, agent: AgentId) -> AppResult<()> {
-        if !matches!(self.load_agent(agent).await?.status(), AgentStatus::Idle) {
+        let loaded = self.load_agent(agent).await?;
+        if loaded.is_removed() || !matches!(loaded.status(), AgentStatus::Idle) {
             return Ok(());
         }
         self.deliver_if_allowed(agent).await
@@ -165,6 +166,12 @@ impl MailboxService {
                 let agent = self.load_agent(*id).await?;
                 scope.check_ref(&agent)?;
                 ProjectScope::Project(project).check_ref(&agent)?;
+                if agent.is_removed() {
+                    return Err(AppError::Validation(format!(
+                        "agent `{}` was removed and gets no mail",
+                        agent.name().as_str()
+                    )));
+                }
                 Ok(vec![*id])
             }
             Recipient::Role { name } => {

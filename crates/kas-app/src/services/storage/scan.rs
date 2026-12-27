@@ -32,7 +32,7 @@ pub(super) async fn scan_project(
         snapshot.volume_total_bytes,
     )
     .await;
-    let agents = service.deps.agents.list_by_project(project_id).await?;
+    let agents = service.deps.agents.list_all_by_project(project_id).await?;
     let now = service.now();
     let items = classify_nodes(service, &project, snapshot.items, &agents, now).await?;
     let (total_bytes, free_bytes, auto_bytes, keep_bytes) = sum_classes(&items);

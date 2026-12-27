@@ -46,7 +46,8 @@ impl CommandService {
             }
         }
         for (agent, runs) in owners {
-            if self.deps.agents.get(agent).await?.is_some() {
+            let owner = self.deps.agents.get(agent).await?;
+            if owner.is_some_and(|owner| !owner.is_removed()) {
                 // A detached run or a server has nobody who ended a turn to wait for it.
                 let wake = runs.iter().any(|lost| {
                     lost.run.wait() == WaitMode::Notify && lost.run.class() != CommandClass::Server
