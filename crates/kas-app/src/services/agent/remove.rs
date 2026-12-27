@@ -7,7 +7,7 @@ use crate::services::{CommandFilter, CommandService};
 use crate::{AppError, AppEvent, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentId, AgentKind, CommandRun, CommandStatus, DomainError, Killer, RepoCheckout,
-    RepoId, TaskStatus,
+    RepoId, ResumeStatus, Task, TaskStatus,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -44,12 +44,16 @@ impl AgentService {
 
     /// Removes an agent that is not working from its project.
     ///
+    /// Refused while a task of the agent waits for approval, with or without `confirm`: without
+    /// an assignee, approving it would merge nothing.
+    ///
     /// With uncommitted files, commits missing from the default branch or running commands it
     /// only lists them, unless `confirm` is set. Queued commands are cancelled either way, open
     /// permission requests close and unfinished tasks lose their assignee.
     ///
     /// # Errors
-    /// [`AppError::NotFound`], [`AppError::Validation`] for a working or already removed agent,
+    /// [`AppError::NotFound`], [`AppError::Validation`] for a working or already removed agent or one with a task in
+    /// review,
     /// [`AppError::Domain`] for the coordinator, or storage and runtime failures.
     pub async fn remove(
         &self,
@@ -65,6 +69,7 @@ impl AgentService {
         removed
             .remove(self.deps.clock.now())
             .map_err(|err| refused(&agent, err))?;
+        self.refuse_with_work_in_review(&agent).await?;
         let unsaved = self.unsaved_checkouts(&agent).await?;
         let commands = self.commands_of(&agent);
         let running: Vec<CommandRun> = commands
@@ -193,16 +198,45 @@ impl AgentService {
         Ok(())
     }
 
+    async fn refuse_with_work_in_review(&self, agent: &Agent) -> AppResult<()> {
+        let tasks = self.deps.tasks.list_by_project(agent.project_id()).await?;
+        let waiting: Vec<String> = tasks
+            .iter()
+            .filter(|task| task.assignee() == Some(agent.id()) && awaits_approval(task))
+            .map(|task| format!("\"{}\" ({})", task.title().as_str(), task.id()))
+            .collect();
+        if waiting.is_empty() {
+            return Ok(());
+        }
+        Err(AppError::Validation(format!(
+            "agent `{}` has work waiting for approval: {}; approve it or send it back first",
+            agent.name().as_str(),
+            waiting.join(", ")
+        )))
+    }
+
     async fn unassign_open_tasks(&self, agent: &Agent) -> AppResult<()> {
         let tasks = self.deps.tasks.list_by_project(agent.project_id()).await?;
         for mut task in tasks {
-            if task.assignee() == Some(agent.id()) && !matches!(task.status(), TaskStatus::Done) {
+            let open = !matches!(task.status(), TaskStatus::Done) && !awaits_approval(&task);
+            if task.assignee() == Some(agent.id()) && open {
                 task.assign(None);
                 crate::services::lookup::save_task(&self.deps, task).await?;
             }
         }
         Ok(())
     }
+}
+
+/// In review (which covers the merge queue), or blocked and going back there.
+fn awaits_approval(task: &Task) -> bool {
+    matches!(
+        task.status(),
+        TaskStatus::Review
+            | TaskStatus::Blocked {
+                resume_to: ResumeStatus::Review
+            }
+    )
 }
 
 /// Says what to do when the agent is working; other refusals are the domain's own words.

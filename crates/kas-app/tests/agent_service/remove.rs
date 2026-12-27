@@ -11,7 +11,8 @@ use kas_app::{
     RunCommandRequest, UnsavedWork,
 };
 use kas_domain::{
-    CommandClass, CommandStatus, ProjectId, Task, TaskId, TaskSpec, TaskTitle, WaitMode,
+    CommandClass, CommandStatus, ProjectId, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
+    WaitMode,
 };
 use uuid::Uuid;
 
@@ -227,6 +228,66 @@ async fn unfinished_tasks_lose_the_assignee_and_history_keeps_the_name() {
             .iter()
             .any(|event| matches!(event, AppEvent::AgentDeleted { id } if *id == agent.id()))
     );
+}
+
+#[tokio::test]
+async fn work_waiting_for_approval_blocks_removal_even_with_confirm() {
+    let fx = fixture();
+    let (_git, service, agent) = worker(&fx).await;
+    service.stop(ProjectScope::Owner, agent.id()).await.unwrap();
+    let task = |title: &str, commands: &[TaskCommand]| {
+        let mut task = Task::new(
+            TaskId::from_uuid(fx.deps.ids.next_uuid()),
+            agent.project_id(),
+            TaskTitle::new(title).unwrap(),
+            TaskSpec::default(),
+            RoleName::new("core").unwrap(),
+        );
+        task.assign(Some(agent.id()));
+        for command in commands {
+            task.apply(*command).unwrap();
+        }
+        task
+    };
+    let in_review = [TaskCommand::Start, TaskCommand::SubmitForReview];
+    let mut waiting = task("waits for approval", &in_review);
+    let blocked = task(
+        "blocked in review",
+        &[in_review[0], in_review[1], TaskCommand::Block],
+    );
+    let open = task("still open", &[]);
+    for row in [&waiting, &blocked, &open] {
+        fx.deps.tasks.save(row).await.unwrap();
+    }
+
+    for confirm in [false, true] {
+        let err = service
+            .remove(ProjectScope::Owner, agent.id(), confirm)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("waits for approval"), "{err}");
+        assert!(err.contains("blocked in review"), "{err}");
+        assert!(!err.contains("still open"), "{err}");
+    }
+    assert!(!stored(&fx, agent.id()).await.is_removed());
+    for row in [&waiting, &blocked, &open] {
+        let kept = fx.deps.tasks.get(row.id()).await.unwrap().unwrap();
+        assert_eq!(kept.assignee(), Some(agent.id()));
+    }
+
+    waiting.apply(TaskCommand::RequestChanges).unwrap();
+    fx.deps.tasks.save(&waiting).await.unwrap();
+    let mut blocked = blocked;
+    blocked.apply(TaskCommand::Unblock).unwrap();
+    blocked.apply(TaskCommand::RequestChanges).unwrap();
+    fx.deps.tasks.save(&blocked).await.unwrap();
+
+    let done = service
+        .remove(ProjectScope::Owner, agent.id(), false)
+        .await
+        .unwrap();
+    assert!(done.removed);
 }
 
 #[tokio::test]
