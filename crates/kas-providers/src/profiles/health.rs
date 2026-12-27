@@ -1,5 +1,6 @@
 //! Shared [`ProviderHealth`] builders for profile doctor checks.
 
+use crate::cli::{Caller, log_start};
 use crate::process::STATUS_PROBE_TIMEOUT;
 use crate::profiles::path_util::resolve_binary;
 use kas_app::{ProcessSpawner, ProcessSpec, ProviderHealth};
@@ -94,11 +95,13 @@ pub(crate) fn skip_live_login() -> (Option<bool>, Vec<String>, Option<String>) {
 /// Runs `binary` with `args` (stdout and stderr merged, bounded) and parses login.
 pub(crate) async fn probe_cli_logged_in(
     spawner: &dyn ProcessSpawner,
+    provider: &ProviderId,
     binary: PathBuf,
     args: &'static [&'static str],
     command_label: &str,
     parse: fn(&str) -> Option<bool>,
 ) -> Result<bool, String> {
+    log_start(provider, Caller::Health, &binary, args);
     let spec = ProcessSpec::new(binary, env::temp_dir())
         .args(args.iter().copied())
         .merged_output();
@@ -128,7 +131,9 @@ where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = Result<bool, String>>,
 {
-    let version = crate::profiles::path_util::probe_version(spawner, &resolved).await;
+    let version =
+        crate::profiles::path_util::probe_version(spawner, &resolved, &provider, Caller::Health)
+            .await;
     let (logged_in, problems, fix_hint) = if live_provider_check_allowed() {
         finish_login_probe(
             login().await,
@@ -183,6 +188,7 @@ pub(crate) async fn health_for_cli_binary(
         move || {
             probe_cli_logged_in(
                 spawner,
+                parts.provider,
                 resolved_for_probe,
                 status_argv,
                 status_label,

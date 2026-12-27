@@ -166,6 +166,15 @@ impl ProviderProfile {
         self
     }
 
+    /// Moves the binaries to the files of the same name in `dir`.
+    pub(crate) fn look_only_in(&mut self, dir: &std::path::Path) {
+        let moved = |binary: &PathBuf| binary.file_name().map(|name| dir.join(name));
+        if let Some(binary) = moved(&self.binary) {
+            self.binary = binary;
+        }
+        self.headless_binary = self.headless_binary.as_ref().and_then(moved);
+    }
+
     /// Attaches Doctor status/login probe argv as profile data.
     #[must_use]
     pub fn with_status_check(mut self, check: CheckCommand) -> Self {

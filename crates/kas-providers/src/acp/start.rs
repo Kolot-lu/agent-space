@@ -12,6 +12,7 @@ use super::session::{
 };
 use super::spawn::{SpawnPlan, spawn_provider};
 use super::stdio;
+use crate::cli::Caller;
 use crate::error::{ProviderError, ProviderResult};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::schema::ProtocolVersion;
@@ -43,7 +44,13 @@ pub(super) async fn start_session(
     );
     let env_guard = SessionEnvGuard::new(profile.capabilities().env_deny(), &spec);
     let local_offset = registry.local_offset();
-    let process = spawn_provider(registry.spawner().as_ref(), &plan).await?;
+    let process = spawn_provider(
+        registry.spawner().as_ref(),
+        &plan,
+        &spec.model.provider,
+        Caller::Session,
+    )
+    .await?;
     let transport = stdio::process_lines(&process);
     let (ready_tx, ready_rx) =
         oneshot::channel::<ProviderResult<(SessionId, PromptCapabilities)>>();

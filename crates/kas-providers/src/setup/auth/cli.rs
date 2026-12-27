@@ -2,6 +2,7 @@
 
 use super::plan::{LoginArgs, LoginEnv, login_plan, logout_args};
 use super::url::extract_https_url;
+use crate::cli::{Caller, log_start};
 use crate::process::LOGOUT_TIMEOUT;
 use kas_app::{
     AppError, AppResult, CancelFlag, PipedProcess, ProcessSpawner, ProcessSpec, ProviderAuth,
@@ -86,6 +87,7 @@ impl ProviderAuth for CliProviderAuth {
         cancel: CancelFlag,
     ) -> AppResult<SignInStart> {
         let plan = login_plan(provider, binary, self.url_wait)?;
+        log_start(provider, Caller::SignIn, binary, plan.args);
         let child = self
             .spawner
             .spawn(login_spec(binary, plan.args, plan.env))
@@ -114,6 +116,7 @@ impl ProviderAuth for CliProviderAuth {
 
     async fn sign_out_everywhere(&self, provider: &ProviderId, binary: &Path) -> AppResult<()> {
         let args = logout_args(provider)?;
+        log_start(provider, Caller::SignOut, binary, args);
         let spec = ProcessSpec::new(binary, std::env::temp_dir()).args(args.iter().copied());
         let output = self
             .spawner

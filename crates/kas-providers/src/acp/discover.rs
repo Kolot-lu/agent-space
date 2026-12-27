@@ -2,6 +2,7 @@
 
 use super::spawn::{SpawnPlan, spawn_provider};
 use crate::catalog::parse_models_from_session_new;
+use crate::cli::Caller;
 use crate::error::{ProviderError, into_app_result};
 use crate::registry::ProviderRegistry;
 use kas_app::{
@@ -59,7 +60,7 @@ impl AcpModelDiscovery {
     ) -> Result<Vec<ModelOption>, ProviderError> {
         let (temp, plan) = prepare_plan(&self.registry, self.launch.as_ref(), provider).await?;
         let spawner = self.registry.spawner();
-        let result = discover_with_plan(spawner.as_ref(), plan, self.timeout).await;
+        let result = discover_with_plan(spawner.as_ref(), plan, provider, self.timeout).await;
         drop(temp);
         result
     }
@@ -97,10 +98,11 @@ pub(super) fn discovery_tempdir() -> Result<TempDir, ProviderError> {
 async fn discover_with_plan(
     spawner: &dyn ProcessSpawner,
     plan: SpawnPlan,
+    provider: &ProviderId,
     bound: Duration,
 ) -> Result<Vec<ModelOption>, ProviderError> {
     let cwd = plan.cwd.display().to_string();
-    let process = spawn_provider(spawner, &plan).await?;
+    let process = spawn_provider(spawner, &plan, provider, Caller::Discovery).await?;
     let outcome = timeout(bound, run_discovery_rpc(process.as_ref(), cwd)).await;
     super::session::stop_process(process.as_ref()).await;
     match outcome {

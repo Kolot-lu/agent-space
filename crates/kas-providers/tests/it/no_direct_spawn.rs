@@ -49,3 +49,22 @@ fn library_code_has_no_direct_process_api() {
         "spawn through ProcessSpawner instead: {hits:#?}"
     );
 }
+
+/// Every provider process is logged with its caller, so a burst of them can be traced.
+#[test]
+fn every_provider_start_is_logged() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let silent: Vec<_> = library_sources(&src)
+        .into_iter()
+        .filter(|path| !path.ends_with("process.rs") && !path.ends_with("cli.rs"))
+        .filter(|path| {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            let starts = [".spawn(spec)", ".output(spec", ".spawn(login_spec"];
+            starts.iter().any(|call| text.contains(call)) && !text.contains("log_start(")
+        })
+        .collect();
+    assert!(
+        silent.is_empty(),
+        "call log_start before starting: {silent:#?}"
+    );
+}

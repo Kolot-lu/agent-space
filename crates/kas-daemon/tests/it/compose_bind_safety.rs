@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use kas_daemon::ProviderClis;
 use kas_daemon::{ComposeOptions, Config, compose};
 use kas_store::RESTORE_PENDING;
 use std::fs;
@@ -25,6 +26,7 @@ async fn compose_bind_failure_leaves_pending_restore_untouched() {
         .expect("hold port");
     let taken = holder.local_addr().expect("addr");
 
+    let provider_clis = ProviderClis::Isolated(data_dir.join("provider-clis"));
     let options = ComposeOptions {
         config: Config::new(data_dir, "test-token".into(), taken, "fake".into()),
         fake_binary: Some(crate::common::fake_binary()),
@@ -33,6 +35,7 @@ async fn compose_bind_failure_leaves_pending_restore_untouched() {
         local_offset: time::UtcOffset::UTC,
         fake_skills_dir: false,
         preview_ports: None,
+        provider_clis,
     };
     let result = compose(options).await;
     let Err(err) = result else {

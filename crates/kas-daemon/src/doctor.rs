@@ -7,6 +7,7 @@ use kas_app::{
     ProviderSetupState, SettingsRepo, ToolHealth,
 };
 use kas_domain::ProviderId;
+use kas_providers::ProviderClis;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
@@ -15,8 +16,11 @@ use std::sync::Arc;
 ///
 /// # Errors
 /// Returns an error when the connector cannot be built.
-pub async fn run_doctor(fake_binary: Option<PathBuf>) -> anyhow::Result<DoctorReport> {
-    let connector = doctor_connector(fake_binary, None)?;
+pub async fn run_doctor(
+    fake_binary: Option<PathBuf>,
+    clis: &ProviderClis,
+) -> anyhow::Result<DoctorReport> {
+    let connector = doctor_connector(fake_binary, None, clis)?;
     Ok(collect_report(&connector).await)
 }
 
@@ -120,7 +124,11 @@ pub fn format_report(
 /// Returns an error when the connector cannot be built.
 pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec<String>, bool)> {
     let backend = SecretsBackend::from_env()?;
-    let connector = doctor_connector(fake_binary, stored_provider_binaries())?;
+    let connector = doctor_connector(
+        fake_binary,
+        stored_provider_binaries(),
+        &ProviderClis::Installed,
+    )?;
     let report = collect_report(&connector).await;
     let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));
     lines.extend(crate::doctor_env::env_deny_lines(&connector.providers()));

@@ -3,6 +3,7 @@
 use super::discover::{initialize_params, prepare_plan, wait_for_result, write_rpc};
 use super::quota::{QUOTA_REQUEST_TIMEOUT, map_snapshot};
 use super::spawn::spawn_provider;
+use crate::cli::Caller;
 use crate::error::{ProviderError, into_app_result};
 use crate::registry::ProviderRegistry;
 use agent_client_protocol::v1::schema::QuotaStatusResponse;
@@ -32,7 +33,7 @@ impl AcpAccountUsageProbe {
     ) -> Result<Option<AccountUsage>, ProviderError> {
         let (temp, plan) = prepare_plan(&self.registry, self.launch.as_ref(), provider).await?;
         let spawner = self.registry.spawner();
-        let process = spawn_provider(spawner.as_ref(), &plan).await?;
+        let process = spawn_provider(spawner.as_ref(), &plan, provider, Caller::Usage).await?;
         let outcome = timeout(QUOTA_REQUEST_TIMEOUT, read_quota(process.as_ref())).await;
         super::session::stop_process(process.as_ref()).await;
         drop(temp);

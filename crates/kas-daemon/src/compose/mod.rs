@@ -29,6 +29,7 @@ use kas_app::{
     ResourceGovernor, SecretStore, SettingsService,
 };
 use kas_mcp::{McpSurface, TokenRegistry};
+pub use kas_providers::ProviderClis;
 use kas_server::{ShutdownHandle, UiServer};
 use runtime::RuntimeGraph;
 use std::path::PathBuf;
@@ -61,6 +62,9 @@ pub struct ComposeOptions {
     /// Socket and process sources for Preview. Tests inject fakes; production leaves this
     /// `None` and scans the operating system.
     pub preview_ports: Option<kas_app::PreviewPorts>,
+    /// Which provider CLIs this daemon may start. Tests pass
+    /// [`ProviderClis::Isolated`], so they never reach the ones installed on the machine.
+    pub provider_clis: ProviderClis,
 }
 
 /// Optional compose inputs used while building the host adapters.
@@ -71,6 +75,7 @@ pub(crate) struct HostOpts {
     pub local_offset: UtcOffset,
     pub fake_skills_dir: bool,
     pub preview_ports: Option<kas_app::PreviewPorts>,
+    pub provider_clis: ProviderClis,
 }
 
 /// Wired dependency bundle and services, ready to mount and serve.
@@ -173,6 +178,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
         local_offset,
         fake_skills_dir,
         preview_ports,
+        provider_clis,
     } = options;
     let opened = startup::bind_and_open_store(&config).await?;
     let host = wiring::prepare_host(
@@ -186,6 +192,7 @@ pub async fn compose(options: ComposeOptions) -> anyhow::Result<Composed> {
             local_offset,
             fake_skills_dir,
             preview_ports,
+            provider_clis,
         },
     )?;
     let governor = commands::build_resource_governor(

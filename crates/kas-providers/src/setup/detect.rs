@@ -44,6 +44,20 @@ impl SearchRoots {
             extra_bins,
         }
     }
+
+    /// Whether `program` is an installed CLI under these roots: a bare name (searched on
+    /// `PATH`), a file in a searched directory, or a desktop bundle.
+    pub(crate) fn holds(&self, program: &Path) -> bool {
+        let Some(dir) = program.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+            return true;
+        };
+        let local_bin = self.home.join(".local").join("bin");
+        let searched = self.path_dirs.iter().chain(&self.extra_bins);
+        searched
+            .chain([&local_bin])
+            .any(|candidate| candidate == dir)
+            || program.starts_with(self.home.join("Library").join("Application Support"))
+    }
 }
 
 /// Install candidates for `provider`, user installs before a desktop bundle.
@@ -136,6 +150,25 @@ fn push_file(found: &mut Vec<(PathBuf, BinarySource)>, path: PathBuf, source: Bi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn holds_installed_clis_and_nothing_else() {
+        let roots = SearchRoots::new(PathBuf::from("/home/u"), vec![PathBuf::from("/usr/bin")]);
+        for installed in [
+            "cursor-agent",
+            "/usr/bin/opencode",
+            "/home/u/.local/bin/cursor-agent",
+            "/home/u/Library/Application Support/Claude/claude-code/2/claude",
+        ] {
+            assert!(roots.holds(Path::new(installed)), "{installed}");
+        }
+        for own in [
+            "/tmp/stub/cursor-agent",
+            "/home/u/project/target/debug/fake-acp-agent",
+        ] {
+            assert!(!roots.holds(Path::new(own)), "{own}");
+        }
+    }
 
     fn touch(path: &Path) {
         if let Some(parent) = path.parent() {

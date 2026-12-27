@@ -46,7 +46,7 @@ pub use cli::{
     run_service, run_service_io, run_stop, run_stop_io, run_update_cli, run_update_cli_io,
     shutdown_signal,
 };
-pub use compose::{ComposeOptions, Composed, SchemaTooNewError, compose};
+pub use compose::{ComposeOptions, Composed, ProviderClis, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};
 pub use doctor::{format_report, run_doctor, run_doctor_cli};
 pub use fake_binary::resolve_fake_binary;

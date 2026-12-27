@@ -60,7 +60,7 @@ pub(super) async fn load_after_recovery(
     graph.stats.bind_settings(&settings);
     let provider_setup = wiring::build_provider_setup(
         &host.deps,
-        &host.processes,
+        Arc::clone(&host.provider_spawner),
         Arc::clone(&host.settings_repo),
         Arc::clone(&host.secrets),
         host.roots.clone(),

@@ -86,6 +86,7 @@ pub(crate) async fn check_claude(
             };
             probe_cli_logged_in(
                 spawner,
+                provider,
                 claude,
                 &["auth", "status"],
                 "claude auth status",

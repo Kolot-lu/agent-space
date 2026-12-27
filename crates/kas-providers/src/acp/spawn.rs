@@ -1,5 +1,6 @@
 //! Shared provider process spawn for ACP sessions and model discovery (through the injected spawner).
 
+use crate::cli::{Caller, log_start};
 use crate::error::{ProviderError, ProviderResult};
 use crate::limits::LimitDialect;
 use crate::profile::ProviderProfile;
@@ -97,7 +98,10 @@ impl SpawnPlan {
 pub(super) async fn spawn_provider(
     spawner: &dyn ProcessSpawner,
     plan: &SpawnPlan,
+    provider: &ProviderId,
+    caller: Caller,
 ) -> ProviderResult<Arc<dyn PipedProcess>> {
+    log_start(provider, caller, &plan.binary, &plan.args);
     let spec = ProcessSpec::new(&plan.binary, &plan.cwd)
         .args(plan.args.iter().cloned())
         .env(plan.env.iter().cloned())

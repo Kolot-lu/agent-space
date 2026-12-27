@@ -34,6 +34,8 @@ pub(super) struct Host {
     pub connector: Arc<AcpConnector>,
     /// Starts every provider process; [`ProcessTreeSpawner::kill_all`] runs on shutdown.
     pub processes: ProcessTreeSpawner,
+    /// `processes` as provider code sees it (see [`kas_providers::ProviderClis`]).
+    pub provider_spawner: Arc<dyn kas_app::ProcessSpawner>,
     pub mcp_tokens: Arc<TokenRegistry>,
     pub deps: Deps,
     pub preview_ports: Option<kas_app::PreviewPorts>,
@@ -54,7 +56,7 @@ pub(super) fn prepare_host(
         Some(store) => store,
         None => config.secrets_backend.open(&config.data_dir)?,
     };
-    let roots = SearchRoots::host();
+    let roots = opts.provider_clis.search_roots();
     let workspace = GitWorkspace::new(config.worktrees_dir())
         .map_err(|err| anyhow::anyhow!("git workspace: {err}"))?;
     let fake_bin = opts.fake_binary.unwrap_or_else(resolve_fake_binary);
@@ -65,8 +67,10 @@ pub(super) fn prepare_host(
         Some(script),
         opts.local_offset,
         opts.fake_skills_dir,
-    )?
-    .with_spawner(Arc::new(processes.clone()));
+        &opts.provider_clis,
+    )?;
+    let provider_spawner = opts.provider_clis.guard(Arc::new(processes.clone()));
+    let registry = registry.with_spawner(Arc::clone(&provider_spawner));
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
     let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
@@ -97,6 +101,7 @@ pub(super) fn prepare_host(
         fallback,
         connector,
         processes,
+        provider_spawner,
         mcp_tokens,
         deps,
         preview_ports: opts.preview_ports,
@@ -169,7 +174,7 @@ fn wire_worker_completion_gate(app: McpApp, rules: Arc<kas_app::RulesService>) -
 
 pub(super) fn build_provider_setup(
     deps: &Deps,
-    processes: &ProcessTreeSpawner,
+    spawner: Arc<dyn kas_app::ProcessSpawner>,
     settings_repo: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
@@ -187,7 +192,7 @@ pub(super) fn build_provider_setup(
             Arc::new(ProfileProviderSetup::new(
                 settings_repo.clone(),
                 roots,
-                Arc::new(processes.clone()),
+                Arc::clone(&spawner),
             )),
             secrets,
             settings_repo,
@@ -199,7 +204,7 @@ pub(super) fn build_provider_setup(
             },
         )
         .with_auth(ProviderAuthPorts::new(
-            Arc::new(CliProviderAuth::new(Arc::new(processes.clone()))),
+            Arc::new(CliProviderAuth::new(spawner)),
             Arc::new(SystemUrlOpener::new()),
         )),
     ))

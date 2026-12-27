@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use crate::common::compose;
+use kas_daemon::ProviderClis;
 use kas_protocol::{AgentKind, AgentStatus, ClientMessage, NewAgent, PROTOCOL_VERSION, RequestId};
 use kas_server::testing::{
     connect, create_project_and_await_list, create_spawn_and_list_idle, expect_welcome, send_client,
@@ -80,9 +81,19 @@ async fn hello_create_project_spawn_agent_reaches_idle() {
 
 #[tokio::test]
 async fn doctor_fake_ok() {
-    let report = kas_daemon::run_doctor(Some(crate::common::fake_binary()))
+    let dir = tempfile::tempdir().expect("tempdir");
+    let clis = ProviderClis::Isolated(dir.path().to_path_buf());
+    let report = kas_daemon::run_doctor(Some(crate::common::fake_binary()), &clis)
         .await
         .expect("doctor");
+    assert!(
+        report
+            .providers
+            .iter()
+            .filter(|p| p.provider.as_str() != "fake")
+            .all(|p| !p.installed),
+        "only the fake provider may be found: {report:?}"
+    );
     let (lines, ok) = kas_daemon::format_report(&report, |_| true);
     assert!(
         lines

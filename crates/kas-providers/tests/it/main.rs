@@ -1,6 +1,7 @@
 //! Integration tests for agent providers.
 
 mod claude_profile;
+mod cli_isolation;
 mod common;
 mod cursor_profile;
 mod fake_session;

@@ -1,6 +1,7 @@
 //! Runs the provider status commands and parses them with the profile parsers.
 
 use super::auth::{parse_provider_auth, status_args, status_fix_command};
+use crate::cli::{Caller, log_start};
 use crate::process::STATUS_PROBE_TIMEOUT;
 use crate::profiles::probe_version;
 use kas_app::{AccountLabel, AppResult, ProcessSpawner, ProcessSpec, SetupProblem};
@@ -42,8 +43,9 @@ impl ProcessSetupProbe {
         binary: &Path,
     ) -> AppResult<ProbeReport> {
         let spawner = self.spawner.as_ref();
-        let version = probe_version(spawner, binary).await;
+        let version = probe_version(spawner, binary, provider, Caller::Status).await;
         let provider_name = provider.as_str();
+        log_start(provider, Caller::Status, binary, status_args(provider));
         let spec = ProcessSpec::new(binary, std::env::temp_dir())
             .args(status_args(provider).iter().copied())
             .merged_output();

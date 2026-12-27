@@ -1,5 +1,7 @@
 //! Provider registry: lookup profiles by [`ProviderId`] and list model catalogs.
 
+mod isolation;
+
 use crate::catalog::{ModelCatalog, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
 use crate::process::Spawner;
@@ -23,6 +25,8 @@ pub struct ProviderRegistry {
     spawner: Spawner,
     /// Health checks that are running now; every clone of the registry shares them.
     checks: SingleFlight<ProviderHealth>,
+    /// Whether only explicit binaries are used (see [`crate::ProviderClis::Isolated`]).
+    isolated: bool,
 }
 
 impl Default for ProviderRegistry {
@@ -40,6 +44,7 @@ impl ProviderRegistry {
             local_offset: UtcOffset::UTC,
             spawner: Spawner::default(),
             checks: SingleFlight::default(),
+            isolated: false,
         }
     }
 
@@ -246,6 +251,7 @@ impl ProviderRegistry {
                 problems: Vec::new(),
                 fix_hint: None,
             },
+            Ok(profile) if self.isolated => self.isolated_health(profile, chosen).await,
             Ok(profile) => {
                 let check = profile
                     .setup()

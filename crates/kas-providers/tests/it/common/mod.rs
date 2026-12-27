@@ -5,13 +5,15 @@
 pub(crate) mod sanitize;
 
 use kas_app::{ProcessSpawner, ProviderHealth};
-use kas_providers::{AcpConnector, LIVE_PROVIDER_CHECK_ENV};
+use kas_providers::{AcpConnector, LIVE_PROVIDER_CHECK_ENV, ProviderClis};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The real runtime spawner (process groups, tree kill), as the daemon wires it.
+/// The real runtime spawner (process groups, tree kill), as the daemon wires it. It ends the
+/// test process if a test reaches a CLI installed on this machine.
 pub(crate) fn spawner() -> Arc<dyn ProcessSpawner> {
-    Arc::new(kas_runtime::ProcessTreeSpawner::new())
+    let none = ProviderClis::Isolated(std::env::temp_dir().join("no-provider-clis"));
+    none.guard(Arc::new(kas_runtime::ProcessTreeSpawner::new()))
 }
 
 /// [`AcpConnector`] over `registry` with the real spawner.

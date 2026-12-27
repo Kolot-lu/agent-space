@@ -6,12 +6,12 @@ use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
     ConnectCliArgs, DataDirLock, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs,
-    PanicCliArgs, SchemaTooNewError, SecretsBackend, ServeArgs, StopArgs, StopCliArgs, UpdateArgs,
-    UpdateCliArgs, UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar,
-    init_tracing, launch_background, migrate_legacy_data_dir, restart_now, run_backup_list,
-    run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export, run_import, run_pair,
-    run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running, shutdown_signal,
-    start_background, take_keep_running, version_string,
+    PanicCliArgs, ProviderClis, SchemaTooNewError, SecretsBackend, ServeArgs, StopArgs,
+    StopCliArgs, UpdateArgs, UpdateCliArgs, UpdateOptions, compose_with_rollback, default_data_dir,
+    followed_sidecar, init_tracing, launch_background, migrate_legacy_data_dir, restart_now,
+    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
+    run_import, run_pair, run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running,
+    shutdown_signal, start_background, take_keep_running, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -232,6 +232,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         local_offset,
         fake_skills_dir: false,
         preview_ports: None,
+        provider_clis: ProviderClis::Installed,
     })
     .await?;
     let update = composed.update.clone();

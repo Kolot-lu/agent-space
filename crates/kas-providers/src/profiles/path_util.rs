@@ -1,7 +1,9 @@
 //! Shared PATH / version helpers for provider profiles.
 
+use crate::cli::{Caller, log_start};
 use crate::process::VERSION_PROBE_TIMEOUT;
 use kas_app::{ProcessSpawner, ProcessSpec};
+use kas_domain::ProviderId;
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -33,7 +35,13 @@ pub(crate) fn resolve_override_or_path(override_env: &str, binary_name: &str) ->
 }
 
 /// Runs `binary --version` (stdout only, bounded) and returns the first line when successful.
-pub(crate) async fn probe_version(spawner: &dyn ProcessSpawner, binary: &Path) -> Option<String> {
+pub(crate) async fn probe_version(
+    spawner: &dyn ProcessSpawner,
+    binary: &Path,
+    provider: &ProviderId,
+    caller: Caller,
+) -> Option<String> {
+    log_start(provider, caller, binary, &["--version"]);
     let spec = ProcessSpec::new(binary, env::temp_dir()).args(["--version"]);
     let output = spawner.output(spec, VERSION_PROBE_TIMEOUT).await.ok()?;
     if !output.success() {

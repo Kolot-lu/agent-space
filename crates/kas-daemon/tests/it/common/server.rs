@@ -1,6 +1,7 @@
 //! Relay daemon bootstrap helpers for `kas-daemon` integration tests.
 
 use kas_app::testing::InMemorySecretStore;
+use kas_daemon::ProviderClis;
 use kas_daemon::{ComposeOptions, Composed, Config};
 use kas_protocol::{
     AgentKind, ClientMessage, Command, ModelChoice, NewAgent, PROTOCOL_VERSION, PermissionMode,
@@ -86,6 +87,7 @@ pub(crate) fn compose_options_with_script(
     token: &str,
     fake_script: Option<PathBuf>,
 ) -> ComposeOptions {
+    let provider_clis = ProviderClis::Isolated(data_dir.join("provider-clis"));
     ComposeOptions {
         config: Config::new(
             data_dir,
@@ -99,6 +101,7 @@ pub(crate) fn compose_options_with_script(
         local_offset: time::UtcOffset::UTC,
         fake_skills_dir: false,
         preview_ports: None,
+        provider_clis,
     }
 }
 

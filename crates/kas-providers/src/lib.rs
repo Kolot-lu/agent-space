@@ -16,6 +16,7 @@
 mod acp;
 mod attachments;
 mod catalog;
+mod cli;
 mod connector_catalog;
 mod error;
 mod headless;
@@ -33,6 +34,7 @@ pub use catalog::{
     CatalogSource, ModelCatalog, ModelCatalogEntry, catalog_snapshot, parse_models_from_acp_jsonl,
     parse_models_from_session_new,
 };
+pub use cli::ProviderClis;
 pub use error::ProviderError;
 pub use headless::{
     HeadlessConnector, RoutingConnector, extract_session_id, parse_headless_fixture,

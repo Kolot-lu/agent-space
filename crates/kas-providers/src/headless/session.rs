@@ -1,5 +1,6 @@
 //! Live headless session: one CLI process per prompt.
 
+use crate::cli::{Caller, log_start};
 use crate::error::{ProviderError, ProviderResult, into_app_result};
 use crate::headless::parse::{extract_session_id, parse_headless_ndjson_at};
 use crate::profile::ProviderProfile;
@@ -69,6 +70,13 @@ impl HeadlessSession {
         }
         let override_binary = self.binary_override.clone();
         let binary = override_binary.unwrap_or_else(|| self.profile.headless_binary().clone());
+        // The settings, prompt and resume id stay out of the log.
+        log_start(
+            self.profile.provider(),
+            Caller::Session,
+            &binary,
+            self.profile.headless_args(),
+        );
         let mut spec = ProcessSpec::new(binary, &self.cwd)
             .args(self.profile.headless_args().iter().cloned())
             .args(self.extra_args.iter().cloned())

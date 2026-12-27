@@ -15,6 +15,7 @@ mod specs;
 pub use claude::resolve_claude_acp_binary;
 pub use cursor::resolve_cursor_agent_binary;
 pub use health::LIVE_PROVIDER_CHECK_ENV;
+pub(crate) use health::{installed_health, missing_binary_health};
 pub use opencode::resolve_opencode_binary;
 pub(crate) use path_util::{probe_version, resolve_env_override};
 pub(crate) use specs::setup_spec_for;
