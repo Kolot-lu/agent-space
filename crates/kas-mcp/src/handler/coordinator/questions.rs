@@ -2,7 +2,7 @@
 
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
-use crate::handler::question_fmt::format_question_line;
+use crate::handler::question_fmt::{format_question_full, format_question_line};
 use crate::handler::tool_prelude::*;
 use crate::resolve::{project_scope, require_coord_caller};
 use kas_app::SaveAs;
@@ -19,6 +19,9 @@ pub(crate) struct ListQuestionsArgs {
     /// When true (default), only open and escalated questions.
     #[serde(default = "default_open_only")]
     pub open_only: bool,
+    /// Return only this question, with its full text, context and answer.
+    #[serde(default)]
+    pub id: Option<String>,
 }
 
 fn default_open_only() -> bool {
@@ -56,7 +59,9 @@ pub(crate) struct EscalateQuestionArgs {
 #[tool_router(router = coord_questions_router, vis = "pub(crate)")]
 impl McpHandler {
     /// Lists questions in the caller's project.
-    #[tool(description = "List coordinator questions (open only by default)")]
+    #[tool(
+        description = "List coordinator questions (open only by default), text shortened. id=<question id> returns one in full."
+    )]
     async fn list_questions(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -66,6 +71,16 @@ impl McpHandler {
         let Some(questions) = self.app.questions() else {
             return Ok(text_err("questions are not available"));
         };
+        if let Some(raw) = args.id.as_deref() {
+            let id = match parse_question_id(raw) {
+                Ok(id) => id,
+                Err(text) => return Ok(text_err(text)),
+            };
+            return Ok(match questions.get(project_scope(&caller), id).await {
+                Ok(question) => text_ok(format_question_full(&self.app, &question).await),
+                Err(err) => app_err(&err),
+            });
+        }
         match questions
             .list(caller.project_id, args.open_only, LIST_LIMIT)
             .await

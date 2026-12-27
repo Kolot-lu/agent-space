@@ -219,3 +219,10 @@ pub(crate) fn parse_task_command(raw: &str) -> Result<TaskCommand, McpError> {
         other => Err(bad_args(format!("unknown task command: {other}"))),
     }
 }
+
+/// Parse a mailbox message id.
+pub(crate) fn parse_message_id(raw: &str) -> Result<kas_domain::MessageId, rmcp::ErrorData> {
+    raw.trim()
+        .parse()
+        .map_err(|_| crate::format::bad_args(format!("invalid message id: {raw}")))
+}

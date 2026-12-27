@@ -9,7 +9,7 @@ use crate::handler::tool_prelude::*;
 use crate::resolve::require_worker_caller;
 use crate::tools::args::{AskCoordinatorArgs, CompleteTaskArgs, NoteArgs};
 use kas_app::AppError;
-use kas_domain::{AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender};
+use kas_domain::{AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender, TaskStatus};
 
 #[tool_router(router = worker_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -32,7 +32,7 @@ impl McpHandler {
     }
 
     /// Returns the task assigned to the calling worker, if any.
-    #[tool(description = "Get the task assigned to the calling worker")]
+    #[tool(description = "Get the tasks assigned to the calling worker, with descriptions")]
     async fn get_my_task(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -250,6 +250,17 @@ async fn save_learnings(
     }
 }
 
+/// The task line, then the whole description of a task that is not done.
+fn described_task(task: &kas_domain::Task) -> String {
+    let mut text = format_task(task);
+    let description = &task.spec().description;
+    if *task.status() != TaskStatus::Done && !description.is_empty() {
+        text.push('\n');
+        text.push_str(description);
+    }
+    text
+}
+
 /// Each task line followed by the task's pull-request and issue links, when it has any.
 async fn with_forge_links(
     handler: &McpHandler,
@@ -257,7 +268,7 @@ async fn with_forge_links(
     tasks: &[kas_domain::Task],
 ) -> Vec<String> {
     let Some(forge) = handler.app.forge() else {
-        return tasks.iter().map(format_task).collect();
+        return tasks.iter().map(described_task).collect();
     };
     let repos = match handler.app.projects().get(caller.project_id).await {
         Ok(project) => project
@@ -273,7 +284,7 @@ async fn with_forge_links(
     };
     let mut lines = Vec::new();
     for task in tasks {
-        let mut line = format_task(task);
+        let mut line = described_task(task);
         if let Ok(links) = forge.task_links(task.id()).await
             && let Some(extra) = format_task_links(&links, &names)
         {

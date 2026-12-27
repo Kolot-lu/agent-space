@@ -3,6 +3,7 @@
 use crate::app::McpApp;
 use kas_app::AskResult;
 use kas_domain::{AnswerSource, Question, QuestionStatus};
+use std::fmt::Write as _;
 
 /// Formats an [`AskResult`] for the worker.
 pub(crate) async fn format_ask_result(app: &McpApp, result: AskResult) -> String {
@@ -31,15 +32,44 @@ pub(crate) async fn format_ask_result(app: &McpApp, result: AskResult) -> String
     }
 }
 
-/// One list line: `<id> <asker> <status> <text ≤ 80>`.
+/// Characters of a question shown in the list.
+const SNIPPET_CHARS: usize = 80;
+
+/// One list line: `<id> <asker> <status> <text>`, naming the full-text call when cut.
 pub(crate) async fn format_question_line(app: &McpApp, question: &Question) -> String {
     let asker = agent_label(app, question.asker()).await;
-    let snippet: String = question.text().chars().take(80).collect();
+    let mut snippet: String = question.text().chars().take(SNIPPET_CHARS).collect();
+    if snippet.len() != question.text().len() || question.context().is_some() {
+        let _ = write!(
+            snippet,
+            "… (full text: list_questions id={})",
+            question.id()
+        );
+    }
     format!(
         "{} {asker} {} {snippet}",
         question.id(),
         question.status().name()
     )
+}
+
+/// A question with its whole text, context and answer.
+pub(crate) async fn format_question_full(app: &McpApp, question: &Question) -> String {
+    let asker = agent_label(app, question.asker()).await;
+    let mut text = format!(
+        "{} {asker} {}\n{}",
+        question.id(),
+        question.status().name(),
+        question.text()
+    );
+    if let Some(context) = question.context() {
+        let _ = write!(text, "\n\ncontext:\n{context}");
+    }
+    if let Some(answer) = question.stored_answer() {
+        let source = source_label(app, answer.source()).await;
+        let _ = write!(text, "\n\nanswer ({source}):\n{}", answer.text());
+    }
+    text
 }
 
 /// Open blocking question line for `get_agent_activity`, if any.

@@ -1,14 +1,15 @@
 //! Tools available to both coordinator and worker.
 
 use crate::format::{
-    SessionNote, app_err, format_agent_with_limits, format_message, map_app_list, map_app_result,
-    text_err, text_ok,
+    SessionNote, app_err, format_agent_with_limits, format_message_full, format_message_page,
+    map_app_list, map_app_result, text_err, text_ok,
 };
 use crate::handler::McpHandler;
 use crate::handler::message_target::{check_target_in_project, parse_message_target};
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    caller_from_ctx, parse_attachment_id, parse_message_kind, parse_recipient, project_scope,
+    caller_from_ctx, parse_attachment_id, parse_message_id, parse_message_kind, parse_recipient,
+    project_scope,
 };
 use crate::tools::args::{ReadInboxArgs, SendMessageArgs};
 use kas_app::MessageDraft;
@@ -97,21 +98,42 @@ impl McpHandler {
     }
 
     /// Reads the caller's inbox.
-    #[tool(description = "Read the caller's mailbox inbox")]
+    #[tool(
+        description = "Read the caller's mailbox inbox with full bodies. A long inbox is paged: pass after=<message id> for the next messages, or id=<message id> for one message."
+    )]
     async fn read_inbox(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<ReadInboxArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = caller_from_ctx(&ctx, &self.tokens)?;
-        Ok(map_app_list(
-            self.app
-                .mailbox()
-                .inbox(caller.agent_id, args.unread_only)
-                .await,
-            "(empty inbox)",
-            format_message,
-        ))
+        let id = args.id.as_deref().map(parse_message_id).transpose()?;
+        let after = args.after.as_deref().map(parse_message_id).transpose()?;
+        // One message by id may already be read, so look through the whole inbox.
+        let unread_only = args.unread_only && id.is_none();
+        let messages = match self.app.mailbox().inbox(caller.agent_id, unread_only).await {
+            Ok(messages) => messages,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        if let Some(id) = id {
+            return Ok(match messages.iter().find(|message| message.id() == id) {
+                Some(message) => text_ok(format_message_full(message)),
+                None => text_err(format!("message `{id}` is not in your inbox")),
+            });
+        }
+        let start = match after {
+            Some(after) => match messages.iter().position(|message| message.id() == after) {
+                Some(index) => index + 1,
+                None => return Ok(text_err(format!("message `{after}` is not in this list"))),
+            },
+            None => 0,
+        };
+        let rest = messages.get(start..).unwrap_or_default();
+        Ok(if rest.is_empty() {
+            text_ok("(empty inbox)")
+        } else {
+            text_ok(format_message_page(rest))
+        })
     }
 
     /// Lists tasks in the caller's project.

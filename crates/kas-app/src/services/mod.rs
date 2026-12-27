@@ -87,7 +87,9 @@ pub use limit::{
     BACKOFF_MINUTES, CONTINUE_PROMPT, Delay, FOLLOW_UP_GAP, InstantDelay, LimitService,
     RESET_GRACE, RecordingDelay, TokioDelay,
 };
-pub use mailbox::{DeliveryPolicy, MailboxService, MessageDraft};
+pub use mailbox::{
+    DeliveryPolicy, MESSAGE_REPLY_CAP, MailboxService, MessageDraft, subject_repeats_body,
+};
 pub use mailbox_notifier::MailboxNotifier;
 pub use memory::{
     AgentSummarizer, IndexReport, MemoryDeps, MemoryHitView, MemorySearchPage, MemoryService,

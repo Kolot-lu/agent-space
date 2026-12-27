@@ -1,7 +1,9 @@
 //! One-line summaries for tasks, messages, permissions and projects.
 
 use super::format_sender;
+use kas_app::{MESSAGE_REPLY_CAP, subject_repeats_body};
 use kas_domain::{Message, MessageKind, PermissionRequest, Project, Task, TaskStatus};
+use std::fmt::Write as _;
 
 /// One-line task summary.
 #[must_use]
@@ -19,17 +21,63 @@ pub(crate) fn format_task(task: &Task) -> String {
     )
 }
 
-/// One-line message summary (body truncated).
+/// Characters of a body shown in the project timeline.
+const TIMELINE_BODY_CHARS: usize = 120;
+
+/// One-line timeline entry: a short body, with the call that returns the rest.
 #[must_use]
 pub(crate) fn format_message(message: &Message) -> String {
-    let body = truncate(message.body(), 120);
+    let mut body = truncate(message.body(), TIMELINE_BODY_CHARS);
+    if body.len() != message.body().len() {
+        let _ = write!(body, " (full text: list_messages id={})", message.id());
+    }
+    message_line(message, &body)
+}
+
+/// A message with its whole body.
+#[must_use]
+pub(crate) fn format_message_full(message: &Message) -> String {
+    message_line(message, message.body())
+}
+
+/// Whole messages from the start of `messages`, up to [`MESSAGE_REPLY_CAP`] bytes and at
+/// least one; says how many are left and how to get them.
+#[must_use]
+pub(crate) fn format_message_page(messages: &[Message]) -> String {
+    let mut text = String::new();
+    let mut last = None;
+    for (index, message) in messages.iter().enumerate() {
+        let entry = format_message_full(message);
+        if let Some(after) = last
+            && text.len() + entry.len() > MESSAGE_REPLY_CAP
+        {
+            let left = messages.len() - index;
+            let _ = write!(
+                text,
+                "\n{left} more message(s) not shown: read_inbox after={after} (same unread_only) for the next ones"
+            );
+            break;
+        }
+        if last.is_some() {
+            text.push('\n');
+        }
+        text.push_str(&entry);
+        last = Some(message.id());
+    }
+    text
+}
+
+fn message_line(message: &Message, body: &str) -> String {
+    let subject = if subject_repeats_body(message) {
+        String::new()
+    } else {
+        format!("subject={} ", message.subject())
+    };
     format!(
-        "id={} kind={} from={} subject={} body={}",
+        "id={} kind={} from={} {subject}body={body}",
         message.id(),
         format_message_kind(message.kind()),
         format_sender(message.from()),
-        message.subject(),
-        body
     )
 }
 

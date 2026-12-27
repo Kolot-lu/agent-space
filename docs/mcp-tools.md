@@ -70,10 +70,12 @@ No parameters.
 
 Roles: coordinator, worker.
 
-Read the caller's mailbox inbox
+Read the caller's mailbox inbox with full bodies. A long inbox is paged: pass after=<message id> for the next messages, or id=<message id> for one message.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| `after` | string | no | Continue a long inbox after this message id. |
+| `id` | string | no | Return only this message of yours, in full. |
 | `unread_only` | boolean | no | When true, only unread messages. |
 
 ### send_message
@@ -140,7 +142,7 @@ No parameters.
 
 Roles: worker.
 
-Get the task assigned to the calling worker
+Get the tasks assigned to the calling worker, with descriptions
 
 No parameters.
 
@@ -428,10 +430,11 @@ No parameters.
 
 Roles: coordinator.
 
-List project mailbox messages (newest first; limit default 50, max 500)
+List project mailbox messages, oldest of the newest `limit` first (default 50, max 500), bodies shortened. id=<message id> returns one message in full.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| `id` | string | no | Return only this message of the project, in full. |
 | `limit` | integer | no | Maximum number of messages (default 50, max 500). |
 
 ### list_models
@@ -631,10 +634,11 @@ No parameters.
 
 Roles: coordinator.
 
-List coordinator questions (open only by default)
+List coordinator questions (open only by default), text shortened. id=<question id> returns one in full.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| `id` | string | no | Return only this question, with its full text, context and answer. |
 | `open_only` | boolean | no | When true (default), only open and escalated questions. |
 
 ## Memory

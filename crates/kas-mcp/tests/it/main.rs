@@ -8,6 +8,7 @@ mod commands_secrets;
 mod common;
 mod exec_resolve;
 mod forge;
+mod full_text;
 mod gate;
 mod limits;
 mod mcp_http;

@@ -44,7 +44,8 @@ pub(crate) use storage::{
     format_cleanup_outcome, format_released, format_repo_sync, format_storage_report,
 };
 pub(crate) use summary::{
-    format_icon, format_message, format_permission, format_project_overview, format_task,
+    format_icon, format_message, format_message_full, format_message_page, format_permission,
+    format_project_overview, format_task,
 };
 
 /// MCP text form of a mailbox sender: `agent:<id>`, `user` or `system`.

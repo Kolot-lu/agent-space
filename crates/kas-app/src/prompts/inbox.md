@@ -3,7 +3,7 @@
 Unread mailbox items were delivered into this turn. Process them before new work.
 
 ## How to read
-1. Call `read_inbox(unread_only=true)` if the prompt summary is incomplete.
+1. A cut line names the call that returns the full text (`read_inbox` with that `id`).
 2. Order: Questions and Reports first, then ordinary messages, then low-priority noise.
 3. For each item note sender, kind, subject, and whether a reply or task update is required.
 

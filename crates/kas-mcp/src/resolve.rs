@@ -10,9 +10,10 @@ pub(crate) use crate::resolve_ids::{parse_phase_id, parse_plan_node_id, resolve_
 pub(crate) use crate::resolve_parse::{
     DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_agent_id, parse_agent_kind,
     parse_agent_name, parse_attachment_id, parse_command_class, parse_command_id,
-    parse_isolation_mode, parse_memory_record_id, parse_message_kind, parse_model_choice,
-    parse_permission_mode, parse_reasoning_effort, parse_recipient, parse_role_name,
-    parse_task_command, parse_task_id, parse_task_title, parse_wait_mode, permission_mode_rank,
+    parse_isolation_mode, parse_memory_record_id, parse_message_id, parse_message_kind,
+    parse_model_choice, parse_permission_mode, parse_reasoning_effort, parse_recipient,
+    parse_role_name, parse_task_command, parse_task_id, parse_task_title, parse_wait_mode,
+    permission_mode_rank,
 };
 
 /// Resolves the bearer-bound caller from the HTTP request parts rmcp injects.

@@ -3,12 +3,13 @@
 use crate::app::McpApp;
 use crate::format::{
     SessionNote, app_err, format_agent, format_agent_activity, format_agent_event, format_message,
-    map_app_list, map_app_result, text_err, text_ok,
+    format_message_full, map_app_list, map_app_result, text_err, text_ok,
 };
 use crate::handler::{McpHandler, tool_prelude::*};
 use crate::resolve::{
-    DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_permission_mode,
-    permission_mode_rank, project_scope, require_coord_agent, require_coord_caller,
+    DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_message_id,
+    parse_permission_mode, permission_mode_rank, project_scope, require_coord_agent,
+    require_coord_caller,
 };
 use crate::tools::args::{
     AgentRefArgs, GetAgentOutputArgs, ListMessagesArgs, SetAgentModelArgs, SetPermissionModeArgs,
@@ -104,13 +105,25 @@ impl McpHandler {
     }
 
     /// Project mailbox timeline (newest first).
-    #[tool(description = "List project mailbox messages (newest first; limit default 50, max 500)")]
+    #[tool(
+        description = "List project mailbox messages, oldest of the newest `limit` first (default 50, max 500), bodies shortened. id=<message id> returns one message in full."
+    )]
     async fn list_messages(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<ListMessagesArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
+        if let Some(raw) = args.id.as_deref() {
+            let id = parse_message_id(raw)?;
+            return Ok(match self.app.deps().messages.get(id).await {
+                Ok(Some(message)) if message.project_id() == caller.project_id => {
+                    text_ok(format_message_full(&message))
+                }
+                Ok(_) => text_err(format!("message `{id}` is not in this project")),
+                Err(err) => app_err(&err),
+            });
+        }
         let limit = capped_limit(args.limit, DEFAULT_LIST_LIMIT);
         match self
             .app

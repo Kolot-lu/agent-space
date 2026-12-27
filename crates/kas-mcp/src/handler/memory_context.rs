@@ -1,7 +1,7 @@
 //! `get_task_context`: coordinator any project task, worker only the assigned task.
 
 use crate::auth::ToolsetKind;
-use crate::format::{app_err, map_app_result, text_err, text_ok};
+use crate::format::{app_err, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{caller_from_ctx, parse_task_id, project_scope};
@@ -33,13 +33,30 @@ impl McpHandler {
             Ok(id) => id,
             Err(result) => return Ok(result),
         };
-        Ok(map_app_result(
-            self.app
-                .context()
-                .build(project_scope(&caller), task_id, None)
-                .await,
-            |pack| text_ok(pack.render()),
-        ))
+        let pack = self
+            .app
+            .context()
+            .build(project_scope(&caller), task_id, None)
+            .await;
+        let mut text = match pack {
+            Ok(pack) => pack.render(),
+            Err(err) => return Ok(app_err(&err)),
+        };
+        if caller.toolset == ToolsetKind::Worker {
+            match self.app.tasks().get(project_scope(&caller), task_id).await {
+                Ok(task) => append_cut_description(&mut text, &task.spec().description),
+                Err(err) => return Ok(app_err(&err)),
+            }
+        }
+        Ok(text_ok(text))
+    }
+}
+
+/// The pack budgets the task card; its assignee still gets the whole description.
+fn append_cut_description(text: &mut String, description: &str) {
+    if !text.contains(description) {
+        text.push_str("\n## Full task description\n");
+        text.push_str(description);
     }
 }
 
@@ -75,24 +92,25 @@ async fn coordinator_task(
     }
 }
 
+/// A worker may read any task assigned to it; without an id, the first one.
 async fn worker_task(
     app: &crate::app::McpApp,
     project: ProjectId,
     agent: AgentId,
     raw: Option<&str>,
 ) -> Result<Result<TaskId, CallToolResult>, McpError> {
-    let assigned = match assigned_task_id(app, project, agent).await {
-        Ok(id) => id,
+    let assigned = match assigned_task_ids(app, project, agent).await {
+        Ok(ids) => ids,
         Err(err) => return Ok(Err(app_err(&err))),
     };
-    let Some(assigned) = assigned else {
+    let Some(first) = assigned.first().copied() else {
         return Ok(Err(text_ok("no assigned task")));
     };
     let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
-        return Ok(Ok(assigned));
+        return Ok(Ok(first));
     };
     let id = parse_task_id(raw)?;
-    if id != assigned {
+    if !assigned.contains(&id) {
         return Ok(Err(app_err(&AppError::NotFound {
             entity: "task",
             id: id.to_string(),
@@ -101,14 +119,27 @@ async fn worker_task(
     Ok(Ok(id))
 }
 
+/// The first task assigned to `agent`.
 pub(crate) async fn assigned_task_id(
     app: &crate::app::McpApp,
     project: ProjectId,
     agent: AgentId,
 ) -> Result<Option<TaskId>, AppError> {
+    Ok(assigned_task_ids(app, project, agent)
+        .await?
+        .into_iter()
+        .next())
+}
+
+async fn assigned_task_ids(
+    app: &crate::app::McpApp,
+    project: ProjectId,
+    agent: AgentId,
+) -> Result<Vec<TaskId>, AppError> {
     let tasks = app.tasks().list(project).await?;
     Ok(tasks
         .into_iter()
-        .find(|task| task.assignee() == Some(agent))
-        .map(|task| task.id()))
+        .filter(|task| task.assignee() == Some(agent))
+        .map(|task| task.id())
+        .collect())
 }

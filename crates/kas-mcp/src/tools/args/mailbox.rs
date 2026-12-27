@@ -51,11 +51,20 @@ pub(crate) struct ReadInboxArgs {
     /// When true, only unread messages.
     #[serde(default)]
     pub unread_only: bool,
+    /// Return only this message of yours, in full.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Continue a long inbox after this message id.
+    #[serde(default)]
+    pub after: Option<String>,
 }
 
 /// `list_messages` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct ListMessagesArgs {
+    /// Return only this message of the project, in full.
+    #[serde(default)]
+    pub id: Option<String>,
     /// Maximum number of messages (default 50, max 500).
     #[serde(default)]
     pub limit: Option<u32>,
