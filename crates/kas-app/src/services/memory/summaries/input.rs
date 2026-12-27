@@ -94,7 +94,12 @@ fn spread_by_folder(symbols: Vec<Symbol>, max: usize) -> Vec<Symbol> {
     let mut placed: Vec<(usize, Symbol)> = symbols
         .into_iter()
         .map(|symbol| {
-            let top = symbol.path.split('/').next().unwrap_or_default().to_owned();
+            // Files at the repository root share one turn.
+            let top = symbol
+                .path
+                .split_once('/')
+                .map_or("", |(top, _)| top)
+                .to_owned();
             let turn = seen.entry(top).or_default();
             *turn += 1;
             (*turn, symbol)
@@ -145,5 +150,37 @@ fn child_of(folder: &str, file: &str) -> Option<String> {
         Some(name.to_owned())
     } else {
         Some(format!("{folder}/{name}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spread_by_folder;
+    use kas_domain::{Symbol, SymbolKind};
+
+    fn symbol(path: &str) -> Symbol {
+        Symbol {
+            name: path.to_owned(),
+            qualified: path.to_owned(),
+            kind: SymbolKind::Function,
+            path: path.to_owned(),
+            repo: None,
+            line_start: 1,
+            line_end: 1,
+            signature: String::new(),
+            doc: None,
+            body: String::new(),
+            rank: 0.0,
+        }
+    }
+
+    #[test]
+    fn each_folder_gets_a_turn_and_root_files_share_one() {
+        let ranked = ["app/a.ts", "app/b.ts", "x.rs", "y.rs", "crates/c.rs"];
+        let picked: Vec<String> = spread_by_folder(ranked.map(symbol).to_vec(), 3)
+            .into_iter()
+            .map(|item| item.path)
+            .collect();
+        assert_eq!(picked, ["app/a.ts", "x.rs", "crates/c.rs"]);
     }
 }
