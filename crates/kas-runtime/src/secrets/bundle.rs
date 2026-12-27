@@ -13,12 +13,14 @@
 //! Values stored before the bundle existed sit in per-key keychain items. They are read
 //! lazily on the first [`SecretStore::get`] of that key and copied into the bundle; the old
 //! item is left alone. A key found missing there is remembered in the bundle, so each legacy
-//! item is looked up at most once. [`SecretStore::get_loaded`] never reads them.
+//! item is looked up at most once. A legacy read the keychain refuses (a denied prompt) is
+//! not repeated by this process. [`SecretStore::get_loaded`] never reads them.
 
 use super::bundle_data::{BundleData, format_key, parse_key, storage, to_value};
 use super::cipher::{KEY_LEN, decrypt, encrypt, random_key, write_atomic};
 use kas_app::{AppError, AppResult, SecretStore};
 use kas_domain::{SecretKey, SecretValue};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
@@ -35,8 +37,9 @@ pub struct KeychainBundleStore<P> {
     dir: PathBuf,
     state: Mutex<Phase>,
     opened: Condvar,
-    /// Serializes legacy keychain reads so one item never prompts twice at once.
-    legacy: Mutex<()>,
+    /// Serializes legacy keychain reads so one item never prompts twice at once, and holds
+    /// the keys whose read failed: they are not asked for again.
+    legacy: Mutex<BTreeSet<String>>,
 }
 
 enum Phase {
@@ -59,7 +62,7 @@ impl<P> KeychainBundleStore<P> {
             dir: dir.to_path_buf(),
             state: Mutex::new(Phase::Locked),
             opened: Condvar::new(),
-            legacy: Mutex::new(()),
+            legacy: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -190,11 +193,18 @@ impl<P: SecretStore> KeychainBundleStore<P> {
     /// Copies a legacy per-key item into the bundle, or remembers that there is none. The old
     /// item stays. The keychain read runs without the state lock.
     fn adopt_legacy(&self, key: &SecretKey) -> AppResult<Option<SecretValue>> {
-        let _one_at_a_time = lock(&self.legacy);
+        let mut refused = lock(&self.legacy);
         if let Some(decided) = self.with_open(|bundle| decided_in(bundle, key))? {
             return Ok(decided);
         }
-        let found = self.keychain.get(key)?;
+        if refused.contains(key.as_str()) {
+            return Err(storage(
+                "the keychain did not give this value; restart to be asked again".to_owned(),
+            ));
+        }
+        let found = self.keychain.get(key).inspect_err(|_| {
+            refused.insert(key.as_str().to_owned());
+        })?;
         self.with_open(|bundle| {
             if let Some(decided) = decided_in(bundle, key)? {
                 return Ok(decided);

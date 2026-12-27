@@ -15,6 +15,8 @@ struct CountingKeychain {
     inner: InMemorySecretStore,
     reads: Mutex<Vec<String>>,
     writes: AtomicUsize,
+    /// Reads of everything but the key item fail, like a denied prompt.
+    deny_legacy: std::sync::atomic::AtomicBool,
 }
 
 impl CountingKeychain {
@@ -34,6 +36,9 @@ struct Shared(Arc<CountingKeychain>);
 impl SecretStore for Shared {
     fn get(&self, key: &SecretKey) -> AppResult<Option<SecretValue>> {
         self.0.reads.lock().unwrap().push(key.as_str().to_owned());
+        if self.0.deny_legacy.load(Ordering::SeqCst) && *key != SecretKey::vault_bundle_key() {
+            return Err(kas_app::AppError::Storage("denied".to_owned()));
+        }
         self.0.inner.get(key)
     }
 
@@ -218,4 +223,13 @@ fn start_touches_only_the_vault_item() {
         ["vault"],
         "one keychain read at start, no legacy items"
     );
+}
+
+#[test]
+fn a_refused_legacy_read_is_not_asked_again() {
+    let (_dir, keychain, store, legacy) = with_legacy();
+    keychain.0.deny_legacy.store(true, Ordering::SeqCst);
+    assert!(store.get(&legacy).is_err());
+    assert!(store.get(&legacy).is_err());
+    assert_eq!(keychain.0.reads_of(&legacy), 1);
 }

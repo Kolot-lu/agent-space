@@ -24,6 +24,8 @@ impl KeyringSecretStore {
     }
 
     fn entry(&self, key: &SecretKey) -> Result<keyring::Entry, keyring::Error> {
+        // Every call may show a password prompt; the item name (never the value) says which.
+        tracing::info!(item = key.as_str(), "secrets: keychain call");
         keyring::Entry::new(&self.service, key.as_str())
     }
 }

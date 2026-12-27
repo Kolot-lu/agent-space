@@ -11,6 +11,7 @@ mod daemon_smoke;
 mod forge_compose;
 mod isolation;
 mod kas_exec;
+mod keychain_start;
 mod mailbox_delivery;
 mod mcp_streamable_session;
 mod memory_compose;
