@@ -1,5 +1,7 @@
 //! Build daemon binaries and launch the nsh desktop app.
 
+mod run_folder;
+
 use crate::args::default_jobs;
 use crate::run::{
     self, Error, cargo_with_jobs, run_command, run_command_status, tool_is_available,
@@ -30,7 +32,7 @@ const INHERITED_LIVE_ENV: [&str; 7] = [
 /// The daemon's data dir lock (`kas-daemon`): held while this checkout's daemon runs.
 const DAEMON_LOCK_FILE: &str = "daemon.lock";
 
-/// Build `kas` and `fake-acp-agent`, then start the app with those binaries on `PATH`.
+/// Build `kas` and `fake-acp-agent`, then start the app with copies of them on `PATH`.
 /// `isolated` gives the app its own data dir, ports and secret store.
 pub(crate) fn run_app(release: bool, isolated: bool) -> Result<ExitCode, Error> {
     if !tool_is_available("nsh") {
@@ -59,10 +61,14 @@ pub(crate) fn run_app(release: bool, isolated: bool) -> Result<ExitCode, Error> 
     }
     build.current_dir(&workspace);
     run_command("build", build)?;
+    let target = target_dir(&workspace);
+    let profile = if release { "release" } else { "debug" };
+    let binaries = run_folder::run_folder(&target, profile, isolated);
+    run_folder::stage(&target.join(profile), &binaries)?;
     let mut app = Command::new("nsh");
     app.args(["run", ".", "--target", host]);
     app.current_dir(workspace.join("app"));
-    app.env("PATH", prefixed_path(&artifact_dir(&workspace, release))?);
+    app.env("PATH", prefixed_path(&binaries)?);
     if let Some(instance) = instance {
         isolate(&mut app, &instance)?;
     }
@@ -183,12 +189,10 @@ fn isolate(app: &mut Command, instance: &IsolatedInstance) -> Result<(), Error> 
     Ok(())
 }
 
-fn artifact_dir(workspace: &Path, release: bool) -> PathBuf {
-    let profile = if release { "release" } else { "debug" };
-    match env::var_os("CARGO_TARGET_DIR") {
-        Some(dir) => PathBuf::from(dir).join(profile),
-        None => workspace.join("target").join(profile),
-    }
+/// Cargo's target folder; a relative `CARGO_TARGET_DIR` counts from the build's folder.
+fn target_dir(workspace: &Path) -> PathBuf {
+    env::var_os("CARGO_TARGET_DIR")
+        .map_or_else(|| workspace.join("target"), |dir| workspace.join(dir))
 }
 
 fn prefixed_path(bin_dir: &Path) -> Result<OsString, Error> {
