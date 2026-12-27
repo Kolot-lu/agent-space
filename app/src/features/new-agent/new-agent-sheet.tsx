@@ -40,7 +40,7 @@ export type NewAgentSheetProps = {
  * Dialog to name a worker, pick a role/model/permissions, and spawn it.
  */
 export function NewAgentSheet(props: NewAgentSheetProps) {
-  const catalog = createModelCatalog(props.client);
+  const catalog = createModelCatalog(() => props.client);
   const name = signal("");
   const role = signal("");
   const choice = signal<ModelChoice | null>(null);

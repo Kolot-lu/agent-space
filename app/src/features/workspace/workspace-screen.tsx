@@ -71,8 +71,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const pending = signal<PermissionRequest[]>([]);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
-  const catalog = createModelCatalog(props.client);
-  const proposedRules = createProposedRuleCount(props.client, () => props.project.id);
+  const catalog = createModelCatalog(() => props.client);
+  const proposedRules = createProposedRuleCount(() => props.client, () => props.project.id);
   const pendingStore = createPendingPermissionsStore(
     () => pending(),
     (next) => pending.set(next),

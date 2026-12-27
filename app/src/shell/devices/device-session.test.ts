@@ -70,3 +70,37 @@ test("a failed restart shows the link error", async () => {
   expect(session.linkError()).toBe("sidecar did not start");
   session.dispose();
 });
+
+test("after the local client is replaced, permission and question changes are watched on the new one", async () => {
+  const sidecar = createFakeSidecar();
+  const first = createFakeDevice({ answer: () => ({ type: "done" }) });
+  const second = createFakeDevice({ answer: () => ({ type: "done" }) });
+  for (const device of [first, second]) {
+    device.client.start();
+    await settle();
+    device.welcome();
+  }
+  let current = first;
+  const session = createDeviceSession({
+    localName: "This Mac",
+    localClient: () => current.client,
+    localVersion: () => null,
+    connect: async () => ({ sidecar, token: "t" }),
+    ensureSidecar: async () => undefined,
+  });
+  session.syncWatchers();
+  await settle();
+  current = second;
+  first.client.dispose();
+  session.syncWatchers();
+  await settle();
+
+  for (const event of [{ type: "permission_saved" }, { type: "question_changed" }]) {
+    const before = second.sent().length;
+    second.push(event);
+    await settle();
+    expect(second.sent().length > before).toBe(true);
+  }
+  session.dispose();
+  second.client.dispose();
+});

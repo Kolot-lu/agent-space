@@ -180,8 +180,10 @@ export type ModelCatalog = {
 /**
  * Per-screen cache of providers and models. Call once from the screen that owns it.
  * Provider readiness comes from the setup store, not from this catalog.
+ * A screen that outlives its client passes a getter, so requests use the current one.
  */
-export function createModelCatalog(client: DaemonClient): ModelCatalog {
+export function createModelCatalog(source: DaemonClient | (() => DaemonClient)): ModelCatalog {
+  const client = (): DaemonClient => (typeof source === "function" ? source() : source);
   const providers = signal<ProviderInfo[] | null>(null);
   const loading = signal(false);
   const error = signal<string | null>(null);
@@ -211,7 +213,7 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
 
   async function fetchProviders(): Promise<readonly ProviderInfo[]> {
     try {
-      const list = visibleProviders(await listProviders(client));
+      const list = visibleProviders(await listProviders(client()));
       providers.set(list);
       return list;
     } catch (caught) {
@@ -240,7 +242,7 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
 
   async function fetchModels(provider: string): Promise<readonly ModelOption[]> {
     try {
-      const list = await listModels(client, provider);
+      const list = await listModels(client(), provider);
       models.set({ ...models(), [provider]: [...list] });
       const nextErrors = { ...modelErrors() };
       delete nextErrors[provider];
@@ -253,7 +255,7 @@ export function createModelCatalog(client: DaemonClient): ModelCatalog {
   }
 
   async function loadSettings(project: ProjectId | null): Promise<ModelSettings> {
-    return getModelSettings(client, project);
+    return getModelSettings(client(), project);
   }
 
   return {

@@ -32,7 +32,7 @@ export function AgentDetail(props: AgentDetailProps) {
   const draft = signal("");
   const localError = signal<string | null>(null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
-  const catalog = props.client != null ? createModelCatalog(props.client) : null;
+  const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
   const asked = createAgentQuestions({
     client: () => props.client,
     agent: () => props.agent,

@@ -29,7 +29,7 @@ export type ComposerToolbarProps = {
  */
 export function ComposerToolbar(props: ComposerToolbarProps) {
   const modeChange = createPermissionModeChange();
-  const catalog = props.client != null ? createModelCatalog(props.client) : null;
+  const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
   effect(() => {
     const agent = props.agent;
     if (agent != null && catalog != null) {

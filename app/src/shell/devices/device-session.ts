@@ -68,7 +68,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   const needsYouByDevice = signal<Readonly<Record<string, readonly NeedsYouItem[]>>>({});
   const notes = signal<readonly SyncNote[]>([]);
   const linkError = signal<string | null>(null);
-  const watched = new Map<string, () => void>();
+  const watched = new Map<string, { client: DaemonClient; stop: () => void }>();
   let token = "";
   let sidecar: SidecarClient | null = null;
   let unlink: (() => void) | null = null;
@@ -121,13 +121,17 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     }
   }
 
-  /** Watches online devices for permission / question changes; drops watchers of gone ones. */
+  /**
+   * Watches online devices for permission / question changes; drops watchers of gone devices
+   * and of clients that were replaced.
+   */
   function sync(): void {
     options.onSync?.();
     const entries = registry.entries();
-    for (const [id, stop] of [...watched]) {
-      if (!entries.some((e) => e.id === id && e.state === "online")) {
-        stop();
+    for (const [id, found] of [...watched]) {
+      const online = entries.some((e) => e.id === id && e.state === "online");
+      if (!online || registry.client(id) !== found.client) {
+        found.stop();
         watched.delete(id);
       }
     }
@@ -136,14 +140,12 @@ export function createDeviceSession(options: DeviceSessionOptions) {
       if (entry.state !== "online" || client?.status !== "open" || watched.has(entry.id)) {
         continue;
       }
-      watched.set(
-        entry.id,
-        client.subscribe((event) => {
-          if (event.type === "permission_saved" || event.type === "question_changed") {
-            void refreshNeedsYou(entry);
-          }
-        }),
-      );
+      const stop = client.subscribe((event) => {
+        if (event.type === "permission_saved" || event.type === "question_changed") {
+          void refreshNeedsYou(entry);
+        }
+      });
+      watched.set(entry.id, { client, stop });
       void refreshNeedsYou(entry);
     }
   }
@@ -231,7 +233,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
       await sidecar?.request({ type: "reconnect_device", device: id }).catch(() => undefined);
     },
     dispose: () => {
-      watched.forEach((stop) => stop());
+      watched.forEach((found) => found.stop());
       watched.clear();
       respawn.stop();
       registry.dispose();
