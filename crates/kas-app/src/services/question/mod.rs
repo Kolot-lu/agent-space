@@ -1,27 +1,32 @@
-//! Worker questions to the coordinator: ask, answer, escalate and wait.
+//! Questions of agents: a worker asks the coordinator, the coordinator asks the user.
 
 mod answer;
 mod ask;
+mod ask_user;
+mod delivery;
+mod earlier;
 mod listen;
+mod open;
 mod policy;
 mod related;
 mod save_as;
 mod types;
 mod wait;
+mod withdraw;
 
 pub use policy::QuestionPolicy;
-pub use types::{AnswerOutcome, AskResult, SaveAs};
+pub use types::{
+    AnswerOutcome, AskResult, AskUserOutcome, AskedUser, OpenQuestion, SaveAs, UserQuestion,
+};
 
 use crate::ports::{FeedRepo, QuestionRepo};
 use crate::services::{MailboxService, MemoryService, RulesService};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{Agent, AgentId, AgentKind, ProjectId, Question, QuestionId, QuestionStatus};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use tokio::sync::oneshot;
-use wait::WaitNotice;
+use std::sync::Arc;
+use wait::Waiters;
 
-/// Ask, answer and escalate worker questions to the project coordinator.
+/// Ask, answer, escalate and withdraw questions.
 pub struct QuestionService {
     deps: Deps,
     questions: Arc<dyn QuestionRepo>,
@@ -30,7 +35,11 @@ pub struct QuestionService {
     memory: Arc<MemoryService>,
     rules: Arc<RulesService>,
     policy: QuestionPolicy,
-    waiters: Arc<Mutex<HashMap<QuestionId, oneshot::Sender<WaitNotice>>>>,
+    waiters: Arc<Waiters>,
+    /// Held while a question is read, changed and saved, so joining cannot undo an answer.
+    writes: tokio::sync::Mutex<()>,
+    /// Held while answers are sent and marked, so nothing is sent twice.
+    delivery: tokio::sync::Mutex<()>,
 }
 
 impl QuestionService {
@@ -48,7 +57,8 @@ impl QuestionService {
         Self::with_policy(deps, questions, feed, mailbox, memory, rules, policy)
     }
 
-    /// Builds the service with an explicit policy. Starts the asker-stopped listener.
+    /// Builds the service with an explicit policy. Starts the listener that lets agents who are gone
+    /// stop waiting.
     #[must_use]
     pub fn with_policy(
         deps: Deps,
@@ -67,7 +77,9 @@ impl QuestionService {
             memory,
             rules,
             policy,
-            waiters: Arc::new(Mutex::new(HashMap::new())),
+            waiters: Arc::default(),
+            writes: tokio::sync::Mutex::new(()),
+            delivery: tokio::sync::Mutex::new(()),
         });
         listen::spawn(&service);
         service
@@ -96,7 +108,8 @@ impl QuestionService {
             .await
     }
 
-    /// Moves an open or escalated question to Cancelled.
+    /// The user dismisses an open or escalated question. Who waited is told that there is
+    /// no answer.
     ///
     /// # Errors
     /// Missing question, illegal transition, or storage failures.
@@ -109,17 +122,8 @@ impl QuestionService {
     /// # Errors
     /// Missing question, illegal transition, or storage failures.
     pub async fn expire(&self, id: QuestionId) -> AppResult<Question> {
-        let question = self.load(id).await?;
-        self.close_loaded(question, QuestionStatus::Expired).await
-    }
-
-    pub(super) async fn cancel_open_for_asker(&self, asker: AgentId) -> AppResult<()> {
-        let open = self.questions.list_open_by_asker(asker).await?;
-        for question in open {
-            self.cancel(ProjectScope::Project(question.project()), question.id())
-                .await?;
-        }
-        Ok(())
+        let project = ProjectScope::Project(self.load(id).await?.project());
+        self.close(project, id, QuestionStatus::Expired).await
     }
 
     async fn close(
@@ -128,29 +132,20 @@ impl QuestionService {
         id: QuestionId,
         status: QuestionStatus,
     ) -> AppResult<Question> {
-        let question = self.get(scope, id).await?;
-        self.close_loaded(question, status).await
-    }
-
-    async fn close_loaded(
-        &self,
-        mut question: Question,
-        status: QuestionStatus,
-    ) -> AppResult<Question> {
-        let id = question.id();
-        let at = self.deps.clock.now();
-        match status {
-            QuestionStatus::Cancelled => question.cancel(at)?,
-            QuestionStatus::Expired => question.expire(at)?,
-            _ => {
-                return Err(AppError::Validation(
-                    "question close requires cancelled or expired".into(),
-                ));
+        let mut question = {
+            let _writes = self.writes.lock().await;
+            let mut question = self.get(scope, id).await?;
+            let at = self.deps.clock.now();
+            if status == QuestionStatus::Expired {
+                question.expire(at)?;
+            } else {
+                question.cancel(at)?;
             }
-        }
-        self.questions.save(&question).await?;
-        let _ = self.notify_waiter(id, WaitNotice::Closed(status));
+            self.questions.save(&question).await?;
+            question
+        };
         self.publish(question.project(), id);
+        self.settle(&mut question).await?;
         Ok(question)
     }
 

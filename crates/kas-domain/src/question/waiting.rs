@@ -3,7 +3,7 @@
 //! Several agents can wait for one question. Each holds it in its own group: the questions
 //! of one call, whose answers reach that agent together.
 
-use super::Question;
+use super::{Question, QuestionStatus};
 use crate::{AgentId, DomainError, QuestionGroupId, TaskId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -81,6 +81,37 @@ impl Question {
     #[must_use]
     pub fn unwanted(&self) -> bool {
         self.asks().is_empty()
+    }
+
+    /// The call that put the question before the user, and its place in it. `None` for a
+    /// question escalated on its own.
+    #[must_use]
+    pub const fn user_place(&self) -> Option<(QuestionGroupId, u32)> {
+        match self.user_group {
+            Some(group) => Some((group, self.user_position)),
+            None => None,
+        }
+    }
+
+    /// Puts the question before the user as part of a call. `true` when it was not there
+    /// yet.
+    ///
+    /// # Errors
+    /// [`DomainError::InvalidTransition`] when the question is closed.
+    pub fn to_user(
+        &mut self,
+        group: QuestionGroupId,
+        position: u32,
+        at: OffsetDateTime,
+    ) -> Result<bool, DomainError> {
+        self.require_open("to_user")?;
+        if self.status != QuestionStatus::Open {
+            return Ok(false);
+        }
+        self.escalate(None, at)?;
+        self.user_group = Some(group);
+        self.user_position = position;
+        Ok(true)
     }
 
     /// Records that `agent` received the outcome.

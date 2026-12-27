@@ -1,44 +1,51 @@
-//! Cancel a worker's open questions when that agent stops or fails.
+//! Lets agents stop waiting when they or their task are gone, and sends what a restart
+//! left unsent.
 
 use super::QuestionService;
-use crate::AppEvent;
-use kas_domain::{Agent, AgentStatus};
+use crate::{AppEvent, AppResult};
+use kas_domain::{AgentStatus, TaskStatus};
 use std::sync::{Arc, Weak};
 
 pub(super) fn spawn(service: &Arc<QuestionService>) {
     if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-        runtime.spawn(watch_asker_status(Arc::downgrade(service)));
+        runtime.spawn(watch(Arc::downgrade(service)));
     }
 }
 
-async fn watch_asker_status(weak: Weak<QuestionService>) {
-    let Some(bus) = weak.upgrade().map(|service| Arc::clone(&service.deps.bus)) else {
+async fn watch(weak: Weak<QuestionService>) {
+    let Some(service) = weak.upgrade() else {
         return;
     };
-    let mut events = bus.subscribe();
+    let mut events = Arc::clone(&service.deps.bus).subscribe();
+    if let Err(err) = service.deliver_outstanding().await {
+        tracing::warn!(%err, "answers left over from before were not delivered");
+    }
+    drop(service);
     while let Some(event) = events.next().await {
         let Some(service) = weak.upgrade() else {
             break;
         };
-        cancel_if_asker_stopped(&service, event).await;
+        if let Err(err) = react(&service, event).await {
+            tracing::warn!(%err, "could not take an agent off its questions");
+        }
     }
 }
 
-async fn cancel_if_asker_stopped(service: &QuestionService, event: AppEvent) {
-    let AppEvent::AgentSaved { agent } = event else {
-        return;
-    };
-    if !asker_is_gone(&agent) {
-        return;
+async fn react(service: &QuestionService, event: AppEvent) -> AppResult<()> {
+    match event {
+        AppEvent::AgentSaved { agent }
+            if matches!(
+                agent.status(),
+                AgentStatus::Stopped | AgentStatus::Failed { .. }
+            ) =>
+        {
+            service.drop_stopped(agent.id()).await
+        }
+        AppEvent::AgentDeleted { id } => service.drop_removed(id).await,
+        AppEvent::TaskSaved { task } if *task.status() == TaskStatus::Done => {
+            service.drop_task(task.project_id(), task.id()).await
+        }
+        AppEvent::TaskDeleted { id } => service.drop_deleted_task(id).await,
+        _ => Ok(()),
     }
-    if let Err(err) = service.cancel_open_for_asker(agent.id()).await {
-        tracing::warn!(%err, "cancel questions after asker stop failed");
-    }
-}
-
-fn asker_is_gone(agent: &Agent) -> bool {
-    matches!(
-        agent.status(),
-        AgentStatus::Stopped | AgentStatus::Failed { .. }
-    )
 }

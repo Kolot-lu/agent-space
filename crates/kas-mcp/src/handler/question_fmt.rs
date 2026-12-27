@@ -1,17 +1,32 @@
-//! Short MCP text for coordinator questions.
+//! Short MCP text for questions.
 
 use crate::app::McpApp;
-use kas_app::AskResult;
+use kas_app::{AskResult, AskUserOutcome, AskedUser, OpenQuestion};
 use kas_domain::{AnswerSource, Question, QuestionStatus};
 use std::fmt::Write as _;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 /// Formats an [`AskResult`] for the worker.
 pub(crate) async fn format_ask_result(app: &McpApp, result: AskResult) -> String {
     match result {
-        AskResult::Answered { text, source, .. } => {
-            format!("answer ({}): {text}", source_label(app, &source).await)
-        }
-        AskResult::Filed { id, related } => {
+        AskResult::Answered {
+            text,
+            source,
+            earlier,
+            ..
+        } => match earlier {
+            Some(at) => format!(
+                "earlier answer of the user, given {}: {text}\nIt is information, not permission for a new action.",
+                stamp(at)
+            ),
+            None => format!("answer ({}): {text}", source_label(app, &source).await),
+        },
+        AskResult::Filed {
+            id,
+            related,
+            others,
+        } => {
             let mut line = format!("question {id} filed");
             if !related.is_empty() {
                 let hits: Vec<String> = related
@@ -21,6 +36,7 @@ pub(crate) async fn format_ask_result(app: &McpApp, result: AskResult) -> String
                 line.push_str("\nrelated memory: ");
                 line.push_str(&hits.join(", "));
             }
+            append_others(&mut line, &others);
             line
         }
         AskResult::TimedOut { id } => {
@@ -30,6 +46,49 @@ pub(crate) async fn format_ask_result(app: &McpApp, result: AskResult) -> String
             format!("question {id} {}", status.name())
         }
     }
+}
+
+/// What `ask_user` returns: one line per question, then other open questions.
+pub(crate) fn format_ask_user(outcome: &AskUserOutcome) -> String {
+    let mut text = String::new();
+    for (number, asked) in (1..).zip(&outcome.asked) {
+        let line = match asked {
+            AskedUser::Filed { id } => format!("asked: {id}"),
+            AskedUser::Joined { id } => {
+                format!("already open, you get its answer too: {id}")
+            }
+            AskedUser::Answered { id, text, at } => format!(
+                "not asked: the user answered this {} ({id}): {text}\n   It is information, not permission for a new action; ask_again=true asks anew.",
+                stamp(*at)
+            ),
+        };
+        let _ = writeln!(text, "{number}. {line}");
+    }
+    if outcome
+        .asked
+        .iter()
+        .any(|asked| !matches!(asked, AskedUser::Answered { .. }))
+    {
+        text.push_str("Answers arrive together as one mailbox message.");
+    }
+    append_others(&mut text, &outcome.others);
+    text.trim_end().to_owned()
+}
+
+fn append_others(text: &mut String, others: &[OpenQuestion]) {
+    if others.is_empty() {
+        return;
+    }
+    text.push_str(
+        "\nOther open questions (if one asks the same, withdraw_question yours with join=<id>):",
+    );
+    for other in others {
+        let _ = write!(text, "\n- {} {}", other.id, other.text);
+    }
+}
+
+fn stamp(at: OffsetDateTime) -> String {
+    at.format(&Rfc3339).unwrap_or_else(|_| at.to_string())
 }
 
 /// Characters of a question shown in the list.
@@ -65,6 +124,20 @@ pub(crate) async fn format_question_full(app: &McpApp, question: &Question) -> S
     if let Some(context) = question.context() {
         let _ = write!(text, "\n\ncontext:\n{context}");
     }
+    if !question.options().is_empty() {
+        text.push_str("\n\noptions:");
+        for option in question.options() {
+            let mark = if option.recommended {
+                " (recommended)"
+            } else {
+                ""
+            };
+            let _ = write!(text, "\n- {}{mark}", option.label);
+            if let Some(description) = &option.description {
+                let _ = write!(text, ": {description}");
+            }
+        }
+    }
     if let Some(answer) = question.stored_answer() {
         let source = source_label(app, answer.source()).await;
         let _ = write!(text, "\n\nanswer ({source}):\n{}", answer.text());
@@ -81,7 +154,7 @@ pub(crate) async fn waiting_for_agent(
     let questions = app.questions()?;
     let rows = questions.list(project, true, 50).await.ok()?;
     rows.iter()
-        .filter(|question| question.asker() == asker)
+        .filter(|question| question.ask_of(asker).is_some())
         .find_map(waiting_line)
 }
 

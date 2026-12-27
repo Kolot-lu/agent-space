@@ -1,16 +1,24 @@
-//! File a worker question, reuse a previous answer, or wait for a live reply.
+//! A worker's question: join the same open one, reuse an answer, or file it with the
+//! coordinator, and wait for a live reply when asked to.
 
 use super::QuestionService;
 use super::types::AskResult;
-use super::wait::WaitNotice;
+use super::wait::{WaitNotice, Waiting};
 use crate::{AppError, AppResult};
 use kas_domain::{
-    AgentId, AnswerSource, MessageKind, NewQuestion, Question, QuestionAnswer, QuestionId,
-    Recipient, Sender,
+    AgentId, AnswerSource, MessageKind, NewQuestion, ProjectId, Question, QuestionAnswer,
+    QuestionAsk, QuestionGroupId, QuestionId, QuestionStatus, Recipient, Sender,
 };
 
+/// What is left to do once the question is settled or filed.
+enum Step {
+    Done(AskResult),
+    Wait(Waiting),
+}
+
 impl QuestionService {
-    /// Asks the coordinator. Blocking calls wait up to [`super::QuestionPolicy::wait`].
+    /// Asks the coordinator. The same text as an open question joins it instead of adding
+    /// one. Blocking calls wait up to [`super::QuestionPolicy::wait`].
     ///
     /// # Errors
     /// Missing asker or coordinator, too many open questions, domain validation, or storage
@@ -25,29 +33,68 @@ impl QuestionService {
         let agent = self.load_agent(asker).await?;
         let project = agent.project_id();
         let fingerprint = kas_domain::question_fingerprint(&text);
-        if let Some(open) = self.open_repeat(asker, &fingerprint).await? {
-            self.send_repeat_note(project, asker, &text).await?;
-            return Ok(AskResult::Filed {
-                id: open.id(),
-                related: Vec::new(),
-            });
+        let step = {
+            let _writes = self.writes.lock().await;
+            let open = self
+                .questions
+                .find_open_by_fingerprint(project, &fingerprint)
+                .await?;
+            if let Some(open) = open {
+                self.join_open(open, asker, &text, blocking).await?
+            } else {
+                self.reject_if_full(asker).await?;
+                if let Some(answered) = self.previous_answer(project, &fingerprint).await? {
+                    self.reuse_previous(asker, project, text, context, blocking, &answered)
+                        .await?
+                } else {
+                    self.file_new(asker, project, text, context, blocking)
+                        .await?
+                }
+            }
+        };
+        match step {
+            Step::Done(result) => Ok(result),
+            Step::Wait(waiting) => Ok(self.wait_for_answer(waiting).await),
         }
-        self.reject_if_full(asker).await?;
-        if let Some(answered) = self.previous_answer(project, &fingerprint).await? {
-            return self
-                .reuse_previous(agent.id(), project, text, context, blocking, answered)
-                .await;
-        }
-        self.file_new(agent.id(), project, text, context, blocking)
-            .await
     }
 
-    async fn open_repeat(&self, asker: AgentId, fingerprint: &str) -> AppResult<Option<Question>> {
-        let since = self.now_minus(self.policy.repeat_window);
-        let open = self.questions.list_open_by_asker(asker).await?;
-        Ok(open.into_iter().find(|question| {
-            question.fingerprint() == fingerprint && question.created_at() >= since
-        }))
+    async fn join_open(
+        &self,
+        mut open: Question,
+        asker: AgentId,
+        text: &str,
+        blocking: bool,
+    ) -> AppResult<Step> {
+        let project = open.project();
+        let id = open.id();
+        let waiting = if open.ask_of(asker).is_some() {
+            if open.status() == QuestionStatus::Open {
+                self.send_repeat_note(project, asker, text).await?;
+            }
+            None
+        } else {
+            self.reject_if_full(asker).await?;
+            let ask = QuestionAsk {
+                agent: asker,
+                task: self.current_task(project, asker).await?,
+                group: QuestionGroupId::from_uuid(self.deps.ids.next_uuid()),
+                position: 0,
+                delivered_at: None,
+            };
+            open.join(ask, self.deps.clock.now())?;
+            let waiting = blocking.then(|| self.register_waiter(id, asker));
+            self.questions.save(&open).await?;
+            self.publish(project, id);
+            waiting
+        };
+        Ok(match waiting {
+            Some(waiting) => Step::Wait(waiting),
+            None => Step::Done(AskResult::Filed {
+                id,
+                related: Vec::new(),
+                others: self.others(project, asker).await?,
+            }),
+        })
     }
 
     async fn reject_if_full(&self, asker: AgentId) -> AppResult<()> {
@@ -58,76 +105,56 @@ impl QuestionService {
         Ok(())
     }
 
-    async fn previous_answer(
-        &self,
-        project: kas_domain::ProjectId,
-        fingerprint: &str,
-    ) -> AppResult<Option<Question>> {
-        let since = self.now_minus(self.policy.previous_window);
-        let Some(found) = self
-            .questions
-            .find_answered_by_fingerprint(project, fingerprint, since)
-            .await?
-        else {
-            return Ok(None);
-        };
-        if found
-            .stored_answer()
-            .is_some_and(|answer| reusable(answer.source()))
-        {
-            Ok(Some(found))
-        } else {
-            Ok(None)
-        }
-    }
-
     async fn reuse_previous(
         &self,
         asker: AgentId,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         text: String,
         context: Option<String>,
         blocking: bool,
-        previous: Question,
-    ) -> AppResult<AskResult> {
+        previous: &Question,
+    ) -> AppResult<Step> {
         let answer = previous
             .stored_answer()
             .ok_or_else(|| AppError::Validation("previous question has no stored answer".into()))?;
         let mut question = self
             .new_question(asker, project, text, context, blocking)
             .await?;
+        let at = self.deps.clock.now();
         let reused = QuestionAnswer::new(
             answer.text().to_owned(),
             AnswerSource::Previous {
                 question: previous.id(),
             },
-            self.deps.clock.now(),
+            at,
         )?;
-        question.answer(reused.clone(), self.deps.clock.now())?;
+        question.answer(reused.clone(), at)?;
+        // The call returns it, so no mail follows.
+        question.mark_delivered(asker, at);
         self.questions.save(&question).await?;
         self.publish(project, question.id());
-        Ok(AskResult::Answered {
+        Ok(Step::Done(AskResult::Answered {
             id: question.id(),
             text: reused.text().to_owned(),
             source: reused.source().clone(),
-        })
+            earlier: (*answer.source() == AnswerSource::User).then(|| answer.at()),
+        }))
     }
 
     async fn file_new(
         &self,
         asker: AgentId,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         text: String,
         context: Option<String>,
         blocking: bool,
-    ) -> AppResult<AskResult> {
+    ) -> AppResult<Step> {
         let related = self.related_hits(project, &text).await?;
         let coordinator = self.coordinator_id(project).await?;
         let mut question = self
-            .new_question(asker, project, text.clone(), context.clone(), blocking)
+            .new_question(asker, project, text, context, blocking)
             .await?;
-        let rx = blocking.then(|| self.register_waiter(question.id()));
-        let _guard = blocking.then(|| self.wait_guard(question.id()));
+        let waiting = blocking.then(|| self.register_waiter(question.id(), asker));
         self.questions.save(&question).await?;
         let message = self
             .send_question(project, asker, coordinator, &question, &related)
@@ -135,35 +162,34 @@ impl QuestionService {
         question.set_inbox_message(message);
         self.questions.save(&question).await?;
         self.publish(project, question.id());
-        if let Some(rx) = rx {
-            return self.wait_for_answer(question.id(), rx).await;
-        }
-        Ok(AskResult::Filed {
-            id: question.id(),
-            related,
+        Ok(match waiting {
+            Some(waiting) => Step::Wait(waiting),
+            None => Step::Done(AskResult::Filed {
+                id: question.id(),
+                related,
+                others: self.others(project, asker).await?,
+            }),
         })
     }
 
-    async fn wait_for_answer(
-        &self,
-        id: QuestionId,
-        rx: tokio::sync::oneshot::Receiver<WaitNotice>,
-    ) -> AppResult<AskResult> {
-        match tokio::time::timeout(self.policy.wait, rx).await {
-            Ok(Ok(WaitNotice::Answer(answer))) => Ok(AskResult::Answered {
+    async fn wait_for_answer(&self, mut waiting: Waiting) -> AskResult {
+        let id = waiting.id;
+        match tokio::time::timeout(self.policy.wait, &mut waiting.notice).await {
+            Ok(Ok(WaitNotice::Answer(answer))) => AskResult::Answered {
                 id,
                 text: answer.text().to_owned(),
                 source: answer.source().clone(),
-            }),
-            Ok(Ok(WaitNotice::Closed(status))) => Ok(AskResult::Closed { id, status }),
-            Ok(Err(_)) | Err(_) => Ok(AskResult::TimedOut { id }),
+                earlier: None,
+            },
+            Ok(Ok(WaitNotice::Closed(status))) => AskResult::Closed { id, status },
+            Ok(Err(_)) | Err(_) => AskResult::TimedOut { id },
         }
     }
 
     async fn new_question(
         &self,
         asker: AgentId,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         text: String,
         context: Option<String>,
         blocking: bool,
@@ -185,7 +211,7 @@ impl QuestionService {
 
     async fn current_task(
         &self,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         asker: AgentId,
     ) -> AppResult<Option<kas_domain::TaskId>> {
         let tasks = self.deps.tasks.list_by_project(project).await?;
@@ -194,7 +220,7 @@ impl QuestionService {
 
     async fn send_question(
         &self,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         asker: AgentId,
         coordinator: AgentId,
         question: &Question,
@@ -225,7 +251,7 @@ impl QuestionService {
 
     async fn send_repeat_note(
         &self,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         asker: AgentId,
         text: &str,
     ) -> AppResult<()> {
@@ -246,7 +272,7 @@ impl QuestionService {
 
     async fn send_to_coordinator(
         &self,
-        project: kas_domain::ProjectId,
+        project: ProjectId,
         asker: AgentId,
         coordinator: AgentId,
         kind: MessageKind,
@@ -266,11 +292,4 @@ impl QuestionService {
             )
             .await
     }
-}
-
-fn reusable(source: &AnswerSource) -> bool {
-    matches!(
-        source,
-        AnswerSource::Coordinator | AnswerSource::User | AnswerSource::Agent { .. }
-    )
 }

@@ -17,7 +17,7 @@ use super::task::task;
 pub(crate) use agent::agent_event;
 
 // Events with no wire counterpart.
-use AppEvent::{RemoteClientRevoked, RemoteClientsChanged};
+use AppEvent::{QuestionsForUser, RemoteClientRevoked, RemoteClientsChanged};
 
 /// Maps an application event onto a wire push event.
 #[must_use]
@@ -117,7 +117,7 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         | AppEvent::MemoryIndexProgress { .. }
         | AppEvent::SessionSlotsChanged) => return pushed_event(pushed),
         AppEvent::NoticeRaised(notice) => Event::NoticeRaised(super::notice(&notice)),
-        RemoteClientRevoked(_) | RemoteClientsChanged => return None,
+        RemoteClientRevoked(_) | RemoteClientsChanged | QuestionsForUser { .. } => return None,
     }
     .into()
 }

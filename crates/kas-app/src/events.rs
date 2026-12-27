@@ -199,6 +199,18 @@ pub enum AppEvent {
         /// Question that changed.
         question: QuestionId,
     },
+    /// Questions that did not wait for the user before now do: one call, one notice.
+    /// Not sent to clients; [`Self::QuestionChanged`] tells them what changed.
+    QuestionsForUser {
+        /// Project that owns the questions.
+        project: ProjectId,
+        /// Agent that put them before the user, or asked the escalated one.
+        agent: AgentId,
+        /// First of them.
+        first: QuestionId,
+        /// How many there are.
+        count: u32,
+    },
     /// Project MCP servers changed. Clients refetch the server list.
     ToolingChanged {
         /// Project whose tooling changed.

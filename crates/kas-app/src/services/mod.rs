@@ -119,7 +119,10 @@ pub use preview::{
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
 pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
-pub use question::{AnswerOutcome, AskResult, QuestionPolicy, QuestionService, SaveAs};
+pub use question::{
+    AnswerOutcome, AskResult, AskUserOutcome, AskedUser, OpenQuestion, QuestionPolicy,
+    QuestionService, SaveAs, UserQuestion,
+};
 pub use remote::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
     RemoteAudit, Unauthorized,

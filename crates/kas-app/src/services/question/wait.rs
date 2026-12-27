@@ -1,7 +1,7 @@
-//! Blocking-wait registry for coordinator questions.
+//! Blocking-wait registry: one waiter per question and asker.
 
 use super::QuestionService;
-use kas_domain::{QuestionAnswer, QuestionId, QuestionStatus};
+use kas_domain::{AgentId, QuestionAnswer, QuestionId, QuestionStatus};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
@@ -11,39 +11,41 @@ use tokio::sync::oneshot;
 pub(super) enum WaitNotice {
     /// The question was answered.
     Answer(QuestionAnswer),
-    /// The question was cancelled or expired.
+    /// The question was cancelled or expired, or the waiter was taken off it.
     Closed(QuestionStatus),
 }
 
-/// Removes a waiter when the blocking call ends, including when the future is dropped.
-pub(super) struct WaitGuard {
-    waiters: Arc<Mutex<HashMap<QuestionId, oneshot::Sender<WaitNotice>>>>,
-    id: QuestionId,
+pub(super) type Waiters = Mutex<HashMap<(QuestionId, AgentId), oneshot::Sender<WaitNotice>>>;
+
+/// A registered blocking call. Dropping it, also with its future, removes the waiter.
+pub(super) struct Waiting {
+    pub(super) id: QuestionId,
+    pub(super) notice: oneshot::Receiver<WaitNotice>,
+    agent: AgentId,
+    waiters: Arc<Waiters>,
 }
 
-impl Drop for WaitGuard {
+impl Drop for Waiting {
     fn drop(&mut self) {
-        take_waiter(&self.waiters, self.id);
+        take_waiter(&self.waiters, self.id, self.agent);
     }
 }
 
 impl QuestionService {
-    pub(super) fn register_waiter(&self, id: QuestionId) -> oneshot::Receiver<WaitNotice> {
-        let (tx, rx) = oneshot::channel();
-        crate::services::lock(&self.waiters).insert(id, tx);
-        rx
-    }
-
-    pub(super) fn wait_guard(&self, id: QuestionId) -> WaitGuard {
-        WaitGuard {
-            waiters: Arc::clone(&self.waiters),
+    pub(super) fn register_waiter(&self, id: QuestionId, agent: AgentId) -> Waiting {
+        let (tx, notice) = oneshot::channel();
+        crate::services::lock(&self.waiters).insert((id, agent), tx);
+        Waiting {
             id,
+            notice,
+            agent,
+            waiters: Arc::clone(&self.waiters),
         }
     }
 
     /// Hands `notice` to a live waiter. `true` means the waiter received it.
-    pub(super) fn notify_waiter(&self, id: QuestionId, notice: WaitNotice) -> bool {
-        match take_waiter(&self.waiters, id) {
+    pub(super) fn notify_waiter(&self, id: QuestionId, agent: AgentId, notice: WaitNotice) -> bool {
+        match take_waiter(&self.waiters, id, agent) {
             Some(tx) => tx.send(notice).is_ok(),
             None => false,
         }
@@ -51,8 +53,9 @@ impl QuestionService {
 }
 
 fn take_waiter(
-    waiters: &Mutex<HashMap<QuestionId, oneshot::Sender<WaitNotice>>>,
+    waiters: &Waiters,
     id: QuestionId,
+    agent: AgentId,
 ) -> Option<oneshot::Sender<WaitNotice>> {
-    crate::services::lock(waiters).remove(&id)
+    crate::services::lock(waiters).remove(&(id, agent))
 }

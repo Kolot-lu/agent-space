@@ -26,7 +26,23 @@ pub(crate) struct Fx {
     pub coordinator: AgentId,
     pub worker: AgentId,
     pub other: AgentId,
+    pub questions: Arc<dyn QuestionRepo>,
+    mailbox: Arc<MailboxService>,
     _git: tempfile::TempDir,
+}
+
+impl Fx {
+    /// A second service on the same stores, as after a daemon restart.
+    pub(crate) fn restart(&self) -> Arc<QuestionService> {
+        QuestionService::new(
+            self.deps.clone(),
+            Arc::clone(&self.questions),
+            Arc::clone(&self.feed) as Arc<dyn kas_app::ports::FeedRepo>,
+            Arc::clone(&self.mailbox),
+            Arc::clone(&self.memory),
+            Arc::clone(&self.rules),
+        )
+    }
 }
 
 pub(crate) async fn fx() -> Fx {
@@ -52,7 +68,7 @@ pub(crate) async fn fx_with(policy: QuestionPolicy) -> Fx {
     let coordinator = save_named_agent(&deps, project, "lead", AgentKind::Coordinator).await;
     let worker = save_named_agent(&deps, project, "worker", AgentKind::Worker).await;
     let other = save_named_agent(&deps, project, "other", AgentKind::Worker).await;
-    let questions = Arc::new(FakeQuestionRepo::new());
+    let questions: Arc<dyn QuestionRepo> = Arc::new(FakeQuestionRepo::new());
     let feed = Arc::new(InMemoryFeedRepo::new());
     let mailbox = Arc::new(MailboxService::new(
         deps.clone(),
@@ -69,9 +85,9 @@ pub(crate) async fn fx_with(policy: QuestionPolicy) -> Fx {
     ));
     let service = QuestionService::with_policy(
         deps.clone(),
-        questions as Arc<dyn QuestionRepo>,
+        Arc::clone(&questions),
         Arc::clone(&feed) as Arc<dyn kas_app::ports::FeedRepo>,
-        mailbox,
+        Arc::clone(&mailbox),
         Arc::clone(&memory),
         Arc::clone(&rules),
         policy,
@@ -88,6 +104,8 @@ pub(crate) async fn fx_with(policy: QuestionPolicy) -> Fx {
         coordinator,
         worker,
         other,
+        questions,
+        mailbox,
         _git: git,
     }
 }

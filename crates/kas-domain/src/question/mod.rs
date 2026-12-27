@@ -72,6 +72,10 @@ pub struct Question {
     multiple: bool,
     #[serde(default)]
     asks: Option<Vec<QuestionAsk>>,
+    #[serde(default)]
+    user_group: Option<QuestionGroupId>,
+    #[serde(default)]
+    user_position: u32,
 }
 
 impl Question {
@@ -115,6 +119,8 @@ impl Question {
                 position: 0,
                 delivered_at: None,
             }]),
+            user_group: None,
+            user_position: 0,
         })
     }
 

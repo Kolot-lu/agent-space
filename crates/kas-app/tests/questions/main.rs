@@ -2,8 +2,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
+mod restart;
 mod scope;
 mod support;
+mod user;
 
 use kas_app::{AskResult, FeedRepo, ProjectScope, SaveAs};
 use kas_domain::{
