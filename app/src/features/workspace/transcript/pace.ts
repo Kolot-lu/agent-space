@@ -16,7 +16,8 @@ export function createPacer(run: () => void, interval: number) {
         lastRun = Date.now();
         run();
       },
-      Math.max(0, lastRun + interval - Date.now()),
+      // Never longer than one interval, also when the system clock was set back.
+      Math.min(interval, Math.max(0, lastRun + interval - Date.now())),
     );
   }
 
