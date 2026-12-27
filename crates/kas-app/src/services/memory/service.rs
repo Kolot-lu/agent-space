@@ -103,6 +103,16 @@ impl MemoryService {
         })
     }
 
+    /// Embedded and total chunks of `project` for the current model. Unlike
+    /// [`Self::status`] it loads no files, so it is cheap enough to poll while embedding.
+    ///
+    /// # Errors
+    /// Returns port failures.
+    pub async fn vector_coverage(&self, project: ProjectId) -> AppResult<(u64, u64)> {
+        let model = self.memory.embedder.model();
+        self.memory.search.coverage(project, &model).await
+    }
+
     fn last_indexed(&self, project: ProjectId) -> Option<OffsetDateTime> {
         lock(&self.last_indexed).get(&project).copied()
     }

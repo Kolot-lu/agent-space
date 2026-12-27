@@ -55,7 +55,7 @@ pub(super) async fn fixture_with_switch(
     let (project, _) = crate::memory_jobs::save_named_project(&deps, "EmbedJob", "embed-job-repo")
         .await
         .expect("save");
-    remember_n(&memory, project, records).await;
+    remember_n(&memory, project, "embed this", records).await;
     Fixture {
         memory,
         project,
@@ -65,7 +65,21 @@ pub(super) async fn fixture_with_switch(
     }
 }
 
-async fn remember_n(memory: &MemoryService, project: ProjectId, records: usize) {
+/// Adds another project with `records` pending records whose text carries `tag`.
+pub(super) async fn add_project(fx: &Fixture, tag: &str, records: usize) -> ProjectId {
+    let (project, _) = crate::memory_jobs::save_named_project(&fx.deps, tag, tag)
+        .await
+        .expect("save");
+    remember_n(&fx.memory, project, tag, records).await;
+    project
+}
+
+pub(super) async fn remember_n(
+    memory: &MemoryService,
+    project: ProjectId,
+    tag: &str,
+    records: usize,
+) {
     for index in 0..records {
         memory
             .remember(
@@ -74,7 +88,7 @@ async fn remember_n(memory: &MemoryService, project: ProjectId, records: usize) 
                 NewRecord {
                     kind: MemoryKind::Fact,
                     title: format!("Needle {index}"),
-                    body: format!("embed this chunk {index}"),
+                    body: format!("{tag} chunk {index}"),
                     tags: Vec::new(),
                     links: Vec::new(),
                 },
