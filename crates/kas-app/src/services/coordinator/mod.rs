@@ -141,9 +141,10 @@ impl CoordinatorService {
             Some(storage) => storage.zone_root(&project).await?,
             None => crate::resolve_zone(&project),
         };
-        let agents = self.deps.agents.list_by_project(id).await?;
+        // Removed agents too: their checkouts are still on disk.
+        let agents = self.deps.agents.list_all_by_project(id).await?;
         for agent in &agents {
-            if !agent.status().is_terminal() {
+            if !agent.is_removed() && !agent.status().is_terminal() {
                 self.agents
                     .stop(crate::ProjectScope::Project(id), agent.id())
                     .await?;

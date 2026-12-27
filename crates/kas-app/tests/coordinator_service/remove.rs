@@ -280,6 +280,41 @@ async fn remove_project_keeps_dirty_worktree_path() {
 }
 
 #[tokio::test]
+async fn remove_project_also_clears_the_worktree_of_a_removed_agent() {
+    let fx = fixture("fake-default").await;
+    let (_git, project) = make_worktrees_project(&fx, "past").await;
+    let worker = fx
+        .agents
+        .spawn(
+            project.id(),
+            kas_domain::AgentName::new("worker").expect("name"),
+            RoleName::new("core").expect("role"),
+            AgentKind::Worker,
+            model("fake-default"),
+            PermissionMode::Manual,
+        )
+        .await
+        .expect("spawn");
+    fx.agents
+        .stop(kas_app::ProjectScope::Owner, worker.id())
+        .await
+        .expect("stop");
+    fx.agents
+        .remove(kas_app::ProjectScope::Owner, worker.id(), true)
+        .await
+        .expect("remove agent");
+    assert_eq!(fx.workspace.removed().len(), 0);
+
+    fx.coordinator
+        .remove_project(project.id())
+        .await
+        .expect("remove project");
+
+    let cwd = worker.workspace().expect("workspace").cwd().to_path_buf();
+    assert_eq!(fx.workspace.removed(), [cwd]);
+}
+
+#[tokio::test]
 async fn remove_project_continues_when_worktree_remove_fails() {
     let fx = fixture("fake-default").await;
     let (_git, project) = make_worktrees_project(&fx, "stuck").await;
