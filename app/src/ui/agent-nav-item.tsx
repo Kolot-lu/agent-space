@@ -82,13 +82,6 @@ export function AgentNavItem(props: AgentNavItemProps) {
           {rightHint()!}
         </Text>
       </If>
-      <If when={props.providerId != null && props.providerDisplayName != null}>
-        <ProviderLogo
-          provider={props.providerId ?? ""}
-          size={16}
-          displayName={props.providerDisplayName ?? ""}
-        />
-      </If>
       <If
         when={
           props.shortcutHint != null &&
@@ -99,6 +92,15 @@ export function AgentNavItem(props: AgentNavItemProps) {
         <Text class="text-[11px] leading-[14px] text-fg-3 flex-none opacity-0 group-hover:opacity-100 group-focus:opacity-100">
           {props.shortcutHint}
         </Text>
+      </If>
+      {/* Last, so it stands in one column whatever comes before it. */}
+      <If when={props.providerId != null && props.providerDisplayName != null}>
+        <ProviderLogo
+          provider={props.providerId ?? ""}
+          size={16}
+          testID={props.testID != null ? `${props.testID}-provider` : undefined}
+          displayName={props.providerDisplayName ?? ""}
+        />
       </If>
     </>
   );

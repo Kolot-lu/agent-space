@@ -37,3 +37,15 @@ test("every state is named on its icon, and a new permission request shows at on
   await app.press("id:agent-states-ask");
   expect(row("ready")).toContain("ready, Needs you");
 });
+
+test("the provider logo stands in one column whatever the row holds on the right", async () => {
+  const app = await openHarness("./tests/test-agent-states.tsx");
+  await app.waitFor("id:agent-states");
+  // Rows with a time, with a shortcut and with neither (past the ninth).
+  const columns = [
+    "working", "starting", "command", "permission", "question", "limit",
+    "ready", "asleep", "paused", "queued", "stopped", "failed",
+  ].map((name) => app.layout(`id:workspace-agent-agent-${name}-provider`)?.x);
+  expect(columns[0]).toBeDefined();
+  expect(new Set(columns).size).toBe(1);
+});
