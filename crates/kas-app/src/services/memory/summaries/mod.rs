@@ -1,13 +1,16 @@
 //! Lazy module summaries: queue, bottom-up builder and the agent summarizer.
 
 mod agent_summarizer;
+mod ask;
 mod build;
 mod input;
 mod queue;
+mod refused;
 mod reply;
 
 pub use agent_summarizer::AgentSummarizer;
 pub(crate) use queue::SummaryQueue;
+pub(crate) use refused::Refusals;
 pub(super) use reply::addresses_a_person;
 
 use super::MemoryService;

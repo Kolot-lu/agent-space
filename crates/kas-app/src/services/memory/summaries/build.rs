@@ -2,8 +2,8 @@
 
 use super::MemoryService;
 use super::input::direct_children;
+use super::refused::RefusedTree;
 use super::reply::addresses_a_person;
-use crate::ports::SummaryRequest;
 use crate::services::lookup::{load_project, not_found};
 use crate::{AppError, AppEvent, AppResult};
 use kas_domain::{
@@ -12,14 +12,10 @@ use kas_domain::{
 };
 use std::path::PathBuf;
 
-/// Folder summaries stay within this many words.
-const FOLDER_WORDS: u32 = 120;
-/// Project overview summaries stay within this many words.
-const OVERVIEW_WORDS: u32 = 200;
 /// Nested folders deeper than this use code-map lines instead of a summary.
 const MAX_DEPTH: u32 = 3;
 /// Summarize calls allowed in one [`MemoryService::refresh_summary`].
-const MAX_CALLS: u32 = 30;
+pub(super) const MAX_CALLS: u32 = 30;
 /// Ends the source hash of a summary written before every folder below it had one. Such a hash
 /// matches no tree, so the summary reads as stale and the next refresh goes on from it.
 const PARTIAL_MARK: &str = "+partial";
@@ -31,7 +27,7 @@ pub(crate) struct Walk {
     root: PathBuf,
     /// Indexed file paths of the repository, read once for the whole walk.
     pub(super) files: Vec<String>,
-    calls: u32,
+    pub(super) calls: u32,
 }
 
 impl MemoryService {
@@ -90,7 +86,13 @@ impl MemoryService {
             .get(walk.project, walk.repo, path)
             .await?;
         let (input, complete) = self.summary_input(walk, path, depth).await?;
-        let text = self.call_summarizer(walk, path, depth, input).await?;
+        let tree = RefusedTree {
+            project: walk.project,
+            repo: walk.repo,
+            path: path.to_owned(),
+            tree: hash.clone(),
+        };
+        let text = self.ask_summary(walk, tree, depth, input).await?;
         let summary = ModuleSummary {
             project: walk.project,
             repo: walk.repo,
@@ -163,48 +165,6 @@ impl MemoryService {
                 Ok((text, true))
             }
         }
-    }
-
-    /// One summary, asked for a second time when the first answer talks to a person.
-    async fn call_summarizer(
-        &self,
-        walk: &mut Walk,
-        path: &str,
-        depth: u32,
-        input: String,
-    ) -> AppResult<String> {
-        if walk.calls >= MAX_CALLS {
-            return Err(AppError::Provider("summary call cap reached".into()));
-        }
-        walk.calls = walk.calls.saturating_add(1);
-        let max_words = if path.is_empty() {
-            OVERVIEW_WORDS
-        } else {
-            FOLDER_WORDS
-        };
-        let request = SummaryRequest {
-            project: walk.project,
-            repo: walk.repo,
-            path: path.to_owned(),
-            input,
-            max_words,
-        };
-        let mut text = self.memory.summarizer.summarize(request.clone()).await?;
-        // The second try must leave a call for each of the `depth` folders open above.
-        if addresses_a_person(&text) && walk.calls.saturating_add(depth) < MAX_CALLS {
-            walk.calls = walk.calls.saturating_add(1);
-            text = self.memory.summarizer.summarize(request).await?;
-        }
-        if addresses_a_person(&text) {
-            tracing::warn!(
-                path,
-                "summary not stored: it reads like a reply to a person"
-            );
-            return Err(AppError::Provider(
-                "summary reads like a reply to a person".into(),
-            ));
-        }
-        Ok(text)
     }
 
     async fn current_hash(&self, walk: &Walk, path: &str) -> AppResult<String> {

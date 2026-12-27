@@ -306,3 +306,63 @@ async fn a_stored_chat_reply_reads_as_missing_and_is_rebuilt() {
     assert!(!shown.stale);
     assert_ne!(shown.summary.text, CHAT);
 }
+
+/// A service on the fixture's fakes whose clock the test moves.
+fn timed_service(
+    fx: &super::support::Fixture,
+) -> (
+    kas_app::services::MemoryService,
+    std::sync::Arc<kas_app::testing::FixedClock>,
+) {
+    let clock = std::sync::Arc::new(kas_app::testing::FixedClock::new(
+        time::OffsetDateTime::UNIX_EPOCH,
+    ));
+    let mut deps = fx.deps.clone();
+    deps.clock = std::sync::Arc::clone(&clock) as std::sync::Arc<dyn kas_app::ports::Clock>;
+    let service = kas_app::services::MemoryService::new(deps, fx.fakes.deps());
+    (service, clock)
+}
+
+#[tokio::test]
+async fn a_tree_refused_twice_is_left_alone_for_six_hours_or_until_it_changes() {
+    let fx = fixture().await;
+    let (service, clock) = timed_service(&fx);
+    set_hash(&fx, "", "one");
+    fx.fakes.summarizer.reply_with(&[CHAT, CHAT, CHAT, CHAT]);
+    let refresh = async || service.refresh_summary(fx.project, "").await;
+    let calls = || fx.fakes.summarizer.calls().len();
+
+    assert!(refresh().await.is_err());
+    assert_eq!(calls(), 2);
+    assert!(refresh().await.is_err());
+    clock.advance(std::time::Duration::from_secs(6 * 60 * 60 - 1));
+    assert!(refresh().await.is_err());
+    assert_eq!(calls(), 2);
+
+    clock.advance(std::time::Duration::from_secs(1));
+    assert!(refresh().await.is_err());
+    assert_eq!(calls(), 4);
+
+    set_hash(&fx, "", "two");
+    refresh().await.expect("changed tree");
+    assert_eq!(calls(), 5);
+}
+
+#[tokio::test]
+async fn a_paused_folder_costs_its_parent_no_call() {
+    let fx = fixture().await;
+    save_file(&fx, "src/lib.rs", "fn alpha()").await;
+    set_hash(&fx, "src", "s");
+    set_hash(&fx, "", "one");
+    fx.fakes.summarizer.reply_with(&[CHAT, CHAT]);
+    fx.service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("overview");
+    set_hash(&fx, "", "two");
+    fx.service
+        .refresh_summary(fx.project, "")
+        .await
+        .expect("overview again");
+    assert_eq!(fx.fakes.summarizer.paths(), ["src", "src", "", ""]);
+}

@@ -4,7 +4,7 @@
 
 use super::MemoryDeps;
 use super::lookup_project;
-use super::summaries::SummaryQueue;
+use super::summaries::{Refusals, SummaryQueue};
 use crate::ports::{EmbedderStatus, PlanRepo, RecordFilter};
 use crate::services::lock;
 use crate::{AppResult, Deps};
@@ -19,6 +19,7 @@ pub struct MemoryService {
     pub(super) memory: MemoryDeps,
     last_indexed: Mutex<HashMap<ProjectId, OffsetDateTime>>,
     pub(super) summaries_queue: SummaryQueue,
+    pub(super) summaries_refused: Refusals,
     pub(super) plans: Option<Arc<dyn PlanRepo>>,
 }
 
@@ -65,6 +66,7 @@ impl MemoryService {
             memory,
             last_indexed: Mutex::new(HashMap::new()),
             summaries_queue: SummaryQueue::new(),
+            summaries_refused: Refusals::default(),
             plans: None,
         }
     }
