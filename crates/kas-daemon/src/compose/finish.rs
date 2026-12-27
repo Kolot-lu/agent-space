@@ -141,6 +141,8 @@ pub(super) fn assemble_services(
     );
     let preview = super::preview::build(&deps, &graph.agents, store, preview_ports);
     graph.agents.bind_preview(&preview);
+    let weak = Arc::downgrade(&preview);
+    graph.storage.bind_serving_agents(weak);
     let coordinator = Arc::new(CoordinatorService::new(
         deps,
         Arc::clone(&graph.agents),

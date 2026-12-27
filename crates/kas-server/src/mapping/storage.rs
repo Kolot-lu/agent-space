@@ -1,14 +1,14 @@
 //! Storage report and cleanup DTOs.
 
-use kas_app::{DiskLevel as AppDiskLevel, LastAutoCleanup};
+use kas_app::{BuildOutput as AppBuildOutput, DiskLevel as AppDiskLevel, LastAutoCleanup};
 use kas_domain::{
     CleanupOutcome as AppOutcome, CleanupRequest as AppRequest, KeepReason as AppReason,
     StorageClass as AppClass, StorageItem as AppItem, StorageItemId, StorageItemKind as AppKind,
     StorageReport as AppReport,
 };
 use kas_protocol::{
-    AutoCleanup, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason, KeptItem,
-    StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
+    AutoCleanup, BuildOutput, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason,
+    KeptItem, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
 };
 
 use super::ids::{agent_id_out, project_id_out};
@@ -18,6 +18,7 @@ use super::time::unix_millis;
 #[must_use]
 pub(crate) fn storage_report(
     report: &AppReport,
+    build_output: BuildOutput,
     disk: StorageDisk,
     last_auto_cleanup: Option<LastAutoCleanup>,
 ) -> StorageReport {
@@ -34,7 +35,20 @@ pub(crate) fn storage_report(
         volume_total_bytes: report.volume_total_bytes,
         scanning: report.scanning,
         disk,
+        build_output: Some(build_output),
         last_auto_cleanup: last_auto_cleanup.map(auto_cleanup),
+    }
+}
+
+/// Maps the build output figures onto the wire DTO.
+#[must_use]
+pub(crate) fn build_output(output: AppBuildOutput) -> BuildOutput {
+    BuildOutput {
+        bytes: output.bytes,
+        device_bytes: output.device_bytes,
+        budget_bytes: output.budget_bytes,
+        budget_is_default: output.budget_is_default,
+        last_freed: output.last_freed.map(auto_cleanup),
     }
 }
 

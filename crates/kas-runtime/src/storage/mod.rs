@@ -1,5 +1,6 @@
 //! Filesystem walk, allocated sizes and safe removal for a project storage zone.
 
+mod build_output;
 mod facts;
 mod remove;
 mod size;
@@ -50,6 +51,16 @@ impl StorageScanner for FsStorageScanner {
         tokio::task::spawn_blocking(move || remove::remove_under(&zone, &target))
             .await
             .map_err(|err| AppError::Runtime(format!("storage remove task: {err}")))?
+    }
+
+    async fn is_build_output(&self, worktree: &Path, dir: &Path) -> bool {
+        build_output::is_build_output(worktree, dir).await
+    }
+
+    fn move_aside(&self, from: &Path, to: &Path) -> AppResult<()> {
+        std::fs::rename(from, to).map_err(|source| {
+            AppError::from(RuntimeError::io(format!("move {}", from.display()), source))
+        })
     }
 
     async fn ensure_dir(&self, path: &Path) -> AppResult<()> {

@@ -39,6 +39,7 @@ export * from "./BudgetLevelDto";
 export * from "./BudgetPeriodDto";
 export * from "./BudgetScopeDto";
 export * from "./BudgetStatusDto";
+export * from "./BuildOutput";
 export * from "./ChangeAuthorDto";
 export * from "./ChangeItemDto";
 export * from "./ChangeKindDto";

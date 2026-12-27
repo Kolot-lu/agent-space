@@ -65,6 +65,15 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn set_build_budget(&self, bytes: Option<u64>) -> Outcome {
+        match self.storage.set_build_budget(bytes).await {
+            Ok(()) => Outcome::Success {
+                output: CommandOutput::Done,
+            },
+            Err(err) => failure(err),
+        }
+    }
+
     async fn storage_view(&self, project_id: ProjectId, view: ReportView) -> Outcome {
         self.with_project_id(project_id, |id| async move {
             let result = match view {
@@ -81,10 +90,12 @@ impl Handler {
 
     async fn storage_success(&self, project: DomainProjectId, report: AppReport) -> Outcome {
         let (level, free_percent, needed_bytes) = self.storage.disk_banner(project).await;
+        let build_output = mapping::build_output(self.storage.build_output(project).await);
         Outcome::Success {
             output: CommandOutput::Storage {
                 report: mapping::storage_report(
                     &report,
+                    build_output,
                     mapping::storage_disk(level, free_percent, needed_bytes),
                     self.storage.last_auto_cleanup(project),
                 ),

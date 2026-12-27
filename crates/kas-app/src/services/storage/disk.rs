@@ -237,7 +237,7 @@ pub(super) fn sample_path(project: &Project) -> PathBuf {
     }
 }
 
-fn format_bytes(bytes: u64) -> String {
+pub(super) fn format_bytes(bytes: u64) -> String {
     let whole = bytes / (1 << 30);
     let tenth = (bytes % (1 << 30)).saturating_mul(10) / (1 << 30);
     format!("{whole}.{tenth} GB")

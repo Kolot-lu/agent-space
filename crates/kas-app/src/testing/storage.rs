@@ -117,6 +117,10 @@ pub struct FakeStorageScanner {
     volume: Mutex<(u64, u64)>,
     hold: AtomicBool,
     released: Notify,
+    not_build_output: Mutex<Vec<PathBuf>>,
+    moved: Mutex<Vec<PathBuf>>,
+    hold_checks: AtomicBool,
+    checks: AtomicUsize,
 }
 
 impl FakeStorageScanner {
@@ -135,12 +139,44 @@ impl FakeStorageScanner {
             volume: Mutex::new((0, 0)),
             hold: AtomicBool::new(false),
             released: Notify::new(),
+            not_build_output: Mutex::new(Vec::new()),
+            moved: Mutex::new(Vec::new()),
+            hold_checks: AtomicBool::new(false),
+            checks: AtomicUsize::new(0),
         }
     }
 
     /// Sets free and total bytes returned by [`StorageScanner::volume_space`].
     pub fn set_volume_space(&self, free: u64, total: u64) {
         *lock(&self.volume) = (free, total);
+    }
+
+    /// Makes [`StorageScanner::is_build_output`] refuse `dir`.
+    pub fn refuse_build_output(&self, dir: PathBuf) {
+        lock(&self.not_build_output).push(dir);
+    }
+
+    /// Makes [`StorageScanner::is_build_output`] wait until [`Self::release_build_checks`].
+    pub fn hold_build_checks(&self) {
+        self.hold_checks.store(true, Ordering::SeqCst);
+    }
+
+    /// Unblocks checks paused by [`Self::hold_build_checks`].
+    pub fn release_build_checks(&self) {
+        self.hold_checks.store(false, Ordering::SeqCst);
+        self.released.notify_waiters();
+    }
+
+    /// How many times [`StorageScanner::is_build_output`] was called.
+    #[must_use]
+    pub fn build_checks(&self) -> usize {
+        self.checks.load(Ordering::SeqCst)
+    }
+
+    /// Directories passed to [`StorageScanner::move_aside`], in order.
+    #[must_use]
+    pub fn moved(&self) -> Vec<PathBuf> {
+        lock(&self.moved).clone()
     }
 
     /// Makes the next [`StorageScanner::scan`] fail.
@@ -186,7 +222,7 @@ impl StorageScanner for FakeStorageScanner {
         _branches: &[crate::ports::RepoDefaultBranch],
     ) -> AppResult<ScanSnapshot> {
         self.scans.fetch_add(1, Ordering::SeqCst);
-        self.wait_if_held().await;
+        wait_while(&self.hold, &self.released).await;
         if self.fail_next.swap(false, Ordering::SeqCst) {
             return Err(AppError::Runtime("scan failed".into()));
         }
@@ -206,6 +242,17 @@ impl StorageScanner for FakeStorageScanner {
         Ok(bytes)
     }
 
+    async fn is_build_output(&self, _worktree: &Path, dir: &Path) -> bool {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        wait_while(&self.hold_checks, &self.released).await;
+        !lock(&self.not_build_output).iter().any(|item| item == dir)
+    }
+
+    fn move_aside(&self, from: &Path, _to: &Path) -> AppResult<()> {
+        lock(&self.moved).push(from.to_path_buf());
+        Ok(())
+    }
+
     async fn ensure_dir(&self, path: &Path) -> AppResult<()> {
         tokio::fs::create_dir_all(path)
             .await
@@ -221,18 +268,16 @@ impl StorageScanner for FakeStorageScanner {
     }
 }
 
-impl FakeStorageScanner {
-    async fn wait_if_held(&self) {
-        loop {
-            if !self.hold.load(Ordering::SeqCst) {
-                return;
-            }
-            let notified = self.released.notified();
-            if !self.hold.load(Ordering::SeqCst) {
-                return;
-            }
-            notified.await;
+async fn wait_while(hold: &AtomicBool, released: &Notify) {
+    loop {
+        if !hold.load(Ordering::SeqCst) {
+            return;
         }
+        let notified = released.notified();
+        if !hold.load(Ordering::SeqCst) {
+            return;
+        }
+        notified.await;
     }
 }
 

@@ -126,7 +126,8 @@ pub(crate) use settings::{
 };
 pub(crate) use stats::{model_stats, stats_window_in};
 pub(crate) use storage::{
-    cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in, storage_report,
+    build_output, cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in,
+    storage_report,
 };
 pub(crate) use task::task;
 pub(crate) use templates::{apply_report, preview, template, template_source, template_summary};

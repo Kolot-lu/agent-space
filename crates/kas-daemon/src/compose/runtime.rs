@@ -181,7 +181,7 @@ fn wire_storage(
     data_dir: &Path,
     deliverer: &Arc<dyn MessageDeliverer>,
 ) -> Arc<StorageService> {
-    StorageService::new(StorageDeps {
+    let storage = StorageService::new(StorageDeps {
         projects: Arc::clone(&deps.projects),
         agents: Arc::clone(&deps.agents),
         workspace: Arc::clone(&deps.workspace),
@@ -192,7 +192,9 @@ fn wire_storage(
         governor: Arc::clone(governor),
         data_dir: data_dir.to_path_buf(),
         deliverer: Arc::clone(deliverer),
-    })
+    });
+    storage.bind_build_budget_store(Arc::new(store.settings()));
+    storage
 }
 
 fn wire_overlap(

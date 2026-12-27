@@ -151,8 +151,8 @@ pub use settings::{
 };
 pub use stats::{ModelHintDto, ModelStatsDto, ModelStatsRowDto, SizeDurationsDto, StatsWindowDto};
 pub use storage::{
-    AutoCleanup, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason, KeptItem,
-    StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
+    AutoCleanup, BuildOutput, CleanupAll, CleanupOutcome, CleanupRequest, DiskLevel, KeepReason,
+    KeptItem, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport,
 };
 pub use task::{
     BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange, RepoCheckpoints,

@@ -327,6 +327,7 @@ impl Handler {
             Command::SetSessionPolicy { policy } => self.set_session_policy(policy).await,
             Command::GetSessionSlots => self.get_session_slots().await,
             Command::GetStorage { project_id } => self.get_storage(project_id).await,
+            Command::SetBuildBudget { bytes } => self.set_build_budget(bytes).await,
             Command::CleanupStorage {
                 project_id,
                 request,

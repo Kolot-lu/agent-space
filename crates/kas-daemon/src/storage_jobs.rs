@@ -32,14 +32,17 @@ async fn run_storage_jobs(
 }
 
 async fn run_disk_jobs(storage: Arc<StorageService>, interval: Duration) {
+    storage.empty_build_trash().await;
     storage.check_disk().await;
     loop {
         tokio::time::sleep(interval).await;
         storage.check_disk().await;
+        storage.enforce_build_budget().await;
     }
 }
 
 async fn run_cycle(storage: &StorageService) {
     storage.scan_all().await;
     storage.auto_all().await;
+    storage.enforce_build_budget().await;
 }

@@ -120,6 +120,18 @@ pub trait SettingsRepo: Send + Sync {
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn save_backup_keep_daily(&self, keep: u32) -> AppResult<()>;
 
+    /// The user's budget for build output in agent worktrees; `None` means the default.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn load_build_budget(&self) -> AppResult<Option<u64>>;
+
+    /// Saves the build output budget, or returns to the default with `None`.
+    ///
+    /// # Errors
+    /// Storage failures.
+    async fn save_build_budget(&self, bytes: Option<u64>) -> AppResult<()>;
+
     /// Loads the agent session policy, if persisted.
     ///
     /// # Errors

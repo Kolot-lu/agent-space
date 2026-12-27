@@ -954,7 +954,11 @@ policy: SessionPolicy, } | { "type": "get_session_slots" } | { "type": "get_stor
 /**
  * Project whose zone to describe.
  */
-project_id: ProjectId, } | { "type": "cleanup_storage", 
+project_id: ProjectId, } | { "type": "set_build_budget", 
+/**
+ * Budget in bytes; omitted returns to the default for the disk.
+ */
+bytes?: number, } | { "type": "cleanup_storage", 
 /**
  * Project whose items to clean.
  */

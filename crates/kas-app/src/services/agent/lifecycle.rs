@@ -134,7 +134,10 @@ impl AgentService {
             agent = self.save_agent(agent).await?;
         }
         drop(held);
-        let input = self.with_first_repos_line(&agent, input).await?;
+        let mut input = self.with_first_repos_line(&agent, input).await?;
+        if let Some(note) = self.storage().and_then(|s| s.take_build_note(id)) {
+            input.text = super::repos_line::with_repos_line(&[Some(note)], input.text);
+        }
         session.prompt(input).await?;
         Ok(PromptDelivery::Sent)
     }

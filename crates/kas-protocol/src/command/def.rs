@@ -1127,6 +1127,14 @@ pub enum Command {
         /// Project whose zone to describe.
         project_id: ProjectId,
     },
+    /// Sets the device budget for build output in agent worktrees. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    SetBuildBudget {
+        /// Budget in bytes; omitted returns to the default for the disk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        bytes: Option<u64>,
+    },
     /// Removes storage items according to actor rules. The UI is the user actor.
     /// Returns [`CommandOutput::Cleanup`](crate::CommandOutput::Cleanup).
     CleanupStorage {

@@ -145,7 +145,7 @@ pub use secrets::{
 pub use sessions::{SessionPorts, SessionService};
 pub use settings::{SettingsService, resolve_model};
 pub use stats::StatsService;
-pub use storage::{LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
+pub use storage::{BuildOutput, LastAutoCleanup, StorageDeps, StorageService, resolve_zone};
 pub use task::TaskService;
 pub use templates::{
     ChangeOp, ItemKind, STARTER_PREFIX, TEMPLATE_EXTENSION, TEMPLATE_FILE_NAME, TEMPLATE_FORMAT,

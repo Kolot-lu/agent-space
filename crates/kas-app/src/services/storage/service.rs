@@ -50,6 +50,7 @@ pub struct StorageService {
     pub(super) disk: Mutex<HashMap<ProjectId, ProjectDisk>>,
     pub(super) last_cleanup: Mutex<HashMap<ProjectId, super::screen::LastAutoCleanup>>,
     pub(super) run_logs: Mutex<Option<Arc<dyn crate::ports::RunLogStore>>>,
+    pub(super) build: super::budget::BuildState,
     self_weak: Weak<Self>,
 }
 
@@ -64,6 +65,7 @@ impl StorageService {
             disk: Mutex::new(HashMap::new()),
             last_cleanup: Mutex::new(HashMap::new()),
             run_logs: Mutex::new(None),
+            build: super::budget::BuildState::default(),
             self_weak: weak.clone(),
         })
     }
@@ -241,6 +243,10 @@ impl StorageService {
 
     fn clear_scanning(&self, project: ProjectId) {
         lock(&self.scanning).remove(&project);
+    }
+
+    pub(super) fn upgrade(&self) -> Option<Arc<Self>> {
+        self.self_weak.upgrade()
     }
 
     pub(super) fn now(&self) -> OffsetDateTime {

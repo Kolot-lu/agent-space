@@ -35,13 +35,18 @@ impl CommandService {
     #[must_use]
     pub fn new(deps: CommandDeps, governor: Arc<ResourceGovernor>) -> Arc<Self> {
         let limits = governor.limits();
-        Arc::new_cyclic(|weak| Self {
+        let service = Arc::new_cyclic(|weak| Self {
             deps,
             governor,
             state: Mutex::new(State::new(limits)),
             self_weak: weak.clone(),
             redaction: Mutex::new(None),
-        })
+        });
+        if let Some(storage) = &service.deps.storage {
+            let weak = Arc::downgrade(&service);
+            storage.bind_worktree_use(weak);
+        }
+        service
     }
 
     /// Spawns a background ticker that calls [`Self::tick`] every `period`.
@@ -238,6 +243,11 @@ impl CommandService {
     }
 
     pub(super) async fn drain_queue(&self) {
+        // Before a heavy command starts, make sure the build output leaves room for it.
+        let waiting = !self.lock_state().queue.is_empty();
+        if waiting && let Some(storage) = &self.deps.storage {
+            storage.enforce_build_budget().await;
+        }
         loop {
             let load = self.deps.monitor.sample();
             let now = self.deps.clock.now();

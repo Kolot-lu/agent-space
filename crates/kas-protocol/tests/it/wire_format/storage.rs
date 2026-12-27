@@ -109,6 +109,13 @@ fn storage_report_and_cleanup_output_shapes() {
             free_percent: 90,
             needed_bytes: 0,
         },
+        build_output: Some(BuildOutput {
+            bytes: 1,
+            device_bytes: 2,
+            budget_bytes: 3,
+            budget_is_default: true,
+            last_freed: None,
+        }),
         last_auto_cleanup: None,
     };
     assert_wire(
@@ -138,7 +145,13 @@ fn storage_report_and_cleanup_output_shapes() {
                 "volume_free_bytes": 9,
                 "volume_total_bytes": 10,
                 "scanning": false,
-                "disk": { "level": "ok", "free_percent": 90, "needed_bytes": 0 }
+                "disk": { "level": "ok", "free_percent": 90, "needed_bytes": 0 },
+                "build_output": {
+                    "bytes": 1,
+                    "device_bytes": 2,
+                    "budget_bytes": 3,
+                    "budget_is_default": true
+                }
             }
         }),
     );

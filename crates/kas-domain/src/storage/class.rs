@@ -17,6 +17,12 @@ pub const CACHE_DIR_NAMES: &[&str] = &[
     "__pycache__",
 ];
 
+/// Whether a cache directory holds installed dependencies rather than compiler output.
+#[must_use]
+pub fn is_dependency_dir_name(name: &str) -> bool {
+    matches!(name, "node_modules" | ".venv" | "venv")
+}
+
 /// Age after which a clean, merged, unattached worktree may be removed automatically.
 pub const AUTO_REMOVE_AFTER: Duration = Duration::hours(24);
 

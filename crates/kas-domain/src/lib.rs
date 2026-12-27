@@ -168,8 +168,9 @@ pub use stats::{
 pub use storage::{
     ARTIFACT_FREE_AFTER, AUTO_REMOVE_AFTER, Actor, CACHE_DIR_NAMES, ClassHint, CleanupOutcome,
     CleanupRequest, KeepReason, StorageClass, StorageItem, StorageItemId, StorageItemKind,
-    StorageMark, StorageReport, classify_artifact, classify_cache, classify_other, classify_temp,
-    classify_worktree, is_cache_dir_name,
+    StorageMark, StorageReport, build_total_target, classify_artifact, classify_cache,
+    classify_other, classify_temp, classify_worktree, default_build_budget, free_target,
+    is_cache_dir_name, is_dependency_dir_name, low_free_line,
 };
 pub use task::{
     Estimate, HandIn, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus,

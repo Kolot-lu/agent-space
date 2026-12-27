@@ -115,6 +115,23 @@ pub struct AutoCleanup {
     pub freed_bytes: u64,
 }
 
+/// Build output of agent worktrees and the device budget it is kept within.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BuildOutput {
+    /// Build output of this project's agent worktrees.
+    pub bytes: u64,
+    /// Build output of every project's agent worktrees.
+    pub device_bytes: u64,
+    /// The budget for `device_bytes`.
+    pub budget_bytes: u64,
+    /// The user has not set a budget of their own.
+    pub budget_is_default: bool,
+    /// The last time build output of this project was freed to keep the budget (lost on restart).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_freed: Option<AutoCleanup>,
+}
+
 /// Cached accounting snapshot for one project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StorageReport {
@@ -142,6 +159,10 @@ pub struct StorageReport {
     pub scanning: bool,
     /// Volume free-space banner for this project.
     pub disk: StorageDisk,
+    /// Build output of agent worktrees against the device budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_output: Option<BuildOutput>,
     /// Last Dedicated pause cleanup that freed space, if any (lost on restart).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

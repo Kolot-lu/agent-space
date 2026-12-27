@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod budget;
 mod cleanup;
 mod disk;
 mod fx;

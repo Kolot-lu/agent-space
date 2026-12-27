@@ -21,6 +21,7 @@ mod stop;
 mod temp;
 mod types;
 mod wait;
+mod worktree_use;
 
 pub use crate::ports::{CommandLimits, MemoryPolicy};
 pub use admission::admit;

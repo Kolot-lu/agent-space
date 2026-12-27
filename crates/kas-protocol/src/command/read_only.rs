@@ -218,6 +218,7 @@ classify!(
         SetSemanticSearch { .. },
         SetDeviceProfile { .. },
         SetFastIndexing { .. },
+        SetBuildBudget { .. },
         InstallGit,
         SetGitIdentity { .. },
         UseAutomaticLimits,

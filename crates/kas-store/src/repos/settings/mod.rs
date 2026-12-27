@@ -1,6 +1,7 @@
 //! SQLite [`SettingsRepo`](kas_app::SettingsRepo).
 
 mod backup_keep;
+mod build_budget;
 mod command_limits;
 mod notify;
 mod resources;
@@ -273,6 +274,14 @@ impl SettingsRepo for SqliteSettingsRepo {
 
     async fn save_resources(&self, stored: &StoredResources) -> AppResult<()> {
         resources::save(&self.db, *stored).await
+    }
+
+    async fn load_build_budget(&self) -> AppResult<Option<u64>> {
+        build_budget::load(&self.db).await
+    }
+
+    async fn save_build_budget(&self, bytes: Option<u64>) -> AppResult<()> {
+        build_budget::save(&self.db, bytes).await
     }
 
     async fn load_backup_keep_daily(&self) -> AppResult<Option<u32>> {

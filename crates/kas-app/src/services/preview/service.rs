@@ -273,3 +273,9 @@ async fn next_event(events: &mut Option<Box<dyn crate::EventStream>>) -> Option<
         None => std::future::pending().await,
     }
 }
+
+impl crate::ports::ServingAgents for PreviewService {
+    fn serving_agents(&self) -> std::collections::HashSet<AgentId> {
+        PreviewService::serving_agents(self)
+    }
+}

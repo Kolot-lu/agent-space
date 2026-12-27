@@ -347,8 +347,8 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::RescanStorage { .. } => {
             Parity::UiOnly("storage screen refresh; agents use the cached get_storage report")
         }
-        Command::DismissStorageRequest { .. } => {
-            Parity::UiOnly("user declines an agent's cleanup request")
+        Command::DismissStorageRequest { .. } | Command::SetBuildBudget { .. } => {
+            Parity::UiOnly("the user's own storage decisions")
         }
         Command::GetPlanLayout { .. } => Parity::UiOnly("canvas geometry"),
         other if classify_tool(other).is_some() => Parity::UiOnly("mapped by classify_tool"),
@@ -573,6 +573,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CleanupStorage { .. } => "CleanupStorage",
         Command::RescanStorage { .. } => "RescanStorage",
         Command::DismissStorageRequest { .. } => "DismissStorageRequest",
+        Command::SetBuildBudget { .. } => "SetBuildBudget",
         Command::GetPlanOverview { .. } => "GetPlanOverview",
         Command::GetPlanNode { .. } => "GetPlanNode",
         Command::GetPlanPhase { .. } => "GetPlanPhase",

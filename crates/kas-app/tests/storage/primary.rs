@@ -31,6 +31,14 @@ impl kas_app::StorageScanner for BranchScanner {
         Ok(0)
     }
 
+    async fn is_build_output(&self, _worktree: &Path, _dir: &Path) -> bool {
+        false
+    }
+
+    fn move_aside(&self, _from: &Path, _to: &Path) -> kas_app::AppResult<()> {
+        Ok(())
+    }
+
     async fn ensure_dir(&self, path: &Path) -> kas_app::AppResult<()> {
         if path.as_os_str().is_empty() {
             return Err(kas_app::AppError::Validation("empty path".into()));

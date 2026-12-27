@@ -71,6 +71,17 @@ pub trait StorageScanner: Send + Sync {
     /// [`crate::AppError::Validation`] when `target` is outside `zone`.
     async fn remove_under(&self, zone: &Path, target: &Path) -> AppResult<u64>;
 
+    /// True when `dir`, a directory inside `worktree`, is build output: ignored by git, with no
+    /// tracked file in it and no `.env` file at its top. Anything unclear is `false`.
+    async fn is_build_output(&self, worktree: &Path, dir: &Path) -> bool;
+
+    /// Renames `from` to `to` on the same volume. Synchronous and quick, so it can run while
+    /// command admission is held.
+    ///
+    /// # Errors
+    /// Runtime failures of the rename.
+    fn move_aside(&self, from: &Path, to: &Path) -> AppResult<()>;
+
     /// Creates `path` and parents when missing.
     ///
     /// # Errors
@@ -135,4 +146,17 @@ pub trait StorageMarks: Send + Sync {
     /// # Errors
     /// Storage failures.
     async fn remove(&self, project: ProjectId, rel_path: &str) -> AppResult<()>;
+}
+
+/// Which agents keep a server running.
+pub trait ServingAgents: Send + Sync {
+    /// Agents with a server listening in their workspace.
+    fn serving_agents(&self) -> std::collections::HashSet<kas_domain::AgentId>;
+}
+
+/// Which worktrees commands are using. The command queue implements it.
+pub trait WorktreeUse: Send + Sync {
+    /// Runs `act` when no command runs or is queued under `worktree`, holding off new commands
+    /// meanwhile. `false` when a command is there and `act` did not run.
+    fn while_no_command(&self, worktree: &Path, act: &mut dyn FnMut()) -> bool;
 }

@@ -167,7 +167,10 @@ pub use sessions::{
 };
 pub use settings_repo::{SettingsRepo, StoredSettings};
 pub use skill_files::{ImportedSkill, SkillFiles, SkillText};
-pub use storage::{RepoDefaultBranch, ScanSnapshot, ScannedNode, StorageMarks, StorageScanner};
+pub use storage::{
+    RepoDefaultBranch, ScanSnapshot, ScannedNode, ServingAgents, StorageMarks, StorageScanner,
+    WorktreeUse,
+};
 pub use summaries::SummaryRepo;
 pub use summarizer::{Summarizer, SummaryRequest};
 pub use system::{Clock, IdGen};

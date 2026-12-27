@@ -28,6 +28,7 @@ struct SettingsTables {
     command_limits: Option<CommandLimits>,
     resources: Option<StoredResources>,
     backup_keep_daily: Option<u32>,
+    build_budget: Option<u64>,
     session_policy: Option<SessionPolicy>,
 }
 
@@ -180,6 +181,15 @@ impl SettingsRepo for FakeSettingsRepo {
     async fn save_resources(&self, resources: &StoredResources) -> AppResult<()> {
         self.fail_if_needed()?;
         lock(&self.state).resources = Some(*resources);
+        Ok(())
+    }
+
+    async fn load_build_budget(&self) -> AppResult<Option<u64>> {
+        Ok(lock(&self.state).build_budget)
+    }
+
+    async fn save_build_budget(&self, bytes: Option<u64>) -> AppResult<()> {
+        lock(&self.state).build_budget = bytes;
         Ok(())
     }
 

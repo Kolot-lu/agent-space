@@ -533,6 +533,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::GetStorage {
             project_id: project.clone(),
         },
+        Command::SetBuildBudget { bytes: None },
         Command::CleanupStorage {
             project_id: project.clone(),
             request: kas_protocol::CleanupRequest::All(kas_protocol::CleanupAll::AllFree),

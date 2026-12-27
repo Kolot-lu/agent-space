@@ -201,3 +201,37 @@ async fn unmerged_uses_each_repo_default_branch() {
         "frontend checkout still matches develop"
     );
 }
+
+#[tokio::test]
+async fn only_ignored_directories_without_tracked_or_env_files_are_build_output() {
+    let repo = tempdir().unwrap();
+    init_git_repo(repo.path());
+    let root = repo.path();
+    fs::write(root.join(".gitignore"), "target/\nignored/\n").unwrap();
+    for dir in ["target", "ignored", "kept/target", "plain"] {
+        fs::create_dir_all(root.join(dir)).unwrap();
+        fs::write(root.join(dir).join("file"), "x").unwrap();
+    }
+    let _ = git_out(root, &["add", "-f", "kept/target/file"]);
+    fs::write(root.join("ignored/.env.local"), "x").unwrap();
+    let scanner = FsStorageScanner::new();
+
+    let check = |dir: &str| {
+        let dir = root.join(dir);
+        let scanner = &scanner;
+        async move { scanner.is_build_output(root, &dir).await }
+    };
+
+    assert!(check("target").await);
+    assert!(!check("ignored").await, "holds an env file");
+    assert!(!check("kept/target").await, "holds a tracked file");
+    assert!(!check("plain").await, "not ignored");
+    assert!(!check("").await, "the checkout itself");
+    assert!(!check("missing").await);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root.join("target"), root.join("ignored-link")).unwrap();
+        fs::write(root.join(".gitignore"), "target/\nignored/\nignored-link\n").unwrap();
+        assert!(!check("ignored-link").await, "a symlink is never followed");
+    }
+}
