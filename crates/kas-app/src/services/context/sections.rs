@@ -3,8 +3,8 @@
 use super::ContextService;
 use super::budget_hint::BUDGET_LINE;
 use super::text::{
-    hit_path, note_keyword_only, pack_item, pack_section, pack_symbol_line, record_line,
-    rule_item_text, sender_label, summary_pack_item, task_card, unique_folders,
+    note_keyword_only, pack_item, pack_section, record_line, rule_item_text, sender_label,
+    summary_pack_item, task_card,
 };
 use crate::services::memory::snippet;
 use crate::{AppError, AppResult};
@@ -14,10 +14,6 @@ use kas_domain::{
 };
 use time::Duration;
 
-/// Folders taken from task files or the first symbol hits.
-const MAX_FOLDERS: usize = 3;
-/// Token budget passed to `code_map` for the first folder.
-const CODE_MAP_TOKENS: u32 = 600;
 /// Unread mailbox messages kept in the pack.
 const MESSAGE_LIMIT: usize = 5;
 /// Learnings older than this are left out of packs.
@@ -42,20 +38,12 @@ impl ContextService {
             notes.push(RULES_NOTE.to_owned());
         }
         let (project, repos) = self.task_repos(task).await?;
-        let folders = self
-            .folders_for(task, &project, repos.only(), &mut notes)
-            .await;
+        let code = self.task_code(task, &project, repos.only()).await?;
         let sections = vec![
             self.task_section(task).await?,
-            self.overview_section(task).await?,
-            self.modules_section(task, &folders).await?,
-            self.code_map_section(
-                task,
-                &project,
-                repos.only(),
-                folders.first().map(String::as_str),
-            )
-            .await?,
+            self.overview_section(task, &mut notes).await?,
+            self.modules_section(task, &code.folders).await?,
+            code.code_map,
             self.records_section(task, repos.only(), &mut notes).await?,
             self.rules_section(task).await?,
             self.messages_section(task).await?,
@@ -93,14 +81,6 @@ impl ContextService {
         Ok(pack_section(PackSectionKind::Task, items))
     }
 
-    async fn overview_section(&self, task: &Task) -> AppResult<PackSection> {
-        let items = match self.summary_item(task, "").await? {
-            Some(item) => vec![item],
-            None => Vec::new(),
-        };
-        Ok(pack_section(PackSectionKind::Overview, items))
-    }
-
     async fn modules_section(&self, task: &Task, folders: &[String]) -> AppResult<PackSection> {
         let mut items = Vec::new();
         for folder in folders {
@@ -111,7 +91,11 @@ impl ContextService {
         Ok(pack_section(PackSectionKind::Modules, items))
     }
 
-    async fn summary_item(&self, task: &Task, path: &str) -> AppResult<Option<PackItem>> {
+    pub(super) async fn summary_item(
+        &self,
+        task: &Task,
+        path: &str,
+    ) -> AppResult<Option<PackItem>> {
         match self.memory.module_summary(task.project_id(), path).await {
             Ok(view) => {
                 if view.stale {
@@ -125,34 +109,6 @@ impl ContextService {
             }
             Err(err) => Err(err),
         }
-    }
-
-    async fn code_map_section(
-        &self,
-        task: &Task,
-        project: &kas_domain::Project,
-        repo: Option<kas_domain::RepoId>,
-        folder: Option<&str>,
-    ) -> AppResult<PackSection> {
-        let path = folder.filter(|value| !value.is_empty());
-        let slice = self
-            .memory
-            .code_map(task.project_id(), repo, path, CODE_MAP_TOKENS)
-            .await?;
-        let items = slice
-            .symbols
-            .iter()
-            .map(|symbol| {
-                pack_item(
-                    pack_symbol_line(project, symbol),
-                    PackSource::Symbol {
-                        path: symbol.path.clone(),
-                        qualified: symbol.qualified.clone(),
-                    },
-                )
-            })
-            .collect();
-        Ok(pack_section(PackSectionKind::CodeMap, items))
     }
 
     async fn records_section(
@@ -231,36 +187,6 @@ impl ContextService {
             })
             .collect();
         Ok(pack_section(PackSectionKind::Messages, items))
-    }
-
-    async fn folders_for(
-        &self,
-        task: &Task,
-        project: &kas_domain::Project,
-        repo: Option<kas_domain::RepoId>,
-        notes: &mut Vec<String>,
-    ) -> Vec<String> {
-        if !task.spec().files.is_empty() {
-            return unique_folders(
-                task.spec()
-                    .files
-                    .iter()
-                    .map(|file| super::repos::task_folder(project, file)),
-                MAX_FOLDERS,
-            );
-        }
-        let query = MemoryQuery {
-            text: task.title().as_str().to_owned(),
-            kinds: vec![SearchKind::Symbol],
-            path: None,
-            repo,
-            limit: 10,
-        };
-        let Some(results) = self.search_or_note(task, query, "modules", notes).await else {
-            return Vec::new();
-        };
-        note_keyword_only(results.mode, notes);
-        unique_folders(results.hits.iter().filter_map(hit_path), MAX_FOLDERS)
     }
 
     async fn search_or_note(

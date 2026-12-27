@@ -40,6 +40,35 @@ impl MemoryService {
         Ok(trim_code_map(path, symbols, budget))
     }
 
+    /// Every indexed symbol of the project (or of one repo), highest rank first.
+    pub(crate) async fn indexed_symbols(
+        &self,
+        project: ProjectId,
+        repo: Option<RepoId>,
+    ) -> AppResult<Vec<Symbol>> {
+        self.memory
+            .code_map
+            .symbols(project, repo, None, usize::MAX)
+            .await
+    }
+
+    /// Top-level folders that hold indexed code.
+    pub(crate) async fn top_folders(&self, project: ProjectId) -> AppResult<Vec<String>> {
+        let mut folders: Vec<String> = self
+            .memory
+            .code_map
+            .files(project)
+            .await?
+            .iter()
+            .filter(|file| !file.symbols.is_empty())
+            .filter_map(|file| file.path.split_once('/'))
+            .map(|(top, _)| top.to_owned())
+            .collect();
+        folders.sort();
+        folders.dedup();
+        Ok(folders)
+    }
+
     /// Cached module summary plus whether the current tree hash still matches.
     ///
     /// `path` accepts a repo-relative folder or `name:path`. A plain path uses the primary repo.

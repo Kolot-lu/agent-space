@@ -4,7 +4,8 @@ use super::MemoryService;
 use super::Walk;
 use crate::AppResult;
 use crate::services::memory::render_symbol;
-use kas_domain::{CodeMapSlice, FileIndex};
+use kas_domain::{CodeMapSlice, FileIndex, Symbol};
+use std::collections::HashMap;
 
 /// Token budget passed to `code_map` when collecting signatures.
 const CODE_MAP_TOKENS: u32 = 1500;
@@ -26,7 +27,7 @@ impl MemoryService {
         Ok(lines.join("\n"))
     }
 
-    /// Top-level folder summaries plus the top overview code-map lines.
+    /// Top-level folder summaries plus top code-map lines from each of those folders in turn.
     pub(super) async fn overview_input(
         &self,
         walk: &Walk,
@@ -36,11 +37,9 @@ impl MemoryService {
             .iter()
             .map(|(child, text)| format!("{child}: {text}"))
             .collect();
-        let slice = self
-            .code_map(walk.project, Some(walk.repo), None, CODE_MAP_TOKENS)
-            .await?;
-        for symbol in slice.symbols.iter().take(OVERVIEW_LINES) {
-            lines.push(render_symbol(symbol));
+        let symbols = self.indexed_symbols(walk.project, Some(walk.repo)).await?;
+        for symbol in spread_by_folder(symbols, OVERVIEW_LINES) {
+            lines.push(render_symbol(&symbol));
         }
         Ok(lines.join("\n"))
     }
@@ -87,6 +86,26 @@ impl MemoryService {
             .collect();
         Ok(direct_children(path, &mine))
     }
+}
+
+/// Takes the best symbol of each top-level folder in turn, so one folder cannot fill the list.
+fn spread_by_folder(symbols: Vec<Symbol>, max: usize) -> Vec<Symbol> {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut placed: Vec<(usize, Symbol)> = symbols
+        .into_iter()
+        .map(|symbol| {
+            let top = symbol.path.split('/').next().unwrap_or_default().to_owned();
+            let turn = seen.entry(top).or_default();
+            *turn += 1;
+            (*turn, symbol)
+        })
+        .collect();
+    placed.sort_by_key(|(turn, _)| *turn);
+    placed
+        .into_iter()
+        .take(max)
+        .map(|(_, symbol)| symbol)
+        .collect()
 }
 
 fn file_in_folder(file: &str, folder: &str) -> bool {

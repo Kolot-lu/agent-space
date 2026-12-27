@@ -3,8 +3,8 @@
 use crate::services::memory::snippet;
 use kas_domain::tokens;
 use kas_domain::{
-    ChunkSource, PackItem, PackSection, PackSectionKind, PackSource, Project, RepoPath, RuleScope,
-    SearchHit, SearchKind, SearchMode, Sender, SummaryView, Symbol, Task, format_repo_path,
+    PackItem, PackSection, PackSectionKind, PackSource, Project, RepoPath, RuleScope, SearchKind,
+    SearchMode, Sender, SummaryView, Symbol, Task, format_repo_path,
 };
 
 /// Builds a pack item whose token count is the estimate of `text`.
@@ -107,17 +107,6 @@ pub(super) fn summary_pack_item(view: SummaryView, path: &str) -> PackItem {
             path: path.to_owned(),
         },
     )
-}
-
-/// Path of a search hit, if the hit names a file.
-pub(super) fn hit_path(hit: &SearchHit) -> Option<String> {
-    if let Some(path) = &hit.path {
-        return Some(path.clone());
-    }
-    match &hit.source {
-        ChunkSource::Symbol { path, .. } => Some(path.clone()),
-        ChunkSource::Record(_) | ChunkSource::Summary { .. } | ChunkSource::Plan(_) => None,
-    }
 }
 
 /// Rule line for the pack Rules section.

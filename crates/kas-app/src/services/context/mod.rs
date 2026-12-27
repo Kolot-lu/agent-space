@@ -1,8 +1,11 @@
 //! Task context packs: [`ContextService::build`] fills a budgeted [`kas_domain::ContextPack`].
 
 mod budget_hint;
+mod code;
 mod deliver;
+mod overview;
 mod plan;
+mod relevance;
 mod repos;
 mod secrets;
 mod sections;

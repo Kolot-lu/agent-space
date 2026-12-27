@@ -7,6 +7,7 @@ mod deliver;
 mod messages;
 mod plan;
 mod records;
+mod relevance;
 #[path = "../support/same_missing.rs"]
 mod same_missing;
 mod scope;
