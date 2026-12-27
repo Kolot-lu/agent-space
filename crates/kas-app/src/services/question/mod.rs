@@ -145,7 +145,7 @@ impl QuestionService {
             question
         };
         self.publish(question.project(), id);
-        self.settle(&mut question).await?;
+        self.settle_or_log(&mut question).await;
         Ok(question)
     }
 

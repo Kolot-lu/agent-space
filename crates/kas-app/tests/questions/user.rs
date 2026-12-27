@@ -119,6 +119,27 @@ async fn a_dismissed_question_is_not_a_yes() {
 }
 
 #[tokio::test]
+async fn an_answer_whose_delivery_fails_is_still_the_users_answer() {
+    let fx = fx().await;
+    let mut lead = fx.deps.agents.get(fx.coordinator).await.unwrap().unwrap();
+    lead.apply(AgentCommand::Start).unwrap();
+    lead.apply(AgentCommand::SessionReady).unwrap();
+    fx.deps.agents.save(&lead).await.unwrap();
+    let asked = ask_user(&fx, vec![plain("Push now?")]).await;
+    let [AskedUser::Filed { id }] = asked[..] else {
+        panic!("{asked:?}");
+    };
+
+    fx.deliverer.fail_next();
+    reply(&fx, id, Vec::new(), "yes").await;
+
+    let question = get(&fx, id).await;
+    assert_eq!(question.status(), QuestionStatus::Answered);
+    // Still owed, so the next start sends it.
+    assert_eq!(question.asks()[0].delivered_at, None);
+}
+
+#[tokio::test]
 async fn an_approval_asked_again_reaches_the_user_twice() {
     let fx = fx().await;
     let mut events = fx.deps.bus.subscribe();

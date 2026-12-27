@@ -14,8 +14,16 @@ use std::fmt::Write;
 const QUOTED_CHARS: usize = 300;
 
 impl QuestionService {
+    /// Like [`Self::settle`]. The outcome is stored by now, so a mail that fails is not the
+    /// caller's error: it stays undelivered and the next start sends it.
+    pub(super) async fn settle_or_log(&self, question: &mut Question) {
+        if let Err(err) = self.settle(question).await {
+            tracing::warn!(question = %question.id(), %err, "the outcome was not delivered yet");
+        }
+    }
+
     /// Tells everybody who waits for the closed `question`.
-    pub(super) async fn settle(&self, question: &mut Question) -> AppResult<()> {
+    async fn settle(&self, question: &mut Question) -> AppResult<()> {
         let _delivery = self.delivery.lock().await;
         let notice = match question.stored_answer() {
             Some(answer) => WaitNotice::Answer(answer.clone()),

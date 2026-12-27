@@ -120,8 +120,8 @@ impl QuestionService {
         mut question: Question,
         save_as: Option<SaveAs>,
     ) -> AppResult<AnswerOutcome> {
-        self.settle(&mut question).await?;
         self.publish(question.project(), question.id());
+        self.settle_or_log(&mut question).await;
         let save_warning = self.try_save_as(&question, save_as).await;
         Ok(AnswerOutcome {
             question,

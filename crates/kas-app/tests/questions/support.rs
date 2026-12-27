@@ -27,6 +27,7 @@ pub(crate) struct Fx {
     pub worker: AgentId,
     pub other: AgentId,
     pub questions: Arc<dyn QuestionRepo>,
+    pub deliverer: Arc<RecordingDeliverer>,
     mailbox: Arc<MailboxService>,
     _git: tempfile::TempDir,
 }
@@ -70,9 +71,10 @@ pub(crate) async fn fx_with(policy: QuestionPolicy) -> Fx {
     let other = save_named_agent(&deps, project, "other", AgentKind::Worker).await;
     let questions: Arc<dyn QuestionRepo> = Arc::new(FakeQuestionRepo::new());
     let feed = Arc::new(InMemoryFeedRepo::new());
+    let deliverer = Arc::new(RecordingDeliverer::new());
     let mailbox = Arc::new(MailboxService::new(
         deps.clone(),
-        Arc::new(RecordingDeliverer::new()),
+        Arc::clone(&deliverer) as Arc<dyn kas_app::ports::MessageDeliverer>,
     ));
     let fakes = MemoryFakes::new();
     let records = Arc::clone(&fakes.records) as Arc<dyn MemoryRepo>;
@@ -105,6 +107,7 @@ pub(crate) async fn fx_with(policy: QuestionPolicy) -> Fx {
         worker,
         other,
         questions,
+        deliverer,
         mailbox,
         _git: git,
     }
