@@ -12,7 +12,10 @@ test("typed text shows while a long reply streams in, drawn less often than it a
   expect(app.value("id:feed-composer")).toBe("typed meanwhile");
   expect(count("sent")).toBeLessThan(500);
   await app.waitUntil(() => screenTexts(app).includes("reply whole"), { timeout: 30_000 });
-  expect(screenTexts(app).some((t) => t.includes("piece500;"))).toBe(true);
+  // The store holds the whole reply first; the feed draws it on its next frame.
+  await app.waitUntil(() => screenTexts(app).some((t) => t.includes("piece500;")), {
+    timeout: 5_000,
+  });
   expect(count("draws")).toBeGreaterThan(1);
   expect(count("draws")).toBeLessThan(250);
 }, 60_000);

@@ -17,8 +17,7 @@ test("a sidebar row follows the agent's status after it is on screen", async () 
 test("an open quick switcher follows the agent's status", async () => {
   const app = await openHarness("./tests/test-agent-status-live.tsx");
   await app.waitFor("id:status-live-root");
-  await app.press("id:status-live-later");
-  await app.press("id:status-live-switcher");
+  await app.press("id:status-live-switcher-then-fail");
   await app.waitFor("id:quick-switcher");
   expect(screenTexts(app)).toContain("backend");
   expect(JSON.stringify(app.accessibility("id:quick-switcher"))).not.toContain("Failed");

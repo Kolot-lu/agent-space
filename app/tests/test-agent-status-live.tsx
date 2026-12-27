@@ -34,11 +34,14 @@ function Harness() {
       />
       <View class="flex-1 p-4 gap-2">
         <Button testID="status-live-pause" label="Pause" onPress={() => set({ type: "paused" })} />
-        <Button testID="status-live-switcher" label="Switcher" onPress={() => switcherOpen.set(true)} />
+        {/* The agent fails a second after the switcher opens, long after the test looked at it. */}
         <Button
-          testID="status-live-later"
-          label="Fail later"
-          onPress={() => setTimeout(() => set({ type: "failed", reason: "no answer" }), 200)}
+          testID="status-live-switcher-then-fail"
+          label="Switcher, then fail"
+          onPress={() => {
+            switcherOpen.set(true);
+            setTimeout(() => set({ type: "failed", reason: "no answer" }), 1000);
+          }}
         />
       </View>
       <QuickSwitcher
