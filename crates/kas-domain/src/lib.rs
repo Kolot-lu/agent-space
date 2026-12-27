@@ -171,7 +171,10 @@ pub use storage::{
     StorageMark, StorageReport, classify_artifact, classify_cache, classify_other, classify_temp,
     classify_worktree, is_cache_dir_name,
 };
-pub use task::{Estimate, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus};
+pub use task::{
+    Estimate, ResumeStatus, Task, TaskCommand, TaskSize, TaskSpec, TaskStatus, ambiguous_tasks,
+    current_task,
+};
 pub use tooling::{
     EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,
     Skill, SkillInput, SkillName, SkillSource, ToolSource,

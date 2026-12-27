@@ -121,7 +121,7 @@ Ask the coordinator a question
 
 Roles: worker.
 
-Complete the assigned task and report to the coordinator
+Complete your current task (or `task`) and report to the coordinator
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -129,6 +129,7 @@ Complete the assigned task and report to the coordinator
 | `files_changed` | array of string | no | Optional files changed (informational). |
 | `learnings` | array of string | no | Optional learnings (informational). |
 | `summary` | string | yes | Summary of the work done. |
+| `task` | string | no | Task id (uuid) to complete. Defaults to your current task. |
 
 ### get_my_settings
 
@@ -150,11 +151,12 @@ No parameters.
 
 Roles: worker.
 
-Report progress (sends a note to the coordinator)
+Report progress on your current task (or `task`): sends a note to the coordinator and starts a todo task
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `note` | string | yes | Progress note text. |
+| `task` | string | no | Task id (uuid) the note is about. Defaults to your current task. |
 
 ### submit_review
 

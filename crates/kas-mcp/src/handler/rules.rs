@@ -6,7 +6,7 @@ use kas_app::{RuleFilter, RuleInput, RuleSelector, RuleView, RulesService};
 use kas_domain::{AgentId, MemoryRecordId, ProjectId, RecordStatus, RuleScope, RuleSource, Sender};
 use std::str::FromStr;
 
-use super::memory_context::assigned_task_id;
+use super::memory_context::current_task_id;
 use crate::auth::ToolsetKind;
 use crate::format::app_err;
 use crate::format::format_proposal_summary;
@@ -55,25 +55,21 @@ impl McpHandler {
             ToolsetKind::Worker => {
                 worker_rules(self, rules, caller.project_id, caller.agent_id).await
             }
-            ToolsetKind::Coordinator => {
-                rules
-                    .list(
-                        caller.project_id,
-                        RuleFilter {
-                            statuses: Vec::new(),
-                            tag: None,
-                            scope: None,
-                        },
-                    )
-                    .await
-            }
+            ToolsetKind::Coordinator => rules
+                .list(
+                    caller.project_id,
+                    RuleFilter {
+                        statuses: Vec::new(),
+                        tag: None,
+                        scope: None,
+                    },
+                )
+                .await
+                .map(|views| (String::new(), views)),
         };
-        Ok(map_app_result(listed, |views| {
-            text_ok(format_rules(&filter_views(
-                views,
-                scope.as_ref(),
-                args.tags.as_deref(),
-            )))
+        Ok(map_app_result(listed, |(heading, views)| {
+            let listed = format_rules(&filter_views(views, scope.as_ref(), args.tags.as_deref()));
+            text_ok(format!("{heading}{listed}"))
         }))
     }
 
@@ -283,9 +279,9 @@ async fn worker_rules(
     rules: &RulesService,
     project: ProjectId,
     agent: AgentId,
-) -> Result<Vec<RuleView>, kas_app::AppError> {
-    let Some(task_id) = assigned_task_id(&handler.app, project, agent).await? else {
-        return Ok(Vec::new());
+) -> Result<(String, Vec<RuleView>), kas_app::AppError> {
+    let Some(task_id) = current_task_id(&handler.app, project, agent).await? else {
+        return Ok((String::new(), Vec::new()));
     };
     let task = handler
         .app
@@ -293,7 +289,8 @@ async fn worker_rules(
         .get(kas_app::ProjectScope::Project(project), task_id)
         .await?;
     let target = rules.target_for_task(&task).await?;
-    rules.for_target(project, &target).await
+    let heading = format!("rules for task {task_id} \"{}\"\n", task.title().as_str());
+    Ok((heading, rules.for_target(project, &target).await?))
 }
 
 fn list_selector(args: &ListRuleProposalsArgs) -> Result<RuleSelector, String> {

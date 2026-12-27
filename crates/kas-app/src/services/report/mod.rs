@@ -5,4 +5,4 @@ mod autonomy;
 mod format;
 mod service;
 
-pub use service::{CompleteArgs, ReportService};
+pub use service::{CompleteArgs, Completion, ReportService};

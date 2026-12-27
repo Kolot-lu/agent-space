@@ -6,10 +6,13 @@ use crate::handler::McpHandler;
 use crate::handler::forge_text::{ForgeNames, format_task_links};
 use crate::handler::question_fmt::format_ask_result;
 use crate::handler::tool_prelude::*;
-use crate::resolve::require_worker_caller;
+use crate::resolve::{parse_task_id, require_worker_caller};
 use crate::tools::args::{AskCoordinatorArgs, CompleteTaskArgs, NoteArgs};
 use kas_app::AppError;
-use kas_domain::{AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender, TaskStatus};
+use kas_domain::{
+    AgentId, AgentKind, MessageKind, ProjectId, Recipient, Sender, TaskCommand, TaskId, TaskStatus,
+    ambiguous_tasks, current_task,
+};
 
 #[tool_router(router = worker_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -52,13 +55,21 @@ impl McpHandler {
     }
 
     /// Persists a progress note as a mailbox Note to the project coordinator.
-    #[tool(description = "Report progress (sends a note to the coordinator)")]
+    #[tool(
+        description = "Report progress on your current task (or `task`): sends a note to the coordinator and starts a todo task"
+    )]
     async fn report_progress(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<NoteArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (caller, coordinator) = match worker_with_coordinator(
+        let caller = require_worker_caller(&ctx, &self.tokens)?;
+        let named = parse_named_task(args.task.as_deref())?;
+        let (note, hint) = match progress_note(&self.app, &caller, named, args.note).await {
+            Ok(noted) => noted,
+            Err(err) => return Ok(app_err(&err)),
+        };
+        let (_, coordinator) = match worker_with_coordinator(
             self,
             &ctx,
             "progress noted locally (no coordinator agent to notify)",
@@ -76,15 +87,15 @@ impl McpHandler {
                 coordinator,
                 MessageKind::Note,
                 "progress",
-                args.note,
+                note,
             )
             .await,
-            |_| text_ok("progress note sent to coordinator"),
+            |_| text_ok(format!("progress note sent to coordinator{hint}")),
         ))
     }
 
     /// Completes the worker's assigned task (→ Review) and reports to the coordinator.
-    #[tool(description = "Complete the assigned task and report to the coordinator")]
+    #[tool(description = "Complete your current task (or `task`) and report to the coordinator")]
     async fn complete_task(
         &self,
         ctx: RequestContext<RoleServer>,
@@ -94,11 +105,13 @@ impl McpHandler {
         let Some(reports) = self.app.reports() else {
             return Ok(crate::format::text_err("reports are not available"));
         };
+        let named = parse_named_task(args.task.as_deref())?;
         let learnings = args.learnings.clone();
-        let (task, _) = match reports
+        let done = match reports
             .complete_task(
                 caller.agent_id,
                 kas_app::CompleteArgs {
+                    task: named,
                     summary: args.summary,
                     files_changed: args.files_changed,
                     learnings: learnings.clone(),
@@ -108,12 +121,17 @@ impl McpHandler {
             .await
         {
             Ok(done) => done,
-            Err(kas_app::AppError::NotFound { entity: "task", .. }) => {
-                return Ok(text_ok("no assigned task to complete"));
-            }
             Err(err) => return Ok(app_err(&err)),
         };
-        let mut result = format!("completed {}", format_task(&task));
+        let mut result = match done {
+            kas_app::Completion::Filed(task, _) => format!("completed {}", format_task(&task)),
+            kas_app::Completion::NoOpenTask { delivered: true } => {
+                "no open task; your report was sent to the coordinator".to_owned()
+            }
+            kas_app::Completion::NoOpenTask { delivered: false } => {
+                "no open task, and no coordinator to send your report to".to_owned()
+            }
+        };
         if let Some(note) =
             save_learnings(&self.app, caller.project_id, caller.agent_id, &learnings).await
         {
@@ -146,6 +164,60 @@ impl McpHandler {
             Err(err) => Ok(app_err(&err)),
         }
     }
+}
+
+fn parse_named_task(raw: Option<&str>) -> Result<Option<TaskId>, McpError> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(parse_task_id)
+        .transpose()
+}
+
+/// The note, headed by the task it is about, and a hint for the reply. Reporting on a todo task
+/// starts it, so its time and usage count from here. When several tasks could be meant and none
+/// is named, the note goes out without a heading and nothing starts.
+async fn progress_note(
+    app: &crate::app::McpApp,
+    caller: &crate::auth::McpCaller,
+    named: Option<TaskId>,
+    note: String,
+) -> Result<(String, &'static str), AppError> {
+    if note.trim().is_empty() {
+        return Ok((note, ""));
+    }
+    let tasks = app.tasks().list(caller.project_id).await?;
+    let task = match named {
+        Some(id) => Some(
+            tasks
+                .iter()
+                .find(|task| task.id() == id && task.assignee() == Some(caller.agent_id))
+                .ok_or_else(|| AppError::NotFound {
+                    entity: "assigned task",
+                    id: id.to_string(),
+                })?,
+        ),
+        None if !ambiguous_tasks(&tasks, caller.agent_id).is_empty() => {
+            return Ok((
+                note,
+                " (several tasks are open: pass `task` to say which one)",
+            ));
+        }
+        None => current_task(&tasks, caller.agent_id),
+    };
+    let Some(task) = task else {
+        return Ok((note, ""));
+    };
+    if *task.status() == TaskStatus::Todo {
+        app.tasks()
+            .apply(
+                kas_app::ProjectScope::Project(caller.project_id),
+                task.id(),
+                TaskCommand::Start,
+            )
+            .await?;
+    }
+    let headed = format!("Task {} \"{}\": {note}", task.id(), task.title().as_str());
+    Ok((headed, ""))
 }
 
 enum CoordLookup {

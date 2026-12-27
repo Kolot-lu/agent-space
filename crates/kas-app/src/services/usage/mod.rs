@@ -171,17 +171,7 @@ pub(super) async fn assigned_task(
     agent: &Agent,
 ) -> AppResult<Option<kas_domain::TaskId>> {
     let tasks = deps.tasks.list_by_project(agent.project_id()).await?;
-    let in_progress = tasks.iter().find(|task| {
-        task.assignee() == Some(agent.id())
-            && matches!(task.status(), kas_domain::TaskStatus::InProgress)
-    });
-    if let Some(task) = in_progress {
-        return Ok(Some(task.id()));
-    }
-    Ok(tasks
-        .iter()
-        .find(|task| task.assignee() == Some(agent.id()))
-        .map(kas_domain::Task::id))
+    Ok(kas_domain::current_task(&tasks, agent.id()).map(kas_domain::Task::id))
 }
 
 pub(super) fn window_start(

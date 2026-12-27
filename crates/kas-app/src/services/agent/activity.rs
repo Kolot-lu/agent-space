@@ -4,7 +4,7 @@ use super::AgentService;
 use crate::services::commands::{CommandFilter, CommandService};
 use crate::{AppResult, ProjectScope};
 use kas_domain::{
-    Agent, AgentEvent, AgentEventKind, AgentId, AgentStatus, CommandRun, PermissionRequestId, Task,
+    Agent, AgentEvent, AgentEventKind, AgentId, AgentStatus, CommandRun, PermissionRequestId,
     TaskId, TaskStatus, ToolCallStatus,
 };
 use time::OffsetDateTime;
@@ -203,27 +203,13 @@ async fn next_limit_check(
 
 async fn current_task(deps: &crate::Deps, agent: &Agent) -> AppResult<Option<ActivityTask>> {
     let tasks = deps.tasks.list_by_project(agent.project_id()).await?;
-    Ok(pick_task(&tasks, agent.id()).map(|task| ActivityTask {
-        id: task.id(),
-        title: task.title().as_str().to_owned(),
-        status: task.status().clone(),
-    }))
-}
-
-fn pick_task(tasks: &[Task], agent: AgentId) -> Option<&Task> {
-    let assigned: Vec<&Task> = tasks
-        .iter()
-        .filter(|task| task.assignee() == Some(agent))
-        .collect();
-    assigned
-        .iter()
-        .copied()
-        .find(|task| matches!(task.status(), TaskStatus::InProgress))
-        .or_else(|| {
-            assigned
-                .into_iter()
-                .find(|task| !matches!(task.status(), TaskStatus::Done))
-        })
+    Ok(
+        kas_domain::current_task(&tasks, agent.id()).map(|task| ActivityTask {
+            id: task.id(),
+            title: task.title().as_str().to_owned(),
+            status: task.status().clone(),
+        }),
+    )
 }
 
 async fn tail_events(deps: &crate::Deps, id: AgentId) -> AppResult<Vec<AgentEvent>> {

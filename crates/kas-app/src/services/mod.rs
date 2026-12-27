@@ -122,7 +122,7 @@ pub use remote::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
     RemoteAudit, Unauthorized,
 };
-pub use report::{CompleteArgs, ReportService};
+pub use report::{CompleteArgs, Completion, ReportService};
 pub use resources::{
     DiskLevel, IndexPlan, ResourceGovernor, auto_live_cap, background_gate, derive_budget,
     derived_limits, detect_profile,

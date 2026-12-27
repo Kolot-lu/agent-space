@@ -6,6 +6,7 @@ mod commands;
 mod commands_output;
 mod commands_secrets;
 mod common;
+mod current_task;
 mod exec_resolve;
 mod forge;
 mod full_text;

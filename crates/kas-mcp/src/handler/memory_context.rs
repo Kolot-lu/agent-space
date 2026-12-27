@@ -7,7 +7,7 @@ use crate::handler::tool_prelude::*;
 use crate::resolve::{caller_from_ctx, parse_task_id, project_scope};
 use crate::tools::args::GetTaskContextArgs;
 use kas_app::AppError;
-use kas_domain::{AgentId, ProjectId, TaskId};
+use kas_domain::{AgentId, ProjectId, Task, TaskId, current_task};
 
 #[tool_router(router = memory_context_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -92,25 +92,27 @@ async fn coordinator_task(
     }
 }
 
-/// A worker may read any task assigned to it; without an id, the first one.
+/// A worker may read any task assigned to it; without an id, the current one.
 async fn worker_task(
     app: &crate::app::McpApp,
     project: ProjectId,
     agent: AgentId,
     raw: Option<&str>,
 ) -> Result<Result<TaskId, CallToolResult>, McpError> {
-    let assigned = match assigned_task_ids(app, project, agent).await {
-        Ok(ids) => ids,
+    let tasks = match app.tasks().list(project).await {
+        Ok(tasks) => tasks,
         Err(err) => return Ok(Err(app_err(&err))),
     };
-    let Some(first) = assigned.first().copied() else {
-        return Ok(Err(text_ok("no assigned task")));
-    };
     let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
-        return Ok(Ok(first));
+        return Ok(current_task(&tasks, agent)
+            .map(Task::id)
+            .ok_or_else(|| text_ok("no open task")));
     };
     let id = parse_task_id(raw)?;
-    if !assigned.contains(&id) {
+    if !tasks
+        .iter()
+        .any(|task| task.id() == id && task.assignee() == Some(agent))
+    {
         return Ok(Err(app_err(&AppError::NotFound {
             entity: "task",
             id: id.to_string(),
@@ -119,27 +121,12 @@ async fn worker_task(
     Ok(Ok(id))
 }
 
-/// The first task assigned to `agent`.
-pub(crate) async fn assigned_task_id(
+/// The task `agent` is working on, as [`current_task`] picks it.
+pub(crate) async fn current_task_id(
     app: &crate::app::McpApp,
     project: ProjectId,
     agent: AgentId,
 ) -> Result<Option<TaskId>, AppError> {
-    Ok(assigned_task_ids(app, project, agent)
-        .await?
-        .into_iter()
-        .next())
-}
-
-async fn assigned_task_ids(
-    app: &crate::app::McpApp,
-    project: ProjectId,
-    agent: AgentId,
-) -> Result<Vec<TaskId>, AppError> {
     let tasks = app.tasks().list(project).await?;
-    Ok(tasks
-        .into_iter()
-        .filter(|task| task.assignee() == Some(agent))
-        .map(|task| task.id())
-        .collect())
+    Ok(current_task(&tasks, agent).map(Task::id))
 }

@@ -6,7 +6,7 @@ use super::wait::WaitNotice;
 use crate::{AppError, AppResult};
 use kas_domain::{
     AgentId, AnswerSource, MessageKind, NewQuestion, Question, QuestionAnswer, QuestionId,
-    Recipient, Sender, TaskStatus,
+    Recipient, Sender,
 };
 
 impl QuestionService {
@@ -189,10 +189,7 @@ impl QuestionService {
         asker: AgentId,
     ) -> AppResult<Option<kas_domain::TaskId>> {
         let tasks = self.deps.tasks.list_by_project(project).await?;
-        Ok(tasks.into_iter().find_map(|task| {
-            (task.assignee() == Some(asker) && *task.status() == TaskStatus::InProgress)
-                .then_some(task.id())
-        }))
+        Ok(kas_domain::current_task(&tasks, asker).map(kas_domain::Task::id))
     }
 
     async fn send_question(

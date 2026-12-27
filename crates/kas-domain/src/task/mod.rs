@@ -1,9 +1,11 @@
 //! Task aggregate and task specification.
 
+mod current;
 mod estimate;
 mod links;
 mod status;
 
+pub use current::{ambiguous_tasks, current_task};
 pub use estimate::{Estimate, TaskSize};
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
 

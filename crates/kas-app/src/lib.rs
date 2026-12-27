@@ -84,7 +84,7 @@ pub use services::{
     ArchivePreview, AskResult, AttachmentService, AutonomyService, AutonomySnapshot,
     BACKOFF_MINUTES, BudgetInput, CONTINUE_PROMPT, CatalogEntry, ChangesetBrief, ChangesetService,
     ChangesetTargets, CheckpointService, CheckpointTarget, CommandDeps, CommandFilter,
-    CommandLimits, CommandService, CompleteArgs, ContextService, CoordinatorService,
+    CommandLimits, CommandService, CompleteArgs, Completion, ContextService, CoordinatorService,
     DEFAULT_KEEP_DAILY, DataService, Delay, DeliveryPolicy, DiskLevel, ENTITY_VERSION, EditOrigin,
     EnvBindingView, ExportReport, ExportRequest, ExportSelection, FOLLOW_UP_GAP, ForgeClients,
     ForgeService, FormatUpgrade, GuardOutcome, GuardState, ImportChoice, ImportMode, ImportPreview,

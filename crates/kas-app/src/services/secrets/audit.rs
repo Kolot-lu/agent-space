@@ -5,7 +5,6 @@ use super::SecretsService;
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentId, ProjectId, Secret, SecretId, SecretUse, SecretUseId, SecretUseOutcome, TaskId,
-    TaskStatus,
 };
 
 const COMMAND_MAX_CHARS: usize = 300;
@@ -130,12 +129,7 @@ pub(super) async fn agent_task(service: &SecretsService, agent: &Agent) -> Optio
         .list_by_project(agent.project_id())
         .await
         .ok()?;
-    tasks.into_iter().find_map(|task| {
-        if task.assignee() != Some(agent.id()) {
-            return None;
-        }
-        matches!(task.status(), TaskStatus::InProgress | TaskStatus::Review).then_some(task.id())
-    })
+    kas_domain::current_task(&tasks, agent.id()).map(kas_domain::Task::id)
 }
 
 fn truncate_command(command: &str) -> String {

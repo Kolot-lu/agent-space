@@ -3,11 +3,11 @@
 use super::format::feed_digest;
 use crate::ports::{FeedRepo, ReportRepo};
 use crate::{
-    AppEvent, AppResult, AutonomyService, Deps, MailboxService, ProjectScope, TaskService,
-    UsageService,
+    AppError, AppEvent, AppResult, AutonomyService, Deps, MailboxService, ProjectScope,
+    TaskService, UsageService,
 };
 use kas_domain::{
-    AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
+    Agent, AgentId, AgentKind, FeedEntry, FeedEntryId, FeedKind, MessageKind, NewReport, ProjectId,
     Recipient, Report, ReportId, ReportOutcome, Sender, Task, TaskId,
 };
 use std::sync::Arc;
@@ -15,6 +15,8 @@ use std::sync::Arc;
 /// Arguments of worker `complete_task`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompleteArgs {
+    /// The task reported on; `None` takes the agent's current one.
+    pub task: Option<TaskId>,
     /// Summary of the work done.
     pub summary: String,
     /// Files the worker listed as changed.
@@ -23,6 +25,29 @@ pub struct CompleteArgs {
     pub learnings: Vec<String>,
     /// Blocker text; `Some` moves the report to [`ReportOutcome::Blocked`].
     pub blockers: Option<String>,
+}
+
+/// What `complete_task` did with the report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Completion {
+    /// The task went to review and the report is stored on it.
+    Filed(Box<Task>, Box<Report>),
+    /// The agent has no open task, so the text went to the coordinator as plain mail.
+    NoOpenTask {
+        /// `false` when the project has no coordinator to read it.
+        delivered: bool,
+    },
+}
+
+impl Completion {
+    /// The task and report, unless there was no open task.
+    #[must_use]
+    pub fn filed(self) -> Option<(Task, Report)> {
+        match self {
+            Self::Filed(task, report) => Some((*task, *report)),
+            Self::NoOpenTask { .. } => None,
+        }
+    }
 }
 
 /// Stores reports, appends feed lines and delivers the coordinator handoff.
@@ -88,23 +113,26 @@ impl ReportService {
         Ok(report)
     }
 
-    /// Completes the agent's assigned task, then submits a Completed or Blocked report.
+    /// Completes the agent's task (the named or the current one), then submits a Completed or
+    /// Blocked report. Without an open task the text still reaches the coordinator.
     /// # Errors
-    /// [`crate::AppError::NotFound`] when the agent has no assigned task; invalid report input;
-    /// gate or domain failures from [`TaskService::complete`].
-    pub async fn complete_task(
-        &self,
-        agent: AgentId,
-        args: CompleteArgs,
-    ) -> AppResult<(Task, Report)> {
-        let assigned = self.assigned_task(agent).await?;
+    /// [`crate::AppError::NotFound`] for a task not assigned to the agent,
+    /// [`crate::AppError::Conflict`] when none is named and several could be meant, invalid
+    /// report input, or gate or domain failures from [`TaskService::complete`].
+    pub async fn complete_task(&self, agent: AgentId, args: CompleteArgs) -> AppResult<Completion> {
+        let loaded = self.load_agent(agent).await?;
+        let Some(assigned) = self.report_task(&loaded, args.task).await? else {
+            let delivered = self.deliver_unfiled(&loaded, args).await?;
+            return Ok(Completion::NoOpenTask { delivered });
+        };
         let outcome = if args.blockers.is_some() {
             ReportOutcome::Blocked
         } else {
             ReportOutcome::Completed
         };
+        let project = loaded.project_id();
         let draft = NewReport {
-            project: assigned.project_id(),
+            project,
             agent,
             task: Some(assigned.id()),
             outcome,
@@ -114,13 +142,12 @@ impl ReportService {
             blockers: args.blockers,
         };
         draft.validate()?;
-        let project = assigned.project_id();
         let summary =
             crate::services::secrets::mask_project_text(&self.deps, project, args.summary).await?;
         let task = self
             .tasks
             .complete(
-                crate::ProjectScope::Project(assigned.project_id()),
+                crate::ProjectScope::Project(project),
                 assigned.id(),
                 summary,
             )
@@ -133,7 +160,21 @@ impl ReportService {
         {
             tracing::warn!(%err, "reviewer on_task_in_review failed");
         }
-        Ok((task, report))
+        Ok(Completion::Filed(Box::new(task), Box::new(report)))
+    }
+
+    async fn deliver_unfiled(&self, agent: &Agent, args: CompleteArgs) -> AppResult<bool> {
+        if args.summary.trim().is_empty() {
+            return Err(AppError::Validation("summary is empty".into()));
+        }
+        let text = match args.blockers {
+            Some(blockers) => format!("{}\nBlockers: {blockers}", args.summary),
+            None => args.summary,
+        };
+        let project = agent.project_id();
+        let text = crate::services::secrets::mask_project_text(&self.deps, project, text).await?;
+        self.mail_coordinator(project, agent.id(), format!("No open task. {text}"))
+            .await
     }
 
     /// Records Failed or Crashed when the agent has an assigned task in progress.
@@ -274,27 +315,40 @@ impl ReportService {
     }
 
     async fn deliver_to_coordinator(&self, report: &Report) -> AppResult<()> {
-        let agents = self.deps.agents.list_by_project(report.project()).await?;
+        let body = self.coordinator_report_body(report).await;
+        self.mail_coordinator(report.project(), report.agent(), body)
+            .await?;
+        Ok(())
+    }
+
+    /// Sends a handoff from `from`; `false` when the project has no coordinator.
+    async fn mail_coordinator(
+        &self,
+        project: ProjectId,
+        from: AgentId,
+        body: String,
+    ) -> AppResult<bool> {
+        let agents = self.deps.agents.list_by_project(project).await?;
         let Some(coordinator) = agents
             .into_iter()
             .find(|agent| agent.kind() == AgentKind::Coordinator)
         else {
-            return Ok(());
+            return Ok(false);
         };
         self.mailbox
             .send(
-                crate::ProjectScope::Project(report.project()),
-                report.project(),
-                Sender::Agent { id: report.agent() },
+                crate::ProjectScope::Project(project),
+                project,
+                Sender::Agent { id: from },
                 Recipient::Agent {
                     id: coordinator.id(),
                 },
                 MessageKind::Handoff,
                 "task-report".into(),
-                self.coordinator_report_body(report).await,
+                body,
                 None,
             )
             .await?;
-        Ok(())
+        Ok(true)
     }
 }

@@ -2,6 +2,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+#[path = "report/current.rs"]
+mod current;
 #[path = "report/scope.rs"]
 mod scope;
 
@@ -95,6 +97,7 @@ async fn assigned_started(fx: &Fx) -> kas_domain::TaskId {
 
 fn args(summary: &str, blockers: Option<&str>) -> CompleteArgs {
     CompleteArgs {
+        task: None,
         summary: summary.into(),
         files_changed: vec!["app/src/lib.rs".into()],
         learnings: vec!["assert feed rows".into()],
@@ -110,7 +113,9 @@ async fn complete_saves_report_feed_and_handoff() {
         .service
         .complete_task(fx.worker, args("done", None))
         .await
-        .expect("complete");
+        .expect("complete")
+        .filed()
+        .expect("filed");
     assert_eq!(task.status(), &TaskStatus::Review);
     assert_eq!(task.id(), task_id);
     assert_eq!(report.outcome(), ReportOutcome::Completed);
@@ -148,7 +153,9 @@ async fn blockers_make_blocked_report() {
         .service
         .complete_task(fx.worker, args("stuck", Some("need api")))
         .await
-        .expect("complete");
+        .expect("complete")
+        .filed()
+        .expect("filed");
     assert_eq!(report.outcome(), ReportOutcome::Blocked);
     assert_eq!(report.blockers(), Some("need api"));
 }
@@ -196,14 +203,8 @@ async fn assert_left_in_progress(fx: &Fx, task_id: TaskId) {
 }
 
 #[tokio::test]
-async fn missing_assignment_and_idle_failure_save_nothing() {
+async fn idle_failure_saves_nothing() {
     let fx = fixture(true).await;
-    let missing = fx
-        .service
-        .complete_task(fx.worker, args("done", None))
-        .await
-        .expect_err("missing");
-    assert!(matches!(missing, AppError::NotFound { entity: "task", .. }));
     let idle = fx
         .service
         .agent_failed(fx.worker, "boom".into(), true)

@@ -5,7 +5,7 @@ use super::state_text::{Section, StateText, cut_bytes};
 use crate::AppResult;
 use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
 use crate::services::lookup::not_found;
-use kas_domain::{AgentId, Task, TaskStatus};
+use kas_domain::{AgentId, Task};
 
 /// Largest state block, in bytes.
 pub const STATE_BUDGET: usize = 2048;
@@ -32,7 +32,7 @@ impl ContextService {
             self.deps.agents.get(agent).await?,
         )?;
         let tasks = self.deps.tasks.list_by_project(loaded.project_id()).await?;
-        let Some(task) = current_task(tasks, agent) else {
+        let Some(task) = kas_domain::current_task(&tasks, agent).cloned() else {
             return Ok(String::new());
         };
         let sections = vec![
@@ -128,18 +128,4 @@ impl ContextService {
         }
         files
     }
-}
-
-/// The agent's unfinished task: in progress first, then blocked, review, todo.
-fn current_task(tasks: Vec<Task>, agent: AgentId) -> Option<Task> {
-    tasks
-        .into_iter()
-        .filter(|task| task.assignee() == Some(agent))
-        .filter(|task| !matches!(task.status(), TaskStatus::Done))
-        .min_by_key(|task| match task.status() {
-            TaskStatus::InProgress => 0,
-            TaskStatus::Blocked { .. } => 1,
-            TaskStatus::Review => 2,
-            _ => 3,
-        })
 }

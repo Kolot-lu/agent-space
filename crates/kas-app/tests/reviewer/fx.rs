@@ -252,6 +252,7 @@ async fn spawn_named(
 
 pub(crate) fn complete_args() -> CompleteArgs {
     CompleteArgs {
+        task: None,
         summary: "done".into(),
         files_changed: vec!["src/lib.rs".into()],
         learnings: Vec::new(),

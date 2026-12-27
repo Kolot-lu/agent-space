@@ -7,7 +7,7 @@ use crate::services::lock;
 use crate::services::lookup::load_project;
 use crate::{AppEvent, AppResult, Deps, MessageDeliverer};
 use kas_domain::{
-    Project, ProjectId, RepoPath, Task, TaskId, TaskStatus, format_repo_path,
+    AgentId, Project, ProjectId, RepoPath, Task, TaskId, TaskStatus, format_repo_path,
     overlapping_repo_paths, parse_repo_path,
 };
 use std::collections::{HashMap, HashSet};
@@ -30,6 +30,7 @@ pub struct Overlap {
 
 struct ActivePaths {
     id: TaskId,
+    assignee: Option<AgentId>,
     title: String,
     paths: Vec<(kas_domain::RepoId, String)>,
 }
@@ -88,6 +89,7 @@ impl OverlapService {
             if let Some(paths) = self.task_paths(&loaded, &task).await {
                 active.push(ActivePaths {
                     id: task.id(),
+                    assignee: task.assignee(),
                     title: task.title().as_str().to_owned(),
                     paths,
                 });
@@ -182,6 +184,10 @@ fn pairs(project: &Project, active: &[ActivePaths]) -> Vec<Overlap> {
 }
 
 fn pair(project: &Project, left: &ActivePaths, right: &ActivePaths) -> Option<Overlap> {
+    // One agent's tasks share its branch, so they cannot conflict.
+    if left.assignee == right.assignee {
+        return None;
+    }
     let hits = overlapping_repo_paths(&left.paths, &right.paths);
     if hits.is_empty() {
         return None;
