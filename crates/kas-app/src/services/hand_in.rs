@@ -2,7 +2,7 @@
 
 use super::agent_worktree::{CheckoutResolution, ResolvedWorktree, resolve_agent_checkouts};
 use crate::{AppError, AppResult, BranchReview, Deps};
-use kas_domain::{HandIn, ResumeStatus, Task, TaskId, TaskStatus};
+use kas_domain::{HandIn, RepoId, ResumeStatus, Task, TaskId, TaskStatus};
 use time::OffsetDateTime;
 
 /// Commits what the assignee has in each checkout, records it on `task` and keeps the commit
@@ -121,6 +121,133 @@ fn missing(point: &HandIn) -> AppError {
         "the commit handed in from {} is missing; ask the agent to hand the task in again",
         point.branch
     ))
+}
+
+/// What may happen to one handed-in checkout.
+enum Standing {
+    /// Merge the handed-in commit, or nothing when the target already has it.
+    Merge,
+    /// The same, while the branch also holds work of the agent's next task.
+    LaterWork,
+    /// Merging could drop, repeat or leave out work: the reason.
+    Refused(String),
+}
+
+/// Refuses as a whole when any checkout cannot be merged as reviewed, so that nothing moves.
+/// Returns the repositories whose branch also holds later work, which stays out.
+pub(crate) async fn require_mergeable(
+    deps: &Deps,
+    task: &Task,
+    checkouts: &[ResolvedWorktree],
+) -> AppResult<Vec<RepoId>> {
+    let mut later = Vec::new();
+    let mut refusals = Vec::new();
+    for point in task.hand_ins() {
+        let Some(paths) = checkouts.iter().find(|item| item.repo_id == point.repo) else {
+            continue;
+        };
+        match standing(deps, task, paths, point).await? {
+            Standing::Merge => {}
+            Standing::LaterWork => later.push(point.repo),
+            Standing::Refused(reason) => refusals.push(reason),
+        }
+    }
+    if refusals.is_empty() {
+        return Ok(later);
+    }
+    Err(AppError::Validation(format!(
+        "nothing was merged. {}",
+        refusals.join(" ")
+    )))
+}
+
+/// [`require_mergeable`] for a single checkout, as the merge queue needs it.
+pub(crate) async fn require_unchanged(
+    deps: &Deps,
+    task: &Task,
+    paths: &ResolvedWorktree,
+    point: &HandIn,
+) -> AppResult<()> {
+    match standing(deps, task, paths, point).await? {
+        Standing::Refused(reason) => Err(AppError::Validation(reason)),
+        Standing::Merge | Standing::LaterWork => Ok(()),
+    }
+}
+
+async fn standing(
+    deps: &Deps,
+    task: &Task,
+    paths: &ResolvedWorktree,
+    point: &HandIn,
+) -> AppResult<Standing> {
+    let target = &paths.default_branch;
+    let head = deps
+        .workspace
+        .unseen_head(&paths.repo, &point.branch, &point.commit, target)
+        .await?;
+    // Once the agent has moved on, newer commits are the next task's and the handed-in
+    // commit stands: the same rule that keeps the point on a second hand-in.
+    let next_task = match &head {
+        Some(_) => moved_on(deps, task, point).await?,
+        None => false,
+    };
+    if let Some(head) = &head
+        && !next_task
+    {
+        return Ok(Standing::Refused(format!(
+            "{}: {} moved after the hand-in: {} was handed in, the branch is now at {}. Ask \
+             the agent to complete the task again, or request changes.",
+            paths.repo_name,
+            point.branch,
+            short(&point.commit),
+            short(head)
+        )));
+    }
+    let pairs = deps
+        .workspace
+        .lookalikes(&paths.repo, &point.commit, target)
+        .await?;
+    if !pairs.is_empty() {
+        let named: Vec<String> = pairs
+            .iter()
+            .map(|(ours, theirs)| format!("{} and {}", short(ours), short(theirs)))
+            .collect();
+        return Ok(Standing::Refused(format!(
+            "{}: {target} seems to have the handed-in work, but the changes differ: {}. Ask \
+             the agent to rebase and complete the task again, or close it without a merge \
+             (close_without_merge).",
+            paths.repo_name,
+            named.join(", ")
+        )));
+    }
+    Ok(if next_task {
+        Standing::LaterWork
+    } else {
+        Standing::Merge
+    })
+}
+
+/// True when the agent has taken up or handed in another task since `point`.
+async fn moved_on(deps: &Deps, task: &Task, point: &HandIn) -> AppResult<bool> {
+    let others = deps.tasks.list_by_project(task.project_id()).await?;
+    Ok(others
+        .iter()
+        .filter(|other| other.id() != task.id())
+        .any(|other| {
+            let working = other.assignee() == Some(point.agent)
+                && matches!(other.status(), TaskStatus::InProgress);
+            let started = other.assignee() == Some(point.agent)
+                && other.started_at().is_some_and(|at| at > point.at);
+            let handed_in = other
+                .hand_ins()
+                .iter()
+                .any(|theirs| theirs.agent == point.agent && theirs.at > point.at);
+            working || started || handed_in
+        }))
+}
+
+fn short(commit: &str) -> String {
+    commit.chars().take(7).collect()
 }
 
 /// Refuses to approve `task` while an earlier task of the same agent is not approved.

@@ -50,6 +50,8 @@ pub struct RepoMerge {
     pub repo_name: String,
     /// Merge commit id, or `None` when there was nothing to merge.
     pub commit: Option<String>,
+    /// What the merge left out, or why there was none.
+    pub note: Option<String>,
 }
 
 /// A pull request opened (or updated) by approve for one checkout.

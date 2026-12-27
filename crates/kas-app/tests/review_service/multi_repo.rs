@@ -128,6 +128,24 @@ async fn approve_conflict_in_second_repo_merges_nothing() {
 }
 
 #[tokio::test]
+async fn approve_stale_second_repo_merges_nothing() {
+    let fx = fixture().await;
+    let (_w, id) = prep(&fx, ahead("kas/x/app"), ahead("kas/x/web")).await;
+    let task = fx.tasks.get(ProjectScope::Owner, id).await.expect("task");
+    let web = task.hand_in(rid(3)).expect("web point").commit.clone();
+    fx.workspace.move_branch(&web, "f00dbeefcafe");
+
+    let error = fx
+        .review
+        .approve(ProjectScope::Owner, id)
+        .await
+        .expect_err("stale repo");
+    assert!(error.to_string().contains("web: "), "{error}");
+    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+    assert_eq!(status(&fx, id).await, TaskStatus::Review);
+}
+
+#[tokio::test]
 async fn approve_dirty_target_merges_nothing() {
     let fx = fixture().await;
     let (_w, id) = prep(&fx, ahead("kas/x/app"), ahead("kas/x/web")).await;

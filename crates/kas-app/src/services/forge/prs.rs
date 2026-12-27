@@ -152,6 +152,7 @@ impl ForgeService {
         let landed: Vec<RepoMerge> = prs
             .iter()
             .map(|item| RepoMerge {
+                note: None,
                 repo: item.repo(),
                 repo_name: ctx
                     .mapped(item.repo())

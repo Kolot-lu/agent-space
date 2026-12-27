@@ -1,6 +1,7 @@
 //! Coordinator task workflow MCP tools.
 
 use super::helpers::{format_task_review, map_approve_outcome, map_formatted_task};
+use super::review_text::format_done_merges;
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
@@ -55,7 +56,7 @@ impl McpHandler {
 
     /// Applies a workflow command to a task.
     #[tool(
-        description = "Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock). request_changes requires comment."
+        description = "Update a task with a workflow command (start, submit_for_review, approve, request_changes, block, unblock). approve merges the handed-in commit into the default branch of each repository; close_without_merge=true closes it without a merge. request_changes requires comment."
     )]
     async fn update_task(
         &self,
@@ -66,7 +67,14 @@ impl McpHandler {
         let id = parse_task_id(&args.task)?;
         let command = parse_task_command(&args.command)?;
         let scope = project_scope(&caller);
+        if args.close_without_merge && command != TaskCommand::Approve {
+            return Ok(text_err("close_without_merge goes with approve only"));
+        }
         match command {
+            TaskCommand::Approve if args.close_without_merge => Ok(map_app_result(
+                self.app.review().close_without_merge(scope, id).await,
+                |closed| text_ok(format_done_merges(&closed)),
+            )),
             TaskCommand::Approve => Ok(map_approve_outcome(
                 self.app.review().approve(scope, id).await,
             )),

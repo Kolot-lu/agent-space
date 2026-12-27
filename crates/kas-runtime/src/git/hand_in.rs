@@ -2,7 +2,8 @@
 //! so the agent's worktree is never touched.
 
 use super::cmd::{git, git_raw};
-use super::helpers::{current_branch, ensure_identity, is_ancestor};
+use super::helpers::{current_branch, ensure_identity};
+use super::landed::landed;
 use super::merge::{commit_worktree_if_dirty, merge_clean, rev_parse};
 use super::merge_queue::ready_candidate;
 use super::numstat::{diff_numstat, merge_numstat};
@@ -48,6 +49,17 @@ pub(super) async fn commit_review(
     target: &str,
     commit: &str,
 ) -> AppResult<BranchReview> {
+    let mut review = BranchReview {
+        branch: branch.to_owned(),
+        target: target.to_owned(),
+        commits_ahead: 0,
+        files: Vec::new(),
+        uncommitted_files: 0,
+        conflicts: Vec::new(),
+    };
+    if landed(repo, commit, target).await? {
+        return Ok(review);
+    }
     let mut files = BTreeMap::new();
     merge_numstat(
         &mut files,
@@ -57,14 +69,10 @@ pub(super) async fn commit_review(
         )
         .await?,
     );
-    Ok(BranchReview {
-        branch: branch.to_owned(),
-        target: target.to_owned(),
-        commits_ahead: count_ahead(repo, target, commit).await?,
-        files: files.into_values().collect(),
-        uncommitted_files: 0,
-        conflicts: merge_tree_conflicts(repo, target, commit).await?,
-    })
+    review.commits_ahead = count_ahead(repo, target, commit).await?;
+    review.files = files.into_values().collect();
+    review.conflicts = merge_tree_conflicts(repo, target, commit).await?;
+    Ok(review)
 }
 
 pub(super) async fn merge_commit(
@@ -73,7 +81,7 @@ pub(super) async fn merge_commit(
     target: &str,
     message: &str,
 ) -> AppResult<MergeOutcome> {
-    if is_ancestor(repo, commit, target, &[]).await? {
+    if landed(repo, commit, target).await? {
         return Ok(MergeOutcome::NothingToMerge);
     }
     match merge_tree_result(repo, target, commit).await? {
@@ -91,7 +99,7 @@ pub(super) async fn candidate_commit(
     target: &str,
     message: &str,
 ) -> AppResult<CandidateOutcome> {
-    if is_ancestor(repo, commit, target, &[]).await? {
+    if landed(repo, commit, target).await? {
         return Ok(CandidateOutcome::NothingToMerge);
     }
     match merge_tree_result(repo, target, commit).await? {

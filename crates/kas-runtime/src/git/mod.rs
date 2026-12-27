@@ -8,6 +8,7 @@ pub(crate) mod exclude;
 mod folder_scan;
 mod hand_in;
 pub(crate) mod helpers;
+mod landed;
 mod merge;
 mod merge_queue;
 mod numstat;

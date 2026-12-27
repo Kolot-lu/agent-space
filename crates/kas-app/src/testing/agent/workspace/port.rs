@@ -140,6 +140,25 @@ impl Workspace for FakeWorkspace {
         Ok(self.hand_ins.is_merged(commit))
     }
 
+    async fn unseen_head(
+        &self,
+        _repo: &Path,
+        _branch: &str,
+        commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<String>> {
+        Ok(self.hand_ins.head_past(commit))
+    }
+
+    async fn lookalikes(
+        &self,
+        _repo: &Path,
+        commit: &str,
+        _target: &str,
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(self.hand_ins.lookalikes(commit))
+    }
+
     async fn commit_review(
         &self,
         repo: &Path,

@@ -86,7 +86,7 @@ impl ReviewService {
         drop(reviewer);
     }
 
-    async fn reviewer_gate(&self, scope: ProjectScope, task: TaskId) -> AppResult<()> {
+    pub(super) async fn reviewer_gate(&self, scope: ProjectScope, task: TaskId) -> AppResult<()> {
         let bound = crate::services::lock(&self.reviewer)
             .as_ref()
             .and_then(Weak::upgrade);
@@ -229,7 +229,7 @@ impl ReviewService {
         }
     }
 
-    async fn resolve_target(&self, task: &Task) -> AppResult<ReviewTarget> {
+    pub(super) async fn resolve_target(&self, task: &Task) -> AppResult<ReviewTarget> {
         match resolve_agent_checkouts(&self.deps, task).await? {
             CheckoutResolution::NoAssignee => Ok(ReviewTarget::NoAssignee),
             CheckoutResolution::InPlace { .. } => Ok(ReviewTarget::InPlace),

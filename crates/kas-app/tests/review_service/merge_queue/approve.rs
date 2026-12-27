@@ -2,10 +2,10 @@
 
 use super::{
     app_repo, approve, armed, check, ok_script, project_root, push_green, push_ready, queue_fx,
-    queued_task, run_detached, task_status, wait_merged,
+    queued_task, run_detached, task_status, wait_blocked, wait_merged,
 };
 use kas_app::testing::FakeProcessScript;
-use kas_app::{ApproveOutcome, ProjectScope};
+use kas_app::{AdvanceOutcome, ApproveOutcome, ProjectScope};
 use kas_domain::{CommandStatus, TaskStatus};
 use uuid::Uuid;
 
@@ -127,4 +127,30 @@ async fn the_queue_builds_its_candidate_from_the_handed_in_commit() {
     wait_merged(&fx, task.id()).await;
     let point = task.hand_ins()[0].commit.clone();
     assert_eq!(fx.review_fx.workspace.used_hand_ins(), [point]);
+}
+
+#[tokio::test]
+async fn the_queue_blocks_a_branch_that_moved_while_it_waited() {
+    let fx = armed().await;
+    push_ready(&fx, ok_script());
+    fx.review_fx
+        .workspace
+        .push_advance_outcome(Ok(AdvanceOutcome::TargetDirty {
+            files: vec!["dirty.txt".into()],
+        }));
+    let task = queued_task(&fx).await;
+    approve(&fx, &task).await;
+    wait_blocked(&fx, task.id()).await;
+    let point = task.hand_ins()[0].commit.clone();
+    fx.review_fx.workspace.move_branch(&point, "f00dbeefcafe");
+
+    let entries = fx.queue.list(fx.review_fx.project).await.expect("list");
+    fx.queue.retry(entries[0].id()).await.expect("retry");
+    wait_blocked(&fx, task.id()).await;
+
+    let entries = fx.queue.list(fx.review_fx.project).await.expect("list");
+    let step = format!("{:?}", entries[0].step());
+    assert!(step.contains("moved after the hand-in"), "{step}");
+    assert_eq!(fx.review_fx.workspace.used_hand_ins(), [point]);
+    assert_eq!(task_status(&fx, &task).await, TaskStatus::Review);
 }

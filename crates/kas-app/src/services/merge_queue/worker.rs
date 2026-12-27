@@ -93,6 +93,7 @@ async fn build_candidate(
             .await;
     };
     crate::services::hand_in::require_present(&service.deps, &paths, point).await?;
+    crate::services::hand_in::require_unchanged(&service.deps, &task, &paths, point).await?;
     workspace
         .candidate_commit(&paths.repo, &point.commit, entry.target(), &message)
         .await

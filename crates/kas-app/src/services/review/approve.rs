@@ -5,7 +5,7 @@ use super::types::{ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewTarge
 use crate::services::agent_worktree::{ResolvedWorktree, require_checkouts};
 use crate::services::forge::ForgeApproval;
 use crate::{AppError, AppResult, Deps, MergeOutcome};
-use kas_domain::Task;
+use kas_domain::{RepoId, Task};
 
 const WORKSPACE_CHANGED: &str = "workspace changed, reload the review";
 
@@ -33,6 +33,7 @@ async fn approve_worktrees(
     let pairs = match_by_repo(repos, &checkouts)?;
     let exempt = review_svc.fixed_tasks(task).await?;
     crate::services::hand_in::require_turn(deps, task, &checkouts, &exempt).await?;
+    let later = crate::services::hand_in::require_mergeable(deps, task, &checkouts).await?;
     if let Some(refusal) = precheck_refusal(deps, &pairs).await? {
         return Ok(refusal);
     }
@@ -46,7 +47,9 @@ async fn approve_worktrees(
                 .filter(|(review, _)| local.contains(&review.repo))
                 .copied()
                 .collect();
-            return Ok(match merge_pairs(deps, task, &rest).await? {
+            return Ok(match merge_pairs(deps, task, &rest, &later).await? {
+                // Nothing to publish anywhere: no forge is going to finish this task.
+                Merged::All(merges) if prs.is_empty() => ApproveOutcome::Done { merges },
                 Merged::All(merged) => ApproveOutcome::PullRequests { prs, merged },
                 Merged::Stopped(outcome) => outcome,
             });
@@ -55,7 +58,7 @@ async fn approve_worktrees(
     if let Some(queued) = review_svc.try_enqueue(task, repos).await? {
         return Ok(queued);
     }
-    Ok(match merge_pairs(deps, task, &pairs).await? {
+    Ok(match merge_pairs(deps, task, &pairs, &later).await? {
         Merged::All(merges) => ApproveOutcome::Done { merges },
         Merged::Stopped(outcome) => outcome,
     })
@@ -69,7 +72,13 @@ enum Merged {
 }
 
 /// Merges each checkout into its target; stops at the first conflict or dirty target.
-async fn merge_pairs(deps: &Deps, task: &Task, pairs: &[Pair<'_>]) -> AppResult<Merged> {
+/// `later` names the checkouts whose branch also holds newer work.
+async fn merge_pairs(
+    deps: &Deps,
+    task: &Task,
+    pairs: &[Pair<'_>],
+    later: &[RepoId],
+) -> AppResult<Merged> {
     let mut merges = Vec::with_capacity(pairs.len());
     for (review, paths) in pairs.iter().copied() {
         let message = merge_message(task.title().as_str(), &review.review.branch);
@@ -99,8 +108,23 @@ async fn merge_pairs(deps: &Deps, task: &Task, pairs: &[Pair<'_>]) -> AppResult<
             Err(err) => return Err(err),
         };
         match outcome {
-            MergeOutcome::Merged { commit } => merges.push(repo_merge(review, Some(commit))),
-            MergeOutcome::NothingToMerge => merges.push(repo_merge(review, None)),
+            MergeOutcome::Merged { commit } => {
+                let note = later
+                    .contains(&review.repo)
+                    .then(|| later_note(&review.review.branch));
+                merges.push(repo_merge(review, Some(commit), note));
+            }
+            MergeOutcome::NothingToMerge => {
+                let note = task.hand_in(paths.repo_id).map(|_| {
+                    let already = format!("already in {target}");
+                    if later.contains(&review.repo) {
+                        format!("{already}; {}", later_note(&review.review.branch))
+                    } else {
+                        already
+                    }
+                });
+                merges.push(repo_merge(review, None, note));
+            }
             MergeOutcome::Conflicts { files } => {
                 return Ok(Merged::Stopped(partial_stop(
                     merges,
@@ -145,11 +169,16 @@ fn match_by_repo<'a>(
     Ok(pairs)
 }
 
-fn repo_merge(review: &RepoReview, commit: Option<String>) -> RepoMerge {
+fn later_note(branch: &str) -> String {
+    format!("later commits of {branch} stay out")
+}
+
+fn repo_merge(review: &RepoReview, commit: Option<String>, note: Option<String>) -> RepoMerge {
     RepoMerge {
         repo: review.repo,
         repo_name: review.repo_name.clone(),
         commit,
+        note,
     }
 }
 
@@ -179,6 +208,10 @@ async fn precheck_refusal(
     for (review, paths) in pairs {
         if !review.review.conflicts.is_empty() {
             conflicts.push(repo_files(review, review.review.conflicts.clone()));
+        }
+        // A checkout with nothing to merge does not care what the target holds.
+        if review.review.commits_ahead == 0 && review.review.uncommitted_files == 0 {
+            continue;
         }
         let dirty_files = deps
             .workspace
@@ -213,6 +246,12 @@ pub(crate) fn done_note(title: &str, merges: &[RepoMerge], branch_target: Option
         .first()
         .and_then(|merge| merge.commit.as_deref())
         .filter(|_| merges.len() == 1);
+    if let [only] = merges
+        && only.commit.is_none()
+        && let Some(note) = &only.note
+    {
+        return format!("{title}: approved; {note}.");
+    }
     match (merges.len(), single_commit, branch_target) {
         (1, Some(commit), Some(target)) => approve_note(title, Some(target), Some(commit)),
         (0, _, _) | (1, None, _) => approve_note(title, None, None),
@@ -223,10 +262,19 @@ pub(crate) fn done_note(title: &str, merges: &[RepoMerge], branch_target: Option
                     Some(commit) => {
                         format!("{} ({})", merge.repo_name, super::notes::short_sha(commit))
                     }
-                    None => format!("{} (nothing to merge)", merge.repo_name),
+                    None => format!(
+                        "{} ({})",
+                        merge.repo_name,
+                        merge.note.as_deref().unwrap_or("nothing to merge")
+                    ),
                 })
                 .collect();
-            format!("{title}: approved and merged: {}.", parts.join(", "))
+            let how = if merges.iter().any(|merge| merge.commit.is_some()) {
+                "approved and merged"
+            } else {
+                "approved"
+            };
+            format!("{title}: {how}: {}.", parts.join(", "))
         }
     }
 }

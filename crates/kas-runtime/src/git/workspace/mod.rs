@@ -149,6 +149,25 @@ impl Workspace for GitWorkspace {
         super::helpers::is_ancestor(repo, commit, rev, &[]).await
     }
 
+    async fn unseen_head(
+        &self,
+        repo: &Path,
+        branch: &str,
+        commit: &str,
+        target: &str,
+    ) -> AppResult<Option<String>> {
+        super::landed::unseen_head(repo, branch, commit, target).await
+    }
+
+    async fn lookalikes(
+        &self,
+        repo: &Path,
+        commit: &str,
+        target: &str,
+    ) -> AppResult<Vec<(String, String)>> {
+        super::landed::lookalikes(repo, commit, target).await
+    }
+
     async fn commit_review(
         &self,
         repo: &Path,

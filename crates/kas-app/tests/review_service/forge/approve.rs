@@ -5,7 +5,7 @@ use super::support::{
     status,
 };
 use kas_app::ports::PushOutcome;
-use kas_app::{ApproveOutcome, ForgeLinkRepo};
+use kas_app::{ApproveOutcome, BranchReview, ForgeLinkRepo, ProjectScope};
 use kas_domain::{ForgeOption, ForgeOptions, PrState, TaskStatus};
 
 #[tokio::test]
@@ -152,4 +152,29 @@ async fn the_pull_request_gets_the_handed_in_commit() {
     let task = approved(&fx).await;
     let point = task.hand_ins()[0].commit.clone();
     assert_eq!(fx.fx.workspace.used_hand_ins(), [point]);
+}
+
+#[tokio::test]
+async fn nothing_left_to_publish_closes_the_task() {
+    let fx = forge_fx().await;
+    let task = review_task(&fx).await;
+    fx.fx.workspace.push_branch_review(Ok(BranchReview {
+        commits_ahead: 0,
+        ..review_of("kas/x/worker")
+    }));
+
+    let outcome = fx
+        .fx
+        .review
+        .approve(ProjectScope::Owner, task.id())
+        .await
+        .expect("approve");
+
+    assert!(
+        matches!(outcome, ApproveOutcome::Done { .. }),
+        "{outcome:?}"
+    );
+    assert_eq!(status(&fx, &task).await, TaskStatus::Done);
+    assert_eq!(fx.fx.workspace.push_calls().len(), 0);
+    assert_eq!(fx.forge.count("create_pr"), 0);
 }

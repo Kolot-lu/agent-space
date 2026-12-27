@@ -45,30 +45,44 @@ fn format_pull_requests(prs: &[OpenedPr], merged: &[RepoMerge]) -> String {
     }
 }
 
-fn format_done_merges(merges: &[RepoMerge]) -> String {
+pub(super) fn format_done_merges(merges: &[RepoMerge]) -> String {
     match merges {
         [] => "approved".into(),
-        [only] => match &only.commit {
-            Some(commit) => {
-                let short: String = commit.chars().take(7).collect();
-                format!("approved and merged ({short})")
+        [only] => {
+            let done = only.commit.as_deref().map_or_else(
+                || "approved".into(),
+                |commit| format!("approved and merged ({})", short(commit)),
+            );
+            match &only.note {
+                Some(note) => format!("{done}: {note}"),
+                None => done,
             }
-            None => "approved".into(),
-        },
+        }
         many => {
-            let parts: Vec<String> = many
-                .iter()
-                .map(|item| match &item.commit {
-                    Some(commit) => {
-                        let short: String = commit.chars().take(7).collect();
-                        format!("{} ({short})", item.repo_name)
-                    }
-                    None => format!("{} (nothing to merge)", item.repo_name),
-                })
-                .collect();
-            format!("approved and merged: {}", parts.join(", "))
+            let parts: Vec<String> = many.iter().map(format_repo_merge).collect();
+            let how = if many.iter().any(|item| item.commit.is_some()) {
+                "approved and merged"
+            } else {
+                "approved"
+            };
+            format!("{how}: {}", parts.join(", "))
         }
     }
+}
+
+fn format_repo_merge(item: &RepoMerge) -> String {
+    let merged = item.commit.as_deref().map(short);
+    let detail = match (merged, &item.note) {
+        (Some(commit), Some(note)) => format!("{commit}, {note}"),
+        (Some(commit), None) => commit,
+        (None, Some(note)) => note.clone(),
+        (None, None) => "nothing to merge".into(),
+    };
+    format!("{} ({detail})", item.repo_name)
+}
+
+fn short(commit: &str) -> String {
+    commit.chars().take(7).collect()
 }
 
 fn format_refusal_repos(kind: &str, repos: &[RepoFiles]) -> String {

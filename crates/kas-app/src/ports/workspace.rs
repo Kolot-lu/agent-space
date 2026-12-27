@@ -158,6 +158,38 @@ pub trait Workspace: Send + Sync {
     /// Returns [`crate::AppError::Runtime`] when git cannot run.
     async fn is_ancestor(&self, repo: &Path, commit: &str, rev: &str) -> AppResult<bool>;
 
+    /// Head of `branch` when it holds work that neither the recorded `commit` nor `target`
+    /// has, so nobody has reviewed it. `None` when there is none or the branch is gone. The
+    /// default is `None`, for fakes without branches.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn unseen_head(
+        &self,
+        _repo: &Path,
+        _branch: &str,
+        _commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// Commits of `commit` that `target` seems to have under another hash but with another
+    /// change (same author, time and subject), as `(commit, lookalike)` pairs. Empty when
+    /// there are none or nothing is left to merge. The default is empty, for fakes without
+    /// history.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn lookalikes(
+        &self,
+        _repo: &Path,
+        _commit: &str,
+        _target: &str,
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
+
     /// [`Self::branch_review`] of a recorded `commit`: later commits and dirty files of the
     /// agent are left out. `branch` only labels the result.
     ///

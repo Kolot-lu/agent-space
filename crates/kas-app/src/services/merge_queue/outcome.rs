@@ -141,6 +141,7 @@ pub(super) async fn maybe_complete_task(
     let merges: Vec<RepoMerge> = siblings
         .iter()
         .map(|item| RepoMerge {
+            note: None,
             repo: item.repo(),
             repo_name: item.repo_name().to_owned(),
             commit: match item.step() {

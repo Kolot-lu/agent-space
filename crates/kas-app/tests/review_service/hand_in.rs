@@ -181,3 +181,103 @@ async fn a_task_stored_without_a_point_merges_the_branch() {
     approve_merging(&fx, &task).await;
     assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_branch_that_moved_after_the_hand_in_is_refused_until_handed_in_again() {
+    let (fx, clock, agent) = timed().await;
+    let task = hand_in(&fx, &clock, "A", &agent).await;
+    fx.workspace.move_branch(&point(&task), "f00dbeefcafe");
+
+    match approve(&fx, &task).await {
+        Err(AppError::Validation(message)) => {
+            assert!(message.contains("moved after the hand-in"), "{message}");
+            assert!(message.contains("now at f00dbee."), "{message}");
+            assert!(message.contains("handed- was handed in"), "{message}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+
+    fx.tasks
+        .complete(ProjectScope::Owner, task.id(), "again".into())
+        .await
+        .expect("complete again");
+    let task = reload(&fx, &task).await;
+    approve_merging(&fx, &task).await;
+    assert_eq!(fx.workspace.used_hand_ins(), [point(&task)]);
+}
+
+#[tokio::test]
+async fn work_on_the_next_task_does_not_hold_back_the_reviewed_one() {
+    let (fx, clock, agent) = timed().await;
+    let first = hand_in(&fx, &clock, "A", &agent).await;
+    let second = kas_app::testing::create_titled_task(&fx.tasks, fx.project, "B").await;
+    fx.tasks
+        .assign(ProjectScope::Owner, second.id(), Some(agent.id()))
+        .await
+        .expect("assign");
+    clock.advance(std::time::Duration::from_secs(60));
+    command(&fx, &second, TaskCommand::Start).await;
+    fx.workspace.move_branch(&point(&first), "f00dbeefcafe");
+
+    fx.workspace.push_merge_outcome(Ok(MergeOutcome::Merged {
+        commit: "merge".into(),
+    }));
+    let notes = notes(approve(&fx, &first).await.expect("approve"));
+    assert_eq!(notes, ["later commits of kas/fake/agent stay out"]);
+    assert_eq!(fx.workspace.used_hand_ins(), [point(&first)]);
+}
+
+fn notes(outcome: ApproveOutcome) -> Vec<String> {
+    let ApproveOutcome::Done { merges } = outcome else {
+        panic!("expected done, got {outcome:?}");
+    };
+    merges.into_iter().filter_map(|merge| merge.note).collect()
+}
+
+#[tokio::test]
+async fn work_the_target_already_has_closes_the_task_and_says_so() {
+    let (fx, clock, agent) = timed().await;
+    let task = hand_in(&fx, &clock, "A", &agent).await;
+
+    let notes = notes(approve(&fx, &task).await.expect("approve"));
+    assert_eq!(notes, ["already in main"]);
+    assert_eq!(*reload(&fx, &task).await.status(), TaskStatus::Done);
+}
+
+#[tokio::test]
+async fn a_lookalike_in_the_target_stops_approve_until_closed_without_a_merge() {
+    let (fx, clock, agent) = timed().await;
+    let task = hand_in(&fx, &clock, "A", &agent).await;
+    fx.workspace.add_lookalike(&point(&task), "c0ffeec0ffee");
+
+    match approve(&fx, &task).await {
+        Err(AppError::Validation(message)) => {
+            assert!(message.contains("handed- and c0ffeec"), "{message}");
+            assert!(message.contains("close_without_merge"), "{message}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(*reload(&fx, &task).await.status(), TaskStatus::Review);
+    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+
+    fx.workspace.push_branch_review(Ok(BranchReview {
+        branch: "kas/fake/agent".into(),
+        target: "main".into(),
+        commits_ahead: 2,
+        files: Vec::new(),
+        uncommitted_files: 0,
+        conflicts: Vec::new(),
+    }));
+    let closed = fx
+        .review
+        .close_without_merge(ProjectScope::Owner, task.id())
+        .await
+        .expect("close");
+    assert_eq!(
+        closed[0].note.as_deref(),
+        Some("closed without a merge, 2 commit(s) of kas/fake/agent stay out of main")
+    );
+    assert_eq!(*reload(&fx, &task).await.status(), TaskStatus::Done);
+    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+}

@@ -12,6 +12,8 @@ pub(super) struct HandInScript {
     made: Mutex<usize>,
     merged: Mutex<HashSet<String>>,
     missing: Mutex<HashSet<String>>,
+    moved: Mutex<BTreeMap<String, String>>,
+    twins: Mutex<BTreeMap<String, String>>,
     used: Mutex<Vec<String>>,
     kept: Mutex<BTreeMap<(PathBuf, String), String>>,
 }
@@ -38,6 +40,17 @@ impl HandInScript {
         !lock(&self.missing).contains(commit)
     }
 
+    pub(super) fn head_past(&self, commit: &str) -> Option<String> {
+        lock(&self.moved).get(commit).cloned()
+    }
+
+    pub(super) fn lookalikes(&self, commit: &str) -> Vec<(String, String)> {
+        let twin = lock(&self.twins).get(commit).cloned();
+        twin.map(|twin| (commit.to_owned(), twin))
+            .into_iter()
+            .collect()
+    }
+
     pub(super) fn used(&self, commit: &str) {
         lock(&self.used).push(commit.to_owned());
     }
@@ -62,6 +75,16 @@ impl FakeWorkspace {
     #[must_use]
     pub fn kept_commits(&self) -> Vec<String> {
         lock(&self.hand_ins.kept).values().cloned().collect()
+    }
+
+    /// Puts unreviewed work up to `head` on the branch `commit` was handed in from.
+    pub fn move_branch(&self, commit: &str, head: &str) {
+        lock(&self.hand_ins.moved).insert(commit.to_owned(), head.to_owned());
+    }
+
+    /// Gives the target a commit `twin` that looks like `commit` but changes something else.
+    pub fn add_lookalike(&self, commit: &str, twin: &str) {
+        lock(&self.hand_ins.twins).insert(commit.to_owned(), twin.to_owned());
     }
 
     /// Makes a recorded commit disappear from the repository.

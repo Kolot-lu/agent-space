@@ -61,3 +61,21 @@ async fn a_note_picks_no_task_by_itself_when_two_wait_and_refuses_others() {
     );
     assert!(!mail.contains("third"), "{mail}");
 }
+
+#[tokio::test]
+async fn the_coordinator_closes_a_task_without_a_merge() {
+    let fx = fixture("kas-mcp-close").await;
+    let task = seed_task(&fx, "Already there", None).await;
+    let command = |name: &str, close: bool| {
+        format!(r#"{{"task":"{task}","command":"{name}","close_without_merge":{close}}}"#)
+    };
+    call_coord_tool(&fx, "update_task", &command("start", false)).await;
+
+    let refused = call_coord_tool(&fx, "update_task", &command("start", true)).await;
+    assert!(refused.contains("with approve only"), "{refused}");
+    call_coord_tool(&fx, "update_task", &command("submit_for_review", false)).await;
+    let closed = call_coord_tool(&fx, "update_task", &command("approve", true)).await;
+
+    assert_eq!(closed, "approved");
+    assert_eq!(status(&fx, task).await, TaskStatus::Done);
+}

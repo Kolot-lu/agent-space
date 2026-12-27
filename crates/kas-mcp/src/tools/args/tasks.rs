@@ -34,6 +34,9 @@ pub(crate) struct UpdateTaskArgs {
     /// Required when `command` is `request_changes` (1..=4000 characters after trim).
     #[serde(default)]
     pub comment: Option<String>,
+    /// With `approve`: mark the task done without merging its branch.
+    #[serde(default)]
+    pub close_without_merge: bool,
 }
 
 /// `get_task_review` arguments.
