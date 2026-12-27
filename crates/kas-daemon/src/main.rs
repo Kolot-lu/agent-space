@@ -224,7 +224,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         .with_secrets_backend(secrets_backend);
     let update_options = config.update.clone();
     let state_dir = config.data_dir.clone();
-    let (composed, startup) = compose_with_rollback(ComposeOptions {
+    // Boxed: the future is too large for the stack on Windows (clippy::large_futures).
+    let (composed, startup) = Box::pin(compose_with_rollback(ComposeOptions {
         config,
         fake_binary: None,
         fake_script: None,
@@ -233,7 +234,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         fake_skills_dir: false,
         preview_ports: None,
         provider_clis: ProviderClis::Installed,
-    })
+    }))
     .await?;
     let update = composed.update.clone();
     start_background(&update, &startup).await;
