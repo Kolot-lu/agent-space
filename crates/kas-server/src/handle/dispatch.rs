@@ -117,7 +117,10 @@ impl Handler {
             Command::RollbackCheckpoint { task, number } => {
                 self.rollback_checkpoint(task, number).await
             }
-            Command::ListAgents { project } => self.list_agents(project).await,
+            Command::ListAgents {
+                project,
+                include_removed,
+            } => self.list_agents(project, include_removed).await,
             Command::SpawnAgent { project, agent } => self.spawn_agent(project, agent).await,
             Command::SendInput {
                 agent,

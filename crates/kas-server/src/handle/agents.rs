@@ -25,9 +25,18 @@ fn event_page(events: impl Iterator<Item = AgentEvent>, max: usize) -> Vec<Agent
 }
 
 impl Handler {
-    pub(super) async fn list_agents(&self, project: kas_protocol::ProjectId) -> Outcome {
+    pub(super) async fn list_agents(
+        &self,
+        project: kas_protocol::ProjectId,
+        include_removed: bool,
+    ) -> Outcome {
         self.with_project_id(project, |id| async move {
-            match self.agents.list(id).await {
+            let listed = if include_removed {
+                self.agents.list_with_removed(id).await
+            } else {
+                self.agents.list(id).await
+            };
+            match listed {
                 Ok(agents) => Outcome::Success {
                     output: CommandOutput::Agents {
                         agents: agents.iter().map(mapping::agent).collect(),

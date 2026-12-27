@@ -160,6 +160,7 @@ impl Session {
                     id,
                     Command::ListAgents {
                         project: self.project_id.clone(),
+                        include_removed: false,
                     },
                 )
                 .await

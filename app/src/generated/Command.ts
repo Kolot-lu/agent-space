@@ -241,7 +241,11 @@ project: ProjectId, } | { "type": "list_agents",
 /**
  * Project whose agents to list.
  */
-project: ProjectId, } | { "type": "spawn_agent", 
+project: ProjectId, 
+/**
+ * Also list removed agents, for the names of past ones; they have `removed_at`.
+ */
+include_removed?: boolean, } | { "type": "spawn_agent", 
 /**
  * Project that owns the agent.
  */

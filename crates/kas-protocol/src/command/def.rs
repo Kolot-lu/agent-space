@@ -217,6 +217,11 @@ pub enum Command {
     ListAgents {
         /// Project whose agents to list.
         project: ProjectId,
+        /// Also list removed agents, for the names of past ones; they have `removed_at`.
+        #[serde(default)]
+        #[ts(as = "Option<bool>")]
+        #[ts(optional)]
+        include_removed: bool,
     },
     /// Spawns an agent. Returns [`CommandOutput::Agent`](crate::CommandOutput::Agent).
     SpawnAgent {

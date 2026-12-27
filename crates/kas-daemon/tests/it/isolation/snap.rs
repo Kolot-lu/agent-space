@@ -39,6 +39,7 @@ fn without_sampled_rss(text: &str) -> String {
 fn list_agents(project: &kas_protocol::ProjectId) -> Command {
     Command::ListAgents {
         project: project.clone(),
+        include_removed: false,
     }
 }
 

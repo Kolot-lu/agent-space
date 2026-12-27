@@ -80,6 +80,7 @@ pub(crate) fn agent(agent: &domain::Agent) -> Agent {
             used_tokens: context.used_tokens,
             window_tokens: context.window_tokens,
         }),
+        removed_at: agent.removed_at().map(unix_millis),
     }
 }
 

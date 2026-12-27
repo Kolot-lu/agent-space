@@ -117,6 +117,7 @@ async fn serves(ws: &mut Ws, port: u16) -> Result<bool, ForwardError> {
             ws,
             Command::ListAgents {
                 project: project.id,
+                include_removed: false,
             },
         )
         .await?

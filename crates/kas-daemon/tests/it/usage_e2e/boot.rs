@@ -165,6 +165,7 @@ impl Boot {
                     id,
                     Command::ListAgents {
                         project: self.project.clone(),
+                        include_removed: false,
                     },
                 )
                 .await

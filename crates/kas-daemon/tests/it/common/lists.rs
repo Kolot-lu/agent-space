@@ -17,6 +17,7 @@ pub(crate) async fn list_agents(
         request_id,
         Command::ListAgents {
             project: project.clone(),
+            include_removed: false,
         },
         backlog,
     )

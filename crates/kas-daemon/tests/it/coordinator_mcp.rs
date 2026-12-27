@@ -22,6 +22,7 @@ async fn find_coordinator(
         request_id,
         Command::ListAgents {
             project: project.clone(),
+            include_removed: false,
         },
         backlog,
     )

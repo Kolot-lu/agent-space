@@ -133,6 +133,10 @@ pub struct Agent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub context_usage: Option<ContextUsage>,
+    /// When the agent was removed from the project; absent while it is part of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub removed_at: Option<UnixMillis>,
 }
 
 /// One extra repository checkout of an agent.

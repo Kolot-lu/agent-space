@@ -106,6 +106,7 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         },
         Command::ListAgents {
             project: project.clone(),
+            include_removed: false,
         },
         Command::SpawnAgent {
             project: project.clone(),

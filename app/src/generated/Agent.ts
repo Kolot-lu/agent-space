@@ -8,6 +8,7 @@ import type { ModelChoice } from "./ModelChoice";
 import type { PermissionMode } from "./PermissionMode";
 import type { ProjectId } from "./ProjectId";
 import type { TokenUsage } from "./TokenUsage";
+import type { UnixMillis } from "./UnixMillis";
 
 /**
  * Agent snapshot on the wire.
@@ -60,4 +61,8 @@ token_usage: TokenUsage,
 /**
  * Latest context window occupancy, if the provider reported one.
  */
-context_usage?: ContextUsage, };
+context_usage?: ContextUsage, 
+/**
+ * When the agent was removed from the project; absent while it is part of it.
+ */
+removed_at?: UnixMillis, };

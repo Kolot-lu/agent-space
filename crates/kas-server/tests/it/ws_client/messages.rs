@@ -112,3 +112,58 @@ async fn idle_auto_delivery_marks_message_read() {
     assert_eq!(messages[0].body, "please read");
     assert!(messages[0].read_at.is_some());
 }
+
+#[tokio::test]
+async fn removed_agent_is_listed_only_when_asked_for() {
+    let mut fx = spawn_idle_worker().await;
+    let agent = fx.agent_id.clone();
+    send_request(
+        &mut fx.ws,
+        RequestId(40),
+        Command::StopAgent {
+            agent: agent.clone(),
+        },
+    )
+    .await;
+    expect_success(&mut fx.ws, RequestId(40)).await;
+    send_request(
+        &mut fx.ws,
+        RequestId(41),
+        Command::RemoveAgent {
+            agent: agent.clone(),
+            confirm: false,
+        },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::AgentRemoval { removal },
+    } = expect_success(&mut fx.ws, RequestId(41)).await
+    else {
+        panic!("expected AgentRemoval");
+    };
+    assert!(removal.removed);
+
+    for (request, include_removed) in [(RequestId(42), false), (RequestId(43), true)] {
+        send_request(
+            &mut fx.ws,
+            request,
+            Command::ListAgents {
+                project: fx.project_id.clone(),
+                include_removed,
+            },
+        )
+        .await;
+        let Outcome::Success {
+            output: CommandOutput::Agents { agents },
+        } = expect_success(&mut fx.ws, request).await
+        else {
+            panic!("expected Agents");
+        };
+        let listed = agents.iter().find(|row| row.id == agent);
+        assert_eq!(listed.is_some(), include_removed);
+        assert_eq!(
+            listed.is_some_and(|row| row.removed_at.is_some()),
+            include_removed
+        );
+    }
+}

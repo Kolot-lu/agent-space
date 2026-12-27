@@ -86,6 +86,14 @@ impl AgentService {
         self.deps.agents.list_by_project(project).await
     }
 
+    /// Lists every agent the project ever had, removed ones included, ordered by name.
+    ///
+    /// # Errors
+    /// Returns storage failures from the agent repository.
+    pub async fn list_with_removed(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        self.deps.agents.list_all_by_project(project).await
+    }
+
     /// Prompts the live session; applies [`AgentCommand::TurnStarted`] from Idle/Starting.
     ///
     /// # Errors

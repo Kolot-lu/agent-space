@@ -29,6 +29,7 @@ async fn slow_set_permission_mode_does_not_delay_list_agents() {
         RequestId(71),
         Command::ListAgents {
             project: project_id,
+            include_removed: false,
         },
     )
     .await;

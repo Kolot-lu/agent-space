@@ -291,6 +291,7 @@ pub async fn create_spawn_and_list_idle(
         RequestId(3),
         Command::ListAgents {
             project: project_id,
+            include_removed: false,
         },
     )
     .await;
