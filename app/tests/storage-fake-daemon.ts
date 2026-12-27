@@ -30,6 +30,9 @@ const AGENTS: Agent[] = [
   sampleAgent({ id: SAMPLE_AGENT_FRONTEND, name: "frontend", role: "frontend" }),
 ];
 
+const DEFAULT_BUDGET = 92 * 1024 * 1024 * 1024;
+export const BUDGET_ERROR = "the budget could not be saved: settings are not available";
+
 export type StorageFakeState = {
   report: StorageReport;
   project: Project;
@@ -108,6 +111,10 @@ export function bindStorageFakeDaemon(options: {
       pushChanged();
       return;
     }
+    if (command.type === "set_build_budget") {
+      answerBudget(id, command.bytes);
+      return;
+    }
     if (command.type === "list_agents") {
       replyOk(id, { type: "agents", agents: AGENTS });
       return;
@@ -142,6 +149,32 @@ export function bindStorageFakeDaemon(options: {
     if (command.type === "update_project") {
       answerUpdate(id, command);
     }
+  }
+
+  function answerBudget(id: number, bytes: number | undefined): void {
+    if (options.view === "buildError") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "failure",
+          error: { code: "bad_request", message: BUDGET_ERROR },
+        },
+      });
+      return;
+    }
+    const output = state.report.build_output;
+    if (output != null) {
+      state.report = {
+        ...state.report,
+        build_output: {
+          ...output,
+          budget_bytes: bytes ?? DEFAULT_BUDGET,
+          budget_is_default: bytes == null,
+        },
+      };
+    }
+    replyOk(id, { type: "done" });
   }
 
   function answerUpdate(

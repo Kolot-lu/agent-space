@@ -100,6 +100,7 @@ export {
 export { base64ToBytes, bytesToBase64 } from "./bytes-base64";
 export {
   getStorage,
+  setBuildBudget,
   cleanupStorage,
   rescanStorage,
   dismissStorageRequest,

@@ -19,7 +19,7 @@ import {
   createCommandsStore,
   sampleSnapshot,
 } from "../src/features/commands";
-import type { Command, Project } from "../src/generated";
+import type { BuildOutput, Command, Project } from "../src/generated";
 import {
   LANDING_PROJECT_ID,
   bindStorageFakeDaemon,
@@ -42,7 +42,11 @@ export type StorageHarnessView =
   | "refetch"
   | "bannerOk"
   | "bannerWarn"
-  | "bannerPause";
+  | "bannerPause"
+  | "buildDefault"
+  | "buildUser"
+  | "buildOver"
+  | "buildError";
 
 const GB = 1024 * 1024 * 1024;
 const NOW = Date.parse("2026-12-20T12:00:00Z");
@@ -153,7 +157,31 @@ function reportFor(view: StorageHarnessView) {
           : undefined,
     });
   }
+  if (view === "buildDefault") {
+    return buildReport({ budget_bytes: 92 * GB, budget_is_default: true });
+  }
+  if (view === "buildUser" || view === "buildError") {
+    return buildReport({
+      last_freed: { at: NOW - 10 * 60_000, freed_bytes: 4.3 * GB },
+    });
+  }
+  if (view === "buildOver") {
+    return buildReport({ device_bytes: 55 * GB });
+  }
   return sampleStorageReport();
+}
+
+/** 30 of 40 GB used on the device, 12 GB of it by this project. */
+function buildReport(overrides: Partial<BuildOutput>) {
+  return sampleStorageReport({
+    build_output: {
+      bytes: 12 * GB,
+      device_bytes: 30 * GB,
+      budget_bytes: 40 * GB,
+      budget_is_default: false,
+      ...overrides,
+    },
+  });
 }
 
 function diskFor(view: StorageHarnessView): DiskBannerModel | null {

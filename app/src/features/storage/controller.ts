@@ -17,6 +17,7 @@ import {
   createCleanupActions,
   type StorageConfirm,
 } from "./cleanup-actions";
+import { createBuildBudgetActions } from "./build-budget";
 import { shortStorageId } from "./format";
 import { createLocationActions } from "./location-actions";
 import { waitUntilOpen } from "./wait-open";
@@ -52,6 +53,8 @@ export function createStorageController(options: StorageControllerOptions) {
   const locationDraft = signal("");
   const locationError = signal<string | null>(null);
   const locationTried = signal(false);
+  const budgetDraft = signal<string | null>(null);
+  const budgetError = signal<string | null>(null);
   let unsub: (() => void) | null = null;
   let alive = true;
 
@@ -166,6 +169,13 @@ export function createStorageController(options: StorageControllerOptions) {
     reload,
   });
 
+  const budget = createBuildBudgetActions({
+    signals: { draft: budgetDraft, error: budgetError, busy },
+    getClient: options.getClient,
+    isAlive: () => alive,
+    reload,
+  });
+
   function asks(): StorageItem[] {
     const items = flattenItems(report()?.items ?? []);
     return items.filter(
@@ -189,6 +199,11 @@ export function createStorageController(options: StorageControllerOptions) {
     locationDraft,
     locationError,
     locationTried,
+    budgetDraft,
+    budgetError,
+    setBudgetDraft: budget.setDraft,
+    saveBudget: budget.save,
+    useDefaultBudget: budget.useDefault,
     nowMs,
     reload,
     bindEvents,

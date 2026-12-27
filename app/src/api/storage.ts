@@ -69,6 +69,21 @@ export async function cleanupStorage(
   return expectOutput(outcome, "cleanup", "cleanup_storage").outcome;
 }
 
+/**
+ * Sets the device budget for build output (`set_build_budget`); `null` returns
+ * to the default for the disk.
+ */
+export async function setBuildBudget(
+  client: DaemonClient,
+  bytes: number | null,
+): Promise<void> {
+  const outcome = await client.request({
+    type: "set_build_budget",
+    bytes: bytes ?? undefined,
+  });
+  expectOutput(outcome, "done", "set_build_budget");
+}
+
 export type StorageChangedHandler = (projectId: ProjectId) => void;
 
 /**

@@ -5,6 +5,7 @@ import type { Project } from "../../generated";
 import { EmptyState, Toast, loadWhen } from "../../ui";
 import { SettingsPage } from "../settings/settings-page";
 import { AsksSection } from "./asks-section";
+import { BuildOutputCard } from "./build-output-card";
 import { ChangeLocationDialog } from "./change-location";
 import {
   createStorageController,
@@ -82,6 +83,11 @@ export function StorageSettings(props: StorageSettingsProps) {
             title="Nothing stored yet."
             description="Agents’ extra worktrees and caches will appear here."
           />
+        </If>
+        <If when={report()?.build_output}>
+          {(output) => (
+            <BuildOutputCard output={output()} controller={controller} />
+          )}
         </If>
         <If when={report()}>
           {(current) => (
