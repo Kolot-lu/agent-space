@@ -22,7 +22,10 @@ export function MessagesScreen(props: MessagesScreenProps) {
 
   const options = () => [
     { value: ALL_FILTER, label: "All agents" },
-    ...props.agents.map((a) => ({ value: a.id, label: a.name })),
+    // The list may name removed agents too; they are not offered.
+    ...props.agents
+      .filter((a) => a.removed_at == null)
+      .map((a) => ({ value: a.id, label: a.name })),
   ];
 
   const visible = () => {

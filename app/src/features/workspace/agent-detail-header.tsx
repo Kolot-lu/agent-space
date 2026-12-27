@@ -97,6 +97,7 @@ export function AgentDetailHeader(props: AgentDetailHeaderProps) {
             onPause={props.onPause}
             onResume={props.onResume}
             onStop={props.onStop}
+            onRemove={props.onRemove}
             onSession={props.onSession}
             session={agentSessionAction(
               props.agent.status,

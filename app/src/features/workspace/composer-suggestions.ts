@@ -43,7 +43,8 @@ export function createComposerSources(input: ComposerSourcesInput): SuggestionSo
   });
   return {
     agents: () =>
-      input.agents().map((agent) => ({
+      // The list may name removed agents too; they cannot be addressed.
+      input.agents().filter((agent) => agent.removed_at == null).map((agent) => ({
         id: agent.id,
         name: agent.name,
         status: mapAgentStatus(agent.status).label,

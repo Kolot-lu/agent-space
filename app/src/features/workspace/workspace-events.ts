@@ -23,24 +23,35 @@ export function applyWorkspaceEvent(
   tasks: SignalBox<Task[] | null>,
   onMessagesChanged: () => void,
   onPermissionHint: () => void,
+  removed: SignalBox<Agent[]>,
 ): void {
+  /** Out of every list and window; the name stays known. */
+  function dropAgent(gone: Agent): void {
+    removed.set([...removed().filter((a) => a.id !== gone.id), gone]);
+    const list = agents();
+    if (list != null) {
+      agents.set(list.filter((a) => a.id !== gone.id));
+    }
+    const sel = selection();
+    if (sel != null && sel.type === "agent" && sel.id === gone.id) {
+      selection.set({ type: "feed" });
+    }
+  }
   if (event.type === "agent_saved") {
     if (event.agent.project_id !== projectId) {
       return;
     }
-    upsertAgent(agents, event.agent);
+    if (event.agent.removed_at != null) {
+      dropAgent(event.agent);
+    } else {
+      upsertAgent(agents, event.agent);
+    }
     return;
   }
   if (event.type === "agent_deleted") {
-    const list = agents();
-    if (list == null) {
-      return;
-    }
-    const next = list.filter((a) => a.id !== event.id);
-    agents.set(next);
-    const sel = selection();
-    if (sel != null && sel.type === "agent" && sel.id === event.id) {
-      selection.set({ type: "feed" });
+    const gone = agents()?.find((a) => a.id === event.id);
+    if (gone != null) {
+      dropAgent({ ...gone, removed_at: Date.now() });
     }
     return;
   }

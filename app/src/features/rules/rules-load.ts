@@ -44,7 +44,7 @@ export async function loadRulesSnapshot(
       listRules(client, { projectId, statuses: ["retired"] }),
       listRuleConflicts(client, projectId),
       listStaleRules(client, projectId),
-      listAgents(client, projectId),
+      listAgents(client, projectId, true),
       getPlanOverview(client, projectId),
       getModelSettings(client, projectId),
       // An older daemon has no batches; the Rules screen still works without the undo row.
@@ -57,7 +57,7 @@ export async function loadRulesSnapshot(
   }));
   const roles = uniqueRoles(
     settings.roles.map((item) => item.role),
-    agents.map((agent) => agent.role),
+    agents.filter((agent) => agent.removed_at == null).map((agent) => agent.role),
   );
   return { active, proposed, retired, conflicts, stale, agents, nodes, roles, batch };
 }

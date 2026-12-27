@@ -1,6 +1,6 @@
 import type { SessionAgentCommand } from "../../api";
 import type { IconName } from "../../ui";
-import type { AgentStatus } from "../../generated";
+import type { Agent, AgentStatus } from "../../generated";
 
 /** Which agent controls are enabled for the current status. */
 export type AgentActionFlags = {
@@ -33,6 +33,17 @@ export function agentActionFlags(status: AgentStatus): AgentActionFlags {
     canResume: type === "paused" || terminal,
     canStop: !terminal,
   };
+}
+
+/**
+ * An agent can be removed while it has no live session; the coordinator stays.
+ */
+export function canRemoveAgent(agent: Agent): boolean {
+  const type = agent.status.type;
+  return (
+    agent.kind !== "coordinator" &&
+    (type === "created" || type === "asleep" || isTerminalAgentStatus(agent.status))
+  );
 }
 
 /** The one session button an agent offers: Start now, Wake now or Sleep now. */

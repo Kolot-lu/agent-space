@@ -3,7 +3,7 @@ import { Button as NshButton } from "nsh/base";
 import type { Agent, AgentId, PermissionRequest, Project, ProviderInfo } from "../../generated";
 import { AgentCommandLine, agentCommandHintFor, type CommandsStore } from "../commands";
 import { Badge, Button, IconButton, Panel, ProviderModelChip, displayNameOf } from "../../ui";
-import { agentActionFlags } from "./agent-actions";
+import { agentActionFlags, canRemoveAgent } from "./agent-actions";
 import { AgentCommandsPanel } from "./agents-page-commands";
 import {
   agentsSummary,
@@ -27,6 +27,7 @@ export type AgentsPageProps = {
   readonly onOpenAgent: (agent: Agent) => void;
   readonly onControl: (agent: Agent, command: AgentControl) => void;
   readonly onNewAgent?: () => void;
+  readonly onRemove?: (agent: Agent) => void;
   readonly onSelectCommands?: () => void;
 };
 
@@ -36,7 +37,7 @@ const COL = {
   status: "w-[13%] min-w-[96px]",
   waiting: "flex-1 min-w-[160px]",
   tokens: "w-[64px]",
-  actions: "w-[188px]",
+  actions: "w-[220px]",
 };
 
 /**
@@ -231,6 +232,16 @@ function AgentRow(props: {
           testID={`agents-page-chat-${agent().name}`}
           onPress={() => props.page.onOpenAgent(agent())}
         />
+        <If when={props.page.onRemove != null && canRemoveAgent(agent())}>
+          <IconButton
+            icon="trash"
+            size="sm"
+            variant="ghost"
+            accessibilityLabel={`Remove ${agent().name}`}
+            testID={`agents-page-remove-${agent().name}`}
+            onPress={() => props.page.onRemove?.(agent())}
+          />
+        </If>
       </View>
     </View>
   );

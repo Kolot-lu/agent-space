@@ -36,7 +36,10 @@ export function SecretsAudit(props: {
   const agentOptions = () => [
     { value: "all", label: "All agents" },
     ...unique(
-      controller.agents().map((agent) => agent.name),
+      controller
+        .agents()
+        .filter((agent) => agent.removed_at == null)
+        .map((agent) => agent.name),
     ).map((name) => ({ value: name, label: name })),
   ];
   return (

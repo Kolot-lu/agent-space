@@ -83,7 +83,7 @@ export function createStorageController(options: StorageControllerOptions) {
       const project = options.getProject();
       const [next, list] = await Promise.all([
         getStorage(client, project.id),
-        listAgents(client, project.id),
+        listAgents(client, project.id, true),
       ]);
       if (!alive) {
         return;

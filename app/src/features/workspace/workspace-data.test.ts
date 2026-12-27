@@ -44,6 +44,7 @@ function workspaceStore(): WorkspaceSignals {
       () => pending(),
       (next) => pending.set(next as never[]),
     ),
+    removed: signal<Agent[]>([]),
   };
 }
 

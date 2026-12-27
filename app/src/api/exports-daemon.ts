@@ -42,6 +42,7 @@ export {
 } from "./open-client";
 export {
   listAgents,
+  removeAgent,
   spawnAgent,
   pauseAgent,
   resumeAgent,

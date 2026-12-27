@@ -147,7 +147,7 @@ export function createRecordsController(options: RecordsControllerOptions) {
       return;
     }
     try {
-      agents.set(await listAgents(client, projectId));
+      agents.set(await listAgents(client, projectId, true));
     } catch {
       agents.set([]);
     }

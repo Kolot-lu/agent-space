@@ -68,7 +68,7 @@ export function createSecretsController(client: DaemonClient, project: Project) 
         await Promise.all([
           listSecrets(client, project.id),
           listSecretUses(client, project.id, 100),
-          listAgents(client, project.id),
+          listAgents(client, project.id, true),
           listChangesets(client, project.id, true, 50),
           getProjectSettings(client, project.id, "roles"),
         ]);

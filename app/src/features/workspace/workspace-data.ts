@@ -57,6 +57,11 @@ export type WorkspaceSignals = {
     set: (value: Map<AgentId, number>) => void;
   };
   readonly pendingStore: PendingPermissionsStore;
+  /** Removed agents of the project, kept only to name them. */
+  readonly removed: {
+    (): Agent[];
+    set: (value: Agent[]) => void;
+  };
 };
 
 /**
@@ -81,8 +86,10 @@ export async function refreshWorkspace(
   store.loading.set(true);
   store.error.set(null);
   try {
-    const list = sortAgents(await listAgents(client, project.id));
+    const all = await listAgents(client, project.id, true);
+    const list = sortAgents(all.filter((agent) => agent.removed_at == null));
     store.agents.set(list);
+    store.removed.set(all.filter((agent) => agent.removed_at != null));
     const current = untracked(() => store.selection());
     if (current.type === "agent" && !list.some((a) => a.id === current.id)) {
       store.selection.set({ type: "feed" });

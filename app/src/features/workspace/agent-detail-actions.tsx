@@ -1,6 +1,6 @@
 import type { Agent } from "../../generated";
 import { Button } from "../../ui";
-import { agentActionFlags, type AgentSessionAction } from "./agent-actions";
+import { agentActionFlags, canRemoveAgent, type AgentSessionAction } from "./agent-actions";
 import type { AgentActionHandlers, AgentRunAction } from "./agent-actions-props";
 
 export type AgentDetailActionsProps = {
@@ -64,6 +64,17 @@ export function AgentDetailActions(props: AgentDetailActionsProps) {
         busy={busy() && flags().canStop}
         onPress={() => void props.runAction(props.onStop, props.agent)}
       />
+      <If when={props.onRemove != null && canRemoveAgent(props.agent)}>
+        <Button
+          icon="trash"
+          label="Remove"
+          size="sm"
+          variant="dangerOutline"
+          testID="workspace-remove"
+          disabled={busy()}
+          onPress={() => props.onRemove?.(props.agent)}
+        />
+      </If>
     </>
   );
 }

@@ -179,6 +179,7 @@ export function AgentDetail(props: AgentDetailProps) {
               onPause={props.onPause}
               onResume={props.onResume}
               onStop={props.onStop}
+              onRemove={props.onRemove}
               onSession={props.onSession}
               session={agentSessionFacts(props.sessions, agentSig().id)}
               runAction={runAction}

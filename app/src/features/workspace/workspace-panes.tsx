@@ -51,6 +51,9 @@ export type WorkspacePanesProps = {
   readonly flags: WorkspaceBusy;
   readonly selection: WorkspaceSelection;
   readonly agents: readonly Agent[];
+  /** `agents` and the removed ones, for views that name who did something. */
+  readonly roster: readonly Agent[];
+  readonly onRemoveAgent: (agent: Agent) => void;
   readonly coordinator: Agent | null;
   readonly selectedAgent: Agent | null;
   readonly tasks: readonly Task[] | null;
@@ -114,7 +117,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           project={props.project}
           client={props.client}
           coordinator={props.coordinator}
-          agents={props.agents}
+          agents={props.roster}
           providers={props.providers}
           tasks={props.tasks}
           pending={props.pending}
@@ -158,6 +161,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           onOpenAgent={(agent) => props.onSelectAgentById(agent.id)}
           onControl={(agent, command) => controlAgent(props.client, props.flags, agent, command)}
           onNewAgent={props.onNewAgent}
+          onRemove={props.onRemoveAgent}
           onSelectCommands={props.onSelectCommands}
         />
       </If>
@@ -165,7 +169,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
         <TasksScreen
           project={props.project}
           tasks={props.tasks}
-          agents={props.agents}
+          agents={props.roster}
           client={props.client}
           loading={props.tasksLoading || props.loading}
           onSelectAssignee={props.onSelectAgentById}
@@ -179,7 +183,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       <If when={props.selection.type === "messages"}>
         <MessagesScreen
           messages={props.messages}
-          agents={props.agents}
+          agents={props.roster}
           loading={props.messagesLoading || props.loading}
           actions={{
             client: props.client,
@@ -223,7 +227,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
       <If when={props.selection.type === "agent" && props.selectedAgent != null}>
         <AgentDetail
           agent={props.selectedAgent}
-          agents={props.agents}
+          agents={props.roster}
           client={props.client}
           busy={props.busy}
           error={props.error}
@@ -236,6 +240,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           onSession={(agent, command) =>
             controlAgent(props.client, props.flags, agent, command)
           }
+          onRemove={props.onRemoveAgent}
           onPause={(agent) =>
             controlAgent(props.client, props.flags, agent, "pause")
           }

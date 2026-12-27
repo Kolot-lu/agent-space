@@ -6,6 +6,8 @@ export type AgentActionHandlers = {
   readonly onPause?: (agent: Agent) => void | Promise<void>;
   readonly onResume?: (agent: Agent) => void | Promise<void>;
   readonly onStop?: (agent: Agent) => void | Promise<void>;
+  /** Asks to remove the agent. */
+  readonly onRemove?: (agent: Agent) => void;
   /** Sleep now, wake now or start a queued agent now. */
   readonly onSession?: (agent: Agent, command: SessionAgentCommand) => void | Promise<void>;
 };

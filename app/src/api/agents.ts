@@ -2,6 +2,7 @@ import type {
   Agent,
   AgentEvent,
   AgentId,
+  AgentRemoval,
   AttachmentId,
   NewAgent,
   PermissionMode,
@@ -36,8 +37,14 @@ export async function spawnAgent(
 export async function listAgents(
   client: DaemonClient,
   project: ProjectId,
+  /** Removed agents too: for naming past ones, never for listing agents. */
+  includeRemoved = false,
 ): Promise<Agent[]> {
-  const outcome = await client.request({ type: "list_agents", project });
+  const outcome = await client.request({
+    type: "list_agents",
+    project,
+    ...(includeRemoved ? { include_removed: true } : {}),
+  });
   return expectOutput(outcome, "agents", "list_agents").agents;
 }
 
@@ -239,4 +246,21 @@ function expectDone(
   command: string,
 ): void {
   expectOutput(outcome, "done", command);
+}
+
+/**
+ * Removes an agent from its project (`remove_agent`). Without `confirm` nothing changes when
+ * it has unsaved work or running commands; the result lists them.
+ */
+export async function removeAgent(
+  client: DaemonClient,
+  agent: AgentId,
+  confirm: boolean,
+): Promise<AgentRemoval> {
+  const outcome = await client.request({
+    type: "remove_agent",
+    agent,
+    ...(confirm ? { confirm } : {}),
+  });
+  return expectOutput(outcome, "agent_removal", "remove_agent").removal;
 }

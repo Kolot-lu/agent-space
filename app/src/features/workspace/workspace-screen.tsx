@@ -34,6 +34,7 @@ import {
 } from "./workspace-data";
 import type { WorkspaceScreenProps } from "./workspace-screen-props";
 import { WorkspacePanes } from "./workspace-panes";
+import { RemoveAgentDialog } from "./remove-agent-dialog";
 import { createWorkspaceNav } from "./workspace-nav";
 
 export type { WorkspaceScreenProps } from "./workspace-screen-props";
@@ -43,6 +44,10 @@ export type { WorkspaceScreenProps } from "./workspace-screen-props";
  */
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const agents = signal<Agent[] | null>(null);
+  const removed = signal<Agent[]>([]);
+  /** Present and removed agents, for naming who did something. */
+  const roster = computed(() => [...(agents() ?? []), ...removed()]);
+  const removing = signal<Agent | null>(null);
   const tasks = signal<Task[] | null>(null);
   const messages = signal<Message[] | null>(null);
   const selection = signal<WorkspaceSelection>({ type: "feed" });
@@ -96,6 +101,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     error,
     unreadByAgent,
     pendingStore,
+    removed,
   };
   const flags: WorkspaceBusy = {
     busy,
@@ -232,9 +238,19 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         () => {
           void refreshPermissions(props.client, props.project, store);
         },
+        removed,
       );
     });
     cleanup(unsubscribe);
+  });
+
+  // Removed from another window while the question is open: there is nothing left to ask.
+  effect(() => {
+    const id = removing()?.id;
+    if (id != null && removed().some((agent) => agent.id === id)) {
+      // Written after this run: the effect must not write a signal itself.
+      queueMicrotask(() => removing.set(null));
+    }
   });
 
   bindWorkspaceShortcuts({
@@ -294,6 +310,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           flags={flags}
           selection={selection()}
           agents={agents() ?? []}
+          roster={roster()}
+          onRemoveAgent={(agent) => removing.set(agent)}
           coordinator={nav.coordinator()}
           selectedAgent={nav.selectedAgent()}
           tasks={tasks()}
@@ -337,6 +355,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         onSelectTask={() => nav.clearAndSelect({ type: "tasks" })}
         onNewAgent={nav.openNewAgent}
       />
+      <If when={removing()}>
+        {(agent) => (
+          <RemoveAgentDialog client={props.client} agent={agent()} onClose={() => removing.set(null)} />
+        )}
+      </If>
       <NewAgentSheet
         open={newAgentOpen()}
         client={props.client}

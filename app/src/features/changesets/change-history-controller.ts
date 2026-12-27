@@ -40,7 +40,7 @@ export function createHistoryController(options: {
       () =>
         Promise.all([
           listChangesets(client, project, false, HISTORY_LIMIT),
-          listAgents(client, project),
+          listAgents(client, project, true),
         ]),
       ([nextSheets, nextAgents]) => {
         sheets.set(newestFirst(nextSheets));

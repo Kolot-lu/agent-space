@@ -8,6 +8,7 @@ import { SAMPLE_AGENTS } from "../src/features/workspace";
 /**
  * Daemon client over a fake socket for workspace harnesses. `answer` returns the output of a
  * command, or null for the defaults (sample agents, no tasks, no permissions, `done`).
+ * `{ failure: message }` refuses the command with that error.
  */
 export function createFakeWorkspaceClient(answer: (command: Command) => object | null) {
   const socket = new FakeWebSocket({ autoOpen: true });
@@ -39,6 +40,11 @@ export function createFakeWorkspaceClient(answer: (command: Command) => object |
     }
     const { id, command } = message;
     const known = untracked(() => answer(command));
+    if (known != null && "failure" in known) {
+      const error = { code: "conflict", message: String(known.failure) };
+      reply({ type: "response", id, outcome: { status: "failure", error: error as never } });
+      return;
+    }
     const output =
       known ??
       (command.type === "list_agents"
